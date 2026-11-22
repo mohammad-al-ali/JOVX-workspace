@@ -48,4 +48,22 @@ public final class NotificationDtos {
       @NotBlank @Size(max = 500) String body) {}
 
   public record MessageResult(int recipients) {}
+
+  /** audience MEMBERS goes to every member with a current membership; partnerId only with PARTNERS. */
+  public record AudienceMessageRequest(
+      @NotNull UUID requestId, @NotNull MessageAudience audience, UUID partnerId,
+      @NotBlank @Size(max = 120) String title, @NotBlank @Size(max = 500) String body) {}
+
+  public record SentMessageView(UUID id, MessageAudience audience, UUID partnerId, String title, String body,
+      int recipients, Instant createdAt) {
+    public static SentMessageView of(SentMessage m) {
+      return new SentMessageView(m.id(), m.audience(), m.partnerId(), m.title(), m.body(), m.recipients(), m.createdAt());
+    }
+  }
+
+  public record DeliveryStats(long sent, long pending, long skipped, long failed) {}
+
+  public record PreferenceView(String kind, boolean muted) {}
+
+  public record PreferenceChange(@NotBlank @Size(max = 40) String kind, @NotNull Boolean muted) {}
 }

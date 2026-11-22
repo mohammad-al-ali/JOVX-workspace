@@ -80,6 +80,25 @@ public final class WalletRepository {
         sale.toString(), actor.toString(), ts(now));
   }
 
+  /** partner → {bought, granted, refunded} in [from, to). */
+  public Map<UUID, long[]> reportTotals(Instant from, Instant to) {
+    var result = new HashMap<UUID, long[]>();
+    jdbc.query("SELECT partner_id,"
+            + " COALESCE(SUM(amount) FILTER (WHERE kind='TOPUP'),0), COALESCE(SUM(amount) FILTER (WHERE kind='REFUND'),0)"
+            + " FROM wallet_requests WHERE status='APPROVED' AND decided_at>=? AND decided_at<? GROUP BY partner_id",
+        (org.springframework.jdbc.core.RowCallbackHandler) r -> {
+          var row = result.computeIfAbsent(UUID.fromString(r.getString(1).strip()), k -> new long[3]);
+          row[0] = r.getLong(2);
+          row[2] = r.getLong(3);
+        }, ts(from), ts(to));
+    jdbc.query("SELECT partner_id, COALESCE(-SUM(delta),0) FROM wallet_ledger"
+            + " WHERE kind IN ('SALE_POINTS','SALE_POINTS_RETURNED') AND created_at>=? AND created_at<? GROUP BY partner_id",
+        (org.springframework.jdbc.core.RowCallbackHandler) r ->
+            result.computeIfAbsent(UUID.fromString(r.getString(1).strip()), k -> new long[3])[1] = r.getLong(2),
+        ts(from), ts(to));
+    return result;
+  }
+
   /** Spendable balance; 0 before the first movement. */
   public long balance(UUID partner) {
     var rows = jdbc.queryForList("SELECT balance FROM partner_wallets WHERE partner_id=?", Long.class, partner.toString());

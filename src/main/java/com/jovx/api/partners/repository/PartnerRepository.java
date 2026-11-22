@@ -399,6 +399,40 @@ public final class PartnerRepository {
         .isEmpty();
   }
 
+  /** Last suspension/termination note, for the administration detail page. */
+  public Optional<Map.Entry<String, Instant>> statusNote(UUID partner) {
+    return jdbc.query("SELECT status_reason,status_changed_at FROM partner_owners WHERE id=?",
+            (r, i) -> r.getTimestamp(2) == null ? null
+                : Map.entry(r.getString(1) == null ? "" : r.getString(1), r.getTimestamp(2).toInstant()),
+            partner.toString())
+        .stream().filter(Objects::nonNull).findFirst();
+  }
+
+  public void setOwnerStatus(UUID partner, String status, String reason, UUID actor, Instant now) {
+    jdbc.update("UPDATE partner_owners SET status=?,status_reason=?,status_changed_at=?,status_changed_by=? WHERE id=?",
+        status, reason, Timestamp.from(now), actor.toString(), partner.toString());
+  }
+
+  /** user id → administration's reason, for employees suspended by administration. */
+  public Map<UUID, String> adminSuspended(UUID owner) {
+    var result = new HashMap<UUID, String>();
+    jdbc.query("SELECT user_id,admin_suspension_reason FROM partner_employees WHERE related_id=? AND admin_suspended_at IS NOT NULL",
+        (RowCallbackHandler) r -> result.put(UUID.fromString(r.getString(1).strip()),
+            r.getString(2) == null ? "" : r.getString(2)),
+        owner.toString());
+    return result;
+  }
+
+  public boolean isAdminSuspended(UUID employee) {
+    return exists("SELECT EXISTS(SELECT 1 FROM partner_employees WHERE user_id=? AND admin_suspended_at IS NOT NULL)",
+        employee);
+  }
+
+  public void setAdminSuspension(UUID employee, UUID actor, String reason, Instant now) {
+    jdbc.update("UPDATE partner_employees SET admin_suspended_at=?,admin_suspended_by=?,admin_suspension_reason=? WHERE user_id=?",
+        now == null ? null : Timestamp.from(now), actor == null ? null : actor.toString(), reason, employee.toString());
+  }
+
   public List<EmployeeAssignment> employees(UUID owner) {
     var stores = new LinkedHashMap<UUID, Set<UUID>>();
     jdbc.query(

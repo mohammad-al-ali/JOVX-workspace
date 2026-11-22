@@ -1,6 +1,7 @@
 package com.jovx.api.partners.controller;
 
 import com.jovx.api.partners.dto.PartnerDtos.*;
+import com.jovx.api.partners.service.PartnerLifecycleService;
 import com.jovx.api.partners.service.PartnerManagementService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -16,16 +17,52 @@ import org.springframework.web.bind.annotation.*;
 @Profile("local-postgres")
 public class PartnerManagementController {
   private static final String ADMIN_READ =
-      "hasRole('SUPER_ADMIN') or hasAnyAuthority('partner.create','partner.store.manage')";
+      "hasRole('SUPER_ADMIN') or hasAnyAuthority('partner.create','partner.store.manage','partner.suspend')";
+  private static final String ADMIN_SUSPEND = "hasRole('SUPER_ADMIN') or hasAuthority('partner.suspend')";
   private static final String ADMIN_CREATE = "hasRole('SUPER_ADMIN') or hasAuthority('partner.create')";
   private static final String ADMIN_STORES =
       "hasRole('SUPER_ADMIN') or hasAuthority('partner.store.manage')";
   private static final String ADMIN_PIN = "hasRole('SUPER_ADMIN') or hasAuthority('partner.pin.reset')";
   private static final String OWNER = "hasRole('PARTNER')";
   private final PartnerManagementService partners;
+  private final PartnerLifecycleService lifecycle;
 
-  public PartnerManagementController(PartnerManagementService partners) {
+  public PartnerManagementController(PartnerManagementService partners, PartnerLifecycleService lifecycle) {
     this.partners = partners;
+    this.lifecycle = lifecycle;
+  }
+
+  @PutMapping("/api/v1/admin/partners/{partnerId}/status")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @PreAuthorize(ADMIN_SUSPEND)
+  public void partnerStatus(
+      JwtAuthenticationToken actor, @PathVariable UUID partnerId, @Valid @RequestBody PartnerStatusRequest body) {
+    lifecycle.setStatus(id(actor), sid(actor), partnerId, body);
+  }
+
+  @PostMapping("/api/v1/admin/partners/{partnerId}/termination")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @PreAuthorize("hasRole('SUPER_ADMIN')")
+  public void terminate(
+      JwtAuthenticationToken actor, @PathVariable UUID partnerId, @Valid @RequestBody TerminationRequest body) {
+    lifecycle.terminate(id(actor), sid(actor), partnerId, body);
+  }
+
+  @GetMapping("/api/v1/admin/partners/{partnerId}/employees")
+  @PreAuthorize(ADMIN_READ)
+  public List<EmployeeView> partnerEmployees(JwtAuthenticationToken actor, @PathVariable UUID partnerId) {
+    return lifecycle.employees(id(actor), sid(actor), partnerId);
+  }
+
+  @PutMapping("/api/v1/admin/partners/{partnerId}/employees/{userId}/status")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @PreAuthorize(ADMIN_SUSPEND)
+  public void employeeStatus(
+      JwtAuthenticationToken actor,
+      @PathVariable UUID partnerId,
+      @PathVariable UUID userId,
+      @Valid @RequestBody EmployeeAdminStatusRequest body) {
+    lifecycle.employeeStatus(id(actor), sid(actor), partnerId, userId, body);
   }
 
   // ---- administration ----

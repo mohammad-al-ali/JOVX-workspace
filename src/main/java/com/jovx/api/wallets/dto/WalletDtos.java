@@ -54,6 +54,18 @@ public final class WalletDtos {
       long lowBalanceThreshold, boolean low, long minTopup, long maxTopup, boolean canRequestTopup,
       boolean canRequestRefund, List<LedgerView> ledger, List<RequestView> requests) {}
 
+  /**
+   * Decision 35: per partner for a Damascus date range. bought = approved top-ups (requested or direct);
+   * granted = sale points given to members, net of cancelled sales; refunded = approved refunds paid
+   * out; balance/held are current.
+   */
+  public record PointsReportRow(
+      UUID partnerId, String partnerName, String partnerStatus, long bought, long granted, long refunded,
+      long balance, long held) {}
+
+  public record PointsReport(java.time.LocalDate from, java.time.LocalDate to, List<PointsReportRow> rows,
+      long bought, long granted, long refunded, long balance, long held) {}
+
   public record WalletSummary(
       UUID partnerId, String partnerName, String partnerStatus, long balance, long held, boolean low, int pendingRequests) {}
 

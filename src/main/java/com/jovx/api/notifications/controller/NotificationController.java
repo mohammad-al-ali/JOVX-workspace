@@ -57,6 +57,37 @@ public class NotificationController {
     notifications.markAllRead(id(a), sid(a), role(a));
   }
 
+  @GetMapping("/api/v1/notifications/preferences")
+  @PreAuthorize(RECEIVER)
+  public List<PreferenceView> preferences(JwtAuthenticationToken a) {
+    return notifications.preferences(id(a), sid(a), role(a));
+  }
+
+  @PutMapping("/api/v1/notifications/preferences")
+  @PreAuthorize(RECEIVER)
+  public List<PreferenceView> mute(JwtAuthenticationToken a, @Valid @RequestBody PreferenceChange body) {
+    return notifications.mute(id(a), sid(a), role(a), body);
+  }
+
+  @PostMapping("/api/v1/admin/messages")
+  @ResponseStatus(HttpStatus.CREATED)
+  @PreAuthorize("hasRole('SUPER_ADMIN') or hasAuthority('notification.manage')")
+  public MessageResult sendMessage(JwtAuthenticationToken a, @Valid @RequestBody AudienceMessageRequest body) {
+    return messages.send(id(a), sid(a), body);
+  }
+
+  @GetMapping("/api/v1/admin/messages")
+  @PreAuthorize("hasRole('SUPER_ADMIN') or hasAuthority('notification.manage')")
+  public List<SentMessageView> messageHistory(JwtAuthenticationToken a) {
+    return messages.history(id(a), sid(a));
+  }
+
+  @GetMapping("/api/v1/admin/notification-stats")
+  @PreAuthorize("hasRole('SUPER_ADMIN') or hasAuthority('notification.manage')")
+  public DeliveryStats stats(JwtAuthenticationToken a) {
+    return messages.stats(id(a), sid(a));
+  }
+
   @GetMapping("/api/v1/admin/notification-settings")
   @PreAuthorize("hasRole('SUPER_ADMIN')")
   public List<SettingView> settings(JwtAuthenticationToken a) {

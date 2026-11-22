@@ -84,6 +84,29 @@ public class NotificationService implements Notifier {
     });
   }
 
+  /** Kinds this member or partner can receive, with its own mute switch (push only). */
+  public List<PreferenceView> preferences(UUID actor, UUID sid, String role) {
+    return tx.execute(s -> {
+      requireReceiver(actor, sid, role);
+      var muted = repository.mutedKinds(actor);
+      return repository.settings().stream()
+          .filter(st -> st.enabled() && st.audience().name().equals(role))
+          .map(st -> new PreferenceView(st.kind(), muted.contains(st.kind())))
+          .toList();
+    });
+  }
+
+  public List<PreferenceView> mute(UUID actor, UUID sid, String role, PreferenceChange change) {
+    tx.executeWithoutResult(s -> {
+      requireReceiver(actor, sid, role);
+      var setting = repository.setting(change.kind())
+          .filter(st -> st.audience().name().equals(role))
+          .orElseThrow(() -> new DomainException(Kind.INVALID, "UNKNOWN_NOTIFICATION_KIND"));
+      repository.setMuted(actor, setting.kind(), change.muted(), clock.instant());
+    });
+    return preferences(actor, sid, role);
+  }
+
   // ---- SUPER_ADMIN ----
 
   public List<SettingView> settings(UUID actor, UUID sid) {

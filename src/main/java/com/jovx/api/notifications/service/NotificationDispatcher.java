@@ -39,6 +39,17 @@ public class NotificationDispatcher {
     if (enabled) dispatchDue();
   }
 
+  /** Daily at 03:00 Damascus: inboxes keep {@link NotificationModels#RETENTION} of history. */
+  @Scheduled(cron = "0 0 3 * * *", zone = "Asia/Damascus")
+  void dailyCleanup() {
+    if (enabled) purge();
+  }
+
+  public int purge() {
+    Integer deleted = tx.execute(s -> repository.purgeBefore(clock.instant().minus(RETENTION)));
+    return deleted == null ? 0 : deleted;
+  }
+
   /** One batch; returns how many notifications were handled. */
   public int dispatchDue() {
     Integer handled = tx.execute(s -> {
@@ -52,6 +63,10 @@ public class NotificationDispatcher {
 
   private void deliver(Pending n, Instant now) {
     int attempts = n.attempts() + 1;
+    if (repository.muted(n.accountId(), n.kind())) {
+      repository.finish(n.notificationId(), OutboxStatus.SKIPPED, attempts, "MUTED", now);
+      return;
+    }
     if (!sender.configured()) {
       repository.finish(n.notificationId(), OutboxStatus.SKIPPED, attempts, "PUSH_NOT_CONFIGURED", now);
       return;
@@ -62,8 +77,12 @@ public class NotificationDispatcher {
       return;
     }
     boolean sent = false, retry = false;
+    // The app routes a tapped push by its kind (receipt, wallet, products, inbox ...).
+    var data = new java.util.HashMap<>(n.data());
+    data.put("kind", n.kind());
+    data.put("notificationId", n.notificationId().toString());
     for (String token : tokens) {
-      switch (sender.send(token, n.title(), n.body(), n.data())) {
+      switch (sender.send(token, n.title(), n.body(), data)) {
         case SENT -> sent = true;
         case INVALID_TOKEN -> repository.forgetToken(token);
         case RETRY -> retry = true;

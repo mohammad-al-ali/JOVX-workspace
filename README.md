@@ -153,6 +153,18 @@ JOVX_MIGRATION_PASSWORD
 | ما يراه الحساب في تطبيق الشريك (المتاجر والصلاحيات) | `GET /api/v1/partner/workspace` | الشريك أو موظفه |
 | إعادة تعيين PIN شريك نسيه (تنهي كل جلساته) | `PUT /api/v1/admin/partners/{id}/pin` | SUPER_ADMIN أو `partner.pin.reset` |
 
+## دورة حياة الشريك، وفريقه، وتقرير النقاط (V16)
+
+| العملية | المسار | من يملكها |
+|---|---|---|
+| إيقاف الشريك (بسبب) أو إعادة تفعيله | `PUT /api/v1/admin/partners/{id}/status` (`ACTIVE` أو `SUSPENDED`) | SUPER_ADMIN أو `partner.suspend` |
+| إنهاء الشريك نهائيًا (بسبب) | `POST /api/v1/admin/partners/{id}/termination` | SUPER_ADMIN فقط |
+| رؤية فريق الشريك | `GET /api/v1/admin/partners/{id}/employees` | من يقرأ الشركاء (`partner.create` أو `partner.store.manage` أو `partner.suspend`) |
+| إيقاف موظف شريك أو رفع إيقاف الإدارة | `PUT /api/v1/admin/partners/{id}/employees/{userId}/status` | SUPER_ADMIN أو `partner.suspend` |
+| تقرير النقاط لفترة (أيام دمشق، افتراضيًا الشهر الحالي) | `GET /api/v1/admin/wallets/report?from=&to=` | SUPER_ADMIN أو `wallet.manage` |
+
+الإيقاف يوقف دخول الشريك وكل موظفيه فورًا (الأهلية تُفحص في كل طلب)، ويوقف البيع، ويجمّد المحفظة، ويخفي المتاجر والمنتجات. الإنهاء نهائي (`PARTNER_TERMINATED` لأي إعادة تفعيل)، ويبقى رصيد المحفظة مجمدًا كسجل. إيقاف الإدارة لموظف لا يرفعه الشريك (`EMPLOYEE_SUSPENDED_BY_ADMINISTRATION`). التقرير: اشترى = شحن معتمد (بطلب أو مباشر)، منح = نقاط البيع بعد طرح الملغاة، أعاد = إرجاع معتمد، والرصيد الحالي.
+
 ## الإشعارات (V15)
 
 | العملية | المسار | من يملكها |
@@ -160,9 +172,12 @@ JOVX_MIGRATION_PASSWORD
 | تسجيل الجهاز / إلغاؤه عند الخروج | `PUT /api/v1/devices/token`، `POST /api/v1/devices/token/removal` | العضو أو الشريك |
 | صندوق الإشعارات، قراءة واحد، قراءة الكل | `GET /api/v1/notifications`، `POST .../{id}/read`، `POST .../read-all` | العضو أو الشريك |
 | تشغيل أنواع الإشعارات وإيقافها | `GET/PUT /api/v1/admin/notification-settings` | SUPER_ADMIN |
-| رسالة لشريك أو لكل الشركاء النشطين | `POST /api/v1/admin/partner-messages` | SUPER_ADMIN أو `notification.manage` |
+| رسالة لشريك أو لكل الشركاء النشطين | `POST /api/v1/admin/partner-messages` (للنسخ القديمة) | SUPER_ADMIN أو `notification.manage` |
+| رسالة لكل الأعضاء النشطين أو الشركاء أو شريك واحد (V17) | `POST /api/v1/admin/messages` (`audience`: `MEMBERS` أو `PARTNERS`) | SUPER_ADMIN أو `notification.manage` |
+| سجل الرسائل وأرقام الوصول لآخر 7 أيام | `GET /api/v1/admin/messages`، `GET /api/v1/admin/notification-stats` | SUPER_ADMIN أو `notification.manage` |
+| كتم نوع للعضو أو الشريك (Push فقط، يبقى في الصندوق) | `GET/PUT /api/v1/notifications/preferences` | العضو أو الشريك |
 
-كل إشعار صف في الصندوق يُكتب في معاملة العملية نفسها، ونسخة Push تنتظر في `notification_outbox` وتُرسل بعد الالتزام (كل 10 ثوانٍ، `SKIP LOCKED`، إعادة محاولة حتى 6 مرات). بلا `FIREBASE_SERVICE_ACCOUNT_BASE64` تبقى في الصندوق فقط (`SKIPPED`). موظفو الشريك والإدارة لا يتلقون إشعارات (قرار 31). تنبيه الرصيد المنخفض يوميًا 9:00 بتوقيت دمشق، مرة واحدة لكل شريك في اليوم. متغيرات: `FIREBASE_SERVICE_ACCOUNT_BASE64`، `NOTIFICATIONS_DISPATCH_ENABLED`، `LOW_BALANCE_ALERTS_ENABLED`. الدليل: `docs/firebase-setup-ar.md` في مساحة العمل.
+كل إشعار صف في الصندوق يُكتب في معاملة العملية نفسها، ونسخة Push تنتظر في `notification_outbox` وتُرسل بعد الالتزام (كل 10 ثوانٍ، `SKIP LOCKED`، إعادة محاولة حتى 6 مرات). بلا `FIREBASE_SERVICE_ACCOUNT_BASE64` تبقى في الصندوق فقط (`SKIPPED`). موظفو الشريك والإدارة لا يتلقون إشعارات (قرار 31). تنبيه الرصيد المنخفض يوميًا 9:00 بتوقيت دمشق، مرة واحدة لكل شريك في اليوم. تذكير انتهاء العضوية 10:00 دمشق قبل 7 أيام ويوم الانتهاء، مرة واحدة لكل مرحلة؛ وبيع العضوية وتجديدها يرسلان `MEMBERSHIP_RENEWED`. الإشعارات الأقدم من 90 يومًا تُحذف يوميًا 03:00. بيانات الـPush تحمل `kind` ليفتح التطبيق المكان الصحيح، على قناتي `jovx_general` و`jovx_important`. متغيرات: `FIREBASE_SERVICE_ACCOUNT_BASE64`، `NOTIFICATIONS_DISPATCH_ENABLED`، `LOW_BALANCE_ALERTS_ENABLED`. الدليل: `docs/firebase-setup-ar.md` في مساحة العمل.
 
 ## البناء والاختبارات
 

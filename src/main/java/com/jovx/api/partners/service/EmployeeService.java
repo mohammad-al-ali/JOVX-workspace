@@ -42,26 +42,34 @@ public class EmployeeService {
     return tx.execute(
         s -> {
           UUID owner = owner(actor, sid, "employee.create");
-          var assignments = repository.employees(owner);
-          var people =
-              directory.summaries(assignments.stream().map(EmployeeAssignment::userId).toList());
-          return assignments.stream()
-              .map(
-                  a -> {
-                    var person = people.get(a.userId());
-                    return new EmployeeView(
-                        a.userId(),
-                        person == null ? null : person.name(),
-                        person == null ? null : person.phone(),
-                        person == null ? null : person.status(),
-                        a.storeIds(),
-                        accounts.effectivePermissions(a.userId()));
-                  })
-              .sorted(
-                  Comparator.comparing((EmployeeView e) -> e.name() == null ? "" : e.name())
-                      .thenComparing(e -> e.userId().toString()))
-              .toList();
+          return views(repository, accounts, directory, owner);
         });
+  }
+
+  /** Shared by the owner's screen and the administration's read-only view. */
+  static List<EmployeeView> views(
+      PartnerRepository repository, EmployeeAccounts accounts, AccountDirectory directory, UUID owner) {
+    var assignments = repository.employees(owner);
+    var byAdmin = repository.adminSuspended(owner);
+    var people = directory.summaries(assignments.stream().map(EmployeeAssignment::userId).toList());
+    return assignments.stream()
+        .map(
+            a -> {
+              var person = people.get(a.userId());
+              return new EmployeeView(
+                  a.userId(),
+                  person == null ? null : person.name(),
+                  person == null ? null : person.phone(),
+                  person == null ? null : person.status(),
+                  a.storeIds(),
+                  accounts.effectivePermissions(a.userId()),
+                  byAdmin.containsKey(a.userId()),
+                  byAdmin.get(a.userId()));
+            })
+        .sorted(
+            Comparator.comparing((EmployeeView e) -> e.name() == null ? "" : e.name())
+                .thenComparing(e -> e.userId().toString()))
+        .toList();
   }
 
   /** Suspension revokes the employee's sessions; reactivation needs a fresh login. */
@@ -72,6 +80,9 @@ public class EmployeeService {
           UUID owner = owner(actor, sid, active ? "employee.reactivate" : "employee.suspend");
           if (!repository.lockEmployee(employee, owner))
             throw error(Kind.NOT_FOUND, "EMPLOYEE_NOT_FOUND");
+          // Decision 37 (user answer 2026-11-22): only administration lifts its own suspension.
+          if (active && repository.isAdminSuspended(employee))
+            throw error(Kind.CONFLICT, "EMPLOYEE_SUSPENDED_BY_ADMINISTRATION");
           accounts.setActive(employee, active);
           repository.audit(
               owner, actor, active ? "EMPLOYEE_REACTIVATED" : "EMPLOYEE_SUSPENDED", clock.instant());

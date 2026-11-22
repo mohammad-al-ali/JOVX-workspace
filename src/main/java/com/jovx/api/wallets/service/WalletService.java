@@ -113,6 +113,30 @@ public class WalletService {
     });
   }
 
+  /** Decision 35; dates are Damascus days, both inclusive; default the current month to today. */
+  public PointsReport report(UUID actor, UUID sid, java.time.LocalDate from, java.time.LocalDate to) {
+    var zone = java.time.ZoneId.of("Asia/Damascus");
+    var today = clock.instant().atZone(zone).toLocalDate();
+    var start = from == null ? today.withDayOfMonth(1) : from;
+    var end = to == null ? today : to;
+    if (end.isBefore(start) || start.plusYears(5).isBefore(end)) throw fail(Kind.INVALID, "INVALID_PERIOD");
+    return tx.execute(s -> {
+      administration.require(actor, sid, ADMIN_PERMISSION);
+      var totals = repository.reportTotals(start.atStartOfDay(zone).toInstant(), end.plusDays(1).atStartOfDay(zone).toInstant());
+      var wallets = repository.wallets();
+      var rows = partners.all().stream().filter(p -> !"PENDING".equals(p.status())).map(p -> {
+        var t = totals.getOrDefault(p.id(), new long[3]);
+        var w = wallets.getOrDefault(p.id(), new Wallet(p.id(), 0, 0));
+        return new PointsReportRow(p.id(), p.name(), p.status(), t[0], t[1], t[2], w.balance(), w.held());
+      }).sorted(Comparator.comparingLong(PointsReportRow::granted).reversed().thenComparing(PointsReportRow::partnerName))
+          .toList();
+      return new PointsReport(start, end, rows,
+          rows.stream().mapToLong(PointsReportRow::bought).sum(), rows.stream().mapToLong(PointsReportRow::granted).sum(),
+          rows.stream().mapToLong(PointsReportRow::refunded).sum(), rows.stream().mapToLong(PointsReportRow::balance).sum(),
+          rows.stream().mapToLong(PointsReportRow::held).sum());
+    });
+  }
+
   public List<RequestView> requests(UUID actor, UUID sid, RequestStatus status) {
     return tx.execute(s -> {
       administration.require(actor, sid, ADMIN_PERMISSION);

@@ -69,7 +69,9 @@ public final class FcmPushSender implements PushSender {
       message.put("token", token);
       message.put("notification", Map.of("title", title, "body", body));
       message.put("data", data);
-      message.put("android", Map.of("priority", "HIGH"));
+      // Channels created by the app (same ids as the earlier JOVX app); requests needing an answer are important.
+      String channel = "SALE_CANCEL_REQUESTED".equals(data.get("kind")) ? "jovx_important" : "jovx_general";
+      message.put("android", Map.of("priority", "HIGH", "notification", Map.of("channel_id", channel)));
       var request = HttpRequest.newBuilder(URI.create("https://fcm.googleapis.com/v1/projects/" + projectId + "/messages:send"))
           .timeout(Duration.ofSeconds(15))
           .header("Authorization", "Bearer " + accessToken())

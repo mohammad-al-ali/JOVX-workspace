@@ -86,7 +86,7 @@ class PartnerJourneyTest {
         r.add("jovx.security.jwt.issuer",()->"https://identity.jovx.test");
         r.add("jovx.security.jwt.audience",()->"jovx-api");
         r.add("jovx.storage.local-dir",()->IMAGES.toString());
-        r.add("jovx.notifications.dispatch-enabled",()->"false");r.add("jovx.wallets.low-balance-alerts-enabled",()->"false");
+        r.add("jovx.notifications.dispatch-enabled",()->"false");r.add("jovx.wallets.low-balance-alerts-enabled",()->"false");r.add("jovx.membership.expiry-reminders-enabled",()->"false");
     }
     static DataSource testDataSource(){setup();return source;}
     static Clock testClock(){return TIME;}
@@ -1477,6 +1477,145 @@ class PartnerJourneyTest {
     Response scanMember(String access,Partner owner,String code) throws Exception {
         return call("POST","/api/v1/partner/sales/scans",Map.of("storeId",owner.created().text("storeId"),"code",code),access);
     }
+    @Autowired com.jovx.api.membership.service.MembershipReminders reminders;
+    @Test void membersHearAboutTheirMembershipAndMayMuteAKindForPushOnly() throws Exception {
+        String root=superAccess();String planId=plan(root,"تذكير "+UUID.randomUUID(),6,true);
+        var m=claimedMember(root,planId);var member=login(m.phone(),"048291");
+        assertFalse(kind(inbox(member.access()),"MEMBERSHIP_RENEWED").isMissingNode(),"the sale greets the member");
+
+        var prefs=call("GET","/api/v1/notifications/preferences",null,member.access());
+        assertEquals(200,prefs.status());
+        var kinds=new HashSet<String>();for(var p:prefs.json())kinds.add(p.path("kind").asString());
+        assertTrue(kinds.containsAll(Set.of("SALE_RECEIPT","MEMBERSHIP_EXPIRING","MEMBER_MESSAGE")));
+        assertFalse(kinds.contains("LOW_BALANCE"),"partner kinds are not offered to members");
+        assertEquals("UNKNOWN_NOTIFICATION_KIND",call("PUT","/api/v1/notifications/preferences",Map.of("kind","LOW_BALANCE","muted",true),member.access()).text("code"));
+        var muted=call("PUT","/api/v1/notifications/preferences",Map.of("kind","MEMBERSHIP_RENEWED","muted",true),member.access());
+        assertEquals(200,muted.status());
+        boolean on=false;for(var p:muted.json())if("MEMBERSHIP_RENEWED".equals(p.path("kind").asString()))on=p.path("muted").asBoolean();
+        assertTrue(on);
+
+        assertEquals(200,call("POST","/api/v1/admin/members/"+m.id()+"/renewals",Map.of("requestId",UUID.randomUUID(),"planId",planId,
+            "payment",Map.of("method","CASH")),root).status());
+        long renewals=0;for(var n:inbox(member.access()).path("items"))if("MEMBERSHIP_RENEWED".equals(n.path("kind").asString()))renewals++;
+        assertEquals(2,renewals,"a muted kind still reaches the inbox");
+        while(dispatcher.dispatchDue()>0){}
+        assertEquals(2,jdbc.queryForObject("SELECT COUNT(*) FROM notification_outbox o JOIN notifications n ON n.id=o.notification_id"
+            +" WHERE n.account_id=? AND n.kind='MEMBERSHIP_RENEWED' AND o.last_error='MUTED'",Integer.class,m.id()),"but never as a push");
+
+        var zone=ZoneId.of("Asia/Damascus");
+        var inAWeek=TIME.instant().atZone(zone).toLocalDate().plusDays(7).atTime(18,0).atZone(zone).toInstant();
+        jdbc.update("UPDATE members SET expires_at=? WHERE account_id=?",java.sql.Timestamp.from(inAWeek),m.id());
+        assertTrue(reminders.run()>=1);
+        assertTrue(kind(inbox(member.access()),"MEMBERSHIP_EXPIRING").path("title").asString().contains("7 أيام"));
+        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM membership_expiry_reminders WHERE member_account_id=? AND stage='D0'",Integer.class,m.id()));
+        int again=reminders.run();
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM membership_expiry_reminders WHERE member_account_id=?",Integer.class,m.id()),
+            "a rerun the same day reminds nobody twice ("+again+")");
+    }
+    @Test void administrationMessagesMembersKeepsAHistoryAndOldNotificationsAreCleanedUp() throws Exception {
+        String root=superAccess();var m=claimedMember(root,plan(root,"رسالة "+UUID.randomUUID(),6,true));
+        var member=login(m.phone(),"048291");var owner=partner();
+        var admin=login(account(AccountRole.ADMIN));
+        Map<String,Object> body=new HashMap<>(Map.of("requestId",UUID.randomUUID(),"audience","MEMBERS","title","عرض","body","خصم إضافي اليوم"));
+        assertEquals(403,call("POST","/api/v1/admin/messages",body,admin.access()).status());
+        assertEquals(204,roleGrants(root,"ADMIN",Set.of("notification.manage")).status());
+        var wrong=new HashMap<String,Object>(body);wrong.put("requestId",UUID.randomUUID());wrong.put("partnerId",owner.created().text("partnerId"));
+        assertEquals("INVALID_AUDIENCE",call("POST","/api/v1/admin/messages",wrong,admin.access()).text("code"));
+        var sent=call("POST","/api/v1/admin/messages",body,admin.access());
+        assertEquals(201,sent.status(),sent.json().toString());assertTrue(sent.json().path("recipients").asInt()>=1);
+        assertEquals("خصم إضافي اليوم",kind(inbox(member.access()),"MEMBER_MESSAGE").path("body").asString());
+        assertTrue(kind(inbox(owner.access()),"MEMBER_MESSAGE").isMissingNode(),"partners do not get member messages");
+        var history=call("GET","/api/v1/admin/messages",null,admin.access());
+        boolean listed=false;
+        for(var h:history.json())listed|="MEMBERS".equals(h.path("audience").asString())&&"خصم إضافي اليوم".equals(h.path("body").asString());
+        assertTrue(listed,"the history lists the member message");
+        assertEquals(200,call("GET","/api/v1/admin/notification-stats",null,admin.access()).status());
+
+        String id=kind(inbox(member.access()),"MEMBER_MESSAGE").path("id").asString();
+        jdbc.update("UPDATE notifications SET created_at=? WHERE id=?",java.sql.Timestamp.from(TIME.instant().minus(Duration.ofDays(91))),id);
+        assertTrue(dispatcher.purge()>=1);
+        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE id=?",Integer.class,id),"90 days of history are kept");
+    }
+    @Test void suspendingAPartnerStopsItsTeamAtOnceAndTerminationIsFinalAndSuperAdminOnly() throws Exception {
+        String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
+        String ownerPhone=jdbc.queryForObject("SELECT phone_e164 FROM users WHERE id=?",String.class,owner.created().text("accountId"));
+        String staffPhone=nextPhone();employee(owner,staffPhone,Set.of("member.scan"));var staff=login(staffPhone,"012345");
+        var admin=login(account(AccountRole.ADMIN));String path=partnerPath(owner)+"/status";
+        assertEquals(204,roleGrants(root,"ADMIN",Set.of("partner.create")).status());
+        assertEquals(403,call("PUT",path,Map.of("status","SUSPENDED","reason","مخالفة"),admin.access()).status(),"partner.create does not suspend");
+        assertEquals(204,roleGrants(root,"ADMIN",Set.of("partner.suspend")).status());
+        assertEquals("REASON_REQUIRED",call("PUT",path,Map.of("status","SUSPENDED"),admin.access()).text("code"));
+        assertEquals(204,call("PUT",path,Map.of("status","SUSPENDED","reason","مخالفة"),admin.access()).status());
+        assertEquals(401,session(owner.access()).status(),"the partner stops at once");
+        assertEquals(401,session(staff.access()).status(),"and so does its team");
+        assertEquals(401,login(ownerPhone,"048291").status());
+        var detail=call("GET",partnerPath(owner),null,admin.access());
+        assertEquals("SUSPENDED",detail.text("status"));assertEquals("مخالفة",detail.text("statusReason"));
+        assertEquals(0,call("GET","/api/v1/public/products?storeId="+owner.created().text("storeId"),null,null).json().path("total").asLong());
+
+        assertEquals(204,call("PUT",path,Map.of("status","ACTIVE"),admin.access()).status());
+        assertEquals(200,login(ownerPhone,"048291").status(),"reactivation restores login");
+
+        assertEquals(403,call("POST",partnerPath(owner)+"/termination",Map.of("reason","إغلاق"),admin.access()).status());
+        assertEquals(400,call("POST",partnerPath(owner)+"/termination",Map.of("reason"," "),root).status());
+        assertEquals(204,call("POST",partnerPath(owner)+"/termination",Map.of("reason","إغلاق نهائي"),root).status());
+        assertEquals("PARTNER_TERMINATED",call("PUT",path,Map.of("status","ACTIVE"),admin.access()).text("code"));
+        assertEquals(401,login(ownerPhone,"048291").status());
+        assertEquals("TERMINATED",jdbc.queryForObject("SELECT status FROM partner_owners WHERE id=?",String.class,partnerId));
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM partner_events WHERE partner_id=? AND action='PARTNER_TERMINATED'",Integer.class,partnerId));
+    }
+    @Test void administrationSeesAPartnerTeamAndOnlyItLiftsItsOwnSuspension() throws Exception {
+        String root=superAccess();var owner=partner();String staffPhone=nextPhone();
+        String staffId=employee(owner,staffPhone,Set.of("member.scan")).text("userId");
+        var staff=login(staffPhone,"012345");var admin=login(account(AccountRole.ADMIN));
+        String list=partnerPath(owner)+"/employees",status=list+"/"+staffId+"/status";
+        assertEquals(403,call("GET",list,null,admin.access()).status());
+        assertEquals(204,roleGrants(root,"ADMIN",Set.of("partner.store.manage")).status());
+        var team=call("GET",list,null,admin.access());
+        assertEquals(200,team.status());assertEquals(staffId,team.json().get(0).path("userId").asString());
+        assertEquals(403,call("PUT",status,Map.of("status","SUSPENDED","reason","شكوى"),admin.access()).status(),"reading is not suspending");
+        assertEquals(204,roleGrants(root,"ADMIN",Set.of("partner.suspend")).status());
+        assertEquals(204,call("PUT",status,Map.of("status","SUSPENDED","reason","شكوى"),admin.access()).status());
+        assertEquals(401,session(staff.access()).status());
+        var seen=call("GET","/api/v1/partner/employees",null,owner.access()).json().get(0);
+        assertTrue(seen.path("suspendedByAdministration").asBoolean());assertEquals("شكوى",seen.path("administrationReason").asString());
+        var refused=call("PUT","/api/v1/partner/employees/"+staffId+"/status",Map.of("status","ACTIVE"),owner.access());
+        assertEquals(409,refused.status());assertEquals("EMPLOYEE_SUSPENDED_BY_ADMINISTRATION",refused.text("code"));
+        assertEquals(204,call("PUT",status,Map.of("status","ACTIVE"),admin.access()).status());
+        assertEquals(200,login(staffPhone,"012345").status());
+        assertFalse(call("GET","/api/v1/partner/employees",null,owner.access()).json().get(0).path("suspendedByAdministration").asBoolean());
+    }
+    @Test void thePointsReportShowsWhatEachPartnerBoughtGaveAndRefundedInThePeriod() throws Exception {
+        String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
+        var m=claimedMember(root,plan(root,"تقرير "+UUID.randomUUID(),6,true));
+        walletPost("/api/v1/admin/wallets/"+partnerId+"/topups",root,10000,UUID.randomUUID(),"CASH");
+        String product=approvedProduct(root,owner,10000,200,null);
+        String kept=sellProducts(owner.access(),UUID.randomUUID(),scanMember(owner.access(),owner,m.code()).text("scanId"),product,2).text("id");
+        String undone=sellProducts(owner.access(),UUID.randomUUID(),scanMember(owner.access(),owner,m.code()).text("scanId"),product,1).text("id");
+        var member=login(m.phone(),"048291");
+        String req=call("POST","/api/v1/partner/sales/"+undone+"/cancellation",Map.of(),owner.access()).json().path("cancellation").path("id").asString();
+        assertEquals(200,call("POST","/api/v1/member/cancellations/"+req+"/accept",null,member.access()).status());
+        String refund=walletPost("/api/v1/partner/wallet/refunds",owner.access(),1000,UUID.randomUUID(),"CASH").text("id");
+        assertEquals(200,call("POST","/api/v1/admin/wallets/requests/"+refund+"/approve",Map.of("payoutMethod","CASH"),root).status());
+        assertNotNull(kept);
+
+        var admin=login(account(AccountRole.ADMIN));
+        assertEquals(403,call("GET","/api/v1/admin/wallets/report",null,admin.access()).status());
+        var report=call("GET","/api/v1/admin/wallets/report",null,root);
+        assertEquals(200,report.status(),report.json().toString());
+        JsonNode row=null;for(var r:report.json().path("rows"))if(partnerId.equals(r.path("partnerId").asString()))row=r;
+        assertNotNull(row);
+        assertEquals(10000,row.path("bought").asLong());
+        assertEquals(400,row.path("granted").asLong(),"the cancelled sale is netted out");
+        assertEquals(1000,row.path("refunded").asLong());
+        assertEquals(8600,row.path("balance").asLong());
+        String today=TIME.instant().atZone(ZoneId.of("Asia/Damascus")).toLocalDate().toString();
+        assertEquals(today,report.text("to"));
+        String yesterday=TIME.instant().atZone(ZoneId.of("Asia/Damascus")).toLocalDate().minusDays(1).toString();
+        var earlier=call("GET","/api/v1/admin/wallets/report?from="+yesterday+"&to="+yesterday,null,root);
+        for(var r:earlier.json().path("rows"))if(partnerId.equals(r.path("partnerId").asString()))assertEquals(0,r.path("bought").asLong());
+        assertEquals("INVALID_PERIOD",call("GET","/api/v1/admin/wallets/report?from="+today+"&to="+yesterday,null,root).text("code"));
+    }
     Response cancel(String access,String saleId) throws Exception {
         return call("POST","/api/v1/partner/sales/"+saleId+"/cancellation",Map.of("reason","خطأ في الكمية"),access);
     }
@@ -1576,16 +1715,19 @@ class PartnerJourneyTest {
         var m=claimedMember(root,plan(root,"إشعار "+UUID.randomUUID(),6,true));
         var member=login(m.phone(),"048291");
         String product=approvedProduct(root,owner,10000,200,null);
+        // The membership sale already greeted the member; read it so only sale notifications count below.
+        assertEquals(204,call("POST","/api/v1/notifications/read-all",null,member.access()).status());
+        int before=inbox(member.access()).path("items").size();
 
         var refused=sellProducts(owner.access(),UUID.randomUUID(),scanMember(owner.access(),owner,m.code()).text("scanId"),product,1);
         assertEquals("INSUFFICIENT_WALLET_BALANCE",refused.text("code"));
-        assertEquals(0,inbox(member.access()).path("items").size(),"a failed sale leaves no notification");
+        assertEquals(before,inbox(member.access()).path("items").size(),"a failed sale leaves no notification");
 
         walletPost("/api/v1/admin/wallets/"+partnerId+"/topups",root,10000,UUID.randomUUID(),"CASH");
         String saleId=sellProducts(owner.access(),UUID.randomUUID(),scanMember(owner.access(),owner,m.code()).text("scanId"),product,1).text("id");
         var box=inbox(member.access());
         assertEquals(1,box.path("unread").asLong());
-        var n=box.path("items").get(0);
+        var n=kind(box,"SALE_RECEIPT");
         assertEquals("SALE_RECEIPT",n.path("kind").asString());assertEquals(saleId,n.path("data").path("saleId").asString());
         assertTrue(n.path("body").asString().contains("9,000"),n.path("body").asString());
         assertEquals(204,call("PUT","/api/v1/devices/token",Map.of("token","device-"+UUID.randomUUID(),"platform","ANDROID"),member.access()).status());
@@ -1604,7 +1746,7 @@ class PartnerJourneyTest {
             assertEquals(200,off.status(),off.json().toString());
             assertEquals("UNKNOWN_NOTIFICATION_KIND",call("PUT","/api/v1/admin/notification-settings",Map.of("changes",List.of(Map.of("kind","NOPE","enabled",false))),root).text("code"));
             sellProducts(owner.access(),UUID.randomUUID(),scanMember(owner.access(),owner,m.code()).text("scanId"),product,1);
-            assertEquals(1,inbox(member.access()).path("items").size(),"a switched-off kind is not raised");
+            assertEquals(before+1,inbox(member.access()).path("items").size(),"a switched-off kind is not raised");
         } finally {
             call("PUT","/api/v1/admin/notification-settings",Map.of("changes",List.of(Map.of("kind","SALE_RECEIPT","enabled",true))),root);
         }

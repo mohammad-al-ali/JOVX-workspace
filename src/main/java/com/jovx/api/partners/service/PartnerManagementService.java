@@ -24,7 +24,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 @Profile("local-postgres")
 public class PartnerManagementService {
-  static final String CREATE = "partner.create", STORES = "partner.store.manage", PIN_RESET = "partner.pin.reset";
+  static final String CREATE = "partner.create", STORES = "partner.store.manage", PIN_RESET = "partner.pin.reset",
+      SUSPEND = "partner.suspend";
+  /** Who may open the administration partner list and detail. */
+  static final Set<String> READERS = Set.of(CREATE, STORES, SUSPEND);
   private final PartnerRepository repository;
   private final TransactionTemplate tx;
   private final AdministrationAccess admin;
@@ -59,7 +62,7 @@ public class PartnerManagementService {
   public List<PartnerSummary> list(UUID actor, UUID sid, String query, int offset, int limit) {
     return tx.execute(
         s -> {
-          admin.requireAny(actor, sid, Set.of(CREATE, STORES));
+          admin.requireAny(actor, sid, READERS);
           String search = query == null || query.isBlank() ? null : query.strip();
           List<UUID> owners =
               search == null ? List.of() : directory.search("PARTNER", search, 100);
@@ -86,7 +89,7 @@ public class PartnerManagementService {
   public PartnerDetail detail(UUID actor, UUID sid, UUID partner) {
     return tx.execute(
         s -> {
-          admin.requireAny(actor, sid, Set.of(CREATE, STORES));
+          admin.requireAny(actor, sid, READERS);
           return detail(owner(partner, false));
         });
   }
@@ -185,7 +188,9 @@ public class PartnerManagementService {
         account == null ? null : account.phone(),
         owner.status(),
         owner.minimum(),
-        repository.storeDetails(owner.id()));
+        repository.storeDetails(owner.id()),
+        repository.statusNote(owner.id()).map(Map.Entry::getKey).orElse(null),
+        repository.statusNote(owner.id()).map(Map.Entry::getValue).orElse(null));
   }
 
   private StoreCreatedResponse addStore(UUID actor, Owner owner, StoreRequest request) {

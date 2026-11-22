@@ -52,6 +52,15 @@ public class WalletController {
     return wallets.summaries(id(a), sid(a));
   }
 
+  @GetMapping("/api/v1/admin/wallets/report")
+  @PreAuthorize(ADMIN)
+  public PointsReport report(
+      JwtAuthenticationToken a,
+      @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate from,
+      @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate to) {
+    return wallets.report(id(a), sid(a), from, to);
+  }
+
   @GetMapping("/api/v1/admin/wallets/requests")
   @PreAuthorize(ADMIN)
   public List<RequestView> requests(JwtAuthenticationToken a, @RequestParam(required = false) RequestStatus status) {

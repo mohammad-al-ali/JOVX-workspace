@@ -73,11 +73,12 @@ public final class NotificationRepository {
 
   /** Due rows, locked so parallel dispatchers never send the same notification twice. */
   public List<Pending> lockDue(Instant now, int limit) {
-    return jdbc.query("SELECT o.notification_id,n.account_id,n.title,n.body,n.data::text,o.attempts"
+    return jdbc.query("SELECT o.notification_id,n.account_id,n.kind,n.title,n.body,n.data::text,o.attempts"
             + " FROM notification_outbox o JOIN notifications n ON n.id=o.notification_id"
             + " WHERE o.status='PENDING' AND o.next_attempt_at<=? ORDER BY o.next_attempt_at LIMIT ?"
             + " FOR UPDATE OF o SKIP LOCKED",
-        (r, i) -> new Pending(uuid(r, 1), uuid(r, 2), r.getString(3), r.getString(4), map(r.getString(5)), r.getInt(6)),
+        (r, i) -> new Pending(uuid(r, 1), uuid(r, 2), r.getString(3), r.getString(4), r.getString(5),
+            map(r.getString(6)), r.getInt(7)),
         ts(now), limit);
   }
 
@@ -89,6 +90,43 @@ public final class NotificationRepository {
   public void retryLater(UUID notification, int attempts, Instant next, String error, Instant now) {
     jdbc.update("UPDATE notification_outbox SET attempts=?,next_attempt_at=?,last_error=?,updated_at=? WHERE notification_id=?",
         attempts, ts(next), error, ts(now), notification.toString());
+  }
+
+  // ---- mutes (push only; the inbox keeps everything) ----
+
+  public boolean muted(UUID account, String kind) {
+    return Boolean.TRUE.equals(jdbc.queryForObject(
+        "SELECT EXISTS(SELECT 1 FROM notification_mutes WHERE account_id=? AND kind=?)", Boolean.class,
+        account.toString(), kind));
+  }
+
+  public Set<String> mutedKinds(UUID account) {
+    return new HashSet<>(jdbc.queryForList("SELECT kind FROM notification_mutes WHERE account_id=?", String.class,
+        account.toString()));
+  }
+
+  public void setMuted(UUID account, String kind, boolean muted, Instant now) {
+    if (muted)
+      jdbc.update("INSERT INTO notification_mutes(account_id,kind,updated_at) VALUES (?,?,?) ON CONFLICT DO NOTHING",
+          account.toString(), kind, ts(now));
+    else jdbc.update("DELETE FROM notification_mutes WHERE account_id=? AND kind=?", account.toString(), kind);
+  }
+
+  // ---- monitoring and retention ----
+
+  /** status → count for notifications created since {@code since}. */
+  public Map<String, Long> outboxCounts(Instant since) {
+    var result = new HashMap<String, Long>();
+    jdbc.query("SELECT o.status,COUNT(*) FROM notification_outbox o JOIN notifications n ON n.id=o.notification_id"
+            + " WHERE n.created_at>=? GROUP BY o.status",
+        (org.springframework.jdbc.core.RowCallbackHandler) r -> result.put(r.getString(1), r.getLong(2)), ts(since));
+    return result;
+  }
+
+  public int purgeBefore(Instant cutoff) {
+    jdbc.update("DELETE FROM notification_outbox WHERE notification_id IN (SELECT id FROM notifications WHERE created_at<?)",
+        ts(cutoff));
+    return jdbc.update("DELETE FROM notifications WHERE created_at<?", ts(cutoff));
   }
 
   // ---- devices ----
@@ -120,12 +158,20 @@ public final class NotificationRepository {
         requestId.toString()));
   }
 
-  public void insertMessage(UUID id, UUID requestId, UUID partner, String title, String body, int recipients,
-      UUID actor, Instant now) {
-    jdbc.update("INSERT INTO admin_messages(id,request_id,partner_id,title,body,recipients,sent_by,created_at)"
-            + " VALUES (?,?,?,?,?,?,?,?)",
-        id.toString(), requestId.toString(), partner == null ? null : partner.toString(), title, body, recipients,
-        actor.toString(), ts(now));
+  public void insertMessage(UUID id, UUID requestId, MessageAudience audience, UUID partner, String title, String body,
+      int recipients, UUID actor, Instant now) {
+    jdbc.update("INSERT INTO admin_messages(id,request_id,audience,partner_id,title,body,recipients,sent_by,created_at)"
+            + " VALUES (?,?,?,?,?,?,?,?,?)",
+        id.toString(), requestId.toString(), audience.name(), partner == null ? null : partner.toString(), title, body,
+        recipients, actor.toString(), ts(now));
+  }
+
+  public List<SentMessage> messages(int limit) {
+    return jdbc.query("SELECT id,audience,partner_id,title,body,recipients,created_at FROM admin_messages"
+            + " ORDER BY created_at DESC,id DESC LIMIT ?",
+        (r, i) -> new SentMessage(uuid(r, 1), MessageAudience.valueOf(r.getString(2)), uuid(r, 3), r.getString(4),
+            r.getString(5), r.getInt(6), instant(r, 7)),
+        limit);
   }
 
   /** Serializes retries of one message request. */

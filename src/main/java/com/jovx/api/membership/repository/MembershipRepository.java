@@ -135,6 +135,25 @@ public final class MembershipRepository {
         seller.toString(), ts(now));
   }
 
+  /** Members whose current term ends in [from, to); suspended cards still get the reminder. */
+  public List<Member> membersExpiringBetween(Instant from, Instant to) {
+    return jdbc.query("SELECT " + MEMBER_COLUMNS + " FROM members WHERE expires_at>=? AND expires_at<? ORDER BY expires_at",
+        MEMBER, Timestamp.from(from), Timestamp.from(to));
+  }
+
+  /** False when this stage was already sent for this term end. */
+  public boolean recordReminder(UUID member, Instant expiresAt, String stage, Instant now) {
+    return jdbc.update("INSERT INTO membership_expiry_reminders(member_account_id,expires_at,stage,sent_at) VALUES (?,?,?,?)"
+        + " ON CONFLICT DO NOTHING", member.toString(), Timestamp.from(expiresAt), stage, Timestamp.from(now)) == 1;
+  }
+
+  /** Accounts whose membership is current and claimed (they can sign in and read messages). */
+  public List<UUID> currentMemberAccounts(Instant now) {
+    return jdbc.query("SELECT m.account_id FROM members m JOIN users u ON u.id=m.account_id"
+            + " WHERE m.starts_at<=? AND m.expires_at>? AND u.status='ACTIVE'",
+        (r, i) -> UUID.fromString(r.getString(1).strip()), Timestamp.from(now), Timestamp.from(now));
+  }
+
   public Optional<Member> member(UUID account) {
     return first(jdbc.query("SELECT " + MEMBER_COLUMNS + " FROM members WHERE account_id=?", MEMBER, account.toString()));
   }

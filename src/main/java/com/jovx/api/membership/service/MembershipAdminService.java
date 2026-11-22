@@ -28,12 +28,14 @@ public class MembershipAdminService {
   private final AccountDirectory directory;
   private final TransactionTemplate tx;
   private final Clock clock;
+  private final MembershipNotices notices;
 
   public MembershipAdminService(
       MembershipRepository repository, AdministrationAccess access, MemberAccounts accounts,
-      AccountDirectory directory, @Qualifier("membershipTransactions") TransactionTemplate tx, Clock clock) {
+      AccountDirectory directory, @Qualifier("membershipTransactions") TransactionTemplate tx, Clock clock,
+      MembershipNotices notices) {
     this.repository = repository; this.access = access; this.accounts = accounts;
-    this.directory = directory; this.tx = tx; this.clock = clock;
+    this.directory = directory; this.tx = tx; this.clock = clock; this.notices = notices;
   }
 
   // ---- plans ----
@@ -137,6 +139,7 @@ public class MembershipAdminService {
       var payment = payment(r.requestId(), member, plan, PaymentKind.SALE, r.payment(), null, expires, actor, now);
       repository.insertPayment(payment);
       repository.event(member, actor, "MEMBERSHIP_SOLD", now);
+      notices.sold(member, plan.name(), expires, now);
       return new MembershipTermResult(member, number, expires, view(payment, plan.name(), Map.of()));
     });
   }
@@ -161,6 +164,7 @@ public class MembershipAdminService {
       var payment = payment(r.requestId(), memberId, plan, PaymentKind.RENEWAL, r.payment(), member.expiresAt(), expires, actor, now);
       repository.insertPayment(payment);
       repository.event(memberId, actor, "MEMBERSHIP_RENEWED", now);
+      notices.renewed(memberId, plan.name(), expires, now);
       return new MembershipTermResult(memberId, member.memberNumber(), expires, view(payment, plan.name(), Map.of()));
     });
   }

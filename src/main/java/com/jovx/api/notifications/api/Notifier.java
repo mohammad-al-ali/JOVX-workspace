@@ -24,6 +24,12 @@ public interface Notifier {
   String PRODUCT_REVIEWED = "PRODUCT_REVIEWED";
   /** Partner: a message from administration. data: messageId. */
   String ADMIN_MESSAGE = "ADMIN_MESSAGE";
+  /** Member: a membership was sold or renewed. */
+  String MEMBERSHIP_RENEWED = "MEMBERSHIP_RENEWED";
+  /** Member: the term ends in 7 days or today (10:00 Damascus). */
+  String MEMBERSHIP_EXPIRING = "MEMBERSHIP_EXPIRING";
+  /** Member: a message from administration. data: messageId. */
+  String MEMBER_MESSAGE = "MEMBER_MESSAGE";
 
   void notify(UUID account, String kind, String title, String body, Map<String, String> data, Instant now);
 }

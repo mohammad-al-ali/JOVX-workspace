@@ -21,8 +21,16 @@ public final class NotificationModels {
       Instant readAt) {}
 
   /** A due outbox row joined with what the push needs. */
-  public record Pending(UUID notificationId, UUID accountId, String title, String body, Map<String, String> data,
-      int attempts) {}
+  public record Pending(UUID notificationId, UUID accountId, String kind, String title, String body,
+      Map<String, String> data, int attempts) {}
+
+  public enum MessageAudience { PARTNERS, MEMBERS }
+
+  public record SentMessage(UUID id, MessageAudience audience, UUID partnerId, String title, String body,
+      int recipients, Instant createdAt) {}
+
+  /** Notifications retained in inboxes; older ones are deleted by the daily cleanup. */
+  public static final java.time.Duration RETENTION = java.time.Duration.ofDays(90);
 
   public record EventSetting(String kind, Audience audience, boolean enabled) {}
 

@@ -103,7 +103,19 @@ public final class PartnerDtos {
       String phone,
       String status,
       BigDecimal minimumDiscountPercent,
-      List<StoreDetail> stores) {}
+      List<StoreDetail> stores,
+      String statusReason,
+      java.time.Instant statusChangedAt) {}
+
+  /** status: ACTIVE or SUSPENDED; a reason is required to suspend. */
+  public record PartnerStatusRequest(
+      @NotNull @Pattern(regexp = "ACTIVE|SUSPENDED") String status, @Size(max = 300) String reason) {}
+
+  public record TerminationRequest(@NotBlank @Size(max = 300) String reason) {}
+
+  /** Administration suspends or lifts its own suspension of a partner employee. */
+  public record EmployeeAdminStatusRequest(
+      @NotNull @Pattern(regexp = "ACTIVE|SUSPENDED") String status, @Size(max = 300) String reason) {}
 
   public record DiscountRequest(
       @NotNull @DecimalMin("0") @DecimalMax("100") @Digits(integer = 3, fraction = 2)
@@ -150,7 +162,9 @@ public final class PartnerDtos {
       String phone,
       String status,
       Set<UUID> storeIds,
-      Set<String> permissions) {}
+      Set<String> permissions,
+      boolean suspendedByAdministration,
+      String administrationReason) {}
 
   public record EmployeePinRequest(@NotNull @Pattern(regexp = "[0-9]{6}") String pin) {
     @Override
