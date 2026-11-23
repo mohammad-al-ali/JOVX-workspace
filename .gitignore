@@ -1,0 +1,6 @@
+# Workspace repo: tracks only shared docs and Claude config.
+# The three projects are their own git repos.
+/JOVX-Admin/
+/JOVX-Member/
+/JOVX-backend/
+.claude/settings.local.json

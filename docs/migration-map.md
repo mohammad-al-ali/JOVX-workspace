@@ -1,0 +1,92 @@
+# Migration map: Supabase → Spring
+
+Generated from a scan on 2026-11-23. **Update the row in the same change that moves a feature.**
+
+Status values — Backend: `none` (nothing yet) · `partial` (some endpoints exist, verify coverage) · `done`.
+Flutter: `supabase` (still calls Supabase) · `api` (uses generated API client) · `n/a`.
+
+Spring modules that exist: `security`, `membership`, `partners`, `catalog`, `points`, `sales`, `wallets`, `notifications`, `releases`.
+As of this scan **neither app calls the Spring API yet** (`api/v1` appears nowhere in `lib/`). Both still use Supabase.
+
+## 0. Foundations (do first)
+
+| # | Task | Status |
+|---|---|---|
+| F1 | Spring: OpenAPI (springdoc) enabled, error body standardised, CORS/limits reviewed | todo |
+| F2 | Generated Dart client package `jovx_api_client` shared by both apps | todo |
+| F3 | Flutter: Riverpod root, go_router, secure token store, one HTTP interceptor (auth + refresh + errors) | todo |
+| F4 | Config via `--dart-define` (API base URL). Remove hardcoded Supabase URL/key at the end | todo |
+| F5 | Load Supabase test data into Spring's PostgreSQL (export → import script; no prod data yet) | todo |
+| F6 | Storage: image upload/serve through Spring `ImageStore` (replaces `store-image-upload`, `admin-ad-image`, avatars) | partial |
+
+## 1. Auth and accounts
+
+| Legacy (Supabase) | App | Spring module / endpoint | Backend | Flutter |
+|---|---|---|---|---|
+| `internal-member-login`, `internal-card-auth` | Member | `security` `/api/v1/auth/login` | partial | supabase |
+| `internal-partner-login`, `partner-first-login-pin` | Member | `security` | partial | supabase |
+| `internal-courier-login`, `courier-first-login-pin` | Member | `security` (courier role) | none | supabase |
+| `family-member-login`, `family-member-activate`, `member-family` | Member | `membership` | none | supabase |
+| `internal-member-activate`, `internal-partner-activate`, `internal-member-reset-pin` | Member | `security` / `membership` `/member/claim` | partial | supabase |
+| `internal-admin-login` + Supabase `auth/v1/token` refresh | Admin, Member | `security` `/auth/refresh` | partial | supabase |
+| `member-rotate-recovery`, `member-account-deletion`, `admin-account-deletions` | Both | `security` | none | supabase |
+| `member-me`, `member-avatar` | Member | `membership` `/member/me` | partial | supabase |
+
+## 2. Membership, cards, codes
+
+| Legacy | App | Spring | Backend | Flutter |
+|---|---|---|---|---|
+| `admin-cards`, `admin-create-activation-code`, `membership-renewal`, `admin-membership-review` | Admin | `membership` `/admin/member-cards`, `/admin/members/*`, `/membership-plans` | partial | supabase |
+| `admin-member-details` | Admin | `membership` `/admin/members/{id}` | partial | supabase |
+| `member-scan-token` | Member | `membership` / `sales` | partial | supabase |
+
+## 3. Partners, stores, wallets, sales (POS)
+
+| Legacy | App | Spring | Backend | Flutter |
+|---|---|---|---|---|
+| `admin-partners`, `admin-create-partner-with-pin`, `partner-profile`, `partner-me`, `partner-location` | Admin, Member | `partners` | partial | supabase |
+| `partner-store`, `admin-store`, `smart-merchant*`, `store-image-upload` | Both | `partners` + `catalog` | partial | supabase |
+| `partner-quote`, `partner-verify-scan`, `partner-transaction`, `partner-reversal`, `partner-stats` | Member (partner mode) | `sales` `/partner/sales/*` | partial | supabase |
+| partner wallets (`partner_wallet_screen`) | Admin | `wallets` `/admin/wallets/*`, `/partner/wallet` | partial | supabase |
+
+## 4. Catalog, store, orders
+
+| Legacy | App | Spring | Backend | Flutter |
+|---|---|---|---|---|
+| `store-catalog`, `public-app-catalog`, `store-events`, `store-member-extras` | Member | `catalog` `/public/*` | partial | supabase |
+| `admin-product-review`, `admin-manage`, `admin-inventory` | Admin | `catalog` `/admin/catalog/*` | partial | supabase |
+| `member-store`, `member-checkout`, `member-fulfillment`, `partner-fulfillment`, `admin-orders` | Both | new `orders` module | none | supabase |
+
+## 5. Grocery and delivery (largest legacy SQL backlog)
+
+| Legacy | App | Spring | Backend | Flutter |
+|---|---|---|---|---|
+| `admin-grocery`, `admin-grocery-orders`, grocery SQL (`backend_migrations/20260827*`, `20260828*`) | Both | new `grocery` module | none | supabase |
+| `courier-delivery`, `delivery-route`, `admin-delivery-ops`, delivery OTP/requeue SQL | Both | new `delivery` module | none | supabase |
+
+## 6. Points, rewards, daily rewards, savings, ads
+
+| Legacy | App | Spring | Backend | Flutter |
+|---|---|---|---|---|
+| `member-points`, `member-points-missions`, `admin-points`, `admin-points-missions` | Both | `points` `/member/points*` | partial | supabase |
+| `member-daily-rewards`, `admin-daily-rewards`, `admin-rewards`, `admin-rewards-package` | Both | new `rewards` module | none | supabase |
+| `member-savings`, `member-experience`, `member-personal-assistant`, `member-home-bootstrap` | Member | aggregate read endpoints per module | none | supabase |
+| `jovx-ads`, `jovx-ad-offer`, `admin-ads`, `admin-ad-image` (+ ad rewarded-views RLS SQL) | Both | new `ads` module | none | supabase |
+
+## 7. Notifications, support, legal, releases
+
+| Legacy | App | Spring | Backend | Flutter |
+|---|---|---|---|---|
+| `member-notifications`, `admin-notifications`, `notification-scheduler`, push tokens | Both | `notifications` `/notifications*`, `/devices/token/removal` | partial | supabase |
+| `support-member`, `support-admin` | Both | new `support` module (or `notifications` messages) | partial | supabase |
+| `jovx-legal` | Member | static content endpoint | none | supabase |
+| app updates | Both | `releases` `/app-updates` | done | n/a |
+
+## Suggested order
+
+1. Foundations F1–F5.
+2. Auth (section 1) — everything else depends on it.
+3. Read-only: catalog (4), public partners, releases, notifications read.
+4. Partner/POS and wallets (3), points (6).
+5. Orders, grocery, delivery, rewards, ads (4–6) — highest risk; idempotency + strong tests.
+6. Delete legacy folders and Supabase config; archive this file's finished rows.
