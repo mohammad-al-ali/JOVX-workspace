@@ -1,0 +1,8 @@
+JOVX member 0.17.79+1779 — 2026-11-09
+Flutter 3.47.4 / Dart 3.13.3.
+flutter pub get: passed; locked dependencies unchanged.
+Analyzer: 0 errors, 2 existing warnings and 2 infos.
+Flutter targeted tests: 14 passed.
+Backend handler tests: 10 passed. Atomic activation SQL tests passed inside ROLLBACK.
+Live negative HTTP checks: former submission 410, unknown card 404, unauthenticated administration 401.
+Android APK: NOT built or included. Physical camera/device acceptance: NOT performed.

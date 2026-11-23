@@ -1,0 +1,34 @@
+00:00 +0: loading /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/partner_portal_v1780_test.dart
+00:00 +0: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/partner_portal_v1780_test.dart: wallet leads activity tab and topup opens existing wallet flow
+00:00 +1: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/partner_portal_v1780_test.dart: wallet leads activity tab and topup opens existing wallet flow
+00:00 +2: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/partner_portal_v1780_test.dart: wallet leads activity tab and topup opens existing wallet flow
+00:00 +3: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/partner_portal_v1780_test.dart: wallet leads activity tab and topup opens existing wallet flow
+00:00 +3: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/card_registration_admin_v1779_test.dart: registered EAN-13 is checked unchanged for activation
+[JOVX NET] POST internal-card-auth 200 20ms
+00:00 +4: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/partner_portal_v1780_test.dart: wallet leads activity tab and topup opens existing wallet flow
+00:00 +4: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/card_registration_admin_v1779_test.dart: unregistered card fails instead of entering a request flow
+[JOVX NET] POST internal-card-auth 404 4ms
+00:00 +5: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/partner_portal_v1780_test.dart: wallet leads activity tab and topup opens existing wallet flow
+00:00 +5: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/card_registration_admin_v1779_test.dart: registered wrapped physical credential stays exact
+[JOVX NET] POST internal-card-auth 200 1ms
+00:00 +6: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/partner_portal_v1780_test.dart: wallet leads activity tab and topup opens existing wallet flow
+00:00 +6: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/card_registration_admin_v1779_test.dart: registered legacy card in wrapper still falls back after unknown physical token
+[JOVX NET] POST internal-card-auth 404 1ms
+[JOVX NET] POST internal-card-auth 200 0ms
+00:00 +7: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/partner_portal_v1780_test.dart: wallet leads activity tab and topup opens existing wallet flow
+00:00 +7: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/card_registration_admin_v1779_test.dart: registered-card activation carries PIN and profile without former request proof
+[JOVX NET] POST internal-card-auth 200 0ms
+00:00 +8: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/partner_portal_v1780_test.dart: wallet leads activity tab and topup opens existing wallet flow
+00:01 +9: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/partner_unlisted_sale_v1780_test.dart: unlisted option keeps catalog products and shows optional zero points
+00:01 +10: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/partner_unlisted_sale_v1780_test.dart: unlisted option keeps catalog products and shows optional zero points
+00:01 +11: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/partner_product_price_round_trip_test.dart: unchanged partner product keeps whole-SYP values
+00:01 +12: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/partner_product_price_round_trip_test.dart: unchanged partner product keeps whole-SYP values
+00:01 +13: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/partner_product_price_round_trip_test.dart: unchanged partner product keeps whole-SYP values
+00:01 +14: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/partner_product_price_round_trip_test.dart: unchanged partner product keeps whole-SYP values
+00:01 +15: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/partner_product_price_round_trip_test.dart: unchanged partner product keeps whole-SYP values
+00:01 +16: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/partner_product_price_round_trip_test.dart: unchanged partner product keeps whole-SYP values
+00:02 +17: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/partner_experience_v01757_test.dart: full store amounts and Arabic quantities preserve their units
+00:02 +18: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/partner_experience_v01757_test.dart: new product has photos and saving stays in the editor without duplicate create
+00:03 +19: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/partner_experience_v01757_test.dart: back preserves the editing route until the draft choice is confirmed
+00:04 +20: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/partner_experience_v01757_test.dart: order refreshes share one request and a failed refresh is visible
+00:04 +21: All tests passed!

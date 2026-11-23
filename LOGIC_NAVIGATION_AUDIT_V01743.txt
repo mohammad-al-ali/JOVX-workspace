@@ -1,0 +1,16 @@
+JOVX Member v0.17.43+1743
+Logic & Navigation Hardening
+
+STATIC VALIDATION: PASS (12/12 source checks)
+Runtime Flutter validation: NOT RUN in this environment (Flutter/Dart SDK unavailable).
+
+Critical fixes:
+- Unified production Store state via JovxStoreController.shared.
+- Added in-flight-safe Store initialization.
+- Preserved shared Store state across guest -> member transition and refreshed member extras.
+- Replaced dead member-login callbacks in Home/Partner/Push/Store Notifications.
+- Added member gates for rewards, orders, grocery orders, and Dukkan entry.
+- Removed active Nasef/Abu Watan selector from Profile.
+- Removed courier promise from Member login hint.
+- Partner favorite failures now show a visible error.
+- Synced version metadata/release gates to 0.17.43+1743.

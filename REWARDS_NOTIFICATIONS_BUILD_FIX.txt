@@ -1,0 +1,9 @@
+JOVX Flutter v0.9.8 Rewards Notifications Build Fix
+Base: JOVX-Flutter-v0.9.6-Rewards-Core-RC + notifications integration from v0.9.7
+Fixes:
+- Replaced invalid Dart String(...) constructor calls in MyRewardsScreen with safe .toString().
+- Verified no remaining String(...) constructor patterns under lib/.
+- Verified all relative Dart imports under lib/ resolve to existing files.
+- Rewards notifications remain connected to member-notifications v4 and MyRewardsScreen.
+- Notification bell counts total unread notifications including rewards.
+Note: Flutter SDK was unavailable in the build environment, so flutter analyze / assembleDebug could not be executed here.

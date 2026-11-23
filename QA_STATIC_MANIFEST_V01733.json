@@ -1,0 +1,25 @@
+{
+  "version": "0.17.34+1734",
+  "package": "com.jovx.app",
+  "channel": "Production Candidate",
+  "static_checks": {
+    "dart_files_checked": 212,
+    "dart_balance": "pass",
+    "structured_files_parse": "pass",
+    "literal_asset_refs": "pass",
+    "unused_private_helpers": "pass",
+    "legacy_live_identity_refs": "pass",
+    "dart_security_text_scan": "pass",
+    "static_contract_assertions_evaluated": 195,
+    "static_contract_mismatches": 0
+  },
+  "runtime_checks_pending": [
+    "flutter pub get",
+    "flutter analyze --fatal-infos --fatal-warnings",
+    "flutter test",
+    "flutter build apk --profile",
+    "flutter build appbundle --release",
+    "jarsigner -verify"
+  ],
+  "pubspec_lock": "must_be_generated_on_release_machine"
+}

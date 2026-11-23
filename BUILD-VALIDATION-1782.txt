@@ -1,0 +1,7 @@
+Version: 0.17.82+1782
+Flutter: 3.47.4
+APK: NOT BUILT
+Physical device: NOT TESTED
+Targeted Flutter tests: 9 passed
+Analyzer: 0 errors
+SQL delivery integration: passed in rollback transaction

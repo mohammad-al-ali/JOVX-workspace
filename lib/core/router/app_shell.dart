@@ -1,0 +1,370 @@
+import 'package:flutter/services.dart';
+import 'package:flutter/material.dart';
+
+import '../../features/card/presentation/card_screen.dart';
+import '../../features/home/presentation/home_screen.dart';
+import '../../features/ads/presentation/rewarded_ads_screen.dart';
+import '../../features/partners/presentation/partners_screen.dart';
+import '../../features/profile/presentation/profile_screen.dart';
+import '../../features/store/presentation/store_screen.dart';
+import '../app/jovx_controller.dart';
+import '../diagnostics/jovx_performance_telemetry.dart';
+import '../widgets/jovx_premium_bottom_nav.dart';
+
+final GlobalKey<JovxAppShellState> jovxAppShellKey =
+    GlobalKey<JovxAppShellState>();
+
+int? _pendingJovxShellTab;
+
+int? jovxShellTabForNotificationPayload(Map<String, dynamic> payload) {
+  final kind = (payload['kind'] ?? payload['type'] ?? '')
+      .toString()
+      .trim()
+      .toLowerCase();
+  var action = (payload['action_type'] ?? '').toString().trim().toLowerCase();
+  if (action.isEmpty) {
+    action = switch (kind) {
+      'order_status' => 'order',
+      'reward_won' => 'prize',
+      'support_reply' => 'support',
+      _ => '',
+    };
+  }
+
+  return switch (action) {
+    'home' || 'main' => 0,
+    'partners' || 'partner' || 'offer' || 'offers' => 1,
+    'store' || 'product' || 'order' || 'orders' => 2,
+    'membership' || 'card' => 3,
+    'watch' || 'watch_earn' || 'rewarded' || 'rewarded_watch' => 4,
+    'profile' ||
+    'account' ||
+    'prize' ||
+    'rewards' ||
+    'savings' ||
+    'support' => 0,
+    _ => null,
+  };
+}
+
+void seedJovxShellTabFromNotificationPayload(Map<String, dynamic> payload) {
+  final tab = jovxShellTabForNotificationPayload(payload);
+  if (tab != null) _pendingJovxShellTab = tab;
+}
+
+Future<bool> requestJovxShellTab(int tabIndex) async {
+  if (tabIndex < 0 || tabIndex > 4) return false;
+
+  final state = jovxAppShellKey.currentState;
+  if (state != null) {
+    state.selectExternalTab(tabIndex);
+    await Future<void>.delayed(Duration.zero);
+    return state.currentIndex == tabIndex;
+  }
+
+  _pendingJovxShellTab = tabIndex;
+  for (var attempt = 0; attempt < 40; attempt++) {
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    final mountedState = jovxAppShellKey.currentState;
+    if (mountedState == null) continue;
+    final pending = _pendingJovxShellTab;
+    if (pending != null) {
+      mountedState.selectExternalTab(pending);
+      _pendingJovxShellTab = null;
+      await Future<void>.delayed(Duration.zero);
+    }
+    return mountedState.currentIndex == tabIndex;
+  }
+  return false;
+}
+
+class AppShell extends StatefulWidget {
+  final JovxController controller;
+
+  const AppShell({super.key, required this.controller});
+
+  @override
+  State<AppShell> createState() => JovxAppShellState();
+}
+
+class JovxAppShellState extends State<AppShell> {
+  late int index;
+  late final ValueNotifier<int> activeIndex;
+  late final List<Widget?> pages;
+
+  @override
+  void initState() {
+    super.initState();
+    // Consume a cold-start destination before the first AppShell frame. This
+    // prevents Home (index 0) from becoming the visible default when Android
+    // launched the process from a notification.
+    index = _pendingJovxShellTab ?? 0;
+    _pendingJovxShellTab = null;
+    activeIndex = ValueNotifier<int>(index);
+    pages = List<Widget?>.filled(5, null, growable: false);
+    pages[index] = _createPage(index);
+  }
+
+  @override
+  void dispose() {
+    activeIndex.dispose();
+    super.dispose();
+  }
+
+  Object? _controllerRevisionFor(int pageIndex) {
+    final controller = widget.controller;
+    return switch (pageIndex) {
+      // Home depends on the member snapshot, catalog/loading state, reward gate,
+      // and local discovery coordinates. Ignore unrelated controller toggles.
+      0 => (
+        controller.loggedIn,
+        controller.member,
+        controller.dailyRewardStatus,
+        controller.pointsBalance,
+        controller.experience,
+        controller.catalog,
+        controller.catalogLoading,
+        controller.catalogError,
+        controller.userLatitude,
+        controller.userLongitude,
+      ),
+      // Partners also consumes member experience/favorites.
+      1 => (
+        controller.loggedIn,
+        controller.catalog,
+        controller.catalogLoading,
+        controller.catalogError,
+        controller.experience,
+        controller.userLatitude,
+        controller.userLongitude,
+      ),
+      // Store owns a dedicated controller that forwards only membership/points
+      // changes from the app controller, so the shell must not rebuild it too.
+      2 => null,
+      3 => (
+        controller.loggedIn,
+        controller.member,
+        controller.memberSavings,
+        controller.pointsBalance,
+      ),
+      4 => (controller.loggedIn, controller.pointsBalance),
+      _ => null,
+    };
+  }
+
+  Widget _createPage(int pageIndex) {
+    return _ActiveControllerPage(
+      controller: widget.controller,
+      activeIndex: activeIndex,
+      pageIndex: pageIndex,
+      revision: () => _controllerRevisionFor(pageIndex),
+      builder: () {
+        switch (pageIndex) {
+          case 0:
+            return HomeScreen(
+              controller: widget.controller,
+              onSelectTab: _selectOrOpenProfile,
+            );
+          case 1:
+            return PartnersScreen(
+              controller: widget.controller,
+              listenToController: false,
+            );
+          case 2:
+            return StoreScreen(controller: widget.controller);
+          case 3:
+            return CardScreen(
+              controller: widget.controller,
+              onSelectTab: _selectOrOpenProfile,
+            );
+          case 4:
+            return RewardedAdsScreen(
+              controller: widget.controller,
+              onProfileTap: _openProfile,
+            );
+          default:
+            return const SizedBox.shrink();
+        }
+      },
+    );
+  }
+
+  int get currentIndex => index;
+
+  void selectExternalTab(int next) {
+    if (!mounted || next < 0 || next > 4) return;
+    _select(next);
+  }
+
+  void _selectOrOpenProfile(int next) {
+    if (next == 4) {
+      _openProfile();
+      return;
+    }
+    _select(next);
+  }
+
+  Future<void> _openProfile() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => ProfileScreen(controller: widget.controller),
+      ),
+    );
+  }
+
+  void _select(int next) {
+    if (next == index) return;
+    final previous = index;
+    final stopwatch = Stopwatch()..start();
+
+    if (pages[next] == null) {
+      pages[next] = _createPage(next);
+    }
+
+    setState(() => index = next);
+    activeIndex.value = next;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      JovxPerformanceTelemetry.recordDuration(
+        category: 'navigation',
+        name: 'tab_switch',
+        durationMs: stopwatch.elapsedMilliseconds,
+        detail: '$previous->$next',
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        if (index != 0) {
+          _select(0);
+          return;
+        }
+        await SystemNavigator.pop();
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: IndexedStack(
+            index: index,
+            children: List<Widget>.generate(
+              pages.length,
+              (i) => TickerMode(
+                enabled: i == index,
+                child: RepaintBoundary(
+                  child: pages[i] ?? const SizedBox.shrink(),
+                ),
+              ),
+              growable: false,
+            ),
+          ),
+        ),
+        bottomNavigationBar: JovxPremiumBottomNav(
+          selectedIndex: index,
+          onSelected: _select,
+        ),
+      ),
+    );
+  }
+}
+
+class _ActiveControllerPage extends StatefulWidget {
+  final JovxController controller;
+  final ValueNotifier<int> activeIndex;
+  final int pageIndex;
+  final Object? Function() revision;
+  final Widget Function() builder;
+
+  const _ActiveControllerPage({
+    required this.controller,
+    required this.activeIndex,
+    required this.pageIndex,
+    required this.revision,
+    required this.builder,
+  });
+
+  @override
+  State<_ActiveControllerPage> createState() => _ActiveControllerPageState();
+}
+
+class _ActiveControllerPageState extends State<_ActiveControllerPage> {
+  bool listening = false;
+  Object? lastRevision;
+
+  bool get isActive => widget.activeIndex.value == widget.pageIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    lastRevision = widget.revision();
+    widget.activeIndex.addListener(_activeChanged);
+    _syncControllerListener();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ActiveControllerPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (oldWidget.activeIndex != widget.activeIndex) {
+      oldWidget.activeIndex.removeListener(_activeChanged);
+      widget.activeIndex.addListener(_activeChanged);
+    }
+
+    if (oldWidget.controller != widget.controller && listening) {
+      oldWidget.controller.removeListener(_controllerChanged);
+      listening = false;
+    }
+
+    lastRevision = widget.revision();
+    _syncControllerListener();
+  }
+
+  @override
+  void dispose() {
+    widget.activeIndex.removeListener(_activeChanged);
+    if (listening) {
+      widget.controller.removeListener(_controllerChanged);
+    }
+    super.dispose();
+  }
+
+  void _activeChanged() {
+    final wasListening = listening;
+    _syncControllerListener();
+
+    // The page leaving the foreground does not need a rebuild. The page that
+    // becomes active rebuilds only when relevant controller state changed while
+    // it was parked in IndexedStack.
+    if (!wasListening && listening) {
+      final nextRevision = widget.revision();
+      final changed = nextRevision != lastRevision;
+      lastRevision = nextRevision;
+      if (changed && mounted) setState(() {});
+    }
+  }
+
+  void _syncControllerListener() {
+    final shouldListen = isActive;
+
+    if (shouldListen && !listening) {
+      widget.controller.addListener(_controllerChanged);
+      listening = true;
+    } else if (!shouldListen && listening) {
+      widget.controller.removeListener(_controllerChanged);
+      listening = false;
+    }
+  }
+
+  void _controllerChanged() {
+    if (!mounted || !isActive) return;
+    final nextRevision = widget.revision();
+    if (nextRevision == lastRevision) return;
+    lastRevision = nextRevision;
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder();
+}

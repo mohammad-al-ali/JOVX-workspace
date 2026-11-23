@@ -1,0 +1,9 @@
+{
+  "lib/core/router/app_shell.dart": "e3eeb51e3830812c72d3bfb103aae4186d29b830850cdf5a15c9025e8dce3ce6",
+  "lib/core/theme/jovx_theme.dart": "0399c68b76af72e68628191fb1354a3d4fa6cb5eca008c395bd09d0d7646e183",
+  "lib/core/theme/jovx_tokens.dart": "8a3bc8aa7e11675a7abac8c1012c1bd0e0eee87b232ed8c7019bda22ff0c2ec8",
+  "lib/core/design/jovx_colors.dart": "655b4f8695f5b008b40401516309232d3f03a64bda25d71c7cdca434921f05a1",
+  "lib/core/design/jovx_typography.dart": "793d1541027a424a6ae614a3e8779591830db74029221a716ae11322ffd9073d",
+  "lib/core/widgets/jovx_v3_chrome.dart": "f46f40f82e676a19eaccb656f969656048a8b867baeafcde1b4f5c8975e9f079",
+  "lib/features/home/presentation/home_v3_widgets.dart": "cd5fbd20a619fcaf2ce6025554239bd067c7f487da44836ebf1736de0a9dc08f"
+}

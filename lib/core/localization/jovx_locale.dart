@@ -1,0 +1,159 @@
+import 'package:flutter/material.dart';
+
+enum JovxAppLanguage { ar, ku, en }
+
+extension JovxAppLanguageX on JovxAppLanguage {
+  String get code => switch (this) {
+        JovxAppLanguage.ar => 'ar',
+        JovxAppLanguage.ku => 'ku',
+        JovxAppLanguage.en => 'en',
+      };
+
+  String get selectorLabel => switch (this) {
+        JovxAppLanguage.ar => 'عربي',
+        JovxAppLanguage.ku => 'Kurdî',
+        JovxAppLanguage.en => 'English',
+      };
+
+  TextDirection get textDirection =>
+      this == JovxAppLanguage.ar ? TextDirection.rtl : TextDirection.ltr;
+
+  /// Flutter Material does not ship built-in Kurdish Material localizations.
+  /// Entry copy is localized by JOVX, while Material chrome safely uses
+  /// English for Kurdish until a reviewed custom Material delegate is added.
+  Locale get materialLocale =>
+      this == JovxAppLanguage.ar ? const Locale('ar') : const Locale('en');
+}
+
+abstract final class JovxLanguageCodec {
+  static JovxAppLanguage fromCode(String? code) => switch (code) {
+        'ku' => JovxAppLanguage.ku,
+        'en' => JovxAppLanguage.en,
+        _ => JovxAppLanguage.ar,
+      };
+}
+
+class JovxEntryStrings {
+  final JovxAppLanguage language;
+  const JovxEntryStrings(this.language);
+
+  String _pick({required String ar, required String ku, required String en}) =>
+      switch (language) {
+        JovxAppLanguage.ar => ar,
+        JovxAppLanguage.ku => ku,
+        JovxAppLanguage.en => en,
+      };
+
+  String get onboardingOneTitle => _pick(
+        ar: 'خصومات مدينتك… كلها في مكان واحد.',
+        ku: 'Tenzîlatên bajarê te… hemû li yek cih.',
+        en: 'Your city’s discounts. All in one place.',
+      );
+
+  String get onboardingOneBody => _pick(
+        ar: 'مطاعم وكافيهات ومراكز طبية ومتاجر قريبة منك… واستفادة يومية من عضويتك مع شركاء JOVX.',
+        ku: 'Xwaringeh, kafe, navendên tenduristiyê û dikanên nêzîk bibîne… û her roj ji endamtiya xwe ya JOVX sûd werbigire.',
+        en: 'Discover nearby restaurants, cafés, medical centers and shops—and get daily value from your JOVX membership.',
+      );
+
+  String get onboardingTwoTitle => _pick(
+        ar: 'اختَر شريكك في JOVX',
+        ku: 'Hevkarê xwe di JOVX de hilbijêre',
+        en: 'Choose your JOVX companion',
+      );
+
+  String get onboardingTwoBody => _pick(
+        ar: 'هو اللي رح يرافقك، ينبهك للفرص ويساعدك تستفيد أكثر من عضويتك.',
+        ku: 'Ew ê bi te re be, derfetên baş nîşanî te bide û alîkariya te bike ji endamtiya xwe zêdetir sûd werbigire.',
+        en: 'Your companion will surface useful opportunities and help you get more value from your membership.',
+      );
+
+  String get assistantNasef => _pick(ar: 'ناصيف', ku: 'Nasif', en: 'Nasef');
+  String get assistantAbuWatan => _pick(ar: 'أبو وطن', ku: 'Abu Watan', en: 'Abu Watan');
+  String get assistantNasefBlurb => _pick(
+        ar: 'سريع ومباشر ويركز على أقوى فرصة إلك.',
+        ku: 'Rasterast e û li ser derfeta herî bihêz disekine.',
+        en: 'Direct and quick, focused on your strongest opportunity.',
+      );
+  String get assistantAbuWatanBlurb => _pick(
+        ar: 'قريب منك وبيعطيك النصيحة بطريقته.',
+        ku: 'Nêzîk û germ e, şîreta xwe bi şêwaza xwe dide.',
+        en: 'Warm and familiar, with advice in his own style.',
+      );
+  String get chooseAssistantFirst => _pick(
+        ar: 'اختَر ناصيف أو أبو وطن أولاً.',
+        ku: 'Pêşî Nasif an Abu Watan hilbijêre.',
+        en: 'Choose Nasef or Abu Watan first.',
+      );
+
+  String adoptAssistant(String name) => _pick(
+        ar: 'اعتمد $name',
+        ku: '$name hilbijêre',
+        en: 'Choose $name',
+      );
+
+  String get onboardingThreeTitle => _pick(
+        ar: 'وفّر أكثر. اجمع نقاطًا. واربح.',
+        ku: 'Zêdetir teserûf bike. Xal berhev bike. Xelat bistîne.',
+        en: 'Save more. Collect points. Get rewarded.',
+      );
+
+  String get onboardingThreeBody => _pick(
+        ar: 'استخدم JOVX عند الشركاء، تابع نقاطك، وادخل على الجوائز والمكافآت من تطبيق واحد.',
+        ku: 'JOVX li cem hevkaran bikar bîne, xalên xwe bişopîne, û ji yek sepanê bigihîje xelat û mukafatan.',
+        en: 'Use JOVX with partners, track your points, and unlock rewards and prizes from one app.',
+      );
+
+  String get next => _pick(ar: 'التالي', ku: 'Pêşve', en: 'Next');
+  String get start => _pick(ar: 'ابدأ مع JOVX', ku: 'Bi JOVX dest pê bike', en: 'Get started');
+  String get skip => _pick(ar: 'تخطي', ku: 'Derbas bike', en: 'Skip');
+  String get savedSoFar => _pick(ar: 'وفّرت حتى الآن', ku: 'Teserûfa te heta niha', en: 'Saved so far');
+  String get savedAmount => _pick(ar: '245,000 SYP', ku: '245,000 SYP', en: '245,000 SYP');
+  String get familyIncluded => _pick(ar: 'يشمل توفير العائلة', ku: 'Teserûfa malbatê jî tê de ye', en: 'Family savings included');
+  String get pointsLabel => _pick(ar: 'نقاطك', ku: 'Xalên te', en: 'Your points');
+  String get rewardsLabel => _pick(ar: 'مكافآت وجوائز', ku: 'Mukafat û xelat', en: 'Rewards & prizes');
+
+  String get loginTagline => _pick(
+        ar: 'عضويتك. مكافآتك. توفيرك.',
+        ku: 'Endamtiya te. Mukafatên te. Teserûfa te.',
+        en: 'Your membership. Rewards. Savings.',
+      );
+  String get scanCard => _pick(ar: 'مسح كود البطاقة', ku: 'Koda kartê sken bike', en: 'Scan card code');
+  String get loginHeroBenefits => _pick(
+        ar: 'عروض حصرية • توفير دائم • مكافآت أكثر',
+        ku: 'Pêşniyarên taybet • teserûfa berdewam • mukafatên zêdetir',
+        en: 'Exclusive offers • everyday savings • more rewards',
+      );
+  String get phoneLogin => _pick(
+        ar: 'الدخول برقم الهاتف',
+        ku: 'Bi hejmara telefonê têkeve',
+        en: 'Sign in with phone',
+      );
+  String get orMembershipData => _pick(ar: 'أو ادخل ببيانات العضوية', ku: 'An bi agahiyên endamtiyê têkeve', en: 'Or sign in with membership details');
+  String get memberLogin => _pick(ar: 'دخول العضو', ku: 'Têketina endamê', en: 'Member sign in');
+  String get memberLoginHint => _pick(
+        ar: 'استخدم رقم الهاتف أو رقم العضوية مع PIN.',
+        ku: 'Hejmara telefonê an hejmara endamtiyê bi PIN re bikar bîne.',
+        en: 'Use your phone or membership number with your PIN.',
+      );
+  String get identifier => _pick(ar: 'رقم الهاتف أو العضوية', ku: 'Telefon an hejmara endamtiyê', en: 'Phone or membership number');
+  String get showPin => _pick(ar: 'إظهار PIN', ku: 'PIN nîşan bide', en: 'Show PIN');
+  String get hidePin => _pick(ar: 'إخفاء PIN', ku: 'PIN veşêre', en: 'Hide PIN');
+  String get forgotPin => _pick(ar: 'نسيت PIN؟', ku: 'PIN ji bîr kir?', en: 'Forgot PIN?');
+  String get loginError => _pick(
+        ar: 'تعذر تسجيل الدخول. تحقق من البيانات والاتصال.',
+        ku: 'Têketin neçû serî. Agahî û girêdana xwe kontrol bike.',
+        en: 'Could not sign in. Check your details and connection.',
+      );
+  String get otherLoginOptions => _pick(ar: 'الدخول بطرق أخرى', ku: 'Bi rêyên din têkeve', en: 'Other ways to sign in');
+  String get otherLoginHint => _pick(ar: 'اختر الدخول برقم الهاتف، كعضو من العائلة، كزائر أو كشريك.', ku: 'Bi telefonê, wek endamê malbatê, mêvan an hevkar têkeve.', en: 'Use phone sign-in, family access, guest mode or partner access.');
+  String get chooseLoginType => _pick(ar: 'اختر نوع الدخول المناسب لك.', ku: 'Cureyê têketinê yê guncaw hilbijêre.', en: 'Choose the sign-in type that fits you.');
+  String get familyMember => _pick(ar: 'عضو من العائلة', ku: 'Endamek ji malbatê', en: 'Family member');
+  String get familyMemberHint => _pick(ar: 'الدخول بحساب فرد مرتبط بعضوية JOVX.', ku: 'Bi hesabekî malbatê yê girêdayî endamtiya JOVX têkeve.', en: 'Sign in with a family account linked to a JOVX membership.');
+  String get guest => _pick(ar: 'الدخول كزائر', ku: 'Wek mêvan têkeve', en: 'Continue as guest');
+  String get guestHint => _pick(ar: 'استكشف التطبيق بدون تسجيل دخول كامل.', ku: 'Bê têketina tam sepanê keşf bike.', en: 'Explore the app without a full sign-in.');
+  String get partner => _pick(ar: 'الدخول كشريك', ku: 'Wek hevkar têkeve', en: 'Partner sign in');
+  String get partnerHint => _pick(ar: 'لوحة دخول شركاء JOVX وإدارة النشاط.', ku: 'Têketina hevkarên JOVX û rêveberiya karê.', en: 'JOVX partner access and business management.');
+  String get courier => _pick(ar: 'الدخول كمندوب JOVX', ku: 'Wek kuryerê JOVX têkeve', en: 'JOVX courier sign in');
+  String get courierHint => _pick(ar: 'الوصول إلى مهام التوصيل والتتبع.', ku: 'Bigihîje erkên radestkirinê û şopandinê.', en: 'Access delivery and tracking tasks.');
+}

@@ -1,0 +1,16 @@
+{
+  "version": "0.17.34+1734",
+  "known_compile_blockers_fixed": {
+    "PartnerSummary_import": true,
+    "JovxStoreController_import": true,
+    "JovxShadows_soft": true,
+    "JovxShadows_premium": true
+  },
+  "windows_gate_version_checks": {
+    "preinstall_0_17_34": true,
+    "release_0_17_34": true
+  },
+  "missing_local_imports": [],
+  "dart_delimiter_issues": [],
+  "missing_design_token_members": {}
+}

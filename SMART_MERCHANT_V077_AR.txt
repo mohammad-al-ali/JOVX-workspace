@@ -1,0 +1,13 @@
+JOVX Flutter v0.7.7 — Smart Merchant Review Center
+
+المضاف:
+- مركز مراجعة للمسودات الذكية.
+- تعديل الاسم والتصنيف والوصف والعلامة والسعر والمخزون.
+- Duplicate Detection قبل إنشاء المنتج.
+- رفض المسودة أو اعتمادها.
+- الاعتماد ينشئ Store Product بحالة draft فقط ولا ينشر تلقائياً.
+- حفظ Barcode داخل specs وربطه بمصدر Smart Merchant.
+- إضافة المنتجات المؤكدة إلى Product Knowledge Base عند الحاجة.
+
+قاعدة أمان:
+AI/Smart Merchant لا ينشر سعراً أو مخزوناً أو منتجاً مباشرة دون اعتماد الشريك.

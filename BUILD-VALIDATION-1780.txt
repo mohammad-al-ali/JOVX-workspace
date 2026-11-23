@@ -1,0 +1,8 @@
+Flutter 3.47.4
+Targeted Flutter tests: 21 passed
+Weekly activity Node tests: 4 passed
+Unlisted sale SQL: PASS in BEGIN/ROLLBACK; no lasting financial fixtures
+Analyzer: 0 errors, 2 existing warnings, 2 existing infos
+APK: NOT BUILT
+Camera/hardware: NOT TESTED
+Backend: partner-store v15 deployed, verify_jwt=true

@@ -1,0 +1,8 @@
+Analyzing member...                                             
+
+   info • 'groupValue' is deprecated and shouldn't be used. Use a RadioGroup ancestor to manage group value instead. This feature was deprecated after v3.32.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/features/partner_mode/presentation/partner_product_sale_screen.dart:260:17 • deprecated_member_use
+   info • 'onChanged' is deprecated and shouldn't be used. Use RadioGroup to handle value change instead. This feature was deprecated after v3.32.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/features/partner_mode/presentation/partner_product_sale_screen.dart:261:17 • deprecated_member_use
+warning • The declaration '_firstImageUrl' isn't referenced. Try removing the declaration of '_firstImageUrl' • lib/features/partner_mode/presentation/partner_store_screen.dart:852:8 • unused_element
+warning • A value for optional parameter 'badgeCount' isn't ever given. Try removing the unused parameter • lib/features/store/presentation/store_screen.dart:456:57 • unused_element_parameter
+
+4 issues found. (ran in 1.8s)
