@@ -1,0 +1,122 @@
+{
+  "api_checks": [
+    {
+      "username": "JOVX1",
+      "path": "admin-console?section=overview",
+      "status": 200,
+      "identity": {
+        "role": "super_admin",
+        "user_id": "16975c3c-e98c-4a95-b90d-c28f250e22a5",
+        "login_username": "JOVX1",
+        "focus_area": "administrator_one"
+      }
+    },
+    {
+      "username": "JOVX1",
+      "path": "admin-console?section=members",
+      "status": 200
+    },
+    {
+      "username": "JOVX1",
+      "path": "admin-console?section=activation_codes",
+      "status": 200
+    },
+    {
+      "username": "JOVX1",
+      "path": "admin-console?section=transactions",
+      "status": 200
+    },
+    {
+      "username": "JOVX1",
+      "path": "admin-console?section=audit",
+      "status": 200
+    },
+    {
+      "username": "JOVX1",
+      "path": "admin-store",
+      "status": 200
+    },
+    {
+      "username": "JOVX1",
+      "path": "admin-daily-rewards",
+      "status": 200
+    },
+    {
+      "username": "JOVX1",
+      "path": "admin-grocery",
+      "status": 200
+    },
+    {
+      "username": "JOVX2",
+      "path": "admin-console?section=overview",
+      "status": 200,
+      "identity": {
+        "role": "super_admin",
+        "user_id": "dda262dc-a28e-4be7-9645-2cf802fdb390",
+        "login_username": "JOVX2",
+        "focus_area": "administrator_two"
+      }
+    },
+    {
+      "username": "JOVX2",
+      "path": "admin-console?section=members",
+      "status": 200
+    },
+    {
+      "username": "JOVX2",
+      "path": "admin-console?section=activation_codes",
+      "status": 200
+    },
+    {
+      "username": "JOVX2",
+      "path": "admin-console?section=transactions",
+      "status": 200
+    },
+    {
+      "username": "JOVX2",
+      "path": "admin-console?section=audit",
+      "status": 200
+    },
+    {
+      "username": "JOVX2",
+      "path": "admin-store",
+      "status": 200
+    },
+    {
+      "username": "JOVX2",
+      "path": "admin-daily-rewards",
+      "status": 200
+    },
+    {
+      "username": "JOVX2",
+      "path": "admin-grocery",
+      "status": 200
+    },
+    {
+      "username": "DH1",
+      "status": 401,
+      "error": "INVALID_CREDENTIALS"
+    },
+    {
+      "username": "MN2",
+      "status": 401,
+      "error": "INVALID_CREDENTIALS"
+    },
+    {
+      "username": "SH3",
+      "status": 401,
+      "error": "INVALID_CREDENTIALS"
+    },
+    {
+      "username": "SC4",
+      "status": 401,
+      "error": "INVALID_CREDENTIALS"
+    }
+  ],
+  "third_admin_constraint": "passed",
+  "old_sessions": 0,
+  "dart_syntax": "98 files passed",
+  "flutter_analyze": "not_run_sdk_unavailable",
+  "flutter_tests": "not_run_sdk_unavailable",
+  "apk_build": "not_run_sdk_unavailable"
+}

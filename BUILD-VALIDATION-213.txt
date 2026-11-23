@@ -1,0 +1,8 @@
+JOVX admin 0.12.92+213 — 2026-11-06
+Validated Flutter 3.47.4 / Dart 3.13.3.
+Analyzer: 0 errors; 0 warnings and 28 informational findings.
+Targeted Flutter tests: 9 passed.
+Backend handler tests: 4 passed. Wallet request SQL transaction tests passed and rolled back.
+Live read-only HTTP checks: catalog 200, 41 products / 118 views, matches SQL; unauthenticated wallet endpoints 401.
+Android APK: NOT built or included. Last environment Android build attempt was blocked resolving org.gradle.kotlin.kotlin-dsl:6.4.2 from the Gradle Plugin Repository before app compilation.
+No physical device camera performance measurement or end-to-end device acceptance test.

@@ -1,0 +1,16 @@
+00:00 +0: loading /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/admin_logout_v215_test.dart
+00:00 +0: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/admin_session_recovery_test.dart: late refresh cannot resurrect a logged out session
+00:00 +1: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/admin_logout_v215_test.dart: admin back requires confirmation and clears navigation and session
+00:00 +1: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/admin_session_recovery_test.dart: temporary bootstrap failure retains the stored session
+[JOVX ADMIN PERF] NET GET admin-console 3ms 503
+00:00 +2: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/admin_logout_v215_test.dart: admin back requires confirmation and clears navigation and session
+00:00 +3: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/admin_logout_v215_test.dart: admin back requires confirmation and clears navigation and session
+00:00 +4: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/admin_logout_v215_test.dart: admin back requires confirmation and clears navigation and session
+00:00 +5: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/admin_logout_v215_test.dart: admin back requires confirmation and clears navigation and session
+[JOVX ADMIN PERF] NET GET admin-console 14ms 200
+[JOVX ADMIN PERF] STARTUP admin_bootstrap 156ms ok
+[JOVX ADMIN PERF] STARTUP controller_ready 0ms ok
+[JOVX ADMIN PERF] NET GET admin-grocery-orders 213ms 200
+00:01 +6: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/admin_card_registration_v214_test.dart: admin can manually register an EAN-13 card from cards screen
+00:01 +7: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/admin_card_registration_v214_test.dart: read-only admin has no card registration controls
+00:01 +8: All tests passed!

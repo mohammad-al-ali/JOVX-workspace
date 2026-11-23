@@ -1,0 +1,4 @@
+00:00 +0: loading /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/daily_delivery_v216_test.dart
+00:00 +0: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/daily_delivery_v216_test.dart: admin assigns historical award after valid details
+00:01 +1: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/admin_prize_receipt_v218_test.dart: admin inspects then confirms with separate confirmation
+00:01 +2: All tests passed!

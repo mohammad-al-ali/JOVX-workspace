@@ -1,0 +1,15 @@
+00:00 +0: loading /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/daily_delivery_v216_test.dart
+00:00 +0: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/daily_delivery_v216_test.dart: admin assigns historical award after valid details
+00:00 +0: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/admin_logout_v215_test.dart: admin back requires confirmation and clears navigation and session
+[JOVX ADMIN PERF] NET GET admin-console 12ms 200
+[JOVX ADMIN PERF] STARTUP admin_bootstrap 143ms ok
+[JOVX ADMIN PERF] STARTUP controller_ready 0ms ok
+[JOVX ADMIN PERF] NET GET admin-grocery-orders 215ms 200
+00:01 +1: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/rewards_reliability_v203_test.dart: editing an unsaved prize sends the edited value once
+00:01 +2: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/rewards_reliability_v203_test.dart: editing an unsaved prize sends the edited value once
+00:01 +3: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/rewards_reliability_v203_test.dart: partial publish retries only unacknowledged prizes
+00:02 +4: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/rewards_reliability_v203_test.dart: video start gate /paid
+00:02 +5: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/rewards_reliability_v203_test.dart: video start gate video.mp4/unpaid
+00:02 +6: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/rewards_reliability_v203_test.dart: video start gate video.mp4/refunded
+00:02 +7: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/rewards_reliability_v203_test.dart: video start gate video.mp4/paid
+00:02 +8: All tests passed!

@@ -1,0 +1,14 @@
+android/key.properties
+*.jks
+*.keystore
+release-output/
+.dart_tool/
+build/
+
+# Local / IDE / generated
+.idea/
+*.iml
+.flutter-plugins
+.flutter-plugins-dependencies
+.gradle/
+local.properties

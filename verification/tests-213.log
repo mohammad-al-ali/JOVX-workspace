@@ -1,0 +1,12 @@
+00:00 +0: loading /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/admin_session_recovery_test.dart
+00:00 +0: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/admin_session_recovery_test.dart: late refresh cannot resurrect a logged out session
+00:00 +1: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/admin_session_recovery_test.dart: temporary bootstrap failure retains the stored session
+[JOVX ADMIN PERF] NET GET admin-console 29ms 503
+00:00 +2: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/admin_session_recovery_test.dart: definitive refresh rejection clears the invalid session
+00:00 +3: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/admin_session_recovery_test.dart: queued persistence ends with logout deletion
+00:00 +4: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/admin_session_recovery_test.dart: stale response cannot clear a newer login
+00:00 +5: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/admin_foundation_test.dart: admin helpers map statuses and currency
+00:00 +6: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/admin_foundation_test.dart: admin app boots to a safe root
+00:00 +7: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/admin_foundation_test.dart: admin app boots to a safe root
+00:00 +8: /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/admin_foundation_test.dart: admin app boots to a safe root
+00:01 +9: All tests passed!

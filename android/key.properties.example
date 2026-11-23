@@ -1,0 +1,6 @@
+# Copy to android/key.properties only on the trusted release machine.
+# Never commit/share the real values.
+storeFile=C:\\secure\\path\\jovx-release.jks
+storePassword=CHANGE_ME
+keyAlias=CHANGE_ME
+keyPassword=CHANGE_ME

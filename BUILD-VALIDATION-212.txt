@@ -1,0 +1,19 @@
+JOVX Admin 0.12.91+212 — 2026-11-06
+
+Fixes:
+1. Restored the AdminWeeklyRecords import used by the partner store screen.
+2. Applied org.jetbrains.kotlin.android while android.builtInKotlin=false.
+3. Added a Windows debug build launcher with BUILD-LOG.txt diagnostics.
+
+Verified with Flutter 3.47.4 / Dart 3.13.3 / Java 17:
+- flutter pub get: passed, existing lockfile unchanged.
+- flutter analyze lib --no-pub --no-fatal-infos: exit 0.
+  Zero errors and warnings; 28 existing informational lint findings.
+- flutter test --no-pub test/admin_foundation_test.dart test/admin_auth_release_hardening_v0126_test.dart: 4 passed.
+- Source imports, assets, fonts, Gradle wrapper and archive integrity checked.
+
+Android APK build: NOT completed.
+Gradle 9.3.1 could not resolve org.gradle.kotlin.kotlin-dsl:6.4.2 from the Gradle Plugin Repository in this environment. Its public POM was reachable using a separate HTTP client. This dependency error occurred inside Flutter SDK build tooling before app Android compilation.
+No APK is included. Camera scanning and operation on a physical Android device have not been tested for this fix.
+
+On Windows, extract fully and run BUILD_ADMIN_DEBUG.bat. If it fails, send BUILD-LOG.txt.

@@ -1,0 +1,57 @@
+begin;
+-- All fixtures and movements in this test are rolled back.
+select set_config('request.jwt.claims','{"role":"service_role"}',true);
+do $$
+declare sid uuid; actor uuid; cat uuid:=gen_random_uuid(); prod uuid:=gen_random_uuid(); emptycat uuid:=gen_random_uuid();
+ key text:=replace(gen_random_uuid()::text,'-',''); payload jsonb; first_result jsonb; second_result jsonb; outcome jsonb; rejected boolean;
+begin
+ select id into sid from public.grocery_stores where code='dukan_al_hara';
+ select user_id into actor from public.jovx_staff where active and login_username='DH1';
+ if sid is null or actor is null then raise exception 'missing_fixture_context'; end if;
+ insert into public.grocery_categories(id,store_id,code,name_ar) values(cat,sid,'qa_'||cat,'Receipt regression fixture'),(emptycat,sid,'qa_'||emptycat,'Empty fixture');
+ insert into public.grocery_products(id,store_id,category_id,sku,name_ar,sale_type,unit_code,status,track_expiry) values(prod,sid,cat,'qa_'||prod,'Receipt regression fixture','weight','kg','draft',true);
+ payload:=jsonb_build_object('product_id',prod,'quantity',2.5,'unit_cost_syp',100,'expiry_date',current_date+30);
+ first_result:=public.grocery_receive_stock_once_v1(sid,actor,key,payload);
+ second_result:=public.grocery_receive_stock_once_v1(sid,actor,key,payload);
+ assert first_result->>'lot_id'=second_result->>'lot_id','replay changed lot';
+ assert (second_result->>'idempotent')::boolean,'replay not recognized';
+ assert (select on_hand_quantity=2.5 from public.grocery_inventory_stock where product_id=prod),'stock duplicated';
+ assert (select count(*)=1 from public.grocery_inventory_lots where product_id=prod),'lot duplicated';
+ rejected:=false;
+ begin perform public.grocery_receive_stock_once_v1(sid,actor,key,payload||'{"quantity":3}'::jsonb);
+ exception when others then if SQLERRM='RECEIPT_KEY_CONFLICT' then rejected:=true; else raise; end if; end;
+ assert rejected,'changed payload accepted';
+ rejected:=false;
+ begin perform public.grocery_receive_stock_once_v1(sid,actor,key||'b',payload-'expiry_date');
+ exception when others then if SQLERRM='EXPIRY_REQUIRED' then rejected:=true; else raise; end if; end;
+ assert rejected,'missing expiry accepted';
+ assert not exists(select 1 from private.grocery_receipt_requests where request_key=key||'b'),'rejection left pending row';
+ rejected:=false;
+ begin perform public.grocery_receive_stock_once_v1(sid,actor,key||'c',payload||jsonb_build_object('expiry_date',current_date-1));
+ exception when others then if SQLERRM='EXPIRY_PAST' then rejected:=true; else raise; end if; end;
+ assert rejected,'expired receipt accepted';
+ rejected:=false;
+ begin perform public.grocery_remove_category_v2(sid,cat,actor);
+ exception when others then if SQLERRM='CATEGORY_NOT_EMPTY' then rejected:=true; else raise; end if; end;
+ assert rejected,'category with visible product removed';
+ -- A synthetic historical product is used only to exercise the archival branch.
+ update public.grocery_products set metadata=jsonb_build_object('removed_at',now()),status='archived' where id=prod;
+ outcome:=public.grocery_remove_category_v2(sid,cat,actor);
+ assert outcome->>'mode'='archived','historical category not archived';
+ assert (select not active from public.grocery_categories where id=cat),'archive still active';
+ assert exists(select 1 from public.grocery_products where id=prod),'history deleted';
+ rejected:=false;
+ begin insert into public.grocery_products(store_id,category_id,sku,name_ar,sale_type,unit_code,status) values(sid,cat,'qa_new_'||prod,'blocked','piece','piece','draft');
+ exception when others then if SQLERRM='GROCERY_CATEGORY_INACTIVE' then rejected:=true; else raise; end if; end;
+ assert rejected,'new product in archived category';
+ outcome:=public.grocery_remove_category_v2(sid,emptycat,actor);
+ assert outcome->>'mode'='deleted','empty category not deleted';
+ assert not exists(select 1 from public.grocery_categories where id=emptycat),'empty category remains';
+ perform set_config('request.jwt.claims','{"role":"authenticated"}',true);
+ rejected:=false;
+ begin perform public.grocery_receive_stock_once_v1(sid,actor,key,payload);
+ exception when others then if SQLERRM='ADMIN_ROLE_FORBIDDEN' then rejected:=true; else raise; end if; end;
+ assert rejected,'member bypassed guard';
+end $$;
+rollback;
+select 'PASS: receipt replay, stock and lot integrity, conflicting payload, required/past expiry, rollback, category archive/history/assignment guard, delete empty, unauthorized guard; fixtures rolled back' as result;
