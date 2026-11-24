@@ -57,7 +57,9 @@ Base64 for the GitHub secret (copies it to the clipboard):
 
 `RELEASES_MANIFEST_BASE_URL=https://mohammad-al-ali.github.io/jovx-releases`,
 `RELEASES_DOWNLOAD_URL_PREFIX=https://github.com/mohammad-al-ali/jovx-releases/releases/download/`,
-`RELEASE_CI_TOKEN=<random value>`.
+`RELEASE_CI_TOKEN=<random value>` and `RELEASE_CI_ACTOR_ID=<id of an existing administrator account>`
+(the account pipeline releases are recorded under; `users.id` of your SUPER_ADMIN is fine).
+The token only allows `POST /api/v1/ci/app-releases/{app}/publish`: publish the build the manifest names, as OPTIONAL.
 
 ## Build numbers
 
