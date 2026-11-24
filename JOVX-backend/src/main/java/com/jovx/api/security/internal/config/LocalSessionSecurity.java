@@ -93,6 +93,9 @@ public class LocalSessionSecurity {
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/partners","/api/v1/public/membership-plans","/api/v1/public/location-defaults",
                     "/api/v1/public/product-categories","/api/v1/public/products","/api/v1/public/stores/*/products","/api/v1/public/images/products/*/*").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/member/claim").permitAll()
+                // Release pipeline (owner decision 2026-11-24): no user session; the releases module
+                // checks the pipeline's shared secret itself and can only publish the current manifest.
+                .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/ci/app-releases/*/publish").permitAll()
                 // Every other API route needs a valid session. Each controller still declares its own
                 // role/permission with @PreAuthorize (enforced by ModularArchitectureTest), so adding an
                 // endpoint never requires editing this security module.
