@@ -1,0 +1,265 @@
+# Builds a signed release APK for each app that changed on main, publishes it to the public
+# releases repository, and writes the version.json manifest the backend imports
+# (JOVX-backend releases module). See docs/app-releases.md.
+name: app-release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'JOVX-Member/**'
+      - 'JOVX-Admin/**'
+      - 'jovx_api_client/**'
+      - '.github/workflows/app-release.yml'
+  workflow_dispatch:
+    inputs:
+      app:
+        description: 'Which app to release'
+        type: choice
+        options: [both, member, admin]
+        default: both
+
+permissions:
+  contents: read
+
+# One release run at a time: build numbers and the manifest branch must not race.
+concurrency:
+  group: app-release
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: '3.50.1'
+  API_BASE_URL: ${{ vars.JOVX_API_BASE_URL || 'https://jovx-backend-sy.onrender.com' }}
+  RELEASES_REPO: ${{ vars.RELEASES_REPO || 'mohammad-al-ali/jovx-releases' }}
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      member: ${{ steps.pick.outputs.member }}
+      admin: ${{ steps.pick.outputs.admin }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          CHOICE: ${{ inputs.app }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          member=false; admin=false
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            case "$CHOICE" in member) member=true ;; admin) admin=true ;; *) member=true; admin=true ;; esac
+          elif ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            member=true; admin=true   # first push or rewritten history: no base to compare with
+          else
+            files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+            shared=$(echo "$files" | grep -E "^(jovx_api_client/|\.github/workflows/app-release\.yml$)" || true)
+            if [ -n "$shared" ] || echo "$files" | grep -q "^JOVX-Member/"; then member=true; fi
+            if [ -n "$shared" ] || echo "$files" | grep -q "^JOVX-Admin/"; then admin=true; fi
+          fi
+          echo "member=$member" >> "$GITHUB_OUTPUT"
+          echo "admin=$admin" >> "$GITHUB_OUTPUT"
+
+  # Informational until the known failures in docs/known-test-failures.md are fixed.
+  test:
+    needs: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: member
+            dir: JOVX-Member
+          - app: admin
+            dir: JOVX-Admin
+    steps:
+      - uses: actions/checkout@v4
+        if: needs.changes.outputs[matrix.app] == 'true'
+      - uses: subosito/flutter-action@v2
+        if: needs.changes.outputs[matrix.app] == 'true'
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Test
+        if: needs.changes.outputs[matrix.app] == 'true'
+        working-directory: ${{ matrix.dir }}
+        run: |
+          flutter pub get
+          flutter test
+
+  release:
+    needs: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          # build number = offset + workflow run number; offsets sit above the last manual builds
+          # (member 1788, admin 222) so every CI build is an upgrade.
+          - app: member
+            dir: JOVX-Member
+            offset: 2000
+            secrets: MEMBER
+          - app: admin
+            dir: JOVX-Admin
+            offset: 1000
+            secrets: ADMIN
+    steps:
+      - uses: actions/checkout@v4
+        if: needs.changes.outputs[matrix.app] == 'true'
+
+      - uses: actions/setup-java@v4
+        if: needs.changes.outputs[matrix.app] == 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: subosito/flutter-action@v2
+        if: needs.changes.outputs[matrix.app] == 'true'
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Version
+        id: version
+        if: needs.changes.outputs[matrix.app] == 'true'
+        working-directory: ${{ matrix.dir }}
+        env:
+          APP: ${{ matrix.app }}
+          OFFSET: ${{ matrix.offset }}
+        run: |
+          name=$(grep -m1 "^version:" pubspec.yaml | sed -E "s/^version:[[:space:]]*//; s/[+[:space:]].*$//")
+          build=$((OFFSET + GITHUB_RUN_NUMBER))
+          if [ -z "$name" ]; then echo "::error::No version in pubspec.yaml"; exit 1; fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "tag=$APP-$build" >> "$GITHUB_OUTPUT"
+
+      - name: Analyze
+        if: needs.changes.outputs[matrix.app] == 'true'
+        working-directory: ${{ matrix.dir }}
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Signing key
+        if: needs.changes.outputs[matrix.app] == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets[format('{0}_KEYSTORE_BASE64', matrix.secrets)] }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "::error::The keystore secret for this app is not set"; exit 1; fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+
+      - name: Build release APK
+        if: needs.changes.outputs[matrix.app] == 'true'
+        working-directory: ${{ matrix.dir }}
+        env:
+          # android/app/build.gradle.kts reads JOVX_KEYSTORE_* (member) or JOVX_ADMIN_KEYSTORE_* (admin).
+          JOVX_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+          JOVX_KEYSTORE_PASSWORD: ${{ secrets[format('{0}_KEYSTORE_PASSWORD', matrix.secrets)] }}
+          JOVX_KEY_ALIAS: ${{ secrets[format('{0}_KEY_ALIAS', matrix.secrets)] }}
+          JOVX_KEY_PASSWORD: ${{ secrets[format('{0}_KEY_PASSWORD', matrix.secrets)] }}
+          JOVX_ADMIN_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+          JOVX_ADMIN_KEYSTORE_PASSWORD: ${{ secrets[format('{0}_KEYSTORE_PASSWORD', matrix.secrets)] }}
+          JOVX_ADMIN_KEY_ALIAS: ${{ secrets[format('{0}_KEY_ALIAS', matrix.secrets)] }}
+          JOVX_ADMIN_KEY_PASSWORD: ${{ secrets[format('{0}_KEY_PASSWORD', matrix.secrets)] }}
+          BUILD_NAME: ${{ steps.version.outputs.name }}
+          BUILD_NUMBER: ${{ steps.version.outputs.build }}
+        run: |
+          flutter build apk --release --no-pub \
+            --target-platform android-arm,android-arm64 \
+            --build-name "$BUILD_NAME" \
+            --build-number "$BUILD_NUMBER" \
+            --dart-define "JOVX_API_BASE_URL=$API_BASE_URL"
+          cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/app.apk"
+
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+
+      - name: Publish APK
+        id: publish
+        if: needs.changes.outputs[matrix.app] == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+          APP: ${{ matrix.app }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}+${{ steps.version.outputs.build }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "::error::Secret RELEASES_REPO_TOKEN is not set"; exit 1; fi
+          notes=$(git log -1 --pretty=%s | cut -c1-500)
+          gh release create "$TAG" "$RUNNER_TEMP/app.apk" --repo "$RELEASES_REPO" \
+            --title "$APP $VERSION_NAME" --notes "$notes"
+          echo "sha256=$(sha256sum "$RUNNER_TEMP/app.apk" | cut -c1-64)" >> "$GITHUB_OUTPUT"
+          echo "size=$(stat -c %s "$RUNNER_TEMP/app.apk")" >> "$GITHUB_OUTPUT"
+          echo "url=https://github.com/$RELEASES_REPO/releases/download/$TAG/app.apk" >> "$GITHUB_OUTPUT"
+
+      # The backend reads {pages}/{app}/android/version.json (HttpManifestClient).
+      - name: Publish manifest
+        if: needs.changes.outputs[matrix.app] == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+          APP: ${{ matrix.app }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}+${{ steps.version.outputs.build }}
+          BUILD: ${{ steps.version.outputs.build }}
+          APK_URL: ${{ steps.publish.outputs.url }}
+          SHA256: ${{ steps.publish.outputs.sha256 }}
+          SIZE: ${{ steps.publish.outputs.size }}
+        run: |
+          notes=$(git log -1 --pretty=%s | cut -c1-500)
+          pages="$RUNNER_TEMP/pages"
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${RELEASES_REPO}.git"
+          if ! git clone --quiet --depth 1 --branch gh-pages "$remote" "$pages"; then
+            git init --quiet "$pages"
+            git -C "$pages" checkout --quiet --orphan gh-pages
+            git -C "$pages" remote add origin "$remote"
+            touch "$pages/.nojekyll"
+          fi
+          mkdir -p "$pages/$APP/android"
+          jq -n --arg app "$APP" --arg versionName "$VERSION_NAME" --argjson buildNumber "$BUILD" \
+                --arg url "$APK_URL" --arg sha256 "$SHA256" --argjson sizeBytes "$SIZE" \
+                --arg notes "$notes" --arg commit "$GITHUB_SHA" \
+            "{app:\$app, platform:\"android\", versionName:\$versionName, buildNumber:\$buildNumber, url:\$url, sha256:\$sha256, sizeBytes:\$sizeBytes, notes:\$notes, commit:\$commit}" \
+            > "$pages/$APP/android/version.json"
+          cat "$pages/$APP/android/version.json"
+          git -C "$pages" add -A
+          git -C "$pages" -c user.name="jovx-ci" -c user.email="jovx-ci@users.noreply.github.com" \
+            commit --quiet -m "$APP $VERSION_NAME"
+          git -C "$pages" push --quiet origin gh-pages
+
+      # Makes the build visible to the apps as an OPTIONAL update. Set the repository variable
+      # AUTO_PUBLISH to anything but "true" to stop here and publish releases by hand instead.
+      - name: Publish on the backend
+        if: needs.changes.outputs[matrix.app] == 'true' && vars.AUTO_PUBLISH == 'true'
+        env:
+          RELEASE_CI_TOKEN: ${{ secrets.RELEASE_CI_TOKEN }}
+          APP: ${{ matrix.app }}
+          BUILD: ${{ steps.version.outputs.build }}
+        run: |
+          if [ -z "$RELEASE_CI_TOKEN" ]; then echo "::error::Secret RELEASE_CI_TOKEN is not set"; exit 1; fi
+          owner="${RELEASES_REPO%%/*}"; name="${RELEASES_REPO##*/}"
+          manifest="https://$owner.github.io/$name/$APP/android/version.json"
+          # GitHub Pages takes a moment to serve the new manifest; the backend reads the same URL.
+          for attempt in $(seq 1 40); do
+            served=$(curl -fsS "$manifest?t=$attempt" | jq -r .buildNumber || true)
+            if [ "$served" = "$BUILD" ]; then break; fi
+            sleep 15
+          done
+          if [ "$served" != "$BUILD" ]; then echo "::error::$manifest does not show build $BUILD yet"; exit 1; fi
+          # A sleeping free Render instance needs about a minute to answer.
+          status=$(curl -sS -o "$RUNNER_TEMP/publish.json" -w "%{http_code}" \
+            --retry 5 --retry-delay 20 --retry-all-errors --max-time 120 \
+            -X POST -H "X-Jovx-Release-Token: $RELEASE_CI_TOKEN" \
+            "$API_BASE_URL/api/v1/ci/app-releases/$APP/publish")
+          cat "$RUNNER_TEMP/publish.json"; echo
+          if [ "$status" != "200" ]; then echo "::error::Backend answered HTTP $status"; exit 1; fi
+          published=$(jq -r .buildNumber "$RUNNER_TEMP/publish.json")
+          if [ "$published" != "$BUILD" ]; then echo "::error::Backend published build $published, expected $BUILD"; exit 1; fi
