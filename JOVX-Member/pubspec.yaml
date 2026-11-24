@@ -33,6 +33,10 @@ dependencies:
   dio: ^5.11.1
   jovx_api_client:
     path: ../jovx_api_client
+  package_info_plus: ^10.2.2
+  path_provider: ^2.1.6
+  crypto: ^3.0.8
+  open_filex: ^5.0.0
 
 dev_dependencies:
   flutter_test:
