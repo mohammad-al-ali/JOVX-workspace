@@ -12,7 +12,7 @@ import org.springframework.stereotype.Service;
 /** An expired member still logs in and sees a frozen balance (decision 55). */
 @Service
 @Profile("local-postgres")
-public class MemberAccessPolicy implements LoginEligibility, AccountRoleConstraint, MemberStanding {
+public class MemberAccessPolicy implements LoginEligibility, LoginIdentifier, AccountRoleConstraint, MemberStanding {
   private final MembershipRepository repository;
   private final Clock clock;
 
@@ -26,6 +26,12 @@ public class MemberAccessPolicy implements LoginEligibility, AccountRoleConstrai
 
   public boolean allowed(UUID account, String role) {
     return supports(role) && repository.isMember(account);
+  }
+
+  /** Members may sign in with their member number instead of the phone. */
+  public java.util.Optional<UUID> accountFor(String identifier) {
+    String number = Terms.typedMemberNumber(identifier);
+    return number == null ? java.util.Optional.empty() : repository.accountByMemberNumber(number);
   }
 
   public boolean permits(UUID account, String role) {

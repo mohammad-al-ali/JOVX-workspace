@@ -39,6 +39,9 @@ public final class MembershipModels {
     /** Printed cards carry Base64 text in a PDF417 barcode, so '+', '/' and '=' are allowed (V10). */
     private static final Pattern CARD_CODE = Pattern.compile("[A-Za-z0-9._+/=-]{4,128}");
 
+    private static final Pattern MEMBER_NUMBER =
+        Pattern.compile("[Jj][Vv][Xx][\\s-]?(\\p{Nd}{1,15})");
+
     private Terms() {}
 
     /** Calendar months in Damascus time: 31 Jan + 1 month = end of February. */
@@ -60,6 +63,20 @@ public final class MembershipModels {
       if (sequence < 1) throw new IllegalArgumentException("sequence");
       // Locale.ROOT: an Arabic default locale would print Arabic-Indic digits.
       return String.format(java.util.Locale.ROOT, "JVX-%06d", sequence);
+    }
+
+    /**
+     * What a member types to sign in ("jvx-42", "JVX 000042", Arabic-Indic digits) as the stored number,
+     * or null when the text is not a member number. The JVX prefix is required so a local phone
+     * number is never mistaken for one.
+     */
+    public static String typedMemberNumber(String raw) {
+      if (raw == null) return null;
+      var m = MEMBER_NUMBER.matcher(raw.strip());
+      if (!m.matches()) return null;
+      long sequence = 0;
+      for (char c : m.group(1).toCharArray()) sequence = sequence * 10 + Character.digit(c, 10);
+      return sequence < 1 ? null : memberNumber(sequence);
     }
 
     /** Codes come from the external printing system and are kept as printed, trimmed only. */

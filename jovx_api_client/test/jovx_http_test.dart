@@ -90,6 +90,64 @@ void main() {
     expect(expired, 1);
   });
 
+  test('a refresh that gets no answer keeps the session', () async {
+    final tokens = _MemoryTokens(const AuthTokens(accessToken: 'old', refreshToken: 'r1'));
+    var expired = 0;
+    final dio = createJovxDio(baseUrl: 'http://test', tokens: tokens, onSessionExpired: () => expired++);
+    dio.httpClientAdapter = _FakeServer((o) {
+      if (o.path == '/api/v1/auth/refresh') {
+        throw DioException.connectionError(requestOptions: o, reason: 'offline');
+      }
+      return _json(401, {'code': 'INVALID_TOKEN', 'status': 401});
+    });
+    await expectLater(dio.get<dynamic>('/api/v1/member/me'), throwsA(isA<DioException>()));
+    expect((await tokens.read())!.refreshToken, 'r1');
+    expect(expired, 0);
+  });
+
+  test('a server fault during refresh keeps the session', () async {
+    final tokens = _MemoryTokens(const AuthTokens(accessToken: 'old', refreshToken: 'r1'));
+    var expired = 0;
+    final dio = createJovxDio(baseUrl: 'http://test', tokens: tokens, onSessionExpired: () => expired++);
+    dio.httpClientAdapter = _FakeServer((o) => o.path == '/api/v1/auth/refresh'
+        ? _json(503, {'code': 'AUTH_UNAVAILABLE', 'status': 503})
+        : _json(401, {'code': 'INVALID_TOKEN', 'status': 401}));
+    await expectLater(dio.get<dynamic>('/api/v1/member/me'), throwsA(isA<DioException>()));
+    expect((await tokens.read())!.refreshToken, 'r1');
+    expect(expired, 0);
+  });
+
+  test('a refresh that finishes after sign-out does not restore the session', () async {
+    final tokens = _MemoryTokens(const AuthTokens(accessToken: 'old', refreshToken: 'r1'));
+    var expired = 0;
+    final dio = createJovxDio(baseUrl: 'http://test', tokens: tokens, onSessionExpired: () => expired++);
+    dio.httpClientAdapter = _FakeServer((o) {
+      if (o.path == '/api/v1/auth/refresh') {
+        tokens.value = null; // the user signs out while the refresh is in flight
+        return _json(200, {'session': {'access_token': 'new', 'refresh_token': 'r2'}});
+      }
+      return _json(401, {'code': 'INVALID_TOKEN', 'status': 401});
+    });
+    await expectLater(dio.get<dynamic>('/api/v1/member/me'), throwsA(isA<DioException>()));
+    expect(await tokens.read(), isNull);
+    expect(expired, 0);
+  });
+
+  test('a rejected refresh does not sign out a newer session', () async {
+    final tokens = _MemoryTokens(const AuthTokens(accessToken: 'old', refreshToken: 'r1'));
+    var expired = 0;
+    final dio = createJovxDio(baseUrl: 'http://test', tokens: tokens, onSessionExpired: () => expired++);
+    dio.httpClientAdapter = _FakeServer((o) {
+      if (o.path == '/api/v1/auth/refresh') {
+        tokens.value = const AuthTokens(accessToken: 'other', refreshToken: 'r9'); // signed in again meanwhile
+      }
+      return _json(401, {'code': 'INVALID_TOKEN', 'status': 401});
+    });
+    await expectLater(dio.get<dynamic>('/api/v1/member/me'), throwsA(isA<DioException>()));
+    expect((await tokens.read())!.refreshToken, 'r9');
+    expect(expired, 0);
+  });
+
   test('maps the server error body and Retry-After to ApiFailure', () async {
     final tokens = _MemoryTokens(null);
     final dio = createJovxDio(baseUrl: 'http://test', tokens: tokens);

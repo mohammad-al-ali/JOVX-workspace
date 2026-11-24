@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../features/auth/data/auth_repository.dart';
+import '../../features/auth/data/api_member_auth_repository.dart';
+import '../../features/auth/domain/member_auth_repository.dart';
 import '../../features/catalog/data/catalog_repository.dart';
 import '../../features/experience/data/experience_repository.dart';
 import '../../features/daily_rewards/domain/daily_reward_models.dart';
@@ -27,17 +28,21 @@ class JovxController extends ChangeNotifier {
     PointsRepository? pointsRepo,
     ExperienceRepository? experienceRepo,
     SavingsRepository? savingsRepo,
+    MemberAuthRepository? memberAuth,
   })  : sessions = sessions ?? SessionStore(),
         cache = cache ?? AppCache(),
         memberRepo = memberRepo ?? MemberRepository(),
         homeBootstrapRepo = homeBootstrapRepo ?? HomeBootstrapRepository(),
         pointsRepo = pointsRepo ?? PointsRepository(sessions: sessions),
         experienceRepo = experienceRepo ?? ExperienceRepository(sessions: sessions),
-        savingsRepo = savingsRepo ?? SavingsRepository(sessions: sessions);
+        savingsRepo = savingsRepo ?? SavingsRepository(sessions: sessions),
+        auth = memberAuth ?? ApiMemberAuthRepository(sessions: sessions) {
+    SessionManager.instance.addMemberIdentityListener(_onMemberIdentityChanged);
+  }
 
   final SessionStore sessions;
   final AppCache cache;
-  final AuthRepository auth = AuthRepository();
+  final MemberAuthRepository auth;
   final MemberRepository memberRepo;
   final HomeBootstrapRepository homeBootstrapRepo;
   final PointsRepository pointsRepo;
@@ -91,6 +96,7 @@ class JovxController extends ChangeNotifier {
   double? userLongitude;
 
   bool _memberSessionAvailable = false;
+  bool _signingOut = false;
 
   Future<void> Function()? beforeMemberLogout;
 
@@ -456,7 +462,7 @@ class JovxController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await auth.memberLogin(identifier: id, pin: pin);
+      await auth.login(identifier: id, pin: pin);
       _invalidateMemberLoad();
       _memberSessionAvailable = true;
       member = null;
@@ -472,6 +478,9 @@ class JovxController extends ChangeNotifier {
       unawaited(cache.clearMember());
       unawaited(refreshMember());
       return true;
+    } on LoginFailure catch (failure) {
+      error = _loginFailureMessage(failure);
+      return false;
     } catch (_) {
       error = 'تعذر تسجيل الدخول. تحقق من البيانات والاتصال.';
       return false;
@@ -479,6 +488,50 @@ class JovxController extends ChangeNotifier {
       busy = false;
       notifyListeners();
     }
+  }
+
+  String _loginFailureMessage(LoginFailure failure) {
+    final wait = failure.retryAfter;
+    final minutes = wait == null ? null : (wait.inSeconds / 60).ceil();
+    return switch (failure.reason) {
+      LoginFailureReason.invalidCredentials =>
+        'رقم العضوية أو الهاتف أو PIN غير صحيح.',
+      LoginFailureReason.locked => minutes == null
+          ? 'تم قفل الدخول مؤقتاً. حاول لاحقاً.'
+          : 'تم قفل الدخول مؤقتاً. حاول بعد $minutes دقيقة.',
+      LoginFailureReason.rateLimited => minutes == null
+          ? 'محاولات كثيرة جداً. حاول لاحقاً.'
+          : 'محاولات كثيرة جداً. حاول بعد $minutes دقيقة.',
+      LoginFailureReason.notAMember =>
+        'هذا الحساب ليس حساب عضو. استخدم دخول الشركاء.',
+      LoginFailureReason.network =>
+        'تعذر الاتصال بالسيرفر. تحقق من الإنترنت.',
+      LoginFailureReason.sessionChanged ||
+      LoginFailureReason.unknown =>
+        'تعذر تسجيل الدخول. حاول مرة أخرى.',
+    };
+  }
+
+  /// The stored member session disappeared outside [logout]: the server refused
+  /// to refresh it. Return to sign-in instead of showing a broken account.
+  void _onMemberIdentityChanged() {
+    if (_disposed || _signingOut || !_memberSessionAvailable) return;
+    if (sessions.currentMember != null) return;
+    _invalidateMemberLoad();
+    _memberSessionAvailable = false;
+    member = null;
+    dailyRewardStatus = null;
+    savingsSnapshot = null;
+    savingsError = '';
+    _savingsLastFetchedAt = null;
+    _authoritativePointsBalance = null;
+    experience = null;
+    storeProducts = null;
+    guest = false;
+    error = 'انتهت جلسة الدخول. سجّل الدخول من جديد.';
+    unawaited(cache.clearMember());
+    _notifyAppGate();
+    notifyListeners();
   }
 
   void continueAsGuest() {
@@ -499,14 +552,20 @@ class JovxController extends ChangeNotifier {
   Future<void> logout() async {
     // Invalidate in-flight account reads before asynchronous logout work.
     _invalidateMemberLoad();
+    _signingOut = true;
     try {
       await beforeMemberLogout?.call().timeout(const Duration(seconds: 2));
     } catch (_) {}
-    await Future.wait([
-      sessions.clearMember(),
-      sessions.clearPartner(),
-      cache.clearMember(),
-    ]);
+    try {
+      // End the server session while the refresh token is still stored.
+      await auth.logout().timeout(const Duration(seconds: 3));
+    } catch (_) {}
+    try {
+      await _clearLocalSessions();
+    } finally {
+      _signingOut = false;
+    }
+
     _memberSessionAvailable = false;
     member = null;
     dailyRewardStatus = null;
@@ -521,6 +580,12 @@ class JovxController extends ChangeNotifier {
     _notifyAppGate();
     notifyListeners();
   }
+
+  Future<void> _clearLocalSessions() => Future.wait([
+        sessions.clearMember(),
+        sessions.clearPartner(),
+        cache.clearMember(),
+      ]);
 
   bool get _savingsIsFresh {
     final fetchedAt = _savingsLastFetchedAt;
@@ -790,6 +855,7 @@ class JovxController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    SessionManager.instance.removeMemberIdentityListener(_onMemberIdentityChanged);
     _invalidateMemberLoad();
     languageNotifier.dispose();
     appGateNotifier.dispose();

@@ -3,10 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jovx_api_client/jovx_api_client.dart';
 
 import '../config/api_config.dart';
-import 'secure_token_store.dart';
+import 'member_session_token_store.dart';
+
+/// The app's single provider container. `main` mounts it, and code that is not
+/// under Riverpod yet (`JovxController` and its repositories) reads the same
+/// instances from it, so the whole process shares one HTTP client and one refresh.
+final ProviderContainer appContainer = ProviderContainer();
 
 /// Where API session tokens are persisted. Override in tests.
-final tokenStoreProvider = Provider<TokenStore>((ref) => SecureTokenStore());
+final tokenStoreProvider = Provider<TokenStore>((ref) => MemberSessionTokenStore());
 
 /// Increments every time the server session can no longer be refreshed.
 /// Listen to it to send the user back to sign-in.

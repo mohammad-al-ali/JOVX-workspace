@@ -1,0 +1,159 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jovx_api_client/jovx_api_client.dart';
+import 'package:jovx_flutter_clean/core/storage/session_store.dart';
+import 'package:jovx_flutter_clean/features/auth/data/api_member_auth_repository.dart';
+import 'package:jovx_flutter_clean/features/auth/domain/member_auth_repository.dart';
+
+class _Sessions extends SessionStore {
+  StoredSession? stored;
+  int generation = 0;
+
+  /// Runs while the session is being written, to simulate a sign-out in between.
+  void Function()? duringWrite;
+
+  @override
+  StoredSession? get currentMember => stored;
+  @override
+  int get memberGeneration => generation;
+  @override
+  Future<StoredSession?> readMember() async => stored;
+  @override
+  Future<void> writeMember(StoredSession session, {int? expectedGeneration}) async {
+    duringWrite?.call();
+    if (expectedGeneration != null && expectedGeneration != generation) return;
+    stored = session;
+  }
+}
+
+class _Server implements HttpClientAdapter {
+  _Server(this.respond);
+  ResponseBody Function(RequestOptions) respond;
+  final calls = <String>[];
+  final bodies = <Object?>[];
+
+  @override
+  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? body, Future<void>? cancel) async {
+    calls.add('${options.method} ${options.path}');
+    bodies.add(options.data is String ? jsonDecode(options.data as String) : options.data);
+    return respond(options);
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+ResponseBody _json(int status, Object body, {Map<String, List<String>>? headers}) => ResponseBody.fromString(
+      jsonEncode(body),
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+        ...?headers,
+      },
+    );
+
+ResponseBody _session(String role) => _json(200, {
+      'ok': true,
+      'account': {'id': '7b0c2f4e-3d2a-4a53-9c1e-5a8d0d6f1a11', 'role': role},
+      'session': {'access_token': 'access-1', 'refresh_token': 'refresh-1', 'expires_at': 1900000000},
+    });
+
+void main() {
+  late _Sessions sessions;
+  late _Server server;
+  late ApiMemberAuthRepository repository;
+
+  void serve(ResponseBody Function(RequestOptions) respond) {
+    server = _Server(respond);
+    final dio = Dio(BaseOptions(baseUrl: 'http://test'))..httpClientAdapter = server;
+    repository = ApiMemberAuthRepository(api: JovxApi(dio), sessions: sessions);
+  }
+
+  setUp(() => sessions = _Sessions());
+
+  Future<LoginFailure> failure() async {
+    try {
+      await repository.login(identifier: 'JVX-000042', pin: '048291');
+    } on LoginFailure catch (e) {
+      return e;
+    }
+    fail('expected a LoginFailure');
+  }
+
+  test('login sends the identifier and PIN and stores the member session', () async {
+    serve((_) => _session('MEMBER'));
+    await repository.login(identifier: 'JVX-000042', pin: '048291');
+
+    expect(server.calls, ['POST /api/v1/auth/login']);
+    expect(server.bodies.single, {'username': 'JVX-000042', 'password': '048291'});
+    expect(sessions.stored?.accessToken, 'access-1');
+    expect(sessions.stored?.refreshToken, 'refresh-1');
+    expect(sessions.stored?.expiresAt, 1900000000);
+  });
+
+  test('a non-member account is signed out on the server and never stored', () async {
+    serve((o) => o.path.endsWith('/logout') ? _json(204, {}) : _session('PARTNER'));
+
+    expect((await failure()).reason, LoginFailureReason.notAMember);
+    expect(sessions.stored, isNull);
+    expect(server.calls, ['POST /api/v1/auth/login', 'POST /api/v1/auth/logout']);
+    expect(server.bodies.last, {'refresh_token': 'refresh-1'});
+  });
+
+  test('wrong credentials and malformed input are one indistinguishable failure', () async {
+    serve((_) => _json(401, {'code': 'INVALID_CREDENTIALS', 'status': 401}));
+    expect((await failure()).reason, LoginFailureReason.invalidCredentials);
+    serve((_) => _json(400, {'code': 'VALIDATION_FAILED', 'status': 400}));
+    expect((await failure()).reason, LoginFailureReason.invalidCredentials);
+    expect(sessions.stored, isNull);
+  });
+
+  test('lockout and rate limit carry the wait from Retry-After', () async {
+    serve((_) => _json(423, {'code': 'ACCOUNT_LOCKED', 'status': 423}, headers: {
+          'retry-after': ['900'],
+        }));
+    final locked = await failure();
+    expect(locked.reason, LoginFailureReason.locked);
+    expect(locked.retryAfter, const Duration(minutes: 15));
+
+    serve((_) => _json(429, {'code': 'RATE_LIMITED', 'status': 429}, headers: {
+          'retry-after': ['30'],
+        }));
+    final limited = await failure();
+    expect(limited.reason, LoginFailureReason.rateLimited);
+    expect(limited.retryAfter, const Duration(seconds: 30));
+  });
+
+  test('no answer from the server is a network failure', () async {
+    serve((o) => throw DioException.connectionError(requestOptions: o, reason: 'offline'));
+    expect((await failure()).reason, LoginFailureReason.network);
+  });
+
+  test('a sign-out during login discards and revokes the new session', () async {
+    serve((o) => o.path.endsWith('/logout') ? _json(204, {}) : _session('MEMBER'));
+    sessions.duringWrite = () => sessions.generation++;
+
+    expect((await failure()).reason, LoginFailureReason.sessionChanged);
+    expect(sessions.stored, isNull);
+    expect(server.calls.last, 'POST /api/v1/auth/logout');
+  });
+
+  test('logout revokes the stored refresh token and never throws', () async {
+    sessions.stored = const StoredSession(accessToken: 'a', refreshToken: 'r-9');
+    serve((_) => _json(204, {}));
+    await repository.logout();
+    expect(server.calls, ['POST /api/v1/auth/logout']);
+    expect(server.bodies.single, {'refresh_token': 'r-9'});
+
+    serve((o) => throw DioException.connectionError(requestOptions: o, reason: 'offline'));
+    await repository.logout();
+
+    sessions.stored = null;
+    serve((_) => _json(204, {}));
+    await repository.logout();
+    expect(server.calls, isEmpty);
+  });
+}

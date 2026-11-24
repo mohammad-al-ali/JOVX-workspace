@@ -74,8 +74,9 @@ public class LocalSessionSecurity {
         return decoder;
     }
     @Bean AuthSessionService authSessions(DataSource source,AuthenticationManager manager,JwtEncoder signer,JwtSettings jwt,
-        Clock clock,AuthSettings settings,List<LoginEligibility> policies,com.jovx.api.security.internal.accounts.SixDigitPinEncoder pins){
-        return new AuthSessionService(source,manager,signer,jwt.issuer(),jwt.audience(),clock,settings,policies,pins);
+        Clock clock,AuthSettings settings,List<LoginEligibility> policies,
+        List<com.jovx.api.security.api.LoginIdentifier> identifiers,com.jovx.api.security.internal.accounts.SixDigitPinEncoder pins){
+        return new AuthSessionService(source,manager,signer,jwt.issuer(),jwt.audience(),clock,settings,policies,identifiers,pins);
     }
     @Bean AttemptLimiter attemptLimiter(DataSource source,Clock clock,AuthSettings settings){return new AttemptLimiter(source,clock,settings);}
     @Bean SecurityFilterChain localApiSecurity(HttpSecurity http,AuthSessionService sessions,AttemptLimiter limiter) throws Exception {

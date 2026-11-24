@@ -34,6 +34,22 @@ class MembershipTermsTest {
   }
 
   @Test
+  void typedMemberNumberIsCanonicalAndNeverAPhone() {
+    assertEquals("JVX-000042", Terms.typedMemberNumber("JVX-000042"));
+    assertEquals("JVX-000042", Terms.typedMemberNumber("  jvx 42 "));
+    assertEquals("JVX-000042", Terms.typedMemberNumber("Jvx000042"));
+    assertEquals("JVX-000042", Terms.typedMemberNumber("JVX-٠٠٠٠٤٢"), "Arabic-Indic digits from an Arabic keyboard");
+    assertEquals("JVX-1234567", Terms.typedMemberNumber("jvx-1234567"));
+    assertNull(Terms.typedMemberNumber("0944123456"), "a local phone is not a member number");
+    assertNull(Terms.typedMemberNumber("000042"), "the prefix is required");
+    assertNull(Terms.typedMemberNumber("JVX-0"));
+    assertNull(Terms.typedMemberNumber("JVX-"));
+    assertNull(Terms.typedMemberNumber("JVX-42 OR 1=1"));
+    assertNull(Terms.typedMemberNumber("JVXC-ABCD1234"), "a card code is not a member number");
+    assertNull(Terms.typedMemberNumber(null));
+  }
+
+  @Test
   void memberNumbersAndCardCodes() {
     assertEquals("JVX-000042", Terms.memberNumber(42));
     assertEquals("JVX-1234567", Terms.memberNumber(1_234_567));

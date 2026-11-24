@@ -919,6 +919,36 @@ class PartnerJourneyTest {
     }
     Instant instantOf(Response r,String field){return Instant.parse(r.text(field));}
 
+    @Test void memberSignsInWithTheMemberNumberUnderTheSameLockoutAsThePhone() throws Exception {
+        String root=superAccess(),planId=plan(root,"ذهبية "+UUID.randomUUID(),6,true),phone=nextPhone(),code=stockCard(root);
+        var sold=sell(root,UUID.randomUUID(),phone,code,planId);
+        assertEquals(200,sold.status(),sold.json().toString());
+        String number=sold.text("memberNumber");
+        assertEquals(401,login(number,"048291").status(),"no PIN before the card claim");
+        assertEquals(204,claim(code,phone,"048291").status());
+
+        var byNumber=login(number,"048291");
+        assertEquals(200,byNumber.status(),byNumber.json().toString());
+        assertEquals(sold.text("memberId"),byNumber.json().path("account").path("id").asString());
+        assertEquals("MEMBER",byNumber.json().path("account").path("role").asString());
+        assertEquals(number,call("GET","/api/v1/member/me",null,byNumber.access()).text("memberNumber"));
+        assertEquals(200,login(number.toLowerCase(Locale.ROOT).replace("-"," "),"048291").status(),"typed loosely");
+
+        var unknown=login("JVX-99999999","048291");
+        assertEquals(401,unknown.status());
+        var wrong=login(number,"048292");
+        assertEquals(401,wrong.status());
+        assertEquals(unknown.text("code"),wrong.text("code"),"unknown number and wrong PIN are indistinguishable");
+        assertEquals(401,login("not a number","048291").status());
+
+        // The first wrong PIN above counts: number and phone share one per-account counter.
+        Response last=wrong;
+        for(int i=0;i<10 && last.status()!=423;i++)last=login(i%2==0?phone:number,"048292");
+        assertEquals(423,last.status(),"wrong PINs through either identifier lock the same account");
+        assertEquals(423,login(number,"048291").status());
+        assertEquals(423,login(phone,"048291").status());
+    }
+
     @Test void soldMemberClaimsPinWithTheCardThenLogsInAndGetsAShortLivedQr() throws Exception {
         String root=superAccess(),planId=plan(root,"بلاتينية "+UUID.randomUUID(),6,true),phone=nextPhone(),code=stockCard(root);
         UUID request=UUID.randomUUID();

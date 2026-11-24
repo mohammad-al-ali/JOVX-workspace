@@ -8,6 +8,11 @@ Flutter: `supabase` (still calls Supabase) · `api` (uses generated API client) 
 Spring modules that exist: `security`, `membership`, `partners`, `catalog`, `points`, `sales`, `wallets`, `notifications`, `releases`.
 As of this scan **neither app calls the Spring API yet** (`api/v1` appears nowhere in `lib/`). Both still use Supabase.
 
+**Since the member auth switch (2026-11-24):** the Member app's member session is a Spring session. The legacy client refuses to send it to Supabase
+(`FEATURE_NOT_MIGRATED`), so every member-session feature still marked `supabase` below is **not working in the app** until its row is migrated.
+Guest/public Supabase calls and the partner and courier sessions are unaffected. Flows that still obtain a Supabase member session
+(family login, card `set_pin` / `activate_new_card`) cannot keep the user signed in.
+
 ## 0. Foundations (do first)
 
 | # | Task | Status |
@@ -23,14 +28,14 @@ As of this scan **neither app calls the Spring API yet** (`api/v1` appears nowhe
 
 | Legacy (Supabase) | App | Spring module / endpoint | Backend | Flutter |
 |---|---|---|---|---|
-| `internal-member-login`, `internal-card-auth` | Member | `security` `/api/v1/auth/login` | partial | supabase |
+| `internal-member-login`, `internal-card-auth` | Member | `security` `/api/v1/auth/login` (`username` = phone **or member number** `JVX-…`; profile via `/member/me`) | partial: login done, `internal-card-auth` actions (check, prepare_activation, set_pin, activate_new_card) not ported | **login: api** (`ApiMemberAuthRepository`, also logout). `internal-card-auth` actions: supabase |
 | `internal-partner-login`, `partner-first-login-pin` | Member | `security` | partial | supabase |
 | `internal-courier-login`, `courier-first-login-pin` | Member | `security` (courier role) | none | supabase |
 | `family-member-login`, `family-member-activate`, `member-family` | Member | `membership` | none | supabase |
 | `internal-member-activate`, `internal-partner-activate`, `internal-member-reset-pin` | Member | `security` / `membership` `/member/claim` | partial | supabase |
-| `internal-admin-login` + Supabase `auth/v1/token` refresh | Admin, Member | `security` `/auth/refresh` | partial | supabase |
+| `internal-admin-login` + Supabase `auth/v1/token` refresh | Admin, Member | `security` `/auth/refresh` | partial | Member session: **api** (Dio interceptor). Partner/courier sessions and Admin: supabase |
 | `member-rotate-recovery`, `member-account-deletion`, `admin-account-deletions` | Both | `security` | none | supabase |
-| `member-me`, `member-avatar` | Member | `membership` `/member/me` | partial | supabase |
+| `member-me`, `member-avatar` | Member | `membership` `/member/me` | partial: profile has no phone, avatar, family slots, savings, points, recent transactions; no avatar endpoint | `member-me`: **api** (those fields show empty). `member-avatar`: supabase |
 
 ## 2. Membership, cards, codes
 

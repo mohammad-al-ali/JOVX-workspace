@@ -3,6 +3,8 @@ import 'dart:convert';
 import '../../../core/network/jovx_api.dart';
 import '../../../core/network/jovx_endpoints.dart';
 import '../../../core/storage/session_store.dart';
+import '../../auth/data/api_member_auth_repository.dart';
+import '../../auth/domain/member_auth_repository.dart';
 
 class CardCredential {
   final String? cardCode;
@@ -233,7 +235,10 @@ class CardRepository {
   final JovxApi api;
   final SessionStore sessions;
 
-  CardRepository({JovxApi? api, SessionStore? sessions})
+  /// Member sign-in on the Spring API. Null uses the app's default.
+  final MemberAuthRepository? memberAuth;
+
+  CardRepository({JovxApi? api, SessionStore? sessions, this.memberAuth})
     : api = api ?? JovxApi(),
       sessions = sessions ?? SessionStore();
 
@@ -332,17 +337,25 @@ class CardRepository {
     required String memberNumber,
     required String pin,
   }) async {
-    final sessionGeneration = sessions.memberGeneration;
-    final data = await api.function(
-      JovxEndpoints.internalMemberLogin,
-      body: {'identifier': memberNumber, 'pin': pin},
-    );
-    final session = _requiredSession(data['session']);
-    await sessions.writeMember(session, expectedGeneration: sessionGeneration);
-    if (sessions.memberGeneration != sessionGeneration ||
-        sessions.currentMember?.accessToken != session.accessToken) {
-      throw JovxApiException('SESSION_CHANGED');
+    try {
+      await (memberAuth ?? ApiMemberAuthRepository(sessions: sessions))
+          .login(identifier: memberNumber, pin: pin);
+    } on LoginFailure catch (failure) {
+      throw JovxApiException(switch (failure.reason) {
+        LoginFailureReason.invalidCredentials => 'invalid_credentials',
+        LoginFailureReason.locked => 'account_locked',
+        LoginFailureReason.rateLimited => 'too_many_attempts',
+        LoginFailureReason.notAMember => 'MEMBER_ACCESS_NOT_ASSIGNED',
+        LoginFailureReason.network => 'NETWORK_ERROR',
+        LoginFailureReason.sessionChanged => 'SESSION_CHANGED',
+        LoginFailureReason.unknown => 'LOGIN_FAILED',
+      }, data: {
+        if (failure.retryAfter != null)
+          'retry_after_minutes': (failure.retryAfter!.inSeconds / 60).ceil(),
+      });
     }
+    final session = sessions.currentMember;
+    if (session == null) throw JovxApiException('SESSION_CHANGED');
     return session;
   }
 
@@ -359,15 +372,6 @@ class CardRepository {
     );
 
     return MemberScanToken.fromJson(data);
-  }
-
-  StoredSession _requiredSession(dynamic value) {
-    if (value is! Map) throw JovxApiException('SESSION_MISSING');
-    final map = Map<String, dynamic>.from(value);
-    if (map['access_token'] == null || map['refresh_token'] == null) {
-      throw JovxApiException('SESSION_MISSING');
-    }
-    return StoredSession.fromJson(map);
   }
 
   StoredSession? _optionalSession(dynamic value) {

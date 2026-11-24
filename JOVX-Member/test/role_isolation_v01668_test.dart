@@ -4,14 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('member login rejects non-member sessions before persistence', () {
-    final source = File('lib/features/auth/data/auth_repository.dart')
+    // Behaviour is covered by test/features/auth/api_member_auth_repository_test.dart.
+    final source = File('lib/features/auth/data/api_member_auth_repository.dart')
         .readAsStringSync();
 
-    expect(source, contains("MEMBER_ACCESS_NOT_ASSIGNED"));
-    expect(source, contains("memberData['member_number']"));
+    expect(source, contains("result.account?.role != 'MEMBER'"));
 
-    final guard = source.indexOf("MEMBER_ACCESS_NOT_ASSIGNED");
-    final write = source.indexOf('await sessions.writeMember(');
+    final guard = source.indexOf('LoginFailureReason.notAMember');
+    final write = source.indexOf('await _sessions.writeMember(');
     expect(guard, greaterThanOrEqualTo(0));
     expect(write, greaterThan(guard));
   });

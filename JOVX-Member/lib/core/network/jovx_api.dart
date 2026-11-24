@@ -106,6 +106,16 @@ class JovxApi {
   })  : _client = client ?? JovxHttpClients.api,
         _sessions = sessions ?? SessionStore();
 
+  /// The member session is issued by the Spring API since the auth migration.
+  /// Its tokens are never sent to Supabase, and a Supabase answer never signs
+  /// the member out: a member feature that still lives here fails until it is
+  /// migrated (docs/migration-map.md).
+  static void _refuseMemberSession(JovxSessionRole role) {
+    if (role == JovxSessionRole.member) {
+      throw JovxApiException('FEATURE_NOT_MIGRATED');
+    }
+  }
+
   Future<Map<String, dynamic>> function(
     String slug, {
     String method = 'POST',
@@ -115,6 +125,7 @@ class JovxApi {
     Map<String, String>? query,
     bool retry401 = true,
   }) async {
+    if (session != null) _refuseMemberSession(sessionRole);
     final base = Uri.parse('${JovxConfig.supabaseUrl}/functions/v1/$slug');
     final uri = query == null ? base : base.replace(queryParameters: query);
     final headers = <String, String>{
@@ -205,6 +216,7 @@ class JovxApi {
     JovxSessionRole sessionRole = JovxSessionRole.member,
     bool retry401 = true,
   }) async {
+    _refuseMemberSession(sessionRole);
     final uri = Uri.parse(
       '${JovxConfig.supabaseUrl}/rest/v1/rpc/$name',
     );
@@ -348,6 +360,7 @@ class JovxApi {
     StoredSession current, {
     JovxSessionRole role = JovxSessionRole.member,
   }) async {
+    _refuseMemberSession(role);
     final inFlight = role == JovxSessionRole.partner
         ? _partnerRefreshInFlight
         : role == JovxSessionRole.courier

@@ -17,7 +17,8 @@ bool _isPublic(String path) =>
 ///
 /// * attaches `Authorization: Bearer ...` to non-public calls,
 /// * on a 401 refreshes the session once (concurrent calls share one refresh) and retries,
-/// * when refresh fails clears the tokens and calls [onSessionExpired],
+/// * when the server rejects the refresh clears the tokens and calls [onSessionExpired]
+///   (a network failure or server fault keeps the session),
 /// * turns every failure into an [ApiFailure] (available as `DioException.error`).
 Dio createJovxDio({
   required String baseUrl,
@@ -100,13 +101,29 @@ final class _AuthInterceptor extends Interceptor {
       final refresh = session?.refreshToken;
       if (access == null || refresh == null) throw StateError('Malformed refresh response');
       final next = AuthTokens(accessToken: access, refreshToken: refresh);
+      // Signed out or signed in again while refreshing: never restore the old session.
+      if (!await _stillStored(stored)) return null;
       await _tokens.write(next);
       return next;
+    } on DioException catch (error) {
+      // No answer (offline, timeout) or a server fault says nothing about the session: keep it.
+      final status = error.response?.statusCode;
+      if (status == null || status >= 500 || status == 429) return null;
+      return _expire(stored);
     } on Object {
+      return _expire(stored);
+    }
+  }
+
+  Future<bool> _stillStored(AuthTokens tokens) async =>
+      (await _tokens.read())?.refreshToken == tokens.refreshToken;
+
+  Future<AuthTokens?> _expire(AuthTokens rejected) async {
+    if (await _stillStored(rejected)) {
       await _tokens.clear();
       _onExpired?.call();
-      return null;
     }
+    return null;
   }
 
   DioException _withFailure(DioException error) =>

@@ -36,42 +36,7 @@ class AuthRepository {
   })  : api = api ?? JovxApi(),
         sessions = sessions ?? SessionStore();
 
-  Future<AuthResult> memberLogin({
-    required String identifier,
-    required String pin,
-  }) async {
-    final sessionGeneration = sessions.memberGeneration;
-    final data = await api.function(
-      JovxEndpoints.internalMemberLogin,
-      body: {
-        'identifier': identifier,
-        'pin': pin,
-      },
-    );
-
-    final memberData = data['member'];
-    if (memberData is! Map ||
-        (memberData['member_number'] ?? '').toString().trim().isEmpty) {
-      throw JovxApiException('MEMBER_ACCESS_NOT_ASSIGNED');
-    }
-
-    final session = _session(data['session']);
-    await sessions.writeMember(
-      session,
-      expectedGeneration: sessionGeneration,
-    );
-    if (sessions.memberGeneration != sessionGeneration ||
-        sessions.currentMember?.accessToken != session.accessToken) {
-      throw JovxApiException('SESSION_CHANGED');
-    }
-
-    return AuthResult(
-      session,
-      MemberHint.fromJson(
-        data['member'] as Map<String, dynamic>?,
-      ),
-    );
-  }
+  // Member sign-in moved to the Spring API: see ApiMemberAuthRepository.
 
   Future<AuthResult> familyLogin({
     required String phone,
