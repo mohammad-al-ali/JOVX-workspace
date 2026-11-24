@@ -1,0 +1,100 @@
+package com.jovx.api.notifications.service;
+
+import static com.jovx.api.notifications.model.NotificationModels.*;
+
+import com.jovx.api.common.DomainException;
+import com.jovx.api.common.DomainException.Kind;
+import com.jovx.api.notifications.api.MemberAudience;
+import com.jovx.api.notifications.api.Notifier;
+import com.jovx.api.notifications.dto.NotificationDtos.*;
+import com.jovx.api.notifications.model.NotificationModels.*;
+import com.jovx.api.notifications.repository.NotificationRepository;
+import com.jovx.api.partners.api.PartnerLookup;
+import com.jovx.api.security.api.AdministrationAccess;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.*;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Administration messages (decision 30; user answer 2026-11-22: partners and members): to one partner,
+ * every active partner, or every member with a current membership. SUPER_ADMIN or notification.manage.
+ * A retried requestId sends nothing twice.
+ */
+@Service
+@Profile("local-postgres")
+public class AdminMessageService {
+  static final String GRANT = "notification.manage";
+  private final NotificationRepository repository;
+  private final Notifier notifier;
+  private final PartnerLookup partners;
+  private final ObjectProvider<MemberAudience> members;
+  private final AdministrationAccess admin;
+  private final TransactionTemplate tx;
+  private final Clock clock;
+
+  public AdminMessageService(NotificationRepository repository, Notifier notifier, PartnerLookup partners,
+      ObjectProvider<MemberAudience> members, AdministrationAccess admin,
+      @Qualifier("notificationTransactions") TransactionTemplate tx, Clock clock) {
+    this.repository = repository; this.notifier = notifier; this.partners = partners; this.members = members;
+    this.admin = admin; this.tx = tx; this.clock = clock;
+  }
+
+  /** The original partners-only endpoint (admin app 102/103). */
+  public MessageResult send(UUID actor, UUID sid, MessageRequest r) {
+    return send(actor, sid, new AudienceMessageRequest(r.requestId(), MessageAudience.PARTNERS, r.partnerId(), r.title(), r.body()));
+  }
+
+  public MessageResult send(UUID actor, UUID sid, AudienceMessageRequest r) {
+    return tx.execute(s -> {
+      admin.require(actor, sid, GRANT);
+      repository.lockRequest(r.requestId());
+      var earlier = repository.messageRecipients(r.requestId());
+      if (earlier.isPresent()) return new MessageResult(earlier.get());
+      String title = Rules.clip(r.title(), MAX_TITLE), body = Rules.clip(r.body(), MAX_BODY);
+      if (title.isEmpty() || body.isEmpty()) throw new DomainException(Kind.INVALID, "MESSAGE_REQUIRED");
+      if (r.audience() == MessageAudience.MEMBERS && r.partnerId() != null)
+        throw new DomainException(Kind.INVALID, "INVALID_AUDIENCE");
+      Instant now = clock.instant();
+      UUID id = UUID.randomUUID();
+      List<UUID> accounts = new ArrayList<>();
+      String kind;
+      if (r.audience() == MessageAudience.MEMBERS) {
+        kind = Notifier.MEMBER_MESSAGE;
+        var audience = members.getIfAvailable();
+        if (audience != null) accounts.addAll(audience.activeMemberAccounts(now));
+      } else {
+        kind = Notifier.ADMIN_MESSAGE;
+        List<PartnerLookup.PartnerRef> targets = r.partnerId() != null
+            ? List.of(partners.byId(r.partnerId()).orElseThrow(() -> new DomainException(Kind.NOT_FOUND, "PARTNER_NOT_FOUND")))
+            : partners.all().stream().filter(PartnerLookup.PartnerRef::active).toList();
+        for (var p : targets) partners.ownerAccount(p.id()).ifPresent(accounts::add);
+      }
+      for (var account : accounts) notifier.notify(account, kind, title, body, Map.of("messageId", id.toString()), now);
+      repository.insertMessage(id, r.requestId(), r.audience(), r.partnerId(), title, body, accounts.size(), actor, now);
+      return new MessageResult(accounts.size());
+    });
+  }
+
+  public List<SentMessageView> history(UUID actor, UUID sid) {
+    return tx.execute(s -> {
+      admin.require(actor, sid, GRANT);
+      return repository.messages(50).stream().map(SentMessageView::of).toList();
+    });
+  }
+
+  /** Last 7 days of delivery, so administration sees failures without reading logs. */
+  public DeliveryStats stats(UUID actor, UUID sid) {
+    return tx.execute(s -> {
+      admin.require(actor, sid, GRANT);
+      var counts = repository.outboxCounts(clock.instant().minus(Duration.ofDays(7)));
+      return new DeliveryStats(counts.getOrDefault("SENT", 0L), counts.getOrDefault("PENDING", 0L),
+          counts.getOrDefault("SKIPPED", 0L), counts.getOrDefault("FAILED", 0L));
+    });
+  }
+}
