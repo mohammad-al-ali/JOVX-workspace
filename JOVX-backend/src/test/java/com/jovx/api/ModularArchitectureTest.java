@@ -27,6 +27,8 @@ class ModularArchitectureTest {
         "MemberController#claim", "MemberController#publicPlans",
         "PublicPartnerController#partners", "ReferenceDefaultsController#publicDefaults",
         "ReleaseController#check",
+        // Token-protected, not role-protected: the release pipeline has no account (owner decision 2026-11-24).
+        "ReleaseCiController#publishLatest",
         "CatalogController#publicCategories", "CatalogController#publicProducts","CatalogController#publicSearch", "CatalogController#image");
 
     @Test void everyModuleKeepsSqlInRepositoriesAndTransportOutOfModels() {

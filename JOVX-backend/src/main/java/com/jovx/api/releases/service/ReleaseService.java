@@ -28,18 +28,47 @@ public class ReleaseService {
   private final AdministrationAccess access;
   private final ManifestClient manifests;
   private final Clock clock;
+  private final CiPipeline pipeline;
 
   public ReleaseService(
       ReleaseRepository repository,
       @Qualifier("releaseTransactions") TransactionTemplate tx,
       AdministrationAccess access,
       ManifestClient manifests,
-      Clock clock) {
+      Clock clock,
+      CiPipeline pipeline) {
     this.repository = repository;
     this.tx = tx;
     this.access = access;
     this.manifests = manifests;
     this.clock = clock;
+    this.pipeline = pipeline;
+  }
+
+  /**
+   * The release pipeline's only power: import the build the manifest currently names and
+   * offer it as an OPTIONAL update. It cannot choose the build, make it required, change the
+   * minimum, or bring back a build an administrator withdrew. Idempotent.
+   */
+  public ReleaseView publishLatestFromCi(String presentedToken, AppKind app, Platform platform) {
+    if (!pipeline.configured()) throw error(Kind.UNAVAILABLE, "CI_PUBLISH_NOT_CONFIGURED");
+    if (!pipeline.accepts(presentedToken)) throw error(Kind.FORBIDDEN, "CI_TOKEN_REJECTED");
+    UUID actor = pipeline.actor();
+    var m = latestManifest(app, platform);
+    return tx.execute(
+        s -> {
+          repository.insertDraft(UUID.randomUUID(), m, actor, clock.instant());
+          var release =
+              lock(repository.byBuild(app, platform, m.buildNumber()).orElseThrow().id());
+          repository.lockMinSupported(app, platform);
+          if (release.status() == ReleaseStatus.WITHDRAWN)
+            throw error(Kind.CONFLICT, "RELEASE_WITHDRAWN");
+          if (release.status() == ReleaseStatus.DRAFT) {
+            repository.setStatus(release.id(), ReleaseStatus.PUBLISHED, clock.instant());
+            repository.audit(release.id(), app, actor, "RELEASE_PUBLISHED_BY_CI", clock.instant());
+          }
+          return ReleaseView.of(lock(release.id()));
+        });
   }
 
   /** Public: no account needed, a required update may block login itself. */

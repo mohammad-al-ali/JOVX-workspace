@@ -1,5 +1,6 @@
 package com.jovx.api.releases.config;
 
+import com.jovx.api.releases.service.CiPipeline;
 import com.jovx.api.releases.service.HttpManifestClient;
 import com.jovx.api.releases.service.ManifestClient;
 import javax.sql.DataSource;
@@ -15,6 +16,14 @@ public class ReleaseConfiguration {
   @Bean("releaseTransactions")
   TransactionTemplate transactions(DataSource source) {
     return new TransactionTemplate(new JdbcTransactionManager(source));
+  }
+
+  /** Either value empty disables the release pipeline endpoint (CI_PUBLISH_NOT_CONFIGURED). */
+  @Bean
+  CiPipeline releaseCiPipeline(
+      @Value("${jovx.releases.ci-token:}") String token,
+      @Value("${jovx.releases.ci-actor-id:}") String actorId) {
+    return new CiPipeline(token, actorId);
   }
 
   /** Empty properties disable import (MANIFEST_NOT_CONFIGURED); checks keep working. */

@@ -86,6 +86,7 @@ class PartnerJourneyTest {
         r.add("jovx.security.jwt.issuer",()->"https://identity.jovx.test");
         r.add("jovx.security.jwt.audience",()->"jovx-api");
         r.add("jovx.storage.local-dir",()->IMAGES.toString());
+        r.add("jovx.releases.ci-token",()->CI_TOKEN);r.add("jovx.releases.ci-actor-id",()->CI_ACTOR.toString());
         r.add("jovx.notifications.dispatch-enabled",()->"false");r.add("jovx.wallets.low-balance-alerts-enabled",()->"false");r.add("jovx.membership.expiry-reminders-enabled",()->"false");
     }
     static DataSource testDataSource(){setup();return source;}
@@ -890,6 +891,48 @@ class PartnerJourneyTest {
         assertEquals(204,releaseAction(admin.access(),id,"publish").status());
         assertEquals(400,call("GET","/api/v1/app-updates?app=shop&platform=android&build=1",null,null).status());
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM app_release_events WHERE action='RELEASE_PUBLISHED'",Integer.class));
+    }
+
+    // ---- Release pipeline: token-only publish of the current manifest (owner decision 2026-11-24) ----
+    static final String CI_TOKEN="t".repeat(40);
+    static final UUID CI_ACTOR=UUID.randomUUID();
+    Response ciPublish(String app,String token) throws Exception {
+        var builder=HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+"/api/v1/ci/app-releases/"+app+"/publish")).timeout(Duration.ofSeconds(20));
+        if(token!=null)builder.header("X-Jovx-Release-Token",token);
+        var r=client.send(builder.POST(HttpRequest.BodyPublishers.noBody()).build(),HttpResponse.BodyHandlers.ofString());
+        return new Response(r.statusCode(),r.body().isBlank()?JSON.nullNode():JSON.readTree(r.body()),r.headers());
+    }
+    @Test void pipelinePublishesOnlyTheCurrentManifestAsOptionalAndNeverRevivesAWithdrawnBuild() throws Exception {
+        resetReleases();
+        if(jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE id=?",Integer.class,CI_ACTOR.toString())==0)
+            accounts.create(CI_ACTOR,"Release pipeline",nextPhone(),AccountRole.ADMIN,"048291");
+        manifest(301);
+        for(String bad:new String[]{null,"","wrong","t".repeat(39),CI_TOKEN+"t"}){
+            var refused=ciPublish("member",bad);
+            assertEquals(403,refused.status());assertEquals("CI_TOKEN_REJECTED",refused.text("code"));
+        }
+        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM app_releases",Integer.class),"a refused call imports nothing");
+        assertEquals(400,ciPublish("courier",CI_TOKEN).status());
+
+        var published=ciPublish("member",CI_TOKEN);
+        assertEquals(200,published.status(),published.json().toString());
+        assertEquals("PUBLISHED",published.text("status"));assertEquals(301,published.json().path("buildNumber").asInt());
+        assertEquals("OPTIONAL",published.text("mode"),"the pipeline can never force an update");
+        assertEquals("OPTIONAL",check(300).text("action"));assertEquals("NONE",check(301).text("action"));
+        var again=ciPublish("member",CI_TOKEN);
+        assertEquals(200,again.status());assertEquals(published.text("id"),again.text("id"),"retry is idempotent");
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM app_release_events WHERE action='RELEASE_PUBLISHED_BY_CI'",Integer.class));
+        assertEquals(CI_ACTOR.toString(),jdbc.queryForObject("SELECT created_by FROM app_releases WHERE build_number=301",String.class).strip());
+
+        String root=superAccess();
+        assertEquals(204,releaseAction(root,published.text("id"),"withdraw").status());
+        var revived=ciPublish("member",CI_TOKEN);
+        assertEquals(409,revived.status());assertEquals("RELEASE_WITHDRAWN",revived.text("code"));
+        assertEquals("NONE",check(300).text("action"));
+
+        MANIFEST=Optional.empty();
+        assertEquals(503,ciPublish("member",CI_TOKEN).status(),"no manifest source: nothing to publish");
+        assertEquals(401,call("GET","/api/v1/admin/app-releases/member",null,CI_TOKEN).status(),"the pipeline secret is not a session");
     }
 
     // ---- membership foundation (plan decisions 43-57) ----
