@@ -12,3 +12,7 @@ build/
 .flutter-plugins-dependencies
 .gradle/
 local.properties
+
+# Kotlin compiler session files and generated plugin registrant
+android/.kotlin/
+android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java

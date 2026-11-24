@@ -13,3 +13,6 @@ build/
 .flutter-plugins-dependencies
 .gradle/
 local.properties
+
+# Kotlin compiler session files
+android/.kotlin/
