@@ -1,0 +1,9 @@
+swagger_parser:
+  # The contract is produced by the backend (OpenApiContractTest) and never edited by hand.
+  schema_path: ../JOVX-backend/docs/openapi/openapi.json
+  output_directory: lib/src/generated
+  generation:
+    root_api_class_name: JovxApi
+    http_client: retrofit
+    serializer: freezed
+    unknown_enum_values: preserve

@@ -6,3 +6,10 @@ Status: accepted
 No hand-written endpoint strings or JSON parsing in feature code.
 
 **Consequences.** Backend DTO changes surface as compile errors in Flutter. Regenerate the client in the same change that alters an endpoint.
+
+## Implementation (2026-11-23)
+
+- Contract: `JOVX-backend/docs/openapi/openapi.json`, produced by `OpenApiContractTest` (no database needed; fails when stale).
+- Client: sibling package `jovx_api_client/` (swagger_parser → retrofit + freezed + json_serializable). Generated code is committed so apps do not run build_runner for it.
+- Hand-written runtime in the same package: `createJovxDio` (bearer, single-flight refresh, retry-once, `ApiFailure`), `TokenStore`.
+- Apps depend on it with `path: ../jovx_api_client`. Before CI builds the apps in their own repos, publish the package (private git dependency) or build from the workspace checkout.

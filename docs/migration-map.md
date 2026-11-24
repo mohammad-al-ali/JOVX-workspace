@@ -12,10 +12,10 @@ As of this scan **neither app calls the Spring API yet** (`api/v1` appears nowhe
 
 | # | Task | Status |
 |---|---|---|
-| F1 | Spring: OpenAPI (springdoc) enabled, error body standardised, CORS/limits reviewed | todo |
-| F2 | Generated Dart client package `jovx_api_client` shared by both apps | todo |
-| F3 | Flutter: Riverpod root, go_router, secure token store, one HTTP interceptor (auth + refresh + errors) | todo |
-| F4 | Config via `--dart-define` (API base URL). Remove hardcoded Supabase URL/key at the end | todo |
+| F1 | Spring: OpenAPI (springdoc 3.2.1) → `JOVX-backend/docs/openapi/openapi.json`, checked by `OpenApiContractTest`; uniform `ApiError{code,status}` body | **done** (CORS/limits not reviewed) |
+| F2 | Generated Dart client package `jovx_api_client` (retrofit + freezed) with shared auth/refresh/error runtime | **done** |
+| F3 | Flutter: Riverpod root (`ProviderScope`), secure token store, one Dio with auth + refresh + `ApiFailure` (`core/network/api_providers.dart`) | **done in code** (Member verified; Admin pending). `go_router` deferred until the app shell migrates |
+| F4 | `ApiConfig` reads `--dart-define=JOVX_API_BASE_URL` (debug fallback `http://10.0.2.2:18080`, release has none). Hardcoded Supabase URL/key stays until Supabase is retired | **done** (additive); Supabase removal is last |
 | F5 | Load Supabase test data into Spring's PostgreSQL (export → import script; no prod data yet) | todo |
 | F6 | Storage: image upload/serve through Spring `ImageStore` (replaces `store-image-upload`, `admin-ad-image`, avatars) | partial |
 
