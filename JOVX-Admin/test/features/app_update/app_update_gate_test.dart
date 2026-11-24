@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,8 +23,16 @@ class _AppState extends State<_App> {
   int taps = 0;
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: Center(
-          child: ElevatedButton(onPressed: () => setState(() => taps++), child: Text('taps $taps')),
+        body: Semantics(
+          container: true,
+          label: 'app content',
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const TextField(),
+              ElevatedButton(onPressed: () => setState(() => taps++), child: Text('taps $taps')),
+            ],
+          ),
         ),
       );
 }
@@ -111,6 +121,61 @@ void main() {
     await tester.pump();
     expect(app.taps, 1, reason: 'nothing underneath reacts');
     expect(find.text('taps 1').hitTestable(), findsNothing);
+  });
+
+  testWidgets('an optional offer coming and going leaves the focused field alone', (tester) async {
+    repository.offer = fakeUpdate(UpdateAction.optional);
+    repository.holdCheck = Completer<void>();
+    await mount(tester);
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    final field = tester.state(find.byType(TextField));
+    final focus = tester.widget<EditableText>(find.byType(EditableText)).focusNode;
+    expect(focus.hasPrimaryFocus, isTrue);
+
+    // The offer arrives while the user is typing.
+    repository.holdCheck!.complete();
+    await answer(tester);
+    expect(find.byType(AppUpdatePrompt), findsOneWidget);
+    expect(focus.hasPrimaryFocus, isTrue, reason: 'the card did not take the focus');
+    expect(tester.state(find.byType(TextField)), same(field));
+    expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode, same(focus));
+    await tester.enterText(find.byType(TextField), 'still typing');
+
+    await tester.tap(find.text(_strings.updateLater));
+    await tester.pump();
+    expect(find.byType(AppUpdatePrompt), findsNothing);
+    expect(focus.hasPrimaryFocus, isTrue, reason: 'nor did dismissing it');
+    expect(tester.state(find.byType(TextField)), same(field));
+    expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode, same(focus));
+    expect(find.text('still typing'), findsOneWidget);
+  });
+
+  testWidgets('a required offer takes the focus away and hides the app from touch and semantics', (tester) async {
+    final semantics = tester.ensureSemantics();
+    repository.offer = fakeUpdate(UpdateAction.required);
+    repository.holdCheck = Completer<void>();
+    await mount(tester);
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    final field = tester.state(find.byType(TextField));
+    final focus = tester.widget<EditableText>(find.byType(EditableText)).focusNode;
+    expect(focus.hasPrimaryFocus, isTrue);
+    expect(find.byType(TextField).hitTestable(), findsOneWidget);
+    expect(find.semantics.byLabel('app content'), findsOneWidget);
+
+    repository.holdCheck!.complete();
+    await answer(tester);
+    expect(find.text(_strings.updateRequiredTitle), findsOneWidget);
+    expect(focus.hasFocus, isFalse, reason: 'the keyboard does not keep typing into the covered app');
+    expect(find.byType(TextField).hitTestable(), findsNothing);
+    expect(find.semantics.byLabel('app content'), findsNothing, reason: 'a screen reader cannot reach it');
+    expect(tester.state(find.byType(TextField)), same(field), reason: 'covered, not rebuilt');
+
+    await tester.tap(find.byType(TextField), warnIfMissed: false);
+    await tester.pump();
+    expect(focus.hasFocus, isFalse);
+    semantics.dispose();
   });
 
   testWidgets('after two failed attempts the prompt offers the browser', (tester) async {

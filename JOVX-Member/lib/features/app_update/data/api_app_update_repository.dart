@@ -3,6 +3,7 @@ import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:jovx_api_client/jovx_api_client.dart';
 
 import '../domain/app_update.dart';
@@ -30,6 +31,7 @@ final class ApiAppUpdateRepository implements AppUpdateRepository {
     required ApkVerifier verifyApk,
     required Future<bool> Function(String path) openInstaller,
     Dio? downloader,
+    this.verifyTimeout = const Duration(seconds: 60),
   })  : _api = api,
         _installedBuild = installedBuild,
         _cacheDirectory = cacheDirectory,
@@ -43,6 +45,9 @@ final class ApiAppUpdateRepository implements AppUpdateRepository {
 
   /// The only place an update may be downloaded from. An offer pointing elsewhere is ignored.
   final String allowedUrlPrefix;
+
+  /// How long the signature check may take before the file is treated as not genuine.
+  final Duration verifyTimeout;
   final JovxApi _api;
   final Future<int> Function() _installedBuild;
   final Future<Directory> Function() _cacheDirectory;
@@ -50,6 +55,10 @@ final class ApiAppUpdateRepository implements AppUpdateRepository {
   final Future<bool> Function(String path) _openInstaller;
   final Dio _downloader;
   bool _downloading = false;
+  bool _installing = false;
+
+  /// A file was given to the system installer in this run of the app; it may still be reading it.
+  bool _handedOff = false;
 
   static final _digest = RegExp(r'^[0-9a-f]{64}$');
 
@@ -74,11 +83,15 @@ final class ApiAppUpdateRepository implements AppUpdateRepository {
     final size = response.sizeBytes ?? 0;
     final build = response.latestBuildNumber ?? 0;
     // An offer that cannot be verified, comes from elsewhere or is not newer is not an offer.
-    if (action == UpdateAction.none ||
-        !_trustedUrl(url) ||
-        !_digest.hasMatch(sha) ||
-        size <= 0 ||
-        build <= installed) {
+    final problem = action == UpdateAction.none
+        ? null
+        : _linkProblem(url) ??
+            (!_digest.hasMatch(sha) ? 'the digest is not a SHA-256' : null) ??
+            (size <= 0 ? 'the size is missing' : null) ??
+            (build <= installed ? 'build $build is not newer than the installed build $installed' : null);
+    if (action == UpdateAction.none || problem != null) {
+      // Says why in debug and profile builds; a release build stays silent.
+      if (problem != null && !kReleaseMode) debugPrint('[JOVX UPDATE] offer ignored: $problem');
       await _clearCache();
       return AppUpdate.none;
     }
@@ -143,30 +156,61 @@ final class ApiAppUpdateRepository implements AppUpdateRepository {
 
   @override
   Future<void> install(String path) async {
-    // Fail closed: a file that is not provably this app, signed with this app's key, is never opened.
-    if (!await _genuine(path)) {
-      await _delete(File(path));
-      throw const AppUpdateFailure(AppUpdateFailureKind.integrity);
-    }
-    final bool opened;
+    _installing = true;
     try {
-      opened = await _openInstaller(path);
-    } on Object {
-      throw const AppUpdateFailure(AppUpdateFailureKind.install);
+      // Fail closed: a file that is not provably this app, signed with this app's key, is never opened.
+      if (!await _genuine(path)) {
+        await _delete(File(path));
+        throw const AppUpdateFailure(AppUpdateFailureKind.integrity);
+      }
+      final bool opened;
+      try {
+        _handedOff = true;
+        opened = await _openInstaller(path);
+      } on Object {
+        throw const AppUpdateFailure(AppUpdateFailureKind.install);
+      }
+      if (!opened) throw const AppUpdateFailure(AppUpdateFailureKind.install);
+    } finally {
+      _installing = false;
     }
-    if (!opened) throw const AppUpdateFailure(AppUpdateFailureKind.install);
   }
 
-  /// https, under the pinned prefix, and with no way to climb out of it.
-  bool _trustedUrl(String url) {
-    if (!allowedUrlPrefix.startsWith('https://') || !url.startsWith('https://')) return false;
-    if (url.contains('..') || url.toLowerCase().contains('%2e')) return false;
-    return url.startsWith(allowedUrlPrefix);
+  /// Null when the link may be used, otherwise why not. Never includes more of the link than its host.
+  ///
+  /// The link must be https on the pinned host (compared without case, same port, no user info),
+  /// with a path under the pinned path (compared with case), no query or fragment, and no way
+  /// to climb out. A pinned prefix that is not `https://host/some/path/` trusts nothing.
+  String? _linkProblem(String url) {
+    final pinned = Uri.tryParse(allowedUrlPrefix);
+    if (pinned == null ||
+        pinned.scheme != 'https' ||
+        pinned.host.isEmpty ||
+        pinned.userInfo.isNotEmpty ||
+        pinned.hasQuery ||
+        pinned.hasFragment ||
+        pinned.path.length <= 1 ||
+        !pinned.path.endsWith('/')) {
+      return 'the download location of this build is not a usable https prefix';
+    }
+    if (url.isEmpty) return 'it has no link';
+    final link = Uri.tryParse(url);
+    if (link == null || link.scheme != 'https' || link.host.isEmpty) return 'the link is not https';
+    final host = link.host.toLowerCase();
+    if (host != pinned.host.toLowerCase() || link.port != pinned.port || link.userInfo.isNotEmpty) {
+      return 'the link host $host is not the download host';
+    }
+    if (link.hasQuery || link.hasFragment || url.contains('..') || url.toLowerCase().contains('%2e')) {
+      return 'the link on $host is not a plain file path';
+    }
+    if (!link.path.startsWith(pinned.path)) return 'the link on $host is outside the download location';
+    return null;
   }
 
   Future<bool> _genuine(String path) async {
     try {
-      return await _verifyApk(path);
+      // A check that never answers is a failed check.
+      return await _verifyApk(path).timeout(verifyTimeout);
     } on Object {
       return false;
     }
@@ -182,9 +226,11 @@ final class ApiAppUpdateRepository implements AppUpdateRepository {
     }
   }
 
-  /// Nothing to install: drop whatever was downloaded before. Best effort.
+  /// Nothing to install: drop whatever was downloaded before. Best effort, and only while no file
+  /// can be in use: not during a download or an install, and not once a file went to the
+  /// system installer in this run (it may still be reading it).
   Future<void> _clearCache() async {
-    if (_downloading) return;
+    if (_downloading || _installing || _handedOff) return;
     try {
       final directory = Directory('${(await _cacheDirectory()).path}/app_update');
       if (await directory.exists()) await directory.delete(recursive: true);

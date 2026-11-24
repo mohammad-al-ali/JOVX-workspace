@@ -229,7 +229,49 @@ void main() {
 
     repository.downloadFailure = null;
     await controller().start();
-    expect(state().failures, 0, reason: 'a successful hand-off starts the count again');
+    expect(state().stage, AppUpdateStage.available);
+    expect(state().offersBrowser, isTrue, reason: 'a hand-off does not take the way out away');
+  });
+
+  test('after two hand-offs that did not replace the app the browser is offered too', () async {
+    repository.offer = fakeUpdate(UpdateAction.required);
+    await controller().check();
+
+    await controller().start();
+    expect(state().handOffs, 1);
     expect(state().offersBrowser, isFalse);
+
+    await controller().check(force: true);
+    expect(state().handOffs, 1, reason: 'coming back from the installer with the same offer keeps the count');
+
+    await controller().start();
+    expect(state().handOffs, 2);
+    expect(state().stage, AppUpdateStage.available);
+    expect(state().offersBrowser, isTrue);
+    await controller().openInBrowser();
+    expect(browser, [repository.offer.downloadUrl]);
+
+    repository.offer = fakeUpdate(UpdateAction.required, build: 2002);
+    await controller().check(force: true);
+    expect(state().handOffs, 0, reason: 'a different offer starts again');
+    expect(state().offersBrowser, isFalse);
+  });
+
+  test('postponing while a check waits on the store does not bring the card back', () async {
+    repository.offer = fakeUpdate(UpdateAction.optional);
+    await controller().check();
+    expect(state().visible, isTrue);
+
+    // The next check has the same offer and is reading the store when the user taps "later".
+    postponed.holdRead = Completer<void>();
+    final checking = controller().check(force: true);
+    await settle();
+    await controller().postpone();
+    expect(state().visible, isFalse);
+
+    postponed.holdRead!.complete();
+    await checking;
+    expect(state().visible, isFalse);
+    expect(postponed.build, 2001);
   });
 }

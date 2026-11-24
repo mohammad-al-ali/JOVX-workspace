@@ -13,10 +13,11 @@ final class AppUpdateState {
     this.progress = 0,
     this.failure,
     this.failures = 0,
+    this.handOffs = 0,
   });
 
-  /// After this many failed attempts in a row the prompt also offers the browser.
-  static const failuresBeforeBrowser = 2;
+  /// After this many attempts that did not replace the app, the prompt also offers the browser.
+  static const attemptsBeforeBrowser = 2;
 
   final AppUpdateStage stage;
   final AppUpdate update;
@@ -25,8 +26,11 @@ final class AppUpdateState {
   final double progress;
   final AppUpdateFailureKind? failure;
 
-  /// Attempts that failed in a row for this offer.
+  /// Attempts that failed for this offer.
   final int failures;
+
+  /// Times this offer was given to the system installer and the user is still here.
+  final int handOffs;
 
   /// Whether the prompt should be on screen.
   bool get visible => stage != AppUpdateStage.idle && update.available;
@@ -34,8 +38,9 @@ final class AppUpdateState {
   /// A required update cannot be postponed.
   bool get blocking => visible && update.isRequired;
 
-  /// The in-app install keeps failing: also offer the same link in the browser.
-  bool get offersBrowser => visible && failures >= failuresBeforeBrowser;
+  /// The in-app install keeps failing or keeps not happening: also offer the same link in the browser.
+  bool get offersBrowser =>
+      visible && (failures >= attemptsBeforeBrowser || handOffs >= attemptsBeforeBrowser);
 }
 
 final appUpdateControllerProvider = NotifierProvider<AppUpdateController, AppUpdateState>(AppUpdateController.new);
@@ -45,6 +50,9 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   DateTime? _checkedAt;
   bool _checking = false;
   bool _starting = false;
+
+  /// Highest optional build the user postponed in this run, known before the store has saved it.
+  int _dismissedBuild = 0;
 
   @override
   AppUpdateState build() => const AppUpdateState();
@@ -69,7 +77,9 @@ class AppUpdateController extends Notifier<AppUpdateState> {
         state = const AppUpdateState();
         return;
       }
-      final postponed = !update.isRequired && await _postponed(update);
+      // The in-memory answer is read after the store's: "later" may have been tapped while waiting.
+      final postponed =
+          !update.isRequired && (await _postponed(update) || update.buildNumber <= _dismissedBuild);
       if (_busy) return;
       if (postponed) {
         state = const AppUpdateState();
@@ -92,9 +102,12 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     if (!update.available) return;
     _starting = true;
     final failures = state.failures;
+    final handOffs = state.handOffs;
+    AppUpdateState at(AppUpdateStage stage, {double progress = 0}) =>
+        AppUpdateState(stage: stage, update: update, progress: progress, failures: failures, handOffs: handOffs);
     try {
       final repository = ref.read(appUpdateRepositoryProvider);
-      state = AppUpdateState(stage: AppUpdateStage.downloading, update: update, failures: failures);
+      state = at(AppUpdateStage.downloading);
       var shownPercent = 0;
       final path = await repository.download(
         update,
@@ -103,31 +116,26 @@ class AppUpdateController extends Notifier<AppUpdateState> {
           // One state change per whole percent, not one per network chunk.
           if (percent == shownPercent || state.stage != AppUpdateStage.downloading) return;
           shownPercent = percent;
-          state = AppUpdateState(
-            stage: AppUpdateStage.downloading,
-            update: update,
-            progress: value,
-            failures: failures,
-          );
+          state = at(AppUpdateStage.downloading, progress: value);
         },
       );
-      state = AppUpdateState(stage: AppUpdateStage.installing, update: update, progress: 1, failures: failures);
+      state = at(AppUpdateStage.installing, progress: 1);
       await repository.install(path);
-      // The system installer is in front now. If the user cancels it, offer the update again.
-      state = AppUpdateState(stage: AppUpdateStage.available, update: update);
-    } on AppUpdateFailure catch (failure) {
+      // The system installer is in front now. If the user cancels it, offer the update again;
+      // the counters are kept, so a hand-off that keeps leading nowhere ends in the browser offer.
       state = AppUpdateState(
-        stage: AppUpdateStage.failed,
+        stage: AppUpdateStage.available,
         update: update,
-        failure: failure.kind,
-        failures: failures + 1,
+        failures: failures,
+        handOffs: handOffs + 1,
       );
-    } on Object {
+    } on Object catch (error) {
       state = AppUpdateState(
         stage: AppUpdateStage.failed,
         update: update,
-        failure: AppUpdateFailureKind.network,
+        failure: error is AppUpdateFailure ? error.kind : AppUpdateFailureKind.network,
         failures: failures + 1,
+        handOffs: handOffs,
       );
     } finally {
       _starting = false;
@@ -138,11 +146,20 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   Future<void> postpone() async {
     final update = state.update;
     if (!update.available || update.isRequired || _busy) return;
+    if (update.buildNumber > _dismissedBuild) _dismissedBuild = update.buildNumber;
     state = const AppUpdateState();
     try {
       await ref.read(postponedUpdateStoreProvider).write(update.buildNumber);
     } on Object {
       // Not remembered: the prompt simply returns on the next launch.
+    }
+    // A check that was already under way may have put the postponed offer back meanwhile.
+    final now = state;
+    if (now.stage == AppUpdateStage.available &&
+        !now.update.isRequired &&
+        now.update.buildNumber <= _dismissedBuild &&
+        !_busy) {
+      state = const AppUpdateState();
     }
   }
 

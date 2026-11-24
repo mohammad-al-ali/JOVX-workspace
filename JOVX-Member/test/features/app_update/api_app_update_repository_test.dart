@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_api_client/jovx_api_client.dart';
 import 'package:jovx_flutter_clean/features/app_update/data/api_app_update_repository.dart';
@@ -67,11 +67,13 @@ void main() {
   late Future<bool> Function(String path) verifyApk;
   late Future<int> Function() installedBuild;
   Dio? downloader;
+  late String prefix;
+  late Duration verifyTimeout;
 
   ApiAppUpdateRepository repository() => ApiAppUpdateRepository(
         api: JovxApi(Dio(BaseOptions(baseUrl: 'http://test'))..httpClientAdapter = api),
         app: 'member',
-        allowedUrlPrefix: _prefix,
+        allowedUrlPrefix: prefix,
         installedBuild: () => installedBuild(),
         cacheDirectory: () async => cache,
         verifyApk: (path) => verifyApk(path),
@@ -80,6 +82,7 @@ void main() {
           return installerOpens;
         },
         downloader: (downloader ?? Dio())..httpClientAdapter = files,
+        verifyTimeout: verifyTimeout,
       );
 
   AppUpdate update({String? sha, int? size}) => AppUpdate(
@@ -103,6 +106,8 @@ void main() {
     verifyApk = (_) async => true;
     installedBuild = () async => 1788;
     downloader = null;
+    prefix = _prefix;
+    verifyTimeout = const Duration(seconds: 60);
   });
   tearDown(() => cache.delete(recursive: true));
 
@@ -157,6 +162,66 @@ void main() {
     expect(await offered(_offer(url: '$_prefix%2E%2e/app.apk')), isFalse, reason: 'climbs out, encoded');
     expect(await offered(_offer()..remove('downloadUrl')), isFalse, reason: 'no link at all');
     expect(await offered(_offer()), isTrue);
+  });
+
+  test('the link is matched part by part against the pinned location', () async {
+    const file = 'member-2001/app.apk';
+    expect(await offered(_offer(url: 'https://github.com.evil.example/o/jovx-releases/releases/download/$file')),
+        isFalse, reason: 'look-alike host');
+    expect(await offered(_offer(url: 'https://github.com/o/jovx-releases-evil/releases/download/$file')), isFalse,
+        reason: 'look-alike repository');
+    expect(await offered(_offer(url: 'https://github.com/o/jovx-releases/releases/download-evil/$file')), isFalse);
+    expect(await offered(_offer(url: 'https://github.com@evil.example/o/jovx-releases/releases/download/$file')),
+        isFalse, reason: 'user info hides the real host');
+    expect(await offered(_offer(url: 'https://user:pw@github.com/o/jovx-releases/releases/download/$file')), isFalse,
+        reason: 'user info');
+    expect(await offered(_offer(url: 'https://github.com:8443/o/jovx-releases/releases/download/$file')), isFalse,
+        reason: 'another port');
+    expect(await offered(_offer(url: '$_url?to=elsewhere')), isFalse, reason: 'query');
+    expect(await offered(_offer(url: '$_url#part')), isFalse, reason: 'fragment');
+    expect(await offered(_offer(url: 'https://github.com/O/jovx-releases/releases/download/$file')), isFalse,
+        reason: 'the path is case sensitive');
+    expect(await offered(_offer(url: 'HTTPS://GitHub.COM/o/jovx-releases/releases/download/$file')), isTrue,
+        reason: 'scheme and host are not case sensitive');
+  });
+
+  test('a pinned location that is not a full https prefix trusts nothing', () async {
+    for (final unusable in [
+      '',
+      'https://github.com',
+      'https://github.com/',
+      'https://github.com/o/jovx-releases/releases/download',
+      'http://github.com/o/jovx-releases/releases/download/',
+      'https://user@github.com/o/jovx-releases/releases/download/',
+      'https://github.com/o/jovx-releases/releases/download/?x=1',
+      'not a url',
+    ]) {
+      prefix = unusable;
+      expect(await offered(_offer()), isFalse, reason: 'prefix "$unusable"');
+    }
+    prefix = 'https://GITHUB.com/o/jovx-releases/releases/download/';
+    expect(await offered(_offer()), isTrue, reason: 'the host of the prefix is not case sensitive either');
+  });
+
+  test('an ignored offer says why in debug output, without the link', () async {
+    final printed = <String>[];
+    final original = debugPrint;
+    debugPrint = (String? message, {int? wrapWidth}) => printed.add(message ?? '');
+    addTearDown(() => debugPrint = original);
+
+    await offered(_offer(url: 'https://evil.example/secret/path/app.apk?token=abc'));
+    await offered(_offer(sha: 'ABC'));
+    await offered(_offer(build: 1788));
+    await offered({'action': 'NONE', 'currentBuild': 1788, 'minSupportedBuild': 0});
+    await offered(_offer());
+
+    expect(printed.length, 3, reason: 'nothing for "no update" or for a good offer');
+    expect(printed, everyElement(startsWith('[JOVX UPDATE] offer ignored: ')));
+    expect(printed[0], contains('evil.example'));
+    expect(printed[0], isNot(contains('secret')));
+    expect(printed[0], isNot(contains('token')));
+    expect(printed[1], contains('digest'));
+    expect(printed[2], contains('1788'));
   });
 
   test('a failed check is a network failure', () async {
@@ -272,5 +337,26 @@ void main() {
     expect(await failureOf(() => repository().install(again)), AppUpdateFailureKind.integrity);
     expect(opened, isEmpty);
     expect(File(again).existsSync(), isFalse);
+  });
+
+  test('a signature check that never answers is a failed check', () async {
+    final path = await repository().download(update());
+    final never = Completer<bool>();
+    verifyApk = (_) => never.future;
+    verifyTimeout = const Duration(milliseconds: 50);
+
+    expect(await failureOf(() => repository().install(path)), AppUpdateFailureKind.integrity);
+    expect(opened, isEmpty);
+    expect(File(path).existsSync(), isFalse);
+  });
+
+  test('a file given to the installer is not removed by a later check', () async {
+    final shared = repository();
+    final path = await shared.download(update());
+    await shared.install(path);
+
+    api.respond = (_) => _json(200, {'action': 'NONE', 'currentBuild': 2001, 'minSupportedBuild': 0});
+    expect((await shared.check()).available, isFalse);
+    expect(File(path).existsSync(), isTrue, reason: 'the system installer may still be reading it');
   });
 }

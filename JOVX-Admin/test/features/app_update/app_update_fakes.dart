@@ -49,8 +49,15 @@ class FakeUpdateRepository implements AppUpdateRepository {
 
 class FakePostponedStore implements PostponedUpdateStore {
   int build = 0;
+  Completer<void>? holdRead;
+
   @override
-  Future<int> read() async => build;
+  Future<int> read() async {
+    final stored = build;
+    await holdRead?.future;
+    return stored;
+  }
+
   @override
   Future<void> write(int buildNumber) async => build = buildNumber;
 }

@@ -13,12 +13,18 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * In-app updates: before the system installer is opened, proves that a downloaded APK is this
- * app (same package name) signed with the certificate this installed app is signed with.
- * Anything unexpected answers false; the updater then deletes the file.
+ * In-app updates: before the system installer is opened, proves that a downloaded APK is this app.
+ *
+ * Rule: the archive has this app's package name, and the certificate this installed app is signed
+ * with now is among the archive's signing certificates, its rotation history included (so the same
+ * key passes, and so does a properly rotated key, as Android itself accepts). With several signers
+ * on either side the two sets must be equal. Anything unexpected answers false; the updater then
+ * deletes the file.
  */
 object AppUpdateVerifier {
     private const val CHANNEL = "jovx/app_update"
+
+    private class Certificates(val digests: Set<String>, val severalSigners: Boolean)
 
     fun register(messenger: BinaryMessenger, context: Context) {
         val app = context.applicationContext
@@ -41,33 +47,41 @@ object AppUpdateVerifier {
         if (!file.isFile || !file.path.startsWith(cache)) {
             false
         } else {
-            val archive = signers(name) { flags -> manager.getPackageArchiveInfo(file.path, flags) }
-            val installed = signers(name) { flags -> manager.getPackageInfo(name, flags) }
-            archive.isNotEmpty() && archive == installed
+            val archive = certificates(name, history = true) { manager.getPackageArchiveInfo(file.path, it) }
+            val installed = certificates(name, history = false) { manager.getPackageInfo(name, it) }
+            when {
+                archive == null || installed == null || installed.digests.isEmpty() -> false
+                archive.severalSigners || installed.severalSigners -> archive.digests == installed.digests
+                else -> archive.digests.containsAll(installed.digests)
+            }
         }
-    } catch (error: Exception) {
+    } catch (error: Throwable) {
         false
     }
 
-    /** SHA-256 of the package's current signing certificate(s); empty when it is not [name]. */
+    /** Signing certificates of a package named [name]; with [history], past certificates of a single signer too. */
     @Suppress("DEPRECATION")
-    private fun signers(name: String, load: (Int) -> PackageInfo?): Set<String> {
+    private fun certificates(name: String, history: Boolean, load: (Int) -> PackageInfo?): Certificates? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val info = load(PackageManager.GET_SIGNING_CERTIFICATES)
-            if (info != null && info.packageName != name) return emptySet()
+            if (info != null && info.packageName != name) return null
             val signing = info?.signingInfo
-            val current: Array<Signature>? = when {
-                signing == null -> null
-                signing.hasMultipleSigners() -> signing.apkContentsSigners
-                // The history is oldest first: the last entry is the certificate in use now.
-                else -> signing.signingCertificateHistory?.lastOrNull()?.let { arrayOf(it) }
+            if (signing != null && signing.hasMultipleSigners()) {
+                val signers = signing.apkContentsSigners
+                if (!signers.isNullOrEmpty()) return Certificates(digests(signers), severalSigners = true)
+            } else if (signing != null) {
+                // Oldest first: the last entry is the certificate in use now.
+                val past = signing.signingCertificateHistory
+                if (!past.isNullOrEmpty()) {
+                    return Certificates(digests(if (history) past else arrayOf(past.last())), severalSigners = false)
+                }
             }
-            if (!current.isNullOrEmpty()) return digests(current)
         }
-        // Below Android 9, and where an archive reports no signing info, read it the old way.
-        val info = load(PackageManager.GET_SIGNATURES) ?: return emptySet()
-        if (info.packageName != name) return emptySet()
-        return digests(info.signatures ?: return emptySet())
+        // Below Android 9, and where no signing info is reported, read the signatures the old way.
+        val info = load(PackageManager.GET_SIGNATURES) ?: return null
+        val signatures = info.signatures
+        if (info.packageName != name || signatures.isNullOrEmpty()) return null
+        return Certificates(digests(signatures), severalSigners = signatures.size > 1)
     }
 
     private fun digests(certificates: Array<Signature>): Set<String> = certificates.map { certificate ->
