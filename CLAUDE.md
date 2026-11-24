@@ -1,14 +1,15 @@
 # JOVX workspace
 
-Loyalty / membership / partner-store platform. Three sibling projects, each its own git repo:
+Loyalty / membership / partner-store platform. One monorepo (so cloud and local sessions see everything together):
 
 | Folder | What | Stack |
 |---|---|---|
 | `JOVX-backend/` | **Target** server. All business logic lives here. | Java 21, Spring Boot, Spring Modulith, Spring Security (JWT), PostgreSQL, Flyway |
 | `JOVX-Member/` | Member + partner + courier mobile app | Flutter (Android first) |
 | `JOVX-Admin/` | Staff/admin mobile app | Flutter |
+| `jovx_api_client/` | Dart client **generated** from the backend's OpenAPI contract + shared auth/refresh/error runtime | Dart (path dependency of both apps) |
 
-Launch Claude Code from this folder (`D:\Projects\jovx`) so shared rules, agents and docs load.
+Launch Claude Code from the repository root so shared rules, agents and docs load (locally and in cloud sessions: see `docs/cloud.md`).
 Project-specific rules are in each project's own `CLAUDE.md`.
 
 ## The mission (read this first)
@@ -20,6 +21,7 @@ while refactoring the Flutter code to SOLID / clean layers. See:
 - `docs/migration-map.md` — what is migrated, what is next. **Update it in the same change as the work.**
 - `docs/architecture.md` — target architecture and layer rules.
 - `docs/adr/` — decisions already made. Do not re-open them without the user.
+- `docs/cloud.md` — working from other devices / cloud sessions, and what a cloud session cannot do.
 
 ## Hard rules
 

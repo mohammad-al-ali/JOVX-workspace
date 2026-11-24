@@ -12,4 +12,4 @@ No hand-written endpoint strings or JSON parsing in feature code.
 - Contract: `JOVX-backend/docs/openapi/openapi.json`, produced by `OpenApiContractTest` (no database needed; fails when stale).
 - Client: sibling package `jovx_api_client/` (swagger_parser → retrofit + freezed + json_serializable). Generated code is committed so apps do not run build_runner for it.
 - Hand-written runtime in the same package: `createJovxDio` (bearer, single-flight refresh, retry-once, `ApiFailure`), `TokenStore`.
-- Apps depend on it with `path: ../jovx_api_client`. Before CI builds the apps in their own repos, publish the package (private git dependency) or build from the workspace checkout.
+- Apps depend on it with `path: ../jovx_api_client`. This works because backend, apps and client live in one monorepo (decided 2026-11-24, for cloud sessions that see a single repository).
