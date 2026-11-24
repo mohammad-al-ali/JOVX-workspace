@@ -1,0 +1,7 @@
+00:00 +0: loading /workspace/scratch/896bd52c7ea2/jovx/apps/admin/test/admin_logout_v215_test.dart
+00:00 +0: admin back requires confirmation and clears navigation and session
+[JOVX ADMIN PERF] NET GET admin-console 13ms 200
+[JOVX ADMIN PERF] STARTUP admin_bootstrap 145ms ok
+[JOVX ADMIN PERF] STARTUP controller_ready 0ms ok
+[JOVX ADMIN PERF] NET GET admin-grocery-orders 211ms 200
+00:01 +1: All tests passed!

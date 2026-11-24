@@ -1,0 +1,234 @@
+import 'package:flutter/services.dart';
+import 'dart:async';
+
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'core/brand/admin_brand_mark.dart';
+import 'core/diagnostics/admin_performance_telemetry.dart';
+import 'core/network/admin_api.dart';
+import 'core/theme/admin_theme.dart';
+import 'data/admin_repository.dart';
+import 'features/auth/admin_login_screen.dart';
+import 'features/notifications/admin_push_service.dart';
+import 'features/shell/admin_shell.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  AdminPerformanceTelemetry.startStartup();
+  AdminPerformanceTelemetry.startFrameTracking();
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    AdminPerformanceTelemetry.markStartup('first_flutter_frame');
+  });
+  FirebaseMessaging.onBackgroundMessage(jovxAdminFirebaseBackgroundHandler);
+
+  // First-frame rule: mount Flutter before waiting on Firebase/network work.
+  // Push initialization continues asynchronously and is concurrency-safe.
+  AdminPerformanceTelemetry.markStartup('run_app_dispatch');
+  runApp(const ProviderScope(child: JovxAdminApp()));
+  unawaited(AdminPushService.instance.initialize());
+}
+
+class JovxAdminApp extends StatelessWidget {
+  const JovxAdminApp({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'JOVX Admin',
+      locale: const Locale('ar'),
+      supportedLocales: const [Locale('ar'), Locale('en')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      theme: buildAdminTheme(),
+      home: const AdminRoot(),
+    );
+  }
+}
+
+class AdminRoot extends StatefulWidget {
+  final AdminRepository? repository;
+  const AdminRoot({super.key, this.repository});
+  @override
+  State<AdminRoot> createState() => _AdminRootState();
+}
+
+class _AdminRootState extends State<AdminRoot> {
+  late final AdminRepository repository =
+      widget.repository ?? AdminRepository();
+  AdminLoginResult? login;
+  bool loading = true;
+  String error = '';
+  int authEpoch = 0;
+  bool signingOut = false;
+
+  @override
+  void initState() {
+    super.initState();
+    bootstrap();
+  }
+
+  Future<void> bootstrap() async {
+    final epoch = ++authEpoch;
+    if (mounted)
+      setState(() {
+        loading = true;
+        error = '';
+      });
+    final stopwatch = Stopwatch()..start();
+    try {
+      final restored = await repository.bootstrap();
+      if (!mounted || epoch != authEpoch) return;
+      login = restored;
+      if (login != null)
+        unawaited(AdminPushService.instance.register(repository));
+    } on AdminApiException catch (e) {
+      if (epoch == authEpoch) error = adminErrorText(e);
+    } catch (_) {
+      if (epoch == authEpoch) error = 'تعذر استعادة جلسة الإدارة.';
+    } finally {
+      AdminPerformanceTelemetry.recordDuration(
+        'startup',
+        'admin_bootstrap',
+        stopwatch.elapsedMilliseconds,
+        outcome: error.isEmpty ? 'ok' : 'error',
+      );
+      AdminPerformanceTelemetry.markStartup('controller_ready');
+      if (mounted && epoch == authEpoch) setState(() => loading = false);
+    }
+  }
+
+  Future<void> logout() async {
+    if (signingOut) return;
+    signingOut = true;
+    authEpoch++;
+    unawaited(AdminPushService.instance.unregister());
+    try {
+      final clearing = repository.logout();
+      if (mounted) {
+        Navigator.of(
+          context,
+          rootNavigator: true,
+        ).popUntil((route) => route.isFirst);
+        setState(() {
+          login = null;
+          error = '';
+          loading = false;
+        });
+      }
+      await clearing;
+    } catch (_) {
+      if (mounted)
+        setState(
+          () => error = 'تعذر حذف الجلسة المحفوظة. أعد محاولة تسجيل الخروج.',
+        );
+    } finally {
+      signingOut = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) {
+      return const Scaffold(
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AdminBrandMark(size: 88),
+              SizedBox(height: 20),
+              CircularProgressIndicator(),
+            ],
+          ),
+        ),
+      );
+    }
+    if (login == null && error.isNotEmpty) {
+      return Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.cloud_off_outlined, size: 48),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'تعذر التحقق من جلسة الدخول',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'لم يتم تسجيل خروجك. تحقق من الاتصال ثم أعد المحاولة.',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(error, textAlign: TextAlign.center),
+                  const SizedBox(height: 20),
+                  FilledButton(
+                    onPressed: bootstrap,
+                    child: const Text('إعادة المحاولة'),
+                  ),
+                  TextButton(
+                    onPressed: () async {
+                      await logout();
+                    },
+                    child: const Text('تسجيل الخروج من هذا الجهاز'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    if (login == null) {
+      return Column(
+        children: [
+          if (error.isNotEmpty)
+            Material(
+              color: Theme.of(context).colorScheme.errorContainer,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Text(error, textAlign: TextAlign.center),
+                ),
+              ),
+            ),
+          Expanded(
+            child: AdminLoginScreen(
+              repository: repository,
+              onLoggedIn: (value) {
+                unawaited(AdminPushService.instance.register(repository));
+                setState(() {
+                  login = value;
+                  error = '';
+                });
+              },
+            ),
+          ),
+        ],
+      );
+    }
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop || signingOut) return;
+        await SystemNavigator.pop();
+      },
+      child: AdminShell(
+        repository: repository,
+        identity: login!.identity,
+        initialOverview: login!.overview,
+        onLogout: logout,
+      ),
+    );
+  }
+}

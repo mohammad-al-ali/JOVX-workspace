@@ -1,0 +1,48 @@
+Analyzing admin...                                              
+
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/core/network/admin_api.dart:44:9 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/core/network/admin_api.dart:288:7 • curly_braces_in_flow_control_structures
+   info • Unnecessary use of multiple underscores. Try using '_' • lib/core/storage/admin_session_store.dart:55:70 • unnecessary_underscores
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/data/admin_repository.dart:106:7 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/daily_rewards/admin_prize_receipt_screen.dart:44:9 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/daily_rewards/admin_prize_receipt_screen.dart:71:9 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/daily_rewards/admin_prize_receipt_screen.dart:114:9 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/daily_rewards/admin_prize_receipt_screen.dart:119:9 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/daily_rewards/daily_rewards_admin_screen.dart:172:29 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/daily_rewards/daily_rewards_admin_screen.dart:927:20 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/daily_rewards/daily_rewards_admin_screen.dart:1023:20 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/daily_rewards/daily_rewards_admin_screen.dart:1065:20 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/daily_rewards/daily_rewards_admin_screen.dart:1089:20 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/daily_rewards/daily_rewards_admin_screen.dart:1115:20 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/grocery/grocery_categories_dialog.dart:79:9 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/grocery/grocery_receipt_input.dart:29:5 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/grocery/grocery_receipt_input.dart:31:5 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/grocery/grocery_receipt_input.dart:34:5 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/grocery/grocery_receipt_input.dart:37:5 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/grocery/grocery_receive_dialog.dart:105:9 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/grocery/grocery_receive_dialog.dart:143:9 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/partners/frozen_points_screen.dart:37:9 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/partners/partner_store_admin_screen.dart:43:9 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/partners/partner_store_admin_screen.dart:180:9 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/partners/partner_wallet_screen.dart:128:9 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/partners/partner_wallet_screen.dart:145:9 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/partners/points_return_request_screen.dart:65:9 • curly_braces_in_flow_control_structures
+   info • Invalid use of a private type in a public API. Try making the private type public, or making the API that uses the private type also be private • lib/features/records/records_hub_screen.dart:46:8 • library_private_types_in_public_api
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/records/source_records_screen.dart:52:49 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/store/jovx_product_editor_screen.dart:269:20 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/store/jovx_product_editor_screen.dart:286:20 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/store/jovx_product_editor_screen.dart:307:20 • curly_braces_in_flow_control_structures
+   info • Don't use 'BuildContext's across async gaps, guarded by an unrelated 'mounted' check. Guard a 'State.context' use with a 'mounted' check on the State, and other BuildContext use with a 'mounted' check on the BuildContext • lib/features/store/jovx_product_editor_screen.dart:556:50 • use_build_context_synchronously
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/store/store_catalog_management.dart:35:7 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/store/store_catalog_management.dart:44:7 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/features/store/store_catalog_management.dart:105:9 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/main.dart:78:7 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/main.dart:88:9 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/main.dart:126:9 • curly_braces_in_flow_control_structures
+   info • Can't use a relative path to import a library in 'lib'. Try fixing the relative path or changing the import to a 'package:' import • tool/catalog_number_check.dart:1:8 • avoid_relative_lib_imports
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • tool/catalog_number_check.dart:16:7 • curly_braces_in_flow_control_structures
+   info • Don't invoke 'print' in production code. Try using a logging framework • tool/catalog_number_check.dart:18:3 • avoid_print
+   info • Can't use a relative path to import a library in 'lib'. Try fixing the relative path or changing the import to a 'package:' import • tool/receipt_input_check.dart:1:8 • avoid_relative_lib_imports
+   info • Don't invoke 'print' in production code. Try using a logging framework • tool/receipt_input_check.dart:17:3 • avoid_print
+
+44 issues found. (ran in 1.1s)
