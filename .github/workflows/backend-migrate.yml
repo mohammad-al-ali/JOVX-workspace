@@ -1,0 +1,55 @@
+# Applies Flyway migrations to the hosted database. Manual only.
+# Migrations never run on application startup, so run this BEFORE merging a change
+# that adds a V<n>__*.sql file. A migration must keep the currently deployed code working.
+name: backend-migrate
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'info = show pending migrations (safe). migrate = apply them.'
+        type: choice
+        options: [info, migrate]
+        default: info
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-migrate
+  cancel-in-progress: false
+
+jobs:
+  flyway:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Add required reviewers to this environment in the repository settings to gate migrations.
+    environment: production
+    defaults:
+      run:
+        working-directory: JOVX-backend
+    env:
+      JOVX_MIGRATION_URL: ${{ secrets.JOVX_MIGRATION_URL }}
+      JOVX_MIGRATION_USER: ${{ secrets.JOVX_MIGRATION_USER }}
+      JOVX_MIGRATION_PASSWORD: ${{ secrets.JOVX_MIGRATION_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Require migration secrets
+        run: |
+          if [ -z "$JOVX_MIGRATION_URL" ] || [ -z "$JOVX_MIGRATION_USER" ] || [ -z "$JOVX_MIGRATION_PASSWORD" ]; then
+            echo "::error::Set the JOVX_MIGRATION_URL, JOVX_MIGRATION_USER and JOVX_MIGRATION_PASSWORD secrets."
+            exit 1
+          fi
+      - name: Show migration state
+        run: mvn -B -ntp flyway:info
+      - name: Apply migrations
+        if: inputs.action == 'migrate'
+        run: mvn -B -ntp flyway:migrate
+      - name: Show migration state after
+        if: inputs.action == 'migrate'
+        run: mvn -B -ntp flyway:info

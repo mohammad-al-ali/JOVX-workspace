@@ -2,7 +2,7 @@
 
 باكند JOVX: Java 21 وSpring Boot وSpring Modulith وSpring Security JWT وPostgreSQL. هذا المستودع يحتوي الباكند واختباراته وترحيلات مخططه فقط.
 
-المستودع: https://github.com/mohammad-al-ali/JOVX
+المستودع: https://github.com/mohammad-al-ali/JOVX-workspace (هذا المشروع في مجلد `JOVX-backend`). النشر والترحيلات: `../docs/deploy.md`.
 
 ## البنية
 
@@ -28,6 +28,22 @@ DB_PASSWORD=<database-password>
 
 لا تحفظ القيم السرية في Git. الإعداد الافتراضي `local-postgres` يدعم عنوان PostgreSQL محليًا أو سحابيًا.
 
+### التشغيل المحلي بملف .env
+
+بدل ضبط المتغيرات في IntelliJ، أنشئ ملف `.env` بجانب `pom.xml` (يتجاهله Git) ثم شغّل `.\run-local.ps1`. السكربت يحمّل القيم لهذه العملية فقط ولا يطبّق الترحيلات.
+
+```text
+DB_URL=jdbc:postgresql://<host>:<port>/<database>?sslmode=require
+DB_USERNAME=<database-user>
+DB_PASSWORD=<database-password>
+DB_POOL_SIZE=4
+NOTIFICATIONS_DISPATCH_ENABLED=false
+LOW_BALANCE_ALERTS_ENABLED=false
+MEMBERSHIP_REMINDERS_ENABLED=false
+```
+
+الأسطر الثلاثة الأخيرة مهمة عند الاتصال بقاعدة مستضافة مشتركة مع الخادم المنشور: تمنع جهازك من إرسال الإشعارات والتذكيرات مرة ثانية. اختياري: `OPENAPI_ENABLED=true`، و`SERVER_ADDRESS=0.0.0.0` ليصل هاتف أو محاكي إلى الخادم.
+
 **مفاتيح توقيع الدخول (JWT):** الخادم يوقّع توكن الدخول بمفتاح خاص `private.pem` ويتحقق منه بمفتاح عام `public.pem`. الملفان لا يُرفعان إلى Git. افتراضيًا يُقرآن من مجلد `.local/identity-keys` في جهاز التطوير الأصلي؛ في أي جهاز أو خادم آخر أنشئ زوجًا جديدًا وحدّد مكانه بالمتغيرين `JWT_PUBLIC_KEY_LOCATION` و`JWT_PRIVATE_KEY_LOCATION`:
 
 ```bash
@@ -39,7 +55,7 @@ openssl pkey -in private.pem -pubout -out public.pem
 
 ## النشر على Render (Docker)
 
-1. أنشئ Web Service من هذا المستودع، الفرع `main`، بنوع **Docker** (يُستخدم `Dockerfile` في الجذر؛ البناء بصورة Maven الرسمية دون تنزيل wrapper).
+1. أنشئ Web Service من هذا المستودع، الفرع `main`، بنوع **Docker** واضبط **Root Directory** على `JOVX-backend` (يُستخدم `Dockerfile` الموجود فيه؛ البناء بصورة Maven الرسمية دون تنزيل wrapper).
 2. في **Secret Files** أضف `public.pem` و`private.pem` (زوج خاص بـRender، لا تعيد استخدام مفاتيح جهازك).
 3. في **Environment** أضف:
 

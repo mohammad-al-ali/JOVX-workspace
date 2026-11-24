@@ -1,0 +1,37 @@
+# Render Blueprint for the JOVX backend (https://jovx-backend-sy.onrender.com).
+# The service already exists and is configured in the Render dashboard; this file records
+# that configuration. It only takes effect if the service is managed as a Blueprint.
+# See docs/deploy.md.
+services:
+  - type: web
+    name: jovx-backend-sy
+    runtime: docker
+    rootDir: JOVX-backend
+    dockerfilePath: ./Dockerfile
+    branch: main
+    # Deploy a commit on main only after the "backend" GitHub workflow passes.
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths:
+        - JOVX-backend/**
+    healthCheckPath: /actuator/health
+    envVars:
+      # Secrets: set in the dashboard, never here.
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      # PEM files are added as Render Secret Files (public.pem, private.pem).
+      - key: JWT_PUBLIC_KEY_LOCATION
+        value: file:/etc/secrets/public.pem
+      - key: JWT_PRIVATE_KEY_LOCATION
+        value: file:/etc/secrets/private.pem
+      # In-app updates: where CI publishes version.json and the APKs (docs/deploy.md).
+      - key: RELEASES_MANIFEST_BASE_URL
+        value: https://mohammad-al-ali.github.io/jovx-releases
+      - key: RELEASES_DOWNLOAD_URL_PREFIX
+        value: https://github.com/mohammad-al-ali/jovx-releases/releases/download/
+      - key: FIREBASE_SERVICE_ACCOUNT_BASE64
+        sync: false

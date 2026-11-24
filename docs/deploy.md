@@ -1,0 +1,54 @@
+# Deployment
+
+## Backend on Render
+
+Service: `jovx-backend-sy` → https://jovx-backend-sy.onrender.com (Docker, built from `JOVX-backend/Dockerfile`).
+
+Flow: push to `main` touching `JOVX-backend/**` → GitHub workflow `backend` (`mvn verify`) → Render deploys when the check passes.
+
+### Render dashboard settings (one time)
+
+| Setting | Value |
+|---|---|
+| Repository / branch | `mohammad-al-ali/JOVX-workspace` / `main` |
+| Root Directory | `JOVX-backend` |
+| Auto-Deploy | After CI Checks Pass |
+| Build Filter (included paths) | `JOVX-backend/**` |
+| Health Check Path | `/actuator/health` |
+| Secret Files | `public.pem`, `private.pem` (a key pair used only by Render) |
+
+Environment variables: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_PUBLIC_KEY_LOCATION=file:/etc/secrets/public.pem`,
+`JWT_PRIVATE_KEY_LOCATION=file:/etc/secrets/private.pem`, and for in-app updates
+`RELEASES_MANIFEST_BASE_URL=https://mohammad-al-ali.github.io/jovx-releases` and
+`RELEASES_DOWNLOAD_URL_PREFIX=https://github.com/mohammad-al-ali/jovx-releases/releases/download/`.
+`render.yaml` at the repository root records the same configuration.
+
+### Database migrations
+
+Flyway does **not** run when the server starts. A deploy that needs a new `V<n>__*.sql` fails or misbehaves until it is applied.
+
+1. Write the migration so the currently deployed code keeps working (add first, remove later).
+2. Before merging the pull request, run the `backend-migrate` workflow (Actions → backend-migrate → Run workflow):
+   first with `info` to see what is pending, then with `migrate`.
+3. Merge. Render deploys the new code against the migrated schema.
+
+The workflow uses the repository secrets `JOVX_MIGRATION_URL` (JDBC URL), `JOVX_MIGRATION_USER` and `JOVX_MIGRATION_PASSWORD`,
+and the GitHub environment `production` (add required reviewers there to gate it).
+
+### What CI does not cover
+
+The database-gated tests (`SecurityPostgresTest`, `PartnerJourneyTest`) need the isolated local PostgreSQL and are skipped in CI.
+Run `.\mvnw.cmd verify` locally with `JOVX_POSTGRES_TEST_ADMIN_PASSWORD_FILE` set before merging storage or security changes.
+
+### Checking a deploy
+
+```text
+GET https://jovx-backend-sy.onrender.com/actuator/health            -> {"status":"UP"}
+GET https://jovx-backend-sy.onrender.com/api/v1/public/membership-plans -> 200 (reads the database)
+```
+
+A free Render instance sleeps when idle; the first request after that can take about a minute.
+
+## Running the backend locally against a hosted database
+
+See "التشغيل المحلي بملف .env" in `JOVX-backend/README.md` (`run-local.ps1`).
