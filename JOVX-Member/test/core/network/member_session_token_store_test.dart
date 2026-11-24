@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_api_client/jovx_api_client.dart';
-import 'package:jovx_flutter_clean/core/config/jovx_config.dart';
 import 'package:jovx_flutter_clean/core/network/member_session_token_store.dart';
 import 'package:jovx_flutter_clean/core/storage/member_session_identity.dart';
 import 'package:jovx_flutter_clean/core/storage/session_store.dart';
@@ -24,33 +23,56 @@ class _Sessions extends SessionStore {
 
 String _part(Map<String, Object?> json) => base64Url.encode(utf8.encode(jsonEncode(json))).replaceAll('=', '');
 
-/// An unsigned token: only the issuer matters here.
-String _jwt(Object? issuer) => '${_part({'alg': 'none'})}.${_part({'iss': issuer, 'sub': 'u-1'})}.signature';
+/// The shape the Spring API issues: `r1.` + 32 bytes in unpadded base64url (43 characters).
+final _springRefresh = 'r1.${base64Url.encode(List<int>.generate(32, (i) => 255 - i * 7)).replaceAll('=', '')}';
+
+/// A Supabase access token (a JWT) and the refresh tokens Supabase has used.
+final _supabaseJwt = '${_part({'alg': 'HS256'})}.${_part({'iss': 'https://p.supabase.co/auth/v1', 'sub': 'u'})}.sig';
+
+StoredSession _session(String refresh, {String access = 'access'}) =>
+    StoredSession(accessToken: access, refreshToken: refresh);
 
 void main() {
-  final supabaseIssuer = '${JovxConfig.supabaseUrl}/auth/v1';
-
-  group('isSpringMemberToken', () {
-    test('a token issued by the Supabase project is not a Spring token', () {
-      expect(isSpringMemberToken(_jwt(supabaseIssuer)), isFalse);
-      expect(isSpringMemberToken(_jwt(supabaseIssuer.toUpperCase())), isFalse);
-      expect(isSpringMemberToken(_jwt('https://another-project.supabase.co/auth/v1')), isFalse);
-      expect(isSpringMemberToken(_jwt('another-project.supabase.co/auth/v1')), isFalse);
-      expect(
-        isSpringMemberToken(_jwt('https://auth.jovx.example/auth/v1'), supabaseUrl: 'https://auth.jovx.example'),
-        isFalse,
-        reason: 'a custom Supabase domain is recognised by the configured host',
-      );
+  group('isSpringMemberSession', () {
+    test('accepts a session whose refresh token has the Spring shape', () {
+      expect(_springRefresh.length, 46);
+      expect(isSpringMemberSession(_session(_springRefresh)), isTrue);
+      expect(isSpringMemberSession(_session('r1.${'A' * 43}')), isTrue);
+      expect(isSpringMemberSession(_session('r1.${'-_' * 21}z')), isTrue);
     });
 
-    test('every other token is treated as issued by the Spring API', () {
-      expect(isSpringMemberToken(_jwt('https://api.jovx.example')), isTrue);
-      expect(isSpringMemberToken(_jwt('jovx-api')), isTrue);
-      expect(isSpringMemberToken(_jwt(null)), isTrue);
-      expect(isSpringMemberToken('opaque-access-token'), isTrue);
-      // The host decides, not a look-alike elsewhere in the issuer.
-      expect(isSpringMemberToken(_jwt('https://api.jovx.example/supabase.co')), isTrue);
-      expect(isSpringMemberToken(_jwt('https://notsupabase.co')), isTrue);
+    test('refuses a Supabase session, whatever its refresh token looks like', () {
+      for (final refresh in [
+        _supabaseJwt, // a JWT
+        'v2bqkz5xw3hn', // the short opaque token
+        'AbCdEfGhIjKlMnOpQrStUv', // the older 22 character token
+        'supabase-refresh',
+      ]) {
+        expect(isSpringMemberSession(_session(refresh, access: _supabaseJwt)), isFalse, reason: refresh);
+      }
+    });
+
+    test('refuses anything that only resembles the Spring shape', () {
+      for (final refresh in [
+        '',
+        'r1.',
+        'r1.${'A' * 42}',
+        'r1.${'A' * 44}',
+        'r2.${'A' * 43}',
+        'R1.${'A' * 43}',
+        'r1x${'A' * 43}',
+        'r1.${'A' * 42}=',
+        'r1.${'A' * 42}+',
+        ' r1.${'A' * 43}',
+        'r1.${'A' * 43}\n',
+        'x r1.${'A' * 43}',
+      ]) {
+        expect(isSpringMemberSession(_session(refresh)), isFalse, reason: '"$refresh"');
+      }
+    });
+
+    test('refuses a session without an access token', () {
+      expect(isSpringMemberSession(_session(_springRefresh, access: '')), isFalse);
     });
   });
 
@@ -64,14 +86,14 @@ void main() {
     });
 
     test('exposes a Spring session to the API client', () async {
-      sessions.stored = StoredSession(accessToken: _jwt('jovx-api'), refreshToken: 'refresh-1');
+      sessions.stored = _session(_springRefresh, access: 'spring-access');
       final tokens = await store.read();
-      expect(tokens?.accessToken, sessions.stored!.accessToken);
-      expect(tokens?.refreshToken, 'refresh-1');
+      expect(tokens?.accessToken, 'spring-access');
+      expect(tokens?.refreshToken, _springRefresh);
     });
 
     test('hides a stored Supabase session without clearing it', () async {
-      final legacy = StoredSession(accessToken: _jwt(supabaseIssuer), refreshToken: 'supabase-refresh');
+      final legacy = _session('supabase-refresh', access: _supabaseJwt);
       sessions.stored = legacy;
 
       expect(await store.read(), isNull);
@@ -82,13 +104,15 @@ void main() {
 
     test('no session, or a half-stored one, is no token', () async {
       expect(await store.read(), isNull);
-      sessions.stored = const StoredSession(accessToken: 'access', refreshToken: '');
+      sessions.stored = _session('');
+      expect(await store.read(), isNull);
+      sessions.stored = _session(_springRefresh, access: '');
       expect(await store.read(), isNull);
     });
 
     test('write and clear go to the member session', () async {
-      await store.write(const AuthTokens(accessToken: 'a-2', refreshToken: 'r-2'));
-      expect(sessions.stored?.refreshToken, 'r-2');
+      await store.write(AuthTokens(accessToken: 'a-2', refreshToken: _springRefresh));
+      expect(sessions.stored?.refreshToken, _springRefresh);
       await store.clear();
       expect(sessions.stored, isNull);
     });

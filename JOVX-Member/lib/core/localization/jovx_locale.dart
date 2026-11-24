@@ -190,6 +190,12 @@ class JovxEntryStrings {
         ku: 'Could not sign in. Try again.',
         en: 'Could not sign in. Try again.',
       );
+  String get signInMethodUnavailable => _pick(
+        ar: 'هذه الطريقة في الدخول غير متاحة في هذا الإصدار بعد.',
+        // Kurdish needs a reviewed translation; English until then.
+        ku: 'This sign-in method is not available in this version yet.',
+        en: 'This sign-in method is not available in this version yet.',
+      );
   String get sessionExpired => _pick(
         ar: 'انتهت جلسة الدخول. سجّل الدخول من جديد.',
         ku: 'Your session has ended. Sign in again.',

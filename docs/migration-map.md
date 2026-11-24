@@ -11,9 +11,10 @@ As of this scan **neither app calls the Spring API yet** (`api/v1` appears nowhe
 **Since the member auth switch (2026-11-24):** the Member app's member session is a Spring session. The legacy client refuses to send it to Supabase
 (`FEATURE_NOT_MIGRATED`), so every member-session feature still marked `supabase` below is **not working in the app** until its row is migrated.
 Guest/public Supabase calls and the partner and courier sessions are unaffected. Flows that still obtain a Supabase member session
-(family login, card `set_pin` / `activate_new_card`) cannot keep the user signed in.
-A stored member session that the Spring server did not issue (JWT `iss` on the Supabase host) is never sent to the Spring API: the API client
-does not see it, and the app drops it at the next start, so users upgrading from a Supabase build sign in once again.
+(family login, card `set_pin` / `activate_new_card`) are refused at the end with "this sign-in method is not available in this version yet":
+the app accepts a member session only when its refresh token has the Spring shape (`r1.` + 43 base64url characters, `TokenSupport.validRefresh`).
+A stored member session without that shape is never sent to the Spring API: the API client does not see it, and the app drops it at the next
+start with a "session expired" message, so users upgrading from a Supabase build sign in once again.
 Known gap until section 7 migrates: sign-out cannot unregister the device's push token (`member-notifications` is refused like every other
 member-session Supabase call), so a device registered by an older build stays registered on Supabase.
 

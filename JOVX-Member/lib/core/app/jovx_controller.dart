@@ -20,6 +20,10 @@ import '../storage/member_session_identity.dart';
 import '../storage/session_store.dart';
 import '../localization/jovx_locale.dart';
 
+/// [JovxApiException.code] thrown by [JovxController.acceptMemberSession] for a
+/// session the Spring API did not issue (a sign-in path that is not migrated yet).
+const String memberSignInUnavailableCode = 'SIGN_IN_METHOD_UNAVAILABLE';
+
 class JovxController extends ChangeNotifier {
   JovxController({
     SessionStore? sessions,
@@ -98,6 +102,11 @@ class JovxController extends ChangeNotifier {
 
   bool _memberSessionAvailable = false;
   bool _signingOut = false;
+
+  /// Set when sign-out could not delete the stored member session; the next
+  /// start deletes it before anything reads it.
+  static const _signedOutPendingKey = 'jovx_member_signed_out_pending_v1';
+  bool _signedOutPending = false;
 
   Future<void> Function()? beforeMemberLogout;
 
@@ -215,8 +224,10 @@ class JovxController extends ChangeNotifier {
 
     SharedPreferences? preferences;
     var roleIsolationValidated = false;
+    var signedOutPending = false;
     try {
       preferences = await preferencesFuture;
+      signedOutPending = preferences.getBool(_signedOutPendingKey) ?? false;
       final savedLocation = preferences.getString('jovx_saved_discovery_location_v1');
       final coordinates = savedLocation?.split(',');
       if (coordinates != null && coordinates.length == 2) {
@@ -249,22 +260,42 @@ class JovxController extends ChangeNotifier {
       // never invalidate a secure member session or block the app boot.
     }
 
+    var droppedLegacySession = false;
     try {
-      var session = await sessionFuture;
-      var cachedMember = await memberCacheFuture;
+      // The user signed out but the stored session could not be deleted then.
+      // Delete it before it is used; whatever happens, this run is signed out.
+      // The marker goes only once the delete succeeded.
+      if (signedOutPending) {
+        try {
+          await Future.wait([
+            sessions.clearMember(),
+            cache.clearMember(),
+          ]);
+          await preferences?.remove(_signedOutPendingKey);
+        } catch (_) {
+          // Still on disk: keep the marker and try again on the next start.
+          _signedOutPending = true;
+        }
+      }
+
+      final storedSession = await sessionFuture;
+      var session = signedOutPending ? null : storedSession;
+      final storedMember = await memberCacheFuture;
+      var cachedMember = signedOutPending ? null : storedMember;
       final cachedCatalog = await catalogCacheFuture;
       final cachedCatalogSavedAt = await catalogSavedAtFuture;
 
-      // A session stored by a version (or a not yet migrated flow) that signed
-      // in with Supabase is not a Spring session. Drop it here, once, locally:
-      // it is never sent to the Spring server, and the user signs in again.
-      if (session != null && !isSpringMemberToken(session.accessToken)) {
+      // A session stored by a version that signed in with Supabase is not a
+      // Spring session. Drop it here, once, locally: it is never sent to the
+      // Spring server, and the user is told to sign in again.
+      if (session != null && !isSpringMemberSession(session)) {
         await Future.wait([
           sessions.clearMember(),
           cache.clearMember(),
         ]);
         session = null;
         cachedMember = null;
+        droppedLegacySession = true;
       }
 
       // v0.16.68 one-time quarantine for sessions created before strict role
@@ -327,6 +358,7 @@ class JovxController extends ChangeNotifier {
       if (!_memberSessionAvailable && cachedMember != null) {
         unawaited(cache.clearMember());
       }
+      if (droppedLegacySession) error = JovxEntryStrings(appLanguage).sessionExpired;
     } catch (_) {
       _memberSessionAvailable = false;
       member = null;
@@ -446,7 +478,13 @@ class JovxController extends ChangeNotifier {
     }
   }
 
+  /// Makes [session] the member session. Throws a [JovxApiException] with
+  /// [memberSignInUnavailableCode], storing nothing and changing nothing, when
+  /// the Spring API did not issue it: the app could not use such a session.
   Future<void> acceptMemberSession(StoredSession session) async {
+    if (!isSpringMemberSession(session)) {
+      throw JovxApiException(memberSignInUnavailableCode);
+    }
     final sessionGeneration = sessions.memberGeneration;
     await sessions.writeMember(
       session,
@@ -471,6 +509,28 @@ class JovxController extends ChangeNotifier {
 
     unawaited(cache.clearMember());
     unawaited(refreshMember());
+    if (_signedOutPending) await _forgetSignedOutPending();
+  }
+
+  /// A new member session replaces the one a failed sign-out left on disk, so
+  /// the next start must not delete it.
+  Future<void> _forgetSignedOutPending() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.remove(_signedOutPendingKey);
+      _signedOutPending = false;
+    } catch (_) {
+      // Worst case the next start signs the user out once more.
+    }
+  }
+
+  Future<bool> _clearedMemberSession() async {
+    try {
+      await sessions.clearMember();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<bool> login(String id, String pin) async {
@@ -494,6 +554,7 @@ class JovxController extends ChangeNotifier {
 
       unawaited(cache.clearMember());
       unawaited(refreshMember());
+      if (_signedOutPending) await _forgetSignedOutPending();
       return true;
     } on LoginFailure catch (failure) {
       error = _loginFailureMessage(failure);
@@ -573,10 +634,22 @@ class JovxController extends ChangeNotifier {
       await auth.logout().timeout(const Duration(seconds: 3));
     } catch (_) {}
     try {
-      await _clearLocalSessions();
+      // A member session left on disk would sign the user back in on the next
+      // start. Retry the delete once; if it still fails, leave a marker so the
+      // next start deletes the session before reading it.
+      if (!await _clearedMemberSession() && !await _clearedMemberSession()) {
+        _signedOutPending = true;
+        try {
+          final preferences = await SharedPreferences.getInstance();
+          await preferences.setBool(_signedOutPendingKey, true);
+        } catch (_) {}
+      }
+      try {
+        await Future.wait([sessions.clearPartner(), cache.clearMember()]);
+      } catch (_) {}
     } finally {
-      // Signed out in memory whatever local storage did: a failed delete must
-      // not leave the app showing a signed-in member.
+      // Signed out in memory whatever local storage did; never rethrown, the
+      // caller always proceeds to sign-in.
       _signingOut = false;
       _memberSessionAvailable = false;
       member = null;
@@ -593,12 +666,6 @@ class JovxController extends ChangeNotifier {
       notifyListeners();
     }
   }
-
-  Future<void> _clearLocalSessions() => Future.wait([
-        sessions.clearMember(),
-        sessions.clearPartner(),
-        cache.clearMember(),
-      ]);
 
   bool get _savingsIsFresh {
     final fetchedAt = _savingsLastFetchedAt;

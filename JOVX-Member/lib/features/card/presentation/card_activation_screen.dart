@@ -6,6 +6,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../../core/design/jovx_colors.dart';
 
 import '../../../core/app/jovx_controller.dart';
+import '../../../core/localization/jovx_locale.dart';
 import '../../../core/network/jovx_api.dart';
 import '../../../core/storage/session_store.dart';
 import '../data/card_repository.dart';
@@ -369,7 +370,19 @@ class _CardActivationScreenState extends State<CardActivationScreen> {
   }
 
   Future<void> _finishSession(StoredSession session) async {
-    await widget.controller.acceptMemberSession(session);
+    try {
+      await widget.controller.acceptMemberSession(session);
+    } on JovxApiException catch (e) {
+      if (e.code != memberSignInUnavailableCode) rethrow;
+      // The card flow produced a session this version cannot use: stay signed
+      // out, on the PIN step, and say so.
+      if (!mounted) return;
+      setState(() {
+        step = _CardStep.pin;
+        error = JovxEntryStrings(widget.controller.appLanguage).signInMethodUnavailable;
+      });
+      return;
+    }
     if (!mounted) return;
     Navigator.of(context).popUntil((route) => route.isFirst);
   }

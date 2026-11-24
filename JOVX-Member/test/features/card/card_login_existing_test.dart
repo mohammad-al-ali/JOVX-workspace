@@ -37,7 +37,7 @@ void main() {
   test('returns the session the sign-in stored', () async {
     final repository = CardRepository(
       sessions: sessions,
-      memberAuth: _Auth(() => sessions.stored = const StoredSession(accessToken: 'a', refreshToken: 'r')),
+      memberAuth: _Auth(() => sessions.stored = StoredSession(accessToken: 'a', refreshToken: 'r1.${'A' * 43}')),
     );
     final session = await repository.loginExisting(memberNumber: 'JVX-000042', pin: '048291');
     expect(session.accessToken, 'a');

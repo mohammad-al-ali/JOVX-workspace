@@ -8,10 +8,10 @@ import '../storage/session_store.dart';
 /// One place holds the member's tokens: screens that are not migrated yet still
 /// read [SessionStore] to know whether a member is signed in.
 ///
-/// Flows that are not migrated yet (family login, card activation) still store a
-/// Supabase session under the same key. Such a session does not exist for the
-/// API client: it is never sent to the Spring server and never cleared from
-/// here. `JovxController.boot` drops it once, locally.
+/// A build before the auth migration stored a Supabase session under the same
+/// key. Such a session does not exist for the API client: it is never sent to
+/// the Spring server and never cleared from here. `JovxController.boot` drops
+/// it once, locally.
 final class MemberSessionTokenStore implements TokenStore {
   MemberSessionTokenStore([SessionStore? sessions]) : _sessions = sessions ?? SessionStore();
 
@@ -20,8 +20,7 @@ final class MemberSessionTokenStore implements TokenStore {
   @override
   Future<AuthTokens?> read() async {
     final session = await _sessions.readMember();
-    if (session == null || session.accessToken.isEmpty || session.refreshToken.isEmpty) return null;
-    if (!isSpringMemberToken(session.accessToken)) return null;
+    if (session == null || !isSpringMemberSession(session)) return null;
     return AuthTokens(accessToken: session.accessToken, refreshToken: session.refreshToken);
   }
 

@@ -8,6 +8,11 @@ import 'package:jovx_flutter_clean/core/storage/session_store.dart';
 import 'package:jovx_flutter_clean/features/auth/data/api_member_auth_repository.dart';
 import 'package:jovx_flutter_clean/features/auth/domain/member_auth_repository.dart';
 
+/// Refresh tokens in the shape the Spring API issues (`r1.` + 43 base64url characters).
+String _refresh(String tag) => 'r1.${tag.padRight(43, 'A')}';
+final _previousRefresh = _refresh('previous');
+final _newRefresh = _refresh('new');
+
 class _Sessions extends SessionStore {
   StoredSession? stored;
   int generation = 0;
@@ -58,7 +63,7 @@ ResponseBody _json(int status, Object body, {Map<String, List<String>>? headers}
 ResponseBody _session(String role) => _json(200, {
       'ok': true,
       'account': {'id': '7b0c2f4e-3d2a-4a53-9c1e-5a8d0d6f1a11', 'role': role},
-      'session': {'access_token': 'access-1', 'refresh_token': 'refresh-1', 'expires_at': 1900000000},
+      'session': {'access_token': 'access-1', 'refresh_token': _newRefresh, 'expires_at': 1900000000},
     });
 
 void main() {
@@ -90,7 +95,7 @@ void main() {
     expect(server.calls, ['POST /api/v1/auth/login']);
     expect(server.bodies.single, {'username': 'JVX-000042', 'password': '048291'});
     expect(sessions.stored?.accessToken, 'access-1');
-    expect(sessions.stored?.refreshToken, 'refresh-1');
+    expect(sessions.stored?.refreshToken, _newRefresh);
     expect(sessions.stored?.expiresAt, 1900000000);
   });
 
@@ -100,7 +105,7 @@ void main() {
     expect((await failure()).reason, LoginFailureReason.notAMember);
     expect(sessions.stored, isNull);
     expect(server.calls, ['POST /api/v1/auth/login', 'POST /api/v1/auth/logout']);
-    expect(server.bodies.last, {'refresh_token': 'refresh-1'});
+    expect(server.bodies.last, {'refresh_token': _newRefresh});
   });
 
   test('wrong credentials and malformed input are one indistinguishable failure', () async {
@@ -133,7 +138,7 @@ void main() {
   });
 
   test('signing in over another stored session revokes the previous one, after the new one is stored', () async {
-    sessions.stored = const StoredSession(accessToken: 'access-0', refreshToken: 'refresh-0');
+    sessions.stored = StoredSession(accessToken: 'access-0', refreshToken: _previousRefresh);
     StoredSession? storedAtRevoke;
     serve((o) {
       if (!o.path.endsWith('/logout')) return _session('MEMBER');
@@ -145,47 +150,45 @@ void main() {
     await pumpEventQueue();
 
     expect(server.calls, ['POST /api/v1/auth/login', 'POST /api/v1/auth/logout']);
-    expect(server.bodies.last, {'refresh_token': 'refresh-0'});
-    expect(storedAtRevoke?.refreshToken, 'refresh-1');
-    expect(sessions.stored?.refreshToken, 'refresh-1');
+    expect(server.bodies.last, {'refresh_token': _previousRefresh});
+    expect(storedAtRevoke?.refreshToken, _newRefresh);
+    expect(sessions.stored?.refreshToken, _newRefresh);
   });
 
   test('a failing revoke of the previous session does not fail the sign-in', () async {
-    sessions.stored = const StoredSession(accessToken: 'access-0', refreshToken: 'refresh-0');
+    sessions.stored = StoredSession(accessToken: 'access-0', refreshToken: _previousRefresh);
     serve((o) => o.path.endsWith('/logout') ? _json(401, {'code': 'INVALID_CREDENTIALS', 'status': 401}) : _session('MEMBER'));
 
     await repository.login(identifier: 'JVX-000042', pin: '048291');
     await pumpEventQueue();
-    expect(sessions.stored?.refreshToken, 'refresh-1');
+    expect(sessions.stored?.refreshToken, _newRefresh);
   });
 
   test('the new session is never revoked, and a legacy session is never sent to the server', () async {
     // Signing in again returns the same refresh token: nothing to revoke.
-    sessions.stored = const StoredSession(accessToken: 'access-1', refreshToken: 'refresh-1');
+    sessions.stored = StoredSession(accessToken: 'access-1', refreshToken: _newRefresh);
     serve((_) => _session('MEMBER'));
     await repository.login(identifier: 'JVX-000042', pin: '048291');
     await pumpEventQueue();
     expect(server.calls, ['POST /api/v1/auth/login']);
 
-    // A stored Supabase session is replaced, not sent to the Spring server.
-    String part(Map<String, Object?> json) => base64Url.encode(utf8.encode(jsonEncode(json))).replaceAll('=', '');
-    final legacy = '${part({'alg': 'none'})}.${part({'iss': 'https://project.supabase.co/auth/v1', 'sub': 'u'})}.s';
-    sessions.stored = StoredSession(accessToken: legacy, refreshToken: 'supabase-refresh');
+    // A stored session the Spring API did not issue is replaced, not sent to the Spring server.
+    sessions.stored = const StoredSession(accessToken: 'supabase-access', refreshToken: 'supabase-refresh');
     serve((_) => _session('MEMBER'));
     await repository.login(identifier: 'JVX-000042', pin: '048291');
     await pumpEventQueue();
     expect(server.calls, ['POST /api/v1/auth/login']);
-    expect(sessions.stored?.refreshToken, 'refresh-1');
+    expect(sessions.stored?.refreshToken, _newRefresh);
   });
 
   test('a refused sign-in leaves the previous session stored and alive', () async {
-    sessions.stored = const StoredSession(accessToken: 'access-0', refreshToken: 'refresh-0');
+    sessions.stored = StoredSession(accessToken: 'access-0', refreshToken: _previousRefresh);
     serve((o) => o.path.endsWith('/logout') ? _json(204, {}) : _session('PARTNER'));
 
     expect((await failure()).reason, LoginFailureReason.notAMember);
     await pumpEventQueue();
-    expect(sessions.stored?.refreshToken, 'refresh-0');
-    expect(server.bodies.last, {'refresh_token': 'refresh-1'});
+    expect(sessions.stored?.refreshToken, _previousRefresh);
+    expect(server.bodies.last, {'refresh_token': _newRefresh});
     expect(server.calls.where((c) => c.endsWith('/logout')).length, 1);
   });
 
@@ -220,17 +223,22 @@ void main() {
   });
 
   test('logout revokes the stored refresh token and never throws', () async {
-    sessions.stored = const StoredSession(accessToken: 'a', refreshToken: 'r-9');
+    sessions.stored = StoredSession(accessToken: 'a', refreshToken: _previousRefresh);
     serve((_) => _json(204, {}));
     await repository.logout();
     expect(server.calls, ['POST /api/v1/auth/logout']);
-    expect(server.bodies.single, {'refresh_token': 'r-9'});
+    expect(server.bodies.single, {'refresh_token': _previousRefresh});
 
     serve((o) => throw DioException.connectionError(requestOptions: o, reason: 'offline'));
     await repository.logout();
 
     sessions.stored = null;
     serve((_) => _json(204, {}));
+    await repository.logout();
+    expect(server.calls, isEmpty);
+
+    // A session the Spring API did not issue is never sent to it.
+    sessions.stored = const StoredSession(accessToken: 'supabase-access', refreshToken: 'supabase-refresh');
     await repository.logout();
     expect(server.calls, isEmpty);
   });

@@ -1,7 +1,6 @@
-import 'dart:convert';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_flutter_clean/core/localization/jovx_locale.dart';
+import 'package:jovx_flutter_clean/core/network/jovx_api.dart';
 import 'package:jovx_flutter_clean/features/catalog/data/catalog_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
@@ -12,11 +11,18 @@ import 'package:jovx_flutter_clean/features/home/data/home_bootstrap_repository.
 import 'package:jovx_flutter_clean/features/member/data/member_repository.dart';
 import 'package:jovx_flutter_clean/features/savings/domain/savings_models.dart';
 
+/// A refresh token in the shape the Spring API issues.
+final _springRefresh = 'r1.${'A' * 43}';
+final _springSession = StoredSession(accessToken: 'access', refreshToken: _springRefresh);
+const _supabaseSession = StoredSession(accessToken: 'supabase-access', refreshToken: 'supabase-refresh');
+
 class _Sessions extends SessionStore {
   StoredSession? stored;
   int generation = 0;
   final log = <String>[];
-  bool failClear = false;
+
+  /// How many of the next member-session deletes fail.
+  int failClears = 0;
 
   @override
   StoredSession? get currentMember => stored;
@@ -27,11 +33,19 @@ class _Sessions extends SessionStore {
   @override
   Future<StoredSession?> readMember() async => stored;
   @override
+  Future<void> writeMember(StoredSession session, {int? expectedGeneration}) async {
+    log.add('write');
+    stored = session;
+  }
+  @override
   Future<void> clearPartner() async {}
   @override
   Future<void> clearMember() async {
     log.add('clear');
-    if (failClear) throw StateError('secure storage unavailable');
+    if (failClears > 0) {
+      failClears--;
+      throw StateError('secure storage unavailable');
+    }
     stored = null;
     generation++;
   }
@@ -45,11 +59,11 @@ class _Auth implements MemberAuthRepository {
   @override
   Future<void> login({required String identifier, required String pin}) async {
     if (next != null) throw next!;
-    sessions.stored = const StoredSession(accessToken: 'access', refreshToken: 'refresh');
+    sessions.stored = _springSession;
   }
 
   @override
-  Future<void> logout() async => sessions.log.add('revoke:${sessions.stored?.refreshToken}');
+  Future<void> logout() async => sessions.log.add('revoke');
 }
 
 class _Cache extends AppCache {
@@ -149,34 +163,147 @@ void main() {
   test('logout ends the server session before the tokens are deleted', () async {
     await controller.login('JVX-000042', '048291');
     await controller.logout();
-    expect(sessions.log, ['revoke:refresh', 'clear']);
+    expect(sessions.log, ['revoke', 'clear']);
     expect(controller.loggedIn, isFalse);
   });
 
-  test('logout signs out in memory even when clearing local storage fails', () async {
+  const markerKey = 'jovx_member_signed_out_pending_v1';
+  Future<bool> marker() async => (await SharedPreferences.getInstance()).getBool(markerKey) ?? false;
+
+  test('a delete that fails once at logout is retried and leaves no marker', () async {
+    await controller.login('JVX-000042', '048291');
+    sessions.failClears = 1;
+
+    await controller.logout();
+
+    expect(sessions.log, ['revoke', 'clear', 'clear']);
+    expect(sessions.stored, isNull);
+    expect(controller.loggedIn, isFalse);
+    expect(await marker(), isFalse);
+  });
+
+  test('a delete that fails twice at logout still signs out, without throwing, and leaves a marker', () async {
     await controller.login('JVX-000042', '048291');
     var gate = 0;
     controller.appGateNotifier.addListener(() => gate++);
-    sessions.failClear = true;
+    sessions.failClears = 2;
 
-    await expectLater(controller.logout(), throwsStateError);
+    await controller.logout();
+
+    expect(sessions.log, ['revoke', 'clear', 'clear']);
+    expect(sessions.stored, isNotNull, reason: 'the session is still on disk');
     expect(controller.loggedIn, isFalse);
     expect(controller.member, isNull);
     expect(gate, 1, reason: 'the app returns to sign-in');
+    expect(await marker(), isTrue);
+  });
 
-    // The sign-out guard was released: the next sign-in and sign-out work.
-    sessions.failClear = false;
-    expect(await controller.login('JVX-000042', '048291'), isTrue);
-    await controller.logout();
+  test('the next start with the marker deletes the session before using it', () async {
+    SharedPreferences.setMockInitialValues({markerKey: true});
+    sessions.stored = _springSession;
+
+    await controller.boot();
+
+    expect(sessions.log, ['clear']);
+    expect(sessions.stored, isNull);
     expect(controller.loggedIn, isFalse);
+    expect(members.calls, 0, reason: 'the stored session is never sent anywhere');
+    expect(await marker(), isFalse);
+  });
+
+  test('a start where the delete fails again stays signed out and keeps the marker', () async {
+    SharedPreferences.setMockInitialValues({markerKey: true});
+    sessions.stored = _springSession;
+    sessions.failClears = 1;
+
+    await controller.boot();
+
+    expect(sessions.stored, isNotNull);
+    expect(controller.loggedIn, isFalse);
+    expect(members.calls, 0);
+    expect(await marker(), isTrue);
+  });
+
+  test('signing in removes the marker', () async {
+    await controller.login('JVX-000042', '048291');
+    sessions.failClears = 2;
+    await controller.logout();
+    expect(await marker(), isTrue);
+
+    expect(await controller.login('JVX-000042', '048291'), isTrue);
+    expect(await marker(), isFalse);
+    expect(controller.loggedIn, isTrue);
+    await controller.logout();
+
+  });
+
+  test('accepting a session after a start that could not delete the old one removes the marker', () async {
+    SharedPreferences.setMockInitialValues({markerKey: true});
+    sessions.stored = _springSession;
+    sessions.failClears = 1;
+    await controller.boot();
+    expect(await marker(), isTrue);
+
+    await controller.acceptMemberSession(_springSession);
+    expect(await marker(), isFalse);
+    expect(controller.loggedIn, isTrue);
+    await controller.logout();
+  });
+
+  group('acceptMemberSession', () {
+    test('stores a Spring session and opens the member area', () async {
+      await controller.acceptMemberSession(_springSession);
+      expect(sessions.stored, same(_springSession));
+      expect(controller.loggedIn, isTrue);
+      await controller.logout();
+    });
+
+    test('refuses a session the Spring API did not issue: nothing stored, nothing changed', () async {
+      var notified = 0;
+      controller.addListener(() => notified++);
+      controller.appGateNotifier.addListener(() => notified++);
+
+      for (final session in const [
+        _supabaseSession,
+        StoredSession(accessToken: 'access', refreshToken: ''),
+        StoredSession(accessToken: 'access', refreshToken: 'r1.too-short'),
+      ]) {
+        await expectLater(
+          controller.acceptMemberSession(session),
+          throwsA(isA<JovxApiException>().having((e) => e.code, 'code', memberSignInUnavailableCode)),
+        );
+      }
+
+      expect(sessions.log, isEmpty, reason: 'no write, no clear');
+      expect(sessions.stored, isNull);
+      expect(controller.loggedIn, isFalse);
+      expect(notified, 0);
+    });
+
+    test('a refused session does not replace the member who is signed in', () async {
+      await controller.login('JVX-000042', '048291');
+      await expectLater(controller.acceptMemberSession(_supabaseSession), throwsA(isA<JovxApiException>()));
+      expect(sessions.stored, same(_springSession));
+      expect(controller.loggedIn, isTrue);
+      await controller.logout();
+    });
+
+    test('the refusal has a message in every app language', () {
+      expect(
+        const JovxEntryStrings(JovxAppLanguage.ar).signInMethodUnavailable,
+        'هذه الطريقة في الدخول غير متاحة في هذا الإصدار بعد.',
+      );
+      expect(
+        const JovxEntryStrings(JovxAppLanguage.en).signInMethodUnavailable,
+        'This sign-in method is not available in this version yet.',
+      );
+      expect(const JovxEntryStrings(JovxAppLanguage.ku).signInMethodUnavailable, isNotEmpty);
+    });
   });
 
   group('boot', () {
-    String part(Map<String, Object?> json) => base64Url.encode(utf8.encode(jsonEncode(json))).replaceAll('=', '');
-    String jwt(String issuer) => '${part({'alg': 'none'})}.${part({'iss': issuer, 'sub': 'u-1'})}.s';
-
     test('a stored session the server rejects during validation means signed out', () async {
-      sessions.stored = const StoredSession(accessToken: 'access', refreshToken: 'refresh');
+      sessions.stored = _springSession;
       // The API client clears the store when the refresh is refused, then the call fails.
       members.onMe = () => sessions.stored = null;
 
@@ -189,7 +316,7 @@ void main() {
     });
 
     test('a validation that merely fails offline keeps the member signed in', () async {
-      sessions.stored = const StoredSession(accessToken: 'access', refreshToken: 'refresh');
+      sessions.stored = _springSession;
 
       await controller.boot();
 
@@ -200,10 +327,7 @@ void main() {
     });
 
     test('a stored Supabase session is dropped locally and never validated against the API', () async {
-      sessions.stored = StoredSession(
-        accessToken: jwt('https://mxtyrcxofcswcrfcjvaf.supabase.co/auth/v1'),
-        refreshToken: 'supabase-refresh',
-      );
+      sessions.stored = _supabaseSession;
 
       await controller.boot();
 
@@ -211,18 +335,24 @@ void main() {
       expect(sessions.stored, isNull);
       expect(sessions.log, ['clear'], reason: 'cleared once, with no server call');
       expect(members.calls, 0);
-      expect(controller.error, isEmpty);
+      expect(
+        controller.error,
+        // boot() picks the language from the device, so compare in that language.
+        JovxEntryStrings(controller.appLanguage).sessionExpired,
+        reason: 'the sign-in screen says why the member is signed out',
+      );
     });
 
     test('a stored Spring session survives boot', () async {
       SharedPreferences.setMockInitialValues({'jovx_member_role_isolation_v1': true});
-      sessions.stored = StoredSession(accessToken: jwt('https://api.jovx.example'), refreshToken: 'refresh');
+      sessions.stored = _springSession;
 
       await controller.boot();
 
       expect(controller.loggedIn, isTrue);
       expect(members.calls, 0);
       expect(sessions.log, isEmpty);
+      expect(controller.error, isEmpty);
       await controller.logout();
     });
   });

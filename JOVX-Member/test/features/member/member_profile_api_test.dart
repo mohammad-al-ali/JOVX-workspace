@@ -13,8 +13,11 @@ import 'package:jovx_flutter_clean/core/utils/jovx_member_presentation.dart';
 import 'package:jovx_flutter_clean/features/account/data/account_repository.dart';
 import 'package:jovx_flutter_clean/features/member/data/member_repository.dart';
 
+/// A refresh token in the shape the Spring API issues.
+final _springRefresh = 'r1.${'A' * 43}';
+
 class _Sessions extends SessionStore {
-  StoredSession? stored = const StoredSession(accessToken: 'access', refreshToken: 'refresh');
+  StoredSession? stored = StoredSession(accessToken: 'access', refreshToken: _springRefresh);
   int cleared = 0;
 
   @override
@@ -136,7 +139,7 @@ void main() {
 
   test('the token store is the member session', () async {
     final tokens = MemberSessionTokenStore(sessions);
-    expect((await tokens.read())?.refreshToken, 'refresh');
+    expect((await tokens.read())?.refreshToken, _springRefresh);
 
     await tokens.write(const spring.AuthTokens(accessToken: 'a2', refreshToken: 'r2'));
     expect(sessions.stored?.accessToken, 'a2');

@@ -52,9 +52,8 @@ final class ApiMemberAuthRepository implements MemberAuthRepository {
     // end it on the server too. Only now that the new one is stored, never the
     // new one, and never a legacy (non-Spring) session. Best effort: for the
     // same account the server already revoked it at login.
-    final replaced = previous?.refreshToken ?? '';
-    if (replaced.isNotEmpty && replaced != refresh && isSpringMemberToken(previous!.accessToken)) {
-      unawaited(_revoke(replaced));
+    if (previous != null && isSpringMemberSession(previous) && previous.refreshToken != refresh) {
+      unawaited(_revoke(previous.refreshToken));
     }
   }
 
@@ -62,7 +61,8 @@ final class ApiMemberAuthRepository implements MemberAuthRepository {
   Future<void> logout() async {
     try {
       final session = await _sessions.readMember();
-      if (session != null && session.refreshToken.isNotEmpty) await _revoke(session.refreshToken);
+      // Only a Spring session is known to this server; nothing else is sent to it.
+      if (session != null && isSpringMemberSession(session)) await _revoke(session.refreshToken);
     } on Object {
       // Local sign-out continues; the server session ends at its own deadline.
     }
