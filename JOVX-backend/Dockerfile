@@ -29,4 +29,5 @@ EXPOSE 8080
 #   KEEP_ALIVE_URL       public base URL; defaults to RENDER_EXTERNAL_URL (set by Render), blank = off
 #   KEEP_ALIVE_INTERVAL  default 13m (a unit is required)
 #   KEEP_ALIVE_ENABLED   default true; false switches the ping off
+#   KEEP_ALIVE_ZONE / KEEP_ALIVE_FROM / KEEP_ALIVE_UNTIL   daily window, default Asia/Damascus 07:00 to 01:00
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

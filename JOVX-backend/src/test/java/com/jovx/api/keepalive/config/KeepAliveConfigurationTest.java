@@ -87,12 +87,58 @@ class KeepAliveConfigurationTest {
     try {
       runner.withPropertyValues(
               "jovx.keep-alive.url=http://127.0.0.1:" + server.getAddress().getPort() + "/",
-              "jovx.keep-alive.interval=150ms")
+              "jovx.keep-alive.interval=150ms",
+              "jovx.keep-alive.from=00:00",
+              "jovx.keep-alive.until=00:00")
           .run(context -> assertThat(twice.await(20, TimeUnit.SECONDS)).isTrue());
     } finally {
       server.stop(0);
     }
     assertThat(requests).isNotEmpty().containsOnly("GET /actuator/health");
+  }
+
+  @Test
+  void invalidWindowWarnsAndSchedulesNothing(CapturedOutput output) {
+    for (String[] bad : new String[][] {{"Nowhere/City", "07:00", "01:00"}, {"Asia/Damascus", "7", "01:00"}, {"Asia/Damascus", "07:00", "late"}})
+      runner.withPropertyValues(
+              "jovx.keep-alive.url=https://jovx.example.com",
+              "jovx.keep-alive.zone=" + bad[0],
+              "jovx.keep-alive.from=" + bad[1],
+              "jovx.keep-alive.until=" + bad[2])
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(scheduled(context)).isZero();
+          });
+    assertThat(output.getAll().split("jovx.keep-alive.zone/from/until must look like", -1)).hasSize(4);
+  }
+
+  @Test
+  void aTickPingsOnlyInsideTheDamascusWindow() throws Exception {
+    List<String> requests = new CopyOnWriteArrayList<>();
+    var server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+    server.createContext("/", exchange -> {
+      requests.add(exchange.getRequestMethod() + " " + exchange.getRequestURI());
+      exchange.sendResponseHeaders(200, -1);
+      exchange.close();
+    });
+    server.start();
+    try {
+      runner.withPropertyValues("jovx.keep-alive.url=http://127.0.0.1:" + server.getAddress().getPort())
+          .run(context -> {
+            var config = context.getBean(KeepAliveConfiguration.class);
+            config.tick(java.time.Instant.parse("2026-11-24T22:00:00Z")); // 01:00 Damascus: closed
+            config.tick(java.time.Instant.parse("2026-11-25T00:30:00Z")); // 03:30 Damascus: closed
+            config.tick(java.time.Instant.parse("2026-11-25T03:59:59Z")); // 06:59:59 Damascus: closed
+            Thread.sleep(500);
+            assertThat(requests).isEmpty();
+            config.tick(java.time.Instant.parse("2026-11-25T04:00:00Z")); // 07:00 Damascus: open
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+            while (requests.isEmpty() && System.nanoTime() < deadline) Thread.sleep(25);
+          });
+    } finally {
+      server.stop(0);
+    }
+    assertThat(requests).containsExactly("GET /actuator/health");
   }
 
   private static int scheduled(org.springframework.context.ApplicationContext context) {
