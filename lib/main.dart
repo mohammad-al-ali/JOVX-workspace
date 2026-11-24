@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/brand/admin_brand_mark.dart';
 import 'core/diagnostics/admin_performance_telemetry.dart';
@@ -26,7 +27,7 @@ void main() {
   // First-frame rule: mount Flutter before waiting on Firebase/network work.
   // Push initialization continues asynchronously and is concurrency-safe.
   AdminPerformanceTelemetry.markStartup('run_app_dispatch');
-  runApp(const JovxAdminApp());
+  runApp(const ProviderScope(child: JovxAdminApp()));
   unawaited(AdminPushService.instance.initialize());
 }
 
