@@ -1,6 +1,4 @@
-# Workspace repo: tracks only shared docs and Claude config.
-# The three projects are their own git repos.
-/JOVX-Admin/
-/JOVX-Member/
-/JOVX-backend/
+# Monorepo: backend, both Flutter apps, the generated Dart client, docs and Claude config.
+# Each project keeps its own .gitignore for build output.
 .claude/settings.local.json
+.scratch*
