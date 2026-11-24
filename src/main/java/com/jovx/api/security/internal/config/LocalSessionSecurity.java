@@ -84,6 +84,8 @@ public class LocalSessionSecurity {
             .requestCache(AbstractHttpConfigurer::disable).sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a->a.dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                 .requestMatchers("/actuator/health").permitAll()
+                // The OpenAPI document only exists when springdoc is switched on (OPENAPI_ENABLED); otherwise 404.
+                .requestMatchers(org.springframework.http.HttpMethod.GET,"/v3/api-docs","/v3/api-docs/**").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/auth/login","/api/v1/auth/refresh","/api/v1/auth/logout").permitAll()
                 // Public update check: a required update may have to block before login.
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/app-updates").permitAll()

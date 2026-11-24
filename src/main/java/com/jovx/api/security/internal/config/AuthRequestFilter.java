@@ -50,6 +50,6 @@ final class AuthRequestFilter extends OncePerRequestFilter {
     static void error(HttpServletResponse response,int status,String code,long retry) throws IOException {
         response.setStatus(status); response.setContentType("application/json"); response.setHeader("Cache-Control","no-store");
         if(retry>0)response.setHeader("Retry-After",Long.toString(retry));
-        response.getWriter().write("{\"code\":\""+code+"\"}");
+        response.getWriter().write("{\"code\":\""+code+"\",\"status\":"+status+"}");
     }
 }
