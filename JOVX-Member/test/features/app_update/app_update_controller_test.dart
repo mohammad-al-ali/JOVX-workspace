@@ -3,73 +3,34 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jovx_flutter_clean/features/app_update/app_update_providers.dart';
 import 'package:jovx_flutter_clean/features/app_update/domain/app_update.dart';
 import 'package:jovx_flutter_clean/features/app_update/presentation/app_update_controller.dart';
 
-class _Repository implements AppUpdateRepository {
-  AppUpdate offer = AppUpdate.none;
-  AppUpdateFailure? checkFailure;
-  AppUpdateFailure? downloadFailure;
-  AppUpdateFailure? installFailure;
-  Completer<void>? holdDownload;
-  int checks = 0;
-  final installed = <String>[];
-
-  @override
-  Future<AppUpdate> check() async {
-    checks++;
-    if (checkFailure != null) throw checkFailure!;
-    return offer;
-  }
-
-  @override
-  Future<String> download(AppUpdate update, {void Function(double progress)? onProgress}) async {
-    onProgress?.call(0.5);
-    await holdDownload?.future;
-    if (downloadFailure != null) throw downloadFailure!;
-    onProgress?.call(1);
-    return '/cache/jovx-member-${update.buildNumber}.apk';
-  }
-
-  @override
-  Future<void> install(String path) async {
-    if (installFailure != null) throw installFailure!;
-    installed.add(path);
-  }
-}
-
-class _Postponed implements PostponedUpdateStore {
-  int build = 0;
-  @override
-  Future<int> read() async => build;
-  @override
-  Future<void> write(int buildNumber) async => build = buildNumber;
-}
-
-AppUpdate _update(UpdateAction action, {int build = 2001}) => AppUpdate(
-      action: action,
-      versionName: '0.17.88+$build',
-      buildNumber: build,
-      downloadUrl: 'https://github.com/o/jovx-releases/releases/download/member-$build/app.apk',
-      sha256: 'c' * 64,
-      sizeBytes: 60000000,
-    );
+import 'app_update_fakes.dart';
 
 void main() {
-  late _Repository repository;
-  late _Postponed postponed;
+  late FakeUpdateRepository repository;
+  late FakePostponedStore postponed;
+  late List<String> browser;
   late ProviderContainer container;
 
   AppUpdateController controller() => container.read(appUpdateControllerProvider.notifier);
   AppUpdateState state() => container.read(appUpdateControllerProvider);
+  Future<void> settle() => Future<void>.delayed(Duration.zero);
 
   setUp(() {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    repository = _Repository();
-    postponed = _Postponed();
+    repository = FakeUpdateRepository();
+    postponed = FakePostponedStore();
+    browser = [];
     container = ProviderContainer(overrides: [
       appUpdateRepositoryProvider.overrideWithValue(repository),
       postponedUpdateStoreProvider.overrideWithValue(postponed),
+      updateLinkOpenerProvider.overrideWithValue((url) async {
+        browser.add(url);
+        return true;
+      }),
     ]);
   });
   tearDown(() {
@@ -89,14 +50,14 @@ void main() {
 
   test('only Android checks for updates', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    repository.offer = _update(UpdateAction.required);
+    repository.offer = fakeUpdate(UpdateAction.required);
     await controller().check();
     expect(repository.checks, 0);
     expect(state().visible, isFalse);
   });
 
   test('a required update blocks and cannot be postponed', () async {
-    repository.offer = _update(UpdateAction.required);
+    repository.offer = fakeUpdate(UpdateAction.required);
     await controller().check();
     expect(state().blocking, isTrue);
 
@@ -106,7 +67,7 @@ void main() {
   });
 
   test('an optional update is offered once per build', () async {
-    repository.offer = _update(UpdateAction.optional);
+    repository.offer = fakeUpdate(UpdateAction.optional);
     await controller().check();
     expect(state().visible, isTrue);
     expect(state().blocking, isFalse);
@@ -118,11 +79,11 @@ void main() {
     await controller().check(force: true);
     expect(state().visible, isFalse, reason: 'the postponed build is not offered again');
 
-    repository.offer = _update(UpdateAction.optional, build: 2002);
+    repository.offer = fakeUpdate(UpdateAction.optional, build: 2002);
     await controller().check(force: true);
     expect(state().update.buildNumber, 2002);
 
-    repository.offer = _update(UpdateAction.required);
+    repository.offer = fakeUpdate(UpdateAction.required);
     await controller().check(force: true);
     expect(state().blocking, isTrue, reason: 'a postponed build that became required is shown');
   });
@@ -136,12 +97,12 @@ void main() {
   });
 
   test('start downloads, hands the file to the installer and keeps offering the update', () async {
-    repository.offer = _update(UpdateAction.optional);
+    repository.offer = fakeUpdate(UpdateAction.optional);
     repository.holdDownload = Completer<void>();
     await controller().check();
 
     final running = controller().start();
-    await Future<void>.delayed(Duration.zero);
+    await settle();
     expect(state().stage, AppUpdateStage.downloading);
     expect(state().progress, 0.5);
     await controller().postpone();
@@ -153,8 +114,76 @@ void main() {
     expect(state().stage, AppUpdateStage.available);
   });
 
+  test('a check that answers during a download does not reset it', () async {
+    repository.offer = fakeUpdate(UpdateAction.optional);
+    await controller().check();
+
+    // The next check is on its way to the server, and will say "nothing", when the user taps update.
+    repository.offer = AppUpdate.none;
+    repository.holdCheck = Completer<void>();
+    final checking = controller().check(force: true);
+    await settle();
+    repository.holdDownload = Completer<void>();
+    final running = controller().start();
+    await settle();
+    expect(state().stage, AppUpdateStage.downloading);
+
+    repository.holdCheck!.complete();
+    await checking;
+    expect(state().stage, AppUpdateStage.downloading);
+    expect(state().progress, 0.5);
+
+    repository.holdDownload!.complete();
+    await running;
+    expect(repository.installed.length, 1);
+  });
+
+  test('a second start is ignored while downloading and while installing', () async {
+    repository.offer = fakeUpdate(UpdateAction.required);
+    repository.holdDownload = Completer<void>();
+    repository.holdInstall = Completer<void>();
+    await controller().check();
+
+    final running = controller().start();
+    await settle();
+    await controller().start();
+    expect(repository.downloads, 1, reason: 'ignored while downloading');
+
+    repository.holdDownload!.complete();
+    await settle();
+    expect(state().stage, AppUpdateStage.installing);
+    await controller().start();
+    await controller().check(force: true);
+    expect(repository.downloads, 1, reason: 'ignored while installing');
+    expect(state().stage, AppUpdateStage.installing);
+
+    repository.holdInstall!.complete();
+    await running;
+    expect(repository.installed.length, 1);
+    expect(state().stage, AppUpdateStage.available);
+  });
+
+  test('progress changes the state once per whole percent', () async {
+    repository.offer = fakeUpdate(UpdateAction.optional);
+    repository.progress = [0.001, 0.004, 0.101, 0.104, 0.109, 0.11, 0.119];
+    repository.holdDownload = Completer<void>();
+    await controller().check();
+
+    final seen = <double>[];
+    final subscription = container.listen(appUpdateControllerProvider, (_, next) {
+      if (next.stage == AppUpdateStage.downloading) seen.add(next.progress);
+    });
+    final running = controller().start();
+    await settle();
+    expect(seen, [0, 0.101, 0.11]);
+
+    repository.holdDownload!.complete();
+    await running;
+    subscription.close();
+  });
+
   test('a failed download or install shows the reason and can be retried', () async {
-    repository.offer = _update(UpdateAction.required);
+    repository.offer = fakeUpdate(UpdateAction.required);
     await controller().check();
 
     repository.downloadFailure = const AppUpdateFailure(AppUpdateFailureKind.integrity);
@@ -173,5 +202,34 @@ void main() {
     await controller().start();
     expect(state().stage, AppUpdateStage.available);
     expect(repository.installed.length, 1);
+  });
+
+  test('after two failures in a row the browser is offered, with the offer link only', () async {
+    repository.offer = fakeUpdate(UpdateAction.required);
+    repository.downloadFailure = const AppUpdateFailure(AppUpdateFailureKind.network);
+    await controller().check();
+
+    await controller().openInBrowser();
+    expect(browser, isEmpty, reason: 'not offered before the in-app install failed');
+
+    await controller().start();
+    expect(state().failures, 1);
+    expect(state().offersBrowser, isFalse);
+
+    await controller().start();
+    expect(state().failures, 2);
+    expect(state().offersBrowser, isTrue);
+
+    await controller().check(force: true);
+    expect(state().offersBrowser, isTrue, reason: 'coming back to the app with the same offer keeps it');
+    expect(state().stage, AppUpdateStage.failed);
+
+    await controller().openInBrowser();
+    expect(browser, [repository.offer.downloadUrl]);
+
+    repository.downloadFailure = null;
+    await controller().start();
+    expect(state().failures, 0, reason: 'a successful hand-off starts the count again');
+    expect(state().offersBrowser, isFalse);
   });
 }

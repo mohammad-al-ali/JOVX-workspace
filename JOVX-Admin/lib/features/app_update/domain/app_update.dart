@@ -35,12 +35,20 @@ final class AppUpdate {
 
   bool get available => action != UpdateAction.none;
   bool get isRequired => action == UpdateAction.required;
+
+  /// Whether [other] is the very same offer (same build, same file, same urgency).
+  bool sameOfferAs(AppUpdate other) =>
+      action == other.action &&
+      buildNumber == other.buildNumber &&
+      downloadUrl == other.downloadUrl &&
+      sha256 == other.sha256;
 }
 
 enum AppUpdateFailureKind {
   network,
 
-  /// The downloaded file is not the file the server described. It is deleted, never installed.
+  /// The downloaded file is not the file the server described, or is not a build of this app
+  /// signed with this app's key. It is deleted, never installed.
   integrity,
 
   /// The system installer could not be opened.
@@ -64,6 +72,16 @@ abstract interface class AppUpdateRepository {
   /// [onProgress] receives 0..1. Throws [AppUpdateFailure].
   Future<String> download(AppUpdate update, {void Function(double progress)? onProgress});
 
-  /// Hands the verified file to the system installer. Throws [AppUpdateFailure].
+  /// Checks that the file is a build of this app signed with this app's key, then hands it
+  /// to the system installer. Throws [AppUpdateFailure].
   Future<void> install(String path);
 }
+
+/// Remembers which optional build the user postponed, so it is offered once per build.
+abstract interface class PostponedUpdateStore {
+  Future<int> read();
+  Future<void> write(int buildNumber);
+}
+
+/// Opens the offer's download link outside the app: the way out when the in-app install keeps failing.
+typedef UpdateLinkOpener = Future<bool> Function(String url);

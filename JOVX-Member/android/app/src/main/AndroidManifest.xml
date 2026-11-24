@@ -51,6 +51,18 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="jovx_general" />
+        <!-- In-app updates: the installer plugin's provider would expose the whole app storage.
+             It is narrowed to the update cache folder (res/xml/app_update_file_paths.xml). -->
+        <provider
+            android:name="com.crazecoder.openfile.FileProvider"
+            android:authorities="${applicationId}.fileProvider.com.crazecoder.openfile"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/app_update_file_paths"
+                tools:replace="android:resource" />
+        </provider>
         <meta-data android:name="flutterEmbedding" android:value="2" />
     </application>
     <queries>

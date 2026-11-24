@@ -10,6 +10,7 @@ final class AppUpdateStrings {
   String get updateNow => 'تحديث الآن';
   String get updateLater => 'لاحقاً';
   String get updateRetry => 'إعادة المحاولة';
+  String get updateOpenInBrowser => 'تنزيل من المتصفح';
   String updateDownloading(int percent) => 'جارٍ التنزيل… $percent%';
   String get updateInstallHint => 'اكتمل التنزيل. أكمل التثبيت من نافذة النظام.';
   String get updateFailedNetwork => 'تعذر تنزيل التحديث. تحقق من الإنترنت وحاول مجدداً.';

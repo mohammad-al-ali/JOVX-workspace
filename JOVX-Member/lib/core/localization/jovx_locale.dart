@@ -60,6 +60,8 @@ class JovxEntryStrings {
   String get updateNow => _pick(ar: 'تحديث الآن', ku: 'Update now', en: 'Update now');
   String get updateLater => _pick(ar: 'لاحقاً', ku: 'Later', en: 'Later');
   String get updateRetry => _pick(ar: 'إعادة المحاولة', ku: 'Try again', en: 'Try again');
+  String get updateOpenInBrowser =>
+      _pick(ar: 'تنزيل من المتصفح', ku: 'Download in browser', en: 'Download in browser');
   String updateDownloading(int percent) => _pick(
         ar: 'جارٍ التنزيل… $percent%',
         ku: 'Downloading… $percent%',

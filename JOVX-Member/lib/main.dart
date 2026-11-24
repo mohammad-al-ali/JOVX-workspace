@@ -118,7 +118,8 @@ class JovxApp extends StatelessWidget {
               jovxNavigatorKey.currentState?.popUntil((route) => route.isFirst);
             },
             child: AppUpdateGate(
-              language: language,
+              strings: JovxEntryStrings(language),
+              textDirection: language.textDirection,
               child: child ?? const SizedBox.shrink(),
             ),
           ),

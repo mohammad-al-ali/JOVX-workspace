@@ -12,6 +12,7 @@ import 'core/network/admin_api.dart';
 import 'core/theme/admin_theme.dart';
 import 'data/admin_repository.dart';
 import 'features/app_update/presentation/app_update_gate.dart';
+import 'features/app_update/presentation/app_update_strings.dart';
 import 'features/auth/admin_login_screen.dart';
 import 'features/notifications/admin_push_service.dart';
 import 'features/shell/admin_shell.dart';
@@ -48,7 +49,11 @@ class JovxAdminApp extends StatelessWidget {
       ],
       theme: buildAdminTheme(),
       // Over every route, and before login: the update check is a public endpoint.
-      builder: (context, child) => AppUpdateGate(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) => AppUpdateGate(
+        strings: const AppUpdateStrings(),
+        textDirection: TextDirection.rtl,
+        child: child ?? const SizedBox.shrink(),
+      ),
       home: const AdminRoot(),
     );
   }
