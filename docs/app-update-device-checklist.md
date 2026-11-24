@@ -1,0 +1,36 @@
+# In-app update: checks on a real device before the first release
+
+The updater (`lib/features/app_update` in both apps) is covered by unit and widget tests and builds cleanly,
+but none of the following has been observed on a device. Run this list once with release-signed builds
+before relying on in-app updates, and again after changing the signing key, the releases repository or `open_filex`.
+
+Setup: install release build N on the device, publish release N+1 through the pipeline (`docs/app-releases.md`).
+
+| # | Check | Expected |
+|---|---|---|
+| 1 | Full update N → N+1 on Android 9 or 10, on Android 13, and on Android 14 or newer | Prompt appears, download completes, system installer opens, app restarts on N+1 |
+| 2 | The same on the lowest supported Android version (API 24 to 27) | Same |
+| 3 | First update on a device where "install unknown apps" is not granted to JOVX | The system asks for it; after allowing, the install continues or a second tap on "Update" works |
+| 4 | An APK with the same package name signed with a **different** key, served as the update | Refused inside the app with the "file damaged" message; the file is deleted; the installer never opens |
+| 5 | The server marks N+1 as REQUIRED | Full-screen wall; nothing underneath can be tapped or focused, including with TalkBack and a large font on a small screen; an open keyboard closes |
+| 6 | Two failed attempts in a row (for example airplane mode during download) | "Download in browser" appears and opens the APK link, which downloads from the public releases repository |
+| 7 | "Later" on an optional update | The card disappears and does not return for the same build; it returns for N+2 |
+| 8 | The build number shown by the server for N+1 equals the app's own build number after updating | No further prompt on N+1 |
+| 9 | Merged manifest of the release APK | Exactly one `com.crazecoder.openfile.FileProvider`, using `@xml/app_update_file_paths`; `REQUEST_INSTALL_PACKAGES` present; no `READ_MEDIA_*` / `READ_EXTERNAL_STORAGE` |
+
+## Configuration that must match
+
+- The app accepts download links only under `JOVX_UPDATE_URL_PREFIX`
+  (default `https://github.com/mohammad-al-ali/jovx-releases/releases/download/`, `lib/core/config/update_config.dart`).
+  The backend's `RELEASES_DOWNLOAD_URL_PREFIX` must be the same value. If they differ, every offer is ignored
+  silently, including required updates. In a debug or profile build the reason is logged as `[JOVX UPDATE] offer ignored: ...`.
+- One signing key per app for every distribution channel. A copy installed from another channel with a different
+  key (for example Google Play App Signing) cannot be updated from the releases repository.
+- `REQUEST_INSTALL_PACKAGES` self-update is not allowed for apps distributed through Google Play. A Play build
+  needs a flavor without the permission and without the update gate.
+
+## Known limits
+
+- A REQUIRED update is enforced by the app only: a device that cannot reach the update check keeps working on the
+  old build. Real enforcement needs the API to refuse old builds.
+- After "Later" there is no manual "check for updates" entry yet.
