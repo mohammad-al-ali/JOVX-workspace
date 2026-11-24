@@ -9,6 +9,8 @@ import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -24,6 +26,9 @@ public final class KeepAlivePinger {
   private static final Logger log = LoggerFactory.getLogger(KeepAlivePinger.class);
   private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
   private static final Duration READ_TIMEOUT = Duration.ofSeconds(20);
+  /** Hard cap on the whole exchange: the request timeout alone stops at the response headers. */
+  private static final Duration TOTAL_TIMEOUT = Duration.ofSeconds(30);
+  private final AtomicBoolean inFlight = new AtomicBoolean();
   private final URI target;
   private final HttpClient http =
       HttpClient.newBuilder()
@@ -62,13 +67,26 @@ public final class KeepAlivePinger {
     return target;
   }
 
-  /** Never throws and never completes exceptionally; the result is true only for a 2xx answer. */
+  /**
+   * Never throws and never completes exceptionally; the result is true only for a 2xx answer. At
+   * most one ping is in flight: a call made while the previous one is still pending is skipped, so
+   * pings can never pile up whatever the interval.
+   */
   public CompletableFuture<Boolean> ping() {
+    if (!inFlight.compareAndSet(false, true)) {
+      log.debug("Keep-alive ping skipped: the previous one is still in flight");
+      return CompletableFuture.completedFuture(false);
+    }
     try {
       var request = HttpRequest.newBuilder(target).timeout(READ_TIMEOUT).GET().build();
       return http.sendAsync(request, HttpResponse.BodyHandlers.discarding())
-          .handle((response, failure) -> failure == null ? answered(response.statusCode()) : failed(failure));
+          .orTimeout(TOTAL_TIMEOUT.toSeconds(), TimeUnit.SECONDS)
+          .handle((response, failure) -> {
+            inFlight.set(false);
+            return failure == null ? answered(response.statusCode()) : failed(failure);
+          });
     } catch (RuntimeException ex) {
+      inFlight.set(false);
       return CompletableFuture.completedFuture(failed(ex));
     }
   }

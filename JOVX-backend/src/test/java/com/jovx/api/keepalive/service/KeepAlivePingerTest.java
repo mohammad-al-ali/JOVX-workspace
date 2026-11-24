@@ -12,6 +12,7 @@ import java.net.URI;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,6 +24,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 class KeepAlivePingerTest {
   private final List<String> requests = new CopyOnWriteArrayList<>();
   private volatile int status = 200;
+  private volatile CountDownLatch arrived;
+  private volatile CountDownLatch release;
   private HttpServer server;
   private String base;
 
@@ -31,6 +34,15 @@ class KeepAlivePingerTest {
     server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
     server.createContext("/", exchange -> {
       requests.add(exchange.getRequestMethod() + " " + exchange.getRequestURI());
+      var gate = release;
+      if (gate != null) {
+        arrived.countDown();
+        try {
+          gate.await(20, TimeUnit.SECONDS);
+        } catch (InterruptedException ex) {
+          Thread.currentThread().interrupt();
+        }
+      }
       exchange.sendResponseHeaders(status, -1);
       exchange.close();
     });
@@ -103,6 +115,23 @@ class KeepAlivePingerTest {
     }
     assertFalse(ping("http://127.0.0.1:" + closedPort));
     assertTrue(requests.isEmpty());
+  }
+
+  @Test
+  void aPingIsSkippedWhileThePreviousOneIsStillInFlight() throws Exception {
+    arrived = new CountDownLatch(1);
+    var gate = new CountDownLatch(1);
+    release = gate;
+    var pinger = KeepAlivePinger.forBaseUrl(base).orElseThrow();
+    var first = pinger.ping();
+    assertTrue(arrived.await(20, TimeUnit.SECONDS));
+    assertFalse(pinger.ping().get(1, TimeUnit.SECONDS));
+    assertEquals(1, requests.size());
+    release = null;
+    gate.countDown();
+    assertTrue(first.get(30, TimeUnit.SECONDS));
+    assertTrue(pinger.ping().get(30, TimeUnit.SECONDS));
+    assertEquals(2, requests.size());
   }
 
   /** get() would rethrow anything the pinger let escape, so a plain false proves it was swallowed. */

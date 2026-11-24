@@ -27,5 +27,6 @@ EXPOSE 8080
 #   JWT_PRIVATE_KEY_LOCATION=file:/etc/secrets/private.pem
 # Optional (self keep-alive ping of {url}/actuator/health so a free instance does not spin down):
 #   KEEP_ALIVE_URL       public base URL; defaults to RENDER_EXTERNAL_URL (set by Render), blank = off
-#   KEEP_ALIVE_INTERVAL  default 13m
+#   KEEP_ALIVE_INTERVAL  default 13m (a unit is required)
+#   KEEP_ALIVE_ENABLED   default true; false switches the ping off
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

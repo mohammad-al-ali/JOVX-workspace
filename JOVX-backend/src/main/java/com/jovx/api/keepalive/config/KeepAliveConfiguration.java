@@ -12,13 +12,15 @@ import org.springframework.context.annotation.ConditionContext;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.type.AnnotatedTypeMetadata;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.SchedulingConfigurer;
 import org.springframework.scheduling.config.FixedRateTask;
 import org.springframework.scheduling.config.ScheduledTaskRegistrar;
 
 /**
- * Registers the self-ping on the application's existing scheduler (enabled by the notifications
- * module's {@code @EnableScheduling}); this class does not enable scheduling itself.
+ * Registers the self-ping on the application's scheduler. {@code @EnableScheduling} is repeated here
+ * (it is idempotent) so the ping does not silently depend on another module's profile-gated
+ * configuration.
  *
  * <p>{@code jovx.keep-alive.url} blank (local development, tests, any host that is not Render):
  * this configuration is not created at all. A value that is not an absolute http/https URL, or an
@@ -26,8 +28,11 @@ import org.springframework.scheduling.config.ScheduledTaskRegistrar;
  */
 @Configuration(proxyBeanMethods = false)
 @Conditional(KeepAliveConfiguration.UrlConfigured.class)
+@EnableScheduling
 public class KeepAliveConfiguration implements SchedulingConfigurer {
   private static final Logger log = LoggerFactory.getLogger(KeepAliveConfiguration.class);
+  /** Render spins a free instance down after this much idle time; a longer interval cannot help. */
+  private static final Duration IDLE_LIMIT = Duration.ofMinutes(15);
   private final Optional<KeepAlivePinger> pinger;
   private final Duration interval;
 
@@ -38,16 +43,24 @@ public class KeepAliveConfiguration implements SchedulingConfigurer {
     if (candidate.isEmpty()) {
       log.warn("Keep-alive is disabled: jovx.keep-alive.url is not an absolute http/https URL");
     } else if (this.interval == null) {
-      log.warn("Keep-alive is disabled: jovx.keep-alive.interval must be a positive duration such as 13m");
+      log.warn("Keep-alive is disabled: jovx.keep-alive.interval must be a positive duration with a unit, such as 13m");
       candidate = Optional.empty();
+    } else if (this.interval.compareTo(IDLE_LIMIT) >= 0) {
+      log.warn("Keep-alive interval {} is not shorter than the {} idle limit; the instance may still spin down",
+          this.interval, IDLE_LIMIT);
     }
     this.pinger = candidate;
   }
 
-  /** Same formats as the other scheduled jobs ("13m", "90s", "PT13M"); null when unusable. */
+  /**
+   * Same formats as the other scheduled jobs ("13m", "90s", "PT13M"); null when unusable. A bare
+   * number is refused: Spring would read "13" as 13 milliseconds and flood the server with pings.
+   */
   private static Duration positive(String value) {
     try {
-      Duration parsed = DurationStyle.detectAndParse(value.strip());
+      String text = value.strip();
+      if (text.chars().allMatch(Character::isDigit)) return null;
+      Duration parsed = DurationStyle.detectAndParse(text);
       return parsed.isZero() || parsed.isNegative() ? null : parsed;
     } catch (RuntimeException ex) {
       return null;
@@ -66,7 +79,9 @@ public class KeepAliveConfiguration implements SchedulingConfigurer {
   static final class UrlConfigured implements Condition {
     @Override
     public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {
-      return !context.getEnvironment().getProperty("jovx.keep-alive.url", "").isBlank();
+      var environment = context.getEnvironment();
+      return environment.getProperty("jovx.keep-alive.enabled", Boolean.class, true)
+          && !environment.getProperty("jovx.keep-alive.url", "").isBlank();
     }
   }
 }

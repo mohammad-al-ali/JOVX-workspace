@@ -14,22 +14,20 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.config.ScheduledTaskHolder;
 
 /** No database and no web server: only the keep-alive configuration plus plain scheduling. */
 @ExtendWith(OutputCaptureExtension.class)
 class KeepAliveConfigurationTest {
   private final ApplicationContextRunner runner =
-      new ApplicationContextRunner().withUserConfiguration(Scheduling.class, KeepAliveConfiguration.class);
+      new ApplicationContextRunner().withUserConfiguration(KeepAliveConfiguration.class);
 
   @Test
   void blankUrlCreatesNoBeanAndNoLogNoise(CapturedOutput output) {
-    runner.withPropertyValues("jovx.keep-alive.url=  ").run(context -> {
-      assertThat(context).hasNotFailed().doesNotHaveBean(KeepAliveConfiguration.class);
-      assertThat(scheduled(context)).isZero();
-    });
+    runner.withPropertyValues("jovx.keep-alive.url=  ")
+        .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(KeepAliveConfiguration.class));
+    runner.withPropertyValues("jovx.keep-alive.url=https://jovx.example.com", "jovx.keep-alive.enabled=false")
+        .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(KeepAliveConfiguration.class));
     runner.run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(KeepAliveConfiguration.class));
     assertThat(output.getAll()).doesNotContainIgnoringCase("keep-alive");
   }
@@ -46,13 +44,20 @@ class KeepAliveConfigurationTest {
 
   @Test
   void unusableIntervalWarnsAndSchedulesNothing(CapturedOutput output) {
-    for (String interval : List.of("0s", "-5m", "soon"))
+    for (String interval : List.of("0s", "-5m", "soon", "13"))
       runner.withPropertyValues("jovx.keep-alive.url=https://jovx.example.com", "jovx.keep-alive.interval=" + interval)
           .run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(scheduled(context)).isZero();
           });
-    assertThat(output.getAll().split("jovx.keep-alive.interval must be a positive duration", -1)).hasSize(4);
+    assertThat(output.getAll().split("jovx.keep-alive.interval must be a positive duration", -1)).hasSize(5);
+  }
+
+  @Test
+  void intervalAtOrAboveTheIdleLimitStillRunsButWarns(CapturedOutput output) {
+    runner.withPropertyValues("jovx.keep-alive.url=https://jovx.example.com", "jovx.keep-alive.interval=15m")
+        .run(context -> assertThat(scheduled(context)).isOne());
+    assertThat(output.getAll()).contains("is not shorter than");
   }
 
   @Test
@@ -93,8 +98,4 @@ class KeepAliveConfigurationTest {
   private static int scheduled(org.springframework.context.ApplicationContext context) {
     return context.getBean(ScheduledTaskHolder.class).getScheduledTasks().size();
   }
-
-  @Configuration(proxyBeanMethods = false)
-  @EnableScheduling
-  static class Scheduling {}
 }
