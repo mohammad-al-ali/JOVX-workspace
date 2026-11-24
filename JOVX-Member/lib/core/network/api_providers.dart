@@ -5,9 +5,11 @@ import 'package:jovx_api_client/jovx_api_client.dart';
 import '../config/api_config.dart';
 import 'member_session_token_store.dart';
 
-/// The app's single provider container. `main` mounts it, and code that is not
-/// under Riverpod yet (`JovxController` and its repositories) reads the same
-/// instances from it, so the whole process shares one HTTP client and one refresh.
+/// Bridge for code not under Riverpod yet; remove when `JovxController` migrates.
+///
+/// The app's single provider container. `main` mounts it, and `JovxController`
+/// and its repositories read the same instances from it, so the whole process
+/// shares one HTTP client and one refresh. New code takes a `Ref`, never this.
 final ProviderContainer appContainer = ProviderContainer();
 
 /// Where API session tokens are persisted. Override in tests.

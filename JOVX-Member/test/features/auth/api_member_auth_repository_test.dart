@@ -106,9 +106,87 @@ void main() {
   test('wrong credentials and malformed input are one indistinguishable failure', () async {
     serve((_) => _json(401, {'code': 'INVALID_CREDENTIALS', 'status': 401}));
     expect((await failure()).reason, LoginFailureReason.invalidCredentials);
-    serve((_) => _json(400, {'code': 'VALIDATION_FAILED', 'status': 400}));
-    expect((await failure()).reason, LoginFailureReason.invalidCredentials);
+    for (final code in ['INVALID_REQUEST', 'INVALID_PHONE_NUMBER']) {
+      serve((_) => _json(400, {'code': code, 'status': 400}));
+      expect((await failure()).reason, LoginFailureReason.invalidCredentials, reason: code);
+    }
     expect(sessions.stored, isNull);
+  });
+
+  test('a 400 that is not a validation failure is not reported as wrong credentials', () async {
+    serve((_) => _json(400, {'code': 'SOMETHING_ELSE', 'status': 400}));
+    expect((await failure()).reason, LoginFailureReason.unknown);
+    // A proxy answering without the API's error body.
+    serve((_) => ResponseBody.fromString('<html>Bad Request</html>', 400));
+    expect((await failure()).reason, LoginFailureReason.unknown);
+    serve((_) => _json(503, {'code': 'SERVICE_UNAVAILABLE', 'status': 503}));
+    expect((await failure()).reason, LoginFailureReason.unknown);
+  });
+
+  test('the server code decides, the status is only a fallback', () async {
+    serve((_) => _json(401, {'status': 401}));
+    expect((await failure()).reason, LoginFailureReason.invalidCredentials);
+    serve((_) => _json(423, {'status': 423}));
+    expect((await failure()).reason, LoginFailureReason.locked);
+    serve((_) => _json(429, {'status': 429}));
+    expect((await failure()).reason, LoginFailureReason.rateLimited);
+  });
+
+  test('signing in over another stored session revokes the previous one, after the new one is stored', () async {
+    sessions.stored = const StoredSession(accessToken: 'access-0', refreshToken: 'refresh-0');
+    StoredSession? storedAtRevoke;
+    serve((o) {
+      if (!o.path.endsWith('/logout')) return _session('MEMBER');
+      storedAtRevoke = sessions.stored;
+      return _json(204, {});
+    });
+
+    await repository.login(identifier: 'JVX-000042', pin: '048291');
+    await pumpEventQueue();
+
+    expect(server.calls, ['POST /api/v1/auth/login', 'POST /api/v1/auth/logout']);
+    expect(server.bodies.last, {'refresh_token': 'refresh-0'});
+    expect(storedAtRevoke?.refreshToken, 'refresh-1');
+    expect(sessions.stored?.refreshToken, 'refresh-1');
+  });
+
+  test('a failing revoke of the previous session does not fail the sign-in', () async {
+    sessions.stored = const StoredSession(accessToken: 'access-0', refreshToken: 'refresh-0');
+    serve((o) => o.path.endsWith('/logout') ? _json(401, {'code': 'INVALID_CREDENTIALS', 'status': 401}) : _session('MEMBER'));
+
+    await repository.login(identifier: 'JVX-000042', pin: '048291');
+    await pumpEventQueue();
+    expect(sessions.stored?.refreshToken, 'refresh-1');
+  });
+
+  test('the new session is never revoked, and a legacy session is never sent to the server', () async {
+    // Signing in again returns the same refresh token: nothing to revoke.
+    sessions.stored = const StoredSession(accessToken: 'access-1', refreshToken: 'refresh-1');
+    serve((_) => _session('MEMBER'));
+    await repository.login(identifier: 'JVX-000042', pin: '048291');
+    await pumpEventQueue();
+    expect(server.calls, ['POST /api/v1/auth/login']);
+
+    // A stored Supabase session is replaced, not sent to the Spring server.
+    String part(Map<String, Object?> json) => base64Url.encode(utf8.encode(jsonEncode(json))).replaceAll('=', '');
+    final legacy = '${part({'alg': 'none'})}.${part({'iss': 'https://project.supabase.co/auth/v1', 'sub': 'u'})}.s';
+    sessions.stored = StoredSession(accessToken: legacy, refreshToken: 'supabase-refresh');
+    serve((_) => _session('MEMBER'));
+    await repository.login(identifier: 'JVX-000042', pin: '048291');
+    await pumpEventQueue();
+    expect(server.calls, ['POST /api/v1/auth/login']);
+    expect(sessions.stored?.refreshToken, 'refresh-1');
+  });
+
+  test('a refused sign-in leaves the previous session stored and alive', () async {
+    sessions.stored = const StoredSession(accessToken: 'access-0', refreshToken: 'refresh-0');
+    serve((o) => o.path.endsWith('/logout') ? _json(204, {}) : _session('PARTNER'));
+
+    expect((await failure()).reason, LoginFailureReason.notAMember);
+    await pumpEventQueue();
+    expect(sessions.stored?.refreshToken, 'refresh-0');
+    expect(server.bodies.last, {'refresh_token': 'refresh-1'});
+    expect(server.calls.where((c) => c.endsWith('/logout')).length, 1);
   });
 
   test('lockout and rate limit carry the wait from Retry-After', () async {

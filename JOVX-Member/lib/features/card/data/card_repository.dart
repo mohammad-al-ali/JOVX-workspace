@@ -353,6 +353,12 @@ class CardRepository {
         if (failure.retryAfter != null)
           'retry_after_minutes': (failure.retryAfter!.inSeconds / 60).ceil(),
       });
+    } on JovxApiException {
+      rethrow;
+    } on Object {
+      // Anything else (storage, an unexpected client error) reaches the screen
+      // as the same generic failure, never as a raw exception.
+      throw JovxApiException('LOGIN_FAILED');
     }
     final session = sessions.currentMember;
     if (session == null) throw JovxApiException('SESSION_CHANGED');

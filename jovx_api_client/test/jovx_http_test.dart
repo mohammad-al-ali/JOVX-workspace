@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -21,9 +22,11 @@ class _FakeServer implements HttpClientAdapter {
   _FakeServer(this.respond);
   final ResponseBody Function(RequestOptions) respond;
   final calls = <String>[];
+  final requests = <RequestOptions>[];
 
   @override
   Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? body, Future<void>? cancel) async {
+    requests.add(options);
     calls.add('${options.method} ${options.path} ${options.headers['Authorization'] ?? '-'}');
     return respond(options);
   }
@@ -113,6 +116,111 @@ void main() {
         ? _json(503, {'code': 'AUTH_UNAVAILABLE', 'status': 503})
         : _json(401, {'code': 'INVALID_TOKEN', 'status': 401}));
     await expectLater(dio.get<dynamic>('/api/v1/member/me'), throwsA(isA<DioException>()));
+    expect((await tokens.read())!.refreshToken, 'r1');
+    expect(expired, 0);
+  });
+
+  for (final status in [400, 403, 404, 429, 500, 502]) {
+    test('a $status from the refresh endpoint keeps the session', () async {
+      final tokens = _MemoryTokens(const AuthTokens(accessToken: 'old', refreshToken: 'r1'));
+      var expired = 0;
+      final dio = createJovxDio(baseUrl: 'http://test', tokens: tokens, onSessionExpired: () => expired++);
+      dio.httpClientAdapter = _FakeServer((o) => o.path == '/api/v1/auth/refresh'
+          ? _json(status, {'code': 'HTTP_$status', 'status': status})
+          : _json(401, {'code': 'INVALID_TOKEN', 'status': 401}));
+      await expectLater(
+        dio.get<dynamic>('/api/v1/member/me'),
+        throwsA(isA<DioException>().having((e) => (e.error as ApiFailure).status, 'status', 401)),
+      );
+      expect((await tokens.read())!.refreshToken, 'r1');
+      expect(expired, 0);
+    });
+  }
+
+  test('a 200 refresh answer with an unexpected body keeps the session', () async {
+    for (final body in <Object>[
+      {'ok': true},
+      {'session': {'access_token': 'new'}},
+      ['not', 'an', 'object'],
+    ]) {
+      final tokens = _MemoryTokens(const AuthTokens(accessToken: 'old', refreshToken: 'r1'));
+      var expired = 0;
+      final dio = createJovxDio(baseUrl: 'http://test', tokens: tokens, onSessionExpired: () => expired++);
+      dio.httpClientAdapter = _FakeServer((o) => o.path == '/api/v1/auth/refresh'
+          ? _json(200, body)
+          : _json(401, {'code': 'INVALID_TOKEN', 'status': 401}));
+      await expectLater(dio.get<dynamic>('/api/v1/member/me'), throwsA(isA<DioException>()));
+      expect((await tokens.read())!.refreshToken, 'r1', reason: '$body');
+      expect(expired, 0, reason: '$body');
+    }
+  });
+
+  test('the refresh call has the same timeouts as every other call and follows no redirect', () async {
+    final tokens = _MemoryTokens(const AuthTokens(accessToken: 'old', refreshToken: 'r1'));
+    final server = _FakeServer((o) => o.path == '/api/v1/auth/refresh'
+        ? _json(200, {'session': {'access_token': 'new', 'refresh_token': 'r2'}})
+        : o.headers['Authorization'] == 'Bearer new'
+            ? _json(200, {})
+            : _json(401, {'code': 'INVALID_TOKEN', 'status': 401}));
+    final dio = createJovxDio(
+      baseUrl: 'http://test',
+      tokens: tokens,
+      connectTimeout: const Duration(seconds: 4),
+      receiveTimeout: const Duration(seconds: 9),
+    )..httpClientAdapter = server;
+    await dio.get<dynamic>('/api/v1/member/me');
+
+    final refresh = server.requests.singleWhere((o) => o.path == '/api/v1/auth/refresh');
+    expect(refresh.connectTimeout, const Duration(seconds: 4));
+    expect(refresh.receiveTimeout, const Duration(seconds: 9));
+    expect(refresh.followRedirects, isFalse);
+    expect(server.requests.every((o) => !o.followRedirects), isTrue);
+  });
+
+  test('a 302 is not followed, for an API call or for the refresh', () async {
+    final seen = <String>[];
+    final http = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => http.close(force: true));
+    http.listen((request) async {
+      seen.add('${request.method} ${request.uri.path}');
+      await request.drain<void>();
+      final response = request.response;
+      switch (request.uri.path) {
+        case '/api/v1/public/moved' || '/api/v1/auth/refresh':
+          response
+            ..statusCode = 302
+            ..headers.set(HttpHeaders.locationHeader, '/elsewhere');
+        case '/elsewhere':
+          response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write('{"session":{"access_token":"stolen","refresh_token":"stolen"}}');
+        default:
+          response
+            ..statusCode = 401
+            ..headers.contentType = ContentType.json
+            ..write('{"code":"INVALID_TOKEN","status":401}');
+      }
+      await response.close();
+    });
+
+    final tokens = _MemoryTokens(const AuthTokens(accessToken: 'old', refreshToken: 'r1'));
+    var expired = 0;
+    final dio = createJovxDio(
+      baseUrl: 'http://127.0.0.1:${http.port}',
+      tokens: tokens,
+      onSessionExpired: () => expired++,
+    );
+    addTearDown(dio.close);
+
+    await expectLater(
+      dio.get<dynamic>('/api/v1/public/moved'),
+      throwsA(isA<DioException>().having((e) => (e.error as ApiFailure).status, 'status', 302)),
+    );
+    // The API call is refused (401) and its refresh is redirected: nothing follows it, the session stays.
+    await expectLater(dio.get<dynamic>('/api/v1/member/me'), throwsA(isA<DioException>()));
+
+    expect(seen, ['GET /api/v1/public/moved', 'GET /api/v1/member/me', 'POST /api/v1/auth/refresh']);
     expect((await tokens.read())!.refreshToken, 'r1');
     expect(expired, 0);
   });

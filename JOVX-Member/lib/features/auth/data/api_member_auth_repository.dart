@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:jovx_api_client/jovx_api_client.dart';
 
 import '../../../core/network/api_providers.dart';
+import '../../../core/storage/member_session_identity.dart';
 import '../../../core/storage/session_store.dart';
 import '../domain/member_auth_repository.dart';
 
@@ -19,6 +22,7 @@ final class ApiMemberAuthRepository implements MemberAuthRepository {
   @override
   Future<void> login({required String identifier, required String pin}) async {
     final generation = _sessions.memberGeneration;
+    final previous = await _sessions.readMember();
     final LoginResult result;
     try {
       result = await _api.authController.login(body: Login(username: identifier, password: pin));
@@ -43,6 +47,15 @@ final class ApiMemberAuthRepository implements MemberAuthRepository {
       await _revoke(refresh);
       throw const LoginFailure(LoginFailureReason.sessionChanged);
     }
+
+    // The session this sign-in replaced is no longer reachable from the device:
+    // end it on the server too. Only now that the new one is stored, never the
+    // new one, and never a legacy (non-Spring) session. Best effort: for the
+    // same account the server already revoked it at login.
+    final replaced = previous?.refreshToken ?? '';
+    if (replaced.isNotEmpty && replaced != refresh && isSpringMemberToken(previous!.accessToken)) {
+      unawaited(_revoke(replaced));
+    }
   }
 
   @override
@@ -65,12 +78,21 @@ final class ApiMemberAuthRepository implements MemberAuthRepository {
 
   static LoginFailure _failure(ApiFailure failure) {
     if (failure.isNetwork) return const LoginFailure(LoginFailureReason.network);
-    return switch (failure.status) {
-      // 400: the identifier or PIN is not even well formed.
-      400 || 401 => const LoginFailure(LoginFailureReason.invalidCredentials),
-      423 => LoginFailure(LoginFailureReason.locked, retryAfter: failure.retryAfter),
-      429 => LoginFailure(LoginFailureReason.rateLimited, retryAfter: failure.retryAfter),
-      _ => const LoginFailure(LoginFailureReason.unknown),
+    // The server's error code decides (AuthFailure, AttemptLimiter and ApiErrors in the
+    // backend's security module). The status is only a fallback for an answer without a
+    // known code, and a 400 that is not a validation failure is never "wrong PIN".
+    return switch (failure.code) {
+      'INVALID_CREDENTIALS' => const LoginFailure(LoginFailureReason.invalidCredentials),
+      // The identifier or PIN is not even well formed.
+      'INVALID_REQUEST' || 'INVALID_PHONE_NUMBER' => const LoginFailure(LoginFailureReason.invalidCredentials),
+      'ACCOUNT_LOCKED' => LoginFailure(LoginFailureReason.locked, retryAfter: failure.retryAfter),
+      'RATE_LIMITED' => LoginFailure(LoginFailureReason.rateLimited, retryAfter: failure.retryAfter),
+      _ => switch (failure.status) {
+          401 => const LoginFailure(LoginFailureReason.invalidCredentials),
+          423 => LoginFailure(LoginFailureReason.locked, retryAfter: failure.retryAfter),
+          429 => LoginFailure(LoginFailureReason.rateLimited, retryAfter: failure.retryAfter),
+          _ => const LoginFailure(LoginFailureReason.unknown),
+        },
     };
   }
 }

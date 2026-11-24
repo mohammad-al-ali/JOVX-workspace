@@ -16,6 +16,7 @@ import '../../features/savings/data/savings_repository.dart';
 import '../../features/savings/domain/savings_models.dart';
 import '../network/jovx_api.dart';
 import '../storage/app_cache.dart';
+import '../storage/member_session_identity.dart';
 import '../storage/session_store.dart';
 import '../localization/jovx_locale.dart';
 
@@ -254,6 +255,18 @@ class JovxController extends ChangeNotifier {
       final cachedCatalog = await catalogCacheFuture;
       final cachedCatalogSavedAt = await catalogSavedAtFuture;
 
+      // A session stored by a version (or a not yet migrated flow) that signed
+      // in with Supabase is not a Spring session. Drop it here, once, locally:
+      // it is never sent to the Spring server, and the user signs in again.
+      if (session != null && !isSpringMemberToken(session.accessToken)) {
+        await Future.wait([
+          sessions.clearMember(),
+          cache.clearMember(),
+        ]);
+        session = null;
+        cachedMember = null;
+      }
+
       // v0.16.68 one-time quarantine for sessions created before strict role
       // isolation existed. Validate an already-saved member session once. A
       // temporary network failure keeps the session and retries on next boot;
@@ -290,6 +303,10 @@ class JovxController extends ChangeNotifier {
           );
         }
       }
+
+      // The validation above can end the session (the server refused to refresh
+      // it and the token store cleared it). Trust the store, not the local copy.
+      if (session != null) session = await sessions.readMember();
 
       _memberSessionAvailable = session != null;
       if (_memberSessionAvailable && !onboardingCompleted) {
@@ -482,7 +499,7 @@ class JovxController extends ChangeNotifier {
       error = _loginFailureMessage(failure);
       return false;
     } catch (_) {
-      error = 'تعذر تسجيل الدخول. تحقق من البيانات والاتصال.';
+      error = JovxEntryStrings(appLanguage).loginError;
       return false;
     } finally {
       busy = false;
@@ -491,24 +508,18 @@ class JovxController extends ChangeNotifier {
   }
 
   String _loginFailureMessage(LoginFailure failure) {
+    final text = JovxEntryStrings(appLanguage);
     final wait = failure.retryAfter;
     final minutes = wait == null ? null : (wait.inSeconds / 60).ceil();
     return switch (failure.reason) {
-      LoginFailureReason.invalidCredentials =>
-        'رقم العضوية أو الهاتف أو PIN غير صحيح.',
-      LoginFailureReason.locked => minutes == null
-          ? 'تم قفل الدخول مؤقتاً. حاول لاحقاً.'
-          : 'تم قفل الدخول مؤقتاً. حاول بعد $minutes دقيقة.',
-      LoginFailureReason.rateLimited => minutes == null
-          ? 'محاولات كثيرة جداً. حاول لاحقاً.'
-          : 'محاولات كثيرة جداً. حاول بعد $minutes دقيقة.',
-      LoginFailureReason.notAMember =>
-        'هذا الحساب ليس حساب عضو. استخدم دخول الشركاء.',
-      LoginFailureReason.network =>
-        'تعذر الاتصال بالسيرفر. تحقق من الإنترنت.',
+      LoginFailureReason.invalidCredentials => text.loginInvalidCredentials,
+      LoginFailureReason.locked => text.loginLocked(minutes),
+      LoginFailureReason.rateLimited => text.loginRateLimited(minutes),
+      LoginFailureReason.notAMember => text.loginNotAMember,
+      LoginFailureReason.network => text.loginNetwork,
       LoginFailureReason.sessionChanged ||
       LoginFailureReason.unknown =>
-        'تعذر تسجيل الدخول. حاول مرة أخرى.',
+        text.loginTryAgain,
     };
   }
 
@@ -528,7 +539,7 @@ class JovxController extends ChangeNotifier {
     experience = null;
     storeProducts = null;
     guest = false;
-    error = 'انتهت جلسة الدخول. سجّل الدخول من جديد.';
+    error = JovxEntryStrings(appLanguage).sessionExpired;
     unawaited(cache.clearMember());
     _notifyAppGate();
     notifyListeners();
@@ -558,27 +569,29 @@ class JovxController extends ChangeNotifier {
     } catch (_) {}
     try {
       // End the server session while the refresh token is still stored.
+      // No retry after this timeout: the session then ends at its server deadline.
       await auth.logout().timeout(const Duration(seconds: 3));
     } catch (_) {}
     try {
       await _clearLocalSessions();
     } finally {
+      // Signed out in memory whatever local storage did: a failed delete must
+      // not leave the app showing a signed-in member.
       _signingOut = false;
+      _memberSessionAvailable = false;
+      member = null;
+      dailyRewardStatus = null;
+      savingsSnapshot = null;
+      savingsError = '';
+      _savingsLastFetchedAt = null;
+      _authoritativePointsBalance = null;
+      experience = null;
+      storeProducts = null;
+      guest = false;
+      error = '';
+      _notifyAppGate();
+      notifyListeners();
     }
-
-    _memberSessionAvailable = false;
-    member = null;
-    dailyRewardStatus = null;
-    savingsSnapshot = null;
-    savingsError = '';
-    _savingsLastFetchedAt = null;
-    _authoritativePointsBalance = null;
-    experience = null;
-    storeProducts = null;
-    guest = false;
-    error = '';
-    _notifyAppGate();
-    notifyListeners();
   }
 
   Future<void> _clearLocalSessions() => Future.wait([
