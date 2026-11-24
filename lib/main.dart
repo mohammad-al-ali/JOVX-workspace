@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/app/jovx_controller.dart';
 import 'core/localization/jovx_locale.dart';
@@ -50,7 +51,7 @@ void main() {
   // This removes Firebase/getInitialMessage and the system-UI future from the
   // native-splash -> Flutter-frame critical path.
   JovxPerformanceTelemetry.markStartup('run_app_dispatch');
-  runApp(JovxApp(controller: controller));
+  runApp(ProviderScope(child: JovxApp(controller: controller)));
 
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
 
