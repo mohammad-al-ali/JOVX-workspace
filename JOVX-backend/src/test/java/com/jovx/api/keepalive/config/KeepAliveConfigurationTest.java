@@ -29,7 +29,8 @@ class KeepAliveConfigurationTest {
     runner.withPropertyValues("jovx.keep-alive.url=https://jovx.example.com", "jovx.keep-alive.enabled=false")
         .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(KeepAliveConfiguration.class));
     runner.run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(KeepAliveConfiguration.class));
-    assertThat(output.getAll()).doesNotContainIgnoringCase("keep-alive");
+    // Only this configuration's own logger: a ping still in flight from another test may log on a pool thread.
+    assertThat(output.getAll()).doesNotContain("KeepAliveConfiguration").doesNotContain("Keep-alive is disabled");
   }
 
   @Test
