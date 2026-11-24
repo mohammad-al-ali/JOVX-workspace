@@ -14,6 +14,7 @@ import 'core/router/app_shell.dart';
 import 'core/router/customer_home_navigation.dart';
 import 'core/storage/jovx_disk_image_cache.dart';
 import 'core/design/jovx_theme.dart';
+import 'features/app_update/presentation/app_update_gate.dart';
 import 'features/auth/presentation/login_screen.dart';
 import 'features/notifications/services/notification_push_service.dart';
 import 'features/onboarding/presentation/onboarding_screen.dart';
@@ -116,7 +117,11 @@ class JovxApp extends StatelessWidget {
               jovxAppShellKey.currentState?.selectExternalTab(0);
               jovxNavigatorKey.currentState?.popUntil((route) => route.isFirst);
             },
-            child: child ?? const SizedBox.shrink(),
+            child: AppUpdateGate(
+              strings: JovxEntryStrings(language),
+              textDirection: language.textDirection,
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
           debugShowCheckedModeBanner: false,
           title: 'JOVX',

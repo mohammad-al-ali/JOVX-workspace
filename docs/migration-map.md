@@ -80,7 +80,7 @@ As of this scan **neither app calls the Spring API yet** (`api/v1` appears nowhe
 | `member-notifications`, `admin-notifications`, `notification-scheduler`, push tokens | Both | `notifications` `/notifications*`, `/devices/token/removal` | partial | supabase |
 | `support-member`, `support-admin` | Both | new `support` module (or `notifications` messages) | partial | supabase |
 | `jovx-legal` | Member | static content endpoint | none | supabase |
-| app updates | Both | `releases` `/app-updates` | done | n/a |
+| app updates | Both | `releases` `/app-updates` | done | Member: **api** (`features/app_update`: check, verified download, install). Admin: **api** (same feature, `app=admin`) |
 
 ## Suggested order
 

@@ -44,6 +44,50 @@ class JovxEntryStrings {
         JovxAppLanguage.en => en,
       };
 
+  // In-app update prompt. Kurdish uses the English text until a reviewed translation exists.
+  String get updateAvailableTitle => _pick(ar: 'يتوفر تحديث جديد', ku: 'An update is available', en: 'An update is available');
+  String get updateRequiredTitle => _pick(ar: 'تحديث مطلوب', ku: 'Update required', en: 'Update required');
+  String get updateRequiredBody => _pick(
+        ar: 'هذه النسخة لم تعد مدعومة. حدّث التطبيق للمتابعة.',
+        ku: 'This version is no longer supported. Update the app to continue.',
+        en: 'This version is no longer supported. Update the app to continue.',
+      );
+  String updateVersionLine(String version, int megabytes) => _pick(
+        ar: 'الإصدار $version · $megabytes ميغابايت',
+        ku: 'Version $version · $megabytes MB',
+        en: 'Version $version · $megabytes MB',
+      );
+  String get updateNow => _pick(ar: 'تحديث الآن', ku: 'Update now', en: 'Update now');
+  String get updateLater => _pick(ar: 'لاحقاً', ku: 'Later', en: 'Later');
+  String get updateRetry => _pick(ar: 'إعادة المحاولة', ku: 'Try again', en: 'Try again');
+  String get updateOpenInBrowser =>
+      _pick(ar: 'تنزيل من المتصفح', ku: 'Download in browser', en: 'Download in browser');
+  String updateDownloading(int percent) => _pick(
+        ar: 'جارٍ التنزيل… $percent%',
+        ku: 'Downloading… $percent%',
+        en: 'Downloading… $percent%',
+      );
+  String get updateInstallHint => _pick(
+        ar: 'اكتمل التنزيل. أكمل التثبيت من نافذة النظام.',
+        ku: 'Download complete. Finish the installation in the system dialog.',
+        en: 'Download complete. Finish the installation in the system dialog.',
+      );
+  String get updateFailedNetwork => _pick(
+        ar: 'تعذر تنزيل التحديث. تحقق من الإنترنت وحاول مجدداً.',
+        ku: 'The update could not be downloaded. Check your connection and try again.',
+        en: 'The update could not be downloaded. Check your connection and try again.',
+      );
+  String get updateFailedIntegrity => _pick(
+        ar: 'الملف الذي تم تنزيله غير سليم ولم يُثبَّت. حاول مجدداً.',
+        ku: 'The downloaded file was damaged and was not installed. Try again.',
+        en: 'The downloaded file was damaged and was not installed. Try again.',
+      );
+  String get updateFailedInstall => _pick(
+        ar: 'تعذر فتح مثبّت التطبيقات. اسمح بتثبيت التطبيقات من JOVX ثم حاول مجدداً.',
+        ku: 'The installer could not be opened. Allow JOVX to install apps, then try again.',
+        en: 'The installer could not be opened. Allow JOVX to install apps, then try again.',
+      );
+
   String get onboardingOneTitle => _pick(
         ar: 'خصومات مدينتك… كلها في مكان واحد.',
         ku: 'Tenzîlatên bajarê te… hemû li yek cih.',

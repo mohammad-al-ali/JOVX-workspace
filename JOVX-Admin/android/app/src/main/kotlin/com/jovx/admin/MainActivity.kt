@@ -29,6 +29,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        AppUpdateVerifier.register(flutterEngine.dartExecutor.binaryMessenger, this)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jovx/admin_whatsapp")
             .setMethodCallHandler { call, result ->
                 if (call.method != "open") { result.notImplemented(); return@setMethodCallHandler }

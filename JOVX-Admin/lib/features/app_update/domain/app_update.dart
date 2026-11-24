@@ -1,0 +1,87 @@
+/// What the server decided about this installed build. The app never decides itself.
+enum UpdateAction { none, optional, required }
+
+/// A newer build offered by the server.
+final class AppUpdate {
+  const AppUpdate({
+    required this.action,
+    required this.versionName,
+    required this.buildNumber,
+    required this.downloadUrl,
+    required this.sha256,
+    required this.sizeBytes,
+    this.notes = '',
+  });
+
+  /// Nothing to install.
+  static const none = AppUpdate(
+    action: UpdateAction.none,
+    versionName: '',
+    buildNumber: 0,
+    downloadUrl: '',
+    sha256: '',
+    sizeBytes: 0,
+  );
+
+  final UpdateAction action;
+  final String versionName;
+  final int buildNumber;
+  final String downloadUrl;
+
+  /// Lowercase hex digest the downloaded file must match before it is installed.
+  final String sha256;
+  final int sizeBytes;
+  final String notes;
+
+  bool get available => action != UpdateAction.none;
+  bool get isRequired => action == UpdateAction.required;
+
+  /// Whether [other] is the very same offer (same build, same file, same urgency).
+  bool sameOfferAs(AppUpdate other) =>
+      action == other.action &&
+      buildNumber == other.buildNumber &&
+      downloadUrl == other.downloadUrl &&
+      sha256 == other.sha256;
+}
+
+enum AppUpdateFailureKind {
+  network,
+
+  /// The downloaded file is not the file the server described, or is not a build of this app
+  /// signed with this app's key. It is deleted, never installed.
+  integrity,
+
+  /// The system installer could not be opened.
+  install,
+}
+
+final class AppUpdateFailure implements Exception {
+  const AppUpdateFailure(this.kind);
+  final AppUpdateFailureKind kind;
+
+  @override
+  String toString() => 'AppUpdateFailure(${kind.name})';
+}
+
+/// Checks for, downloads and installs app updates.
+abstract interface class AppUpdateRepository {
+  /// Asks the server about the installed build. Throws [AppUpdateFailure].
+  Future<AppUpdate> check();
+
+  /// Downloads and verifies the update; returns the local file path.
+  /// [onProgress] receives 0..1. Throws [AppUpdateFailure].
+  Future<String> download(AppUpdate update, {void Function(double progress)? onProgress});
+
+  /// Checks that the file is a build of this app signed with this app's key, then hands it
+  /// to the system installer. Throws [AppUpdateFailure].
+  Future<void> install(String path);
+}
+
+/// Remembers which optional build the user postponed, so it is offered once per build.
+abstract interface class PostponedUpdateStore {
+  Future<int> read();
+  Future<void> write(int buildNumber);
+}
+
+/// Opens the offer's download link outside the app: the way out when the in-app install keeps failing.
+typedef UpdateLinkOpener = Future<bool> Function(String url);

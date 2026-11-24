@@ -1,0 +1,362 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jovx_api_client/jovx_api_client.dart';
+import 'package:jovx_flutter_clean/features/app_update/data/api_app_update_repository.dart';
+import 'package:jovx_flutter_clean/features/app_update/domain/app_update.dart';
+
+class _Server implements HttpClientAdapter {
+  _Server(this.respond);
+  ResponseBody Function(RequestOptions) respond;
+  final requests = <Uri>[];
+
+  @override
+  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? body, Future<void>? cancel) async {
+    requests.add(options.uri);
+    return respond(options);
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+ResponseBody _json(int status, Object body) => ResponseBody.fromString(
+      jsonEncode(body),
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
+
+const _prefix = 'https://github.com/o/jovx-releases/releases/download/';
+const _url = '${_prefix}member-2001/app.apk';
+
+final _apk = Uint8List.fromList(List<int>.generate(4096, (i) => i % 251));
+final _apkSha = sha256.convert(_apk).toString();
+
+Map<String, Object?> _offer({
+  String action = 'OPTIONAL',
+  String? url = _url,
+  String? sha,
+  int? size,
+  int build = 2001,
+}) =>
+    {
+      'action': action,
+      'currentBuild': 1788,
+      'minSupportedBuild': 0,
+      'latestVersionName': '0.17.88+$build',
+      'latestBuildNumber': build,
+      'downloadUrl': url,
+      'sha256': sha ?? _apkSha,
+      'sizeBytes': size ?? _apk.length,
+      'notes': 'إصلاحات',
+    };
+
+void main() {
+  late Directory cache;
+  late _Server api;
+  late _Server files;
+  late List<String> opened;
+  late bool installerOpens;
+  late Future<bool> Function(String path) verifyApk;
+  late Future<int> Function() installedBuild;
+  Dio? downloader;
+  late String prefix;
+  late Duration verifyTimeout;
+
+  ApiAppUpdateRepository repository() => ApiAppUpdateRepository(
+        api: JovxApi(Dio(BaseOptions(baseUrl: 'http://test'))..httpClientAdapter = api),
+        app: 'member',
+        allowedUrlPrefix: prefix,
+        installedBuild: () => installedBuild(),
+        cacheDirectory: () async => cache,
+        verifyApk: (path) => verifyApk(path),
+        openInstaller: (path) async {
+          opened.add(path);
+          return installerOpens;
+        },
+        downloader: (downloader ?? Dio())..httpClientAdapter = files,
+        verifyTimeout: verifyTimeout,
+      );
+
+  AppUpdate update({String? sha, int? size}) => AppUpdate(
+        action: UpdateAction.optional,
+        versionName: '0.17.88+2001',
+        buildNumber: 2001,
+        downloadUrl: _url,
+        sha256: sha ?? _apkSha,
+        sizeBytes: size ?? _apk.length,
+      );
+
+  Directory updates() => Directory('${cache.path}/app_update');
+  Future<bool> nothingStored() async => !updates().existsSync() || await updates().list().isEmpty;
+
+  setUp(() async {
+    cache = await Directory.systemTemp.createTemp('jovx-update-test-');
+    api = _Server((_) => _json(200, _offer()));
+    files = _Server((_) => ResponseBody.fromBytes(_apk, 200));
+    opened = [];
+    installerOpens = true;
+    verifyApk = (_) async => true;
+    installedBuild = () async => 1788;
+    downloader = null;
+    prefix = _prefix;
+    verifyTimeout = const Duration(seconds: 60);
+  });
+  tearDown(() => cache.delete(recursive: true));
+
+  Future<AppUpdateFailureKind> failureOf(Future<Object?> Function() call) async {
+    try {
+      await call();
+    } on AppUpdateFailure catch (e) {
+      return e.kind;
+    }
+    fail('expected an AppUpdateFailure');
+  }
+
+  Future<bool> offered(Map<String, Object?> body) async {
+    api.respond = (_) => _json(200, body);
+    return (await repository().check()).available;
+  }
+
+  test('check asks about the installed build and returns the server offer', () async {
+    final result = await repository().check();
+
+    expect(api.requests.single.path, '/api/v1/app-updates');
+    expect(api.requests.single.queryParameters, {'app': 'member', 'platform': 'android', 'build': '1788'});
+    expect(result.action, UpdateAction.optional);
+    expect(result.buildNumber, 2001);
+    expect(result.versionName, '0.17.88+2001');
+    expect(result.sha256, _apkSha);
+    expect(result.sizeBytes, _apk.length);
+    expect(result.notes, 'إصلاحات');
+
+    api.respond = (_) => _json(200, _offer(action: 'REQUIRED'));
+    expect((await repository().check()).isRequired, isTrue);
+  });
+
+  test('no update, or an offer that cannot be verified, is no offer', () async {
+    expect(await offered({'action': 'NONE', 'currentBuild': 1788, 'minSupportedBuild': 0}), isFalse);
+    expect(await offered(_offer(url: 'http://example.com/app.apk')), isFalse, reason: 'not https');
+    expect(await offered(_offer(sha: 'ABC')), isFalse, reason: 'not a SHA-256');
+    expect(await offered(_offer(size: 0)), isFalse);
+    expect(await offered(_offer(action: 'SOMETHING_NEW')), isFalse);
+  });
+
+  test('an offer that is not newer than the installed build is no offer', () async {
+    expect(await offered(_offer(build: 1788)), isFalse, reason: 'the same build');
+    expect(await offered(_offer(build: 1700, action: 'REQUIRED')), isFalse, reason: 'an older build');
+    expect(await offered(_offer(build: 1789)), isTrue);
+  });
+
+  test('an offer outside the pinned download location is no offer', () async {
+    expect(await offered(_offer(url: 'https://evil.example/o/jovx-releases/releases/download/app.apk')), isFalse);
+    expect(await offered(_offer(url: 'https://github.com/other/repo/releases/download/x/app.apk')), isFalse);
+    expect(await offered(_offer(url: '$_prefix../../../../other/repo/app.apk')), isFalse, reason: 'climbs out');
+    expect(await offered(_offer(url: '$_prefix%2E%2e/app.apk')), isFalse, reason: 'climbs out, encoded');
+    expect(await offered(_offer()..remove('downloadUrl')), isFalse, reason: 'no link at all');
+    expect(await offered(_offer()), isTrue);
+  });
+
+  test('the link is matched part by part against the pinned location', () async {
+    const file = 'member-2001/app.apk';
+    expect(await offered(_offer(url: 'https://github.com.evil.example/o/jovx-releases/releases/download/$file')),
+        isFalse, reason: 'look-alike host');
+    expect(await offered(_offer(url: 'https://github.com/o/jovx-releases-evil/releases/download/$file')), isFalse,
+        reason: 'look-alike repository');
+    expect(await offered(_offer(url: 'https://github.com/o/jovx-releases/releases/download-evil/$file')), isFalse);
+    expect(await offered(_offer(url: 'https://github.com@evil.example/o/jovx-releases/releases/download/$file')),
+        isFalse, reason: 'user info hides the real host');
+    expect(await offered(_offer(url: 'https://user:pw@github.com/o/jovx-releases/releases/download/$file')), isFalse,
+        reason: 'user info');
+    expect(await offered(_offer(url: 'https://github.com:8443/o/jovx-releases/releases/download/$file')), isFalse,
+        reason: 'another port');
+    expect(await offered(_offer(url: '$_url?to=elsewhere')), isFalse, reason: 'query');
+    expect(await offered(_offer(url: '$_url#part')), isFalse, reason: 'fragment');
+    expect(await offered(_offer(url: 'https://github.com/O/jovx-releases/releases/download/$file')), isFalse,
+        reason: 'the path is case sensitive');
+    expect(await offered(_offer(url: 'HTTPS://GitHub.COM/o/jovx-releases/releases/download/$file')), isTrue,
+        reason: 'scheme and host are not case sensitive');
+  });
+
+  test('a pinned location that is not a full https prefix trusts nothing', () async {
+    for (final unusable in [
+      '',
+      'https://github.com',
+      'https://github.com/',
+      'https://github.com/o/jovx-releases/releases/download',
+      'http://github.com/o/jovx-releases/releases/download/',
+      'https://user@github.com/o/jovx-releases/releases/download/',
+      'https://github.com/o/jovx-releases/releases/download/?x=1',
+      'not a url',
+    ]) {
+      prefix = unusable;
+      expect(await offered(_offer()), isFalse, reason: 'prefix "$unusable"');
+    }
+    prefix = 'https://GITHUB.com/o/jovx-releases/releases/download/';
+    expect(await offered(_offer()), isTrue, reason: 'the host of the prefix is not case sensitive either');
+  });
+
+  test('an ignored offer says why in debug output, without the link', () async {
+    final printed = <String>[];
+    final original = debugPrint;
+    debugPrint = (String? message, {int? wrapWidth}) => printed.add(message ?? '');
+    addTearDown(() => debugPrint = original);
+
+    await offered(_offer(url: 'https://evil.example/secret/path/app.apk?token=abc'));
+    await offered(_offer(sha: 'ABC'));
+    await offered(_offer(build: 1788));
+    await offered({'action': 'NONE', 'currentBuild': 1788, 'minSupportedBuild': 0});
+    await offered(_offer());
+
+    expect(printed.length, 3, reason: 'nothing for "no update" or for a good offer');
+    expect(printed, everyElement(startsWith('[JOVX UPDATE] offer ignored: ')));
+    expect(printed[0], contains('evil.example'));
+    expect(printed[0], isNot(contains('secret')));
+    expect(printed[0], isNot(contains('token')));
+    expect(printed[1], contains('digest'));
+    expect(printed[2], contains('1788'));
+  });
+
+  test('a failed check is a network failure', () async {
+    api.respond = (_) => _json(503, {'code': 'SERVICE_UNAVAILABLE', 'status': 503});
+    expect(await failureOf(repository().check), AppUpdateFailureKind.network);
+  });
+
+  test('an installed build that cannot be read is a failed check and asks nothing', () async {
+    installedBuild = () async => int.parse('not-a-number');
+    expect(await failureOf(repository().check), AppUpdateFailureKind.network);
+    expect(api.requests, isEmpty);
+  });
+
+  test('earlier downloads are removed when there is nothing to install', () async {
+    final path = await repository().download(update());
+    expect(File(path).existsSync(), isTrue);
+
+    await repository().check();
+    expect(File(path).existsSync(), isTrue, reason: 'an offer keeps its download');
+
+    api.respond = (_) => _json(200, {'action': 'NONE', 'currentBuild': 2001, 'minSupportedBuild': 0});
+    await repository().check();
+    expect(updates().existsSync(), isFalse);
+  });
+
+  test('download stores the verified file and reports progress', () async {
+    final progress = <double>[];
+    final path = await repository().download(update(), onProgress: progress.add);
+
+    expect(await File(path).readAsBytes(), _apk);
+    expect(path, endsWith('jovx-member-2001.apk'));
+    expect(progress.last, 1.0);
+    expect(files.requests.single.host, 'github.com');
+    expect(files.requests.single.path, endsWith('/member-2001/app.apk'));
+    expect(updates().listSync().length, 1, reason: 'no .part file is left next to it');
+  });
+
+  test('a file with the wrong digest or size is deleted and never returned', () async {
+    final wrongDigest = update(sha: 'a' * 64);
+    expect(await failureOf(() => repository().download(wrongDigest)), AppUpdateFailureKind.integrity);
+    expect(await nothingStored(), isTrue);
+
+    final wrongSize = update(size: _apk.length + 1);
+    expect(await failureOf(() => repository().download(wrongSize)), AppUpdateFailureKind.integrity);
+    expect(await nothingStored(), isTrue);
+  });
+
+  test('a download larger than announced is cancelled and rejected', () async {
+    var sent = 0;
+    Stream<Uint8List> endless() async* {
+      while (true) {
+        sent++;
+        yield _apk;
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+    }
+
+    files.respond = (_) => ResponseBody(endless(), 200);
+    expect(await failureOf(() => repository().download(update())), AppUpdateFailureKind.integrity);
+    expect(await nothingStored(), isTrue);
+    expect(sent, lessThan(50), reason: 'the stream is cut, not read to the end');
+  });
+
+  test('a download that fails is a network failure and leaves no partial file', () async {
+    files.respond = (o) => throw DioException.connectionError(requestOptions: o, reason: 'offline');
+    expect(await failureOf(() => repository().download(update())), AppUpdateFailureKind.network);
+    expect(await nothingStored(), isTrue);
+  });
+
+  test('a download that stalls times out as a network failure', () async {
+    final stalled = StreamController<Uint8List>();
+    addTearDown(stalled.close);
+    stalled.add(Uint8List.fromList(_apk.sublist(0, 100)));
+    files.respond = (_) => ResponseBody(stalled.stream, 200);
+    downloader = Dio(BaseOptions(receiveTimeout: const Duration(milliseconds: 200)));
+
+    expect(await failureOf(() => repository().download(update())), AppUpdateFailureKind.network);
+    expect(await nothingStored(), isTrue);
+  });
+
+  test('an already verified download is reused and older builds are removed', () async {
+    final first = await repository().download(update());
+    await repository().download(update());
+    expect(files.requests.length, 1, reason: 'the verified file is not downloaded twice');
+
+    final stale = File('${cache.path}/app_update/jovx-member-1999.apk')..writeAsBytesSync([1, 2, 3]);
+    final leftover = File('$first.part')..writeAsBytesSync([4, 5, 6]);
+    await File(first).writeAsBytes([9, 9, 9]); // damaged on disk
+    final again = await repository().download(update());
+    expect(await File(again).readAsBytes(), _apk, reason: 'a damaged file is replaced');
+    expect(stale.existsSync(), isFalse);
+    expect(leftover.existsSync(), isFalse);
+  });
+
+  test('install opens the system installer and reports when it cannot', () async {
+    await repository().install('/cache/app.apk');
+    expect(opened, ['/cache/app.apk']);
+
+    installerOpens = false;
+    expect(await failureOf(() => repository().install('/cache/app.apk')), AppUpdateFailureKind.install);
+  });
+
+  test('a file that is not this app signed with its key is deleted and never opened', () async {
+    final path = await repository().download(update());
+
+    verifyApk = (_) async => false;
+    expect(await failureOf(() => repository().install(path)), AppUpdateFailureKind.integrity);
+    expect(opened, isEmpty);
+    expect(File(path).existsSync(), isFalse);
+
+    final again = await repository().download(update());
+    verifyApk = (_) async => throw StateError('no native side');
+    expect(await failureOf(() => repository().install(again)), AppUpdateFailureKind.integrity);
+    expect(opened, isEmpty);
+    expect(File(again).existsSync(), isFalse);
+  });
+
+  test('a signature check that never answers is a failed check', () async {
+    final path = await repository().download(update());
+    final never = Completer<bool>();
+    verifyApk = (_) => never.future;
+    verifyTimeout = const Duration(milliseconds: 50);
+
+    expect(await failureOf(() => repository().install(path)), AppUpdateFailureKind.integrity);
+    expect(opened, isEmpty);
+    expect(File(path).existsSync(), isFalse);
+  });
+
+  test('a file given to the installer is not removed by a later check', () async {
+    final shared = repository();
+    final path = await shared.download(update());
+    await shared.install(path);
+
+    api.respond = (_) => _json(200, {'action': 'NONE', 'currentBuild': 2001, 'minSupportedBuild': 0});
+    expect((await shared.check()).available, isFalse);
+    expect(File(path).existsSync(), isTrue, reason: 'the system installer may still be reading it');
+  });
+}
