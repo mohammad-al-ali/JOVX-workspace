@@ -1,0 +1,15 @@
+{
+  "phones": "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=1200&h=750&q=85&fm=jpg",
+  "shopping": "https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1200&h=750&q=85&fm=jpg",
+  "flowers": "https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=1200&h=750&q=85&fm=jpg",
+  "cafe": "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=1200&h=750&q=85&fm=jpg",
+  "nuts": "https://images.unsplash.com/photo-1584907496146-fc3a085b0107?auto=format&fit=crop&w=1200&h=750&q=85&fm=jpg",
+  "medical": "https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1200&h=750&q=85&fm=jpg",
+  "languages": "https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=1200&h=750&q=85&fm=jpg",
+  "dental": "https://images.unsplash.com/photo-1606811971618-4486d14f3f99?auto=format&fit=crop&w=1200&h=750&q=85&fm=jpg",
+  "beauty": "https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=1200&h=750&q=85&fm=jpg",
+  "restaurant": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=1200&h=750&q=85&fm=jpg",
+  "school": "https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=1200&h=750&q=85&fm=jpg",
+  "laundry": "https://images.unsplash.com/photo-1517677208171-0bc6725a3e60?auto=format&fit=crop&w=1200&h=750&q=85&fm=jpg",
+  "gym": "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1200&h=750&q=85&fm=jpg"
+}

@@ -1,0 +1,147 @@
+{
+  "version": "0.17.34+1734",
+  "coverage": [
+    {
+      "screen": "lib/features/home/presentation/home_screen.dart",
+      "exists": true,
+      "uses_v3": true,
+      "legacy_hits": []
+    },
+    {
+      "screen": "lib/features/card/presentation/card_screen.dart",
+      "exists": true,
+      "uses_v3": true,
+      "legacy_hits": []
+    },
+    {
+      "screen": "lib/features/partners/presentation/partners_screen.dart",
+      "exists": true,
+      "uses_v3": true,
+      "legacy_hits": []
+    },
+    {
+      "screen": "lib/features/partners/presentation/partner_details_screen.dart",
+      "exists": true,
+      "uses_v3": true,
+      "legacy_hits": []
+    },
+    {
+      "screen": "lib/features/store/presentation/store_screen.dart",
+      "exists": true,
+      "uses_v3": true,
+      "legacy_hits": []
+    },
+    {
+      "screen": "lib/features/store/presentation/store_product_screen.dart",
+      "exists": true,
+      "uses_v3": true,
+      "legacy_hits": []
+    },
+    {
+      "screen": "lib/features/store/presentation/store_cart_screen.dart",
+      "exists": true,
+      "uses_v3": true,
+      "legacy_hits": []
+    },
+    {
+      "screen": "lib/features/store/presentation/store_checkout_screen.dart",
+      "exists": true,
+      "uses_v3": true,
+      "legacy_hits": []
+    },
+    {
+      "screen": "lib/features/store/presentation/store_orders_screen.dart",
+      "exists": true,
+      "uses_v3": true,
+      "legacy_hits": []
+    },
+    {
+      "screen": "lib/features/points/presentation/points_screen.dart",
+      "exists": true,
+      "uses_v3": true,
+      "legacy_hits": []
+    },
+    {
+      "screen": "lib/features/rewards/presentation/my_rewards_screen.dart",
+      "exists": true,
+      "uses_v3": true,
+      "legacy_hits": []
+    },
+    {
+      "screen": "lib/features/ads/presentation/rewarded_ads_screen.dart",
+      "exists": true,
+      "uses_v3": true,
+      "legacy_hits": []
+    },
+    {
+      "screen": "lib/features/savings/presentation/savings_screen.dart",
+      "exists": true,
+      "uses_v3": true,
+      "legacy_hits": []
+    },
+    {
+      "screen": "lib/features/profile/presentation/profile_screen.dart",
+      "exists": true,
+      "uses_v3": true,
+      "legacy_hits": []
+    },
+    {
+      "screen": "lib/features/family/presentation/family_screen.dart",
+      "exists": true,
+      "uses_v3": true,
+      "legacy_hits": []
+    },
+    {
+      "screen": "lib/features/notifications/presentation/notifications_screen.dart",
+      "exists": true,
+      "uses_v3": true,
+      "legacy_hits": []
+    },
+    {
+      "screen": "lib/features/auth/presentation/login_screen.dart",
+      "exists": true,
+      "uses_v3": true,
+      "legacy_hits": []
+    },
+    {
+      "screen": "lib/features/onboarding/presentation/onboarding_screen.dart",
+      "exists": true,
+      "uses_v3": true,
+      "legacy_hits": []
+    },
+    {
+      "screen": "lib/features/card/presentation/card_activation_screen.dart",
+      "exists": true,
+      "uses_v3": true,
+      "legacy_hits": []
+    },
+    {
+      "screen": "lib/features/account/presentation/account_details_screen.dart",
+      "exists": true,
+      "uses_v3": true,
+      "legacy_hits": []
+    },
+    {
+      "screen": "lib/features/account/presentation/account_security_screen.dart",
+      "exists": true,
+      "uses_v3": true,
+      "legacy_hits": []
+    },
+    {
+      "screen": "lib/features/account/presentation/privacy_hub_screen.dart",
+      "exists": true,
+      "uses_v3": true,
+      "legacy_hits": []
+    },
+    {
+      "screen": "lib/features/support/presentation/support_screen.dart",
+      "exists": true,
+      "uses_v3": true,
+      "legacy_hits": []
+    }
+  ],
+  "version_metadata_ok": true,
+  "lib_balance_ok": true,
+  "test_balance_ok": true,
+  "legacy_live": []
+}

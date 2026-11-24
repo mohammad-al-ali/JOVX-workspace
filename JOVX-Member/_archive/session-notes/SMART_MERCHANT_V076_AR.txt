@@ -1,0 +1,25 @@
+JOVX Flutter v0.7.6 — Smart Merchant Foundation
+
+الحالة: Backend Foundation LIVE + Flutter static package prepared.
+
+الموجود فعليًا:
+- Edge Function جديدة: smart-merchant (JWT required).
+- جداول منفصلة وآمنة: smart_global_products / smart_merchant_imports / smart_merchant_drafts.
+- لا تعديل على store_products الحالية ولا عقود partner-store.
+- Store Score حقيقي محسوب من المتجر الحالي: المنتجات 30 + الأسعار 20 + الصور 15 + التنظيم 15 + الملف 20.
+- Smart Tasks مبنية على النواقص الفعلية.
+- Barcode Intelligence v1:
+  - مسح بالكاميرا أو إدخال يدوي.
+  - إذا الباركود معروف: إنشاء Draft من Knowledge Base.
+  - إذا غير معروف: Draft فارغ يحتاج مراجعة، بدون اختراع اسم أو سعر.
+- الصور والمنيو ظاهرة كمرحلة لاحقة وغير مفعلة عمدًا حتى ربط محرك تحليل موثوق.
+
+Guardrails:
+- AI/Smart Merchant لا ينشر تلقائيًا.
+- السعر والخصم والمخزون غير مستنتجة في Barcode v1.
+- الجداول الجديدة لا تمنح anon/authenticated وصولًا مباشرًا؛ الوصول عبر Edge Function فقط.
+- owner/manager فقط يمكنه إنشاء imports/drafts.
+
+Runtime:
+- لا يوجد Flutter/Dart runtime في بيئة المساعد، لذلك Runtime PASS غير مُدعى.
+- يلزم flutter analyze + flutter test + build على بيئة Flutter الفعلية قبل اعتماد النسخة كتطبيق تشغيل نهائي.

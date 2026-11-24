@@ -1,0 +1,22 @@
+00:00 +0: loading /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/card_registration_admin_v1779_test.dart
+00:00 +0: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/card_registration_admin_v1779_test.dart: registered EAN-13 is checked unchanged for activation
+[JOVX NET] POST internal-card-auth 200 18ms
+00:00 +1: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/card_registration_admin_v1779_test.dart: unregistered card fails instead of entering a request flow
+[JOVX NET] POST internal-card-auth 404 3ms
+00:00 +2: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/card_registration_admin_v1779_test.dart: registered wrapped physical credential stays exact
+[JOVX NET] POST internal-card-auth 200 0ms
+00:00 +3: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/card_registration_admin_v1779_test.dart: registered legacy card in wrapper still falls back after unknown physical token
+[JOVX NET] POST internal-card-auth 404 0ms
+[JOVX NET] POST internal-card-auth 200 0ms
+00:00 +4: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/card_registration_admin_v1779_test.dart: registered-card activation carries PIN and profile without former request proof
+[JOVX NET] POST internal-card-auth 200 0ms
+00:00 +5: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/product_views_v1778_test.dart: views and per-unit rewards survive catalog serialization
+00:00 +6: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/product_views_v1778_test.dart: views change only after server acknowledgement; every reopening records once
+00:00 +7: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/product_views_v1778_test.dart: member logout returns to guest home gate
+00:00 +8: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/product_views_v1778_test.dart: partner all-time views remain unchanged when filtering products
+00:00 +9: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/product_views_v1778_test.dart: partner all-time views remain unchanged when filtering products
+00:00 +10: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/product_views_v1778_test.dart: partner all-time views remain unchanged when filtering products
+00:00 +11: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/product_views_v1778_test.dart: partner all-time views remain unchanged when filtering products
+00:01 +12: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/product_views_v1778_test.dart: customer product card displays points and views
+00:02 +13: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/product_views_v1778_test.dart: wallet request leaves balance unchanged and blocks repeated submit
+00:02 +14: All tests passed!

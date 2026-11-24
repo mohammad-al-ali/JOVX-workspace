@@ -1,0 +1,7 @@
+Version: 0.17.81+1781
+Flutter: 3.47.4
+APK: NOT BUILT
+Physical device: NOT TESTED
+Tests: 23 passed
+Analyzer: 0 errors
+SQL returns/freeze/daily alerts: passed in rollback transaction

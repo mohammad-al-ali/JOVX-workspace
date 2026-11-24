@@ -1,0 +1,7 @@
+الدليل الحالي: START_HERE_1779_AR.md
+
+فك الضغط كاملًا ثم شغّل BUILD_MEMBER_DEBUG.bat.
+أرسل BUILD-LOG.txt عند فشل البناء.
+
+flutter pub get
+flutter build apk --debug

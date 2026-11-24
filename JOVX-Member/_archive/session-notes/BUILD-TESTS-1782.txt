@@ -1,0 +1,12 @@
+00:00 +0: loading /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/daily_delivery_v1782_test.dart
+00:00 +0: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/daily_delivery_v1782_test.dart: delivery uses existing endpoint and selected partner session
+[JOVX NET] POST member-daily-rewards 200 19ms
+00:00 +1: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/daily_delivery_v1782_test.dart: customer finds award and explicitly requests receipt token
+00:01 +2: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/logout_routes_v1781_test.dart: partner phone back cancels safely or returns only to primary login
+00:01 +3: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/logout_routes_v1781_test.dart: partner phone back cancels safely or returns only to primary login
+00:02 +4: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/logout_routes_v1781_test.dart: partner phone back cancels safely or returns only to primary login
+00:02 +5: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/partner_portal_v1780_test.dart: wallet leads activity tab and topup opens existing wallet flow
+00:02 +6: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/partner_portal_v1780_test.dart: wallet leads activity tab and topup opens existing wallet flow
+00:02 +7: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/partner_portal_v1780_test.dart: pending sale remains blocked when switching tabs
+00:03 +8: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/partner_portal_v1780_test.dart: wallet unknown balance is not zero; narrow screen supports large text
+00:03 +9: All tests passed!

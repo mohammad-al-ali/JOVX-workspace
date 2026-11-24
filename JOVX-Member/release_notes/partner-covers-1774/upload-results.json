@@ -1,0 +1,80 @@
+[
+  {
+    "id": "24fdc7ee-6633-45cc-b57a-6afdbe0e4d22",
+    "name": "Apple للاتصالات",
+    "image_url": "https://mxtyrcxofcswcrfcjvaf.supabase.co/storage/v1/object/public/partner-images/24fdc7ee-6633-45cc-b57a-6afdbe0e4d22/cover-1793108745708-8d6cad03-8daf-4e98-b1bd-3a90af34b1da.jpg",
+    "source": "phones"
+  },
+  {
+    "id": "db854eaf-cce1-4dbe-a41f-eff0861e129d",
+    "name": "JOVX",
+    "image_url": "https://mxtyrcxofcswcrfcjvaf.supabase.co/storage/v1/object/public/partner-images/db854eaf-cce1-4dbe-a41f-eff0861e129d/cover-1793108754109-25bf2fa6-529b-48f3-b355-c8b792be0b34.jpg",
+    "source": "shopping"
+  },
+  {
+    "id": "2e0440da-795f-4b4b-9323-eb228111fcfc",
+    "name": "ساندرا للزهور",
+    "image_url": "https://mxtyrcxofcswcrfcjvaf.supabase.co/storage/v1/object/public/partner-images/2e0440da-795f-4b4b-9323-eb228111fcfc/cover-1793108762389-3c67beaf-8726-4f9c-8360-f04f2a96b7a2.jpg",
+    "source": "flowers"
+  },
+  {
+    "id": "ba019c13-beb7-4c82-a77b-254e34c8caee",
+    "name": "كفتريا سيوا",
+    "image_url": "https://mxtyrcxofcswcrfcjvaf.supabase.co/storage/v1/object/public/partner-images/ba019c13-beb7-4c82-a77b-254e34c8caee/cover-1793108772514-f8ddcc05-7e59-4b71-b3f0-3f788b66fc8a.jpg",
+    "source": "cafe"
+  },
+  {
+    "id": "51be2a8c-6f63-47c4-90c3-73bd5893aa6b",
+    "name": "محمصة فرحان",
+    "image_url": "https://mxtyrcxofcswcrfcjvaf.supabase.co/storage/v1/object/public/partner-images/51be2a8c-6f63-47c4-90c3-73bd5893aa6b/cover-1793108782398-9f74b824-ffe6-41e3-bda8-9c99498ca88b.jpg",
+    "source": "nuts"
+  },
+  {
+    "id": "30702aaa-2e1c-4105-9e96-b63325f94882",
+    "name": "مركز الأمل الطبي",
+    "image_url": "https://mxtyrcxofcswcrfcjvaf.supabase.co/storage/v1/object/public/partner-images/30702aaa-2e1c-4105-9e96-b63325f94882/cover-1793108790832-ba59d371-342c-4a40-b0a0-9f278a8f9689.jpg",
+    "source": "medical"
+  },
+  {
+    "id": "ea933ef3-bf21-4156-af37-5cf9bbc57567",
+    "name": "مركز التوفل للغات",
+    "image_url": "https://mxtyrcxofcswcrfcjvaf.supabase.co/storage/v1/object/public/partner-images/ea933ef3-bf21-4156-af37-5cf9bbc57567/cover-1793108799134-3769a351-f65f-401c-8993-da9ddbcdea35.jpg",
+    "source": "languages"
+  },
+  {
+    "id": "41bb59b8-5333-4d97-a35f-44340388ee81",
+    "name": "مركز زيرين للأسنان",
+    "image_url": "https://mxtyrcxofcswcrfcjvaf.supabase.co/storage/v1/object/public/partner-images/41bb59b8-5333-4d97-a35f-44340388ee81/cover-1793108807361-5b746eb9-927f-4918-bda1-9e1f476e9f48.jpg",
+    "source": "dental"
+  },
+  {
+    "id": "9eef8367-b507-4e10-943e-7fd5315de0dc",
+    "name": "مركز فوشيا للتجميل",
+    "image_url": "https://mxtyrcxofcswcrfcjvaf.supabase.co/storage/v1/object/public/partner-images/9eef8367-b507-4e10-943e-7fd5315de0dc/cover-1793108814877-23347880-74d1-4f36-947c-513ee7e5d4e8.jpg",
+    "source": "beauty"
+  },
+  {
+    "id": "a929f8fb-8c6c-4a8b-bb0d-7153d9d12e6a",
+    "name": "مطعم كرم",
+    "image_url": "https://mxtyrcxofcswcrfcjvaf.supabase.co/storage/v1/object/public/partner-images/a929f8fb-8c6c-4a8b-bb0d-7153d9d12e6a/cover-1793108825097-ba834f95-c013-45ee-be2d-1c7841335b60.jpg",
+    "source": "restaurant"
+  },
+  {
+    "id": "271b7150-0c84-48a6-b8e6-affb0aad0473",
+    "name": "معهد توفل للدورات الدراسية",
+    "image_url": "https://mxtyrcxofcswcrfcjvaf.supabase.co/storage/v1/object/public/partner-images/271b7150-0c84-48a6-b8e6-affb0aad0473/cover-1793108832589-45c1b772-a048-4743-a189-f387f052a142.jpg",
+    "source": "school"
+  },
+  {
+    "id": "08a7cf9f-d89d-4ded-8b32-589022c8f5a7",
+    "name": "مغسلة MED",
+    "image_url": "https://mxtyrcxofcswcrfcjvaf.supabase.co/storage/v1/object/public/partner-images/08a7cf9f-d89d-4ded-8b32-589022c8f5a7/cover-1793108841138-edaf1759-bbdc-4515-a9a6-e2c653000f96.jpg",
+    "source": "laundry"
+  },
+  {
+    "id": "ea94bc86-d9d3-46ae-a33d-ddbec8d03b5e",
+    "name": "نادي اوكسجين",
+    "image_url": "https://mxtyrcxofcswcrfcjvaf.supabase.co/storage/v1/object/public/partner-images/ea94bc86-d9d3-46ae-a33d-ddbec8d03b5e/cover-1793108848379-e3c6afeb-9676-4431-90c0-22e51a9f7294.jpg",
+    "source": "gym"
+  }
+]

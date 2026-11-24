@@ -1,0 +1,7 @@
+Version: 0.17.83+1783
+Flutter: 3.47.4
+Tests: 29 functional + 1 IBM render = 30 passed
+Preserved background/theme/header/bottom-navigation/font hashes: PASS
+APK: NOT BUILT
+Physical device: NOT TESTED
+Backend changes: NONE

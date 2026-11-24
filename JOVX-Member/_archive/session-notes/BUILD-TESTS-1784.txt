@@ -1,0 +1,11 @@
+00:00 +0: loading /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/home_redesign_v1783_test.dart
+00:00 +0: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/home_redesign_v1783_test.dart: discount ranking compares percentages, excludes unpublished and expired
+00:00 +1: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/home_redesign_v1783_test.dart: view ranking uses live acknowledged count, excludes zero, deduplicates
+00:00 +2: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/home_redesign_v1783_test.dart: daily message changes at Syria midnight, stable through the day
+00:00 +3: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/home_redesign_v1783_test.dart: nested card fits 320.0 at text scale 1.0
+00:00 +4: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/home_redesign_v1783_test.dart: nested card fits 320.0 at text scale 2.0
+00:00 +5: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/home_redesign_v1783_test.dart: nested card fits 390.0 at text scale 1.0
+00:01 +6: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/home_redesign_v1783_test.dart: unavailable savings shows no fabricated zero
+00:01 +7: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/logout_routes_v1781_test.dart: partner phone back cancels safely or returns only to primary login
+00:02 +8: /workspace/scratch/896bd52c7ea2/jovx/apps/member/test/logout_routes_v1781_test.dart: member logout clears both stored roles and disables guest gate
+00:02 +9: All tests passed!

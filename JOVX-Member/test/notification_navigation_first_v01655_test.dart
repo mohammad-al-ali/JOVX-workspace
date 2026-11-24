@@ -1,0 +1,36 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('notification navigation stays ahead of tracking and store network work', () {
+    final main = File('lib/main.dart').readAsStringSync();
+    final push = File(
+      'lib/features/notifications/services/notification_push_service.dart',
+    ).readAsStringSync();
+    final product = File(
+      'lib/features/store/presentation/store_product_screen.dart',
+    ).readAsStringSync();
+
+    expect(
+      main,
+      contains('JovxNotificationPushService.instance.initialize'),
+    );
+    expect(main, contains("'controller_boot'"));
+    expect(main, contains('controller.boot,'));
+
+    final navigationIndex = push.indexOf(
+      'final navigated = await openNotificationPayload',
+    );
+    final backgroundTrackingIndex = push.indexOf(
+      'unawaited(_recordTapInBackground',
+    );
+    expect(navigationIndex, greaterThanOrEqualTo(0));
+    expect(backgroundTrackingIndex, greaterThan(navigationIndex));
+
+    expect(push, contains('unawaited(_finishBackgroundInitialization'));
+    expect(push, contains('final initializeFuture = store.initialize();'));
+    expect(push, isNot(contains('await store.loadOrders(force: true);')));
+    expect(product, contains('product == null && widget.store.loadingCatalog'));
+  });
+}

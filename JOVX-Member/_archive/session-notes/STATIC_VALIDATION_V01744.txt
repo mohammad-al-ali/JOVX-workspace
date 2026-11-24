@@ -1,0 +1,23 @@
+JOVX v0.17.44 static release validation
+
+PASS — Partners toolbar removed from visible header
+PASS — Partners nearby permission card removed from visible header
+PASS — Partners location pill removed from top header
+PASS — Partners visible discovery uses neutral all filter
+PASS — Store search appears before orders quick action
+PASS — Store promo entries hidden during text search
+PASS — Bottom navigation includes شاهد واربح
+PASS — Fifth shell page is RewardedAdsScreen
+PASS — Home/Card account affordances are intercepted to profile
+PASS — Profile notifications do not open Watch & Earn tab
+PASS — Watch & Earn notification route targets fifth tab
+PASS — Member sends watch progress
+PASS — Reward player heartbeats while playing
+PASS — Reward completion does not allow scrubbing
+PASS — Backend accepts rewarded_progress
+PASS — Backend checks watched progress before completion
+PASS — Migration tracks watched seconds
+PASS — Version is 0.17.44+1744
+
+Toolchain note: Flutter/Dart SDK is not installed in this execution container, so flutter analyze/test/build could not be executed here.
+TypeScript syntax was checked with tsc; only expected environment/module errors for Deno/jsr/npm imports were reported, with no TypeScript syntax diagnostics.

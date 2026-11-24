@@ -1,0 +1,53 @@
+{
+  "id": "farhan-mixed-nuts-1kg",
+  "backend_id": "bd77fbcd-807e-4453-a106-a21a2df06a94",
+  "sellerId": "partner-farhan-roastery",
+  "seller": "محمصة فرحان",
+  "sellerType": "partner",
+  "partnerId": "51be2a8c-6f63-47c4-90c3-73bd5893aa6b",
+  "name": "مكسرات مشكلة – 1 كغ",
+  "category": "مكسرات",
+  "description": "تشكيلة مكسرات مشكلة بوزن 1 كيلوغرام",
+  "icon": "nutrition",
+  "brand": "محمصة فرحان",
+  "specs": {
+    "unit": "كغ",
+    "weight_g": 1000,
+    "inventory_mode": "untracked",
+    "discount_percent": 15
+  },
+  "price": 240000,
+  "memberPrice": 204000,
+  "stock": 9999,
+  "status": "published",
+  "fulfillment": "both",
+  "deliveryFee": 5000,
+  "etaMinutes": 45,
+  "featured": false,
+  "exclusive": false,
+  "offerStart": null,
+  "offerEnd": null,
+  "offerActive": true,
+  "pointsPrice": null,
+  "images": [
+    {
+      "id": "3bf924a4-c5c3-4eed-a7fb-8feb158cf5e8",
+      "url": "https://mxtyrcxofcswcrfcjvaf.supabase.co/storage/v1/object/public/store-products/cc2cb1a0-b4b3-4f40-a57f-1bd6bf2ee4a9/bd77fbcd-807e-4453-a106-a21a2df06a94/722db63f-27ca-441b-851e-7122883a5316.jpg",
+      "thumbUrl": "https://mxtyrcxofcswcrfcjvaf.supabase.co/storage/v1/object/public/store-products/cc2cb1a0-b4b3-4f40-a57f-1bd6bf2ee4a9/bd77fbcd-807e-4453-a106-a21a2df06a94/722db63f-27ca-441b-851e-7122883a5316.jpg",
+      "storage_path": "cc2cb1a0-b4b3-4f40-a57f-1bd6bf2ee4a9/bd77fbcd-807e-4453-a106-a21a2df06a94/722db63f-27ca-441b-851e-7122883a5316.jpg",
+      "thumb_path": "",
+      "alt": "مكسرات مشكلة – 1 كغ",
+      "primary": true,
+      "sort": 0,
+      "width": 0,
+      "height": 0,
+      "size_bytes": 163169,
+      "mime_type": "image/jpeg"
+    }
+  ],
+  "primaryImage": "https://mxtyrcxofcswcrfcjvaf.supabase.co/storage/v1/object/public/store-products/cc2cb1a0-b4b3-4f40-a57f-1bd6bf2ee4a9/bd77fbcd-807e-4453-a106-a21a2df06a94/722db63f-27ca-441b-851e-7122883a5316.jpg",
+  "primaryThumb": "https://mxtyrcxofcswcrfcjvaf.supabase.co/storage/v1/object/public/store-products/cc2cb1a0-b4b3-4f40-a57f-1bd6bf2ee4a9/bd77fbcd-807e-4453-a106-a21a2df06a94/722db63f-27ca-441b-851e-7122883a5316.jpg",
+  "sellerDeliveryEnabled": true,
+  "sellerPickupEnabled": true,
+  "updatedAt": "2026-09-10T10:55:51.922+00:00"
+}

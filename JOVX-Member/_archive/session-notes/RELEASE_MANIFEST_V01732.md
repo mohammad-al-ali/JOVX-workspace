@@ -1,0 +1,48 @@
+# JOVX v0.17.32 — Member Visual Identity V3 — Release Manifest
+
+Changed/new files: 44
+
+- `MEMBER_VISUAL_IDENTITY_V3_MANIFEST.json`
+- `STATIC_VISUAL_IDENTITY_AUDIT_V01732.md`
+- `VISUAL_IDENTITY_V3_MEMBER_COMPLETE_V01732.md`
+- `lib/core/config/jovx_config.dart`
+- `lib/core/design/jovx_theme.dart`
+- `lib/core/diagnostics/jovx_build_info.dart`
+- `lib/core/theme/jovx_tokens.dart`
+- `lib/core/widgets/jovx_v3_chrome.dart`
+- `lib/core/widgets/savings_hero.dart`
+- `lib/features/account/presentation/account_details_screen.dart`
+- `lib/features/account/presentation/account_security_screen.dart`
+- `lib/features/account/presentation/privacy_hub_screen.dart`
+- `lib/features/ads/presentation/ad_widgets.dart`
+- `lib/features/auth/presentation/login_screen.dart`
+- `lib/features/card/presentation/card_activation_screen.dart`
+- `lib/features/card/presentation/card_screen.dart`
+- `lib/features/daily_rewards/presentation/daily_reward_home_card.dart`
+- `lib/features/daily_rewards/presentation/daily_scratch_screen.dart`
+- `lib/features/family/presentation/family_screen.dart`
+- `lib/features/home/presentation/home_v2_widgets.dart`
+- `lib/features/notifications/presentation/notifications_screen.dart`
+- `lib/features/offers/presentation/offers_screen.dart`
+- `lib/features/onboarding/presentation/onboarding_screen.dart`
+- `lib/features/partner_mode/presentation/partner_store_orders_screen.dart`
+- `lib/features/partners/presentation/partner_details_screen.dart`
+- `lib/features/partners/presentation/partners_screen.dart`
+- `lib/features/points/presentation/points_screen.dart`
+- `lib/features/profile/presentation/profile_screen.dart`
+- `lib/features/savings/presentation/savings_screen.dart`
+- `lib/features/store/presentation/store_cart_screen.dart`
+- `lib/features/store/presentation/store_modern_widgets.dart`
+- `lib/features/store/presentation/store_orders_screen.dart`
+- `lib/features/store/presentation/store_product_screen.dart`
+- `lib/features/store/presentation/store_screen.dart`
+- `lib/features/support/presentation/support_screen.dart`
+- `pubspec.yaml`
+- `test/design_system_v1_test.dart`
+- `test/login_hero_scan_entry_v01661_test.dart`
+- `test/member_value_center_v074_test.dart`
+- `test/partner_mode_v075_test.dart`
+- `test/partner_visual_v072_test.dart`
+- `test/premium_visual_home_test.dart`
+- `test/store_experience_v073_test.dart`
+- `test/visual_identity_v3_member_complete_v01732_test.dart`

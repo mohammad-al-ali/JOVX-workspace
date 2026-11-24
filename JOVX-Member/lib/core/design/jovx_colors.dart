@@ -1,0 +1,39 @@
+import 'package:flutter/material.dart';
+
+/// JOVX Visual Identity V3 — production color roles.
+///
+/// Evergreen carries trust/authority, Emerald carries intelligence/action,
+/// Mint supports calm interactive surfaces, and Warm Accent is intentionally
+/// reserved for reward/value emphasis.
+abstract final class JovxColors {
+  static const evergreen = Color(0xFF0F3D32);
+  static const emerald = Color(0xFF16C47F);
+  static const mint = Color(0xFFC9F1E6);
+  static const warmAccent = Color(0xFFE4A93A);
+
+  static const ink = Color(0xFF0D1110);
+  static const charcoal = Color(0xFF1E2426);
+  static const gray = Color(0xFF6B7470);
+  static const lightGray = Color(0xFFE6ECE9);
+  static const softWhite = Color(0xFFFAF7F0);
+  static const white = Color(0xFFFFFFFF);
+
+  static const mintSoft = Color(0xFFEAF8F3);
+  static const warmSoft = Color(0xFFF8EED8);
+  static const darkSurface = Color(0xFF163F36);
+  static const darkCanvas = Color(0xFF0A211B);
+
+  static const success = Color(0xFF12865C);
+  static const warning = Color(0xFFB77916);
+  static const error = Color(0xFFB42318);
+  static const info = Color(0xFF287C8B);
+
+  // Soft tints for status backgrounds and pale surfaces.
+  static const successSoft = Color(0xFFE7F4EC);
+  static const warningSoft = Color(0xFFFFF4E5);
+  static const errorSoft = Color(0xFFFDECEC);
+  static const mintTint = Color(0xFFE8F2ED);
+  static const paleCanvas = Color(0xFFF8F9F6);
+
+  static const softGray = Color(0xFFF1F5F3);
+}

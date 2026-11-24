@@ -1,0 +1,74 @@
+[
+  {
+    "product_code": "TEST-261001-BREAD",
+    "asset": "bread",
+    "download_url": "https://images.unsplash.com/photo-1710444448930-85ce405eb20f?w=640&q=80&fit=crop",
+    "source_url": "https://unsplash.com/photos/b-osh5DLLW4",
+    "photographer": "Stephanie Sarlos",
+    "license": "Unsplash"
+  },
+  {
+    "product_code": "TEST-261001-TOAST",
+    "asset": "toast",
+    "download_url": "https://images.unsplash.com/photo-1552056413-b8b5eed0170b?w=640&q=80&fit=crop",
+    "source_url": "https://unsplash.com/photos/QpwNft_7ICg",
+    "photographer": "Youjeen Cho",
+    "license": "Unsplash"
+  },
+  {
+    "product_code": "TEST-261001-JUICE",
+    "asset": "juice",
+    "download_url": "https://images.unsplash.com/photo-1577680716097-9a565ddc2007?w=640&q=80&fit=crop",
+    "source_url": "https://unsplash.com/photos/IgGFNg-xPJs",
+    "photographer": "Greg Rosenke",
+    "license": "Unsplash"
+  },
+  {
+    "product_code": "TEST-261001-WATER",
+    "asset": "water",
+    "download_url": "https://images.unsplash.com/photo-1595994195534-d5219f02f99f?w=640&q=80&fit=crop",
+    "source_url": "https://unsplash.com/photos/rJxh46Mf5ZQ",
+    "photographer": "Greg Rosenke",
+    "license": "Unsplash"
+  },
+  {
+    "product_code": "TEST-261001-RICE",
+    "asset": "rice",
+    "download_url": "https://images.pexels.com/photos/31555433/pexels-photo-31555433.jpeg?auto=compress&w=640",
+    "source_url": "https://www.pexels.com/photo/31555433/",
+    "photographer": "Waskyria Miranda",
+    "license": "Pexels"
+  },
+  {
+    "product_code": "TEST-261001-SUGAR",
+    "asset": "sugar",
+    "download_url": "https://images.unsplash.com/photo-1769259397222-33e425659c43?w=640&q=80&fit=crop",
+    "source_url": "https://unsplash.com/photos/AQv1UhsnkqE",
+    "photographer": "Zoshua Colah",
+    "license": "Unsplash"
+  },
+  {
+    "product_code": "test-points-261001-cup",
+    "asset": "cup",
+    "download_url": "https://images.pexels.com/photos/6312237/pexels-photo-6312237.jpeg?auto=compress&w=640",
+    "source_url": "https://www.pexels.com/photo/6312237/",
+    "photographer": "KATRIN BOLOVTSOVA",
+    "license": "Pexels"
+  },
+  {
+    "product_code": "test-points-261001-bag",
+    "asset": "bag",
+    "download_url": "https://images.pexels.com/photos/9869067/pexels-photo-9869067.jpeg?auto=compress&dpr=1&h=750&w=1260",
+    "source_url": "https://www.pexels.com/photo/9869067/",
+    "photographer": "Brando.ltd",
+    "license": "Pexels"
+  },
+  {
+    "product_code": "test-points-261001-bottle",
+    "asset": "bottle",
+    "download_url": "https://images.pexels.com/photos/11031202/pexels-photo-11031202.png?auto=compress&fm=jpg&w=640",
+    "source_url": "https://www.pexels.com/photo/11031202/",
+    "photographer": "Moisés Ribeiro",
+    "license": "Pexels"
+  }
+]
