@@ -1128,7 +1128,7 @@
       "put" : {
         "tags" : [ "member-controller" ],
         "summary" : "Upload or replace the signed-in member's picture",
-        "description" : "Multipart part 'file': JPEG, PNG or WebP up to 2 MB; stored re-encoded as JPEG without metadata. 400 IMAGE_TOO_LARGE, IMAGE_TYPE_NOT_ALLOWED or IMAGE_UNREADABLE; 413 IMAGE_TOO_LARGE above the request limit; 409 AVATAR_CHANGE_LIMIT after 10 uploads in 24 hours; 502 IMAGE_STORAGE_FAILED; 503 IMAGE_STORAGE_NOT_CONFIGURED, or IMAGE_PROCESSING_BUSY (retry shortly). A refused call keeps the previous picture.",
+        "description" : "Multipart part 'file': JPEG or PNG up to 2 MB; stored re-encoded as JPEG without metadata. 400 IMAGE_TOO_LARGE, IMAGE_TYPE_NOT_ALLOWED or IMAGE_UNREADABLE; 413 IMAGE_TOO_LARGE above the request limit; 409 AVATAR_CHANGE_LIMIT after 10 uploads, or 10 unusable files, in 24 hours; 409 AVATAR_UPLOAD_IN_PROGRESS while another upload of this member runs; 502 IMAGE_STORAGE_FAILED; 503 IMAGE_STORAGE_NOT_CONFIGURED, or IMAGE_PROCESSING_BUSY (retry shortly). A refused call keeps the previous picture.",
         "operationId" : "uploadAvatar",
         "requestBody" : {
           "content" : {
@@ -2665,7 +2665,7 @@
       "put" : {
         "tags" : [ "legal-document-controller" ],
         "summary" : "Publish a new version of a legal document",
-        "description" : "Creates version expectedVersion+1 (expectedVersion 0 publishes a locale for the first time). 409 LEGAL_DOCUMENT_VERSION_CONFLICT if another version was published meanwhile. Repeating the same publication returns the existing version without creating another. Title up to 200 characters, body up to 50000; surrounding blank space is trimmed and line endings are stored as line feeds. 400 INVALID_REQUEST, UNSUPPORTED_LOCALE, LEGAL_TITLE_INVALID or LEGAL_BODY_INVALID; 404 LEGAL_DOCUMENT_NOT_FOUND.",
+        "description" : "Creates version expectedVersion+1 (expectedVersion 0 publishes a locale for the first time). 409 LEGAL_DOCUMENT_VERSION_CONFLICT if another version was published meanwhile. Repeating the same publication returns the existing version without creating another. Title up to 200 characters, body up to 50000 once surrounding blank space is trimmed and line endings are turned into line feeds. 400 INVALID_REQUEST, UNSUPPORTED_LOCALE, LEGAL_TITLE_INVALID or LEGAL_BODY_INVALID; 404 LEGAL_DOCUMENT_NOT_FOUND.",
         "operationId" : "publishLegalDocument",
         "parameters" : [ {
           "name" : "key",
@@ -4040,6 +4040,8 @@
     "/api/v1/partner/products/{productId}/images" : {
       "post" : {
         "tags" : [ "catalog-controller" ],
+        "summary" : "Add a product image",
+        "description" : "Multipart part 'file': JPEG or PNG up to 2 MB; stored re-encoded as JPEG without metadata. 400 IMAGE_TOO_LARGE, IMAGE_TYPE_NOT_ALLOWED or IMAGE_UNREADABLE; 409 TOO_MANY_IMAGES; 413 IMAGE_TOO_LARGE above the request limit; 503 IMAGE_STORAGE_NOT_CONFIGURED, or IMAGE_PROCESSING_BUSY (retry shortly).",
         "operationId" : "addImage",
         "parameters" : [ {
           "name" : "productId",
@@ -4073,6 +4075,26 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ProductView"
+                }
+              }
+            }
+          },
+          "413" : {
+            "description" : "IMAGE_TOO_LARGE: over the request limit",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "IMAGE_STORAGE_NOT_CONFIGURED or IMAGE_PROCESSING_BUSY",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
                 }
               }
             }
@@ -11118,7 +11140,7 @@
           },
           "body" : {
             "type" : "string",
-            "maxLength" : 50000,
+            "maxLength" : 100000,
             "minLength" : 0
           },
           "expectedVersion" : {
@@ -11156,7 +11178,8 @@
             "type" : [ "string", "null" ],
             "format" : "uuid"
           }
-        }
+        },
+        "required" : [ "body", "key", "locale", "publishedBy", "title", "updatedAt", "version" ]
       },
       "CategoryRequest" : {
         "type" : "object",
@@ -12503,7 +12526,8 @@
             "type" : "string",
             "format" : "date-time"
           }
-        }
+        },
+        "required" : [ "body", "key", "locale", "title", "updatedAt", "version" ]
       },
       "StoreRef" : {
         "type" : "object",

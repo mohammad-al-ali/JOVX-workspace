@@ -16,12 +16,13 @@ import javax.imageio.ImageWriteParam;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 
 /**
- * Decision 64: JPEG, PNG or WebP up to 2 MB; the type is detected from the bytes, never trusted
- * from the request. Output is always a re-encoded JPEG of at most 1200 px, turned upright according
+ * Decision 64, narrowed by the owner on 2026-11-25: JPEG or PNG up to 2 MB (no WebP); the type is detected
+ * from the bytes, never trusted from the request. Output is always a re-encoded JPEG of at most 1200 px, turned upright according
  * to the JPEG's EXIF orientation, which also strips metadata.
  *
- * <p>Memory is bounded for a small instance: source dimensions are capped, large images are subsampled
- * while decoding, and one shared instance works on one image at a time with a short waiting line.
+ * <p>Memory and time are bounded for a small instance: source dimensions are capped, JPEGs that need
+ * several passes are held to the limits of {@code JpegStructure}, large images are subsampled while
+ * decoding, and one shared instance works on one image at a time with a short waiting line.
  */
 public final class ImageProcessor {
   public static final int MAX_BYTES = 2 * 1024 * 1024;
@@ -29,8 +30,6 @@ public final class ImageProcessor {
   static final int MAX_SOURCE_PIXELS = 40_000_000;
   /** Decoders buffer whole source rows, so a single edge is bounded as well as the area. */
   static final int MAX_SOURCE_EDGE = 12_000;
-  /** The WebP decoder holds the whole picture (about 25 bytes a pixel) and is slow when it is lossless. */
-  static final int MAX_WEBP_PIXELS = 4_000_000;
   static final int MAX_WAITING = 4;
   private static final Duration MAX_WAIT = Duration.ofSeconds(10);
 
@@ -62,8 +61,8 @@ public final class ImageProcessor {
 
   public Processed process(byte[] input) {
     if (input == null || input.length == 0 || input.length > MAX_BYTES) throw new Rejected(Failure.TOO_LARGE);
-    if (!jpeg(input) && !png(input) && !webp(input)) throw new Rejected(Failure.UNSUPPORTED);
-    if (webp(input) && WebpDimensions.largestPixelCount(input) > MAX_WEBP_PIXELS) throw new Rejected(Failure.UNREADABLE);
+    if (!jpeg(input) && !png(input)) throw new Rejected(Failure.UNSUPPORTED);
+    if (jpeg(input)) requireBoundedDecoding(input);
     if (!admitted.tryAcquire()) throw new Rejected(Failure.BUSY);
     try {
       if (!working.tryAcquire(maxWait.toMillis(), TimeUnit.MILLISECONDS)) throw new Rejected(Failure.BUSY);
@@ -80,6 +79,12 @@ public final class ImageProcessor {
     }
   }
 
+  /** Refused before the file takes a place in the line. */
+  private static void requireBoundedDecoding(byte[] jpeg) {
+    var structure = JpegStructure.of(jpeg);
+    if (structure == null || !structure.withinLimits()) throw new Rejected(Failure.UNREADABLE);
+  }
+
   private static Processed reencode(byte[] input) {
     Decoded decoded = decode(input);
     // The output size follows the original dimensions, not the subsampled ones.
@@ -93,7 +98,7 @@ public final class ImageProcessor {
     try {
       g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
       g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-      g.setColor(Color.WHITE); // transparent PNG/WebP areas become white
+      g.setColor(Color.WHITE); // transparent PNG areas become white
       g.fillRect(0, 0, target.getWidth(), target.getHeight());
       g.transform(ExifOrientation.transform(orientation, w, h));
       g.drawImage(decoded.image(), 0, 0, w, h, null);
@@ -158,10 +163,5 @@ public final class ImageProcessor {
 
   static boolean png(byte[] b) {
     return b.length > 8 && (b[0] & 0xff) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G';
-  }
-
-  static boolean webp(byte[] b) {
-    return b.length > 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
-        && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P';
   }
 }

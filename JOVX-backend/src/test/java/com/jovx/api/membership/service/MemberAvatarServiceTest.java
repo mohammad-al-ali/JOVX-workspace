@@ -150,7 +150,9 @@ class MemberAvatarServiceTest {
     when(busy.process(any())).thenThrow(rejected);
     var service = new MemberAvatarService(repository, actors, store, busy, new TransactionTemplate(transactions),
         Clock.fixed(NOW, ZoneOffset.UTC));
-    refused(() -> service.upload(member, session, new byte[] {1}), Kind.UNAVAILABLE, "IMAGE_PROCESSING_BUSY");
+    // However often it happens, a busy server never counts against the member.
+    for (int i = 0; i <= MemberAvatarService.MAX_FAILURES; i++)
+      refused(() -> service.upload(member, session, new byte[] {1}), Kind.UNAVAILABLE, "IMAGE_PROCESSING_BUSY");
     nothingStored();
   }
 
@@ -238,6 +240,51 @@ class MemberAvatarServiceTest {
     var images = png();
     refused(() -> service(store).upload(member, session, images), Kind.CONFLICT, "AVATAR_CHANGE_LIMIT");
     nothingStored();
+  }
+
+  @Test
+  void aSecondUploadOfTheSameMemberIsRefusedWhileOneRuns() throws Exception {
+    var service = service(store);
+    var images = png();
+    var refusedMeanwhile = new ArrayList<String>();
+    store.afterPut = () -> refusedMeanwhile.add(
+        assertThrows(DomainException.class, () -> service.upload(member, session, images)).code());
+    service.upload(member, session, images);
+    assertEquals(List.of("AVATAR_UPLOAD_IN_PROGRESS"), refusedMeanwhile);
+    assertEquals(1, store.objects.size());
+    store.afterPut = () -> {};
+    service.upload(member, session, images); // released after success
+  }
+
+  @Test
+  void aFailedUploadReleasesTheMember() throws Exception {
+    var service = service(store);
+    var images = png();
+    store.failPut = true;
+    for (int i = 0; i < 2; i++)
+      refused(() -> service.upload(member, session, images), Kind.UPSTREAM_FAILED, "IMAGE_STORAGE_FAILED");
+  }
+
+  @Test
+  void unusableFilesCountTowardTheDailyLimit() throws Exception {
+    var now = new Instant[] {NOW};
+    var clock = mock(Clock.class);
+    when(clock.instant()).thenAnswer(i -> now[0]);
+    var processor = spy(new ImageProcessor());
+    var service = new MemberAvatarService(repository, actors, store, processor, new TransactionTemplate(transactions),
+        clock);
+    byte[] unusable = "GIF89a....".getBytes();
+    for (int i = 0; i < MemberAvatarService.MAX_FAILURES; i++)
+      refused(() -> service.upload(member, session, unusable), Kind.INVALID, "IMAGE_TYPE_NOT_ALLOWED");
+    var images = png();
+    refused(() -> service.upload(member, session, images), Kind.CONFLICT, "AVATAR_CHANGE_LIMIT");
+    verify(processor, times(MemberAvatarService.MAX_FAILURES)).process(any());
+    nothingStored();
+
+    now[0] = NOW.plus(Duration.ofHours(24));
+    when(repository.eventsSince(member, "AVATAR_CHANGED", NOW)).thenReturn(0);
+    service.upload(member, session, images);
+    assertEquals(1, store.objects.size());
   }
 
   @Test

@@ -69,9 +69,10 @@ public class MemberController {
   @PutMapping(path = "/api/v1/member/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   @PreAuthorize("hasRole('MEMBER')")
   @Operation(summary = "Upload or replace the signed-in member's picture",
-      description = "Multipart part 'file': JPEG, PNG or WebP up to 2 MB; stored re-encoded as JPEG without metadata."
+      description = "Multipart part 'file': JPEG or PNG up to 2 MB; stored re-encoded as JPEG without metadata."
           + " 400 IMAGE_TOO_LARGE, IMAGE_TYPE_NOT_ALLOWED or IMAGE_UNREADABLE; 413 IMAGE_TOO_LARGE above the request"
-          + " limit; 409 AVATAR_CHANGE_LIMIT after 10 uploads in 24 hours; 502 IMAGE_STORAGE_FAILED;"
+          + " limit; 409 AVATAR_CHANGE_LIMIT after 10 uploads, or 10 unusable files, in 24 hours;"
+          + " 409 AVATAR_UPLOAD_IN_PROGRESS while another upload of this member runs; 502 IMAGE_STORAGE_FAILED;"
           + " 503 IMAGE_STORAGE_NOT_CONFIGURED, or IMAGE_PROCESSING_BUSY (retry shortly)."
           + " A refused call keeps the previous picture.")
   @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)

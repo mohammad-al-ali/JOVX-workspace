@@ -222,9 +222,22 @@ class LegalDocumentHttpTest {
         BODY.replace("\"T\"", "\" \""),
         BODY.replace("\"B\"", "\"\""),
         BODY.replace("\"T\"", "\"" + "x".repeat(201) + "\""),
-        BODY.replace("\"B\"", "\"" + "x".repeat(50_001) + "\""),
+        BODY.replace("\"B\"", "\"" + "x".repeat(100_001) + "\""),
         "not json"))
       assertError(400, "INVALID_REQUEST", put("terms", invalid, access));
+    assertError(400, "LEGAL_BODY_INVALID",
+        put("terms", BODY.replace("\"B\"", "\"" + "x".repeat(50_001) + "\""), access));
     verify(repository, never()).insert(any());
+  }
+
+  /** 50000 characters once the line endings are line feeds, although longer as sent. */
+  @Test
+  void theBodyLimitAppliesAfterLineEndingsAreNormalised() throws Exception {
+    String body = "x\\r\\n".repeat(24_999) + "xx";
+    var published = put("terms", BODY.replace("\"B\"", "\"" + body + "\""), token("SUPER_ADMIN"));
+    assertEquals(200, published.statusCode(), published.body());
+    var stored = org.mockito.ArgumentCaptor.forClass(DocumentVersion.class);
+    verify(repository).insert(stored.capture());
+    assertEquals(50_000, stored.getValue().body().length());
   }
 }

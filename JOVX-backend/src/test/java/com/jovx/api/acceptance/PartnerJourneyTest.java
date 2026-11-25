@@ -1276,7 +1276,14 @@ class PartnerJourneyTest {
         try {
             var results=new ArrayList<Future<Response>>();
             for(int i=0;i<4;i++)results.add(pool.submit(()->avatar(access,png(40,40))));
-            for(var f:results){var r=f.get();assertEquals(200,r.status(),r.json().toString());}
+            int stored=0;
+            for(var f:results){
+                var r=f.get();
+                if(r.status()==200)stored++;
+                else {assertEquals(409,r.status(),r.json().toString());assertEquals("AVATAR_UPLOAD_IN_PROGRESS",r.text("code"));}
+            }
+            assertTrue(stored>=1);
+            while(stored++<4)assertEquals(200,avatar(access,png(40,40)).status());
         } finally {pool.shutdownNow();}
         try(var files=Files.list(IMAGES.resolve("avatars/"+m.id()))){
             assertEquals(List.of(IMAGES.resolve(avatarKey(m.id()))),files.toList(),"only the referenced object remains");
@@ -2263,6 +2270,8 @@ class PartnerJourneyTest {
             ()->jdbc.update("UPDATE legal_document_versions SET body='x' WHERE document_key='privacy'"));
         assertThrows(org.springframework.dao.DataAccessException.class,
             ()->jdbc.update("DELETE FROM legal_document_versions WHERE document_key='privacy'"));
+        assertThrows(org.springframework.dao.DataAccessException.class,
+            ()->jdbc.execute("TRUNCATE legal_document_versions"));
 
         assertEquals(204,roleGrants(root,"ADMIN",Set.of()).status());
         assertEquals(403,publishLegal(admin,"privacy","ar",body,2).status(),"revocation affects existing tokens");

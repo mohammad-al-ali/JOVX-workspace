@@ -11,8 +11,11 @@ public final class LegalDtos {
 
   public static final int MAX_TITLE = 200;
   public static final int MAX_BODY = 50_000;
+  /** As sent: CRLF line endings may double the length before they are stored as line feeds. */
+  public static final int MAX_BODY_AS_SENT = 2 * MAX_BODY;
 
   /** Plain text; paragraphs are separated by a blank line. {@code locale} is the language actually served. */
+  @Schema(requiredProperties = {"key", "locale", "title", "body", "version", "updatedAt"})
   public record LegalDocumentView(
       String key, String locale, String title, String body, int version, Instant updatedAt) {
 
@@ -23,6 +26,7 @@ public final class LegalDtos {
   }
 
   /** A version as administration sees it; {@code publishedBy} is null for the seeded text. */
+  @Schema(requiredProperties = {"key", "locale", "title", "body", "version", "updatedAt", "publishedBy"})
   public record AdminLegalDocumentView(
       String key,
       String locale,
@@ -42,6 +46,6 @@ public final class LegalDtos {
   public record PublishRequest(
       @NotBlank @Size(max = 5) String locale,
       @NotBlank @Size(max = MAX_TITLE) String title,
-      @NotBlank @Size(max = MAX_BODY) String body,
+      @NotBlank @Size(max = MAX_BODY_AS_SENT) String body,
       @NotNull @Min(0) Integer expectedVersion) {}
 }

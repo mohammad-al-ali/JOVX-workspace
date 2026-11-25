@@ -28,6 +28,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class MemberAvatarService {
   /** Successful uploads allowed per member in any {@link #CHANGE_WINDOW}; removals do not reset it. */
   static final int MAX_CHANGES = 10;
+  /** Files that could not be processed, allowed per member in the same window (counted in memory). */
+  static final int MAX_FAILURES = 10;
   static final Duration CHANGE_WINDOW = Duration.ofHours(24);
   static final String CHANGED = "AVATAR_CHANGED";
   static final String REMOVED = "AVATAR_REMOVED";
@@ -39,6 +41,7 @@ public class MemberAvatarService {
   private final ImageProcessor processor;
   private final TransactionTemplate tx;
   private final Clock clock;
+  private final AvatarUploadGuard guard = new AvatarUploadGuard();
 
   public MemberAvatarService(MembershipRepository repository, ActorAccess actors, ImageStore images,
       ImageProcessor processor, @Qualifier("membershipTransactions") TransactionTemplate tx, Clock clock) {
@@ -49,12 +52,24 @@ public class MemberAvatarService {
   /** Stores the picture and makes it the member's current one, replacing any earlier picture. */
   public AvatarView upload(UUID actor, UUID sid, byte[] upload) {
     if (!images.configured()) throw fail(Kind.UNAVAILABLE, "IMAGE_STORAGE_NOT_CONFIGURED");
+    if (!guard.tryStart(actor)) throw fail(Kind.CONFLICT, "AVATAR_UPLOAD_IN_PROGRESS");
+    try {
+      return replace(actor, sid, upload);
+    } finally {
+      guard.finish(actor);
+    }
+  }
+
+  private AvatarView replace(UUID actor, UUID sid, byte[] upload) {
     // Refuse before spending CPU or storage; checked again under the row lock when recording.
     tx.executeWithoutResult(s -> {
       lockMember(actor, sid);
-      requireChangeAllowed(actor, clock.instant());
+      Instant now = clock.instant();
+      requireChangeAllowed(actor, now);
+      if (guard.failuresSince(actor, now.minus(CHANGE_WINDOW)) >= MAX_FAILURES)
+        throw fail(Kind.CONFLICT, "AVATAR_CHANGE_LIMIT");
     });
-    ImageProcessor.Processed processed = process(upload);
+    ImageProcessor.Processed processed = process(actor, upload);
     String key = "avatars/" + actor + "/" + UUID.randomUUID() + ".jpg";
     try {
       images.put(key, processed.bytes(), processed.contentType());
@@ -112,10 +127,12 @@ public class MemberAvatarService {
       throw fail(Kind.CONFLICT, "AVATAR_CHANGE_LIMIT");
   }
 
-  private ImageProcessor.Processed process(byte[] upload) {
+  private ImageProcessor.Processed process(UUID actor, byte[] upload) {
     try {
       return processor.process(upload);
     } catch (ImageProcessor.Rejected e) {
+      // A busy server is not the member's fault.
+      if (e.failure() != ImageProcessor.Failure.BUSY) guard.recordFailure(actor, clock.instant());
       throw switch (e.failure()) {
         case TOO_LARGE -> fail(Kind.INVALID, "IMAGE_TOO_LARGE");
         case UNSUPPORTED -> fail(Kind.INVALID, "IMAGE_TYPE_NOT_ALLOWED");

@@ -66,8 +66,8 @@ class ImageProcessorMemoryTest {
   }
 
   @Test
-  void theLargestWebpsFitInASmallHeap() throws Exception {
-    String webp = file("big.webp", ImageFixtures.losslessWebp(2000, 2000));
-    runInSmallHeap("192m", List.of(webp, webp));
+  void theLargestProgressiveJpegsFitInASmallHeap() throws Exception {
+    String jpeg = file("progressive.jpg", JpegFixtures.jpeg(3264, 2448, true));
+    runInSmallHeap("128m", List.of(jpeg, jpeg, jpeg, jpeg, jpeg));
   }
 }

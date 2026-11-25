@@ -35,6 +35,9 @@ END
 $$;
 CREATE TRIGGER "legal_document_versions_no_change" BEFORE UPDATE OR DELETE ON "legal_document_versions"
     FOR EACH ROW EXECUTE FUNCTION "legal_document_versions_immutable"();
+-- Row triggers do not fire on TRUNCATE.
+CREATE TRIGGER "legal_document_versions_no_truncate" BEFORE TRUNCATE ON "legal_document_versions"
+    FOR EACH STATEMENT EXECUTE FUNCTION "legal_document_versions_immutable"();
 
 INSERT INTO "legal_document_versions"("document_key","locale","version","title","body","published_at") VALUES
  ('privacy','ar',1,'سياسة الخصوصية',

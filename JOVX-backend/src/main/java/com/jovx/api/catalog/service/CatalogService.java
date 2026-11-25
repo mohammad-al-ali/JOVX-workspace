@@ -154,6 +154,11 @@ public class CatalogService {
 
   public ProductView addImage(UUID actor, UUID sid, String role, UUID productId, byte[] upload) {
     if (!images.configured()) throw fail(Kind.UNAVAILABLE, "IMAGE_STORAGE_NOT_CONFIGURED");
+    // Authorize before decoding (the processor is shared) or storing; both happen outside transactions.
+    tx.executeWithoutResult(s -> {
+      owned(actor, sid, role, productId, false);
+      if (repository.images(productId).size() >= MAX_IMAGES) throw fail(Kind.CONFLICT, "TOO_MANY_IMAGES");
+    });
     ImageProcessor.Processed processed;
     try { processed = processor.process(upload); }
     catch (ImageProcessor.Rejected e) {
@@ -164,11 +169,6 @@ public class CatalogService {
         case BUSY -> fail(Kind.UNAVAILABLE, "IMAGE_PROCESSING_BUSY");
       };
     }
-    // Authorize before storing anything; store outside the transaction, then record it.
-    tx.executeWithoutResult(s -> {
-      owned(actor, sid, role, productId, false);
-      if (repository.images(productId).size() >= MAX_IMAGES) throw fail(Kind.CONFLICT, "TOO_MANY_IMAGES");
-    });
     String key = "products/" + productId + "/" + UUID.randomUUID() + ".jpg";
     images.put(key, processed.bytes(), processed.contentType());
     try {

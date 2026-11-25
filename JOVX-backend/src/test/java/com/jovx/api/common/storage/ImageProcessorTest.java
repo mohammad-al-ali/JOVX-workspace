@@ -69,32 +69,10 @@ class ImageProcessorTest {
   }
 
   @Test
-  void webpPicturesAreHeldToASmallerPixelCap() throws Exception {
-    var image = read(processor.process(ImageFixtures.losslessWebp(1300, 650)));
-    assertEquals(1200, image.getWidth());
-    assertEquals(600, image.getHeight());
-    for (byte[] webp : java.util.List.of(
-        ImageFixtures.losslessWebp(2001, 2000),
-        ImageFixtures.losslessWebp(6324, 6324),
-        // A small canvas must not smuggle in a large picture, directly or inside an animation frame.
-        ImageFixtures.extendedWebp(10, 10, ImageFixtures.losslessWebp(6000, 6000), false),
-        ImageFixtures.extendedWebp(10, 10, ImageFixtures.losslessWebp(6000, 6000), true),
-        ImageFixtures.extendedWebp(6000, 6000, ImageFixtures.losslessWebp(10, 10), false))) {
-      var refused = assertThrows(ImageProcessor.Rejected.class, () -> processor.process(webp));
-      assertEquals(ImageProcessor.Failure.UNREADABLE, refused.failure());
-    }
-    assertEquals(36_000_000, WebpDimensions.largestPixelCount(
-        ImageFixtures.extendedWebp(10, 10, ImageFixtures.losslessWebp(6000, 6000), true)));
-  }
-
-  @Test
-  void aTruncatedWebpIsRefusedCleanly() {
-    byte[] valid = ImageFixtures.losslessWebp(100, 100);
-    for (int length = 13; length < 30; length++) {
-      byte[] cut = java.util.Arrays.copyOf(valid, length);
-      assertTrue(WebpDimensions.largestPixelCount(cut) >= 0);
-      assertThrows(ImageProcessor.Rejected.class, () -> processor.process(cut));
-    }
+  void webpIsNotAnAcceptedType() {
+    byte[] webp = "RIFF....WEBPVP8L....".getBytes(StandardCharsets.US_ASCII);
+    var refused = assertThrows(ImageProcessor.Rejected.class, () -> processor.process(webp));
+    assertEquals(ImageProcessor.Failure.UNSUPPORTED, refused.failure());
   }
 
   @Test

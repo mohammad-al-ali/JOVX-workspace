@@ -58,7 +58,7 @@ public class LegalDocumentController {
       description = "Creates version expectedVersion+1 (expectedVersion 0 publishes a locale for the first time)."
           + " 409 LEGAL_DOCUMENT_VERSION_CONFLICT if another version was published meanwhile. Repeating the same"
           + " publication returns the existing version without creating another. Title up to 200 characters, body up"
-          + " to 50000; surrounding blank space is trimmed and line endings are stored as line feeds."
+          + " to 50000 once surrounding blank space is trimmed and line endings are turned into line feeds."
           + " 400 INVALID_REQUEST, UNSUPPORTED_LOCALE, LEGAL_TITLE_INVALID or LEGAL_BODY_INVALID;"
           + " 404 LEGAL_DOCUMENT_NOT_FOUND.")
   public AdminLegalDocumentView publishLegalDocument(
