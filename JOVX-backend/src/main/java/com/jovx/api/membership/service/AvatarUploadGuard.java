@@ -1,5 +1,6 @@
 package com.jovx.api.membership.service;
 
+import com.jovx.api.common.storage.UploadsInProgress;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
@@ -11,17 +12,17 @@ import java.util.concurrent.ConcurrentHashMap;
  * empty after a restart; successful uploads are limited through the database.
  */
 final class AvatarUploadGuard {
-  private final Set<UUID> uploading = ConcurrentHashMap.newKeySet();
+  private final UploadsInProgress uploading = new UploadsInProgress();
   /** Times of recent failures per account, oldest first; accounts without any have no entry. */
   private final Map<UUID, List<Instant>> failures = new ConcurrentHashMap<>();
 
   /** False while another upload of this account is running; every true must be followed by {@link #finish}. */
   boolean tryStart(UUID member) {
-    return uploading.add(member);
+    return uploading.tryStart(member);
   }
 
   void finish(UUID member) {
-    uploading.remove(member);
+    uploading.finish(member);
   }
 
   void recordFailure(UUID member, Instant at) {

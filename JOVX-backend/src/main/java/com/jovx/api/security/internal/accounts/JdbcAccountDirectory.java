@@ -34,7 +34,7 @@ final class JdbcAccountDirectory implements AccountDirectory {
         String phone=digits.length()>=3?"%"+digits+"%":null;
         return jdbc.query("""
             SELECT u.id FROM users u JOIN roles r ON r.id=u.role_id
-            WHERE r.\"key\"=? AND (lower(u.name) LIKE ? ESCAPE '\\' OR (CAST(? AS varchar) IS NOT NULL AND u.phone_e164 LIKE ?))
+            WHERE r.\"key\"=? AND u.status<>'DELETED' AND (lower(u.name) LIKE ? ESCAPE '\\' OR (CAST(? AS varchar) IS NOT NULL AND u.phone_e164 LIKE ?))
             ORDER BY u.created_at DESC LIMIT ?
             """,(r,i)->UUID.fromString(r.getString(1)),role,"%"+name+"%",phone,phone,Math.max(1,Math.min(limit,100)));
     }

@@ -21,8 +21,9 @@ import javax.imageio.stream.MemoryCacheImageInputStream;
  * to the JPEG's EXIF orientation, which also strips metadata.
  *
  * <p>Memory and time are bounded for a small instance: source dimensions are capped, JPEGs that need
- * several passes are held to the limits of {@code JpegStructure}, large images are subsampled while
- * decoding, and one shared instance works on one image at a time with a short waiting line.
+ * several passes are held to the limits of {@code JpegStructure}, the decoder itself stops after that many
+ * passes, large images are subsampled while decoding, and one shared instance works on one image at a time
+ * with a short waiting line.
  */
 public final class ImageProcessor {
   public static final int MAX_BYTES = 2 * 1024 * 1024;
@@ -109,13 +110,13 @@ public final class ImageProcessor {
   }
 
   /** The decoded (possibly subsampled) pixels and the dimensions of the original. */
-  private record Decoded(BufferedImage image, int width, int height) {}
+  record Decoded(BufferedImage image, int width, int height) {}
 
   /**
    * Reads the header dimensions first, so a small file cannot expand into a huge bitmap, then keeps only
    * every n-th pixel so that the longer edge stays between {@value #MAX_EDGE} and twice that.
    */
-  private static Decoded decode(byte[] input) {
+  static Decoded decode(byte[] input) {
     // Held in memory: some decoders seek constantly, which is very slow on the default file-backed stream.
     try (var stream = new MemoryCacheImageInputStream(new ByteArrayInputStream(input))) {
       var readers = ImageIO.getImageReaders(stream);
@@ -129,6 +130,8 @@ public final class ImageProcessor {
         int step = Math.max(1, Math.max(width, height) / MAX_EDGE);
         var param = reader.getDefaultReadParam();
         param.setSourceSubsampling(step, step, 0, 0);
+        // A second bound, should a file ever hold more scans than its markers show.
+        param.setSourceProgressivePasses(0, JpegStructure.MAX_SCANS);
         return new Decoded(reader.read(0, param), width, height);
       } finally {
         reader.dispose();

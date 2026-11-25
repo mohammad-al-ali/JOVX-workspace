@@ -39,6 +39,18 @@ $$;
 CREATE TRIGGER "members_deleted_final" BEFORE UPDATE OR DELETE ON "members"
     FOR EACH ROW WHEN (OLD."deleted_at" IS NOT NULL) EXECUTE FUNCTION "members_deleted_is_final"();
 
+-- Owned by mediacleanup: stored objects nothing refers to any more, kept until their removal succeeds.
+CREATE TABLE "pending_object_deletions" (
+    "object_key" varchar(300) NOT NULL,
+    "created_at" timestamp(6) NOT NULL,
+    "attempts" integer NOT NULL DEFAULT 0,
+    "next_attempt_at" timestamp(6) NOT NULL,
+    PRIMARY KEY ("object_key"),
+    CONSTRAINT "pending_object_deletions_chk_key" CHECK (char_length(btrim("object_key")) > 0),
+    CONSTRAINT "pending_object_deletions_chk_attempts" CHECK ("attempts" >= 0)
+);
+CREATE INDEX "pending_object_deletions_ix_due" ON "pending_object_deletions" ("next_attempt_at");
+
 CREATE SEQUENCE "account_deletion_ref_seq" START 1;
 
 -- No free text and no personal data: the source and the error code are fixed-shape values.

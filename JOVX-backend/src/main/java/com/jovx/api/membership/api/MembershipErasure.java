@@ -16,14 +16,14 @@ public interface MembershipErasure {
 
   /**
    * Inside the caller's transaction and before the account is erased: removes the birth date and picture
-   * reference, ends the term, retires the card for good, removes QR tokens and hides the membership from
-   * every later operation. Payments and the audit trail stay.
+   * reference, records the stored picture for removal, ends the term, retires the card for good, removes QR
+   * tokens and hides the membership from every later operation. Payments and the audit trail stay.
    *
    * @return the stored picture's key, to pass to {@link #discardPicture} after the commit
    */
   Optional<String> erase(UUID member, UUID actor, Instant now);
 
-  /** Call after the commit. Never fails: a storage error is only logged. */
+  /** Call after the commit to remove the picture at once. Never fails: a failed removal is retried later. */
   void discardPicture(String key);
 
   /** Member numbers of the given accounts that are members and not deleted. */

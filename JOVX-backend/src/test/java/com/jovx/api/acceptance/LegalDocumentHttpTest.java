@@ -103,6 +103,7 @@ class LegalDocumentHttpTest {
     r.add("jovx.notifications.dispatch-enabled", () -> "false");
     r.add("jovx.wallets.low-balance-alerts-enabled", () -> "false");
     r.add("jovx.membership.expiry-reminders-enabled", () -> "false");
+    r.add("jovx.storage.cleanup-enabled", () -> "false");
   }
 
   @BeforeEach

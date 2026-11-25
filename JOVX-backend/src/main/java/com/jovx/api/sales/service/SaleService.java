@@ -85,7 +85,9 @@ public class SaleService {
       Instant now = clock.instant();
       String code = r.code().strip();
       boolean qr = code.startsWith(MemberScans.QR_PREFIX);
-      ScannedMember member = (qr ? scans.consumeQr(code, now) : scans.byCard(code))
+      // Either way the member is held until the scan is stored.
+      ScannedMember member = (qr ? scans.consumeQr(code, now)
+              : scans.byCard(code).flatMap(found -> scans.holdForSale(found.cardId())))
           .orElseThrow(() -> fail(Kind.INVALID, "MEMBER_SCAN_INVALID"));
       requireCanBuy(member);
       var scan = new Scan(UUID.randomUUID(), seller.partner().id(), store.id(), member.memberAccount(), member.cardId(),

@@ -20,7 +20,6 @@ public class SalesErasureService implements SalesErasure {
   public void eraseMember(UUID memberAccount, Instant now) {
     if (!TransactionSynchronizationManager.isActualTransactionActive())
       throw new IllegalStateException("Sales erasure must join the caller's transaction");
-    repository.expirePendingCancellations(memberAccount, now);
-    repository.eraseCancellationReasons(memberAccount);
+    repository.closeCancellations(memberAccount, now);
   }
 }

@@ -56,6 +56,90 @@ class JpegStructureTest {
     refusedAsUnreadable(JpegFixtures.withRepeatedLastScan(sequential, JpegStructure.MAX_SCANS));
   }
 
+  /** Scan headers inside a reserved segment: a reader skipping it by length counts only the visible ones. */
+  @Test
+  void scansHiddenInReservedSegmentsAreRefused() throws Exception {
+    byte[] photo = JpegFixtures.jpeg(2800, 2800, true);
+    refusedAsUnreadable(JpegFixtures.withHiddenScans(photo, 1, 200));
+    refusedAsUnreadable(JpegFixtures.withHiddenScans(photo, 4, 200));
+  }
+
+  /** Even decoded directly, such a file costs no more than the allowed passes. */
+  @Test
+  void theDecoderStopsAfterTheAllowedPasses() throws Exception {
+    // About 800 hidden scans; unbounded decoding of them takes many times longer than this allows.
+    byte[] attack = JpegFixtures.withHiddenScans(JpegFixtures.jpeg(2800, 2800, true), 4, 200);
+    var decoded = assertTimeoutPreemptively(Duration.ofSeconds(8), () -> ImageProcessor.decode(attack));
+    assertEquals(2800, decoded.width());
+  }
+
+  @Test
+  void aProgressivePhotoIsStillDecodedThroughItsLastPass() throws Exception {
+    var source = new java.awt.image.BufferedImage(1000, 800, java.awt.image.BufferedImage.TYPE_INT_RGB);
+    var random = new java.util.Random(7);
+    for (int y = 0; y < source.getHeight(); y++)
+      for (int x = 0; x < source.getWidth(); x++) source.setRGB(x, y, random.nextInt(0x1000000));
+    byte[] jpeg = JpegFixtures.encode(source, true);
+    var full = ImageIO.read(new ByteArrayInputStream(jpeg));
+    var bounded = ImageProcessor.decode(jpeg).image();
+    assertArrayEquals(pixels(full), pixels(bounded), "every pass is applied");
+  }
+
+  private static int[] pixels(java.awt.image.BufferedImage image) {
+    return image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
+  }
+
+  /** Segments a camera or editor adds: JFIF, Exif, colour profile, Adobe, comment, restart interval. */
+  @Test
+  void theSegmentsOfOrdinaryPicturesAreAccepted() throws Exception {
+    byte[] jpeg = JpegFixtures.jpeg(640, 480, false);
+    var out = new ByteArrayOutputStream();
+    out.write(jpeg, 0, 2);
+    for (int marker : new int[] {0xe0, 0xe1, 0xe2, 0xed, 0xee, 0xef, 0xfe})
+      out.writeBytes(new byte[] {(byte) 0xff, (byte) marker, 0, 6, 'd', 'a', 't', 'a'});
+    out.writeBytes(new byte[] {(byte) 0xff, (byte) 0xdd, 0, 4, 0, 0});
+    out.write(jpeg, 2, jpeg.length - 2);
+    assertTrue(JpegStructure.of(out.toByteArray()).withinLimits());
+    processor.process(out.toByteArray());
+  }
+
+  @Test
+  void markersOutsideTheAcceptedSetAreRefused() {
+    for (int marker = 0x02; marker <= 0xfe; marker++) {
+      // Frames, tables, restarts, start and end of image, scans, application data and comments.
+      if ((marker >= 0xc0 && marker <= 0xc2) || marker == 0xc4 || (marker >= 0xd0 && marker <= 0xdb) || marker == 0xdd
+          || (marker >= 0xe0 && marker <= 0xef) || marker == 0xfe) continue;
+      var file = new Bytes().marker(0xd8).frame(0xc0, 10, 10, 3).segment(marker, 0, 0).scan(3).marker(0xd9);
+      assertNull(JpegStructure.of(file.bytes()), "marker " + Integer.toHexString(marker));
+    }
+  }
+
+  @Test
+  void segmentsThatDoNotMatchTheirContentAreRefused() {
+    var table = new int[65];
+    assertNotNull(withSegment(0xdb, table));
+    assertNull(withSegment(0xdb, 0), "the decoder would read a whole table past this segment");
+    assertNull(withSegment(0xdb, new int[66]));
+    var wide = new int[129];
+    wide[0] = 0x10;
+    assertNotNull(withSegment(0xdb, wide));
+    var codes = new int[19];
+    codes[1] = 2; // two values follow the sixteen counts
+    assertNotNull(withSegment(0xc4, codes));
+    assertNull(withSegment(0xc4, new int[16]));
+    assertNull(withSegment(0xc4, new int[18]));
+    assertNotNull(withSegment(0xdd, 0, 1));
+    assertNull(withSegment(0xdd, 0, 1, 2));
+    assertNull(withSegment(0xda, 3, 0, 0), "a scan header shorter than its components");
+    assertNull(JpegStructure.of(new Bytes().marker(0xd8).segment(0xc0, 8, 0, 10, 0, 10, 3).scan(3).bytes()),
+        "a frame shorter than its components");
+  }
+
+  private static JpegStructure withSegment(int marker, int... body) {
+    return JpegStructure.of(
+        new Bytes().marker(0xd8).segment(marker, body).frame(0xc0, 10, 10, 3).scan(3).marker(0xd9).bytes());
+  }
+
   @Test
   void scansAreCountedThroughStuffedBytesRestartMarkersFillAndStrayBytes() {
     var file = new Bytes().marker(0xd8).frame(0xc2, 100, 100, 3)

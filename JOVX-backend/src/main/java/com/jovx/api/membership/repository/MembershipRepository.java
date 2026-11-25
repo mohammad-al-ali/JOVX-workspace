@@ -280,6 +280,12 @@ public final class MembershipRepository {
         digest, member.toString(), card.toString(), ts(now), ts(expires));
   }
 
+  /** Whose QR token this is, without locking it. */
+  public Optional<UUID> scanTokenMember(String digest) {
+    return first(jdbc.query("SELECT member_account_id FROM member_scan_tokens WHERE token_digest=?",
+        (r, i) -> uuid(r, 1), digest));
+  }
+
   /**
    * Marks an unused, unexpired QR token as used in one statement, so two scanners racing on the
    * same token cannot both succeed. Returns {member, card} or empty.

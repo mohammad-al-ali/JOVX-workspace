@@ -12,7 +12,10 @@ public interface MemberScans {
   /** Prefix of the member app's QR text; anything else is read as a printed card code. */
   String QR_PREFIX = "JX2.";
 
-  /** Uses up the QR token. Empty when unknown, already used or expired. */
+  /**
+   * Uses up the QR token, holding its member as {@link #holdForSale} does. Empty when unknown, already used
+   * or expired.
+   */
   Optional<ScannedMember> consumeQr(String token, Instant now);
 
   /** The member a printed card is assigned to. Empty when the card is unknown or unsold. */

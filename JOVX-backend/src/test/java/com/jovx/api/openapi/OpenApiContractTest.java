@@ -68,6 +68,7 @@ class OpenApiContractTest {
         registry.add("jovx.notifications.dispatch-enabled", () -> "false");
         registry.add("jovx.wallets.low-balance-alerts-enabled", () -> "false");
         registry.add("jovx.membership.expiry-reminders-enabled", () -> "false");
+        registry.add("jovx.storage.cleanup-enabled", () -> "false");
         registry.add("springdoc.api-docs.enabled", () -> "true");
     }
 

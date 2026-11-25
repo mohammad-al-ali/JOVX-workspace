@@ -87,7 +87,7 @@ class PartnerJourneyTest {
         r.add("jovx.security.jwt.audience",()->"jovx-api");
         r.add("jovx.storage.local-dir",()->IMAGES.toString());
         r.add("jovx.releases.ci-token",()->CI_TOKEN);r.add("jovx.releases.ci-actor-id",()->CI_ACTOR.toString());
-        r.add("jovx.notifications.dispatch-enabled",()->"false");r.add("jovx.wallets.low-balance-alerts-enabled",()->"false");r.add("jovx.membership.expiry-reminders-enabled",()->"false");
+        r.add("jovx.notifications.dispatch-enabled",()->"false");r.add("jovx.wallets.low-balance-alerts-enabled",()->"false");r.add("jovx.membership.expiry-reminders-enabled",()->"false");r.add("jovx.storage.cleanup-enabled",()->"false");
     }
     static DataSource testDataSource(){setup();return source;}
     static Clock testClock(){return TIME;}
@@ -2412,6 +2412,7 @@ class PartnerJourneyTest {
                 "notifications WHERE account_id","notification_mutes WHERE account_id","user_permissions WHERE user_id"))
             assertEquals(0,rows("SELECT COUNT(*) FROM "+table+"=?",m.id()),table);
         assertFalse(Files.exists(IMAGES.resolve(picture)),"the stored picture is gone");
+        assertEquals(0,rows("SELECT COUNT(*) FROM pending_object_deletions WHERE object_key=?",picture));
         assertEquals(0,memberPoints(m.id()));
         assertEquals(1,rows("SELECT COUNT(*) FROM points_ledger WHERE member_account_id=? AND kind='ACCOUNT_DELETED'"
             +" AND delta=-400 AND balance_after=0 AND reference_id=?",m.id(),id));
@@ -2419,8 +2420,8 @@ class PartnerJourneyTest {
         assertEquals(2,rows("SELECT COUNT(*) FROM sales WHERE member_account_id=?",m.id()));
         assertEquals(1,rows("SELECT COUNT(*) FROM membership_payments WHERE member_account_id=?",m.id()));
         assertEquals(1,rows("SELECT COUNT(*) FROM membership_events WHERE member_account_id=? AND action='ACCOUNT_DELETED'",m.id()));
-        assertEquals(1,rows("SELECT COUNT(*) FROM sale_cancellations WHERE sale_id=? AND status='EXPIRED' AND reason IS NULL",
-            asked.text("id")));
+        assertEquals(1,rows("SELECT COUNT(*) FROM sale_cancellations WHERE sale_id=? AND status='EXPIRED' AND reason IS NULL"
+            +" AND decided_at IS NOT NULL",asked.text("id")));
 
         // Nothing can sign in, claim, find, renew, reset, scan or sell to the deleted account.
         assertEquals(401,session(access).status());assertEquals(401,refresh(last.refresh()).status());
@@ -2464,6 +2465,29 @@ class PartnerJourneyTest {
         var fresh=login(m.phone(),"135790");assertEquals(200,fresh.status());
         assertTrue(call("GET","/api/v1/member/account-deletion",null,fresh.access()).json().path("request").isNull());
         assertEquals(0,memberPoints(resold.text("memberId")));
+    }
+
+    @Autowired com.jovx.api.mediacleanup.service.ObjectDeletionService objectDeletions;
+    @Autowired com.jovx.api.mediacleanup.repository.PendingDeletionRepository pendingDeletions;
+
+    @Test void recordedRemovalsAreRetriedOnceDueAndForgottenWhenTheyWork() throws Exception {
+        jdbc.update("DELETE FROM pending_object_deletions");
+        String key="avatars/"+UUID.randomUUID()+"/"+UUID.randomUUID()+".jpg";
+        Files.createDirectories(IMAGES.resolve(key).getParent());Files.write(IMAGES.resolve(key),new byte[]{1});
+        pendingDeletions.failed(key,2,TIME.instant().plusSeconds(60),TIME.instant());
+        pendingDeletions.add(key,TIME.instant());
+        assertEquals(0,objectDeletions.run(),"not due yet, and recording it again changes nothing");
+        assertTrue(Files.exists(IMAGES.resolve(key)));
+        TIME.advance(Duration.ofSeconds(61));
+        assertEquals(1,objectDeletions.run());
+        assertFalse(Files.exists(IMAGES.resolve(key)));
+        assertEquals(0,rows("SELECT COUNT(*) FROM pending_object_deletions"));
+        // A key the store refuses stays recorded with a later try.
+        pendingDeletions.add("outside/the/store",TIME.instant());
+        assertEquals(0,objectDeletions.run());
+        assertEquals(1,rows("SELECT COUNT(*) FROM pending_object_deletions WHERE attempts=1 AND next_attempt_at>created_at"));
+        assertEquals(0,objectDeletions.run(),"waiting for its next try");
+        jdbc.update("DELETE FROM pending_object_deletions");
     }
 
     @Test void aSaleRacingTheCompletionNeverLeavesPointsBehind() throws Exception {

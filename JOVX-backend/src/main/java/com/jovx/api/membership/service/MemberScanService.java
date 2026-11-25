@@ -23,7 +23,10 @@ public class MemberScanService implements MemberScans {
 
   public Optional<ScannedMember> consumeQr(String token, Instant now) {
     if (token == null || !token.startsWith(QR_PREFIX) || token.length() > 100) return Optional.empty();
-    return repository.consumeScanToken(MemberSelfService.digest(token), now)
+    String digest = MemberSelfService.digest(token);
+    // The member is held before the token row is locked: a deletion takes them in that order too.
+    repository.scanTokenMember(digest).ifPresent(repository::holdMember);
+    return repository.consumeScanToken(digest, now)
         .flatMap(ids -> repository.card(ids[1])).flatMap(this::scanned);
   }
 

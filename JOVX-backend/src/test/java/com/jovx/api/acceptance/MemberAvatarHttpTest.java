@@ -2,8 +2,10 @@ package com.jovx.api.acceptance;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
+import com.jovx.api.mediacleanup.repository.PendingDeletionRepository;
 import com.jovx.api.membership.model.MembershipModels.Member;
 import com.jovx.api.membership.repository.MembershipRepository;
 import com.jovx.api.security.internal.sessions.AuthSessionService;
@@ -35,7 +37,9 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.*;
 import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.AbstractPlatformTransactionManager;
+import org.springframework.transaction.support.DefaultTransactionStatus;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -53,13 +57,20 @@ class MemberAvatarHttpTest {
   @LocalServerPort int port;
   @MockitoBean AuthSessionService sessions;
   @MockitoBean MembershipRepository repository;
+  @MockitoBean PendingDeletionRepository pendingDeletions;
   @TestBean(name = "membershipTransactions", methodName = "noDatabaseTransactions") TransactionTemplate transactions;
   final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
   final UUID member = UUID.randomUUID();
   String column;
 
+  /** Spring treats these as real transactions, without a database behind them. */
   static TransactionTemplate noDatabaseTransactions() {
-    return new TransactionTemplate(mock(PlatformTransactionManager.class));
+    return new TransactionTemplate(new AbstractPlatformTransactionManager() {
+      @Override protected Object doGetTransaction() { return new Object(); }
+      @Override protected void doBegin(Object transaction, TransactionDefinition definition) { }
+      @Override protected void doCommit(DefaultTransactionStatus status) { }
+      @Override protected void doRollback(DefaultTransactionStatus status) { }
+    });
   }
 
   @TestConfiguration
@@ -102,6 +113,7 @@ class MemberAvatarHttpTest {
     r.add("jovx.notifications.dispatch-enabled", () -> "false");
     r.add("jovx.wallets.low-balance-alerts-enabled", () -> "false");
     r.add("jovx.membership.expiry-reminders-enabled", () -> "false");
+    r.add("jovx.storage.cleanup-enabled", () -> "false");
   }
 
   @BeforeEach
@@ -168,6 +180,9 @@ class MemberAvatarHttpTest {
       assertEquals(204, send(request("/api/v1/member/avatar").DELETE(), access).statusCode());
     assertNull(column);
     assertFalse(Files.exists(file));
+    String key = file.getParent().getParent().getParent().relativize(file).toString().replace('\\', '/');
+    verify(pendingDeletions).add(eq(key), any());
+    verify(pendingDeletions).remove(key);
     assertEquals(404, send(request(url), null).statusCode());
   }
 

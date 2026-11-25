@@ -6,6 +6,7 @@ import com.jovx.api.catalog.model.CatalogModels.*;
 import com.jovx.api.catalog.repository.CatalogRepository;
 import com.jovx.api.common.storage.ImageProcessor;
 import com.jovx.api.common.storage.ImageStore;
+import com.jovx.api.common.storage.UploadsInProgress;
 import com.jovx.api.common.DomainException;
 import com.jovx.api.common.DomainException.Kind;
 import com.jovx.api.partners.api.PartnerLookup;
@@ -34,6 +35,7 @@ public class CatalogService {
   private final ImageProcessor processor;
   private final TransactionTemplate tx;
   private final Clock clock;
+  private final UploadsInProgress uploads = new UploadsInProgress();
 
   public CatalogService(CatalogRepository repository, PartnerLookup partners, ActorAccess actors, ImageStore images,
       ImageProcessor processor, @Qualifier("catalogTransactions") TransactionTemplate tx, Clock clock) {
@@ -154,6 +156,15 @@ public class CatalogService {
 
   public ProductView addImage(UUID actor, UUID sid, String role, UUID productId, byte[] upload) {
     if (!images.configured()) throw fail(Kind.UNAVAILABLE, "IMAGE_STORAGE_NOT_CONFIGURED");
+    if (!uploads.tryStart(actor)) throw fail(Kind.CONFLICT, "IMAGE_UPLOAD_IN_PROGRESS");
+    try {
+      return storeImage(actor, sid, role, productId, upload);
+    } finally {
+      uploads.finish(actor);
+    }
+  }
+
+  private ProductView storeImage(UUID actor, UUID sid, String role, UUID productId, byte[] upload) {
     // Authorize before decoding (the processor is shared) or storing; both happen outside transactions.
     tx.executeWithoutResult(s -> {
       owned(actor, sid, role, productId, false);

@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-import com.jovx.api.common.storage.ImageStore;
+import com.jovx.api.mediacleanup.api.ObjectDeletions;
 import com.jovx.api.membership.model.MembershipModels.*;
 import com.jovx.api.membership.repository.MembershipRepository;
 import com.jovx.api.membership.service.MemberAccessPolicy;
@@ -35,7 +35,7 @@ class ErasurePortsTest {
   private final UUID member = UUID.randomUUID();
   private final UUID admin = UUID.randomUUID();
   private final MembershipRepository memberships = mock(MembershipRepository.class);
-  private final ImageStore images = mock(ImageStore.class);
+  private final ObjectDeletions deletions = mock(ObjectDeletions.class);
 
   @BeforeEach
   void insideATransaction() {
@@ -56,24 +56,39 @@ class ErasurePortsTest {
     when(memberships.memberForUpdate(member)).thenReturn(Optional.of(row()));
     when(memberships.avatarKey(member)).thenReturn("avatars/a/b.jpg");
 
-    var picture = new MemberErasureService(memberships, images).erase(member, admin, NOW);
+    var picture = new MemberErasureService(memberships, deletions).erase(member, admin, NOW);
 
     assertEquals(Optional.of("avatars/a/b.jpg"), picture);
-    var order = inOrder(memberships);
+    var order = inOrder(memberships, deletions);
     order.verify(memberships).memberForUpdate(member);
     order.verify(memberships).avatarKey(member);
     order.verify(memberships).retireCard(member, NOW);
     order.verify(memberships).dropAllScanTokens(member);
     order.verify(memberships).event(member, admin, "ACCOUNT_DELETED", NOW);
     order.verify(memberships).eraseMember(member, NOW);
-    verifyNoInteractions(images);
+    order.verify(deletions).schedule("avatars/a/b.jpg", NOW);
+    verify(deletions, never()).deleteNow(any());
   }
 
   @Test
-  void aPictureThatCannotBeDeletedDoesNotFailTheDeletion() {
-    doThrow(new IllegalStateException("storage down")).when(images).delete("avatars/a/b.jpg");
-    assertDoesNotThrow(() -> new MemberErasureService(memberships, images).discardPicture("avatars/a/b.jpg"));
-    verify(images).delete("avatars/a/b.jpg");
+  void afterTheCommitThePictureIsRemovedThroughTheRetriedQueue() {
+    new MemberErasureService(memberships, deletions).discardPicture("avatars/a/b.jpg");
+    verify(deletions).deleteNow("avatars/a/b.jpg");
+  }
+
+  @Test
+  void aQrTokenHoldsItsMemberBeforeTheTokenRowIsTaken() {
+    when(memberships.scanTokenMember(anyString())).thenReturn(Optional.of(member));
+    var scans = new MemberScanService(memberships, Clock.fixed(NOW, ZoneOffset.UTC));
+    assertTrue(scans.consumeQr("JX2.token", NOW).isEmpty());
+    var order = inOrder(memberships);
+    order.verify(memberships).scanTokenMember(anyString());
+    order.verify(memberships).holdMember(member);
+    order.verify(memberships).consumeScanToken(anyString(), any());
+  }
+
+  private static String anyString() {
+    return org.mockito.ArgumentMatchers.anyString();
   }
 
   @Test
@@ -139,17 +154,17 @@ class ErasurePortsTest {
   }
 
   @Test
-  void salesClosesOpenCancellationsAndRemovesTheirReasons() {
+  void salesClosesOpenCancellationsAndRemovesTheirReasonsInOneStep() {
     var repository = mock(SalesRepository.class);
     new SalesErasureService(repository).eraseMember(member, NOW);
-    verify(repository).expirePendingCancellations(member, NOW);
-    verify(repository).eraseCancellationReasons(member);
+    verify(repository).closeCancellations(member, NOW);
+    verifyNoMoreInteractions(repository);
   }
 
   @Test
   void noPortActsOutsideTheCallersTransaction() {
     TransactionSynchronizationManager.setActualTransactionActive(false);
-    var membership = new MemberErasureService(memberships, images);
+    var membership = new MemberErasureService(memberships, deletions);
     var sales = mock(SalesRepository.class);
     assertThrows(IllegalStateException.class, () -> membership.lockForErasure(member));
     assertThrows(IllegalStateException.class, () -> membership.erase(member, admin, NOW));

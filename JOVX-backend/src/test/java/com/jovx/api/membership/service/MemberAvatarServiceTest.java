@@ -9,6 +9,7 @@ import com.jovx.api.common.DomainException;
 import com.jovx.api.common.DomainException.Kind;
 import com.jovx.api.common.storage.ImageProcessor;
 import com.jovx.api.common.storage.ImageStore;
+import com.jovx.api.mediacleanup.api.ObjectDeletions;
 import com.jovx.api.membership.model.MembershipModels.Member;
 import com.jovx.api.membership.repository.MembershipRepository;
 import com.jovx.api.security.api.ActorAccess;
@@ -55,13 +56,33 @@ class MemberAvatarServiceTest {
   private final Store store = new Store();
   private final UUID member = UUID.randomUUID();
   private final UUID session = UUID.randomUUID();
+  /** Scheduled removals, and what a removal does: delete, keeping the key pending when that fails. */
+  static final class Deletions implements ObjectDeletions {
+    final ImageStore store;
+    final Set<String> pending = new LinkedHashSet<>();
+
+    Deletions(ImageStore store) { this.store = store; }
+
+    public void schedule(String key, Instant now) { pending.add(key); }
+
+    public void deleteNow(String key) {
+      try {
+        store.delete(key);
+        pending.remove(key);
+      } catch (RuntimeException e) {
+        pending.add(key);
+      }
+    }
+  }
+
+  private final Deletions deletions = new Deletions(store);
   /** The stored column. */
   private String column;
   private int recentChanges;
 
   private MemberAvatarService service(ImageStore images) {
     return new MemberAvatarService(repository, actors, images, new ImageProcessor(),
-        new TransactionTemplate(transactions), Clock.fixed(NOW, ZoneOffset.UTC));
+        new TransactionTemplate(transactions), Clock.fixed(NOW, ZoneOffset.UTC), deletions);
   }
 
   @BeforeEach
@@ -149,7 +170,7 @@ class MemberAvatarServiceTest {
     when(rejected.failure()).thenReturn(ImageProcessor.Failure.BUSY);
     when(busy.process(any())).thenThrow(rejected);
     var service = new MemberAvatarService(repository, actors, store, busy, new TransactionTemplate(transactions),
-        Clock.fixed(NOW, ZoneOffset.UTC));
+        Clock.fixed(NOW, ZoneOffset.UTC), deletions);
     // However often it happens, a busy server never counts against the member.
     for (int i = 0; i <= MemberAvatarService.MAX_FAILURES; i++)
       refused(() -> service.upload(member, session, new byte[] {1}), Kind.UNAVAILABLE, "IMAGE_PROCESSING_BUSY");
@@ -171,9 +192,23 @@ class MemberAvatarServiceTest {
     var service = service(store);
     service.upload(member, session, png());
     store.failDelete = true;
+    String old = column;
     var view = service.upload(member, session, png());
     assertEquals("https://img.test/" + column, view.avatarUrl());
     assertTrue(store.objects.containsKey(column));
+    assertEquals(Set.of(old), deletions.pending, "kept for a later try");
+  }
+
+  @Test
+  void theOldPictureIsRecordedForRemovalBeforeTheCommit() throws Exception {
+    var service = service(store);
+    service.upload(member, session, png());
+    String old = column;
+    var recordedAtCommit = new ArrayList<Boolean>();
+    doAnswer(i -> recordedAtCommit.add(deletions.pending.contains(old))).when(transactions).commit(any());
+    service.upload(member, session, png());
+    assertEquals(List.of(false, true), recordedAtCommit);
+    assertTrue(deletions.pending.isEmpty(), "removed right after the commit");
   }
 
   @Test
@@ -272,7 +307,7 @@ class MemberAvatarServiceTest {
     when(clock.instant()).thenAnswer(i -> now[0]);
     var processor = spy(new ImageProcessor());
     var service = new MemberAvatarService(repository, actors, store, processor, new TransactionTemplate(transactions),
-        clock);
+        clock, deletions);
     byte[] unusable = "GIF89a....".getBytes();
     for (int i = 0; i < MemberAvatarService.MAX_FAILURES; i++)
       refused(() -> service.upload(member, session, unusable), Kind.INVALID, "IMAGE_TYPE_NOT_ALLOWED");
@@ -309,9 +344,11 @@ class MemberAvatarServiceTest {
   void aFailedRemovalFromStorageStillDeletesThePicture() throws Exception {
     var service = service(store);
     service.upload(member, session, png());
+    String old = column;
     store.failDelete = true;
     service.delete(member, session);
     assertNull(column);
+    assertEquals(Set.of(old), deletions.pending);
   }
 
   @Test

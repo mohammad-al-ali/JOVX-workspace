@@ -33,6 +33,34 @@ class CatalogImageUploadTest {
     verify(images, never()).put(any(), any(), any());
   }
 
+  @Test
+  void aSecondProductUploadOfTheSameAccountIsRefusedWhileOneRuns() {
+    when(images.configured()).thenReturn(true);
+    var partners = mock(PartnerLookup.class);
+    var actor = UUID.randomUUID();
+    var session = UUID.randomUUID();
+    var product = UUID.randomUUID();
+    var meanwhile = new java.util.ArrayList<String>();
+    var holder = new CatalogService[1];
+    java.util.function.Function<UUID, String> attempt = account -> assertThrows(DomainException.class,
+        () -> holder[0].addImage(account, session, "PARTNER", product, new byte[] {1})).code();
+    when(repository.product(product)).thenAnswer(i -> {
+      if (meanwhile.isEmpty()) {
+        meanwhile.add("running");
+        meanwhile.add(attempt.apply(actor));
+        meanwhile.add(attempt.apply(UUID.randomUUID()));
+      }
+      return java.util.Optional.empty();
+    });
+    holder[0] = new CatalogService(repository, partners, mock(ActorAccess.class), images, processor,
+        new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.systemUTC());
+
+    assertEquals("PRODUCT_NOT_FOUND", attempt.apply(actor));
+    assertEquals(java.util.List.of("running", "IMAGE_UPLOAD_IN_PROGRESS", "PRODUCT_NOT_FOUND"), meanwhile,
+        "only the same account waits its turn");
+    assertEquals("PRODUCT_NOT_FOUND", attempt.apply(actor), "released after a failure");
+  }
+
   private static <T> T any() {
     return org.mockito.ArgumentMatchers.any();
   }

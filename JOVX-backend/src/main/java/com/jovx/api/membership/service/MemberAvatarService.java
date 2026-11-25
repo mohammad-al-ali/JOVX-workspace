@@ -4,6 +4,7 @@ import com.jovx.api.common.DomainException;
 import com.jovx.api.common.DomainException.Kind;
 import com.jovx.api.common.storage.ImageProcessor;
 import com.jovx.api.common.storage.ImageStore;
+import com.jovx.api.mediacleanup.api.ObjectDeletions;
 import com.jovx.api.membership.dto.MembershipDtos.AvatarView;
 import com.jovx.api.membership.repository.MembershipRepository;
 import com.jovx.api.security.api.ActorAccess;
@@ -21,7 +22,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * The member's own picture. Storage is never called inside a transaction. Every upload gets a new key,
  * and an object is removed only once the database does not point at it, so a failure or a race can at
- * worst leave an unused object behind, never a row pointing at a missing one.
+ * worst leave an unused object behind, never a row pointing at a missing one. A replaced or removed
+ * picture is recorded for removal in the transaction that stops using it, and retried until it is gone.
  */
 @Service
 @Profile("local-postgres")
@@ -41,10 +43,13 @@ public class MemberAvatarService {
   private final ImageProcessor processor;
   private final TransactionTemplate tx;
   private final Clock clock;
+  private final ObjectDeletions deletions;
   private final AvatarUploadGuard guard = new AvatarUploadGuard();
 
   public MemberAvatarService(MembershipRepository repository, ActorAccess actors, ImageStore images,
-      ImageProcessor processor, @Qualifier("membershipTransactions") TransactionTemplate tx, Clock clock) {
+      ImageProcessor processor, @Qualifier("membershipTransactions") TransactionTemplate tx, Clock clock,
+      ObjectDeletions deletions) {
+    this.deletions = deletions;
     this.repository = repository; this.actors = actors; this.images = images;
     this.processor = processor; this.tx = tx; this.clock = clock;
   }
@@ -75,7 +80,7 @@ public class MemberAvatarService {
       images.put(key, processed.bytes(), processed.contentType());
     } catch (RuntimeException e) {
       LOG.warn("Avatar upload to image storage failed", e);
-      quietDelete(key); // a timed-out upload may still have created the object
+      deletions.deleteNow(key); // a timed-out upload may still have created the object
       throw fail(Kind.UPSTREAM_FAILED, "IMAGE_STORAGE_FAILED");
     }
     Optional<String> previous;
@@ -87,13 +92,14 @@ public class MemberAvatarService {
         var old = Optional.ofNullable(repository.avatarKey(actor));
         repository.updateAvatarKey(actor, key);
         repository.event(actor, actor, CHANGED, now);
+        old.ifPresent(replaced -> deletions.schedule(replaced, now));
         return old;
       });
     } catch (RuntimeException e) {
       discardUnlessRecorded(actor, key);
       throw e;
     }
-    previous.ifPresent(this::quietDelete);
+    previous.ifPresent(deletions::deleteNow);
     return new AvatarView(images.publicUrl(key));
   }
 
@@ -108,12 +114,14 @@ public class MemberAvatarService {
       lockMember(actor, sid);
       var old = Optional.ofNullable(repository.avatarKey(actor));
       if (old.isPresent()) {
+        Instant now = clock.instant();
         repository.updateAvatarKey(actor, null);
-        repository.event(actor, actor, REMOVED, clock.instant());
+        repository.event(actor, actor, REMOVED, now);
+        deletions.schedule(old.get(), now);
       }
       return old;
     });
-    removed.ifPresent(this::quietDelete);
+    removed.ifPresent(deletions::deleteNow);
   }
 
   /** The row lock orders concurrent changes, so each one sees the key it really replaces. */
@@ -152,17 +160,9 @@ public class MemberAvatarService {
         repository.memberForUpdate(actor);
         return key.equals(repository.avatarKey(actor));
       }));
-      if (!recorded) quietDelete(key);
+      if (!recorded) deletions.deleteNow(key);
     } catch (RuntimeException e) {
       LOG.warn("Could not verify a failed avatar change; keeping object {}", key, e);
-    }
-  }
-
-  private void quietDelete(String key) {
-    try {
-      images.delete(key);
-    } catch (RuntimeException e) {
-      LOG.warn("Could not delete image object {}", key, e); // unused object; never fail the request
     }
   }
 
