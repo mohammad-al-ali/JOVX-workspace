@@ -11,8 +11,10 @@ import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.List;
 import org.springframework.context.annotation.Profile;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.*;
@@ -83,6 +85,15 @@ public class MemberController {
   @Operation(summary = "Remove the signed-in member's picture")
   public void deleteAvatar(JwtAuthenticationToken a) {
     avatars.delete(id(a), sid(a));
+  }
+
+  /** Public, development storage only; online pictures are served by the storage provider. */
+  @GetMapping("/api/v1/public/images/avatars/{memberId}/{file}")
+  public ResponseEntity<byte[]> avatarImage(@PathVariable String memberId, @PathVariable String file) {
+    return avatars.localImage("avatars/" + memberId + "/" + file)
+        .map(bytes -> ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG)
+            .cacheControl(CacheControl.maxAge(java.time.Duration.ofDays(1)).cachePublic()).body(bytes))
+        .orElseGet(() -> ResponseEntity.notFound().build());
   }
 
   @PostMapping("/api/v1/member/scan-token")

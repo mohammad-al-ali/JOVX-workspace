@@ -159,11 +159,16 @@ class MemberAvatarHttpTest {
     assertTrue(column.startsWith("avatars/" + member + "/"));
     Path file = images.resolve(column);
     assertTrue(Files.isRegularFile(file));
+    String url = "/api/v1/public/images/" + column;
+    var picture = send(request(url), null); // public: no token
+    assertEquals(200, picture.statusCode());
+    assertEquals("image/jpeg", picture.headers().firstValue("Content-Type").orElse(""));
 
     for (int i = 0; i < 2; i++)
       assertEquals(204, send(request("/api/v1/member/avatar").DELETE(), access).statusCode());
     assertNull(column);
     assertFalse(Files.exists(file));
+    assertEquals(404, send(request(url), null).statusCode());
   }
 
   @Test
@@ -176,6 +181,16 @@ class MemberAvatarHttpTest {
       assertEquals(403, send(request("/api/v1/member/avatar").DELETE(), access).statusCode(), role);
     }
     verifyNoInteractions(repository);
+  }
+
+  @Test
+  void onlyServerGeneratedAvatarKeysAreServedPublicly() throws Exception {
+    assertEquals(404, send(request("/api/v1/public/images/avatars/" + member + "/missing.jpg"), null).statusCode());
+    // The permit rule covers two segments under products or avatars only.
+    assertEquals(401, send(request("/api/v1/public/images/other/" + member + "/a.jpg"), null).statusCode());
+    assertEquals(401, send(request("/api/v1/public/images/avatars/" + member + "/a/b.jpg"), null).statusCode());
+    assertEquals(401, send(request("/api/v1/public/images/avatars/" + member + "/a.jpg")
+        .DELETE(), null).statusCode());
   }
 
   @Test

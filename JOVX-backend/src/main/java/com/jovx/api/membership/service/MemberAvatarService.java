@@ -82,6 +82,11 @@ public class MemberAvatarService {
     return new AvatarView(images.publicUrl(key));
   }
 
+  /** Empty for any key the local store does not hold; the store itself rejects unsafe keys. */
+  public Optional<byte[]> localImage(String key) {
+    return images.read(key);
+  }
+
   /** Idempotent: without a picture nothing changes and nothing is recorded. */
   public void delete(UUID actor, UUID sid) {
     Optional<String> removed = tx.execute(s -> {

@@ -24,7 +24,7 @@ class ModularArchitectureTest {
     private static final Set<String> PUBLIC_OR_SESSION_ONLY = Set.of(
         "AuthController#login", "AuthController#refresh", "AuthController#logout",
         "SessionController#session",
-        "MemberController#claim", "MemberController#publicPlans",
+        "MemberController#claim", "MemberController#publicPlans", "MemberController#avatarImage",
         "PublicPartnerController#partners", "ReferenceDefaultsController#publicDefaults",
         "ReleaseController#check",
         // Token-protected, not role-protected: the release pipeline has no account (owner decision 2026-11-24).
