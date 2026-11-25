@@ -143,6 +143,18 @@ class MemberAvatarServiceTest {
   }
 
   @Test
+  void aBusyImageProcessorIsAServerErrorThatStoresNothing() {
+    var busy = mock(ImageProcessor.class);
+    var rejected = mock(ImageProcessor.Rejected.class);
+    when(rejected.failure()).thenReturn(ImageProcessor.Failure.BUSY);
+    when(busy.process(any())).thenThrow(rejected);
+    var service = new MemberAvatarService(repository, actors, store, busy, new TransactionTemplate(transactions),
+        Clock.fixed(NOW, ZoneOffset.UTC));
+    refused(() -> service.upload(member, session, new byte[] {1}), Kind.UNAVAILABLE, "IMAGE_PROCESSING_BUSY");
+    nothingStored();
+  }
+
+  @Test
   void replacingRemovesTheOldObject() throws Exception {
     var service = service(store);
     service.upload(member, session, png());

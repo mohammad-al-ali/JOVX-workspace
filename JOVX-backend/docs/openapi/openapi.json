@@ -1128,7 +1128,7 @@
       "put" : {
         "tags" : [ "member-controller" ],
         "summary" : "Upload or replace the signed-in member's picture",
-        "description" : "Multipart part 'file': JPEG, PNG or WebP up to 2 MB; stored re-encoded as JPEG without metadata. 400 IMAGE_TOO_LARGE, IMAGE_TYPE_NOT_ALLOWED or IMAGE_UNREADABLE; 413 IMAGE_TOO_LARGE above the request limit; 409 AVATAR_CHANGE_LIMIT after 10 uploads in 24 hours; 502 IMAGE_STORAGE_FAILED; 503 IMAGE_STORAGE_NOT_CONFIGURED. A refused call keeps the previous picture.",
+        "description" : "Multipart part 'file': JPEG, PNG or WebP up to 2 MB; stored re-encoded as JPEG without metadata. 400 IMAGE_TOO_LARGE, IMAGE_TYPE_NOT_ALLOWED or IMAGE_UNREADABLE; 413 IMAGE_TOO_LARGE above the request limit; 409 AVATAR_CHANGE_LIMIT after 10 uploads in 24 hours; 502 IMAGE_STORAGE_FAILED; 503 IMAGE_STORAGE_NOT_CONFIGURED, or IMAGE_PROCESSING_BUSY (retry shortly). A refused call keeps the previous picture.",
         "operationId" : "uploadAvatar",
         "requestBody" : {
           "content" : {
@@ -1153,6 +1153,36 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/AvatarView"
+                }
+              }
+            }
+          },
+          "413" : {
+            "description" : "IMAGE_TOO_LARGE: over the request limit",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502" : {
+            "description" : "IMAGE_STORAGE_FAILED",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "IMAGE_STORAGE_NOT_CONFIGURED or IMAGE_PROCESSING_BUSY",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
                 }
               }
             }
@@ -10484,7 +10514,8 @@
           "avatarUrl" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "avatarUrl" ]
       },
       "DeviceRequest" : {
         "type" : "object",

@@ -7,6 +7,9 @@ import com.jovx.api.membership.dto.MembershipDtos.*;
 import com.jovx.api.membership.service.MemberAvatarService;
 import com.jovx.api.membership.service.MemberSelfService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.List;
@@ -24,6 +27,8 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @Profile("local-postgres")
 public class MemberController {
+  /** The shared error schema, registered by the OpenAPI configuration. */
+  private static final String API_ERROR = "#/components/schemas/ApiError";
   private final MemberSelfService service;
   private final MemberAvatarService avatars;
   public MemberController(MemberSelfService service, MemberAvatarService avatars) {
@@ -67,7 +72,15 @@ public class MemberController {
       description = "Multipart part 'file': JPEG, PNG or WebP up to 2 MB; stored re-encoded as JPEG without metadata."
           + " 400 IMAGE_TOO_LARGE, IMAGE_TYPE_NOT_ALLOWED or IMAGE_UNREADABLE; 413 IMAGE_TOO_LARGE above the request"
           + " limit; 409 AVATAR_CHANGE_LIMIT after 10 uploads in 24 hours; 502 IMAGE_STORAGE_FAILED;"
-          + " 503 IMAGE_STORAGE_NOT_CONFIGURED. A refused call keeps the previous picture.")
+          + " 503 IMAGE_STORAGE_NOT_CONFIGURED, or IMAGE_PROCESSING_BUSY (retry shortly)."
+          + " A refused call keeps the previous picture.")
+  @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
+  @ApiResponse(responseCode = "413", description = "IMAGE_TOO_LARGE: over the request limit",
+      content = @Content(mediaType = "application/json", schema = @Schema(ref = API_ERROR)))
+  @ApiResponse(responseCode = "502", description = "IMAGE_STORAGE_FAILED",
+      content = @Content(mediaType = "application/json", schema = @Schema(ref = API_ERROR)))
+  @ApiResponse(responseCode = "503", description = "IMAGE_STORAGE_NOT_CONFIGURED or IMAGE_PROCESSING_BUSY",
+      content = @Content(mediaType = "application/json", schema = @Schema(ref = API_ERROR)))
   public AvatarView uploadAvatar(JwtAuthenticationToken a, @RequestPart("file") MultipartFile file) {
     byte[] bytes;
     try {

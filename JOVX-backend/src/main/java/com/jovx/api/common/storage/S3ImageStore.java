@@ -29,11 +29,22 @@ public final class S3ImageStore implements ImageStore, AutoCloseable {
         .build();
   }
 
+  S3ImageStore(S3Client client, String bucket, String publicBase) {
+    this.client = client;
+    this.bucket = bucket;
+    this.publicBase = publicBase;
+  }
+
   public boolean configured() { return true; }
 
   public void put(String key, byte[] bytes, String contentType) {
-    client.putObject(b -> b.bucket(bucket).key(key).contentType(contentType)
-        .cacheControl("public, max-age=31536000, immutable"), RequestBody.fromBytes(bytes));
+    client.putObject(b -> b.bucket(bucket).key(key).contentType(contentType).cacheControl(cacheControl(key)),
+        RequestBody.fromBytes(bytes));
+  }
+
+  /** Personal pictures are cached for a day so a removed one soon disappears; every other key never changes. */
+  private static String cacheControl(String key) {
+    return key.startsWith("avatars/") ? "public, max-age=86400" : "public, max-age=31536000, immutable";
   }
 
   public void delete(String key) {

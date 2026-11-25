@@ -121,7 +121,7 @@ public final class MembershipDtos {
   }
 
   /** The picture just stored; same form as {@code MemberProfile.avatarUrl}. */
-  public record AvatarView(String avatarUrl) {}
+  public record AvatarView(@Schema(requiredMode = Schema.RequiredMode.REQUIRED) String avatarUrl) {}
 
   /** A calendar date as {@code yyyy-MM-dd}; null (or an omitted field) clears the stored one. */
   public record BirthDateRequest(@Pattern(regexp = "[0-9]{4}-[0-9]{2}-[0-9]{2}") String birthDate) {

@@ -157,11 +157,12 @@ public class CatalogService {
     ImageProcessor.Processed processed;
     try { processed = processor.process(upload); }
     catch (ImageProcessor.Rejected e) {
-      throw fail(Kind.INVALID, switch (e.failure()) {
-        case TOO_LARGE -> "IMAGE_TOO_LARGE";
-        case UNSUPPORTED -> "IMAGE_TYPE_NOT_ALLOWED";
-        case UNREADABLE -> "IMAGE_UNREADABLE";
-      });
+      throw switch (e.failure()) {
+        case TOO_LARGE -> fail(Kind.INVALID, "IMAGE_TOO_LARGE");
+        case UNSUPPORTED -> fail(Kind.INVALID, "IMAGE_TYPE_NOT_ALLOWED");
+        case UNREADABLE -> fail(Kind.INVALID, "IMAGE_UNREADABLE");
+        case BUSY -> fail(Kind.UNAVAILABLE, "IMAGE_PROCESSING_BUSY");
+      };
     }
     // Authorize before storing anything; store outside the transaction, then record it.
     tx.executeWithoutResult(s -> {

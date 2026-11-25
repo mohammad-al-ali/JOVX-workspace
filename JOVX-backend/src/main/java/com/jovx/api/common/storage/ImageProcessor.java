@@ -7,20 +7,34 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.time.Duration;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageWriteParam;
+import javax.imageio.stream.MemoryCacheImageInputStream;
 
 /**
  * Decision 64: JPEG, PNG or WebP up to 2 MB; the type is detected from the bytes, never trusted
- * from the request. Output is always a re-encoded JPEG of at most 1200 px, which also strips metadata.
+ * from the request. Output is always a re-encoded JPEG of at most 1200 px, turned upright according
+ * to the JPEG's EXIF orientation, which also strips metadata.
+ *
+ * <p>Memory is bounded for a small instance: source dimensions are capped, large images are subsampled
+ * while decoding, and one shared instance works on one image at a time with a short waiting line.
  */
 public final class ImageProcessor {
   public static final int MAX_BYTES = 2 * 1024 * 1024;
   static final int MAX_EDGE = 1200;
   static final int MAX_SOURCE_PIXELS = 40_000_000;
+  /** Decoders buffer whole source rows, so a single edge is bounded as well as the area. */
+  static final int MAX_SOURCE_EDGE = 12_000;
+  /** The WebP decoder holds the whole picture (about 25 bytes a pixel) and is slow when it is lossless. */
+  static final int MAX_WEBP_PIXELS = 4_000_000;
+  static final int MAX_WAITING = 4;
+  private static final Duration MAX_WAIT = Duration.ofSeconds(10);
 
-  public enum Failure { TOO_LARGE, UNSUPPORTED, UNREADABLE }
+  public enum Failure { TOO_LARGE, UNSUPPORTED, UNREADABLE, BUSY }
 
   public static final class Rejected extends RuntimeException {
     private final Failure failure;
@@ -30,36 +44,87 @@ public final class ImageProcessor {
 
   public record Processed(byte[] bytes, String contentType) {}
 
+  /** One permit: the image being decoded and resized. */
+  private final Semaphore working;
+  /** The image being worked on plus those allowed to wait for it; anything beyond is refused at once. */
+  private final Semaphore admitted;
+  private final Duration maxWait;
+
+  public ImageProcessor() {
+    this(new Semaphore(1, true), MAX_WAITING, MAX_WAIT);
+  }
+
+  ImageProcessor(Semaphore working, int maxWaiting, Duration maxWait) {
+    this.working = working;
+    this.admitted = new Semaphore(1 + maxWaiting);
+    this.maxWait = maxWait;
+  }
+
   public Processed process(byte[] input) {
     if (input == null || input.length == 0 || input.length > MAX_BYTES) throw new Rejected(Failure.TOO_LARGE);
     if (!jpeg(input) && !png(input) && !webp(input)) throw new Rejected(Failure.UNSUPPORTED);
-    BufferedImage source = decode(input);
-    double scale = Math.min(1.0, (double) MAX_EDGE / Math.max(source.getWidth(), source.getHeight()));
-    int w = Math.max(1, (int) Math.round(source.getWidth() * scale)), h = Math.max(1, (int) Math.round(source.getHeight() * scale));
-    var target = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+    if (webp(input) && WebpDimensions.largestPixelCount(input) > MAX_WEBP_PIXELS) throw new Rejected(Failure.UNREADABLE);
+    if (!admitted.tryAcquire()) throw new Rejected(Failure.BUSY);
+    try {
+      if (!working.tryAcquire(maxWait.toMillis(), TimeUnit.MILLISECONDS)) throw new Rejected(Failure.BUSY);
+      try {
+        return reencode(input);
+      } finally {
+        working.release();
+      }
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new Rejected(Failure.BUSY);
+    } finally {
+      admitted.release();
+    }
+  }
+
+  private static Processed reencode(byte[] input) {
+    Decoded decoded = decode(input);
+    // The output size follows the original dimensions, not the subsampled ones.
+    double scale = Math.min(1.0, (double) MAX_EDGE / Math.max(decoded.width(), decoded.height()));
+    int w = Math.max(1, (int) Math.round(decoded.width() * scale));
+    int h = Math.max(1, (int) Math.round(decoded.height() * scale));
+    int orientation = jpeg(input) ? ExifOrientation.of(input) : ExifOrientation.UPRIGHT;
+    boolean sideways = ExifOrientation.swapsEdges(orientation);
+    var target = new BufferedImage(sideways ? h : w, sideways ? w : h, BufferedImage.TYPE_INT_RGB);
     Graphics2D g = target.createGraphics();
     try {
       g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
       g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
       g.setColor(Color.WHITE); // transparent PNG/WebP areas become white
-      g.fillRect(0, 0, w, h);
-      g.drawImage(source, 0, 0, w, h, null);
+      g.fillRect(0, 0, target.getWidth(), target.getHeight());
+      g.transform(ExifOrientation.transform(orientation, w, h));
+      g.drawImage(decoded.image(), 0, 0, w, h, null);
     } finally {
       g.dispose();
     }
     return new Processed(jpegBytes(target), "image/jpeg");
   }
 
-  /** Reads the header dimensions first, so a small file cannot expand into a huge bitmap. */
-  private static BufferedImage decode(byte[] input) {
-    try (var stream = ImageIO.createImageInputStream(new ByteArrayInputStream(input))) {
+  /** The decoded (possibly subsampled) pixels and the dimensions of the original. */
+  private record Decoded(BufferedImage image, int width, int height) {}
+
+  /**
+   * Reads the header dimensions first, so a small file cannot expand into a huge bitmap, then keeps only
+   * every n-th pixel so that the longer edge stays between {@value #MAX_EDGE} and twice that.
+   */
+  private static Decoded decode(byte[] input) {
+    // Held in memory: some decoders seek constantly, which is very slow on the default file-backed stream.
+    try (var stream = new MemoryCacheImageInputStream(new ByteArrayInputStream(input))) {
       var readers = ImageIO.getImageReaders(stream);
       if (!readers.hasNext()) throw new Rejected(Failure.UNREADABLE);
       var reader = readers.next();
       try {
         reader.setInput(stream, true, true);
-        if ((long) reader.getWidth(0) * reader.getHeight(0) > MAX_SOURCE_PIXELS) throw new Rejected(Failure.UNREADABLE);
-        return reader.read(0);
+        int width = reader.getWidth(0), height = reader.getHeight(0);
+        if (width > MAX_SOURCE_EDGE || height > MAX_SOURCE_EDGE || (long) width * height > MAX_SOURCE_PIXELS)
+          throw new Rejected(Failure.UNREADABLE);
+        int step = Math.max(1, Math.max(width, height) / MAX_EDGE);
+        var param = reader.getDefaultReadParam();
+        param.setSourceSubsampling(step, step, 0, 0);
+        return new Decoded(reader.read(0, param), width, height);
       } finally {
         reader.dispose();
       }
