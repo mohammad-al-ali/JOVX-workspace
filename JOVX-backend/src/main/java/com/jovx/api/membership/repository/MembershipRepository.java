@@ -166,6 +166,12 @@ public final class MembershipRepository {
     return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM members WHERE account_id=?)", Boolean.class, account.toString()));
   }
 
+  /** Exact match on the stored member number. */
+  public Optional<UUID> accountByMemberNumber(String number) {
+    return first(jdbc.query("SELECT account_id FROM members WHERE member_number=?",
+        (r, i) -> UUID.fromString(r.getString(1).strip()), number));
+  }
+
   public List<Member> membersByNumber(String fragment, int limit) {
     return jdbc.query("SELECT " + MEMBER_COLUMNS + " FROM members WHERE member_number ILIKE ? ORDER BY created_at DESC LIMIT ?",
         MEMBER, "%" + fragment.replaceAll("[^A-Za-z0-9-]", "") + "%", limit);

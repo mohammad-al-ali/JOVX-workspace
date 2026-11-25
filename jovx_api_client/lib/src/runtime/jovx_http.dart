@@ -17,7 +17,9 @@ bool _isPublic(String path) =>
 ///
 /// * attaches `Authorization: Bearer ...` to non-public calls,
 /// * on a 401 refreshes the session once (concurrent calls share one refresh) and retries,
-/// * when refresh fails clears the tokens and calls [onSessionExpired],
+/// * only when the refresh endpoint answers 401 clears the tokens and calls [onSessionExpired]
+///   (no answer, a server or proxy fault, or an unexpected body keeps the session),
+/// * never follows redirects: an API has none, and a redirect must not carry tokens elsewhere,
 /// * turns every failure into an [ApiFailure] (available as `DioException.error`).
 Dio createJovxDio({
   required String baseUrl,
@@ -31,6 +33,7 @@ Dio createJovxDio({
     baseUrl: baseUrl,
     connectTimeout: connectTimeout,
     receiveTimeout: receiveTimeout,
+    followRedirects: false,
     headers: const {'Accept': 'application/json'},
   ));
   dio.interceptors
@@ -92,21 +95,46 @@ final class _AuthInterceptor extends Interceptor {
       return null;
     }
     try {
-      // A bare Dio (same transport) so this call never re-enters the interceptor.
-      final bare = Dio(BaseOptions(baseUrl: _baseUrl))..httpClientAdapter = _dio.httpClientAdapter;
+      // A bare Dio (same transport, same limits) so this call never re-enters the
+      // interceptor and a hung refresh cannot block every request waiting on it.
+      final bare = Dio(BaseOptions(
+        baseUrl: _baseUrl,
+        connectTimeout: _dio.options.connectTimeout,
+        receiveTimeout: _dio.options.receiveTimeout,
+        followRedirects: false,
+      ))
+        ..httpClientAdapter = _dio.httpClientAdapter;
       final result = await AuthControllerClient(bare).refresh(body: Refresh(refreshToken: stored.refreshToken));
       final session = result.session;
       final access = session?.accessToken;
       final refresh = session?.refreshToken;
-      if (access == null || refresh == null) throw StateError('Malformed refresh response');
+      if (access == null || refresh == null) return null;
       final next = AuthTokens(accessToken: access, refreshToken: refresh);
+      // Signed out or signed in again while refreshing: never restore the old session.
+      if (!await _stillStored(stored)) return null;
       await _tokens.write(next);
       return next;
+    } on DioException catch (error) {
+      // Only the server saying "this refresh token is not valid" (401) ends the session.
+      // No answer, 5xx, 429, or a 400/403/404 from a proxy or a half-finished deploy says
+      // nothing about the session: keep it and fail just this request.
+      if (error.response?.statusCode == 401) return _expire(stored);
+      return null;
     } on Object {
-      await _tokens.clear();
-      _onExpired?.call();
+      // A 200 with a body we cannot read is a server fault, not a rejected session.
       return null;
     }
+  }
+
+  Future<bool> _stillStored(AuthTokens tokens) async =>
+      (await _tokens.read())?.refreshToken == tokens.refreshToken;
+
+  Future<AuthTokens?> _expire(AuthTokens rejected) async {
+    if (await _stillStored(rejected)) {
+      await _tokens.clear();
+      _onExpired?.call();
+    }
+    return null;
   }
 
   DioException _withFailure(DioException error) =>

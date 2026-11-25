@@ -24,6 +24,19 @@ void main() {
       expect(ApiConfig.resolve('', isDebug: true), 'http://10.0.2.2:18080');
       expect(() => ApiConfig.resolve('', isDebug: false), throwsStateError);
     });
+    test('a release build refuses a base URL that is not https', () {
+      for (final url in ['http://api.example.com', 'HTTP://api.example.com/', 'api.example.com', 'ftp://x', 'https://']) {
+        expect(
+          () => ApiConfig.resolve(url, isDebug: false),
+          throwsA(isA<StateError>().having((e) => e.message, 'message', contains('https'))),
+          reason: url,
+        );
+      }
+      expect(ApiConfig.resolve(' HTTPS://api.example.com ', isDebug: false), 'HTTPS://api.example.com');
+    });
+    test('a debug build may still use plain http', () {
+      expect(ApiConfig.resolve('http://192.168.1.20:18080/', isDebug: true), 'http://192.168.1.20:18080');
+    });
   });
 
   test('the API provider builds on the shared Dio and the injected token store', () {

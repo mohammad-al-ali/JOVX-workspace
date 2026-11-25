@@ -1,3 +1,8 @@
+import 'package:dio/dio.dart' show DioException;
+import 'package:jovx_api_client/jovx_api_client.dart' as spring;
+
+import '../../../core/network/api_error_bridge.dart';
+import '../../../core/network/api_providers.dart';
 import '../../../core/network/jovx_api.dart';
 import '../../../core/network/jovx_endpoints.dart';
 import '../../../core/storage/session_store.dart';
@@ -81,24 +86,56 @@ class MemberSnapshot {
   }
 }
 
+/// The Spring profile as the snapshot the member screens already render.
+///
+/// Phone, avatar, family slots, savings, points and recent transactions are not
+/// part of `/api/v1/member/me`; they stay empty until their features migrate.
+MemberSnapshot memberSnapshotFromProfile(spring.MemberProfile profile) {
+  return MemberSnapshot(
+    name: profile.name ?? '',
+    phone: '',
+    memberNumber: profile.memberNumber ?? '',
+    status: memberStatusFromProfile(profile),
+    planNameAr: profile.planName ?? '',
+    expiresAt: profile.expiresAt?.toLocal(),
+    familySlots: 0,
+    daysRemaining: 0,
+    savings: 0,
+    points: 0,
+    avatarUrl: '',
+    membershipKind: 'primary',
+    primaryMembershipId: '',
+    recentTransactions: const [],
+  );
+}
+
+/// The server's term state and card status as the status text the screens know.
+String memberStatusFromProfile(spring.MemberProfile profile) {
+  if (profile.card?.status?.toJson() == 'SUSPENDED') return 'suspended';
+  return profile.state?.toJson() == 'EXPIRED' ? 'expired' : 'active';
+}
+
 class MemberRepository {
   final JovxApi api;
   final SessionStore sessions;
-  MemberRepository({JovxApi? api, SessionStore? sessions})
+  final spring.JovxApi? _memberApi;
+  MemberRepository({JovxApi? api, SessionStore? sessions, spring.JovxApi? memberApi})
       : api = api ?? JovxApi(),
-        sessions = sessions ?? SessionStore();
+        sessions = sessions ?? SessionStore(),
+        _memberApi = memberApi;
 
-  Future<MemberSnapshot> me() async {
-    final session = await sessions.readMember();
-    if (session == null) throw JovxApiException('AUTH_REQUIRED');
-    final data = await api.function(
-      JovxEndpoints.memberMe,
-      method: 'GET',
-      session: session,
-      query: const {'mode': 'summary'},
-    );
-    return MemberSnapshot.fromJson(data);
+  /// The signed-in member's profile from the Spring API.
+  Future<spring.MemberProfile> profile() async {
+    if (await sessions.readMember() == null) throw JovxApiException('AUTH_REQUIRED');
+    final spring.JovxApi client = _memberApi ?? appContainer.read(jovxApiProvider);
+    try {
+      return await client.memberController.me();
+    } on DioException catch (error) {
+      throw legacyApiException(error);
+    }
   }
+
+  Future<MemberSnapshot> me() async => memberSnapshotFromProfile(await profile());
 
   Future<String> uploadAvatar(String jpegDataUri) async {
     final session = await sessions.readMember();

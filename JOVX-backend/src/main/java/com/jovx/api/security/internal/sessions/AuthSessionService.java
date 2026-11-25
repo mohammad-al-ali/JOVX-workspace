@@ -2,6 +2,7 @@ package com.jovx.api.security.internal.sessions;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.jovx.api.security.api.LoginEligibility;
+import com.jovx.api.security.api.LoginIdentifier;
 import com.jovx.api.security.internal.accounts.InternationalPhone;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -39,23 +40,29 @@ public final class AuthSessionService implements com.jovx.api.security.api.Admin
     private final Clock clock;
     private final AuthSettings settings;
     private final List<LoginEligibility> eligibility;
+    private final List<LoginIdentifier> identifiers;
     private final PasswordEncoder pins;
 
     public AuthSessionService(DataSource source, AuthenticationManager authentication, JwtEncoder signer,
-        String issuer, String audience, Clock clock, AuthSettings settings, List<LoginEligibility> eligibility, PasswordEncoder pins) {
+        String issuer, String audience, Clock clock, AuthSettings settings, List<LoginEligibility> eligibility,
+        List<LoginIdentifier> identifiers, PasswordEncoder pins) {
+        this.identifiers = List.copyOf(identifiers);
         jdbc = new JdbcTemplate(source); roles = new com.jovx.api.security.internal.roles.RoleStore(source); tx = new TransactionTemplate(new JdbcTransactionManager(source));
         this.authentication = authentication; this.signer = signer; this.issuer = issuer; this.audience = audience;
         this.clock = clock; this.settings = settings; this.eligibility = List.copyOf(eligibility); this.pins = pins;
     }
 
-    public LoginResult login(String inputPhone, String pin) {
-        final String phone;
-        try { phone = InternationalPhone.normalize(inputPhone); }
-        catch (IllegalArgumentException ex) { throw AuthFailure.invalid(); }
+    /** The identifier is a phone number, or another identifier an owning module resolves (a member number). */
+    public LoginResult login(String identifier, String pin) {
+        String normalized = null;
+        try { normalized = InternationalPhone.normalize(identifier); }
+        catch (IllegalArgumentException ex) { /* Not a phone: it may be a module identifier. */ }
+        final String typedPhone = normalized;
         Outcome outcome = tx.execute(status -> {
-            Account account = byPhone(phone);
+            Account account = typedPhone != null ? byPhone(typedPhone) : byIdentifier(identifier);
             if (account == null) {
-                try { authentication.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(phone, pin)); }
+                // An unknown or malformed identifier costs the same PIN check as a known one.
+                try { authentication.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(typedPhone != null ? typedPhone : String.valueOf(identifier), pin)); }
                 catch (org.springframework.security.authentication.AuthenticationServiceException ex) { throw ex; }
                 catch (AuthenticationException ignored) { /* Keep Spring's unknown-user timing protection. */ }
                 return Outcome.fail(AuthFailure.invalid());
@@ -65,7 +72,7 @@ public final class AuthSessionService implements com.jovx.api.security.api.Admin
             if (account.lockedUntil() != null && account.lockedUntil().isAfter(now)) {
                 return Outcome.fail(locked(now, account.lockedUntil()));
             }
-            try { authentication.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(phone, pin)); }
+            try { authentication.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(account.phone(), pin)); }
             catch (org.springframework.security.authentication.AuthenticationServiceException ex) { throw ex; }
             catch (AuthenticationException ex) {
                 int attempts = (account.lockedUntil() == null ? account.failed() : 0) + 1;
@@ -238,6 +245,13 @@ public final class AuthSessionService implements com.jovx.api.security.api.Admin
             UUID.randomUUID().toString(), id == null ? null : id.toString(), action, sid == null ? null : sid.toString(), timestamp(clock.instant()));
     }
     private Account byPhone(String phone) { return account("a.phone_e164=?", phone, true); }
+    private Account byIdentifier(String identifier) {
+        for (var resolver : identifiers) {
+            var id = resolver.accountFor(identifier);
+            if (id.isPresent()) return byId(id.get());
+        }
+        return null;
+    }
     private Account byId(UUID id) { return account("a.id=?", id.toString(), true); }
     private Account account(String predicate, String value, boolean lock) {
         var rows = jdbc.query("SELECT a.id,a.phone_e164,r.\"key\",a.status,a.failed_pin_attempts,a.locked_until,a.pin_hash FROM users a JOIN roles r ON r.id=a.role_id WHERE " + predicate + (lock ? " FOR UPDATE" : ""),

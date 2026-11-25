@@ -1,29 +1,56 @@
 import '../../../core/config/jovx_config.dart';
 import '../../../core/network/jovx_api.dart';
 import '../../../core/network/jovx_endpoints.dart';
+import 'package:jovx_api_client/jovx_api_client.dart' show MemberProfile;
+
 import '../../../core/storage/session_store.dart';
+import '../../../core/utils/jovx_member_presentation.dart';
+import '../../member/data/member_repository.dart';
 import '../domain/account_models.dart';
+
+/// The Spring profile as the account screen's details. Fields the API does not
+/// serve yet (phone, birth date, avatar, plan code, savings, points) stay empty.
+AccountDetails accountDetailsFromProfile(MemberProfile profile) {
+  final expiresAt = profile.expiresAt?.toLocal();
+  return AccountDetails(
+    name: profile.name ?? '',
+    phone: '',
+    avatarUrl: '',
+    accountStatus: '',
+    profileCreatedAt: null,
+    memberNumber: profile.memberNumber ?? '',
+    planCode: '',
+    planName: profile.planName ?? '',
+    membershipStatus: memberStatusFromProfile(profile),
+    activatedAt: null,
+    startsAt: profile.startsAt?.toLocal(),
+    expiresAt: expiresAt,
+    daysRemaining: JovxMemberPresentation.daysRemaining(expiresAt: expiresAt),
+    familySlots: 0,
+    savingsSyp: 0,
+    pointsBalance: 0,
+    cardPublicId: profile.card?.maskedCode ?? '',
+    cardStatus: (profile.card?.status?.toJson() ?? '').toLowerCase(),
+    cardExpiresAt: null,
+  );
+}
 
 class AccountRepository {
   final JovxApi api;
   final SessionStore sessions;
 
+  final MemberRepository members;
+
   AccountRepository({
     JovxApi? api,
     SessionStore? sessions,
+    MemberRepository? members,
   })  : api = api ?? JovxApi(),
-        sessions = sessions ?? SessionStore();
+        sessions = sessions ?? SessionStore(),
+        members = members ?? MemberRepository(sessions: sessions);
 
-  Future<AccountDetails> loadDetails() async {
-    final session = await _memberSession();
-    final data = await api.function(
-      JovxEndpoints.memberMe,
-      method: 'GET',
-      session: session,
-      query: const {'mode': 'account'},
-    );
-    return AccountDetails.fromJson(data);
-  }
+  Future<AccountDetails> loadDetails() async =>
+      accountDetailsFromProfile(await members.profile());
 
   Future<AccountDeletionRequest?> deletionStatus() async {
     final session = await _memberSession();

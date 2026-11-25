@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/app/jovx_controller.dart';
+import '../../../core/localization/jovx_locale.dart';
 import '../../../core/network/jovx_api.dart';
 import '../data/auth_repository.dart';
 import '../../../core/design/jovx_spacing.dart';
@@ -37,7 +38,11 @@ class _FamilyAccessScreenState extends State<FamilyAccessScreen> {
       if (!mounted) return;
       Navigator.of(context).popUntil((route) => route.isFirst);
     } on JovxApiException catch (e) {
-      if (mounted) setState(() => error = familyAccessErrorText(e));
+      if (mounted) {
+        setState(() => error = e.code == memberSignInUnavailableCode
+            ? JovxEntryStrings(widget.controller.appLanguage).signInMethodUnavailable
+            : familyAccessErrorText(e));
+      }
     } catch (_) {
       if (mounted) setState(() => error = 'تعذر الدخول. تحقق من الاتصال وحاول مجدداً.');
     } finally { if (mounted) setState(() => busy = false); }

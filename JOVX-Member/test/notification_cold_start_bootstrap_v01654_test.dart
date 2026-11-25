@@ -8,10 +8,10 @@ void main() {
   ).readAsStringSync();
 
   assert(mainSource.contains('void main()'));
-  assert(mainSource.contains('runApp(ProviderScope(child: JovxApp(controller: controller)))'));
+  assert(mainSource.contains('runApp(UncontrolledProviderScope(container: appContainer, child: JovxApp(controller: controller)))'));
   assert(mainSource.contains('JovxNotificationPushService.instance.initialize'));
   assert(
-    mainSource.indexOf('runApp(ProviderScope(child: JovxApp(controller: controller)))') <
+    mainSource.indexOf('runApp(UncontrolledProviderScope(container: appContainer, child: JovxApp(controller: controller)))') <
         mainSource.indexOf('JovxNotificationPushService.instance.initialize'),
   );
 

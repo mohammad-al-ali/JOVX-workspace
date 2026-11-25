@@ -96,7 +96,8 @@ HomeBootstrapSnapshot bootstrap(String number) => HomeBootstrapSnapshot(
 );
 
 StoredSession session(String id) => StoredSession(
-  accessToken: id, refreshToken: 'test-refresh-$id',
+  // A Spring session: the only kind the controller accepts.
+  accessToken: id, refreshToken: 'r1.${id.padRight(43, 'x')}',
 );
 
 void main() {

@@ -189,6 +189,63 @@ class JovxEntryStrings {
         ku: 'Têketin neçû serî. Agahî û girêdana xwe kontrol bike.',
         en: 'Could not sign in. Check your details and connection.',
       );
+
+  // Sign-in failures and session expiry. Kurdish shows the English text until
+  // a reviewed Kurdish translation exists; do not machine-translate it here.
+  String get loginInvalidCredentials => _pick(
+        ar: 'رقم العضوية أو الهاتف أو PIN غير صحيح.',
+        ku: 'The membership number, phone or PIN is incorrect.',
+        en: 'The membership number, phone or PIN is incorrect.',
+      );
+  String loginLocked(int? minutes) => minutes == null
+      ? _pick(
+          ar: 'تم قفل الدخول مؤقتاً. حاول لاحقاً.',
+          ku: 'Sign-in is temporarily locked. Try again later.',
+          en: 'Sign-in is temporarily locked. Try again later.',
+        )
+      : _pick(
+          ar: 'تم قفل الدخول مؤقتاً. حاول بعد $minutes دقيقة.',
+          ku: 'Sign-in is temporarily locked. Try again in $minutes min.',
+          en: 'Sign-in is temporarily locked. Try again in $minutes min.',
+        );
+  String loginRateLimited(int? minutes) => minutes == null
+      ? _pick(
+          ar: 'محاولات كثيرة جداً. حاول لاحقاً.',
+          ku: 'Too many attempts. Try again later.',
+          en: 'Too many attempts. Try again later.',
+        )
+      : _pick(
+          ar: 'محاولات كثيرة جداً. حاول بعد $minutes دقيقة.',
+          ku: 'Too many attempts. Try again in $minutes min.',
+          en: 'Too many attempts. Try again in $minutes min.',
+        );
+  String get loginNotAMember => _pick(
+        ar: 'هذا الحساب ليس حساب عضو. استخدم دخول الشركاء.',
+        ku: 'This is not a member account. Use partner sign in.',
+        en: 'This is not a member account. Use partner sign in.',
+      );
+  String get loginNetwork => _pick(
+        ar: 'تعذر الاتصال بالسيرفر. تحقق من الإنترنت.',
+        ku: 'Could not reach the server. Check your internet connection.',
+        en: 'Could not reach the server. Check your internet connection.',
+      );
+  String get loginTryAgain => _pick(
+        ar: 'تعذر تسجيل الدخول. حاول مرة أخرى.',
+        ku: 'Could not sign in. Try again.',
+        en: 'Could not sign in. Try again.',
+      );
+  String get signInMethodUnavailable => _pick(
+        ar: 'هذه الطريقة في الدخول غير متاحة في هذا الإصدار بعد.',
+        // Kurdish needs a reviewed translation; English until then.
+        ku: 'This sign-in method is not available in this version yet.',
+        en: 'This sign-in method is not available in this version yet.',
+      );
+  String get sessionExpired => _pick(
+        ar: 'انتهت جلسة الدخول. سجّل الدخول من جديد.',
+        ku: 'Your session has ended. Sign in again.',
+        en: 'Your session has ended. Sign in again.',
+      );
+
   String get otherLoginOptions => _pick(ar: 'الدخول بطرق أخرى', ku: 'Bi rêyên din têkeve', en: 'Other ways to sign in');
   String get otherLoginHint => _pick(ar: 'اختر الدخول برقم الهاتف، كعضو من العائلة، كزائر أو كشريك.', ku: 'Bi telefonê, wek endamê malbatê, mêvan an hevkar têkeve.', en: 'Use phone sign-in, family access, guest mode or partner access.');
   String get chooseLoginType => _pick(ar: 'اختر نوع الدخول المناسب لك.', ku: 'Cureyê têketinê yê guncaw hilbijêre.', en: 'Choose the sign-in type that fits you.');

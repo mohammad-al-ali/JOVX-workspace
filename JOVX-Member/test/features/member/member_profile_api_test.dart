@@ -1,0 +1,179 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:jovx_api_client/jovx_api_client.dart' as spring;
+import 'package:jovx_flutter_clean/core/network/jovx_api.dart';
+import 'package:jovx_flutter_clean/core/network/member_session_token_store.dart';
+import 'package:jovx_flutter_clean/core/storage/session_store.dart';
+import 'package:jovx_flutter_clean/core/utils/jovx_member_presentation.dart';
+import 'package:jovx_flutter_clean/features/account/data/account_repository.dart';
+import 'package:jovx_flutter_clean/features/member/data/member_repository.dart';
+
+/// A refresh token in the shape the Spring API issues.
+final _springRefresh = 'r1.${'A' * 43}';
+
+class _Sessions extends SessionStore {
+  StoredSession? stored = StoredSession(accessToken: 'access', refreshToken: _springRefresh);
+  int cleared = 0;
+
+  @override
+  StoredSession? get currentMember => stored;
+  @override
+  int get memberGeneration => cleared;
+  @override
+  Future<StoredSession?> readMember() async => stored;
+  @override
+  Future<void> writeMember(StoredSession session, {int? expectedGeneration}) async => stored = session;
+  @override
+  Future<void> clearMember() async {
+    stored = null;
+    cleared++;
+  }
+}
+
+class _Server implements HttpClientAdapter {
+  _Server(this.respond);
+  final ResponseBody Function(RequestOptions) respond;
+  final calls = <String>[];
+
+  @override
+  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? body, Future<void>? cancel) async {
+    calls.add('${options.method} ${options.path}');
+    return respond(options);
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+ResponseBody _json(int status, Object body) => ResponseBody.fromString(
+      jsonEncode(body),
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
+
+Map<String, Object?> _profile({String state = 'ACTIVE', String card = 'ASSIGNED'}) => {
+      'id': '7b0c2f4e-3d2a-4a53-9c1e-5a8d0d6f1a11',
+      'memberNumber': 'JVX-000042',
+      'name': 'عضو اختبار',
+      'planName': 'ذهبية',
+      'startsAt': '2026-06-01T09:00:00Z',
+      'expiresAt': '2099-12-01T09:00:00Z',
+      'state': state,
+      'card': {'maskedCode': '•••• 1234', 'status': card},
+      'canShowQr': true,
+    };
+
+void main() {
+  late _Sessions sessions;
+
+  MemberRepository repository(_Server server) {
+    final dio = Dio(BaseOptions(baseUrl: 'http://test'))..httpClientAdapter = server;
+    return MemberRepository(sessions: sessions, memberApi: spring.JovxApi(dio));
+  }
+
+  setUp(() => sessions = _Sessions());
+
+  test('me reads the Spring profile into the member snapshot', () async {
+    final server = _Server((_) => _json(200, _profile()));
+    final member = await repository(server).me();
+
+    expect(server.calls, ['GET /api/v1/member/me']);
+    expect(member.memberNumber, 'JVX-000042');
+    expect(member.name, 'عضو اختبار');
+    expect(member.planNameAr, 'ذهبية');
+    expect(member.expiresAt, DateTime.parse('2099-12-01T09:00:00Z').toLocal());
+    expect(member.membershipState, JovxMembershipState.active);
+    expect(member.isPrimary, isTrue);
+  });
+
+  test('server term state and card status decide the shown status', () {
+    String status(Map<String, Object?> json) => memberStatusFromProfile(spring.MemberProfile.fromJson(json));
+    expect(status(_profile()), 'active');
+    expect(status(_profile(state: 'EXPIRED')), 'expired');
+    expect(status(_profile(card: 'SUSPENDED')), 'suspended');
+    expect(status(_profile(state: 'EXPIRED', card: 'SUSPENDED')), 'suspended');
+  });
+
+  test('profile failures surface as the codes the account screens handle', () async {
+    Future<String> code(_Server server) async {
+      try {
+        await repository(server).me();
+      } on JovxApiException catch (e) {
+        return e.code;
+      }
+      fail('expected a failure');
+    }
+
+    expect(await code(_Server((_) => _json(401, {'code': 'INVALID_TOKEN', 'status': 401}))), 'AUTH_REQUIRED');
+    expect(await code(_Server((_) => _json(503, {'code': 'AUTH_UNAVAILABLE', 'status': 503}))), 'AUTH_UNAVAILABLE');
+    expect(
+      await code(_Server((o) => throw DioException.connectionError(requestOptions: o, reason: 'offline'))),
+      'NETWORK_ERROR',
+    );
+
+    sessions.stored = null;
+    final unused = _Server((_) => _json(200, _profile()));
+    expect(await code(unused), 'AUTH_REQUIRED');
+    expect(unused.calls, isEmpty, reason: 'no request without a session');
+  });
+
+  test('account details come from the same profile', () async {
+    final server = _Server((_) => _json(200, _profile(card: 'SUSPENDED')));
+    final details = await AccountRepository(sessions: sessions, members: repository(server)).loadDetails();
+
+    expect(details.memberNumber, 'JVX-000042');
+    expect(details.planName, 'ذهبية');
+    expect(details.membershipStatus, 'suspended');
+    expect(details.cardPublicId, '•••• 1234');
+    expect(details.cardStatus, 'suspended');
+    expect(details.startsAt, DateTime.parse('2026-06-01T09:00:00Z').toLocal());
+    expect(details.daysRemaining, greaterThan(0));
+  });
+
+  test('the token store is the member session', () async {
+    final tokens = MemberSessionTokenStore(sessions);
+    expect((await tokens.read())?.refreshToken, _springRefresh);
+
+    await tokens.write(const spring.AuthTokens(accessToken: 'a2', refreshToken: 'r2'));
+    expect(sessions.stored?.accessToken, 'a2');
+    expect(sessions.stored?.refreshToken, 'r2');
+
+    await tokens.clear();
+    expect(sessions.stored, isNull);
+    expect(await tokens.read(), isNull);
+  });
+
+  test('the member session is never sent to Supabase', () async {
+    var requests = 0;
+    final legacy = JovxApi(
+      client: MockClient((_) async {
+        requests++;
+        return http.Response('{}', 401);
+      }),
+      sessions: sessions,
+    );
+    final session = sessions.stored!;
+
+    Future<String> code(Future<Object?> Function() call) async {
+      try {
+        await call();
+      } on JovxApiException catch (e) {
+        return e.code;
+      }
+      fail('expected a failure');
+    }
+
+    expect(await code(() => legacy.function('member-points', session: session)), 'FEATURE_NOT_MIGRATED');
+    expect(await code(() => legacy.rpc('any_rpc', session: session)), 'FEATURE_NOT_MIGRATED');
+    expect(await code(() => legacy.refresh(session)), 'FEATURE_NOT_MIGRATED');
+    expect(requests, 0);
+    expect(sessions.stored, isNotNull, reason: 'a legacy call must not sign the member out');
+  });
+}
