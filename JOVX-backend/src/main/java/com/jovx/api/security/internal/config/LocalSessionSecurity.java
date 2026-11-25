@@ -95,6 +95,8 @@ public class LocalSessionSecurity {
                     "/api/v1/public/product-categories","/api/v1/public/products","/api/v1/public/stores/*/products","/api/v1/public/images/products/*/*",
                     // Member pictures from local storage (owner approval 2026-11-25); R2 serves them directly in production.
                     "/api/v1/public/images/avatars/*/*").permitAll()
+                // Terms and privacy policy, readable before signing in (owner approval, legal documents plan).
+                .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/legal-documents/*").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/member/claim").permitAll()
                 // Release pipeline (owner decision 2026-11-24): no user session; the releases module
                 // checks the pipeline's shared secret itself and can only publish the current manifest.

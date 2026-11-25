@@ -5,7 +5,7 @@ Generated from a scan on 2026-11-23. **Update the row in the same change that mo
 Status values — Backend: `none` (nothing yet) · `partial` (some endpoints exist, verify coverage) · `done`.
 Flutter: `supabase` (still calls Supabase) · `api` (uses generated API client) · `n/a`.
 
-Spring modules that exist: `security`, `membership`, `partners`, `catalog`, `points`, `sales`, `wallets`, `notifications`, `releases`.
+Spring modules that exist: `security`, `membership`, `partners`, `catalog`, `points`, `sales`, `wallets`, `notifications`, `releases`, `legal`.
 As of this scan **neither app calls the Spring API yet** (`api/v1` appears nowhere in `lib/`). Both still use Supabase.
 
 **Since the member auth switch (2026-11-24):** the Member app's member session is a Spring session. The legacy client refuses to send it to Supabase
@@ -89,7 +89,7 @@ member-session Supabase call), so a device registered by an older build stays re
 |---|---|---|---|---|
 | `member-notifications`, `admin-notifications`, `notification-scheduler`, push tokens | Both | `notifications` `/notifications*`, `/devices/token/removal` | partial | supabase |
 | `support-member`, `support-admin` | Both | new `support` module (or `notifications` messages) | partial | supabase |
-| `jovx-legal` | Member | static content endpoint | none | supabase |
+| `jovx-legal` | Member | `legal` `GET /public/legal-documents/{terms,privacy}?locale=`, admin `GET`/`PUT /admin/legal-documents*` (`legal.manage`) | done for these two documents (V20, apply before deploying): versioned, only `ar` seeded from the app's bundled text, `ku`/`en` fall back to `ar` until published. Legacy function source is not in the repository, so no rules or web pages were ported (including any account-deletion page it served) | supabase: `legal_document_screen.dart` still shows its bundled text and `AccountRepository.legalUri` (no caller in `lib/`) still names the function |
 | app updates | Both | `releases` `/app-updates` | done | Member: **api** (`features/app_update`: check, verified download, install). Admin: **api** (same feature, `app=admin`) |
 
 ## Suggested order

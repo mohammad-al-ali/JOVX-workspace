@@ -2211,4 +2211,74 @@ class PartnerJourneyTest {
         assertEquals(9000,walletBalance(partnerId));assertEquals(1000,memberPoints(m.id()));
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM sales WHERE partner_id=?",Integer.class,partnerId));
     }
+
+    // ---- legal documents (V20) ----
+    // Versions are immutable and shared by the class database, so expectations are relative to the current one.
+    // Only the first test publishes privacy or Kurdish; only the second publishes English terms.
+    Response legal(String key,String locale) throws Exception {return call("GET","/api/v1/public/legal-documents/"+key+"?locale="+locale,null,null);}
+    Response publishLegal(String access,String key,String locale,String body,int expected) throws Exception {
+        return call("PUT","/api/v1/admin/legal-documents/"+key,Map.of("locale",locale,"title","عنوان","body",body,"expectedVersion",expected),access);
+    }
+    int legalRows(String key,String locale){
+        return jdbc.queryForObject("SELECT COUNT(*) FROM legal_document_versions WHERE document_key=? AND locale=?",Integer.class,key,locale);
+    }
+
+    @Test void legalDocumentsAreSeededPublicVersionedAndPublishedOnlyWithTheGrant() throws Exception {
+        var seeded=legal("privacy","ku");
+        assertEquals(200,seeded.status());assertEquals("ar",seeded.text("locale"),"unpublished locale falls back");
+        assertTrue(seeded.text("body").startsWith("سياسة الخصوصية\n\n"));
+        assertEquals("2026-08-24T00:00:00Z",seeded.text("updatedAt"));
+        assertEquals(404,legal("cookies","ar").status());
+
+        String root=superAccess();var person=account(AccountRole.ADMIN);String admin=login(person).access();
+        assertEquals(403,call("GET","/api/v1/admin/legal-documents",null,admin).status());
+        assertEquals(403,publishLegal(admin,"privacy","ar","نص",1).status());
+        assertEquals(204,roleGrants(root,"ADMIN",Set.of("legal.manage")).status());
+        assertTrue(call("GET","/api/v1/admin/legal-documents",null,admin).json().size()>=2);
+
+        String body="فقرة أولى\r\n\r\nثانية";
+        var published=publishLegal(admin,"privacy","ar",body,1);
+        assertEquals(200,published.status(),published.json().toString());
+        assertEquals(2,published.json().path("version").asInt());
+        assertEquals(person.id().toString(),published.text("publishedBy"));
+        var retried=publishLegal(admin,"privacy","ar",body,1);
+        assertEquals(200,retried.status());assertEquals(published.json(),retried.json());
+        assertEquals(2,legalRows("privacy","ar"));
+        var stale=publishLegal(root,"privacy","ar","نص آخر",1);
+        assertEquals(409,stale.status());assertEquals("LEGAL_DOCUMENT_VERSION_CONFLICT",stale.text("code"));
+        var shown=legal("privacy","ar");
+        assertEquals("فقرة أولى\n\nثانية",shown.text("body"));assertEquals(published.text("updatedAt"),shown.text("updatedAt"));
+
+        assertEquals(0,legalRows("privacy","ku"));
+        assertEquals(200,publishLegal(admin,"privacy","ku","Deqa kurdî",0).status());
+        assertEquals("ku",legal("privacy","ku").text("locale"));
+        assertEquals("ar",legal("privacy","en").text("locale"));
+
+        var history=call("GET","/api/v1/admin/legal-documents/privacy/versions",null,admin).json();
+        assertEquals(2,history.size());assertEquals(2,history.get(0).path("version").asInt());
+        var older=call("GET","/api/v1/admin/legal-documents/privacy/versions?locale=ar&before=2",null,admin).json();
+        assertEquals(1,older.size());assertTrue(older.get(0).path("publishedBy").isNull());
+
+        assertThrows(org.springframework.dao.DataAccessException.class,
+            ()->jdbc.update("UPDATE legal_document_versions SET body='x' WHERE document_key='privacy'"));
+        assertThrows(org.springframework.dao.DataAccessException.class,
+            ()->jdbc.update("DELETE FROM legal_document_versions WHERE document_key='privacy'"));
+
+        assertEquals(204,roleGrants(root,"ADMIN",Set.of()).status());
+        assertEquals(403,publishLegal(admin,"privacy","ar",body,2).status(),"revocation affects existing tokens");
+    }
+
+    @Test void simultaneousLegalPublicationsKeepOnlyOne() throws Exception {
+        String root=superAccess();
+        var pool=Executors.newFixedThreadPool(4);
+        try {
+            var results=new ArrayList<Future<Response>>();
+            for(int i=0;i<4;i++){String body="Text "+i;results.add(pool.submit(()->publishLegal(root,"terms","en",body,0)));}
+            var statuses=new ArrayList<Integer>();
+            for(var f:results)statuses.add(f.get().status());
+            Collections.sort(statuses);
+            assertEquals(List.of(200,409,409,409),statuses);
+        } finally {pool.shutdownNow();}
+        assertEquals(1,legalRows("terms","en"));
+    }
 }
