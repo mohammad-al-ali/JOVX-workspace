@@ -5,6 +5,7 @@ import static com.jovx.api.membership.controller.MembershipAdminController.sid;
 
 import com.jovx.api.membership.dto.MembershipDtos.*;
 import com.jovx.api.membership.service.MemberSelfService;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.context.annotation.Profile;
@@ -38,6 +39,17 @@ public class MemberController {
   @PreAuthorize("hasRole('MEMBER')")
   public MemberProfile me(JwtAuthenticationToken a) {
     return service.profile(id(a), sid(a));
+  }
+
+  /** Idempotent: sending the stored value again changes and records nothing. */
+  @PutMapping("/api/v1/member/birth-date")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @PreAuthorize("hasRole('MEMBER')")
+  @Operation(summary = "Set or clear the signed-in member's birth date",
+      description = "birthDate is yyyy-MM-dd, or null to clear. It must be before today (Damascus) and at most 120"
+          + " years ago, otherwise 400 BIRTH_DATE_INVALID; a malformed date is 400 INVALID_REQUEST.")
+  public void birthDate(JwtAuthenticationToken a, @Valid @RequestBody BirthDateRequest body) {
+    service.changeBirthDate(id(a), sid(a), body);
   }
 
   @PostMapping("/api/v1/member/scan-token")

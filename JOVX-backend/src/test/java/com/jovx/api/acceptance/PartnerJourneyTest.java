@@ -1119,6 +1119,108 @@ class PartnerJourneyTest {
             Integer.class,sold.text("memberId")));
     }
 
+    // ---- account details (V18) ----
+    Response birthDate(String access,Object body) throws Exception {return call("PUT","/api/v1/member/birth-date",body,access);}
+    Map<String,Object> born(Object date){return Map.of("birthDate",date);}
+    String storedBirthDate(String member){return jdbc.queryForObject("SELECT CAST(birth_date AS text) FROM members WHERE account_id=?",String.class,member);}
+    int birthDateEvents(String member,String action){return jdbc.queryForObject(
+        "SELECT COUNT(*) FROM membership_events WHERE member_account_id=? AND actor_id=? AND action=?",Integer.class,member,member,action);}
+
+    @Test void memberProfileCarriesTheAccountDetailsAndServerCountedDays() throws Exception {
+        String root=superAccess(),planId=plan(root,"تفاصيل "+UUID.randomUUID(),6,true),phone=nextPhone(),code=stockCard(root);
+        var sold=sell(root,UUID.randomUUID(),phone,code,planId);assertEquals(200,sold.status(),sold.json().toString());
+        String id=sold.text("memberId");
+        TIME.advance(Duration.ofHours(1));
+        assertEquals(204,claim(code,phone,"048291").status());
+        Instant claimed=TIME.instant(),expires=instantOf(sold,"expiresAt");
+
+        var member=login(phone,"048291");
+        var me=call("GET","/api/v1/member/me",null,member.access());
+        assertEquals(200,me.status(),me.json().toString());
+        assertEquals(phone,me.text("phone"));
+        assertTrue(me.json().has("birthDate"));assertTrue(me.json().path("birthDate").isNull());
+        assertTrue(me.json().has("avatarUrl"));assertTrue(me.json().path("avatarUrl").isNull());
+        assertEquals("ACTIVE",me.text("accountStatus"));
+        assertEquals(jdbc.queryForObject("SELECT created_at FROM users WHERE id=?",java.sql.Timestamp.class,id).toInstant(),
+            instantOf(me,"accountCreatedAt"));
+        assertEquals(claimed,instantOf(me,"claimedAt"));
+        assertEquals(planId,me.text("planId"));assertEquals(5,me.json().path("familySlots").asInt());
+        assertEquals(com.jovx.api.membership.model.MembershipModels.Terms.daysRemaining(claimed,expires),
+            me.json().path("daysRemaining").asInt());
+        var card=me.json().path("card");
+        assertEquals(jdbc.queryForObject("SELECT id FROM member_cards WHERE code=?",String.class,code).strip(),card.path("id").asString());
+        assertEquals(START,Instant.parse(card.path("assignedAt").asString()));
+        assertEquals("ASSIGNED",card.path("status").asString());
+        assertFalse(me.json().toString().contains(code),"full card code never leaves the server");
+
+        for(var expected:Map.of(expires.minus(Duration.ofDays(1)).minusSeconds(1),2,expires.minus(Duration.ofDays(1)),1,
+                expires.minusSeconds(1),1,expires,0,expires.plus(Duration.ofDays(2)),0).entrySet()){
+            TIME.instant=expected.getKey();
+            var later=call("GET","/api/v1/member/me",null,login(phone,"048291").access());
+            assertEquals(expected.getValue(),later.json().path("daysRemaining").asInt(),expected.getKey().toString());
+            assertEquals(expected.getValue()==0?"EXPIRED":"ACTIVE",later.text("state"));
+        }
+    }
+
+    @Test void memberSetsChangesAndClearsTheBirthDateAndOnlyRealChangesAreAudited() throws Exception {
+        String root=superAccess(),planId=plan(root,"ميلاد "+UUID.randomUUID(),6,true);
+        var m=claimedMember(root,planId);var other=claimedMember(root,planId);
+        String access=login(m.phone(),"048291").access();
+
+        assertEquals(204,birthDate(access,born("1990-05-17")).status());
+        assertEquals("1990-05-17",call("GET","/api/v1/member/me",null,access).text("birthDate"));
+        assertEquals("1990-05-17",storedBirthDate(m.id()));
+        assertNull(storedBirthDate(other.id()),"only the signed-in member's row changes");
+        assertEquals(204,birthDate(access,born("1990-05-17")).status(),"a retry succeeds");
+        assertEquals(1,birthDateEvents(m.id(),"BIRTH_DATE_CHANGED"));
+        assertEquals(204,birthDate(access,born("1988-02-29")).status());
+        assertEquals(2,birthDateEvents(m.id(),"BIRTH_DATE_CHANGED"));
+
+        assertEquals(204,birthDate(access,"{\"birthDate\":null}").status());
+        assertTrue(call("GET","/api/v1/member/me",null,access).json().path("birthDate").isNull());
+        assertNull(storedBirthDate(m.id()));
+        assertEquals(204,birthDate(access,"{\"birthDate\":null}").status());
+        assertEquals(1,birthDateEvents(m.id(),"BIRTH_DATE_CLEARED"));
+        assertEquals(204,birthDate(access,born("1990-05-17")).status());
+        assertEquals(204,birthDate(access,"{}").status(),"an omitted field clears too (the Dart client drops nulls)");
+        assertNull(storedBirthDate(m.id()));
+    }
+
+    @Test void birthDateOutsideTheAllowedRangeOrMalformedIsRefusedAndKeepsTheStoredValue() throws Exception {
+        String root=superAccess(),planId=plan(root,"حدود "+UUID.randomUUID(),6,true);
+        var m=claimedMember(root,planId);String access=login(m.phone(),"048291").access();
+        LocalDate today=LocalDate.ofInstant(TIME.instant(),com.jovx.api.membership.model.MembershipModels.DAMASCUS);
+        assertEquals(204,birthDate(access,born(today.minusYears(120).toString())).status(),"exactly 120 years");
+        assertEquals(204,birthDate(access,born(today.minusDays(1).toString())).status(),"yesterday");
+
+        for(LocalDate date:List.of(today,today.plusDays(1),today.minusYears(120).minusDays(1))){
+            var refused=birthDate(access,born(date.toString()));
+            assertEquals(400,refused.status(),date.toString());assertEquals("BIRTH_DATE_INVALID",refused.text("code"));
+            assertEquals(400,refused.json().path("status").asInt());
+        }
+        for(Object body:List.of(born("17/05/1990"),born("1990-5-7"),born("1990-13-01"),born("2001-02-29"),born(""),
+                born("1990-05-17T00:00:00Z"),born(19900517),born(List.of(1990,5,17)),Map.of("birthdate","1990-05-17"),"not json")){
+            var refused=birthDate(access,body);
+            assertEquals(400,refused.status(),body.toString());assertEquals("INVALID_REQUEST",refused.text("code"),body.toString());
+        }
+        assertEquals(today.minusDays(1).toString(),storedBirthDate(m.id()));
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+            ()->jdbc.update("UPDATE members SET birth_date=DATE '1899-12-31' WHERE account_id=?",m.id()));
+    }
+
+    @Test void onlyTheMemberCanWriteABirthDate() throws Exception {
+        String root=superAccess(),planId=plan(root,"منع "+UUID.randomUUID(),6,true);
+        var m=claimedMember(root,planId);
+        var admin=login(account(AccountRole.ADMIN));var owner=partner();
+        assertEquals(401,birthDate(null,born("1990-05-17")).status());
+        for(String token:List.of(root,admin.access(),owner.access()))
+            assertEquals(403,birthDate(token,born("1990-05-17")).status());
+        assertNull(storedBirthDate(m.id()));
+        String old=login(m.phone(),"048291").access();login(m.phone(),"048291");
+        assertEquals(401,birthDate(old,born("1990-05-17")).status(),"a replaced session cannot write");
+        assertNull(storedBirthDate(m.id()));
+    }
+
     @Test void guestsSeeOnlyActivePartnersWithTheirDiscount() throws Exception {
         partner();
         String admin=superAccess(),pendingName="معلّق "+UUID.randomUUID();

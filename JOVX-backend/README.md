@@ -135,6 +135,7 @@ JOVX_MIGRATION_PASSWORD
 | إعادة تعيين PIN العضو | `PUT /api/v1/admin/members/{id}/pin` | نفس الصلاحية |
 | إنشاء الحساب بالبطاقة (أول PIN) | `POST /api/v1/member/claim` | عام، بحدود المحاولات نفسها للدخول |
 | بيانات العضو وبطاقته | `GET /api/v1/member/me` | العضو |
+| تعديل تاريخ الميلاد أو مسحه (V18) | `PUT /api/v1/member/birth-date` | العضو |
 | رمز QR لمدة 60 ثانية | `POST /api/v1/member/scan-token` | العضو، بعضوية سارية وبطاقة نشطة |
 | النقاط وسجلها | `GET /api/v1/member/points`، `GET .../points/history` | العضو |
 | الشركاء والخطط للزائر | `GET /api/v1/public/partners`، `GET /api/v1/public/membership-plans` | عام |

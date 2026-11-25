@@ -5,6 +5,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.*;
 import javax.sql.DataSource;
 import org.springframework.context.annotation.Profile;
@@ -192,6 +193,17 @@ public final class MembershipRepository {
     jdbc.update("UPDATE members SET plan_id=?,expires_at=? WHERE account_id=?", plan.toString(), ts(expiresAt), member.toString());
   }
 
+  /** Null when the member never entered one or cleared it. */
+  public LocalDate birthDate(UUID account) {
+    var rows = jdbc.query("SELECT birth_date FROM members WHERE account_id=?",
+        (r, i) -> r.getObject(1, LocalDate.class), account.toString());
+    return rows.isEmpty() ? null : rows.getFirst();
+  }
+
+  public void updateBirthDate(UUID account, LocalDate birthDate) {
+    jdbc.update("UPDATE members SET birth_date=? WHERE account_id=?", birthDate, account.toString());
+  }
+
   // ---- payments and audit ----
 
   public void insertPayment(Payment p) {
@@ -218,6 +230,12 @@ public final class MembershipRepository {
   public void event(UUID member, UUID actor, String action, Instant now) {
     jdbc.update("INSERT INTO membership_events(id,member_account_id,actor_id,action,created_at) VALUES (?,?,?,?,?)",
         UUID.randomUUID().toString(), member.toString(), actor.toString(), action, ts(now));
+  }
+
+  /** When the member set the first PIN with the card; empty while unclaimed. */
+  public Optional<Instant> claimedAt(UUID member) {
+    return first(jdbc.query("SELECT created_at FROM membership_events WHERE member_account_id=? AND action='ACCOUNT_CLAIMED'"
+        + " ORDER BY created_at LIMIT 1", (r, i) -> instant(r, 1), member.toString()));
   }
 
   // ---- scan tokens ----

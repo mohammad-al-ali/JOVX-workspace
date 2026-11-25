@@ -16,10 +16,11 @@ final class JdbcAccountDirectory implements AccountDirectory {
         if(ids==null || ids.isEmpty()) return result;
         var keys=ids.stream().map(UUID::toString).distinct().toList();
         String marks=String.join(",",Collections.nCopies(keys.size(),"?"));
-        jdbc.query("SELECT id,name,phone_e164,status FROM users WHERE id IN ("+marks+")",
+        jdbc.query("SELECT id,name,phone_e164,status,created_at FROM users WHERE id IN ("+marks+")",
             (org.springframework.jdbc.core.RowCallbackHandler) r->{
                 var id=UUID.fromString(r.getString(1));
-                result.put(id,new AccountSummary(id,r.getString(2),r.getString(3),r.getString(4)));
+                result.put(id,new AccountSummary(id,r.getString(2),r.getString(3),r.getString(4),
+                    r.getTimestamp(5).toInstant()));
             },keys.toArray());
         return result;
     }
