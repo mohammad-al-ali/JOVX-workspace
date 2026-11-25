@@ -1,6 +1,7 @@
 package com.jovx.api.membership.dto;
 
 import com.jovx.api.membership.model.MembershipModels.*;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
@@ -97,7 +98,8 @@ public final class MembershipDtos {
   }
 
   /** The member's own card; the full code never leaves the server. */
-  public record MemberCardView(String maskedCode, CardStatus status, UUID id, Instant assignedAt) {}
+  public record MemberCardView(
+      String maskedCode, CardStatus status, UUID id, @Schema(types = {"string", "null"}) Instant assignedAt) {}
 
   /**
    * The signed-in member's own account. {@code daysRemaining} follows {@code Terms.daysRemaining};
@@ -106,8 +108,10 @@ public final class MembershipDtos {
    */
   public record MemberProfile(
       UUID id, String memberNumber, String name, String planName, Instant startsAt, Instant expiresAt,
-      MembershipState state, MemberCardView card, boolean canShowQr, String phone, LocalDate birthDate,
-      String avatarUrl, String accountStatus, Instant accountCreatedAt, Instant claimedAt, int daysRemaining,
+      MembershipState state, MemberCardView card, boolean canShowQr, String phone,
+      @Schema(types = {"string", "null"}) LocalDate birthDate,
+      @Schema(types = {"string", "null"}) String avatarUrl, String accountStatus, Instant accountCreatedAt,
+      @Schema(types = {"string", "null"}) Instant claimedAt, int daysRemaining,
       UUID planId, int familySlots) {
     @Override
     public String toString() {

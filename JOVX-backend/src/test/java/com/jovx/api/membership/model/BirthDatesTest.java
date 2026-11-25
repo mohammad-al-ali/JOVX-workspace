@@ -39,7 +39,7 @@ class BirthDatesTest {
   }
 
   @Test
-  void leapDayLimitFallsBackToTheEndOfFebruary() {
+  void leapDayLimitIsExactlyOneHundredAndTwentyYears() {
     var leapDay = Instant.parse("2028-02-29T09:00:00Z");
     assertTrue(accepted("1908-02-29", leapDay));
     assertFalse(accepted("1908-02-28", leapDay));

@@ -12377,7 +12377,7 @@
             "format" : "uuid"
           },
           "assignedAt" : {
-            "type" : "string",
+            "type" : [ "string", "null" ],
             "format" : "date-time"
           }
         }
@@ -12420,11 +12420,11 @@
             "type" : "string"
           },
           "birthDate" : {
-            "type" : "string",
+            "type" : [ "string", "null" ],
             "format" : "date"
           },
           "avatarUrl" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "accountStatus" : {
             "type" : "string"
@@ -12434,7 +12434,7 @@
             "format" : "date-time"
           },
           "claimedAt" : {
-            "type" : "string",
+            "type" : [ "string", "null" ],
             "format" : "date-time"
           },
           "daysRemaining" : {
