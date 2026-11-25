@@ -136,7 +136,7 @@ JOVX_MIGRATION_PASSWORD
 | إنشاء الحساب بالبطاقة (أول PIN) | `POST /api/v1/member/claim` | عام، بحدود المحاولات نفسها للدخول |
 | بيانات العضو وبطاقته | `GET /api/v1/member/me` | العضو |
 | تعديل تاريخ الميلاد أو مسحه (V18) | `PUT /api/v1/member/birth-date` | العضو |
-| رفع صورة العضو أو استبدالها (V19، لم تُنشأ بعد) | `PUT /api/v1/member/avatar` (جزء `file` في multipart) | العضو |
+| رفع صورة العضو أو استبدالها (V19) | `PUT /api/v1/member/avatar` (جزء `file` في multipart) | العضو |
 | حذف صورة العضو (تكراره آمن) | `DELETE /api/v1/member/avatar` | العضو |
 | رمز QR لمدة 60 ثانية | `POST /api/v1/member/scan-token` | العضو، بعضوية سارية وبطاقة نشطة |
 | النقاط وسجلها | `GET /api/v1/member/points`، `GET .../points/history` | العضو |
@@ -146,7 +146,7 @@ JOVX_MIGRATION_PASSWORD
 
 ### صورة العضو
 
-**غير جاهزة للنشر بعد:** ملف الترحيل `V19__member_avatar.sql` (العمود `members.avatar_key`) لم يُنشأ، ودونه يفشل `GET /member/me` ومسارا الصورة.
+قبل النشر طبّق ملف الترحيل `V19__member_avatar.sql` على قاعدة البيانات.
 
 JPEG أو PNG أو WebP حتى 2 ميغابايت، ويُعرف النوع من محتوى الملف، ثم تُعاد الصورة بصيغة JPEG دون بيانات وصفية. الجواب `{"avatarUrl": "..."}`، ويعيده `GET /member/me` أيضًا (`null` إن لم توجد صورة). الرموز: `IMAGE_TOO_LARGE` (400، و413 فوق حد الطلب)، `IMAGE_TYPE_NOT_ALLOWED`، `IMAGE_UNREADABLE`، `AVATAR_CHANGE_LIMIT` (409 بعد 10 عمليات رفع خلال 24 ساعة)، `IMAGE_STORAGE_FAILED` (502)، `IMAGE_STORAGE_NOT_CONFIGURED` (503). عند الرفض تبقى الصورة السابقة.
 
