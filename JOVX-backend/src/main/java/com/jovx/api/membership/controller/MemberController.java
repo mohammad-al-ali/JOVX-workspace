@@ -4,22 +4,29 @@ import static com.jovx.api.membership.controller.MembershipAdminController.id;
 import static com.jovx.api.membership.controller.MembershipAdminController.sid;
 
 import com.jovx.api.membership.dto.MembershipDtos.*;
+import com.jovx.api.membership.service.MemberAvatarService;
 import com.jovx.api.membership.service.MemberSelfService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
+import java.io.IOException;
 import java.util.List;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @Profile("local-postgres")
 public class MemberController {
   private final MemberSelfService service;
-  public MemberController(MemberSelfService service) {
+  private final MemberAvatarService avatars;
+  public MemberController(MemberSelfService service, MemberAvatarService avatars) {
     this.service = service;
+    this.avatars = avatars;
   }
 
   /** Public and rate limited: sets the first PIN with the physical card (decision 44). */
@@ -50,6 +57,32 @@ public class MemberController {
           + " years ago, otherwise 400 BIRTH_DATE_INVALID; a malformed date is 400 INVALID_REQUEST.")
   public void birthDate(JwtAuthenticationToken a, @Valid @RequestBody BirthDateRequest body) {
     service.changeBirthDate(id(a), sid(a), body);
+  }
+
+  @PutMapping(path = "/api/v1/member/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+  @PreAuthorize("hasRole('MEMBER')")
+  @Operation(summary = "Upload or replace the signed-in member's picture",
+      description = "Multipart part 'file': JPEG, PNG or WebP up to 2 MB; stored re-encoded as JPEG without metadata."
+          + " 400 IMAGE_TOO_LARGE, IMAGE_TYPE_NOT_ALLOWED or IMAGE_UNREADABLE; 413 IMAGE_TOO_LARGE above the request"
+          + " limit; 409 AVATAR_CHANGE_LIMIT after 10 uploads in 24 hours; 502 IMAGE_STORAGE_FAILED;"
+          + " 503 IMAGE_STORAGE_NOT_CONFIGURED. A refused call keeps the previous picture.")
+  public AvatarView uploadAvatar(JwtAuthenticationToken a, @RequestPart("file") MultipartFile file) {
+    byte[] bytes;
+    try {
+      bytes = file.getBytes();
+    } catch (IOException e) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "IMAGE_UNREADABLE");
+    }
+    return avatars.upload(id(a), sid(a), bytes);
+  }
+
+  /** Idempotent: removing a picture that is not there succeeds and records nothing. */
+  @DeleteMapping("/api/v1/member/avatar")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @PreAuthorize("hasRole('MEMBER')")
+  @Operation(summary = "Remove the signed-in member's picture")
+  public void deleteAvatar(JwtAuthenticationToken a) {
+    avatars.delete(id(a), sid(a));
   }
 
   @PostMapping("/api/v1/member/scan-token")

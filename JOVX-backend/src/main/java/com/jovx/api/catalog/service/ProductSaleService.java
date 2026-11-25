@@ -3,7 +3,7 @@ package com.jovx.api.catalog.service;
 import com.jovx.api.catalog.api.ProductSales;
 import com.jovx.api.catalog.model.CatalogModels.*;
 import com.jovx.api.catalog.repository.CatalogRepository;
-import com.jovx.api.catalog.storage.ImageStore;
+import com.jovx.api.common.storage.ImageStore;
 import com.jovx.api.partners.api.PartnerLookup;
 import java.math.BigDecimal;
 import java.time.Instant;

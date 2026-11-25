@@ -1221,6 +1221,89 @@ class PartnerJourneyTest {
         assertNull(storedBirthDate(m.id()));
     }
 
+    // ---- member avatar (V19) ----
+    Response avatar(String access,byte[] bytes) throws Exception {
+        String boundary="jovx"+UUID.randomUUID();
+        var out=new java.io.ByteArrayOutputStream();
+        out.write(("--"+boundary+"\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.bin\"\r\nContent-Type: application/octet-stream\r\n\r\n").getBytes());
+        out.write(bytes);out.write(("\r\n--"+boundary+"--\r\n").getBytes());
+        var request=HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+"/api/v1/member/avatar")).timeout(Duration.ofSeconds(20))
+            .header("Content-Type","multipart/form-data; boundary="+boundary).PUT(HttpRequest.BodyPublishers.ofByteArray(out.toByteArray()));
+        if(access!=null)request.header("Authorization","Bearer "+access);
+        var r=client.send(request.build(),HttpResponse.BodyHandlers.ofString());
+        return new Response(r.statusCode(),r.body().isBlank()?JSON.nullNode():JSON.readTree(r.body()),r.headers());
+    }
+    String avatarKey(String member){return jdbc.queryForObject("SELECT avatar_key FROM members WHERE account_id=?",String.class,member);}
+    int avatarEvents(String member,String action){return jdbc.queryForObject(
+        "SELECT COUNT(*) FROM membership_events WHERE member_account_id=? AND actor_id=? AND action=?",Integer.class,member,member,action);}
+
+    @Test void memberUploadsReplacesAndDeletesTheirPicture() throws Exception {
+        String root=superAccess(),planId=plan(root,"صورة "+UUID.randomUUID(),6,true);
+        var m=claimedMember(root,planId);var other=claimedMember(root,planId);
+        String access=login(m.phone(),"048291").access();
+
+        var first=avatar(access,png(2400,2400));
+        assertEquals(200,first.status(),first.json().toString());
+        String firstKey=avatarKey(m.id());
+        assertTrue(firstKey.startsWith("avatars/"+m.id()+"/"));
+        assertEquals("/api/v1/public/images/"+firstKey,first.text("avatarUrl"));
+        assertEquals(first.text("avatarUrl"),call("GET","/api/v1/member/me",null,access).text("avatarUrl"));
+        var image=javax.imageio.ImageIO.read(IMAGES.resolve(firstKey).toFile());
+        assertEquals(1200,image.getWidth(),"re-encoded and resized");
+        assertNull(avatarKey(other.id()),"only the signed-in member's row changes");
+
+        assertEquals(200,avatar(access,png(50,50)).status());
+        String secondKey=avatarKey(m.id());
+        assertNotEquals(firstKey,secondKey);
+        assertTrue(Files.exists(IMAGES.resolve(secondKey)));assertFalse(Files.exists(IMAGES.resolve(firstKey)));
+        var refused=avatar(access,"not an image".getBytes());
+        assertEquals(400,refused.status());assertEquals("IMAGE_TYPE_NOT_ALLOWED",refused.text("code"));
+        assertEquals(secondKey,avatarKey(m.id()));assertEquals(2,avatarEvents(m.id(),"AVATAR_CHANGED"));
+
+        for(int i=0;i<2;i++)assertEquals(204,call("DELETE","/api/v1/member/avatar",null,access).status());
+        assertNull(avatarKey(m.id()));assertFalse(Files.exists(IMAGES.resolve(secondKey)));
+        assertTrue(call("GET","/api/v1/member/me",null,access).json().path("avatarUrl").isNull());
+        assertEquals(1,avatarEvents(m.id(),"AVATAR_REMOVED"));
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,()->jdbc.update(
+            "UPDATE members SET avatar_key=? WHERE account_id=?","avatars/"+other.id()+"/"+UUID.randomUUID()+".jpg",m.id()),
+            "a row cannot point into another member's folder");
+    }
+
+    @Test void pictureUploadsAreLimitedPerDayAndSurviveConcurrency() throws Exception {
+        String root=superAccess(),planId=plan(root,"حد الصور "+UUID.randomUUID(),6,true);
+        var m=claimedMember(root,planId);String access=login(m.phone(),"048291").access();
+        var pool=Executors.newFixedThreadPool(4);
+        try {
+            var results=new ArrayList<Future<Response>>();
+            for(int i=0;i<4;i++)results.add(pool.submit(()->avatar(access,png(40,40))));
+            for(var f:results){var r=f.get();assertEquals(200,r.status(),r.json().toString());}
+        } finally {pool.shutdownNow();}
+        try(var files=Files.list(IMAGES.resolve("avatars/"+m.id()))){
+            assertEquals(List.of(IMAGES.resolve(avatarKey(m.id()))),files.toList(),"only the referenced object remains");
+        }
+        for(int i=4;i<10;i++)assertEquals(200,avatar(access,png(40,40)).status());
+        assertEquals(204,call("DELETE","/api/v1/member/avatar",null,access).status());
+        var limited=avatar(access,png(40,40));
+        assertEquals(409,limited.status());assertEquals("AVATAR_CHANGE_LIMIT",limited.text("code"));
+        assertNull(avatarKey(m.id()));
+        TIME.advance(Duration.ofHours(24).plusSeconds(1));
+        assertEquals(200,avatar(login(m.phone(),"048291").access(),png(40,40)).status());
+    }
+
+    @Test void onlyTheMemberCanChangeAPicture() throws Exception {
+        String root=superAccess(),planId=plan(root,"منع الصورة "+UUID.randomUUID(),6,true);
+        var m=claimedMember(root,planId);
+        var admin=login(account(AccountRole.ADMIN));var owner=partner();
+        assertEquals(401,avatar(null,png(40,40)).status());
+        for(String token:List.of(root,admin.access(),owner.access())){
+            assertEquals(403,avatar(token,png(40,40)).status());
+            assertEquals(403,call("DELETE","/api/v1/member/avatar",null,token).status());
+        }
+        String old=login(m.phone(),"048291").access();login(m.phone(),"048291");
+        assertEquals(401,avatar(old,png(40,40)).status(),"a replaced session cannot write");
+        assertNull(avatarKey(m.id()));
+    }
+
     @Test void guestsSeeOnlyActivePartnersWithTheirDiscount() throws Exception {
         partner();
         String admin=superAccess(),pendingName="معلّق "+UUID.randomUUID();

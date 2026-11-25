@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 import com.jovx.api.common.DomainException;
+import com.jovx.api.common.storage.ImageStore;
 import com.jovx.api.membership.dto.MembershipDtos.BirthDateRequest;
 import com.jovx.api.membership.model.MembershipModels.*;
 import com.jovx.api.membership.repository.MembershipRepository;
@@ -21,8 +22,9 @@ class MemberSelfServiceTest {
   private final MembershipRepository repository = mock(MembershipRepository.class);
   private final AccountDirectory directory = mock(AccountDirectory.class);
   private final ActorAccess actors = mock(ActorAccess.class);
+  private final ImageStore images = mock(ImageStore.class);
   private final MemberSelfService service = new MemberSelfService(repository, mock(MemberAccounts.class), directory,
-      actors, new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.fixed(NOW, ZoneOffset.UTC));
+      actors, images, new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.fixed(NOW, ZoneOffset.UTC));
   private final UUID member = UUID.randomUUID();
   private final UUID session = UUID.randomUUID();
   private final UUID planId = UUID.randomUUID();
@@ -69,6 +71,13 @@ class MemberSelfServiceTest {
     assertFalse(me.toString().contains("1990"));
     assertFalse(me.toString().contains("Member name"));
     verify(actors).requireRole(member, session, "MEMBER");
+  }
+
+  @Test
+  void profileCarriesThePublicAddressOfTheStoredPicture() {
+    when(repository.avatarKey(member)).thenReturn("avatars/a/b.jpg");
+    when(images.publicUrl("avatars/a/b.jpg")).thenReturn("https://img.test/avatars/a/b.jpg");
+    assertEquals("https://img.test/avatars/a/b.jpg", service.profile(member, session).avatarUrl());
   }
 
   @Test

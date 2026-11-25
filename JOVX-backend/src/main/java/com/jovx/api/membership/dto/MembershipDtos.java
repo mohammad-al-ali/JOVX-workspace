@@ -104,7 +104,8 @@ public final class MembershipDtos {
   /**
    * The signed-in member's own account. {@code daysRemaining} follows {@code Terms.daysRemaining};
    * {@code familySlots} is the current value of the member's plan; {@code birthDate}, {@code avatarUrl}
-   * (not served yet) and {@code claimedAt} may be null.
+   * and {@code claimedAt} may be null. {@code avatarUrl} is an absolute URL, or a path under this API when
+   * the server stores files locally.
    */
   public record MemberProfile(
       UUID id, String memberNumber, String name, String planName, Instant startsAt, Instant expiresAt,
@@ -118,6 +119,9 @@ public final class MembershipDtos {
       return "MemberProfile[id=" + id + ", redacted]";
     }
   }
+
+  /** The picture just stored; same form as {@code MemberProfile.avatarUrl}. */
+  public record AvatarView(String avatarUrl) {}
 
   /** A calendar date as {@code yyyy-MM-dd}; null (or an omitted field) clears the stored one. */
   public record BirthDateRequest(@Pattern(regexp = "[0-9]{4}-[0-9]{2}-[0-9]{2}") String birthDate) {

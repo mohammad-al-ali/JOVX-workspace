@@ -1,10 +1,10 @@
-package com.jovx.api.catalog.storage;
+package com.jovx.api.common.storage;
 
 import java.util.Optional;
 
 /**
- * Where product images live. Implementations: S3-compatible (Cloudflare R2 online), a local
- * directory (development) and "not configured" (uploads refused, the rest of the store works).
+ * Where uploaded images (products, member avatars) live. Implementations: S3-compatible (Cloudflare R2
+ * online), a local directory (development) and "not configured" (uploads refused, everything else works).
  */
 public interface ImageStore {
   boolean configured();

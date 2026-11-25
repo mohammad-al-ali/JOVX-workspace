@@ -1,4 +1,4 @@
-package com.jovx.api.catalog.storage;
+package com.jovx.api.common.storage;
 
 import java.net.URI;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;

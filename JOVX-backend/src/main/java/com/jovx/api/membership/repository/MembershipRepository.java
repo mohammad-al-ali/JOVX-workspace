@@ -204,6 +204,17 @@ public final class MembershipRepository {
     jdbc.update("UPDATE members SET birth_date=? WHERE account_id=?", birthDate, account.toString());
   }
 
+  /** Object key of the member's picture; null when there is none. */
+  public String avatarKey(UUID account) {
+    var rows = jdbc.query("SELECT avatar_key FROM members WHERE account_id=?",
+        (r, i) -> r.getString(1), account.toString());
+    return rows.isEmpty() ? null : rows.getFirst();
+  }
+
+  public void updateAvatarKey(UUID account, String key) {
+    jdbc.update("UPDATE members SET avatar_key=? WHERE account_id=?", key, account.toString());
+  }
+
   // ---- payments and audit ----
 
   public void insertPayment(Payment p) {
@@ -236,6 +247,13 @@ public final class MembershipRepository {
   public Optional<Instant> claimedAt(UUID member) {
     return first(jdbc.query("SELECT created_at FROM membership_events WHERE member_account_id=? AND action='ACCOUNT_CLAIMED'"
         + " ORDER BY created_at LIMIT 1", (r, i) -> instant(r, 1), member.toString()));
+  }
+
+  /** How many events of one action the member has had after the given time. */
+  public int eventsSince(UUID member, String action, Instant since) {
+    return jdbc.queryForObject(
+        "SELECT COUNT(*) FROM membership_events WHERE member_account_id=? AND action=? AND created_at>?",
+        Integer.class, member.toString(), action, ts(since));
   }
 
   // ---- scan tokens ----

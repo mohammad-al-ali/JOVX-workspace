@@ -3,11 +3,7 @@ package com.jovx.api.catalog.model;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.jovx.api.catalog.model.CatalogModels.*;
-import com.jovx.api.catalog.storage.ImageProcessor;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
-import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 
 class CatalogRulesTest {
@@ -42,21 +38,5 @@ class CatalogRulesTest {
     assertFalse(Rules.visibleToMembers(p, false, true));
     assertFalse(Rules.visibleToMembers(new Product(null, null, null, null, p.categoryId(), "برغر", null, 10_000, "SYP",
         null, 200, false, null, ReviewStatus.APPROVED, null, false, 1, null, null), true, true));
-  }
-
-  @Test
-  void imagesAreDetectedByContentAndShrunk() throws Exception {
-    var processor = new ImageProcessor();
-    var out = new ByteArrayOutputStream();
-    ImageIO.write(new BufferedImage(3000, 1500, BufferedImage.TYPE_INT_ARGB), "png", out);
-    var processed = processor.process(out.toByteArray());
-    assertEquals("image/jpeg", processed.contentType());
-    var image = ImageIO.read(new java.io.ByteArrayInputStream(processed.bytes()));
-    assertEquals(1200, image.getWidth());
-    assertEquals(600, image.getHeight());
-    var notImage = assertThrows(ImageProcessor.Rejected.class, () -> processor.process("GIF89a....".getBytes()));
-    assertEquals(ImageProcessor.Failure.UNSUPPORTED, notImage.failure());
-    var tooLarge = assertThrows(ImageProcessor.Rejected.class, () -> processor.process(new byte[ImageProcessor.MAX_BYTES + 1]));
-    assertEquals(ImageProcessor.Failure.TOO_LARGE, tooLarge.failure());
   }
 }

@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Profile;
 import com.jovx.api.common.DomainException;
 import com.jovx.api.common.DomainException.Kind;
+import com.jovx.api.common.storage.ImageStore;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -29,14 +30,15 @@ public class MemberSelfService {
   private final MemberAccounts accounts;
   private final AccountDirectory directory;
   private final ActorAccess actors;
+  private final ImageStore images;
   private final TransactionTemplate tx;
   private final Clock clock;
 
   public MemberSelfService(
       MembershipRepository repository, MemberAccounts accounts, AccountDirectory directory, ActorAccess actors,
-      @Qualifier("membershipTransactions") TransactionTemplate tx, Clock clock) {
+      ImageStore images, @Qualifier("membershipTransactions") TransactionTemplate tx, Clock clock) {
     this.repository = repository; this.accounts = accounts; this.directory = directory;
-    this.actors = actors; this.tx = tx; this.clock = clock;
+    this.actors = actors; this.images = images; this.tx = tx; this.clock = clock;
   }
 
   public void claim(ClaimRequest r) {
@@ -67,10 +69,12 @@ public class MemberSelfService {
       Instant now = clock.instant();
       var state = Terms.state(now, m.expiresAt());
       boolean qr = state == MembershipState.ACTIVE && card.map(c -> c.status() == CardStatus.ASSIGNED).orElse(false);
+      String avatar = repository.avatarKey(actor);
       return new MemberProfile(actor, m.memberNumber(), who == null ? "" : who.name(),
           plan.map(Plan::name).orElse(""), m.startsAt(), m.expiresAt(), state,
           card.map(c -> new MemberCardView(Terms.maskedCode(c.code()), c.status(), c.id(), c.assignedAt())).orElse(null),
-          qr, who == null ? "" : who.phone(), repository.birthDate(actor), null,
+          qr, who == null ? "" : who.phone(), repository.birthDate(actor),
+          avatar == null ? null : images.publicUrl(avatar),
           who == null ? "" : who.status(), who == null ? null : who.createdAt(),
           repository.claimedAt(actor).orElse(null), Terms.daysRemaining(now, m.expiresAt()), m.planId(),
           plan.map(Plan::familySlots).orElse(0));

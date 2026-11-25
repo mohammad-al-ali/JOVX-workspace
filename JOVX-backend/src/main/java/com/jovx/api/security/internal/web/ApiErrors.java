@@ -33,6 +33,9 @@ public class ApiErrors {
             case UPSTREAM_FAILED -> 502; case UNAVAILABLE -> 503;
         };
     }
+    /** The servlet multipart ceiling; every multipart endpoint takes one image. Raised before any controller runs. */
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    ResponseEntity<ApiError> uploadTooLarge(){return error(413,"IMAGE_TOO_LARGE",0);}
     /** Controllers may still reject malformed transport input (e.g. an unknown path value). */
     @ExceptionHandler(ResponseStatusException.class) ResponseEntity<ApiError> transport(ResponseStatusException ex){
         return error(ex.getStatusCode().value(),ex.getReason()==null?"REQUEST_FAILED":ex.getReason(),0);

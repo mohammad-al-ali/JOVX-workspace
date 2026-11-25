@@ -1,4 +1,4 @@
-package com.jovx.api.catalog.storage;
+package com.jovx.api.common.storage;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
