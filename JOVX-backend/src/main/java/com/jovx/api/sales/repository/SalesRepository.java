@@ -109,6 +109,18 @@ public final class SalesRepository {
         status.name(), ts(now), id.toString());
   }
 
+  /** A deleted member cannot answer: open requests end now. */
+  public void expirePendingCancellations(UUID member, Instant now) {
+    jdbc.update("UPDATE sale_cancellations SET status='EXPIRED',decided_at=? WHERE status='PENDING'"
+        + " AND sale_id IN (SELECT id FROM sales WHERE member_account_id=?)", ts(now), member.toString());
+  }
+
+  /** Reasons are free text typed by a seller and may name the member. */
+  public void eraseCancellationReasons(UUID member) {
+    jdbc.update("UPDATE sale_cancellations SET reason=NULL WHERE reason IS NOT NULL"
+        + " AND sale_id IN (SELECT id FROM sales WHERE member_account_id=?)", member.toString());
+  }
+
   /** The latest request of each sale, for receipts and history. */
   public Map<UUID, Cancellation> latestCancellations(Collection<UUID> sales) {
     var result = new HashMap<UUID, Cancellation>();

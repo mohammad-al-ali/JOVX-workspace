@@ -2290,4 +2290,220 @@ class PartnerJourneyTest {
         } finally {pool.shutdownNow();}
         assertEquals(1,legalRows("terms","en"));
     }
+
+    // ---- account deletion (V21) ----
+    Response askDeletion(String access,String pin) throws Exception {return call("POST","/api/v1/member/account-deletion",Map.of("currentPin",pin),access);}
+    Response deletionStep(String access,String id,String step) throws Exception {return call("POST","/api/v1/admin/account-deletions/"+id+"/"+step,null,access);}
+    int rows(String sql,Object... args){return jdbc.queryForObject(sql,Integer.class,args);}
+    String processingDeletion(String root,SoldMember m) throws Exception {
+        var asked=askDeletion(login(m.phone(),"048291").access(),"048291");assertEquals(200,asked.status(),asked.json().toString());
+        assertEquals(200,deletionStep(root,asked.text("id"),"processing").status());return asked.text("id");
+    }
+
+    @Test void aMemberAsksToBeDeletedAndAdministrationProcessesTheRequest() throws Exception {
+        String root=superAccess(),planId=plan(root,"حذف "+UUID.randomUUID(),6,true);
+        var m=claimedMember(root,planId);String access=login(m.phone(),"048291").access();
+        assertTrue(call("GET","/api/v1/member/account-deletion",null,access).json().path("request").isNull());
+
+        var wrong=askDeletion(access,"000000");
+        assertEquals(400,wrong.status());assertEquals("CURRENT_PIN_INCORRECT",wrong.text("code"));
+        assertEquals(1,rows("SELECT failed_pin_attempts FROM users WHERE id=?",m.id()),"counted although the call failed");
+        assertEquals(1,rows("SELECT COUNT(*) FROM identity_auth_events WHERE account_id=? AND action='PIN_VERIFY_FAILURE'",m.id()));
+
+        var first=askDeletion(access,"048291");
+        assertEquals(200,first.status(),first.json().toString());
+        assertTrue(first.text("requestRef").matches("DEL-[0-9]{6,}"));assertEquals("PENDING",first.text("status"));
+        assertEquals(0,rows("SELECT failed_pin_attempts FROM users WHERE id=?",m.id()));
+        assertEquals(first.text("id"),askDeletion(access,"048291").text("id"),"an open request is returned");
+        assertThrows(org.springframework.dao.DuplicateKeyException.class,()->jdbc.update(
+            "INSERT INTO account_deletion_requests(id,request_ref,member_account_id,status,source,requested_at,updated_at)"
+                +" VALUES (?,?,?,'PENDING','APP',LOCALTIMESTAMP,LOCALTIMESTAMP)",
+            UUID.randomUUID().toString(),"DEL-X"+m.id().substring(0,8),m.id()),"one open request per account");
+        for(int i=0;i<2;i++){
+            var cancelled=call("POST","/api/v1/member/account-deletion/cancellation",null,access);
+            assertEquals(200,cancelled.status());assertEquals("CANCELLED",cancelled.text("status"));
+        }
+
+        TIME.advance(Duration.ofSeconds(1));
+        var second=askDeletion(access,"048291");
+        assertNotEquals(first.text("id"),second.text("id"));
+        assertEquals(second.text("id"),call("GET","/api/v1/member/account-deletion",null,access).json().path("request").path("id").asString());
+
+        var person=account(AccountRole.ADMIN);String admin=login(person).access();
+        assertEquals(403,call("GET","/api/v1/admin/account-deletions",null,admin).status());
+        assertEquals(204,roleGrants(root,"ADMIN",Set.of("account.deletion.manage")).status());
+        var listed=call("GET","/api/v1/admin/account-deletions?status=PENDING&limit=100",null,admin);
+        assertEquals(200,listed.status(),listed.json().toString());
+        JsonNode row=null;
+        for(var r:listed.json())if(second.text("id").equals(r.path("id").asString()))row=r;
+        assertNotNull(row);assertEquals(m.phone(),row.path("memberPhone").asString());
+        assertEquals(m.id(),row.path("memberId").asString());assertTrue(row.path("memberNumber").asString().startsWith("JVX-"));
+
+        var early=deletionStep(admin,second.text("id"),"completion");
+        assertEquals(409,early.status());assertEquals("DELETION_REQUEST_NOT_PROCESSING",early.text("code"));
+        for(int i=0;i<2;i++)assertEquals("PROCESSING",deletionStep(admin,second.text("id"),"processing").text("status"));
+        var late=call("POST","/api/v1/member/account-deletion/cancellation",null,access);
+        assertEquals(409,late.status());assertEquals("DELETION_REQUEST_NOT_CANCELLABLE",late.text("code"));
+
+        for(int i=0;i<2;i++){
+            var failed=call("POST","/api/v1/admin/account-deletions/"+second.text("id")+"/failure",
+                Map.of("errorCode","IDENTITY_NOT_CONFIRMED"),admin);
+            assertEquals(200,failed.status(),failed.json().toString());assertEquals("FAILED",failed.text("status"));
+        }
+        assertEquals("DELETION_REQUEST_CLOSED",deletionStep(admin,second.text("id"),"completion").text("code"));
+        assertEquals("DELETION_REQUEST_CLOSED",deletionStep(admin,first.text("id"),"processing").text("code"));
+        assertEquals("DELETION_REQUEST_NOT_FOUND",deletionStep(admin,UUID.randomUUID().toString(),"completion").text("code"));
+        TIME.advance(Duration.ofSeconds(1));
+        var third=askDeletion(access,"048291");
+        assertEquals("PENDING",third.text("status"));assertNotEquals(second.text("id"),third.text("id"));
+        assertEquals(204,roleGrants(root,"ADMIN",Set.of()).status());
+        assertEquals(403,deletionStep(admin,third.text("id"),"processing").status(),"revocation affects existing tokens");
+        assertEquals("ACTIVE",jdbc.queryForObject("SELECT status FROM users WHERE id=?",String.class,m.id()));
+    }
+
+    @Test void wrongPinsOnTheDeletionRequestLockTheAccountLikeLogin() throws Exception {
+        String root=superAccess();var m=claimedMember(root,plan(root,"قفل الحذف "+UUID.randomUUID(),6,true));
+        String access=login(m.phone(),"048291").access();
+        Response last=askDeletion(access,"000000");
+        for(int i=0;i<10 && last.status()!=423;i++)last=askDeletion(access,"000000");
+        assertEquals(423,last.status());assertEquals("ACCOUNT_LOCKED",last.text("code"));
+        assertEquals(423,askDeletion(access,"048291").status(),"a locked account cannot proceed");
+        assertEquals(423,login(m.phone(),"048291").status(),"the same lock as login");
+        assertEquals(0,rows("SELECT COUNT(*) FROM account_deletion_requests WHERE member_account_id=?",m.id()));
+        assertEquals(200,session(access).status(),"the signed-in session survives");
+    }
+
+    @Test void completionErasesTheIdentityForfeitsPointsAndReleasesThePhone() throws Exception {
+        String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
+        String planId=plan(root,"إتمام "+UUID.randomUUID(),6,true);
+        var m=claimedMember(root,planId);
+        String number=jdbc.queryForObject("SELECT member_number FROM members WHERE account_id=?",String.class,m.id());
+        String product=approvedProduct(root,owner,10000,200,10);
+        assertEquals(201,walletPost("/api/v1/admin/wallets/"+partnerId+"/topups",root,10000,UUID.randomUUID(),"CASH").status());
+        var member=login(m.phone(),"048291");String access=member.access();
+        assertEquals(204,birthDate(access,born("1990-05-17")).status());
+        assertEquals(200,avatar(access,png(40,40)).status());String picture=avatarKey(m.id());
+        assertEquals(204,call("PUT","/api/v1/devices/token",Map.of("token","device-"+m.id(),"platform","ANDROID"),access).status());
+        assertEquals(200,call("PUT","/api/v1/notifications/preferences",Map.of("kind","SALE_RECEIPT","muted",true),access).status());
+        String qr=call("POST","/api/v1/member/scan-token",null,access).text("token");
+        var asked=sellProducts(owner.access(),UUID.randomUUID(),scanMember(owner.access(),owner,m.code()).text("scanId"),product,1);
+        var other=sellProducts(owner.access(),UUID.randomUUID(),scanMember(owner.access(),owner,m.code()).text("scanId"),product,1);
+        assertEquals(201,cancel(owner.access(),asked.text("id")).status());
+        assertEquals(400,memberPoints(m.id()));
+        TIME.advance(Duration.ofHours(1));
+        String openScan=scanMember(owner.access(),owner,m.code()).text("scanId");
+        String id=processingDeletion(root,m);
+        var last=login(m.phone(),"048291");access=last.access();
+
+        var done=deletionStep(root,id,"completion");
+        assertEquals(200,done.status(),done.json().toString());assertEquals("COMPLETED",done.text("status"));
+        assertEquals(TIME.instant(),instantOf(done,"completedAt"));
+        for(String field:List.of("memberId","memberNumber","memberName","memberPhone"))
+            assertTrue(done.json().path(field).isNull(),field);
+
+        var user=jdbc.queryForMap("SELECT name,phone_e164,status,pin_hash FROM users WHERE id=?",m.id());
+        assertEquals("حساب محذوف",user.get("name"));assertNull(user.get("phone_e164"));assertEquals("DELETED",user.get("status"));
+        assertTrue(((String)user.get("pin_hash")).startsWith("{deleted}"));
+        assertEquals(0,rows("SELECT COUNT(*) FROM identity_sessions WHERE account_id=? AND revoked_at IS NULL",m.id()));
+        assertEquals(1,rows("SELECT COUNT(*) FROM members WHERE account_id=? AND birth_date IS NULL AND avatar_key IS NULL"
+            +" AND deleted_at IS NOT NULL AND expires_at=deleted_at",m.id()));
+        assertEquals(1,rows("SELECT COUNT(*) FROM member_cards WHERE member_account_id=? AND status='SUSPENDED'",m.id()));
+        for(String table:List.of("member_scan_tokens WHERE member_account_id","device_tokens WHERE account_id",
+                "notifications WHERE account_id","notification_mutes WHERE account_id","user_permissions WHERE user_id"))
+            assertEquals(0,rows("SELECT COUNT(*) FROM "+table+"=?",m.id()),table);
+        assertFalse(Files.exists(IMAGES.resolve(picture)),"the stored picture is gone");
+        assertEquals(0,memberPoints(m.id()));
+        assertEquals(1,rows("SELECT COUNT(*) FROM points_ledger WHERE member_account_id=? AND kind='ACCOUNT_DELETED'"
+            +" AND delta=-400 AND balance_after=0 AND reference_id=?",m.id(),id));
+        assertEquals(2,rows("SELECT COUNT(*) FROM points_ledger WHERE member_account_id=? AND kind='SALE'",m.id()),"history is kept");
+        assertEquals(2,rows("SELECT COUNT(*) FROM sales WHERE member_account_id=?",m.id()));
+        assertEquals(1,rows("SELECT COUNT(*) FROM membership_payments WHERE member_account_id=?",m.id()));
+        assertEquals(1,rows("SELECT COUNT(*) FROM membership_events WHERE member_account_id=? AND action='ACCOUNT_DELETED'",m.id()));
+        assertEquals(1,rows("SELECT COUNT(*) FROM sale_cancellations WHERE sale_id=? AND status='EXPIRED' AND reason IS NULL",
+            asked.text("id")));
+
+        // Nothing can sign in, claim, find, renew, reset, scan or sell to the deleted account.
+        assertEquals(401,session(access).status());assertEquals(401,refresh(last.refresh()).status());
+        assertEquals(401,login(m.phone(),"048291").status());assertEquals(401,login(number,"048291").status());
+        assertEquals("CARD_CLAIM_REJECTED",claim(m.code(),m.phone(),"048291").text("code"));
+        assertEquals("MEMBER_SCAN_INVALID",scanMember(owner.access(),owner,m.code()).text("code"));
+        assertEquals("MEMBER_SCAN_INVALID",scanMember(owner.access(),owner,qr).text("code"));
+        long wallet=walletBalance(partnerId);
+        assertEquals("CARD_NOT_ACTIVE",sellFree(owner.access(),UUID.randomUUID(),openScan,1000,null,null).text("code"));
+        assertEquals(wallet,walletBalance(partnerId));assertEquals(0,memberPoints(m.id()));
+        assertEquals("MEMBER_ACCOUNT_DELETED",cancel(owner.access(),other.text("id")).text("code"));
+        String admin="/api/v1/admin/members/"+m.id();
+        assertEquals("MEMBER_NOT_FOUND",call("GET",admin,null,root).text("code"));
+        assertEquals("MEMBER_NOT_FOUND",call("POST",admin+"/renewals",Map.of("requestId",UUID.randomUUID(),"planId",planId,
+            "payment",Map.of("method","CASH")),root).text("code"));
+        assertEquals("MEMBER_NOT_FOUND",call("PUT",admin+"/pin",Map.of("pin","111111"),root).text("code"));
+        assertEquals("MEMBER_NOT_FOUND",call("POST",admin+"/card/suspension",null,root).text("code"));
+        for(var found:call("GET","/api/v1/admin/members?query="+number,null,root).json())
+            assertNotEquals(m.id(),found.path("id").asString());
+        assertEquals(404,call("PUT","/api/v1/admin/users/"+m.id()+"/role",Map.of("roleKey","ADMIN"),root).status());
+        var receipt=call("GET","/api/v1/partner/sales/"+other.text("id"),null,owner.access()).json();
+        assertEquals("حساب محذوف",receipt.path("member").path("name").asString());
+        assertEquals("",receipt.path("member").path("memberNumber").asString());
+
+        // The database itself refuses to revive or change the account.
+        for(String change:List.of("status='ACTIVE',phone_e164='+12025550199'","name='x'","role_id=2","failed_pin_attempts=1"))
+            assertThrows(org.springframework.dao.DataAccessException.class,
+                ()->jdbc.update("UPDATE users SET "+change+" WHERE id=?",m.id()),change);
+        assertThrows(org.springframework.dao.DataAccessException.class,
+            ()->jdbc.update("UPDATE members SET deleted_at=NULL WHERE account_id=?",m.id()));
+
+        var again=deletionStep(root,id,"completion");
+        assertEquals(200,again.status());assertEquals(done.json(),again.json());
+        assertEquals(1,rows("SELECT COUNT(*) FROM points_ledger WHERE member_account_id=? AND kind='ACCOUNT_DELETED'",m.id()));
+
+        // The number is free: a new membership with a new card, while the old card stays unusable.
+        assertEquals("CARD_NOT_AVAILABLE",sell(root,UUID.randomUUID(),m.phone(),m.code(),planId).text("code"));
+        String code=stockCard(root);var resold=sell(root,UUID.randomUUID(),m.phone(),code,planId);
+        assertEquals(200,resold.status(),resold.json().toString());assertNotEquals(m.id(),resold.text("memberId"));
+        assertEquals(204,claim(code,m.phone(),"135790").status());
+        var fresh=login(m.phone(),"135790");assertEquals(200,fresh.status());
+        assertTrue(call("GET","/api/v1/member/account-deletion",null,fresh.access()).json().path("request").isNull());
+        assertEquals(0,memberPoints(resold.text("memberId")));
+    }
+
+    @Test void aSaleRacingTheCompletionNeverLeavesPointsBehind() throws Exception {
+        String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
+        assertEquals(201,walletPost("/api/v1/admin/wallets/"+partnerId+"/topups",root,100000,UUID.randomUUID(),"CASH").status());
+        var pool=Executors.newFixedThreadPool(2);
+        try {
+            for(int round=0;round<5;round++){
+                var m=claimedMember(root,plan(root,"سباق الحذف "+UUID.randomUUID(),6,true));
+                String scan=scanMember(owner.access(),owner,m.code()).text("scanId"),id=processingDeletion(root,m);
+                var barrier=new java.util.concurrent.CyclicBarrier(2);
+                var sale=pool.submit(()->{barrier.await(5,TimeUnit.SECONDS);return sellFree(owner.access(),UUID.randomUUID(),scan,50000,null,null);});
+                var completion=pool.submit(()->{barrier.await(5,TimeUnit.SECONDS);return deletionStep(root,id,"completion");});
+                var sold=sale.get(30,TimeUnit.SECONDS);var done=completion.get(30,TimeUnit.SECONDS);
+                assertEquals(200,done.status(),done.json().toString());
+                assertTrue(sold.status()==201||"CARD_NOT_ACTIVE".equals(sold.text("code")),sold.json().toString());
+                assertEquals(0,memberPoints(m.id()),"a sale that got in first is forfeited with the rest");
+                assertEquals(0,rows("SELECT COUNT(*) FROM notifications WHERE account_id=?",m.id()));
+            }
+        } finally {pool.shutdownNow();}
+    }
+
+    @Test void racingCancellationProcessingAndCompletionLeaveOneOutcome() throws Exception {
+        String root=superAccess();
+        var pool=Executors.newFixedThreadPool(4);
+        try {
+            var m=claimedMember(root,plan(root,"سباق الإلغاء "+UUID.randomUUID(),6,true));
+            String access=login(m.phone(),"048291").access();
+            String id=askDeletion(access,"048291").text("id");
+            var cancel=pool.submit(()->call("POST","/api/v1/member/account-deletion/cancellation",null,access));
+            var processing=pool.submit(()->deletionStep(root,id,"processing"));
+            var statuses=List.of(cancel.get(30,TimeUnit.SECONDS).status(),processing.get(30,TimeUnit.SECONDS).status());
+            assertEquals(List.of(200,409),statuses.stream().sorted().toList());
+
+            var other=claimedMember(root,plan(root,"إتمام متزامن "+UUID.randomUUID(),6,true));
+            String second=processingDeletion(root,other);
+            var results=new ArrayList<Future<Response>>();
+            for(int i=0;i<4;i++)results.add(pool.submit(()->deletionStep(root,second,"completion")));
+            for(var f:results){var r=f.get(30,TimeUnit.SECONDS);assertEquals(200,r.status(),r.json().toString());}
+            assertEquals(1,rows("SELECT COUNT(*) FROM identity_auth_events WHERE account_id=? AND action='ACCOUNT_DELETED'",other.id()));
+        } finally {pool.shutdownNow();}
+    }
 }

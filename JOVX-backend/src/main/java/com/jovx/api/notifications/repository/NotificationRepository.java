@@ -129,6 +129,17 @@ public final class NotificationRepository {
     return jdbc.update("DELETE FROM notifications WHERE created_at<?", ts(cutoff));
   }
 
+  // ---- account deletion ----
+
+  /** Outbox first, in the dispatcher's lock order (outbox row, then device token). */
+  public void eraseAccount(UUID account) {
+    jdbc.update("DELETE FROM notification_outbox WHERE notification_id IN (SELECT id FROM notifications WHERE account_id=?)",
+        account.toString());
+    jdbc.update("DELETE FROM notifications WHERE account_id=?", account.toString());
+    jdbc.update("DELETE FROM device_tokens WHERE account_id=?", account.toString());
+    jdbc.update("DELETE FROM notification_mutes WHERE account_id=?", account.toString());
+  }
+
   // ---- devices ----
 
   public void saveToken(UUID account, String token, Platform platform, Instant now) {

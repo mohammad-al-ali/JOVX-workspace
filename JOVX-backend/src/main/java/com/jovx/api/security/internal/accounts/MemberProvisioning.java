@@ -60,7 +60,8 @@ final class MemberProvisioning implements MemberAccounts {
         try { phone = InternationalPhone.normalize(inputPhone); }
         catch (IllegalArgumentException ex) { return false; }
         var rows = jdbc.queryForList("SELECT phone_e164 FROM users WHERE id=?", String.class, account.toString());
-        return !rows.isEmpty() && rows.getFirst().equals(phone);
+        // A deleted account has no phone.
+        return !rows.isEmpty() && phone.equals(rows.getFirst());
     }
 
     public void claim(UUID account, String pin) {

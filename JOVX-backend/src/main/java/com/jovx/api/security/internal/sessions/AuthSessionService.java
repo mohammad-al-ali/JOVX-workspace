@@ -29,7 +29,8 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.transaction.support.TransactionTemplate;
 
-public final class AuthSessionService implements com.jovx.api.security.api.AdministrationAccess, com.jovx.api.security.api.ActorAccess {
+public final class AuthSessionService implements com.jovx.api.security.api.AdministrationAccess, com.jovx.api.security.api.ActorAccess,
+    com.jovx.api.security.api.OwnPinVerification {
     private final com.jovx.api.security.internal.roles.RoleStore roles;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
@@ -201,6 +202,30 @@ public final class AuthSessionService implements com.jovx.api.security.api.Admin
                 pins.encode(newPin), timestamp(now), account.id().toString());
             jdbc.update("UPDATE identity_sessions SET revoked_at=? WHERE account_id=? AND revoked_at IS NULL", timestamp(now), account.id().toString());
             audit(account.id(), "PIN_CHANGED", sessionId);
+            return Outcome.ok(null);
+        });
+        outcome.unwrap(); // Failure counters must commit before throwing.
+    }
+
+    /** Same lockout counter as login and the PIN change; a refused attempt is committed before it is thrown. */
+    @Override public void verifyOwnPin(UUID accountId, UUID sessionId, String pin) {
+        // Joining a caller's transaction would roll the failure counter back with it.
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive())
+            throw new IllegalStateException("PIN verification must run outside a transaction");
+        if (pin == null || !pin.matches("[0-9]{6}")) throw new AuthFailure(400, "INVALID_PIN");
+        Outcome outcome = tx.execute(status -> {
+            Account account = byId(accountId);
+            Instant now = clock.instant();
+            if (!usable(account, session(sessionId, false), now) || !eligible(account)) return Outcome.fail(AuthFailure.invalid());
+            if (account.lockedUntil() != null && account.lockedUntil().isAfter(now)) return Outcome.fail(locked(now, account.lockedUntil()));
+            if (!pins.matches(pin, account.hash())) {
+                int attempts = (account.lockedUntil() == null ? account.failed() : 0) + 1;
+                Instant lockedUntil = attempts >= settings.maxPinAttempts() ? now.plus(settings.pinLockDuration()) : null;
+                jdbc.update("UPDATE users SET failed_pin_attempts=?,locked_until=? WHERE id=?", attempts, timestamp(lockedUntil), account.id().toString());
+                audit(account.id(), lockedUntil == null ? "PIN_VERIFY_FAILURE" : "PIN_VERIFY_LOCKED", sessionId);
+                return Outcome.fail(lockedUntil == null ? new AuthFailure(400, "CURRENT_PIN_INCORRECT") : locked(now, lockedUntil));
+            }
+            jdbc.update("UPDATE users SET failed_pin_attempts=0,locked_until=NULL WHERE id=?", account.id().toString());
             return Outcome.ok(null);
         });
         outcome.unwrap(); // Failure counters must commit before throwing.

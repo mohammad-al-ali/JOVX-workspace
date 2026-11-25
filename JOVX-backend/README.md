@@ -240,6 +240,24 @@ JPEG أو PNG فقط حتى 2 ميغابايت (لا يُقبل WebP؛ يُرف�
 
 قبل النشر طبّق ملف الترحيل `V20__legal_documents.sql`. الجواب العام `{key, locale, title, body, version, updatedAt}`، والنص عادي UTF-8 تفصل بين فقراته سطر فارغ. اللغات `ar` (الافتراضية) و`ku` و`en`، والعربية وحدها مضافة مسبقًا بنص التطبيق دون تغيير؛ اللغة غير المنشورة أو غير المعروفة تُجاب بالعربية ويذكر `locale` اللغة المعادة. كل نشر صف جديد لا يُعدّل ولا يُحذف، ويسجل الناشر والوقت. `expectedVersion` هو رقم النسخة الحالية (و0 لأول نشر بلغة)؛ إن نشر غيرك قبلك فالرد `409 LEGAL_DOCUMENT_VERSION_CONFLICT`. إعادة الطلب نفسه لا تنشئ نسخة جديدة. العنوان حتى 200 حرف والنص حتى 50000، وتُحذف المسافات من الطرفين وتوحَّد نهايات الأسطر. بقية الرموز: `LEGAL_DOCUMENT_NOT_FOUND` (404)، `UNSUPPORTED_LOCALE`، `LEGAL_TITLE_INVALID`، `LEGAL_BODY_INVALID`، `INVALID_REQUEST` (400).
 
+## حذف الحساب (V21)
+
+| العملية | المسار | من يملكها |
+|---|---|---|
+| آخر طلب حذف للعضو (`{"request": null}` إن لم يطلب قط) | `GET /api/v1/member/account-deletion` | العضو |
+| طلب حذف الحساب بالرمز الحالي `{currentPin, source?}` (`APP` افتراضيًا أو `WEB`) | `POST /api/v1/member/account-deletion` | العضو |
+| إلغاء الطلب ما دام `PENDING` | `POST /api/v1/member/account-deletion/cancellation` | العضو |
+| قائمة الطلبات، الأحدث أولًا (`?status=&limit=&offset=`) | `GET /api/v1/admin/account-deletions` | SUPER_ADMIN أو `account.deletion.manage` |
+| بدء المعالجة (يمنع إلغاء العضو) | `POST /api/v1/admin/account-deletions/{id}/processing` | SUPER_ADMIN أو `account.deletion.manage` |
+| إتمام الحذف (لا رجعة فيه) | `POST /api/v1/admin/account-deletions/{id}/completion` | SUPER_ADMIN أو `account.deletion.manage` |
+| تسجيل تعذر التنفيذ `{errorCode}` ثم يمكن للعضو الطلب من جديد | `POST /api/v1/admin/account-deletions/{id}/failure` | SUPER_ADMIN أو `account.deletion.manage` |
+
+قبل النشر طبّق ملف الترحيل `V21__account_deletion.sql`. الحالات: `PENDING` ثم `PROCESSING` ثم `COMPLETED`؛ و`PENDING` إلى `CANCELLED`؛ و`PENDING` أو `PROCESSING` إلى `FAILED`. للحساب طلب مفتوح واحد، وإعادة الطلب تعيده نفسه (مع التحقق من الرمز كل مرة)، وكل انتقال إداري يتكرر دون أثر. الإتمام يتطلب `PROCESSING`. الرمز الخاطئ يُحسب في عدّاد قفل الدخول نفسه ويُحفظ رغم فشل الطلب.
+
+الإتمام معاملة واحدة: تُلغى كل الجلسات؛ يُمحى الاسم (يحل محله «حساب محذوف») ورقم الهاتف (فيصبح متاحًا لعضوية جديدة ببطاقة جديدة) وتاريخ الميلاد ومرجع الصورة وبيانات الدخول؛ تنتهي العضوية وتُوقف البطاقة نهائيًا وتُحذف رموز QR؛ تُصفّر النقاط بحركة `ACCOUNT_DELETED` دون تعديل السجل؛ يُحذف صندوق الإشعارات والـPush والأجهزة وإعدادات الكتم؛ تُغلق طلبات إلغاء الفواتير المعلقة وتُمحى أسبابها النصية. تبقى المدفوعات (ومنها خانة المرجع النصية) والفواتير وسجلا النقاط والمحافظ وسجلات التدقيق دون هوية. تُحذف الصورة المخزنة بعد الالتزام؛ إن فشل التخزين يُكتب مفتاحها في السجل لحذفها يدويًا. قاعدة البيانات نفسها ترفض أي تعديل على حساب محذوف.
+
+الرموز: `CURRENT_PIN_INCORRECT` (400)، `ACCOUNT_LOCKED` (423 مع `Retry-After`)، `INVALID_REQUEST` (400)، `DELETION_REQUEST_NOT_FOUND` (404)، `DELETION_REQUEST_NOT_CANCELLABLE`، `DELETION_REQUEST_NOT_PROCESSING`، `DELETION_REQUEST_CLOSED`، `DELETION_TARGET_NOT_MEMBER` (409). وفي المبيعات: `MEMBER_ACCOUNT_DELETED` (409) عند طلب إلغاء فاتورة لعضو حُذف حسابه.
+
 ## البناء والاختبارات
 
 ```powershell

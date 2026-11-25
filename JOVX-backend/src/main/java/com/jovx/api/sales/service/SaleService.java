@@ -116,7 +116,8 @@ public class SaleService {
       if (scan.consumedAt() != null) throw fail(Kind.CONFLICT, "SCAN_ALREADY_USED");
       if (!now.isBefore(scan.expiresAt())) throw fail(Kind.CONFLICT, "SCAN_EXPIRED");
       seller.sellingStore(scan.storeId());
-      requireCanBuy(scans.byCardId(scan.cardId()).orElseThrow(() -> fail(Kind.CONFLICT, "CARD_NOT_ACTIVE")));
+      // Held to the end of the sale, so an account deletion cannot run between this check and the points.
+      requireCanBuy(scans.holdForSale(scan.cardId()).orElseThrow(() -> fail(Kind.CONFLICT, "CARD_NOT_ACTIVE")));
 
       UUID saleId = UUID.randomUUID();
       var lines = new ArrayList<SaleLine>();

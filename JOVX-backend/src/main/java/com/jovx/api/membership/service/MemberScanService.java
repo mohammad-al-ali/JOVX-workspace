@@ -36,6 +36,14 @@ public class MemberScanService implements MemberScans {
     return repository.card(cardId).flatMap(this::scanned);
   }
 
+  public Optional<ScannedMember> holdForSale(UUID cardId) {
+    return repository.card(cardId).filter(c -> c.member() != null).flatMap(c -> {
+      repository.holdMember(c.member());
+      // Read again: a deletion that held the member first has committed by now.
+      return byCardId(cardId);
+    });
+  }
+
   private Optional<ScannedMember> scanned(Card card) {
     if (card.member() == null) return Optional.empty();
     return repository.member(card.member()).map(m -> new ScannedMember(

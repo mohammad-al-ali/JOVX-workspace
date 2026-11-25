@@ -10,6 +10,7 @@ public interface AccountDirectory {
     /** Accounts of one role whose name contains the text or whose phone contains its digits (>=3). */
     List<UUID> search(String role, String text, int limit);
 
+    /** A deleted account (status DELETED) has a placeholder name and a null phone. */
     record AccountSummary(UUID id, String name, String phone, String status, Instant createdAt) {
         @Override public String toString() { return "AccountSummary[id=" + id + ", redacted]"; }
     }

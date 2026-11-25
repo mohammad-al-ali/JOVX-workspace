@@ -156,6 +156,7 @@ public class MembershipAdminService {
           throw fail(Kind.CONFLICT, "REQUEST_ID_REUSED");
         return replayed(p, PaymentKind.RENEWAL);
       }
+      repository.holdMember(memberId);
       Member member = repository.memberForUpdate(memberId).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"));
       Plan plan = activePlan(r.planId());
       Instant now = clock.instant();
@@ -171,7 +172,8 @@ public class MembershipAdminService {
 
   private MembershipTermResult replayed(Payment p, PaymentKind expected) {
     if (p.kind() != expected) throw fail(Kind.CONFLICT, "REQUEST_ID_REUSED");
-    Member m = repository.member(p.member()).orElseThrow();
+    // A retry arriving after the account was deleted finds no member.
+    Member m = repository.member(p.member()).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"));
     String planName = repository.plan(p.planId()).map(Plan::name).orElse("");
     return new MembershipTermResult(m.accountId(), m.memberNumber(), p.newExpiresAt(), view(p, planName, Map.of()));
   }
@@ -206,6 +208,8 @@ public class MembershipAdminService {
   public void resetPin(UUID actor, UUID sid, UUID memberId, String pin) {
     tx.executeWithoutResult(s -> {
       access.require(actor, sid, PERMISSION);
+      // Before the row locks: this and a deletion lock the member and account rows in opposite order.
+      repository.holdMember(memberId);
       repository.memberForUpdate(memberId).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"));
       accounts.resetPin(memberId, pin);
       repository.event(memberId, actor, "PIN_RESET", clock.instant());

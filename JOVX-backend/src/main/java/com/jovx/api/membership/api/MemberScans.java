@@ -18,8 +18,14 @@ public interface MemberScans {
   /** The member a printed card is assigned to. Empty when the card is unknown or unsold. */
   Optional<ScannedMember> byCard(String cardCode);
 
-  /** The member that a card belongs to, for receipts. */
+  /** The member that a card belongs to, for receipts. Empty once the member's account is deleted. */
   Optional<ScannedMember> byCardId(UUID cardId);
+
+  /**
+   * Like {@link #byCardId}, and keeps that member from being deleted until the caller's transaction
+   * ends. Use it, before writing anything for the member, whenever the answer permits a write.
+   */
+  Optional<ScannedMember> holdForSale(UUID cardId);
 
   /**
    * termActive: membership not ended. cardActive: the card is assigned, not suspended.

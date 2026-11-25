@@ -5,7 +5,7 @@ Generated from a scan on 2026-11-23. **Update the row in the same change that mo
 Status values — Backend: `none` (nothing yet) · `partial` (some endpoints exist, verify coverage) · `done`.
 Flutter: `supabase` (still calls Supabase) · `api` (uses generated API client) · `n/a`.
 
-Spring modules that exist: `security`, `membership`, `partners`, `catalog`, `points`, `sales`, `wallets`, `notifications`, `releases`, `legal`.
+Spring modules that exist: `security`, `membership`, `partners`, `catalog`, `points`, `sales`, `wallets`, `notifications`, `releases`, `legal`, `accountdeletion`.
 As of this scan **neither app calls the Spring API yet** (`api/v1` appears nowhere in `lib/`). Both still use Supabase.
 
 **Since the member auth switch (2026-11-24):** the Member app's member session is a Spring session. The legacy client refuses to send it to Supabase
@@ -39,7 +39,9 @@ member-session Supabase call), so a device registered by an older build stays re
 | `family-member-login`, `family-member-activate`, `member-family` | Member | `membership` | none | supabase |
 | `internal-member-activate`, `internal-partner-activate`, `internal-member-reset-pin` | Member | `security` / `membership` `/member/claim` | partial | supabase |
 | `internal-admin-login` + Supabase `auth/v1/token` refresh | Admin, Member | `security` `/auth/refresh` | partial | Member session: **api** (Dio interceptor). Partner/courier sessions and Admin: supabase |
-| `member-rotate-recovery`, `member-account-deletion`, `admin-account-deletions` | Both | `security` | none | supabase |
+| `member-rotate-recovery` | Member | `security` | none | supabase |
+| `member-account-deletion` | Member | `accountdeletion` `GET`/`POST /member/account-deletion` (`currentPin`), `POST /member/account-deletion/cancellation` | done (V21, apply before deploying): response is `{request}` with camelCase fields and UPPER_CASE status. Legacy function source is not in the repository, so no rules were ported; an external (signed-out) deletion page is not covered | supabase: `AccountRepository` still sends `action` bodies and reads snake_case fields; it must send the PIN and use the API client |
+| `admin-account-deletions` | Admin | `accountdeletion` `GET /admin/account-deletions`, `POST /admin/account-deletions/{id}/processing`, `/completion`, `/failure` (`account.deletion.manage`) | done (V21): manual processing; completion erases the identity, releases the phone and forfeits points and membership. Legacy function source is not in the repository, so no rules were ported | supabase: the records screen only lists |
 | `member-me`, `member-avatar` | Member | `membership` `/member/me`, `PUT /member/birth-date`, `PUT`/`DELETE /member/avatar` | partial: `/member/me` returns phone, birth date, account status/created/claimed times, days remaining, plan id, family slots, card id, assignment time and `avatarUrl`; points and savings stay on `/member/points` and `/member/purchases`; no family members. `member-avatar` backend done (V19, public route for local storage); apply V19 before deploying. Legacy function source is not in the repository, so no rules were ported | `member-me`: **api**, but the app does not read the new fields yet (phone and family slots still show empty) and does not call `/member/birth-date`. `member-avatar`: supabase |
 
 ## 2. Membership, cards, codes
