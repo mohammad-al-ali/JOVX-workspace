@@ -30,6 +30,7 @@ public class NotificationDispatcher {
   /** Deferred rows take no place in the batch; this bounds how many rows one run may look at. */
   static final int MAX_EXAMINED = 500;
   static final String QUIET_HOURS = "QUIET_HOURS";
+  static final String READ_WHILE_QUIET = "READ_WHILE_QUIET";
   /** A push waiting for quiet hours to end is looked at again this often, so changed settings reach it. */
   static final Duration QUIET_RECHECK = Duration.ofMinutes(15);
 
@@ -88,6 +89,11 @@ public class NotificationDispatcher {
 
   /** False when the push was only postponed: its attempts are kept and it takes no place in the batch. */
   private boolean deliver(Pending n, Instant now) {
+    // A push held back by quiet hours that the recipient has meanwhile read in the app never rings.
+    if (n.read() && QUIET_HOURS.equals(n.lastError())) {
+      repository.finish(n.notificationId(), OutboxStatus.SKIPPED, n.attempts(), READ_WHILE_QUIET, now);
+      return true;
+    }
     int attempts = n.attempts() + 1;
     if (repository.muted(n.accountId(), n.kind())) {
       repository.finish(n.notificationId(), OutboxStatus.SKIPPED, attempts, "MUTED", now);

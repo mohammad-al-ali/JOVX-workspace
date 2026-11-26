@@ -136,12 +136,12 @@ public final class NotificationRepository {
 
   /** Due rows, locked so parallel dispatchers never send the same notification twice. */
   public List<Pending> lockDue(Instant now, int limit) {
-    return jdbc.query("SELECT o.notification_id,n.account_id,n.kind,n.title,n.body,n.data::text,o.attempts"
+    return jdbc.query("SELECT o.notification_id,n.account_id,n.kind,n.title,n.body,n.data::text,o.attempts,o.last_error,n.read_at IS NOT NULL"
             + " FROM notification_outbox o JOIN notifications n ON n.id=o.notification_id"
             + " WHERE o.status='PENDING' AND o.next_attempt_at<=? ORDER BY o.next_attempt_at LIMIT ?"
             + " FOR UPDATE OF o SKIP LOCKED",
         (r, i) -> new Pending(uuid(r, 1), uuid(r, 2), r.getString(3), r.getString(4), r.getString(5),
-            map(r.getString(6)), r.getInt(7)),
+            map(r.getString(6)), r.getInt(7), r.getString(8), r.getBoolean(9)),
         ts(now), limit);
   }
 

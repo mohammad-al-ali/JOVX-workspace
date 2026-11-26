@@ -159,7 +159,7 @@ public final class NotificationModels {
 
   /** A due outbox row joined with what the push needs. */
   public record Pending(UUID notificationId, UUID accountId, String kind, String title, String body,
-      Map<String, String> data, int attempts) {}
+      Map<String, String> data, int attempts, String lastError, boolean read) {}
 
   public enum MessageAudience { PARTNERS, MEMBERS }
 

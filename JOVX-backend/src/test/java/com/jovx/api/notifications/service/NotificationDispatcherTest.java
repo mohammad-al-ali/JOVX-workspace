@@ -48,7 +48,7 @@ class NotificationDispatcherTest {
 
   private Pending pending(String kind, int attempts) {
     return new Pending(UUID.randomUUID(), member, kind, "title", "body",
-        Map.of("ticketId", "t-1", "cancellationId", "c-1"), attempts);
+        Map.of("ticketId", "t-1", "cancellationId", "c-1"), attempts, null, false);
   }
 
   /** Each query locks the next of these rows; afterwards nothing is due. */
@@ -64,7 +64,8 @@ class NotificationDispatcherTest {
 
   private List<Pending> messages(UUID account, int count) {
     return IntStream.range(0, count).mapToObj(i ->
-        new Pending(UUID.randomUUID(), account, Notifier.MEMBER_MESSAGE, "title", "body", Map.of(), 0)).toList();
+        new Pending(UUID.randomUUID(), account, Notifier.MEMBER_MESSAGE, "title", "body", Map.of(), 0, null, false))
+        .toList();
   }
 
   private void settings(PushSettings value) {
@@ -174,6 +175,41 @@ class NotificationDispatcherTest {
 
     verify(repository).finish(request.notificationId(), OutboxStatus.SENT, 1, null, NIGHT);
     verify(repository, never()).defer(any(), any(), any(), any());
+  }
+
+  @Test
+  void aPushHeldByQuietHoursAndReadInTheAppNeverRings() {
+    settings(quietWith(true, true));
+    var row = held(Notifier.SALE_RECEIPT, "QUIET_HOURS", true);
+    for (Instant moment : List.of(NIGHT, MORNING)) {
+      at(moment);
+      due(row);
+      dispatcher.dispatchDue();
+      verify(repository).finish(row.notificationId(), OutboxStatus.SKIPPED, 0, "READ_WHILE_QUIET", moment);
+    }
+    nothingWasSent();
+  }
+
+  @Test
+  void aHeldPushStillUnreadRingsWhenTheWindowEnds() {
+    settings(quietWith(true, true));
+    at(MORNING);
+    var row = held(Notifier.SALE_RECEIPT, "QUIET_HOURS", false);
+    due(row);
+    dispatcher.dispatchDue();
+    verify(repository).finish(row.notificationId(), OutboxStatus.SENT, 1, null, MORNING);
+  }
+
+  @Test
+  void readingDoesNotStopAPushThatQuietHoursNeverHeld() {
+    var rows = List.of(held(Notifier.SALE_RECEIPT, null, true), held(Notifier.SALE_RECEIPT, "RETRY", true));
+    due(rows);
+    dispatcher.dispatchDue();
+    for (var row : rows) verify(repository).finish(row.notificationId(), OutboxStatus.SENT, 1, null, NIGHT);
+  }
+
+  private Pending held(String kind, String lastError, boolean read) {
+    return new Pending(UUID.randomUUID(), member, kind, "title", "body", Map.of(), 0, lastError, read);
   }
 
   @Test
