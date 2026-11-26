@@ -141,6 +141,17 @@ class NotificationFeedRulesTest {
   }
 
   @Test
+  void aWindowLastsAtLeastAMinuteAndAtMostSixteenHours() {
+    for (var window : List.of(quiet("22:00", "08:00"), quiet("22:00", "14:00"), quiet("06:00", "22:00"),
+        quiet("00:00", "00:01"), quiet("23:59", "00:00")))
+      assertTrue(window.acceptableLength(), window.toString());
+    for (var window : List.of(quiet("08:00", "08:00"), quiet("22:00", "14:01"), quiet("06:00", "22:01"),
+        quiet("08:00", "07:59"), quiet("00:00", "23:59")))
+      assertFalse(window.acceptableLength(), window.toString());
+    assertTrue(QuietHours.DEFAULT.acceptableLength());
+  }
+
+  @Test
   void anOvernightWindowIncludesItsStartAndExcludesItsEnd() {
     var night = quiet("22:00", "08:00");
     var morning = Optional.of(damascus("2026-11-27T08:00"));

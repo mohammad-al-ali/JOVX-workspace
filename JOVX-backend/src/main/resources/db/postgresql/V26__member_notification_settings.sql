@@ -15,11 +15,13 @@ CREATE TABLE "notification_push_settings" (
     "support" boolean NOT NULL DEFAULT TRUE,
     "quiet_enabled" boolean NOT NULL DEFAULT FALSE,
     -- Damascus wall-clock minutes; the start is inside the window, the end is not, and it may pass midnight.
+    -- It lasts at least a minute and at most 16 hours.
     "quiet_start" time(0) NOT NULL DEFAULT '22:00',
     "quiet_end" time(0) NOT NULL DEFAULT '08:00',
     "updated_at" timestamp(6) NOT NULL,
     PRIMARY KEY ("account_id"),
-    CONSTRAINT "notification_push_settings_chk_window" CHECK ("quiet_start" <> "quiet_end"),
+    CONSTRAINT "notification_push_settings_chk_window" CHECK (
+        (EXTRACT(EPOCH FROM ("quiet_end" - "quiet_start"))::integer + 86400) % 86400 BETWEEN 60 AND 57600),
     CONSTRAINT "notification_push_settings_chk_minutes" CHECK (
         EXTRACT(SECOND FROM "quiet_start") = 0 AND EXTRACT(SECOND FROM "quiet_end") = 0),
     CONSTRAINT "notification_push_settings_fk_account" FOREIGN KEY ("account_id") REFERENCES "users" ("id")

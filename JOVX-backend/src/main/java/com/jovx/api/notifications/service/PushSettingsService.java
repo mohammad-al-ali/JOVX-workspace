@@ -49,9 +49,10 @@ public class PushSettingsService {
       actors.requireRole(actor, sid, ROLE);
       var q = r.quietHours();
       LocalTime start = LocalTime.parse(q.start()), end = LocalTime.parse(q.end());
-      if (start.equals(end)) throw new DomainException(Kind.INVALID, "INVALID_QUIET_HOURS");
+      var quiet = new QuietHours(q.enabled(), start, end);
+      if (!quiet.acceptableLength()) throw new DomainException(Kind.INVALID, "INVALID_QUIET_HOURS");
       var settings = new PushSettings(r.offers(), r.partners(), r.prizes(), r.store(), r.savings(), r.orders(),
-          r.support(), new QuietHours(q.enabled(), start, end));
+          r.support(), quiet);
       var now = clock.instant();
       repository.savePushSettings(actor, settings, now);
       repository.releaseDeferred(actor, NotificationDispatcher.QUIET_HOURS, now);

@@ -248,7 +248,8 @@ class NotificationSettingsHttpTest {
         valid.replace("23:00", "23:60"), valid.replace("23:00", "23:00:00"),
         valid.replace("\"offers\":false", "\"offers\":false,\"membership\":false")))
       assertError(400, "INVALID_REQUEST", send("PUT", SETTINGS, invalid, access));
-    assertError(400, "INVALID_QUIET_HOURS", send("PUT", SETTINGS, valid.replace("07:30", "23:00"), access));
+    for (String end : List.of("23:00", "15:01"))
+      assertError(400, "INVALID_QUIET_HOURS", send("PUT", SETTINGS, valid.replace("07:30", end), access));
     verify(repository, never()).savePushSettings(any(), any(), any());
   }
 

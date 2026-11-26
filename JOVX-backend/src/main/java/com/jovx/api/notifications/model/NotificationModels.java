@@ -72,10 +72,19 @@ public final class NotificationModels {
 
   /**
    * A daily window in Damascus time during which pushes wait: the start is inside, the end is not, and a
-   * window whose start is later than its end passes midnight. Start and end differ.
+   * window whose start is later than its end passes midnight.
    */
   public record QuietHours(boolean enabled, LocalTime start, LocalTime end) {
     public static final QuietHours DEFAULT = new QuietHours(false, LocalTime.of(22, 0), LocalTime.of(8, 0));
+    /** Leaves at least eight hours of every day in which a waiting push goes out. */
+    public static final Duration MAX_LENGTH = Duration.ofHours(16);
+
+    /** Whether the window is neither empty nor longer than {@link #MAX_LENGTH} on the clock face. */
+    public boolean acceptableLength() {
+      Duration length = Duration.between(start, end);
+      if (length.isNegative()) length = length.plusDays(1);
+      return !length.isZero() && length.compareTo(MAX_LENGTH) <= 0;
+    }
 
     /** When the window holding {@code now} ends; empty outside the window or while switched off. */
     public Optional<Instant> endOfWindow(Instant now) {

@@ -24,12 +24,14 @@ class NotificationDispatcherTest {
   /** 23:00 in Damascus, inside the default window once it is switched on. */
   private static final Instant NIGHT = Instant.parse("2026-11-26T20:00:00Z");
   private static final Instant MORNING = Instant.parse("2026-11-27T05:00:00Z");
+  private static final Instant RECHECK = NIGHT.plus(Duration.ofMinutes(15));
   private static final QuietHours QUIET = new QuietHours(true, LocalTime.of(22, 0), LocalTime.of(8, 0));
   private final NotificationRepository repository = mock(NotificationRepository.class);
   private final PushSender sender = mock(PushSender.class);
   private final Clock clock = mock(Clock.class);
+  private final PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
   private final NotificationDispatcher dispatcher = new NotificationDispatcher(repository, sender,
-      new TransactionTemplate(mock(PlatformTransactionManager.class)), clock, true);
+      new TransactionTemplate(transactions), clock, true);
   private final UUID member = UUID.randomUUID();
 
   @BeforeEach
@@ -49,8 +51,20 @@ class NotificationDispatcherTest {
         Map.of("ticketId", "t-1", "cancellationId", "c-1"), attempts);
   }
 
+  /** Each query locks the next of these rows; afterwards nothing is due. */
   private void due(Pending... rows) {
-    when(repository.lockDue(any(), anyInt())).thenReturn(List.of(rows), List.of());
+    due(List.of(rows));
+  }
+
+  private void due(List<Pending> rows) {
+    var queue = new ArrayDeque<>(rows);
+    when(repository.lockDue(any(), anyInt()))
+        .thenAnswer(call -> queue.isEmpty() ? List.of() : List.of(queue.poll()));
+  }
+
+  private List<Pending> messages(UUID account, int count) {
+    return IntStream.range(0, count).mapToObj(i ->
+        new Pending(UUID.randomUUID(), account, Notifier.MEMBER_MESSAGE, "title", "body", Map.of(), 0)).toList();
   }
 
   private void settings(PushSettings value) {
@@ -106,7 +120,7 @@ class NotificationDispatcherTest {
   }
 
   @Test
-  void quietHoursPostponeToTheEndOfTheWindowWithoutUsingAnAttempt() {
+  void quietHoursPostponeWithoutUsingAnAttempt() {
     settings(quietWith(true, true));
     var rows = new Pending[] {pending(Notifier.SALE_RECEIPT, 0), pending(Notifier.SUPPORT_REPLY, 3),
         pending(Notifier.MEMBERSHIP_EXPIRING, 0), pending(Notifier.MEMBER_MESSAGE, 5)};
@@ -114,10 +128,40 @@ class NotificationDispatcherTest {
 
     assertEquals(4, dispatcher.dispatchDue());
 
-    for (var row : rows) verify(repository).defer(row.notificationId(), MORNING, "QUIET_HOURS", NIGHT);
+    for (var row : rows) verify(repository).defer(row.notificationId(), RECHECK, "QUIET_HOURS", NIGHT);
     verify(repository, never()).finish(any(), any(), anyInt(), any(), any());
     verify(repository, never()).retryLater(any(), anyInt(), any(), any(), any());
     nothingWasSent();
+  }
+
+  @Test
+  void aWaitingPushIsLookedAtAgainWithinAQuarterOfAnHourAndNeverAfterTheEnd() {
+    settings(quietWith(true, true));
+    var row = pending(Notifier.SALE_RECEIPT, 0);
+    var nearTheEnd = MORNING.minus(Duration.ofMinutes(15));
+    for (var step : List.of(List.of(nearTheEnd.minusSeconds(1), MORNING.minusSeconds(1)),
+        List.of(nearTheEnd, MORNING), List.of(MORNING.minusSeconds(1), MORNING))) {
+      at(step.get(0));
+      due(row);
+      dispatcher.dispatchDue();
+      verify(repository).defer(row.notificationId(), step.get(1), "QUIET_HOURS", step.get(0));
+    }
+    nothingWasSent();
+  }
+
+  @Test
+  void settingsChangedWhileAPushWaitsApplyAtTheNextLook() {
+    var row = pending(Notifier.SALE_RECEIPT, 0);
+    settings(quietWith(true, true));
+    due(row);
+    dispatcher.dispatchDue();
+    nothingWasSent();
+
+    settings(PushSettings.DEFAULT);
+    at(RECHECK);
+    due(row);
+    dispatcher.dispatchDue();
+    verify(repository).finish(row.notificationId(), OutboxStatus.SENT, 1, null, RECHECK);
   }
 
   @Test
@@ -140,7 +184,7 @@ class NotificationDispatcherTest {
 
     due(row);
     dispatcher.dispatchDue();
-    verify(repository).defer(row.notificationId(), MORNING, "QUIET_HOURS", NIGHT);
+    verify(repository).defer(row.notificationId(), RECHECK, "QUIET_HOURS", NIGHT);
     nothingWasSent();
 
     at(MORNING);
@@ -150,17 +194,51 @@ class NotificationDispatcherTest {
   }
 
   @Test
-  void theWindowIsReadAtEachSendNotAtTheStartOfTheRun() {
+  void theWindowIsReadAtEachSendWhileOnlyRowsDueAtTheStartAreTaken() {
     settings(quietWith(true, true));
-    Instant justBefore = Instant.parse("2026-11-26T18:59:59Z"), started = Instant.parse("2026-11-26T19:00:01Z");
-    when(clock.instant()).thenReturn(justBefore, started);
+    Instant started = Instant.parse("2026-11-26T18:59:59Z"), later = Instant.parse("2026-11-26T19:00:01Z");
+    when(clock.instant()).thenReturn(started, later);
     var row = pending(Notifier.SALE_RECEIPT, 0);
     due(row);
 
     dispatcher.dispatchDue();
 
-    verify(repository).defer(row.notificationId(), MORNING, "QUIET_HOURS", justBefore);
+    verify(repository).defer(row.notificationId(), later.plus(Duration.ofMinutes(15)), "QUIET_HOURS", later);
+    verify(repository, times(2)).lockDue(started, 1);
     nothingWasSent();
+  }
+
+  @Test
+  void aRetryIsCountedFromItsOwnSendAndNotTakenAgainInTheSameRun() {
+    Instant later = NIGHT.plus(Duration.ofMinutes(5));
+    when(clock.instant()).thenReturn(NIGHT, later);
+    when(sender.send(any(), any(), any(), any())).thenReturn(PushResult.RETRY);
+    var row = pending(Notifier.LOW_BALANCE, 0);
+    due(row);
+
+    dispatcher.dispatchDue();
+
+    verify(repository).retryLater(row.notificationId(), 1, later.plus(Rules.backoff(1)), "RETRY", later);
+    verify(repository, times(2)).lockDue(NIGHT, 1);
+  }
+
+  @Test
+  void eachRowIsCommittedBeforeTheNextOneIsSent() {
+    var first = pending(Notifier.LOW_BALANCE, 0);
+    var second = pending(Notifier.LOW_BALANCE, 0);
+    due(first, second);
+    when(sender.send(any(), any(), any(), any())).thenReturn(PushResult.SENT)
+        .thenThrow(new IllegalStateException("broken"));
+
+    assertThrows(IllegalStateException.class, dispatcher::dispatchDue);
+
+    var order = inOrder(repository, sender, transactions);
+    order.verify(sender).send(any(), any(), any(), any());
+    order.verify(repository).finish(first.notificationId(), OutboxStatus.SENT, 1, null, NIGHT);
+    order.verify(transactions).commit(any());
+    order.verify(sender).send(any(), any(), any(), any());
+    order.verify(transactions).rollback(any());
+    verify(transactions, times(1)).commit(any());
   }
 
   @Test
@@ -175,40 +253,26 @@ class NotificationDispatcherTest {
 
   @Test
   void postponedRowsTakeNoPlaceInTheBatch() {
-    settings(quietWith(true, true));
-    var waiting = IntStream.range(0, 20).mapToObj(i -> pending(Notifier.MEMBER_MESSAGE, 0)).toList();
-    var urgent = pending(Notifier.SALE_CANCEL_REQUESTED, 0);
-    when(repository.lockDue(any(), anyInt())).thenReturn(waiting, List.of(urgent));
+    var quiet = UUID.randomUUID();
+    when(repository.pushSettings(quiet)).thenReturn(Optional.of(quietWith(true, true)));
+    var rows = new ArrayList<>(messages(quiet, 30));
+    rows.addAll(messages(member, 25));
+    due(rows);
 
-    assertEquals(21, dispatcher.dispatchDue());
+    assertEquals(50, dispatcher.dispatchDue(), "30 postponed and the 20 sends of one batch");
 
-    verify(repository, times(2)).lockDue(NIGHT, 20);
-    verify(repository).finish(urgent.notificationId(), OutboxStatus.SENT, 1, null, NIGHT);
-  }
-
-  @Test
-  void aRunAsksOnlyForTheFreePlacesAndStopsAfterTwentySends() {
-    var other = UUID.randomUUID();
-    when(repository.pushSettings(other)).thenReturn(Optional.of(quietWith(true, true)));
-    var first = new ArrayList<>(IntStream.range(0, 19).mapToObj(i -> pending(Notifier.MEMBER_MESSAGE, 0)).toList());
-    first.add(new Pending(UUID.randomUUID(), other, Notifier.MEMBER_MESSAGE, "title", "body", Map.of(), 0));
-    when(repository.lockDue(any(), anyInt())).thenReturn(first, List.of(pending(Notifier.MEMBER_MESSAGE, 0)));
-
-    assertEquals(21, dispatcher.dispatchDue());
-
-    verify(repository).lockDue(NIGHT, 20);
-    verify(repository).lockDue(NIGHT, 1);
-    verify(repository, times(2)).lockDue(any(), anyInt());
+    verify(repository, times(30)).defer(any(), any(), any(), any());
     verify(sender, times(20)).send(any(), any(), any(), any());
+    verify(transactions, times(50)).commit(any());
   }
 
   @Test
   void oneRunLooksAtALimitedNumberOfPostponedRows() {
     settings(quietWith(true, true));
-    var waiting = IntStream.range(0, 20).mapToObj(i -> pending(Notifier.MEMBER_MESSAGE, 0)).toList();
-    when(repository.lockDue(any(), anyInt())).thenReturn(waiting);
+    due(messages(member, NotificationDispatcher.MAX_EXAMINED + 10));
 
     assertEquals(NotificationDispatcher.MAX_EXAMINED, dispatcher.dispatchDue());
+    assertEquals(10, dispatcher.dispatchDue());
   }
 
   @Test

@@ -2992,7 +2992,8 @@ class PartnerJourneyTest {
         String from=now.minusHours(1).toString(),to=now.plusHours(1).toString();
         var until=new com.jovx.api.notifications.model.NotificationModels.QuietHours(true,LocalTime.parse(from),
             LocalTime.parse(to)).endOfWindow(TIME.instant()).orElseThrow();
-        assertEquals("INVALID_QUIET_HOURS",call("PUT",PUSH_SETTINGS,pushSettings(true,true,true,from,from),access).text("code"));
+        for(String broken:List.of(from,now.minusHours(2).toString()))
+            assertEquals("INVALID_QUIET_HOURS",call("PUT",PUSH_SETTINGS,pushSettings(true,true,true,from,broken),access).text("code"));
         for(int i=0;i<2;i++){
             var saved=call("PUT",PUSH_SETTINGS,pushSettings(true,false,true,from,to),access);
             assertEquals(200,saved.status(),saved.json().toString());assertEquals(saved.json(),call("GET",PUSH_SETTINGS,null,access).json());
@@ -3004,7 +3005,7 @@ class PartnerJourneyTest {
         String ticket=openTicket(access,UUID.randomUUID(),"سؤال","نص").json().path("ticket").path("id").asString();
         assertEquals(201,answerTicket(root,SUPPORT_ADMIN,ticket,UUID.randomUUID(),"رد").status());
         while(dispatcher.dispatchDue()>0){}
-        assertWaiting(m.id(),"SALE_RECEIPT",until);
+        assertWaiting(m.id(),"SALE_RECEIPT",TIME.instant().plus(Duration.ofMinutes(15)));
         assertSkipped(m.id(),"SUPPORT_REPLY","CATEGORY_OFF");
         assertSkipped(m.id(),"SALE_CANCEL_REQUESTED","PUSH_NOT_CONFIGURED");
         var box=inbox(access);
@@ -3026,7 +3027,7 @@ class PartnerJourneyTest {
         assertEquals(200,call("POST","/api/v1/admin/members/"+m.id()+"/renewals",Map.of("requestId",UUID.randomUUID(),"planId",planId,
             "payment",Map.of("method","CASH")),root).status());
         while(dispatcher.dispatchDue()>0){}
-        assertWaiting(m.id(),"MEMBERSHIP_RENEWED",until);
+        assertWaiting(m.id(),"MEMBERSHIP_RENEWED",TIME.instant().plus(Duration.ofMinutes(15)));
         TIME.instant=until.minusSeconds(1);while(dispatcher.dispatchDue()>0){}
         assertWaiting(m.id(),"MEMBERSHIP_RENEWED",until);
         TIME.instant=until;while(dispatcher.dispatchDue()>0){}
@@ -3062,7 +3063,7 @@ class PartnerJourneyTest {
         assertEquals(1,rows("SELECT COUNT(*) FROM device_tokens WHERE token=? AND app_version IS NULL AND locale IS NULL",token));
 
         assertEquals(200,call("PUT",PUSH_SETTINGS,pushSettings(false,true,true,"22:00","08:00"),access).status());
-        for(String broken:List.of("quiet_start='08:00'","quiet_end='08:00:30'"))
+        for(String broken:List.of("quiet_start='08:00'","quiet_start='15:59'","quiet_end='08:00:30'"))
             assertThrows(org.springframework.dao.DataAccessException.class,
                 ()->jdbc.update("UPDATE notification_push_settings SET "+broken+" WHERE account_id=?",m.id()));
         assertEquals(200,deletionStep(root,processingDeletion(root,m),"completion").status());

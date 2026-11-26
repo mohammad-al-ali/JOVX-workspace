@@ -116,6 +116,28 @@ class NotificationFeedServiceTest {
   }
 
   @Test
+  void aCursorDoesNotCarryOverTheSaturdayRolloverSoTheClientStartsAgain() {
+    var time = mock(Clock.class);
+    var rolling = new NotificationService(repository, actors, tx, time, mock(ErasedAccounts.class));
+    Instant lastSecond = week.end().minusSeconds(1);
+    when(time.instant()).thenReturn(lastSecond);
+    var row = new Notification(UUID.randomUUID(), actor, Notifier.SALE_RECEIPT, "title", "body", Map.of(),
+        lastSecond.minusSeconds(1), null);
+    when(repository.week(actor, week, null, 2)).thenReturn(List.of(row, row));
+    var first = rolling.weekly(actor, sid, "MEMBER", 0, null, null, 1);
+    assertTrue(first.hasMore());
+
+    when(time.instant()).thenReturn(week.end());
+    var refused = assertThrows(DomainException.class, () -> rolling.weekly(actor, sid, "MEMBER", 0,
+        first.nextBeforeCreatedAt(), first.nextBeforeId().toString(), 1));
+    assertEquals("INVALID_CURSOR", refused.code());
+
+    var restarted = rolling.weekly(actor, sid, "MEMBER", 0, null, null, 1);
+    assertEquals(week.end(), restarted.weekStart(), "the first page is now of the new week");
+    verify(repository).week(actor, Week.of(0, week.end()), null, 2);
+  }
+
+  @Test
   void rolesWithoutAnInboxReadNoWeek() {
     for (String role : List.of("SUPER_ADMIN", "ADMIN", "PARTNER_EMPLOYEE")) {
       var refused = assertThrows(DomainException.class,
@@ -161,6 +183,18 @@ class NotificationFeedServiceTest {
       assertEquals("INVALID_QUIET_HOURS", refused.code());
     }
     verifyNoInteractions(repository);
+  }
+
+  @Test
+  void aWindowLongerThanSixteenHoursIsRefused() {
+    for (boolean enabled : new boolean[] {true, false}) {
+      var refused = assertThrows(DomainException.class,
+          () -> settings.save(actor, sid, body(true, enabled, "22:00", "14:01")));
+      assertEquals("INVALID_QUIET_HOURS", refused.code());
+    }
+    verifyNoInteractions(repository);
+    settings.save(actor, sid, body(true, true, "22:00", "14:00"));
+    verify(repository).savePushSettings(any(), any(), any());
   }
 
   @Test

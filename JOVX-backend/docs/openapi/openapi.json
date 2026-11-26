@@ -973,7 +973,7 @@
       "put" : {
         "tags" : [ "notification-controller" ],
         "summary" : "Replace the member's push switches and quiet hours",
-        "description" : "Send every field. A switched-off category blocks its push only; the notification still reaches the inbox. Membership and account pushes cannot be switched off. Quiet hours are Damascus time, start inclusive and end exclusive, and may pass midnight; pushes wait until they end, except a request to cancel a purchase. A kind muted through /notifications/preferences stays blocked whatever is set here. 400 INVALID_REQUEST for a missing field or a time that is not HH:mm; INVALID_QUIET_HOURS when start equals end.",
+        "description" : "Send every field. A switched-off category blocks its push only; the notification still reaches the inbox. Membership and account pushes cannot be switched off. Quiet hours are Damascus time, start inclusive and end exclusive, may pass midnight and last at most 16 hours; pushes wait until they end, except a request to cancel a purchase. A change reaches waiting pushes within 15 minutes. A kind muted through /notifications/preferences stays blocked whatever is set here. 400 INVALID_REQUEST for a missing field or a time that is not HH:mm; INVALID_QUIET_HOURS when start equals end or the window is longer than 16 hours.",
         "operationId" : "savePushSettings",
         "requestBody" : {
           "content" : {
@@ -10682,7 +10682,7 @@
       "get" : {
         "tags" : [ "notification-controller" ],
         "summary" : "One week of the inbox, newest first, with the unread counts",
-        "description" : "A week runs from Saturday 00:00 to the next Saturday in Asia/Damascus; weekOffset 0 is the current one, up to 5200 weeks back. limit is 1 to 100. While hasMore is true pass nextBeforeCreatedAt and nextBeforeId, unchanged, as beforeCreatedAt and beforeId with the same weekOffset. unread covers every week. Reading marks nothing. 400 INVALID_WEEK for a weekOffset outside 0 to 5200; INVALID_CURSOR when only one cursor part is given, one is malformed or the time is outside the week.",
+        "description" : "A week runs from Saturday 00:00 to the next Saturday in Asia/Damascus; weekOffset 0 is the current one, up to 5200 weeks back. limit is 1 to 100. While hasMore is true pass nextBeforeCreatedAt and nextBeforeId, unchanged, as beforeCreatedAt and beforeId with the same weekOffset. weekOffset counts from the current week: once Saturday 00:00 passes between two pages the cursor is outside the week it now names and answers INVALID_CURSOR, so start again at the first page. unread covers every week. Reading marks nothing. 400 INVALID_WEEK for a weekOffset outside 0 to 5200; INVALID_CURSOR when only one cursor part is given, one is malformed or the time is outside the week.",
         "operationId" : "weeklyInbox",
         "parameters" : [ {
           "name" : "weekOffset",
