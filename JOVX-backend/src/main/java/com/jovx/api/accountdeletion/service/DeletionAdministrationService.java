@@ -12,6 +12,7 @@ import com.jovx.api.sales.api.SalesErasure;
 import com.jovx.api.security.api.AccountDirectory;
 import com.jovx.api.security.api.AdministrationAccess;
 import com.jovx.api.security.api.MemberAccountErasure;
+import com.jovx.api.support.api.SupportErasure;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -39,15 +40,17 @@ public class DeletionAdministrationService {
   private final PointsForfeiture points;
   private final NotificationErasure notifications;
   private final SalesErasure sales;
+  private final SupportErasure support;
   private final TransactionTemplate tx;
   private final Clock clock;
 
   public DeletionAdministrationService(AccountDeletionRepository repository, AdministrationAccess access,
       AccountDirectory directory, MemberAccountErasure accounts, MembershipErasure membership, PointsForfeiture points,
-      NotificationErasure notifications, SalesErasure sales,
+      NotificationErasure notifications, SalesErasure sales, SupportErasure support,
       @Qualifier("accountDeletionTransactions") TransactionTemplate tx, Clock clock) {
     this.repository = repository; this.access = access; this.directory = directory; this.accounts = accounts;
     this.membership = membership; this.points = points; this.notifications = notifications; this.sales = sales;
+    this.support = support;
     this.tx = tx; this.clock = clock;
   }
 
@@ -113,6 +116,7 @@ public class DeletionAdministrationService {
       points.forfeitAll(member, request.id(), now);
       notifications.eraseAccount(member);
       sales.eraseMember(member, now);
+      support.eraseMember(member);
       var completed = request.completed(actor, now);
       repository.update(completed);
       return new Completion(view(completed), picture);

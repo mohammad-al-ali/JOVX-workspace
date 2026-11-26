@@ -2530,4 +2530,178 @@ class PartnerJourneyTest {
             assertEquals(1,rows("SELECT COUNT(*) FROM identity_auth_events WHERE account_id=? AND action='ACCOUNT_DELETED'",other.id()));
         } finally {pool.shutdownNow();}
     }
+
+    // ---- support tickets (V22) ----
+    static final String SUPPORT="/api/v1/member/support/tickets",SUPPORT_ADMIN="/api/v1/admin/support/tickets";
+    Response openTicket(String access,UUID request,String subject,String body) throws Exception {
+        return call("POST",SUPPORT,Map.of("requestId",request,"subject",subject,"body",body),access);
+    }
+    Response answerTicket(String access,String base,String id,UUID request,String body) throws Exception {
+        return call("POST",base+"/"+id+"/messages",Map.of("requestId",request,"body",body),access);
+    }
+    Response ticketStep(String access,String base,String id,String step) throws Exception {
+        return call("POST",base+"/"+id+"/"+step,null,access);
+    }
+
+    @Test void aMemberAndSupportHoldAConversationAndTheReplyIsNotified() throws Exception {
+        String root=superAccess(),planId=plan(root,"دعم "+UUID.randomUUID(),6,true);
+        var m=claimedMember(root,planId);String access=login(m.phone(),"048291").access();
+        var otherMember=claimedMember(root,planId);String other=login(otherMember.phone(),"048291").access();
+
+        UUID request=UUID.randomUUID();
+        var opened=openTicket(access,request,"  البطاقة  ","سطر أول\r\nسطر ثان");
+        assertEquals(201,opened.status(),opened.json().toString());
+        String id=opened.json().path("ticket").path("id").asString();
+        assertEquals("البطاقة",opened.json().path("ticket").path("subject").asString());
+        assertEquals("سطر أول\nسطر ثان",opened.json().path("message").path("body").asString());
+        var retried=openTicket(access,request,"البطاقة","سطر أول\nسطر ثان");
+        assertEquals(201,retried.status());assertEquals(opened.json(),retried.json());
+        assertEquals("REQUEST_ID_REUSED",openTicket(access,request,"عنوان آخر","سطر أول\nسطر ثان").text("code"));
+        assertEquals("REQUEST_ID_REUSED",openTicket(other,request,"البطاقة","سطر أول\nسطر ثان").text("code"));
+        assertEquals(1,rows("SELECT COUNT(*) FROM support_messages WHERE ticket_id=?",id));
+
+        for(var refused:List.of(call("GET",SUPPORT+"/"+id,null,other),answerTicket(other,SUPPORT,id,UUID.randomUUID(),"x"),
+                ticketStep(other,SUPPORT,id,"read"),ticketStep(other,SUPPORT,id,"closure"))){
+            assertEquals(404,refused.status());assertEquals("SUPPORT_TICKET_NOT_FOUND",refused.text("code"));
+        }
+        assertEquals(0,call("GET",SUPPORT,null,other).json().size());
+
+        var person=account(AccountRole.ADMIN);String admin=login(person).access();
+        assertEquals(403,call("GET",SUPPORT_ADMIN,null,admin).status());
+        assertEquals(204,roleGrants(root,"ADMIN",Set.of("support.manage")).status());
+        var queue=call("GET",SUPPORT_ADMIN+"?status=WAITING_SUPPORT&limit=100",null,admin);
+        assertEquals(200,queue.status(),queue.json().toString());
+        JsonNode row=null;
+        for(var r:queue.json())if(id.equals(r.path("id").asString()))row=r;
+        assertNotNull(row);assertEquals(1,row.path("unreadCount").asInt());assertEquals(m.id(),row.path("memberId").asString());
+        assertEquals(m.phone(),row.path("memberPhone").asString());assertTrue(row.path("memberNumber").asString().startsWith("JVX-"));
+        assertTrue(call("GET",SUPPORT_ADMIN+"/"+id,null,admin).json().path("messages").get(0).path("readByAdminAt").isNull(),
+            "reading marks nothing");
+        assertEquals(204,ticketStep(admin,SUPPORT_ADMIN,id,"read").status());
+        assertEquals(1,rows("SELECT COUNT(*) FROM support_messages WHERE ticket_id=? AND read_by_admin_at IS NOT NULL",id));
+
+        TIME.advance(Duration.ofSeconds(1));
+        UUID answer=UUID.randomUUID();
+        var answered=answerTicket(admin,SUPPORT_ADMIN,id,answer,"الرد السري");
+        assertEquals(201,answered.status(),answered.json().toString());
+        assertEquals("WAITING_MEMBER",answered.json().path("ticket").path("status").asString());
+        assertEquals(answered.json(),answerTicket(admin,SUPPORT_ADMIN,id,answer,"الرد السري").json());
+        assertEquals("REQUEST_ID_REUSED",answerTicket(root,SUPPORT_ADMIN,id,answer,"الرد السري").text("code"));
+        assertEquals(1,rows("SELECT COUNT(*) FROM notifications WHERE account_id=? AND kind='SUPPORT_REPLY'",m.id()),
+            "a retry notifies nobody again");
+        var notice=kind(inbox(access),"SUPPORT_REPLY");
+        assertEquals(id,notice.path("data").path("ticketId").asString());
+        assertFalse(notice.toString().contains("الرد السري"));assertFalse(notice.toString().contains("البطاقة"));
+        assertEquals(200,call("PUT","/api/v1/notifications/preferences",Map.of("kind","SUPPORT_REPLY","muted",true),access).status());
+
+        var listed=call("GET",SUPPORT,null,access).json().get(0);
+        assertEquals(1,listed.path("unreadCount").asInt());assertEquals("WAITING_MEMBER",listed.path("status").asString());
+        var latest=call("GET",SUPPORT+"/"+id+"?limit=1",null,access).json();
+        assertTrue(latest.path("hasMore").asBoolean());assertEquals(1,latest.path("messages").size());
+        String newest=latest.path("messages").get(0).path("id").asString();
+        assertEquals("الرد السري",latest.path("messages").get(0).path("body").asString());
+        var older=call("GET",SUPPORT+"/"+id+"?limit=1&before="+newest,null,access).json();
+        assertFalse(older.path("hasMore").asBoolean());
+        assertEquals("سطر أول\nسطر ثان",older.path("messages").get(0).path("body").asString());
+        assertEquals(204,ticketStep(access,SUPPORT,id,"read").status());
+        assertEquals(0,call("GET",SUPPORT,null,access).json().get(0).path("unreadCount").asInt());
+
+        for(int i=0;i<2;i++)assertEquals("CLOSED",ticketStep(access,SUPPORT,id,"closure").text("status"));
+        assertEquals("SUPPORT_TICKET_CLOSED",answerTicket(access,SUPPORT,id,UUID.randomUUID(),"x").text("code"));
+        assertEquals("SUPPORT_TICKET_CLOSED",answerTicket(admin,SUPPORT_ADMIN,id,UUID.randomUUID(),"x").text("code"));
+        assertEquals(201,answerTicket(admin,SUPPORT_ADMIN,id,answer,"الرد السري").status(),"a retry of an accepted reply");
+        assertEquals("WAITING_MEMBER",ticketStep(admin,SUPPORT_ADMIN,id,"reopening").text("status"));
+        var again=answerTicket(access,SUPPORT,id,UUID.randomUUID(),"شكرا");
+        assertEquals("WAITING_SUPPORT",again.json().path("ticket").path("status").asString());
+        assertEquals(204,roleGrants(root,"ADMIN",Set.of()).status());
+        assertEquals(403,ticketStep(admin,SUPPORT_ADMIN,id,"closure").status(),"revocation affects existing tokens");
+        assertThrows(org.springframework.dao.DataAccessException.class,
+            ()->jdbc.update("UPDATE support_tickets SET status='CLOSED' WHERE id=?",id),"closed needs a closing time");
+    }
+
+    @Test void openTicketsAndMessagesAreLimitedEvenUnderConcurrency() throws Exception {
+        String root=superAccess();var m=claimedMember(root,plan(root,"حدود الدعم "+UUID.randomUUID(),6,true));
+        String access=login(m.phone(),"048291").access();
+        var pool=Executors.newFixedThreadPool(6);
+        try {
+            var results=new ArrayList<Future<Response>>();
+            for(int i=0;i<6;i++){String subject="تذكرة "+i;results.add(pool.submit(()->openTicket(access,UUID.randomUUID(),subject,"نص")));}
+            var statuses=new ArrayList<Integer>();
+            for(var f:results)statuses.add(f.get(30,TimeUnit.SECONDS).status());
+            Collections.sort(statuses);
+            assertEquals(List.of(201,201,201,409,409,409),statuses);
+
+            String first=call("GET",SUPPORT,null,access).json().get(0).path("id").asString();
+            UUID same=UUID.randomUUID();
+            var replies=new ArrayList<Future<Response>>();
+            for(int i=0;i<4;i++)replies.add(pool.submit(()->answerTicket(access,SUPPORT,first,same,"مكرر")));
+            var ids=new HashSet<String>();
+            for(var f:replies){
+                var r=f.get(30,TimeUnit.SECONDS);assertEquals(201,r.status(),r.json().toString());
+                ids.add(r.json().path("message").path("id").asString());
+            }
+            assertEquals(1,ids.size());
+
+            assertEquals("CLOSED",ticketStep(access,SUPPORT,first,"closure").text("status"));
+            var fourth=openTicket(access,UUID.randomUUID(),"رابعة","نص");
+            assertEquals(201,fourth.status());
+            var reopened=ticketStep(root,SUPPORT_ADMIN,first,"reopening");
+            assertEquals(409,reopened.status());assertEquals("SUPPORT_TICKET_LIMIT_REACHED",reopened.text("code"));
+
+            // Five messages so far in this hour (four openings and one reply): fifteen more are accepted.
+            String open=fourth.json().path("ticket").path("id").asString();
+            for(int i=0;i<15;i++)assertEquals(201,answerTicket(access,SUPPORT,open,UUID.randomUUID(),"رسالة "+i).status());
+            var flood=answerTicket(access,SUPPORT,open,UUID.randomUUID(),"زيادة");
+            assertEquals(409,flood.status());assertEquals("SUPPORT_MESSAGE_LIMIT_REACHED",flood.text("code"));
+            assertEquals(201,answerTicket(root,SUPPORT_ADMIN,open,UUID.randomUUID(),"رد الدعم").status());
+            TIME.advance(Duration.ofHours(1).plusSeconds(1));
+            assertEquals(201,answerTicket(access,SUPPORT,open,UUID.randomUUID(),"بعد ساعة").status());
+        } finally {pool.shutdownNow();}
+    }
+
+    @Test void theMemberAndSupportWritingAtOnceDoNotDeadlock() throws Exception {
+        String root=superAccess();var m=claimedMember(root,plan(root,"تزامن الدعم "+UUID.randomUUID(),6,true));
+        String access=login(m.phone(),"048291").access();
+        String id=openTicket(access,UUID.randomUUID(),"تزامن","نص").json().path("ticket").path("id").asString();
+        var pool=Executors.newFixedThreadPool(2);
+        try {
+            for(int round=0;round<15;round++){
+                var barrier=new java.util.concurrent.CyclicBarrier(2);
+                var mine=pool.submit(()->{barrier.await(5,TimeUnit.SECONDS);return answerTicket(access,SUPPORT,id,UUID.randomUUID(),"عضو");});
+                var theirs=pool.submit(()->{barrier.await(5,TimeUnit.SECONDS);return answerTicket(root,SUPPORT_ADMIN,id,UUID.randomUUID(),"دعم");});
+                assertEquals(201,mine.get(30,TimeUnit.SECONDS).status());
+                assertEquals(201,theirs.get(30,TimeUnit.SECONDS).status());
+            }
+        } finally {pool.shutdownNow();}
+        assertEquals(31,rows("SELECT COUNT(*) FROM support_messages WHERE ticket_id=?",id));
+    }
+
+    @Test void deletingAnAccountRemovesItsTicketsEvenWhileSupportIsAnswering() throws Exception {
+        String root=superAccess(),planId=plan(root,"محو الدعم "+UUID.randomUUID(),6,true);
+        var kept=claimedMember(root,planId);
+        assertEquals(201,openTicket(login(kept.phone(),"048291").access(),UUID.randomUUID(),"باقية","نص").status());
+        var pool=Executors.newFixedThreadPool(2);
+        try {
+            for(int round=0;round<5;round++){
+                var m=claimedMember(root,planId);String access=login(m.phone(),"048291").access();
+                String id=openTicket(access,UUID.randomUUID(),"خاص","نص خاص").json().path("ticket").path("id").asString();
+                assertEquals(201,answerTicket(root,SUPPORT_ADMIN,id,UUID.randomUUID(),"رد").status());
+                String deletion=processingDeletion(root,m);
+                var barrier=new java.util.concurrent.CyclicBarrier(2);
+                // A second administrator, so the two calls do not simply queue on one account.
+                String agent=superAccess();
+                var answer=pool.submit(()->{barrier.await(5,TimeUnit.SECONDS);return answerTicket(agent,SUPPORT_ADMIN,id,UUID.randomUUID(),"متزامن");});
+                var completion=pool.submit(()->{barrier.await(5,TimeUnit.SECONDS);return deletionStep(root,deletion,"completion");});
+                var answered=answer.get(30,TimeUnit.SECONDS);var done=completion.get(30,TimeUnit.SECONDS);
+                assertEquals(200,done.status(),done.json().toString());
+                assertTrue(answered.status()==201||"SUPPORT_TICKET_NOT_FOUND".equals(answered.text("code")),answered.json().toString());
+                assertEquals(0,rows("SELECT COUNT(*) FROM support_tickets WHERE member_account_id=?",m.id()));
+                assertEquals(0,rows("SELECT COUNT(*) FROM support_messages WHERE ticket_id=?",id));
+                assertEquals(0,rows("SELECT COUNT(*) FROM notifications WHERE account_id=?",m.id()));
+                assertEquals("SUPPORT_TICKET_NOT_FOUND",call("GET",SUPPORT_ADMIN+"/"+id,null,root).text("code"));
+                assertEquals(401,openTicket(access,UUID.randomUUID(),"بعد الحذف","نص").status());
+            }
+        } finally {pool.shutdownNow();}
+        assertEquals(1,rows("SELECT COUNT(*) FROM support_tickets WHERE member_account_id=?",kept.id()),"others keep theirs");
+    }
 }

@@ -13,6 +13,7 @@ import com.jovx.api.notifications.api.NotificationErasure;
 import com.jovx.api.points.api.PointsForfeiture;
 import com.jovx.api.sales.api.SalesErasure;
 import com.jovx.api.security.api.*;
+import com.jovx.api.support.api.SupportErasure;
 import java.time.*;
 import java.util.*;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,9 +32,10 @@ class DeletionAdministrationServiceTest {
   private final PointsForfeiture points = mock(PointsForfeiture.class);
   private final NotificationErasure notifications = mock(NotificationErasure.class);
   private final SalesErasure sales = mock(SalesErasure.class);
+  private final SupportErasure support = mock(SupportErasure.class);
   private final PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
   private final DeletionAdministrationService service = new DeletionAdministrationService(repository, access, directory,
-      accounts, membership, points, notifications, sales, new TransactionTemplate(transactions),
+      accounts, membership, points, notifications, sales, support, new TransactionTemplate(transactions),
       Clock.fixed(NOW, ZoneOffset.UTC));
   private final UUID admin = UUID.randomUUID();
   private final UUID session = UUID.randomUUID();
@@ -64,7 +66,7 @@ class DeletionAdministrationServiceTest {
     verify(accounts, never()).erase(any(), any());
     verify(membership, never()).erase(any(), any(), any());
     verify(membership, never()).discardPicture(any());
-    verifyNoInteractions(points, notifications, sales);
+    verifyNoInteractions(points, notifications, sales, support);
     verify(repository, never()).update(any());
   }
 
@@ -74,7 +76,8 @@ class DeletionAdministrationServiceTest {
 
     var view = service.complete(admin, session, processing.id());
 
-    var order = inOrder(access, membership, accounts, repository, points, notifications, sales, transactions);
+    var order = inOrder(access, membership, accounts, repository, points, notifications, sales, support,
+        transactions);
     order.verify(access).require(admin, session, "account.deletion.manage");
     order.verify(membership).lockForErasure(member);
     order.verify(accounts).lockForErasure(member);
@@ -84,6 +87,7 @@ class DeletionAdministrationServiceTest {
     order.verify(points).forfeitAll(member, processing.id(), NOW);
     order.verify(notifications).eraseAccount(member);
     order.verify(sales).eraseMember(member, NOW);
+    order.verify(support).eraseMember(member);
     order.verify(repository).update(processing.completed(admin, NOW));
     order.verify(transactions).commit(any());
     order.verify(membership).discardPicture("avatars/key.jpg");
@@ -104,6 +108,18 @@ class DeletionAdministrationServiceTest {
 
     verify(transactions).rollback(any());
     verify(transactions, never()).commit(any());
+    verify(repository, never()).update(any());
+    verify(membership, never()).discardPicture(any());
+  }
+
+  @Test
+  void aFailingSupportErasureLeavesTheRequestProcessing() {
+    stored(processing);
+    doThrow(new IllegalStateException("database")).when(support).eraseMember(member);
+
+    assertThrows(IllegalStateException.class, () -> service.complete(admin, session, processing.id()));
+
+    verify(transactions).rollback(any());
     verify(repository, never()).update(any());
     verify(membership, never()).discardPicture(any());
   }

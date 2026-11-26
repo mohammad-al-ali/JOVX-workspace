@@ -87,8 +87,8 @@ public class AccountDeletionController {
   @PostMapping("/api/v1/admin/account-deletions/{id}/completion")
   @PreAuthorize(MANAGE)
   @Operation(summary = "Delete the account for good",
-      description = "Irreversible: ends every session, erases the personal data, releases the phone number and forfeits"
-          + " the points and membership. Repeating it changes nothing. 404 DELETION_REQUEST_NOT_FOUND; 409"
+      description = "Irreversible: ends every session, erases the personal data and support"
+          + " tickets, releases the phone number and forfeits the points and membership. Repeating it changes nothing. 404 DELETION_REQUEST_NOT_FOUND; 409"
           + " DELETION_REQUEST_NOT_PROCESSING while PENDING, DELETION_REQUEST_CLOSED when cancelled or failed,"
           + " DELETION_TARGET_NOT_MEMBER when the account is not a member account.")
   public AdminDeletionView completeAccountDeletion(JwtAuthenticationToken a, @PathVariable UUID id) {
