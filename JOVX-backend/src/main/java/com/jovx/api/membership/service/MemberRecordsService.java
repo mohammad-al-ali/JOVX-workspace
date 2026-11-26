@@ -3,6 +3,7 @@ package com.jovx.api.membership.service;
 import com.jovx.api.membership.api.MemberRecords;
 import com.jovx.api.membership.model.MembershipModels.Member;
 import com.jovx.api.membership.repository.MembershipRepository;
+import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
 import org.springframework.context.annotation.Profile;
@@ -24,6 +25,10 @@ public class MemberRecordsService implements MemberRecords {
     repository.holdMember(member);
     // Read after the lock: a deletion that held the member first has committed by now.
     return repository.member(member).isPresent();
+  }
+
+  public Set<UUID> currentAccounts(Instant now) {
+    return new HashSet<>(repository.currentMemberAccounts(now));
   }
 
   public Map<UUID, String> memberNumbers(Collection<UUID> accounts) {

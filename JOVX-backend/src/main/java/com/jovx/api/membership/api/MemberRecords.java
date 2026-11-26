@@ -1,7 +1,9 @@
 package com.jovx.api.membership.api;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /** For modules that keep their own data about members. Authorization belongs to the caller. */
@@ -15,4 +17,7 @@ public interface MemberRecords {
 
   /** Member numbers of the given accounts that are members and not deleted. */
   Map<UUID, String> memberNumbers(Collection<UUID> accounts);
+
+  /** Members who can sign in now: an active account with a running membership term, not deleted. */
+  Set<UUID> currentAccounts(Instant now);
 }

@@ -1051,6 +1051,225 @@
         }
       }
     },
+    "/api/v1/member/location" : {
+      "get" : {
+        "tags" : [ "member-location-controller" ],
+        "summary" : "Read the signed-in member's saved location",
+        "description" : "location is null when none is saved.",
+        "operationId" : "readMyLocation",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberLocationView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "member-location-controller" ],
+        "summary" : "Save the signed-in member's location, replacing the previous one",
+        "description" : "Send it only after the member agreed (consent=true). Only the latest position is kept, rounded to 4 decimals. capturedAt may be at most 10 minutes old and 2 minutes ahead of the server. A capturedAt not newer than the stored one changes nothing and returns the stored location, so retries are safe. 10 changing saves per member per hour. 400 INVALID_REQUEST, LOCATION_CONSENT_REQUIRED, LOCATION_COORDINATES_INVALID, LOCATION_ACCURACY_INVALID, LOCATION_CAPTURE_STALE or LOCATION_CAPTURE_IN_FUTURE; 404 MEMBER_NOT_FOUND; 429 RATE_LIMITED with Retry-After.",
+        "operationId" : "saveMyLocation",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SaveLocationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SavedLocationView"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "RATE_LIMITED, with Retry-After",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "member-location-controller" ],
+        "summary" : "Remove the signed-in member's saved location",
+        "description" : "Used when the member withdraws consent. Repeating it succeeds. 404 MEMBER_NOT_FOUND.",
+        "operationId" : "deleteMyLocation",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/birth-date" : {
       "put" : {
         "tags" : [ "member-controller" ],
@@ -11390,6 +11609,76 @@
         }
       }
     },
+    "/api/v1/admin/reports/member-locations" : {
+      "get" : {
+        "tags" : [ "admin-location-report-controller" ],
+        "summary" : "Count members per area of their saved location",
+        "description" : "Fixed grid squares of 0.1 degree, listed south to north, for current members (active account, running membership, not deleted). Squares with fewer than 5 members are not listed. All counts are rounded down to a multiple of 5, including suppressedMemberCount for the unlisted squares together. There are no filters and no member is identified.",
+        "operationId" : "readMemberLocationReport",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberLocationReportView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/partners/{partnerId}" : {
       "get" : {
         "tags" : [ "partner-management-controller" ],
@@ -12773,6 +13062,62 @@
             "type" : "boolean"
           }
         }
+      },
+      "SaveLocationRequest" : {
+        "type" : "object",
+        "properties" : {
+          "latitude" : {
+            "type" : "number",
+            "format" : "double",
+            "description" : "Degrees, -90 to 90"
+          },
+          "longitude" : {
+            "type" : "number",
+            "format" : "double",
+            "description" : "Degrees, -180 to 180"
+          },
+          "accuracyMeters" : {
+            "type" : "number",
+            "format" : "double",
+            "description" : "Radius of uncertainty in metres, above 0 and at most 10000"
+          },
+          "capturedAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "When the phone measured the position (UTC)"
+          },
+          "consent" : {
+            "type" : "boolean",
+            "description" : "Must be true: the member agreed to save this position"
+          }
+        },
+        "required" : [ "accuracyMeters", "capturedAt", "consent", "latitude", "longitude" ]
+      },
+      "SavedLocationView" : {
+        "type" : "object",
+        "properties" : {
+          "latitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "longitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "accuracyMeters" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "capturedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "savedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "accuracyMeters", "capturedAt", "latitude", "longitude", "savedAt" ]
       },
       "BirthDateRequest" : {
         "type" : "object",
@@ -15455,6 +15800,19 @@
           }
         }
       },
+      "MemberLocationView" : {
+        "type" : "object",
+        "properties" : {
+          "location" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/SavedLocationView"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "location" ]
+      },
       "DeletionStatusView" : {
         "type" : "object",
         "properties" : {
@@ -15672,6 +16030,56 @@
           }
         },
         "required" : [ "hasMore", "messages", "ticket" ]
+      },
+      "LocationCellView" : {
+        "type" : "object",
+        "properties" : {
+          "southLatitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "westLongitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "memberCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "memberCount", "southLatitude", "westLongitude" ]
+      },
+      "MemberLocationReportView" : {
+        "type" : "object",
+        "properties" : {
+          "generatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "cellSizeDegrees" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "minimumCellCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "countGranularity" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "cells" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LocationCellView"
+            }
+          },
+          "suppressedMemberCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "cellSizeDegrees", "cells", "countGranularity", "generatedAt", "minimumCellCount", "suppressedMemberCount" ]
       },
       "PartnerSummary" : {
         "type" : "object",
