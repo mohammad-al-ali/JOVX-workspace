@@ -1,4 +1,3 @@
-import '../../daily_rewards/presentation/daily_prizes_screen.dart';
 import '../../../core/widgets/jovx_brand_panel.dart';
 import 'dart:async';
 import '../../../core/router/customer_home_navigation.dart';
@@ -21,19 +20,13 @@ import '../../account/presentation/account_details_screen.dart';
 import '../../account/presentation/account_security_screen.dart';
 import '../../account/presentation/privacy_hub_screen.dart';
 import '../../family/presentation/family_screen.dart';
-import '../../diagnostics/presentation/app_diagnostics_screen.dart';
 import '../../points/presentation/points_screen.dart';
 import '../../savings/presentation/savings_screen.dart';
 import '../../support/presentation/support_screen.dart';
-import '../../store/presentation/my_orders_entry_screen.dart';
 import 'package:jovx_flutter_clean/core/utils/jovx_currency.dart';
 import '../../../core/widgets/jovx_dialogs.dart';
 import '../../../core/design/jovx_spacing.dart';
 
-const bool _profileDiagnosticsEnabled = bool.fromEnvironment(
-  'JOVX_DIAGNOSTICS',
-  defaultValue: false,
-);
 
 class ProfileScreen extends StatefulWidget {
   final JovxController controller;
@@ -409,33 +402,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     context,
                   ),
                 ),
-                if (_profileDiagnosticsEnabled) ...[
-                  const Divider(
-                    height: 1,
-                  ),
-                  ListTile(
-                    leading: const Icon(
-                      Icons.monitor_heart_outlined,
-                    ),
-                    title: const Text(
-                      'تشخيص التطبيق',
-                    ),
-                    subtitle: const Text(
-                      'الاتصال، الكاش، الشبكة والإصدار',
-                    ),
-                    trailing: const Icon(
-                      Icons.chevron_left,
-                    ),
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => AppDiagnosticsScreen(
-                          controller: controller,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
@@ -616,9 +582,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ],
         const SizedBox(height: 12),
-        ListTile(leading: const Icon(Icons.redeem), title: const Text('جوائزي اليومية'),
-          subtitle: const Text('تفاصيل الجوائز ورموز الاستلام'),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DailyPrizesScreen()))),
         const _ProfileSectionTitle(
           title: 'قيمة العضوية',
           subtitle:
@@ -673,29 +636,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   MaterialPageRoute(
                     builder: (_) =>
                         PointsScreen(controller: controller, historyOnly: true),
-                  ),
-                ),
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const _ProfileIcon(
-                  Icons.shopping_bag_outlined,
-                  value: true,
-                ),
-                title: const Text('طلباتي'),
-                subtitle: const Text(
-                  'طلبات المتجر ودكان الحارة وسجلها الأسبوعي',
-                ),
-                trailing: const Icon(
-                  Icons.chevron_left,
-                  color: JovxColors.emerald,
-                ),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => MyOrdersEntryScreen(
-                      controller: controller,
-                    ),
                   ),
                 ),
               ),
@@ -810,32 +750,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
               ),
-              if (_profileDiagnosticsEnabled) ...[
-                const Divider(height: 1),
-                ListTile(
-                  leading: const _ProfileIcon(
-                    Icons.monitor_heart_outlined,
-                  ),
-                  title: const Text(
-                    'تشخيص التطبيق',
-                  ),
-                  subtitle: const Text(
-                    'الجلسة، الكاش وأزمنة الشبكة',
-                  ),
-                  trailing: const Icon(
-                    Icons.chevron_left,
-                    color: JovxColors.emerald,
-                  ),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => AppDiagnosticsScreen(
-                        controller: controller,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
             ],
           ),
         ),
@@ -980,16 +894,20 @@ class _ProfileIcon extends StatelessWidget {
 
 String _avatarError(String code) {
   switch (code) {
-    case 'AVATAR_TOO_LARGE':
+    case 'IMAGE_TOO_LARGE':
       return 'الصورة كبيرة جدًا. اختر صورة أخرى.';
-    case 'AVATAR_JPEG_REQUIRED':
-    case 'AVATAR_INVALID_BASE64':
+    case 'IMAGE_TYPE_NOT_ALLOWED':
+    case 'IMAGE_UNREADABLE':
       return 'تعذر تجهيز الصورة بصيغة مناسبة.';
-    case 'AVATAR_UPLOAD_FAILED':
-    case 'AVATAR_PROFILE_UPDATE_FAILED':
+    case 'IMAGE_STORAGE_FAILED':
+    case 'IMAGE_STORAGE_NOT_CONFIGURED':
       return 'تعذر حفظ صورة الحساب.';
-    case 'MEMBER_ACCESS_REQUIRED':
-      return 'تغيير الصورة متاح للعضو الأساسي فقط.';
+    case 'AVATAR_CHANGE_LIMIT':
+      return 'بلغت حد تغيير الصورة اليوم. حاول غداً.';
+    case 'AVATAR_UPLOAD_IN_PROGRESS':
+    case 'IMAGE_PROCESSING_BUSY':
+    case 'IMAGE_UPLOAD_IN_PROGRESS':
+      return 'الخدمة مشغولة. أعد المحاولة بعد قليل.';
     case 'NETWORK_TIMEOUT':
       return 'الاتصال بطيء. حاول مرة أخرى.';
     case 'NETWORK_ERROR':

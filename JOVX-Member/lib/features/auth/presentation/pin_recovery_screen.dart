@@ -190,7 +190,7 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
       newPin.clear();
       confirmPin.clear();
     } on JovxApiException catch (e) {
-      if (e.code == 'invalid_recovery') {
+      if (e.code == 'INVALID_RECOVERY') {
         step = 0;
       }
       error = pinRecoveryErrorText(e);

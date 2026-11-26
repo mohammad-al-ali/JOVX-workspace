@@ -1,10 +1,12 @@
-import 'package:dio/dio.dart' show DioException;
+import 'dart:convert';
+
+import 'package:dio/dio.dart' show DioException, DioMediaType, FormData, MultipartFile;
 import 'package:jovx_api_client/jovx_api_client.dart' as spring;
 
+import '../../../core/config/api_config.dart';
 import '../../../core/network/api_error_bridge.dart';
 import '../../../core/network/api_providers.dart';
 import '../../../core/network/jovx_api.dart';
-import '../../../core/network/jovx_endpoints.dart';
 import '../../../core/storage/session_store.dart';
 import '../../../core/utils/jovx_member_presentation.dart';
 
@@ -88,25 +90,33 @@ class MemberSnapshot {
 
 /// The Spring profile as the snapshot the member screens already render.
 ///
-/// Phone, avatar, family slots, savings, points and recent transactions are not
-/// part of `/api/v1/member/me`; they stay empty until their features migrate.
+/// Savings, points and recent transactions are not part of `/api/v1/member/me`;
+/// they stay empty until their features migrate.
 MemberSnapshot memberSnapshotFromProfile(spring.MemberProfile profile) {
   return MemberSnapshot(
     name: profile.name ?? '',
-    phone: '',
+    phone: profile.phone ?? '',
     memberNumber: profile.memberNumber ?? '',
     status: memberStatusFromProfile(profile),
     planNameAr: profile.planName ?? '',
     expiresAt: profile.expiresAt?.toLocal(),
-    familySlots: 0,
-    daysRemaining: 0,
+    familySlots: profile.familySlots ?? 0,
+    daysRemaining: profile.daysRemaining ?? 0,
     savings: 0,
     points: 0,
-    avatarUrl: '',
+    avatarUrl: memberImageUrl(profile.avatarUrl),
     membershipKind: 'primary',
     primaryMembershipId: '',
     recentTransactions: const [],
   );
+}
+
+/// The picture address as the image widgets need it. Object storage answers
+/// with a full address; local development storage answers with a path on the API.
+String memberImageUrl(String? url, {String? baseUrl}) {
+  final value = url?.trim() ?? '';
+  if (value.isEmpty || !value.startsWith('/')) return value;
+  return '${baseUrl ?? ApiConfig.baseUrl}$value';
 }
 
 /// The server's term state and card status as the status text the screens know.
@@ -116,20 +126,20 @@ String memberStatusFromProfile(spring.MemberProfile profile) {
 }
 
 class MemberRepository {
-  final JovxApi api;
   final SessionStore sessions;
   final spring.JovxApi? _memberApi;
-  MemberRepository({JovxApi? api, SessionStore? sessions, spring.JovxApi? memberApi})
-      : api = api ?? JovxApi(),
-        sessions = sessions ?? SessionStore(),
+  MemberRepository({SessionStore? sessions, spring.JovxApi? memberApi})
+      : sessions = sessions ?? SessionStore(),
         _memberApi = memberApi;
 
   /// The signed-in member's profile from the Spring API.
-  Future<spring.MemberProfile> profile() async {
+  Future<spring.MemberProfile> profile() => _call((client) => client.memberController.me());
+
+  Future<T> _call<T>(Future<T> Function(spring.JovxApi client) request) async {
     if (await sessions.readMember() == null) throw JovxApiException('AUTH_REQUIRED');
     final spring.JovxApi client = _memberApi ?? appContainer.read(jovxApiProvider);
     try {
-      return await client.memberController.me();
+      return await request(client);
     } on DioException catch (error) {
       throw legacyApiException(error);
     }
@@ -137,27 +147,30 @@ class MemberRepository {
 
   Future<MemberSnapshot> me() async => memberSnapshotFromProfile(await profile());
 
+  /// Uploads the JPEG the image picker produced and returns its address.
   Future<String> uploadAvatar(String jpegDataUri) async {
-    final session = await sessions.readMember();
-    if (session == null) throw JovxApiException('AUTH_REQUIRED');
-    final data = await api.function(
-      JovxEndpoints.memberAvatar,
-      session: session,
-      body: {
-        'action': 'upload',
-        'image_base64': jpegDataUri,
-      },
+    final List<int> bytes;
+    try {
+      bytes = base64Decode(jpegDataUri.substring(jpegDataUri.indexOf(',') + 1));
+    } on FormatException {
+      throw JovxApiException('IMAGE_UNREADABLE');
+    }
+    // A multipart body cannot be sent twice, so an expired access token is
+    // renewed by this call instead of in the middle of the upload.
+    await profile();
+    final view = await _call(
+      (client) => client.memberController.uploadAvatar(
+        body: FormData.fromMap({
+          'file': MultipartFile.fromBytes(
+            bytes,
+            filename: 'avatar.jpg',
+            contentType: DioMediaType('image', 'jpeg'),
+          ),
+        }),
+      ),
     );
-    return (data['avatar_url'] ?? '').toString();
+    return memberImageUrl(view.avatarUrl);
   }
 
-  Future<void> deleteAvatar() async {
-    final session = await sessions.readMember();
-    if (session == null) throw JovxApiException('AUTH_REQUIRED');
-    await api.function(
-      JovxEndpoints.memberAvatar,
-      session: session,
-      body: const {'action': 'delete'},
-    );
-  }
+  Future<void> deleteAvatar() => _call((client) => client.memberController.deleteAvatar());
 }

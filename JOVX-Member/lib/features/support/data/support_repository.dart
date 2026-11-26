@@ -1,92 +1,116 @@
+import 'dart:math';
+
+import 'package:dio/dio.dart' show DioException;
+import 'package:jovx_api_client/jovx_api_client.dart' as spring;
+
+import '../../../core/network/api_error_bridge.dart';
+import '../../../core/network/api_providers.dart';
 import '../../../core/network/jovx_api.dart';
-import '../../../core/network/jovx_endpoints.dart';
 import '../../../core/storage/session_store.dart';
 import '../domain/support_models.dart';
 
+/// Member support conversations on the Spring API (`/member/support/tickets`).
 class SupportRepository {
-  final JovxApi api;
   final SessionStore sessions;
+  final spring.JovxApi? _memberApi;
 
-  SupportRepository({JovxApi? api, SessionStore? sessions})
-      : api = api ?? JovxApi(),
-        sessions = sessions ?? SessionStore();
+  SupportRepository({SessionStore? sessions, spring.JovxApi? memberApi})
+      : sessions = sessions ?? SessionStore(),
+        _memberApi = memberApi;
+
+  /// Request ids of writes whose outcome is not known yet, so that sending the
+  /// same text again repeats the request instead of writing it twice.
+  static final Map<String, String> _pendingRequestIds = {};
+
+  /// Pages of messages read for one conversation, at 100 messages each.
+  static const _maxMessagePages = 20;
 
   Future<List<SupportTicketSummary>> list() async {
-    final session = await _requireMember();
-    final data = await api.function(
-      JovxEndpoints.supportMember,
-      method: 'GET',
-      session: session,
+    final rows = await _call(
+      (client) => client.memberSupportController.listSupportTickets(limit: 100),
     );
-
-    return (data['rows'] as List? ?? const [])
-        .whereType<Map>()
+    return rows
         .map(
-          (row) => SupportTicketSummary.fromJson(
-            Map<String, dynamic>.from(row),
+          (row) => SupportTicketSummary(
+            id: row.id,
+            subject: row.subject,
+            status: _status(row.status.toJson()),
+            createdAt: row.createdAt.toLocal(),
+            lastMessageAt: row.lastMessageAt.toLocal(),
+            unreadCount: row.unreadCount,
           ),
         )
         .toList();
   }
 
+  /// The whole conversation, oldest first. Reading does not mark it read on the
+  /// server, so the newest message shown here is reported as read.
   Future<SupportTicketDetails> ticket(String id) async {
-    final session = await _requireMember();
-    final data = await api.function(
-      JovxEndpoints.supportMember,
-      method: 'GET',
-      session: session,
-      query: {'ticket_id': id},
+    var detail = await _call(
+      (client) => client.memberSupportController.readSupportTicket(id: id, limit: 100),
     );
-    return SupportTicketDetails.fromJson(data);
+    final ticket = _ticket(detail.ticket);
+    var messages = detail.messages;
+    for (var page = 1; detail.hasMore && messages.isNotEmpty && page < _maxMessagePages; page++) {
+      final oldest = messages.first.id;
+      detail = await _call(
+        (client) => client.memberSupportController.readSupportTicket(id: id, before: oldest, limit: 100),
+      );
+      messages = [...detail.messages, ...messages];
+    }
+    if (messages.isNotEmpty) {
+      final newest = messages.last.id;
+      try {
+        await _call(
+          (client) => client.memberSupportController.markSupportTicketRead(id: id, upToMessageId: newest),
+        );
+      } on JovxApiException {
+        // The conversation is readable; it stays unread until the next visit.
+      }
+    }
+    return SupportTicketDetails(ticket: ticket, messages: messages.map(_message).toList());
   }
 
   Future<SupportCreateResult> create({
     required String subject,
     required String body,
-  }) async {
-    final session = await _requireMember();
-    final data = await api.function(
-      JovxEndpoints.supportMember,
-      session: session,
-      body: {
-        'action': 'create',
-        'subject': subject,
-        'body': body,
-      },
-    );
-    return SupportCreateResult.fromJson(data);
-  }
+  }) =>
+      _once('create\u0000$subject\u0000$body', (requestId) async {
+        final post = await _call(
+          (client) => client.memberSupportController.createSupportTicket(
+            body: spring.CreateTicketRequest(requestId: requestId, subject: subject, body: body),
+          ),
+        );
+        return SupportCreateResult(
+          ticket: SupportTicketSummary(
+            id: post.ticket.id,
+            subject: post.ticket.subject,
+            status: _status(post.ticket.status.toJson()),
+            createdAt: post.ticket.createdAt.toLocal(),
+            lastMessageAt: post.ticket.lastMessageAt.toLocal(),
+            unreadCount: 0,
+          ),
+          message: _message(post.message),
+        );
+      });
 
   Future<SupportMessage> send({
     required String ticketId,
     required String body,
-  }) async {
-    final session = await _requireMember();
-    final data = await api.function(
-      JovxEndpoints.supportMember,
-      session: session,
-      body: {
-        'action': 'send',
-        'ticket_id': ticketId,
-        'body': body,
-      },
-    );
-    return SupportMessage.fromJson(
-      Map<String, dynamic>.from(data['message'] as Map? ?? const {}),
-    );
-  }
+  }) =>
+      _once('reply\u0000$ticketId\u0000$body', (requestId) async {
+        final post = await _call(
+          (client) => client.memberSupportController.replyToSupportTicket(
+            id: ticketId,
+            body: spring.ReplyRequest(requestId: requestId, body: body),
+          ),
+        );
+        return _message(post.message);
+      });
 
-  Future<void> close(String ticketId) async {
-    final session = await _requireMember();
-    await api.function(
-      JovxEndpoints.supportMember,
-      session: session,
-      body: {
-        'action': 'close',
-        'ticket_id': ticketId,
-      },
-    );
-  }
+  Future<void> close(String ticketId) => _call(
+        (client) => client.memberSupportController.closeSupportTicket(id: ticketId),
+      );
 
   Future<SupportTicketSummary?> reconcileCreate({
     required String subject,
@@ -133,11 +157,63 @@ class SupportRepository {
     return false;
   }
 
-  Future<StoredSession> _requireMember() async {
-    final session = await sessions.readMember();
-    if (session == null) throw JovxApiException('AUTH_REQUIRED');
-    return session;
+  Future<T> _once<T>(String key, Future<T> Function(String requestId) write) async {
+    final owned = '${sessions.memberIdentity}\u0000$key';
+    final requestId = _pendingRequestIds.putIfAbsent(owned, _newRequestId);
+    try {
+      final result = await write(requestId);
+      _pendingRequestIds.remove(owned);
+      return result;
+    } on JovxApiException catch (error) {
+      // A refusal is final; only an unknown outcome is worth repeating.
+      final status = error.status;
+      if (status != null && status < 500) _pendingRequestIds.remove(owned);
+      rethrow;
+    }
   }
+
+  Future<T> _call<T>(Future<T> Function(spring.JovxApi client) request) async {
+    if (await sessions.readMember() == null) throw JovxApiException('AUTH_REQUIRED');
+    final spring.JovxApi client = _memberApi ?? appContainer.read(jovxApiProvider);
+    try {
+      return await request(client);
+    } on DioException catch (error) {
+      throw legacyApiException(error);
+    }
+  }
+}
+
+/// The screens' status words are the server's, in lower case.
+String _status(String value) => value.toLowerCase();
+
+SupportTicket _ticket(spring.SupportTicketView view) => SupportTicket(
+      id: view.id,
+      subject: view.subject,
+      status: _status(view.status.toJson()),
+      createdAt: view.createdAt.toLocal(),
+      updatedAt: view.updatedAt.toLocal(),
+      lastMessageAt: view.lastMessageAt.toLocal(),
+      closedAt: view.closedAt?.toLocal(),
+    );
+
+SupportMessage _message(spring.SupportMessageView view) => SupportMessage(
+      id: view.id,
+      senderType: view.senderType.toJson() == 'MEMBER' ? 'member' : 'admin',
+      body: view.body,
+      createdAt: view.createdAt.toLocal(),
+      readByMemberAt: view.readByMemberAt?.toLocal(),
+      readByAdminAt: view.readByAdminAt?.toLocal(),
+    );
+
+/// A random (version 4) UUID.
+String _newRequestId() {
+  final random = Random.secure();
+  final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-'
+      '${hex.substring(16, 20)}-${hex.substring(20)}';
 }
 
 String supportErrorText(JovxApiException error) {
@@ -146,25 +222,19 @@ String supportErrorText(JovxApiException error) {
     case 'INVALID_SESSION':
     case 'SESSION_REFRESH_FAILED':
       return 'انتهت جلسة الدخول. سجّل الدخول من جديد.';
-    case 'MESSAGE_REQUIRED':
-      return 'اكتب رسالتك قبل الإرسال.';
-    case 'INVALID_MESSAGE':
+    case 'SUPPORT_SUBJECT_INVALID':
+      return 'عنوان المحادثة غير صالح.';
+    case 'SUPPORT_MESSAGE_INVALID':
       return 'الرسالة غير صالحة.';
-    case 'TICKET_REQUIRED':
-      return 'تعذر تحديد المحادثة.';
-    case 'TICKET_NOT_FOUND':
+    case 'SUPPORT_TICKET_NOT_FOUND':
       return 'هذه المحادثة لم تعد موجودة.';
-    case 'TICKET_CLOSED':
+    case 'SUPPORT_TICKET_LIMIT_REACHED':
+      return 'لديك 3 محادثات مفتوحة. أغلق إحداها لفتح محادثة جديدة.';
+    case 'SUPPORT_MESSAGE_LIMIT_REACHED':
+    case 'RATE_LIMITED':
+      return 'أرسلت رسائل كثيرة. حاول بعد قليل.';
+    case 'SUPPORT_TICKET_CLOSED':
       return 'هذه المحادثة مغلقة. افتح محادثة جديدة إذا كنت تحتاج متابعة.';
-    case 'SUPPORT_LIST_FAILED':
-      return 'تعذر تحميل محادثات خدمة العملاء.';
-    case 'SUPPORT_TICKET_CREATE_FAILED':
-    case 'SUPPORT_MESSAGE_CREATE_FAILED':
-      return 'تعذر إنشاء المحادثة حالياً.';
-    case 'SUPPORT_SEND_FAILED':
-      return 'تعذر إرسال الرسالة حالياً.';
-    case 'SUPPORT_CLOSE_FAILED':
-      return 'تعذر إغلاق المحادثة حالياً.';
     case 'NETWORK_TIMEOUT':
       return 'الاتصال بطيء. سنتحقق أولاً إن كانت العملية وصلت قبل إعادة الإرسال.';
     case 'NETWORK_ERROR':

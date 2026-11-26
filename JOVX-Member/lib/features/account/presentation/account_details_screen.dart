@@ -1,5 +1,4 @@
 import '../../../core/storage/session_store.dart';
-import '../../../core/widgets/jovx_brand_panel.dart';
 import 'package:flutter/material.dart';
 import '../../membership/renewal_screen.dart';
 import '../../../core/app/jovx_controller.dart';
@@ -9,11 +8,9 @@ import '../../../core/network/jovx_api.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../../core/widgets/jovx_skeleton.dart';
-import '../../../core/widgets/jovx_cached_network_image.dart';
 import '../../support/presentation/support_screen.dart';
 import '../data/account_repository.dart';
 import '../domain/account_models.dart';
-import 'package:jovx_flutter_clean/core/utils/jovx_currency.dart';
 import '../../../core/design/jovx_spacing.dart';
 
 class AccountDetailsScreen extends StatefulWidget {
@@ -135,8 +132,6 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                     const SizedBox(height: 12),
                   ],
                   if (data != null) ...[
-                    _identityHero(data),
-                    const SizedBox(height: 14),
                     Card(
                       child: Column(
                         children: [
@@ -172,7 +167,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                         vertical: 6,
                       ),
                       child: Text(
-                        'بيانات بطاقة JOVX المرتبطة بحسابك. لتصحيحها تواصل مع خدمة العملاء.',
+                        'بيانات حسابك. لتصحيحها تواصل مع خدمة العملاء.',
                         style: TextStyle(
                           color: JovxColors.gray,
                           fontSize: 12,
@@ -180,42 +175,9 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _valueTile(
-                            'توفيرك',
-                            '${JovxCurrency.formatSyp(widget.controller.memberSavings)} SYP',
-                            Icons.account_balance_wallet_outlined,
-                            JovxColors.emerald,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _valueTile(
-                            'نقاطك',
-                            JovxCurrency.formatNumber(
-                              widget.controller.pointsBalance,
-                            ),
-                            Icons.stars_rounded,
-                            JovxColors.warning,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _valueTile(
-                            'أيامك',
-                            '${widget.controller.member?.daysRemaining ?? JovxMemberPresentation.daysRemaining(expiresAt: data.expiresAt, fallback: data.daysRemaining)}',
-                            Icons.calendar_today_outlined,
-                            JovxColors.info,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 22),
                     _sectionTitle(
                       'العضوية',
-                      'الخطة والصلاحية والعائلة',
+                      'الخطة والصلاحية',
                       Icons.workspace_premium_outlined,
                     ),
                     const SizedBox(height: 9),
@@ -242,151 +204,11 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                         ),
                       ),
                     const SizedBox(height: 20),
-                    _sectionTitle(
-                      'البطاقة',
-                      'بيانات البطاقة المرتبطة بحسابك',
-                      Icons.badge_outlined,
-                    ),
-                    const SizedBox(height: 9),
-                    _cardCard(data),
-                    const SizedBox(height: 20),
                     _supportNote(),
                   ],
                 ],
               ),
             ),
-    );
-  }
-
-  Widget _identityHero(AccountDetails data) {
-    final state = JovxMemberPresentation.state(
-      status: data.membershipStatus,
-      expiresAt: data.expiresAt,
-      fallbackDays: data.daysRemaining,
-    );
-    final active =
-        state == JovxMembershipState.active ||
-        state == JovxMembershipState.expiringSoon;
-
-    return JovxBrandPanel(
-      child: Column(
-        children: [
-          ClipOval(
-            child: SizedBox.square(
-              dimension: 90,
-              child: data.avatarUrl.isNotEmpty
-                  ? JovxCachedNetworkImage(
-                      url: data.avatarUrl,
-                      width: 90,
-                      height: 90,
-                      fit: BoxFit.cover,
-                      cacheWidth: 180,
-                      cacheHeight: 180,
-                      networkWidth: 220,
-                      errorBuilder: () => const ColoredBox(
-                        color: Colors.white,
-                        child: Icon(
-                          Icons.person,
-                          color: JovxColors.emerald,
-                          size: 42,
-                        ),
-                      ),
-                    )
-                  : const ColoredBox(
-                      color: Colors.white,
-                      child: Icon(
-                        Icons.person,
-                        color: JovxColors.emerald,
-                        size: 42,
-                      ),
-                    ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            data.name.isEmpty ? 'عضو JOVX' : data.name,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 23,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          if (data.memberNumber.isNotEmpty) ...[
-            const SizedBox(height: 5),
-            Text(
-              JovxMemberPresentation.memberNumber(data.memberNumber),
-              textDirection: TextDirection.ltr,
-              style: const TextStyle(
-                color: JovxColors.mint,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: active
-                  ? JovxColors.mint
-                  : Colors.white.withValues(alpha: .12),
-              borderRadius: BorderRadius.circular(JovxRadii.pill),
-            ),
-            child: Text(
-              _membershipStatusFor(data),
-              style: TextStyle(
-                color: active ? JovxColors.evergreen : Colors.white,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          if (data.phone.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(
-              data.phone,
-              textDirection: TextDirection.ltr,
-              style: const TextStyle(color: Colors.white70),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _valueTile(String label, String value, IconData icon, Color color) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 13),
-        child: Column(
-          children: [
-            Icon(icon, color: color, size: 20),
-            const SizedBox(height: 7),
-            Text(
-              value,
-              textAlign: TextAlign.center,
-              textDirection: TextDirection.ltr,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: JovxColors.evergreen,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: JovxColors.gray,
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -434,47 +256,6 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
             _date(data.expiresAt),
             icon: Icons.event_outlined,
           ),
-          const Divider(height: 1),
-          _row(
-            widget.controller.householdSize != null
-                ? 'حجم العائلة (مع صاحب العضوية)'
-                : 'الأفراد الإضافيون المسموحون',
-            widget.controller.householdSize != null
-                ? '${widget.controller.householdSize}'
-                : data.familySlots > 0
-                ? 'حتى ${data.familySlots}'
-                : '—',
-            icon: Icons.family_restroom,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _cardCard(AccountDetails data) {
-    return Card(
-      child: Column(
-        children: [
-          _row(
-            'رقم البطاقة',
-            data.cardPublicId.isEmpty ? '—' : data.cardPublicId,
-            icon: Icons.credit_card_outlined,
-            ltrValue: true,
-          ),
-          const Divider(height: 1),
-          _row(
-            'حالة البطاقة',
-            _cardStatus(data.cardStatus),
-            icon: Icons.shield_outlined,
-          ),
-          if (data.cardExpiresAt != null) ...[
-            const Divider(height: 1),
-            _row(
-              'انتهاء البطاقة',
-              _date(data.cardExpiresAt),
-              icon: Icons.event_busy_outlined,
-            ),
-          ],
         ],
       ),
     );
@@ -615,17 +396,6 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
       ),
     );
   }
-}
-
-String _cardStatus(String status) {
-  return switch (status) {
-    'active' => 'فعالة',
-    'inactive' => 'غير فعالة',
-    'expired' => 'منتهية',
-    'blocked' => 'محظورة',
-    'revoked' => 'ملغاة',
-    _ => status.isEmpty ? '—' : status,
-  };
 }
 
 String _date(DateTime? date) {

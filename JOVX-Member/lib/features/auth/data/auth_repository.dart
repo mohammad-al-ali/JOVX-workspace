@@ -1,3 +1,8 @@
+import 'package:dio/dio.dart' show DioException;
+import 'package:jovx_api_client/jovx_api_client.dart' as spring;
+
+import '../../../core/network/api_error_bridge.dart';
+import '../../../core/network/api_providers.dart';
 import '../../../core/network/jovx_api.dart';
 import '../../../core/network/jovx_endpoints.dart';
 import '../../../core/storage/session_store.dart';
@@ -16,25 +21,21 @@ class RecoveryCodeResult {
   const RecoveryCodeResult({
     required this.recoveryCode,
   });
-
-  factory RecoveryCodeResult.fromJson(Map<String, dynamic> data) {
-    final code = (data['recovery_code'] ?? '').toString().trim();
-    if (code.isEmpty) {
-      throw JovxApiException('RECOVERY_CODE_MISSING', data: data);
-    }
-    return RecoveryCodeResult(recoveryCode: code);
-  }
 }
 
 class AuthRepository {
   final JovxApi api;
   final SessionStore sessions;
 
+  final spring.JovxApi? _memberApi;
+
   AuthRepository({
     JovxApi? api,
     SessionStore? sessions,
+    spring.JovxApi? memberApi,
   })  : api = api ?? JovxApi(),
-        sessions = sessions ?? SessionStore();
+        sessions = sessions ?? SessionStore(),
+        _memberApi = memberApi;
 
   // Member sign-in moved to the Spring API: see ApiMemberAuthRepository.
 
@@ -82,40 +83,41 @@ class AuthRepository {
     );
   }
 
+  /// Sets a new PIN with the member's recovery code. Called without a session.
   Future<RecoveryCodeResult> resetPin({
     required String identifier,
     required String recoveryCode,
     required String newPin,
-  }) async {
-    final data = await api.function(
-      JovxEndpoints.internalMemberResetPin,
-      body: {
-        'identifier': identifier,
-        'recovery_code': recoveryCode,
-        'new_pin': newPin,
-      },
-    );
-
-    return RecoveryCodeResult.fromJson(data);
-  }
+  }) =>
+      _issued(
+        (client) => client.recoveryCodeController.recoverPin(
+          body: spring.RecoverPinRequest(username: identifier, recoveryCode: recoveryCode, newPin: newPin),
+        ),
+      );
 
   Future<RecoveryCodeResult> rotateRecoveryCode({
     required String currentPin,
   }) async {
-    final session = await sessions.readMember();
-    if (session == null) {
+    if (await sessions.readMember() == null) {
       throw JovxApiException('AUTH_REQUIRED');
     }
-
-    final data = await api.function(
-      JovxEndpoints.memberRotateRecovery,
-      session: session,
-      body: {
-        'current_pin': currentPin,
-      },
+    return _issued(
+      (client) => client.recoveryCodeController.rotateRecoveryCode(
+        body: spring.RotateRecoveryCodeRequest(currentPin: currentPin),
+      ),
     );
+  }
 
-    return RecoveryCodeResult.fromJson(data);
+  Future<RecoveryCodeResult> _issued(
+    Future<spring.IssuedRecoveryCode> Function(spring.JovxApi client) request,
+  ) async {
+    final spring.JovxApi client = _memberApi ?? appContainer.read(jovxApiProvider);
+    try {
+      final issued = await request(client);
+      return RecoveryCodeResult(recoveryCode: issued.recoveryCode);
+    } on DioException catch (error) {
+      throw legacyApiException(error);
+    }
   }
 
   Future<Map<String, dynamic>> inspectCard(String code) =>
@@ -211,11 +213,8 @@ String familyAccessErrorText(JovxApiException error) {
 }
 
 String pinRecoveryErrorText(JovxApiException error) {
-  final retryMinutes =
-      (error.data['retry_after_minutes'] as num?)?.toInt();
-
   switch (error.code) {
-    case 'invalid_recovery':
+    case 'INVALID_RECOVERY':
       return 'رقم العضوية أو الهاتف أو رمز الاسترداد غير صحيح.';
     case 'pin_must_be_6_digits':
       return 'رمز PIN الجديد يجب أن يتكون من 6 أرقام.';
@@ -223,11 +222,12 @@ String pinRecoveryErrorText(JovxApiException error) {
       return 'اختر رمز PIN أقوى وتجنب 123456 والأرقام المتكررة.';
     case 'reset_failed':
       return 'تعذر تغيير رمز PIN حاليًا. حاول مرة أخرى.';
-    case 'too_many_attempts':
-      return retryMinutes == null
-          ? 'محاولات كثيرة جداً. حاول لاحقاً.'
-          : 'محاولات كثيرة جداً. حاول بعد $retryMinutes دقيقة.';
-    case 'INVALID_PIN':
+    case 'RATE_LIMITED':
+    case 'ACCOUNT_LOCKED':
+      return 'محاولات كثيرة جداً. حاول لاحقاً.';
+    case 'RECOVERY_BUSY':
+      return 'الخدمة مشغولة. أعد المحاولة بعد قليل.';
+    case 'CURRENT_PIN_INCORRECT':
       return 'رمز PIN الحالي غير صحيح.';
     case 'ACCOUNT_UNAVAILABLE':
       return 'الحساب غير متاح حالياً.';

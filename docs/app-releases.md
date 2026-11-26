@@ -83,6 +83,20 @@ POST /api/v1/admin/app-releases/releases/{id}/withdraw           stop offering a
 PUT  /api/v1/admin/app-releases/{app}/min-supported              {"minSupportedBuild": N}  force older builds to update
 ```
 
+## Permanent download links (QR codes)
+
+Each build is also uploaded to a release whose address never changes:
+
+| App | Address | QR code |
+|---|---|---|
+| Member | `https://github.com/mohammad-al-ali/jovx-releases/releases/download/member-latest/jovx-member.apk` | [qr/member.png](qr/member.png) |
+| Admin | `https://github.com/mohammad-al-ali/jovx-releases/releases/download/admin-latest/jovx-admin.apk` | [qr/admin.png](qr/admin.png) |
+
+The address works after the first successful build of that app. It serves the newest **built** APK, whether or not
+that build is published on the backend, and withdrawing a release there does not change it. To roll back, upload the
+previous APK to the same release (`gh release upload {app}-latest jovx-{app}.apk --clobber`).
+While a new file is being uploaded the address can fail for a few seconds.
+
 ## Notes
 
 - Everything merged to `main` that touches an app reaches users when `AUTO_PUBLISH` is `true`.

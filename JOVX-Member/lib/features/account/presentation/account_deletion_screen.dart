@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'legal_document_screen.dart';
 
 import '../../../core/network/jovx_api.dart';
@@ -18,7 +19,7 @@ class AccountDeletionScreen extends StatefulWidget {
 class _AccountDeletionScreenState
     extends State<AccountDeletionScreen> {
   final AccountRepository repository = AccountRepository();
-  final TextEditingController confirmationController =
+  final TextEditingController pinController =
       TextEditingController();
 
   AccountDeletionRequest? request;
@@ -35,7 +36,7 @@ class _AccountDeletionScreenState
 
   @override
   void dispose() {
-    confirmationController.dispose();
+    pinController.dispose();
     super.dispose();
   }
 
@@ -59,10 +60,10 @@ class _AccountDeletionScreenState
   Future<void> submit() async {
     if (busy) return;
 
-    if (!understood ||
-        confirmationController.text.trim() != 'حذف') {
+    final pin = pinController.text.trim();
+    if (!understood || !RegExp(r'^\d{6}$').hasMatch(pin)) {
       setState(() {
-        error = 'اكتب كلمة «حذف» وفعّل مربع التأكيد.';
+        error = 'أدخل رمز PIN من 6 أرقام وفعّل مربع التأكيد.';
       });
       return;
     }
@@ -76,14 +77,15 @@ class _AccountDeletionScreenState
     setState(() {});
 
     try {
-      request = await repository.requestDeletion();
-      confirmationController.clear();
+      request = await repository.requestDeletion(currentPin: pin);
       understood = false;
     } on JovxApiException catch (e) {
       error = accountErrorText(e);
     } catch (_) {
       error = 'تعذر إنشاء طلب الحذف.';
     } finally {
+      // The PIN never stays on screen after an attempt.
+      if (mounted) pinController.clear();
       busy = false;
       if (mounted) setState(() {});
     }
@@ -324,11 +326,17 @@ class _AccountDeletionScreenState
             ),
             const SizedBox(height: 6),
             TextField(
-              controller: confirmationController,
+              key: const Key('deletion-pin'),
+              controller: pinController,
               enabled: !busy,
-              maxLength: 4,
+              maxLength: 6,
+              obscureText: true,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              enableSuggestions: false,
+              autocorrect: false,
               decoration: const InputDecoration(
-                labelText: 'اكتب كلمة: حذف',
+                labelText: 'رمز PIN الحالي',
                 border: OutlineInputBorder(),
                 counterText: '',
               ),
