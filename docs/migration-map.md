@@ -15,8 +15,8 @@ Guest/public Supabase calls and the partner and courier sessions are unaffected.
 the app accepts a member session only when its refresh token has the Spring shape (`r1.` + 43 base64url characters, `TokenSupport.validRefresh`).
 A stored member session without that shape is never sent to the Spring API: the API client does not see it, and the app drops it at the next
 start with a "session expired" message, so users upgrading from a Supabase build sign in once again.
-Known gap until section 7 migrates: sign-out cannot unregister the device's push token (`member-notifications` is refused like every other
-member-session Supabase call), so a device registered by an older build stays registered on Supabase.
+Sign-out unregisters the device's push token through the Spring API. A device registered by an older build stays
+registered on Supabase.
 
 ## 0. Foundations (do first)
 
