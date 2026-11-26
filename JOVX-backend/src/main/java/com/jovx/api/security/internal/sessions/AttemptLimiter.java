@@ -8,7 +8,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.JdbcTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-public final class AttemptLimiter {
+public final class AttemptLimiter implements com.jovx.api.security.api.ActionLimits {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
     private final Clock clock;
@@ -33,7 +33,7 @@ public final class AttemptLimiter {
      * being limited, so parallel callers cannot exceed it. Returns 0 when taken, otherwise the seconds until
      * the window ends. A refused call changes nothing. Only the digest of the key is stored.
      */
-    public long reserve(String key, int limit, Duration window) {
+    @Override public long reserve(String key, int limit, Duration window) {
         String bucket = TokenSupport.digest(key);
         return tx.execute(status -> {
             var now = clock.instant();

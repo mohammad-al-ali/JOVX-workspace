@@ -7,12 +7,14 @@ import 'exports.dart'
     show
         AccountControllerClient,
         AccountDeletionControllerClient,
+        AdminLocationReportControllerClient,
         AdminSupportControllerClient,
         AuthControllerClient,
         CatalogControllerClient,
         EmployeeControllerClient,
         LegalDocumentControllerClient,
         MemberControllerClient,
+        MemberLocationControllerClient,
         MemberSupportControllerClient,
         MembershipAdminControllerClient,
         NotificationControllerClient,
@@ -48,6 +50,10 @@ final class JovxApi {
       clients.AccountControllerClient(_client);
   late final clients.AccountDeletionControllerClient accountDeletionController =
       clients.AccountDeletionControllerClient(_client);
+  late final clients.AdminLocationReportControllerClient
+  adminLocationReportController = clients.AdminLocationReportControllerClient(
+    _client,
+  );
   late final clients.AdminSupportControllerClient adminSupportController =
       clients.AdminSupportControllerClient(_client);
   late final clients.AuthControllerClient authController =
@@ -60,6 +66,8 @@ final class JovxApi {
       clients.LegalDocumentControllerClient(_client);
   late final clients.MemberControllerClient memberController =
       clients.MemberControllerClient(_client);
+  late final clients.MemberLocationControllerClient memberLocationController =
+      clients.MemberLocationControllerClient(_client);
   late final clients.MemberSupportControllerClient memberSupportController =
       clients.MemberSupportControllerClient(_client);
   late final clients.MembershipAdminControllerClient membershipAdminController =

@@ -9,6 +9,7 @@ import com.jovx.api.accountdeletion.model.AccountDeletionModels.*;
 import com.jovx.api.accountdeletion.repository.AccountDeletionRepository;
 import com.jovx.api.common.DomainException;
 import com.jovx.api.membership.api.MembershipErasure;
+import com.jovx.api.memberlocation.api.LocationErasure;
 import com.jovx.api.notifications.api.NotificationErasure;
 import com.jovx.api.points.api.PointsForfeiture;
 import com.jovx.api.sales.api.SalesErasure;
@@ -33,9 +34,11 @@ class DeletionAdministrationServiceTest {
   private final NotificationErasure notifications = mock(NotificationErasure.class);
   private final SalesErasure sales = mock(SalesErasure.class);
   private final SupportErasure support = mock(SupportErasure.class);
+  private final LocationErasure locations = mock(LocationErasure.class);
   private final PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
   private final DeletionAdministrationService service = new DeletionAdministrationService(repository, access, directory,
-      accounts, membership, points, notifications, sales, support, new TransactionTemplate(transactions),
+      accounts, membership, points, notifications, sales, support,
+      locations, new TransactionTemplate(transactions),
       Clock.fixed(NOW, ZoneOffset.UTC));
   private final UUID admin = UUID.randomUUID();
   private final UUID session = UUID.randomUUID();
@@ -66,7 +69,7 @@ class DeletionAdministrationServiceTest {
     verify(accounts, never()).erase(any(), any());
     verify(membership, never()).erase(any(), any(), any());
     verify(membership, never()).discardPicture(any());
-    verifyNoInteractions(points, notifications, sales, support);
+    verifyNoInteractions(points, notifications, sales, support, locations);
     verify(repository, never()).update(any());
   }
 
@@ -77,7 +80,7 @@ class DeletionAdministrationServiceTest {
     var view = service.complete(admin, session, processing.id());
 
     var order = inOrder(access, membership, accounts, repository, points, notifications, sales, support,
-        transactions);
+        locations, transactions);
     order.verify(access).require(admin, session, "account.deletion.manage");
     order.verify(membership).lockForErasure(member);
     order.verify(accounts).lockForErasure(member);
@@ -88,6 +91,7 @@ class DeletionAdministrationServiceTest {
     order.verify(notifications).eraseAccount(member);
     order.verify(sales).eraseMember(member, NOW);
     order.verify(support).eraseMember(member);
+    order.verify(locations).eraseMember(member);
     order.verify(repository).update(processing.completed(admin, NOW));
     order.verify(transactions).commit(any());
     order.verify(membership).discardPicture("avatars/key.jpg");
