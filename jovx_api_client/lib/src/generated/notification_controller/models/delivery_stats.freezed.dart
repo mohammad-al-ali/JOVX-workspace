@@ -27,20 +27,20 @@ $DeliveryStatsCopyWith<DeliveryStats> get copyWith => _$DeliveryStatsCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as DeliveryStats;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is DeliveryStats&&(identical(other.sent, _this.sent) || other.sent == _this.sent)&&(identical(other.pending, _this.pending) || other.pending == _this.pending)&&(identical(other.skipped, _this.skipped) || other.skipped == _this.skipped)&&(identical(other.failed, _this.failed) || other.failed == _this.failed)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is DeliveryStats&&(identical(other.sent, _this.sent) || other.sent == _this.sent)&&(identical(other.pending, _this.pending) || other.pending == _this.pending)&&(identical(other.skipped, _this.skipped) || other.skipped == _this.skipped)&&(identical(other.failed, _this.failed) || other.failed == _this.failed)&&(identical(other.events, _this.events) || other.events == _this.events)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
 }
 
 
 @override
 int get hashCode {
   final _this = this as DeliveryStats;
-  return Object.hash(runtimeType,_this.sent,_this.pending,_this.skipped,_this.failed,const DeepCollectionEquality().hash(_this.additionalProperties));
+  return Object.hash(runtimeType,_this.sent,_this.pending,_this.skipped,_this.failed,_this.events,const DeepCollectionEquality().hash(_this.additionalProperties));
 }
 
 @override
 String toString() {
   final _this = this as DeliveryStats;
-  return 'DeliveryStats(sent: ${_this.sent}, pending: ${_this.pending}, skipped: ${_this.skipped}, failed: ${_this.failed}, additionalProperties: ${_this.additionalProperties})';
+  return 'DeliveryStats(sent: ${_this.sent}, pending: ${_this.pending}, skipped: ${_this.skipped}, failed: ${_this.failed}, events: ${_this.events}, additionalProperties: ${_this.additionalProperties})';
 }
 
 
@@ -51,11 +51,11 @@ abstract mixin class $DeliveryStatsCopyWith<$Res>  {
   factory $DeliveryStatsCopyWith(DeliveryStats value, $Res Function(DeliveryStats) _then) = _$DeliveryStatsCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: DeliveryStats._read_sent, toJson: DeliveryStats._write_sent) int? sent,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: DeliveryStats._read_pending, toJson: DeliveryStats._write_pending) int? pending,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: DeliveryStats._read_skipped, toJson: DeliveryStats._write_skipped) int? skipped,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: DeliveryStats._read_failed, toJson: DeliveryStats._write_failed) int? failed,@JsonKey(readValue: DeliveryStats._extras, fromJson: DeliveryStats._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
+@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: DeliveryStats._read_sent, toJson: DeliveryStats._write_sent) int? sent,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: DeliveryStats._read_pending, toJson: DeliveryStats._write_pending) int? pending,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: DeliveryStats._read_skipped, toJson: DeliveryStats._write_skipped) int? skipped,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: DeliveryStats._read_failed, toJson: DeliveryStats._write_failed) int? failed,@JsonKey(required: true, disallowNullValue: true) EventCounts events,@JsonKey(readValue: DeliveryStats._extras, fromJson: DeliveryStats._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
 });
 
 
-
+$EventCountsCopyWith<$Res> get events;
 
 }
 /// @nodoc
@@ -68,17 +68,27 @@ class _$DeliveryStatsCopyWithImpl<$Res>
 
 /// Create a copy of DeliveryStats
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? sent = freezed,Object? pending = freezed,Object? skipped = freezed,Object? failed = freezed,Object? additionalProperties = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? sent = freezed,Object? pending = freezed,Object? skipped = freezed,Object? failed = freezed,Object? events = null,Object? additionalProperties = null,}) {
   return _then(DeliveryStats(
 sent: freezed == sent ? _self.sent : sent // ignore: cast_nullable_to_non_nullable
 as int?,pending: freezed == pending ? _self.pending : pending // ignore: cast_nullable_to_non_nullable
 as int?,skipped: freezed == skipped ? _self.skipped : skipped // ignore: cast_nullable_to_non_nullable
 as int?,failed: freezed == failed ? _self.failed : failed // ignore: cast_nullable_to_non_nullable
-as int?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
+as int?,events: null == events ? _self.events : events // ignore: cast_nullable_to_non_nullable
+as EventCounts,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>,
   ));
 }
-
+/// Create a copy of DeliveryStats
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$EventCountsCopyWith<$Res> get events {
+  
+  return $EventCountsCopyWith<$Res>(_self.events, (value) {
+    return _then(_self.copyWith(events: value));
+  });
+}
 }
 
 

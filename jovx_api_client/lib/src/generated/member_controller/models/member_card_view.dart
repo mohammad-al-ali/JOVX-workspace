@@ -25,6 +25,15 @@ class const MemberCardView({
   )
   final MemberCardViewStatus? status,
 
+  @JsonKey(disallowNullValue: true, includeIfNull: false) final String? id,
+
+  @JsonKey(
+    includeIfNull: false,
+    fromJson: MemberCardView._read_assignedAt,
+    toJson: MemberCardView._write_assignedAt,
+  )
+  final DateTime? assignedAt,
+
   @JsonKey(
     readValue: MemberCardView._extras,
     fromJson: MemberCardView._readExtras,
@@ -32,7 +41,12 @@ class const MemberCardView({
   )
   final Map<String, Object?> additionalProperties = const {},
 }) with _$MemberCardView {
-  static const _knownKeys = <String>{"maskedCode", "status"};
+  static const _knownKeys = <String>{
+    "maskedCode",
+    "status",
+    "id",
+    "assignedAt",
+  };
 
   factory MemberCardView.fromJson(Map<String, Object?> json) =>
       _$MemberCardViewFromJson(json);
@@ -40,6 +54,10 @@ class const MemberCardView({
   static MemberCardViewStatus? _read_status(Object? value) =>
       value == null ? null : MemberCardViewStatus.fromJson(value);
   static Object? _write_status(MemberCardViewStatus? value) => value?.toJson();
+  static DateTime? _read_assignedAt(Object? value) =>
+      value == null ? null : DateTime.parse(value as String).toUtc();
+  static Object? _write_assignedAt(DateTime? value) =>
+      value?.toUtc().toIso8601String();
   static Object? _extras(Map map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,

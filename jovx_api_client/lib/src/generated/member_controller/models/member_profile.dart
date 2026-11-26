@@ -54,6 +54,48 @@ class const MemberProfile({
 
   @JsonKey(disallowNullValue: true, includeIfNull: false) final bool? canShowQr,
 
+  @JsonKey(disallowNullValue: true, includeIfNull: false) final String? phone,
+
+  @JsonKey(includeIfNull: false) final String? birthDate,
+
+  @JsonKey(includeIfNull: false) final String? avatarUrl,
+
+  @JsonKey(disallowNullValue: true, includeIfNull: false)
+  final String? accountStatus,
+
+  @JsonKey(
+    disallowNullValue: true,
+    includeIfNull: false,
+    fromJson: MemberProfile._read_accountCreatedAt,
+    toJson: MemberProfile._write_accountCreatedAt,
+  )
+  final DateTime? accountCreatedAt,
+
+  @JsonKey(
+    includeIfNull: false,
+    fromJson: MemberProfile._read_claimedAt,
+    toJson: MemberProfile._write_claimedAt,
+  )
+  final DateTime? claimedAt,
+
+  @JsonKey(
+    disallowNullValue: true,
+    includeIfNull: false,
+    fromJson: MemberProfile._read_daysRemaining,
+    toJson: MemberProfile._write_daysRemaining,
+  )
+  final int? daysRemaining,
+
+  @JsonKey(disallowNullValue: true, includeIfNull: false) final String? planId,
+
+  @JsonKey(
+    disallowNullValue: true,
+    includeIfNull: false,
+    fromJson: MemberProfile._read_familySlots,
+    toJson: MemberProfile._write_familySlots,
+  )
+  final int? familySlots,
+
   @JsonKey(
     readValue: MemberProfile._extras,
     fromJson: MemberProfile._readExtras,
@@ -71,6 +113,15 @@ class const MemberProfile({
     "state",
     "card",
     "canShowQr",
+    "phone",
+    "birthDate",
+    "avatarUrl",
+    "accountStatus",
+    "accountCreatedAt",
+    "claimedAt",
+    "daysRemaining",
+    "planId",
+    "familySlots",
   };
 
   factory MemberProfile.fromJson(Map<String, Object?> json) =>
@@ -87,6 +138,20 @@ class const MemberProfile({
   static MemberProfileState? _read_state(Object? value) =>
       value == null ? null : MemberProfileState.fromJson(value);
   static Object? _write_state(MemberProfileState? value) => value?.toJson();
+  static DateTime? _read_accountCreatedAt(Object? value) =>
+      value == null ? null : DateTime.parse(value as String).toUtc();
+  static Object? _write_accountCreatedAt(DateTime? value) =>
+      value?.toUtc().toIso8601String();
+  static DateTime? _read_claimedAt(Object? value) =>
+      value == null ? null : DateTime.parse(value as String).toUtc();
+  static Object? _write_claimedAt(DateTime? value) =>
+      value?.toUtc().toIso8601String();
+  static int? _read_daysRemaining(Object? value) =>
+      value == null ? null : value as int;
+  static Object? _write_daysRemaining(int? value) => value;
+  static int? _read_familySlots(Object? value) =>
+      value == null ? null : value as int;
+  static Object? _write_familySlots(int? value) => value;
   static Object? _extras(Map map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,

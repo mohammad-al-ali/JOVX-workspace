@@ -27,20 +27,20 @@ $MemberCardViewCopyWith<MemberCardView> get copyWith => _$MemberCardViewCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as MemberCardView;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MemberCardView&&(identical(other.maskedCode, _this.maskedCode) || other.maskedCode == _this.maskedCode)&&(identical(other.status, _this.status) || other.status == _this.status)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is MemberCardView&&(identical(other.maskedCode, _this.maskedCode) || other.maskedCode == _this.maskedCode)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.assignedAt, _this.assignedAt) || other.assignedAt == _this.assignedAt)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
 }
 
 
 @override
 int get hashCode {
   final _this = this as MemberCardView;
-  return Object.hash(runtimeType,_this.maskedCode,_this.status,const DeepCollectionEquality().hash(_this.additionalProperties));
+  return Object.hash(runtimeType,_this.maskedCode,_this.status,_this.id,_this.assignedAt,const DeepCollectionEquality().hash(_this.additionalProperties));
 }
 
 @override
 String toString() {
   final _this = this as MemberCardView;
-  return 'MemberCardView(maskedCode: ${_this.maskedCode}, status: ${_this.status}, additionalProperties: ${_this.additionalProperties})';
+  return 'MemberCardView(maskedCode: ${_this.maskedCode}, status: ${_this.status}, id: ${_this.id}, assignedAt: ${_this.assignedAt}, additionalProperties: ${_this.additionalProperties})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $MemberCardViewCopyWith<$Res>  {
   factory $MemberCardViewCopyWith(MemberCardView value, $Res Function(MemberCardView) _then) = _$MemberCardViewCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(disallowNullValue: true, includeIfNull: false) String? maskedCode,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: MemberCardView._read_status, toJson: MemberCardView._write_status) MemberCardViewStatus? status,@JsonKey(readValue: MemberCardView._extras, fromJson: MemberCardView._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
+@JsonKey(disallowNullValue: true, includeIfNull: false) String? maskedCode,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: MemberCardView._read_status, toJson: MemberCardView._write_status) MemberCardViewStatus? status,@JsonKey(disallowNullValue: true, includeIfNull: false) String? id,@JsonKey(includeIfNull: false, fromJson: MemberCardView._read_assignedAt, toJson: MemberCardView._write_assignedAt) DateTime? assignedAt,@JsonKey(readValue: MemberCardView._extras, fromJson: MemberCardView._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
 });
 
 
@@ -68,11 +68,13 @@ class _$MemberCardViewCopyWithImpl<$Res>
 
 /// Create a copy of MemberCardView
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? maskedCode = freezed,Object? status = freezed,Object? additionalProperties = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? maskedCode = freezed,Object? status = freezed,Object? id = freezed,Object? assignedAt = freezed,Object? additionalProperties = null,}) {
   return _then(MemberCardView(
 maskedCode: freezed == maskedCode ? _self.maskedCode : maskedCode // ignore: cast_nullable_to_non_nullable
 as String?,status: freezed == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as MemberCardViewStatus?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
+as MemberCardViewStatus?,id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String?,assignedAt: freezed == assignedAt ? _self.assignedAt : assignedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>,
   ));
 }

@@ -6,10 +6,14 @@ import 'exports.dart'
     as clients
     show
         AccountControllerClient,
+        AccountDeletionControllerClient,
+        AdminSupportControllerClient,
         AuthControllerClient,
         CatalogControllerClient,
         EmployeeControllerClient,
+        LegalDocumentControllerClient,
         MemberControllerClient,
+        MemberSupportControllerClient,
         MembershipAdminControllerClient,
         NotificationControllerClient,
         PartnerControllerClient,
@@ -17,6 +21,7 @@ import 'exports.dart'
         PointsControllerClient,
         ProductReviewControllerClient,
         PublicPartnerControllerClient,
+        RecoveryCodeControllerClient,
         ReferenceDefaultsControllerClient,
         ReleaseControllerClient,
         RoleControllerClient,
@@ -41,14 +46,22 @@ final class JovxApi {
 
   late final clients.AccountControllerClient accountController =
       clients.AccountControllerClient(_client);
+  late final clients.AccountDeletionControllerClient accountDeletionController =
+      clients.AccountDeletionControllerClient(_client);
+  late final clients.AdminSupportControllerClient adminSupportController =
+      clients.AdminSupportControllerClient(_client);
   late final clients.AuthControllerClient authController =
       clients.AuthControllerClient(_client);
   late final clients.CatalogControllerClient catalogController =
       clients.CatalogControllerClient(_client);
   late final clients.EmployeeControllerClient employeeController =
       clients.EmployeeControllerClient(_client);
+  late final clients.LegalDocumentControllerClient legalDocumentController =
+      clients.LegalDocumentControllerClient(_client);
   late final clients.MemberControllerClient memberController =
       clients.MemberControllerClient(_client);
+  late final clients.MemberSupportControllerClient memberSupportController =
+      clients.MemberSupportControllerClient(_client);
   late final clients.MembershipAdminControllerClient membershipAdminController =
       clients.MembershipAdminControllerClient(_client);
   late final clients.NotificationControllerClient notificationController =
@@ -65,6 +78,8 @@ final class JovxApi {
       clients.ProductReviewControllerClient(_client);
   late final clients.PublicPartnerControllerClient publicPartnerController =
       clients.PublicPartnerControllerClient(_client);
+  late final clients.RecoveryCodeControllerClient recoveryCodeController =
+      clients.RecoveryCodeControllerClient(_client);
   late final clients.ReferenceDefaultsControllerClient
   referenceDefaultsController = clients.ReferenceDefaultsControllerClient(
     _client,

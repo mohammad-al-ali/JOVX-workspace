@@ -356,6 +356,10 @@ abstract class CatalogControllerClient {
     @Path('storeId') required String storeId,
     @Body() required CreateProductRequest body,
   });
+
+  /// Add a product image
+  ///
+  /// Multipart part 'file': JPEG or PNG up to 2 MB; stored re-encoded as JPEG without metadata. 400 IMAGE_TOO_LARGE, IMAGE_TYPE_NOT_ALLOWED or IMAGE_UNREADABLE; 409 TOO_MANY_IMAGES; 409 IMAGE_UPLOAD_IN_PROGRESS while another upload of this account runs; 413 IMAGE_TOO_LARGE above the request limit; 503 IMAGE_STORAGE_NOT_CONFIGURED, or IMAGE_PROCESSING_BUSY (retry shortly).
   Future<ProductView> addImage({
     Map<String, Object?> extra = const {
       "openapi.servers": [

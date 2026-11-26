@@ -3,12 +3,14 @@
 import 'dart:convert' as convert;
 
 import 'package:dio/dio.dart'
-    show Dio, Options, ResponseType, CancelToken, RequestOptions;
+    show Dio, Options, ResponseType, CancelToken, FormData, RequestOptions;
 import 'package:retrofit/retrofit.dart'
     show
         RestApi,
         Extras,
         CancelRequest,
+        PUT,
+        DELETE,
         POST,
         GET,
         ParseErrorLogger,
@@ -18,6 +20,10 @@ import 'package:retrofit/retrofit.dart'
 import '../membership_admin_controller/models/plan_view.dart'
     as models
     show PlanView;
+import '../recovery_code_controller/models/issued_recovery_code.dart'
+    show IssuedRecoveryCode;
+import 'models/avatar_view.dart' as models show AvatarView;
+import 'models/birth_date_request.dart' show BirthDateRequest;
 import 'models/claim_request.dart' show ClaimRequest;
 import 'models/member_profile.dart' show MemberProfile;
 import 'models/scan_token.dart' show ScanToken;
@@ -33,6 +39,152 @@ abstract class MemberControllerClient {
 
   final Dio _transport;
 
+  Future<void> _birthDateWithOptions({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required BirthDateRequest body,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "PUT",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry
+            in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+    );
+    await _transport.request<dynamic>(
+      "/api/v1/member/birth-date",
+      options: _options,
+      data: convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+  }
+
+  /// Set or clear the signed-in member's birth date
+  ///
+  /// birthDate is yyyy-MM-dd, or null to clear. It must be before today (Damascus) and at most 120 years ago, otherwise 400 BIRTH_DATE_INVALID; a malformed date is 400 INVALID_REQUEST.
+  @PUT('/api/v1/member/birth-date')
+  @Headers({'Content-Type': 'application/json'})
+  Future<void> birthDate({
+    @Extras()
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    @CancelRequest() CancelToken? cancelToken,
+    Options? options,
+    @Body() required BirthDateRequest body,
+  });
+
+  /// Upload or replace the signed-in member's picture
+  ///
+  /// Multipart part 'file': JPEG or PNG up to 2 MB; stored re-encoded as JPEG without metadata. 400 IMAGE_TOO_LARGE, IMAGE_TYPE_NOT_ALLOWED or IMAGE_UNREADABLE; 413 IMAGE_TOO_LARGE above the request limit; 409 AVATAR_CHANGE_LIMIT after 10 uploads, or 10 unusable files, in 24 hours; 409 AVATAR_UPLOAD_IN_PROGRESS while another upload of this member runs; 502 IMAGE_STORAGE_FAILED; 503 IMAGE_STORAGE_NOT_CONFIGURED, or IMAGE_PROCESSING_BUSY (retry shortly). A refused call keeps the previous picture.
+  Future<models.AvatarView> uploadAvatar({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    FormData? body,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "PUT",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "multipart/form-data",
+      headers: {
+        for (final entry
+            in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/v1/member/avatar",
+      options: _options,
+      data: body == null ? null : body,
+      cancelToken: cancelToken,
+    );
+    return models.AvatarView.fromJson(response.data as Map<String, Object?>);
+  }
+
+  Future<void> _deleteAvatarWithOptions({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "DELETE",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+    );
+    await _transport.request<dynamic>(
+      "/api/v1/member/avatar",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+  }
+
+  /// Remove the signed-in member's picture
+  @DELETE('/api/v1/member/avatar')
+  Future<void> deleteAvatar({
+    @Extras()
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    @CancelRequest() CancelToken? cancelToken,
+    Options? options,
+  });
   Future<ScanToken> _scanTokenWithOptions({
     Map<String, Object?> extra = const {
       "openapi.servers": [
@@ -79,7 +231,7 @@ abstract class MemberControllerClient {
     @CancelRequest() CancelToken? cancelToken,
     Options? options,
   });
-  Future<void> _claimWithOptions({
+  Future<IssuedRecoveryCode> _claimWithOptions({
     Map<String, Object?> extra = const {
       "openapi.servers": [
         {"url": "/"},
@@ -107,17 +259,21 @@ abstract class MemberControllerClient {
         'Accept': "application/json",
       },
     );
-    await _transport.request<dynamic>(
+    final response = await _transport.request<dynamic>(
       "/api/v1/member/claim",
       options: _options,
       data: convert.jsonEncode(body),
       cancelToken: cancelToken,
     );
+    return IssuedRecoveryCode.fromJson(response.data as Map<String, Object?>);
   }
 
+  /// Set the first PIN with the physical card
+  ///
+  /// Returns the member's recovery code once. If the answer is lost, the account is already claimed (409 ACCOUNT_ALREADY_CLAIMED): sign in with the chosen PIN and rotate the recovery code. 400 CARD_CLAIM_REJECTED or INVALID_REQUEST; 409 CARD_SUSPENDED; 413 REQUEST_TOO_LARGE; 429 RATE_LIMITED.
   @POST('/api/v1/member/claim')
   @Headers({'Content-Type': 'application/json'})
-  Future<void> claim({
+  Future<IssuedRecoveryCode> claim({
     @Extras()
     Map<String, Object?> extra = const {
       "openapi.servers": [
@@ -164,6 +320,47 @@ abstract class MemberControllerClient {
     return (response.data as List<Object?>)
         .map((item) => models.PlanView.fromJson(item as Map<String, Object?>))
         .toList();
+  }
+
+  Future<String> avatarImage({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String memberId,
+    required String file,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(memberId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(file))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/v1/public/images/avatars/" +
+          Uri.encodeComponent(memberId) +
+          "/" +
+          Uri.encodeComponent(file),
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return response.data as String;
   }
 
   Future<MemberProfile> _meWithOptions({
@@ -218,6 +415,67 @@ class _MemberControllerClientWithOptions extends _MemberControllerClient {
   _MemberControllerClientWithOptions(Dio dio) : super._(dio, dio);
 
   @override
+  Future<void> birthDate({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required BirthDateRequest body,
+  }) {
+    return options == null
+        ? super.birthDate(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            body: body,
+          )
+        : _birthDateWithOptions(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            body: body,
+          );
+  }
+
+  @override
+  Future<void> deleteAvatar({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+  }) {
+    return options == null
+        ? super.deleteAvatar(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+          )
+        : _deleteAvatarWithOptions(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+          );
+  }
+
+  @override
   Future<ScanToken> scanToken({
     Map<String, Object?> extra = const {
       "openapi.servers": [
@@ -247,7 +505,7 @@ class _MemberControllerClientWithOptions extends _MemberControllerClient {
   }
 
   @override
-  Future<void> claim({
+  Future<IssuedRecoveryCode> claim({
     Map<String, Object?> extra = const {
       "openapi.servers": [
         {"url": "/"},

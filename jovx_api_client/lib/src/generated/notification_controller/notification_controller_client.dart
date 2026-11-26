@@ -25,6 +25,7 @@ import 'models/audience_message_request.dart' show AudienceMessageRequest;
 import 'models/delivery_stats.dart' show DeliveryStats;
 import 'models/device_removal.dart' show DeviceRemoval;
 import 'models/device_request.dart' show DeviceRequest;
+import 'models/event_request.dart' show EventRequest;
 import 'models/inbox_view.dart' show InboxView;
 import 'models/message_request.dart' show MessageRequest;
 import 'models/message_result.dart' show MessageResult;
@@ -299,6 +300,66 @@ abstract class NotificationControllerClient {
     @CancelRequest() CancelToken? cancelToken,
     Options? options,
     @Path('notificationId') required String notificationId,
+  });
+  Future<void> _eventWithOptions({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String notificationId,
+    required EventRequest body,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "POST",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry
+            in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+    );
+    await _transport.request<dynamic>(
+      "/api/v1/notifications/" + notificationId.toString() + "/events",
+      options: _options,
+      data: convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+  }
+
+  /// Report that the recipient opened or tapped a notification
+  ///
+  /// Recorded once per notification and type: a repeat changes nothing. Does not mark it read.
+  @POST('/api/v1/notifications/{notificationId}/events')
+  @Headers({'Content-Type': 'application/json'})
+  Future<void> event({
+    @Extras()
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    @CancelRequest() CancelToken? cancelToken,
+    Options? options,
+    @Path('notificationId') required String notificationId,
+    @Body() required EventRequest body,
   });
   Future<void> _readAllWithOptions({
     Map<String, Object?> extra = const {
@@ -714,6 +775,41 @@ class _NotificationControllerClientWithOptions
             cancelToken: cancelToken,
             options: options,
             notificationId: notificationId,
+          );
+  }
+
+  @override
+  Future<void> event({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String notificationId,
+    required EventRequest body,
+  }) {
+    return options == null
+        ? super.event(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            notificationId: notificationId,
+            body: body,
+          )
+        : _eventWithOptions(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            notificationId: notificationId,
+            body: body,
           );
   }
 
