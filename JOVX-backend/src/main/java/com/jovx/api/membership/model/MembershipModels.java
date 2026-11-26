@@ -1,6 +1,7 @@
 package com.jovx.api.membership.model;
 
 import java.time.*;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -34,6 +35,19 @@ public final class MembershipModels {
       PaymentMethod method, String reference, Instant previousExpiresAt, Instant newExpiresAt,
       UUID recordedBy, Instant createdAt) {}
 
+  /** Pure birth-date rules; "today" is the Damascus calendar date. */
+  public static final class BirthDates {
+    public static final int MAX_AGE_YEARS = 120;
+
+    private BirthDates() {}
+
+    /** Before today, and not earlier than the same date {@value #MAX_AGE_YEARS} years ago. */
+    public static boolean accepted(LocalDate birthDate, Instant now) {
+      LocalDate today = LocalDate.ofInstant(now, DAMASCUS);
+      return birthDate.isBefore(today) && !birthDate.isBefore(today.minusYears(MAX_AGE_YEARS));
+    }
+  }
+
   /** Pure membership-term rules. */
   public static final class Terms {
     /** Printed cards carry Base64 text in a PDF417 barcode, so '+', '/' and '=' are allowed (V10). */
@@ -57,6 +71,18 @@ public final class MembershipModels {
 
     public static MembershipState state(Instant now, Instant expiresAt) {
       return now.isBefore(expiresAt) ? MembershipState.ACTIVE : MembershipState.EXPIRED;
+    }
+
+    /**
+     * Damascus calendar days left in the term, rounded up: a started day counts as a whole one. So it
+     * is 0 exactly when {@link #state} is EXPIRED, 1 during the last day (any time up to one calendar
+     * day left), and N while more than N-1 and at most N days are left.
+     */
+    public static int daysRemaining(Instant now, Instant expiresAt) {
+      if (state(now, expiresAt) == MembershipState.EXPIRED) return 0;
+      var from = ZonedDateTime.ofInstant(now, DAMASCUS);
+      long whole = ChronoUnit.DAYS.between(from, ZonedDateTime.ofInstant(expiresAt, DAMASCUS));
+      return Math.toIntExact(from.plusDays(whole).toInstant().isBefore(expiresAt) ? whole + 1 : whole);
     }
 
     public static String memberNumber(long sequence) {

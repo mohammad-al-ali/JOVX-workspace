@@ -35,7 +35,8 @@ public class MemberAccessPolicy implements LoginEligibility, LoginIdentifier, Ac
   }
 
   public boolean permits(UUID account, String role) {
-    return "MEMBER".equals(role) || !repository.isMember(account);
+    // A deleted membership still ties the account to its member role.
+    return "MEMBER".equals(role) || !repository.hasMemberRecord(account);
   }
 
   public boolean termActive(UUID account) {

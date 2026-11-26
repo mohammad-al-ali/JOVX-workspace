@@ -27,20 +27,20 @@ $MemberProfileCopyWith<MemberProfile> get copyWith => _$MemberProfileCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as MemberProfile;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MemberProfile&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.memberNumber, _this.memberNumber) || other.memberNumber == _this.memberNumber)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.planName, _this.planName) || other.planName == _this.planName)&&(identical(other.startsAt, _this.startsAt) || other.startsAt == _this.startsAt)&&(identical(other.expiresAt, _this.expiresAt) || other.expiresAt == _this.expiresAt)&&(identical(other.state, _this.state) || other.state == _this.state)&&(identical(other.card, _this.card) || other.card == _this.card)&&(identical(other.canShowQr, _this.canShowQr) || other.canShowQr == _this.canShowQr)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is MemberProfile&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.memberNumber, _this.memberNumber) || other.memberNumber == _this.memberNumber)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.planName, _this.planName) || other.planName == _this.planName)&&(identical(other.startsAt, _this.startsAt) || other.startsAt == _this.startsAt)&&(identical(other.expiresAt, _this.expiresAt) || other.expiresAt == _this.expiresAt)&&(identical(other.state, _this.state) || other.state == _this.state)&&(identical(other.card, _this.card) || other.card == _this.card)&&(identical(other.canShowQr, _this.canShowQr) || other.canShowQr == _this.canShowQr)&&(identical(other.phone, _this.phone) || other.phone == _this.phone)&&(identical(other.birthDate, _this.birthDate) || other.birthDate == _this.birthDate)&&(identical(other.avatarUrl, _this.avatarUrl) || other.avatarUrl == _this.avatarUrl)&&(identical(other.accountStatus, _this.accountStatus) || other.accountStatus == _this.accountStatus)&&(identical(other.accountCreatedAt, _this.accountCreatedAt) || other.accountCreatedAt == _this.accountCreatedAt)&&(identical(other.claimedAt, _this.claimedAt) || other.claimedAt == _this.claimedAt)&&(identical(other.daysRemaining, _this.daysRemaining) || other.daysRemaining == _this.daysRemaining)&&(identical(other.planId, _this.planId) || other.planId == _this.planId)&&(identical(other.familySlots, _this.familySlots) || other.familySlots == _this.familySlots)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
 }
 
 
 @override
 int get hashCode {
   final _this = this as MemberProfile;
-  return Object.hash(runtimeType,_this.id,_this.memberNumber,_this.name,_this.planName,_this.startsAt,_this.expiresAt,_this.state,_this.card,_this.canShowQr,const DeepCollectionEquality().hash(_this.additionalProperties));
+  return Object.hashAll([runtimeType,_this.id,_this.memberNumber,_this.name,_this.planName,_this.startsAt,_this.expiresAt,_this.state,_this.card,_this.canShowQr,_this.phone,_this.birthDate,_this.avatarUrl,_this.accountStatus,_this.accountCreatedAt,_this.claimedAt,_this.daysRemaining,_this.planId,_this.familySlots,const DeepCollectionEquality().hash(_this.additionalProperties)]);
 }
 
 @override
 String toString() {
   final _this = this as MemberProfile;
-  return 'MemberProfile(id: ${_this.id}, memberNumber: ${_this.memberNumber}, name: ${_this.name}, planName: ${_this.planName}, startsAt: ${_this.startsAt}, expiresAt: ${_this.expiresAt}, state: ${_this.state}, card: ${_this.card}, canShowQr: ${_this.canShowQr}, additionalProperties: ${_this.additionalProperties})';
+  return 'MemberProfile(id: ${_this.id}, memberNumber: ${_this.memberNumber}, name: ${_this.name}, planName: ${_this.planName}, startsAt: ${_this.startsAt}, expiresAt: ${_this.expiresAt}, state: ${_this.state}, card: ${_this.card}, canShowQr: ${_this.canShowQr}, phone: ${_this.phone}, birthDate: ${_this.birthDate}, avatarUrl: ${_this.avatarUrl}, accountStatus: ${_this.accountStatus}, accountCreatedAt: ${_this.accountCreatedAt}, claimedAt: ${_this.claimedAt}, daysRemaining: ${_this.daysRemaining}, planId: ${_this.planId}, familySlots: ${_this.familySlots}, additionalProperties: ${_this.additionalProperties})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $MemberProfileCopyWith<$Res>  {
   factory $MemberProfileCopyWith(MemberProfile value, $Res Function(MemberProfile) _then) = _$MemberProfileCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(disallowNullValue: true, includeIfNull: false) String? id,@JsonKey(disallowNullValue: true, includeIfNull: false) String? memberNumber,@JsonKey(disallowNullValue: true, includeIfNull: false) String? name,@JsonKey(disallowNullValue: true, includeIfNull: false) String? planName,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: MemberProfile._read_startsAt, toJson: MemberProfile._write_startsAt) DateTime? startsAt,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: MemberProfile._read_expiresAt, toJson: MemberProfile._write_expiresAt) DateTime? expiresAt,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: MemberProfile._read_state, toJson: MemberProfile._write_state) MemberProfileState? state,@JsonKey(disallowNullValue: true, includeIfNull: false) MemberCardView? card,@JsonKey(disallowNullValue: true, includeIfNull: false) bool? canShowQr,@JsonKey(readValue: MemberProfile._extras, fromJson: MemberProfile._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
+@JsonKey(disallowNullValue: true, includeIfNull: false) String? id,@JsonKey(disallowNullValue: true, includeIfNull: false) String? memberNumber,@JsonKey(disallowNullValue: true, includeIfNull: false) String? name,@JsonKey(disallowNullValue: true, includeIfNull: false) String? planName,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: MemberProfile._read_startsAt, toJson: MemberProfile._write_startsAt) DateTime? startsAt,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: MemberProfile._read_expiresAt, toJson: MemberProfile._write_expiresAt) DateTime? expiresAt,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: MemberProfile._read_state, toJson: MemberProfile._write_state) MemberProfileState? state,@JsonKey(disallowNullValue: true, includeIfNull: false) MemberCardView? card,@JsonKey(disallowNullValue: true, includeIfNull: false) bool? canShowQr,@JsonKey(disallowNullValue: true, includeIfNull: false) String? phone,@JsonKey(includeIfNull: false) String? birthDate,@JsonKey(includeIfNull: false) String? avatarUrl,@JsonKey(disallowNullValue: true, includeIfNull: false) String? accountStatus,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: MemberProfile._read_accountCreatedAt, toJson: MemberProfile._write_accountCreatedAt) DateTime? accountCreatedAt,@JsonKey(includeIfNull: false, fromJson: MemberProfile._read_claimedAt, toJson: MemberProfile._write_claimedAt) DateTime? claimedAt,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: MemberProfile._read_daysRemaining, toJson: MemberProfile._write_daysRemaining) int? daysRemaining,@JsonKey(disallowNullValue: true, includeIfNull: false) String? planId,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: MemberProfile._read_familySlots, toJson: MemberProfile._write_familySlots) int? familySlots,@JsonKey(readValue: MemberProfile._extras, fromJson: MemberProfile._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
 });
 
 
@@ -68,7 +68,7 @@ class _$MemberProfileCopyWithImpl<$Res>
 
 /// Create a copy of MemberProfile
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = freezed,Object? memberNumber = freezed,Object? name = freezed,Object? planName = freezed,Object? startsAt = freezed,Object? expiresAt = freezed,Object? state = freezed,Object? card = freezed,Object? canShowQr = freezed,Object? additionalProperties = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = freezed,Object? memberNumber = freezed,Object? name = freezed,Object? planName = freezed,Object? startsAt = freezed,Object? expiresAt = freezed,Object? state = freezed,Object? card = freezed,Object? canShowQr = freezed,Object? phone = freezed,Object? birthDate = freezed,Object? avatarUrl = freezed,Object? accountStatus = freezed,Object? accountCreatedAt = freezed,Object? claimedAt = freezed,Object? daysRemaining = freezed,Object? planId = freezed,Object? familySlots = freezed,Object? additionalProperties = null,}) {
   return _then(MemberProfile(
 id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String?,memberNumber: freezed == memberNumber ? _self.memberNumber : memberNumber // ignore: cast_nullable_to_non_nullable
@@ -79,7 +79,16 @@ as DateTime?,expiresAt: freezed == expiresAt ? _self.expiresAt : expiresAt // ig
 as DateTime?,state: freezed == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
 as MemberProfileState?,card: freezed == card ? _self.card : card // ignore: cast_nullable_to_non_nullable
 as MemberCardView?,canShowQr: freezed == canShowQr ? _self.canShowQr : canShowQr // ignore: cast_nullable_to_non_nullable
-as bool?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
+as bool?,phone: freezed == phone ? _self.phone : phone // ignore: cast_nullable_to_non_nullable
+as String?,birthDate: freezed == birthDate ? _self.birthDate : birthDate // ignore: cast_nullable_to_non_nullable
+as String?,avatarUrl: freezed == avatarUrl ? _self.avatarUrl : avatarUrl // ignore: cast_nullable_to_non_nullable
+as String?,accountStatus: freezed == accountStatus ? _self.accountStatus : accountStatus // ignore: cast_nullable_to_non_nullable
+as String?,accountCreatedAt: freezed == accountCreatedAt ? _self.accountCreatedAt : accountCreatedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,claimedAt: freezed == claimedAt ? _self.claimedAt : claimedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,daysRemaining: freezed == daysRemaining ? _self.daysRemaining : daysRemaining // ignore: cast_nullable_to_non_nullable
+as int?,planId: freezed == planId ? _self.planId : planId // ignore: cast_nullable_to_non_nullable
+as String?,familySlots: freezed == familySlots ? _self.familySlots : familySlots // ignore: cast_nullable_to_non_nullable
+as int?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>,
   ));
 }

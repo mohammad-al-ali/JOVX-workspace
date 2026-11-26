@@ -109,6 +109,18 @@ public final class SalesRepository {
         status.name(), ts(now), id.toString());
   }
 
+  /**
+   * A deleted member cannot answer, so open requests end now; every reason, free text typed by a seller
+   * that may name the member, is removed. One statement: a second update of the same row in one
+   * transaction would check its foreign key again and lock the sale, which can deadlock with a seller.
+   */
+  public void closeCancellations(UUID member, Instant now) {
+    jdbc.update("UPDATE sale_cancellations SET status=CASE WHEN status='PENDING' THEN 'EXPIRED' ELSE status END,"
+        + "decided_at=CASE WHEN status='PENDING' THEN CAST(? AS timestamp) ELSE decided_at END,reason=NULL"
+        + " WHERE (status='PENDING' OR reason IS NOT NULL)"
+        + " AND sale_id IN (SELECT id FROM sales WHERE member_account_id=?)", ts(now), member.toString());
+  }
+
   /** The latest request of each sale, for receipts and history. */
   public Map<UUID, Cancellation> latestCancellations(Collection<UUID> sales) {
     var result = new HashMap<UUID, Cancellation>();

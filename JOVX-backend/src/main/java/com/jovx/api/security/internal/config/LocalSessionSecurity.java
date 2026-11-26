@@ -1,6 +1,8 @@
 package com.jovx.api.security.internal.config;
 
 import com.jovx.api.security.api.LoginEligibility;
+import com.jovx.api.security.internal.recovery.PinRecoveryService;
+import com.jovx.api.security.internal.recovery.RecoveryCodes;
 import com.jovx.api.security.internal.sessions.*;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
@@ -78,6 +80,12 @@ public class LocalSessionSecurity {
         List<com.jovx.api.security.api.LoginIdentifier> identifiers,com.jovx.api.security.internal.accounts.SixDigitPinEncoder pins){
         return new AuthSessionService(source,manager,signer,jwt.issuer(),jwt.audience(),clock,settings,policies,identifiers,pins);
     }
+    @Bean PinRecoveryService pinRecovery(DataSource source,com.jovx.api.security.api.OwnPinVerification ownPin,
+        com.jovx.api.security.api.ActorAccess actors,RecoveryCodes codes,com.jovx.api.security.internal.accounts.SixDigitPinEncoder pins,
+        Clock clock,AuthSettings settings,AttemptLimiter limiter,List<LoginEligibility> policies,
+        List<com.jovx.api.security.api.LoginIdentifier> identifiers){
+        return new PinRecoveryService(source,ownPin,actors,codes,pins,clock,settings,limiter,policies,identifiers);
+    }
     @Bean AttemptLimiter attemptLimiter(DataSource source,Clock clock,AuthSettings settings){return new AttemptLimiter(source,clock,settings);}
     @Bean SecurityFilterChain localApiSecurity(HttpSecurity http,AuthSessionService sessions,AttemptLimiter limiter) throws Exception {
         return http.csrf(AbstractHttpConfigurer::disable).httpBasic(AbstractHttpConfigurer::disable)
@@ -92,8 +100,14 @@ public class LocalSessionSecurity {
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/app-updates").permitAll()
                 // Guest browsing and first-PIN card claim (plan decision 44); the claim is rate limited.
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/partners","/api/v1/public/membership-plans","/api/v1/public/location-defaults",
-                    "/api/v1/public/product-categories","/api/v1/public/products","/api/v1/public/stores/*/products","/api/v1/public/images/products/*/*").permitAll()
+                    "/api/v1/public/product-categories","/api/v1/public/products","/api/v1/public/stores/*/products","/api/v1/public/images/products/*/*",
+                    // Member pictures from local storage (owner approval 2026-11-25); R2 serves them directly in production.
+                    "/api/v1/public/images/avatars/*/*").permitAll()
+                // Terms and privacy policy, readable before signing in (owner approval, legal documents plan).
+                .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/legal-documents/*").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/member/claim").permitAll()
+                // Forgotten member PIN, proven by the recovery code (owner-approved plan); rate limited.
+                .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/auth/pin-reset").permitAll()
                 // Release pipeline (owner decision 2026-11-24): no user session; the releases module
                 // checks the pipeline's shared secret itself and can only publish the current manifest.
                 .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/ci/app-releases/*/publish").permitAll()

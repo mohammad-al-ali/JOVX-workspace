@@ -1,9 +1,11 @@
 package com.jovx.api.membership.dto;
 
 import com.jovx.api.membership.model.MembershipModels.*;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.*;
 
 public final class MembershipDtos {
@@ -95,11 +97,39 @@ public final class MembershipDtos {
     }
   }
 
-  public record MemberCardView(String maskedCode, CardStatus status) {}
+  /** The member's own card; the full code never leaves the server. */
+  public record MemberCardView(
+      String maskedCode, CardStatus status, UUID id, @Schema(types = {"string", "null"}) Instant assignedAt) {}
 
+  /**
+   * The signed-in member's own account. {@code daysRemaining} follows {@code Terms.daysRemaining};
+   * {@code familySlots} is the current value of the member's plan; {@code birthDate}, {@code avatarUrl}
+   * and {@code claimedAt} may be null. {@code avatarUrl} is an absolute URL, or a path under this API when
+   * the server stores files locally.
+   */
   public record MemberProfile(
       UUID id, String memberNumber, String name, String planName, Instant startsAt, Instant expiresAt,
-      MembershipState state, MemberCardView card, boolean canShowQr) {}
+      MembershipState state, MemberCardView card, boolean canShowQr, String phone,
+      @Schema(types = {"string", "null"}) LocalDate birthDate,
+      @Schema(types = {"string", "null"}) String avatarUrl, String accountStatus, Instant accountCreatedAt,
+      @Schema(types = {"string", "null"}) Instant claimedAt, int daysRemaining,
+      UUID planId, int familySlots) {
+    @Override
+    public String toString() {
+      return "MemberProfile[id=" + id + ", redacted]";
+    }
+  }
+
+  /** The picture just stored; same form as {@code MemberProfile.avatarUrl}. */
+  public record AvatarView(@Schema(requiredMode = Schema.RequiredMode.REQUIRED) String avatarUrl) {}
+
+  /** A calendar date as {@code yyyy-MM-dd}; null (or an omitted field) clears the stored one. */
+  public record BirthDateRequest(@Pattern(regexp = "[0-9]{4}-[0-9]{2}-[0-9]{2}") String birthDate) {
+    @Override
+    public String toString() {
+      return "BirthDateRequest[redacted]";
+    }
+  }
 
   public record ScanToken(String token, Instant expiresAt) {
     @Override

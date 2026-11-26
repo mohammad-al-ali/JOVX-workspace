@@ -1,6 +1,8 @@
 package com.jovx.api.security.internal.accounts;
 
+import com.jovx.api.security.api.IssuedRecoveryCode;
 import com.jovx.api.security.api.MemberAccounts;
+import com.jovx.api.security.internal.recovery.RecoveryCodes;
 import com.jovx.api.security.internal.sessions.AuthFailure;
 import java.security.SecureRandom;
 import java.sql.Timestamp;
@@ -24,9 +26,11 @@ final class MemberProvisioning implements MemberAccounts {
     private final DataSource source;
     private final SixDigitPinEncoder encoder;
     private final Clock clock;
+    private final RecoveryCodes recoveryCodes;
 
-    MemberProvisioning(DataSource source, SixDigitPinEncoder encoder, Clock clock) {
-        this.source = source; this.encoder = encoder; this.clock = clock; jdbc = new JdbcTemplate(source);
+    MemberProvisioning(DataSource source, SixDigitPinEncoder encoder, Clock clock, RecoveryCodes recoveryCodes) {
+        this.source = source; this.encoder = encoder; this.clock = clock; this.recoveryCodes = recoveryCodes;
+        jdbc = new JdbcTemplate(source);
     }
 
     private void transaction() {
@@ -60,10 +64,11 @@ final class MemberProvisioning implements MemberAccounts {
         try { phone = InternationalPhone.normalize(inputPhone); }
         catch (IllegalArgumentException ex) { return false; }
         var rows = jdbc.queryForList("SELECT phone_e164 FROM users WHERE id=?", String.class, account.toString());
-        return !rows.isEmpty() && rows.getFirst().equals(phone);
+        // A deleted account has no phone.
+        return !rows.isEmpty() && phone.equals(rows.getFirst());
     }
 
-    public void claim(UUID account, String pin) {
+    public IssuedRecoveryCode claim(UUID account, String pin) {
         transaction();
         SixDigitPinEncoder.validateForCreation(pin);
         var rows = jdbc.queryForList("SELECT u.pin_hash FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND r.\"key\"='MEMBER' AND u.status='PENDING' FOR UPDATE",
@@ -71,6 +76,7 @@ final class MemberProvisioning implements MemberAccounts {
         if (rows.isEmpty() || !rows.getFirst().startsWith(UNSET_PREFIX)) throw new AuthFailure(409, "ACCOUNT_ALREADY_CLAIMED");
         jdbc.update("UPDATE users SET pin_hash=?,pin_changed_at=?,status='ACTIVE',failed_pin_attempts=0,locked_until=NULL WHERE id=?",
             encoder.encode(pin), Timestamp.from(clock.instant()), account.toString());
+        return recoveryCodes.issue(account);
     }
 
     public void resetPin(UUID account, String pin) {
@@ -85,5 +91,7 @@ final class MemberProvisioning implements MemberAccounts {
         jdbc.update("UPDATE users SET pin_hash=?,pin_changed_at=?,failed_pin_attempts=0,locked_until=NULL WHERE id=?",
             encoder.encode(pin), now, account.toString());
         jdbc.update("UPDATE identity_sessions SET revoked_at=? WHERE account_id=? AND revoked_at IS NULL", now, account.toString());
+        // An administrator resets after verifying the person; an older code must not be able to undo that.
+        recoveryCodes.revoke(account);
     }
 }

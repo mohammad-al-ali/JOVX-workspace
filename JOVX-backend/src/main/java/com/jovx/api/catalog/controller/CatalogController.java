@@ -1,5 +1,9 @@
 package com.jovx.api.catalog.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import com.jovx.api.catalog.dto.CatalogDtos.*;
 import com.jovx.api.catalog.service.CatalogService;
 import jakarta.validation.Valid;
@@ -16,6 +20,8 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @Profile("local-postgres")
 public class CatalogController {
+  /** The shared error schema, registered by the OpenAPI configuration. */
+  private static final String API_ERROR = "#/components/schemas/ApiError";
   private static final String READ = "hasRole('PARTNER') or hasAuthority('catalog.read')";
   private static final String WRITE = "hasRole('PARTNER') or hasAuthority('catalog.submit')";
   private final CatalogService catalog;
@@ -72,6 +78,17 @@ public class CatalogController {
 
   @PostMapping(path = "/api/v1/partner/products/{productId}/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   @PreAuthorize(WRITE)
+  @Operation(summary = "Add a product image",
+      description = "Multipart part 'file': JPEG or PNG up to 2 MB; stored re-encoded as JPEG without metadata."
+          + " 400 IMAGE_TOO_LARGE, IMAGE_TYPE_NOT_ALLOWED or IMAGE_UNREADABLE; 409 TOO_MANY_IMAGES;"
+          + " 409 IMAGE_UPLOAD_IN_PROGRESS while another upload of this account runs;"
+          + " 413 IMAGE_TOO_LARGE above the request limit; 503 IMAGE_STORAGE_NOT_CONFIGURED, or"
+          + " IMAGE_PROCESSING_BUSY (retry shortly).")
+  @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
+  @ApiResponse(responseCode = "413", description = "IMAGE_TOO_LARGE: over the request limit",
+      content = @Content(mediaType = "application/json", schema = @Schema(ref = API_ERROR)))
+  @ApiResponse(responseCode = "503", description = "IMAGE_STORAGE_NOT_CONFIGURED or IMAGE_PROCESSING_BUSY",
+      content = @Content(mediaType = "application/json", schema = @Schema(ref = API_ERROR)))
   public ProductView addImage(JwtAuthenticationToken a, @PathVariable UUID productId, @RequestPart("file") MultipartFile file) {
     byte[] bytes;
     try { bytes = file.getBytes(); }

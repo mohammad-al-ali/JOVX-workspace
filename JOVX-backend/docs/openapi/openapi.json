@@ -1051,6 +1051,255 @@
         }
       }
     },
+    "/api/v1/member/birth-date" : {
+      "put" : {
+        "tags" : [ "member-controller" ],
+        "summary" : "Set or clear the signed-in member's birth date",
+        "description" : "birthDate is yyyy-MM-dd, or null to clear. It must be before today (Damascus) and at most 120 years ago, otherwise 400 BIRTH_DATE_INVALID; a malformed date is 400 INVALID_REQUEST.",
+        "operationId" : "birthDate",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BirthDateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/member/avatar" : {
+      "put" : {
+        "tags" : [ "member-controller" ],
+        "summary" : "Upload or replace the signed-in member's picture",
+        "description" : "Multipart part 'file': JPEG or PNG up to 2 MB; stored re-encoded as JPEG without metadata. 400 IMAGE_TOO_LARGE, IMAGE_TYPE_NOT_ALLOWED or IMAGE_UNREADABLE; 413 IMAGE_TOO_LARGE above the request limit; 409 AVATAR_CHANGE_LIMIT after 10 uploads, or 10 unusable files, in 24 hours; 409 AVATAR_UPLOAD_IN_PROGRESS while another upload of this member runs; 502 IMAGE_STORAGE_FAILED; 503 IMAGE_STORAGE_NOT_CONFIGURED, or IMAGE_PROCESSING_BUSY (retry shortly). A refused call keeps the previous picture.",
+        "operationId" : "uploadAvatar",
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AvatarView"
+                }
+              }
+            }
+          },
+          "413" : {
+            "description" : "IMAGE_TOO_LARGE: over the request limit",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502" : {
+            "description" : "IMAGE_STORAGE_FAILED",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "IMAGE_STORAGE_NOT_CONFIGURED or IMAGE_PROCESSING_BUSY",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "member-controller" ],
+        "summary" : "Remove the signed-in member's picture",
+        "operationId" : "deleteAvatar",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/devices/token" : {
       "put" : {
         "tags" : [ "notification-controller" ],
@@ -2412,6 +2661,94 @@
         }
       }
     },
+    "/api/v1/admin/legal-documents/{key}" : {
+      "put" : {
+        "tags" : [ "legal-document-controller" ],
+        "summary" : "Publish a new version of a legal document",
+        "description" : "Creates version expectedVersion+1 (expectedVersion 0 publishes a locale for the first time). 409 LEGAL_DOCUMENT_VERSION_CONFLICT if another version was published meanwhile. Repeating the same publication returns the existing version without creating another. Title up to 200 characters, body up to 50000 once surrounding blank space is trimmed and line endings are turned into line feeds. 400 INVALID_REQUEST, UNSUPPORTED_LOCALE, LEGAL_TITLE_INVALID or LEGAL_BODY_INVALID; 404 LEGAL_DOCUMENT_NOT_FOUND.",
+        "operationId" : "publishLegalDocument",
+        "parameters" : [ {
+          "name" : "key",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PublishRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminLegalDocumentView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/catalog/categories/{categoryId}" : {
       "put" : {
         "tags" : [ "product-review-controller" ],
@@ -3703,6 +4040,8 @@
     "/api/v1/partner/products/{productId}/images" : {
       "post" : {
         "tags" : [ "catalog-controller" ],
+        "summary" : "Add a product image",
+        "description" : "Multipart part 'file': JPEG or PNG up to 2 MB; stored re-encoded as JPEG without metadata. 400 IMAGE_TOO_LARGE, IMAGE_TYPE_NOT_ALLOWED or IMAGE_UNREADABLE; 409 TOO_MANY_IMAGES; 409 IMAGE_UPLOAD_IN_PROGRESS while another upload of this account runs; 413 IMAGE_TOO_LARGE above the request limit; 503 IMAGE_STORAGE_NOT_CONFIGURED, or IMAGE_PROCESSING_BUSY (retry shortly).",
         "operationId" : "addImage",
         "parameters" : [ {
           "name" : "productId",
@@ -3736,6 +4075,26 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ProductView"
+                }
+              }
+            }
+          },
+          "413" : {
+            "description" : "IMAGE_TOO_LARGE: over the request limit",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "IMAGE_STORAGE_NOT_CONFIGURED or IMAGE_PROCESSING_BUSY",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
                 }
               }
             }
@@ -4010,6 +4369,88 @@
         }
       }
     },
+    "/api/v1/notifications/{notificationId}/events" : {
+      "post" : {
+        "tags" : [ "notification-controller" ],
+        "summary" : "Report that the recipient opened or tapped a notification",
+        "description" : "Recorded once per notification and type: a repeat changes nothing. Does not mark it read.",
+        "operationId" : "event",
+        "parameters" : [ {
+          "name" : "notificationId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EventRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/notifications/read-all" : {
       "post" : {
         "tags" : [ "notification-controller" ],
@@ -4017,6 +4458,424 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/member/support/tickets" : {
+      "get" : {
+        "tags" : [ "member-support-controller" ],
+        "summary" : "List the signed-in member's support tickets, newest activity first",
+        "description" : "limit is 1 to 100. unreadCount counts support messages not yet marked read.",
+        "operationId" : "listSupportTickets",
+        "parameters" : [ {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SupportTicketSummaryView"
+                  }
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "member-support-controller" ],
+        "summary" : "Open a support ticket with its first message",
+        "description" : "requestId makes retries safe: the same request returns the same ticket. subject is one line of up to 120 characters once trimmed, without bidirectional formatting characters, body up to 4000 once surrounding blank space is trimmed and line endings are turned into line feeds. 400 INVALID_REQUEST, SUPPORT_SUBJECT_INVALID or SUPPORT_MESSAGE_INVALID; 409 SUPPORT_TICKET_LIMIT_REACHED (3 tickets not closed), SUPPORT_MESSAGE_LIMIT_REACHED (20 messages in the last hour) or REQUEST_ID_REUSED.",
+        "operationId" : "createSupportTicket",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateTicketRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportPostView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/member/support/tickets/{id}/read" : {
+      "post" : {
+        "tags" : [ "member-support-controller" ],
+        "summary" : "Mark the ticket's support messages as read by the member",
+        "description" : "Call it when the conversation is shown, with upToMessageId=<id of the newest message shown> so that later ones stay unread; without it every message is marked. Repeating it changes nothing. 400 INVALID_REQUEST for an id that is not a message of this ticket; 404 SUPPORT_TICKET_NOT_FOUND.",
+        "operationId" : "markSupportTicketRead",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "upToMessageId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/member/support/tickets/{id}/messages" : {
+      "post" : {
+        "tags" : [ "member-support-controller" ],
+        "summary" : "Reply in one of the member's tickets",
+        "description" : "The ticket then waits for support. The same requestId returns the same message. 400 INVALID_REQUEST or SUPPORT_MESSAGE_INVALID; 404 SUPPORT_TICKET_NOT_FOUND; 409 SUPPORT_TICKET_CLOSED, SUPPORT_MESSAGE_LIMIT_REACHED or REQUEST_ID_REUSED.",
+        "operationId" : "replyToSupportTicket",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReplyRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportPostView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/member/support/tickets/{id}/closure" : {
+      "post" : {
+        "tags" : [ "member-support-controller" ],
+        "summary" : "Close one of the member's tickets",
+        "description" : "Closing a closed ticket returns it unchanged. 404 SUPPORT_TICKET_NOT_FOUND.",
+        "operationId" : "closeSupportTicket",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportTicketView"
+                }
+              }
+            }
           },
           "400" : {
             "description" : "Error",
@@ -4139,9 +4998,111 @@
         }
       }
     },
+    "/api/v1/member/recovery-code/rotation" : {
+      "post" : {
+        "tags" : [ "recovery-code-controller" ],
+        "summary" : "Issue a new recovery code for the signed-in member",
+        "description" : "Retires any earlier code and returns the new one once. After a lost answer call it again. 400 CURRENT_PIN_INCORRECT or INVALID_REQUEST; 423 ACCOUNT_LOCKED (wrong PINs count toward the login lockout); 401 INVALID_CREDENTIALS when the session ended during the call; 429 RATE_LIMITED after 5 calls by one member within an hour.",
+        "operationId" : "rotateRecoveryCode",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RotateRecoveryCodeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IssuedRecoveryCode"
+                }
+              }
+            }
+          },
+          "423" : {
+            "description" : "ACCOUNT_LOCKED, with Retry-After",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "RATE_LIMITED, with Retry-After",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/claim" : {
       "post" : {
         "tags" : [ "member-controller" ],
+        "summary" : "Set the first PIN with the physical card",
+        "description" : "Returns the member's recovery code once. If the answer is lost, the account is already claimed (409 ACCOUNT_ALREADY_CLAIMED): sign in with the chosen PIN and rotate the recovery code. 400 CARD_CLAIM_REJECTED or INVALID_REQUEST; 409 CARD_SUSPENDED; 413 REQUEST_TOO_LARGE; 429 RATE_LIMITED.",
         "operationId" : "claim",
         "requestBody" : {
           "content" : {
@@ -4154,8 +5115,15 @@
           "required" : true
         },
         "responses" : {
-          "204" : {
-            "description" : "No Content"
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IssuedRecoveryCode"
+                }
+              }
+            }
           },
           "400" : {
             "description" : "Error",
@@ -4364,6 +5332,234 @@
         }
       }
     },
+    "/api/v1/member/account-deletion" : {
+      "get" : {
+        "tags" : [ "account-deletion-controller" ],
+        "summary" : "Read the signed-in member's latest account deletion request",
+        "description" : "request is null when there was never one.",
+        "operationId" : "accountDeletionStatus",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DeletionStatusView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "account-deletion-controller" ],
+        "summary" : "Ask for the signed-in member's account to be deleted",
+        "description" : "Needs the current PIN. While a PENDING or PROCESSING request exists it is returned and nothing new is created. source is APP (default) or WEB. 400 INVALID_REQUEST or CURRENT_PIN_INCORRECT; wrong PINs count towards the login lockout and 423 ACCOUNT_LOCKED (with Retry-After) answers while locked.",
+        "operationId" : "requestAccountDeletion",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateDeletionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DeletionRequestView"
+                }
+              }
+            }
+          },
+          "423" : {
+            "description" : "ACCOUNT_LOCKED",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/member/account-deletion/cancellation" : {
+      "post" : {
+        "tags" : [ "account-deletion-controller" ],
+        "summary" : "Cancel the signed-in member's pending deletion request",
+        "description" : "Only while PENDING; repeating it returns the cancelled request. 404 DELETION_REQUEST_NOT_FOUND; 409 DELETION_REQUEST_NOT_CANCELLABLE once processing has started or the request has ended otherwise.",
+        "operationId" : "cancelAccountDeletion",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DeletionRequestView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/devices/token/removal" : {
       "post" : {
         "tags" : [ "notification-controller" ],
@@ -4456,6 +5652,116 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/LoginResult"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/pin-reset" : {
+      "post" : {
+        "tags" : [ "recovery-code-controller" ],
+        "summary" : "Reset a forgotten member PIN with the recovery code",
+        "description" : "Public and rate limited. username is the phone or member number. On success the old code is used up, every session ends and the next code is returned once; if that answer is lost, sign in with the new PIN and rotate the code. 400 INVALID_RECOVERY for every refusal (unknown account, wrong or missing code, account that cannot recover, recovery paused after repeated attempts); 400 INVALID_REQUEST for a malformed body or PIN; 503 RECOVERY_BUSY, with Retry-After, when too many resets are being checked at once.",
+        "operationId" : "recoverPin",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RecoverPinRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IssuedRecoveryCode"
+                }
+              }
+            }
+          },
+          "413" : {
+            "description" : "REQUEST_TOO_LARGE: over 4 KB",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "RATE_LIMITED, with Retry-After",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "RECOVERY_BUSY, AUTH_UNAVAILABLE or SERVICE_UNAVAILABLE",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
                 }
               }
             }
@@ -4865,6 +6171,333 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/RequestView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/support/tickets/{id}/reopening" : {
+      "post" : {
+        "tags" : [ "admin-support-controller" ],
+        "summary" : "Reopen a closed ticket",
+        "description" : "It waits for whoever did not write last. An open ticket is returned unchanged. 404 SUPPORT_TICKET_NOT_FOUND; 409 SUPPORT_TICKET_LIMIT_REACHED when the member already has 3 tickets not closed.",
+        "operationId" : "reopenMemberSupportTicket",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminSupportTicketView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/support/tickets/{id}/read" : {
+      "post" : {
+        "tags" : [ "admin-support-controller" ],
+        "summary" : "Mark the ticket's member messages as read by support",
+        "description" : "Shared by all administrators. upToMessageId=<id of the newest message shown> leaves later ones unread; without it every message is marked. Repeating it changes nothing. 400 INVALID_REQUEST for an id that is not a message of this ticket; 404 SUPPORT_TICKET_NOT_FOUND.",
+        "operationId" : "markMemberSupportTicketRead",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "upToMessageId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/support/tickets/{id}/messages" : {
+      "post" : {
+        "tags" : [ "admin-support-controller" ],
+        "summary" : "Answer a member's ticket",
+        "description" : "The ticket then waits for the member, who is notified (kind SUPPORT_REPLY, without the text). The same requestId returns the same message without notifying again. 400 INVALID_REQUEST or SUPPORT_MESSAGE_INVALID; 404 SUPPORT_TICKET_NOT_FOUND; 409 SUPPORT_TICKET_CLOSED (reopen it first) or REQUEST_ID_REUSED.",
+        "operationId" : "answerSupportTicket",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReplyRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminSupportPostView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/support/tickets/{id}/closure" : {
+      "post" : {
+        "tags" : [ "admin-support-controller" ],
+        "summary" : "Close a member's ticket",
+        "description" : "Closing a closed ticket returns it unchanged. 404 SUPPORT_TICKET_NOT_FOUND.",
+        "operationId" : "closeMemberSupportTicket",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminSupportTicketView"
                 }
               }
             }
@@ -6713,6 +8346,253 @@
         }
       }
     },
+    "/api/v1/admin/account-deletions/{id}/processing" : {
+      "post" : {
+        "tags" : [ "account-deletion-controller" ],
+        "summary" : "Start processing a request; the member can no longer cancel it",
+        "description" : "Repeating it changes nothing. 404 DELETION_REQUEST_NOT_FOUND; 409 DELETION_REQUEST_CLOSED for a completed, cancelled or failed request.",
+        "operationId" : "startAccountDeletion",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminDeletionView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/account-deletions/{id}/failure" : {
+      "post" : {
+        "tags" : [ "account-deletion-controller" ],
+        "summary" : "Record that a request cannot be carried out; the member may ask again",
+        "description" : "errorCode is an upper-case code such as IDENTITY_NOT_CONFIRMED. Repeating it with the same code changes nothing. 400 INVALID_REQUEST; 404 DELETION_REQUEST_NOT_FOUND; 409 DELETION_REQUEST_CLOSED.",
+        "operationId" : "failAccountDeletion",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FailDeletionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminDeletionView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/account-deletions/{id}/completion" : {
+      "post" : {
+        "tags" : [ "account-deletion-controller" ],
+        "summary" : "Delete the account for good",
+        "description" : "Irreversible: ends every session, erases the personal data and support tickets, releases the phone number and forfeits the points and membership. Repeating it changes nothing. 404 DELETION_REQUEST_NOT_FOUND; 409 DELETION_REQUEST_NOT_PROCESSING while PENDING, DELETION_REQUEST_CLOSED when cancelled or failed, DELETION_TARGET_NOT_MEMBER when the account is not a member account.",
+        "operationId" : "completeAccountDeletion",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminDeletionView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/session" : {
       "get" : {
         "tags" : [ "session-controller" ],
@@ -7365,12 +9245,181 @@
         }
       }
     },
+    "/api/v1/public/legal-documents/{key}" : {
+      "get" : {
+        "tags" : [ "legal-document-controller" ],
+        "summary" : "Read the current terms or privacy policy",
+        "description" : "key is 'terms' or 'privacy', otherwise 404 LEGAL_DOCUMENT_NOT_FOUND. locale is 'ar' (default), 'ku' or 'en'; a locale that is not published, or not one of these, is answered in Arabic, and the response's locale names the language served. body is plain text with a blank line between paragraphs.",
+        "operationId" : "readLegalDocument",
+        "parameters" : [ {
+          "name" : "key",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "locale",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LegalDocumentView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/public/images/products/{productId}/{file}" : {
       "get" : {
         "tags" : [ "catalog-controller" ],
         "operationId" : "image",
         "parameters" : [ {
           "name" : "productId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "file",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/images/avatars/{memberId}/{file}" : {
+      "get" : {
+        "tags" : [ "member-controller" ],
+        "operationId" : "avatarImage",
+        "parameters" : [ {
+          "name" : "memberId",
           "in" : "path",
           "required" : true,
           "schema" : {
@@ -8262,6 +10311,102 @@
         }
       }
     },
+    "/api/v1/member/support/tickets/{id}" : {
+      "get" : {
+        "tags" : [ "member-support-controller" ],
+        "summary" : "Read one of the member's tickets with its latest messages",
+        "description" : "Messages are oldest first, up to limit (1 to 100); while hasMore is true pass before=<id of the first message received> for older ones. Reading marks nothing as read. 400 INVALID_REQUEST for a before that is not a message of this ticket; 404 SUPPORT_TICKET_NOT_FOUND, also for another member's ticket.",
+        "operationId" : "readSupportTicket",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "before",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportTicketDetailView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/purchases" : {
       "get" : {
         "tags" : [ "sales-controller" ],
@@ -9050,6 +11195,201 @@
         }
       }
     },
+    "/api/v1/admin/support/tickets" : {
+      "get" : {
+        "tags" : [ "admin-support-controller" ],
+        "summary" : "List support tickets of all members, newest activity first",
+        "description" : "status filters by WAITING_SUPPORT, WAITING_MEMBER or CLOSED (otherwise 400 INVALID_REQUEST). limit is 1 to 100. unreadCount counts member messages no administrator has marked read.",
+        "operationId" : "listMemberSupportTickets",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/AdminSupportTicketSummaryView"
+                  }
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/support/tickets/{id}" : {
+      "get" : {
+        "tags" : [ "admin-support-controller" ],
+        "summary" : "Read a member's ticket with its latest messages",
+        "description" : "Paged like the member's view. Reading marks nothing as read. 400 INVALID_REQUEST; 404 SUPPORT_TICKET_NOT_FOUND.",
+        "operationId" : "readMemberSupportTicket",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "before",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminSupportTicketDetailView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/partners/{partnerId}" : {
       "get" : {
         "tags" : [ "partner-management-controller" ],
@@ -9436,6 +11776,175 @@
         }
       }
     },
+    "/api/v1/admin/legal-documents" : {
+      "get" : {
+        "tags" : [ "legal-document-controller" ],
+        "summary" : "List the current version of every published legal document and locale",
+        "operationId" : "listLegalDocuments",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/AdminLegalDocumentView"
+                  }
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/legal-documents/{key}/versions" : {
+      "get" : {
+        "tags" : [ "legal-document-controller" ],
+        "summary" : "Read the version history of one legal document",
+        "description" : "Up to 20 versions of one locale, newest first; pass before=<oldest version received> for older ones. 404 LEGAL_DOCUMENT_NOT_FOUND; 400 UNSUPPORTED_LOCALE.",
+        "operationId" : "legalDocumentVersions",
+        "parameters" : [ {
+          "name" : "key",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "locale",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "ar"
+          }
+        }, {
+          "name" : "before",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/AdminLegalDocumentView"
+                  }
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/catalog/products" : {
       "get" : {
         "tags" : [ "product-review-controller" ],
@@ -9611,6 +12120,105 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ManifestView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/account-deletions" : {
+      "get" : {
+        "tags" : [ "account-deletion-controller" ],
+        "summary" : "List account deletion requests, newest first",
+        "description" : "status filters by PENDING, PROCESSING, COMPLETED, CANCELLED or FAILED (otherwise 400 INVALID_REQUEST). limit is 1 to 100. The member fields are null once the account is deleted.",
+        "operationId" : "listAccountDeletions",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/AdminDeletionView"
+                  }
                 }
               }
             }
@@ -10166,6 +12774,24 @@
           }
         }
       },
+      "BirthDateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "birthDate" : {
+            "type" : "string",
+            "pattern" : "[0-9]{4}-[0-9]{2}-[0-9]{2}"
+          }
+        }
+      },
+      "AvatarView" : {
+        "type" : "object",
+        "properties" : {
+          "avatarUrl" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "avatarUrl" ]
+      },
       "DeviceRequest" : {
         "type" : "object",
         "properties" : {
@@ -10409,6 +13035,62 @@
           }
         },
         "required" : [ "pin" ]
+      },
+      "PublishRequest" : {
+        "type" : "object",
+        "properties" : {
+          "locale" : {
+            "type" : "string",
+            "maxLength" : 5,
+            "minLength" : 0
+          },
+          "title" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "body" : {
+            "type" : "string",
+            "maxLength" : 100000,
+            "minLength" : 0
+          },
+          "expectedVersion" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "body", "expectedVersion", "locale", "title" ]
+      },
+      "AdminLegalDocumentView" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "locale" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "body" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "publishedBy" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "body", "key", "locale", "publishedBy", "title", "updatedAt", "version" ]
       },
       "CategoryRequest" : {
         "type" : "object",
@@ -11013,6 +13695,129 @@
           }
         }
       },
+      "EventRequest" : {
+        "type" : "object",
+        "properties" : {
+          "eventType" : {
+            "type" : "string",
+            "enum" : [ "OPENED", "CLICKED", "DESTINATION_OPENED" ]
+          },
+          "metadata" : {
+            "type" : [ "object", "null" ],
+            "additionalProperties" : { },
+            "description" : "Optional flat object: at most 10 keys matching [A-Za-z0-9_.-]{1,40}; values are strings (at most 200 characters, no NUL), booleans or 64-bit whole numbers, never null, arrays or objects; at most 1024 bytes as compact UTF-8 JSON. Stored with the first report of a type, never returned."
+          }
+        },
+        "required" : [ "eventType" ]
+      },
+      "CreateTicketRequest" : {
+        "type" : "object",
+        "properties" : {
+          "requestId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "subject" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "body" : {
+            "type" : "string",
+            "maxLength" : 8000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "body", "requestId", "subject" ]
+      },
+      "SupportMessageView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "senderType" : {
+            "type" : "string",
+            "enum" : [ "MEMBER", "SUPPORT" ]
+          },
+          "body" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "readByMemberAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "readByAdminAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "body", "createdAt", "id", "readByAdminAt", "readByMemberAt", "senderType" ]
+      },
+      "SupportPostView" : {
+        "type" : "object",
+        "properties" : {
+          "ticket" : {
+            "$ref" : "#/components/schemas/SupportTicketView"
+          },
+          "message" : {
+            "$ref" : "#/components/schemas/SupportMessageView"
+          }
+        },
+        "required" : [ "message", "ticket" ]
+      },
+      "SupportTicketView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "subject" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "WAITING_SUPPORT", "WAITING_MEMBER", "CLOSED" ]
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastMessageAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "closedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "closedAt", "createdAt", "id", "lastMessageAt", "status", "subject", "updatedAt" ]
+      },
+      "ReplyRequest" : {
+        "type" : "object",
+        "properties" : {
+          "requestId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "body" : {
+            "type" : "string",
+            "maxLength" : 8000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "body", "requestId" ]
+      },
       "ScanToken" : {
         "type" : "object",
         "properties" : {
@@ -11024,6 +13829,27 @@
             "format" : "date-time"
           }
         }
+      },
+      "RotateRecoveryCodeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "currentPin" : {
+            "type" : "string",
+            "pattern" : "[0-9]{6}"
+          }
+        },
+        "required" : [ "currentPin" ]
+      },
+      "IssuedRecoveryCode" : {
+        "type" : "object",
+        "properties" : {
+          "recoveryCode" : {
+            "type" : "string",
+            "description" : "Shown once; the server cannot return it again.",
+            "pattern" : "^RC-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+          }
+        },
+        "required" : [ "recoveryCode" ]
       },
       "ClaimRequest" : {
         "type" : "object",
@@ -11044,6 +13870,56 @@
           }
         },
         "required" : [ "cardCode", "phone", "pin" ]
+      },
+      "CreateDeletionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "currentPin" : {
+            "type" : "string",
+            "pattern" : "[0-9]{6}"
+          },
+          "source" : {
+            "type" : "string",
+            "enum" : [ "APP", "WEB" ]
+          }
+        },
+        "required" : [ "currentPin" ]
+      },
+      "DeletionRequestView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "requestRef" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "PROCESSING", "COMPLETED", "CANCELLED", "FAILED" ]
+          },
+          "source" : {
+            "type" : "string",
+            "enum" : [ "APP", "WEB" ]
+          },
+          "requestedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "completedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "errorCode" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "completedAt", "errorCode", "id", "requestRef", "requestedAt", "source", "status", "updatedAt" ]
       },
       "DeviceRemoval" : {
         "type" : "object",
@@ -11119,6 +13995,26 @@
           }
         }
       },
+      "RecoverPinRequest" : {
+        "type" : "object",
+        "properties" : {
+          "username" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          },
+          "recoveryCode" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          },
+          "newPin" : {
+            "type" : "string",
+            "pattern" : "[0-9]{6}"
+          }
+        },
+        "required" : [ "newPin", "recoveryCode", "username" ]
+      },
       "Login" : {
         "type" : "object",
         "properties" : {
@@ -11158,6 +14054,64 @@
             "minLength" : 0
           }
         }
+      },
+      "AdminSupportTicketView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "subject" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "WAITING_SUPPORT", "WAITING_MEMBER", "CLOSED" ]
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastMessageAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "closedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "memberId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "memberNumber" : {
+            "type" : [ "string", "null" ]
+          },
+          "memberName" : {
+            "type" : [ "string", "null" ]
+          },
+          "memberPhone" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "closedAt", "createdAt", "id", "lastMessageAt", "memberId", "memberName", "memberNumber", "memberPhone", "status", "subject", "updatedAt" ]
+      },
+      "AdminSupportPostView" : {
+        "type" : "object",
+        "properties" : {
+          "ticket" : {
+            "$ref" : "#/components/schemas/AdminSupportTicketView"
+          },
+          "message" : {
+            "$ref" : "#/components/schemas/SupportMessageView"
+          }
+        },
+        "required" : [ "message", "ticket" ]
       },
       "RegisterPartnerRequest" : {
         "type" : "object",
@@ -11548,6 +14502,65 @@
           }
         }
       },
+      "AdminDeletionView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "requestRef" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "PROCESSING", "COMPLETED", "CANCELLED", "FAILED" ]
+          },
+          "source" : {
+            "type" : "string",
+            "enum" : [ "APP", "WEB" ]
+          },
+          "requestedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "completedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "errorCode" : {
+            "type" : [ "string", "null" ]
+          },
+          "memberId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "memberNumber" : {
+            "type" : [ "string", "null" ]
+          },
+          "memberName" : {
+            "type" : [ "string", "null" ]
+          },
+          "memberPhone" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "completedAt", "errorCode", "id", "memberId", "memberName", "memberNumber", "memberPhone", "requestRef", "requestedAt", "source", "status", "updatedAt" ]
+      },
+      "FailDeletionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "errorCode" : {
+            "type" : "string",
+            "pattern" : "[A-Z][A-Z0-9_]{0,63}"
+          }
+        },
+        "required" : [ "errorCode" ]
+      },
       "SessionView" : {
         "type" : "object",
         "properties" : {
@@ -11731,6 +14744,32 @@
             "format" : "time-local"
           }
         }
+      },
+      "LegalDocumentView" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "locale" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "body" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "body", "key", "locale", "title", "updatedAt", "version" ]
       },
       "StoreRef" : {
         "type" : "object",
@@ -12217,6 +15256,53 @@
           }
         }
       },
+      "SupportTicketSummaryView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "subject" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "WAITING_SUPPORT", "WAITING_MEMBER", "CLOSED" ]
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastMessageAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "unreadCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "createdAt", "id", "lastMessageAt", "status", "subject", "unreadCount" ]
+      },
+      "SupportTicketDetailView" : {
+        "type" : "object",
+        "properties" : {
+          "ticket" : {
+            "$ref" : "#/components/schemas/SupportTicketView"
+          },
+          "messages" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SupportMessageView"
+            }
+          },
+          "hasMore" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "hasMore", "messages", "ticket" ]
+      },
       "MemberPurchases" : {
         "type" : "object",
         "properties" : {
@@ -12289,6 +15375,14 @@
           "status" : {
             "type" : "string",
             "enum" : [ "IN_STOCK", "ASSIGNED", "SUSPENDED" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "assignedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
           }
         }
       },
@@ -12325,8 +15419,54 @@
           },
           "canShowQr" : {
             "type" : "boolean"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "birthDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "avatarUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "accountStatus" : {
+            "type" : "string"
+          },
+          "accountCreatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "claimedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "daysRemaining" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "planId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "familySlots" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
+      },
+      "DeletionStatusView" : {
+        "type" : "object",
+        "properties" : {
+          "request" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/DeletionRequestView"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "request" ]
       },
       "UpdateCheckResponse" : {
         "type" : "object",
@@ -12473,6 +15613,66 @@
           }
         }
       },
+      "AdminSupportTicketSummaryView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "subject" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "WAITING_SUPPORT", "WAITING_MEMBER", "CLOSED" ]
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastMessageAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "unreadCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "memberId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "memberNumber" : {
+            "type" : [ "string", "null" ]
+          },
+          "memberName" : {
+            "type" : [ "string", "null" ]
+          },
+          "memberPhone" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "createdAt", "id", "lastMessageAt", "memberId", "memberName", "memberNumber", "memberPhone", "status", "subject", "unreadCount" ]
+      },
+      "AdminSupportTicketDetailView" : {
+        "type" : "object",
+        "properties" : {
+          "ticket" : {
+            "$ref" : "#/components/schemas/AdminSupportTicketView"
+          },
+          "messages" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SupportMessageView"
+            }
+          },
+          "hasMore" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "hasMore", "messages", "ticket" ]
+      },
       "PartnerSummary" : {
         "type" : "object",
         "properties" : {
@@ -12526,8 +15726,30 @@
           "failed" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "events" : {
+            "$ref" : "#/components/schemas/EventCounts"
           }
-        }
+        },
+        "required" : [ "events" ]
+      },
+      "EventCounts" : {
+        "type" : "object",
+        "properties" : {
+          "opened" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "clicked" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "destinationOpened" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "clicked", "destinationOpened", "opened" ]
       },
       "SentMessageView" : {
         "type" : "object",

@@ -135,11 +135,58 @@ JOVX_MIGRATION_PASSWORD
 | إعادة تعيين PIN العضو | `PUT /api/v1/admin/members/{id}/pin` | نفس الصلاحية |
 | إنشاء الحساب بالبطاقة (أول PIN) | `POST /api/v1/member/claim` | عام، بحدود المحاولات نفسها للدخول |
 | بيانات العضو وبطاقته | `GET /api/v1/member/me` | العضو |
+| تعديل تاريخ الميلاد أو مسحه (V18) | `PUT /api/v1/member/birth-date` | العضو |
+| رفع صورة العضو أو استبدالها (V19) | `PUT /api/v1/member/avatar` (جزء `file` في multipart) | العضو |
+| حذف صورة العضو (تكراره آمن) | `DELETE /api/v1/member/avatar` | العضو |
 | رمز QR لمدة 60 ثانية | `POST /api/v1/member/scan-token` | العضو، بعضوية سارية وبطاقة نشطة |
 | النقاط وسجلها | `GET /api/v1/member/points`، `GET .../points/history` | العضو |
 | الشركاء والخطط للزائر | `GET /api/v1/public/partners`، `GET /api/v1/public/membership-plans` | عام |
 
 البائع لا يكتب المبلغ: يُسجَّل سعر الخطة وعملتها وقت الدفع. `requestId` يمنع تكرار البيع أو التجديد عند إعادة المحاولة. التجديد يضاف إلى المدة الباقية، أو يبدأ من اليوم إن كانت العضوية منتهية، والأشهر تُحسب بتقويم دمشق. حساب العضو يُنشأ معلقًا دون PIN، ولا يُفعَّل إلا عبر البطاقة والهاتف المطابق. العضو المنتهية عضويته يدخل ويرى رصيده مجمّدًا، دون رمز QR. رمز QR يُخزَّن ملخصه (hash) فقط، وكل رمز جديد يلغي ما قبله.
+
+### رمز الاسترداد (V23)
+
+قبل النشر طبّق ملف الترحيل `V23__member_recovery_code.sql` على قاعدة البيانات.
+
+| العملية | المسار | من يملكها |
+|---|---|---|
+| أول رمز استرداد (ضمن إنشاء الحساب بالبطاقة) | `POST /api/v1/member/claim` يعيد الآن `200` مع `{"recoveryCode"}` بدل `204` | عام، بحدود المحاولات نفسها للدخول |
+| إصدار رمز جديد (`currentPin`) | `POST /api/v1/member/recovery-code/rotation` يعيد `{"recoveryCode"}` | العضو |
+| تعيين PIN جديد بالرمز (`username`, `recoveryCode`, `newPin`) | `POST /api/v1/auth/pin-reset` يعيد `{"recoveryCode"}` الجديد | عام، لحسابات الأعضاء المفعلة فقط |
+
+الصيغة `RC-XXXX-XXXX-XXXX` من 31 رمزًا (بلا `0` و`O` و`1` و`I` و`L`)، ويُقبل إدخالها بأي حالة أحرف ومع مسافات أو شرطات أو دون `RC`. يُعرض الرمز مرة واحدة ولا يُخزَّن إلا ملخصه (bcrypt)، ولكل عضو رمز فعّال واحد يُستهلك بأول استخدام ناجح. الأعضاء الذين أُنشئ حسابهم قبل V23 يحصلون على أول رمز من مسار الإصدار. إعادة تعيين PIN من الإدارة تُلغي الرمز، وحذف الحساب يمحوه.
+
+التعيين بالرمز ينهي كل الجلسات ويصفّر قفل PIN. `username` هو رقم الهاتف الدولي أو رقم العضوية. يخضع لحد المحاولات لكل عنوان IP مثل الدخول (بعدّاد مستقل) ولحد 4 كيلوبايت. تُحجز كل محاولة قبل فحص الرمز: خمس محاولات للحساب من العنوان نفسه خلال 15 دقيقة (ما بعدها يُرفض حتى بالرمز الصحيح)، وسقف 200 محاولة للحساب من كل العناوين خلال ساعة؛ النجاح يصفّر العدّادين. فلا يوقف عنوانٌ واحد استرداد صاحب الحساب من عنوان آخر، ويلزم لإبقاء السقف ممتلئًا نحو عشرة عناوين، وحتى مع استمرار المحاولات عند السقف يبقى احتمال تخمين رمز (نحو 59 بت) خلال سنة أقل من 1 من 100 مليار. العدّادان منفصلان عن قفل PIN. لا يُفحص أكثر من طلبين معًا (`RECOVERY_BUSY`)، ولا يُحجز اتصال قاعدة بيانات أثناء حساب الملخص. إصدار رمز جديد محدود بخمس مرات للعضو في الساعة (`RATE_LIMITED`). خلف وسيط (proxy) قد تظهر كل الطلبات بعنوان واحد، فيصبح حد العنوان مشتركًا.
+
+ضياع الرد: بعد `claim` أو التعيين بالرمز يدخل العضو بـPIN الذي اختاره ثم يصدر رمزًا جديدًا (إعادة `claim` تعيد `ACCOUNT_ALREADY_CLAIMED`، وإعادة التعيين بالرمز القديم تعيد `INVALID_RECOVERY`). وبعد الإصدار يكفي طلبه مرة أخرى؛ كل طلب يلغي ما قبله.
+
+الرموز: `INVALID_RECOVERY` (400، جواب واحد لكل رفض: حساب غير موجود، رمز خاطئ أو غير موجود، حساب ليس لعضو مفعّل، أو استرداد موقوف مؤقتًا)، `INVALID_REQUEST` (400)، `CURRENT_PIN_INCORRECT` (400)، `INVALID_CREDENTIALS` / `UNAUTHENTICATED` / `INVALID_TOKEN` (401)، `FORBIDDEN` (403)، `ACCOUNT_LOCKED` (423 مع `Retry-After`)، `REQUEST_TOO_LARGE` (413)، `RATE_LIMITED` (429 مع `Retry-After`)، `RECOVERY_BUSY` (503 مع `Retry-After`، أعد المحاولة بعد ثوانٍ)، `AUTH_UNAVAILABLE` / `SERVICE_UNAVAILABLE` (503). تُسجَّل في `identity_auth_events`: `RECOVERY_CODE_ISSUED`، `RECOVERY_CODE_ROTATED`، `RECOVERY_CODE_REVOKED`، `PIN_RECOVERY_SUCCESS`، `PIN_RECOVERY_FAILURE`، `PIN_RECOVERY_LOCKED`.
+
+### صورة العضو
+
+قبل النشر طبّق ملف الترحيل `V19__member_avatar.sql` على قاعدة البيانات.
+
+JPEG أو PNG فقط حتى 2 ميغابايت (لا يُقبل WebP؛ يُرفض بـ`IMAGE_TYPE_NOT_ALLOWED`، وينطبق ذلك على صور المنتجات أيضًا)، ويُعرف النوع من محتوى الملف، ثم تُعاد الصورة بصيغة JPEG دون بيانات وصفية. الجواب `{"avatarUrl": "..."}`، ويعيده `GET /member/me` أيضًا (`null` إن لم توجد صورة). الرموز: `IMAGE_TOO_LARGE` (400، و413 فوق حد الطلب)، `IMAGE_TYPE_NOT_ALLOWED`، `IMAGE_UNREADABLE`، `AVATAR_CHANGE_LIMIT` (409 بعد 10 عمليات رفع ناجحة، أو 10 ملفات تعذرت معالجتها، خلال 24 ساعة)، `AVATAR_UPLOAD_IN_PROGRESS` (409 أثناء رفع آخر للعضو نفسه)، `IMAGE_STORAGE_FAILED` (502)، `IMAGE_STORAGE_NOT_CONFIGURED` (503)، `IMAGE_PROCESSING_BUSY` (503، أعد المحاولة بعد قليل). عند الرفض تبقى الصورة السابقة.
+
+تُقبل من JPEG أجزاء الصور المعتادة فقط؛ أي علامة محجوزة أو نادرة، أو جدول لا يطابق طوله المعلن، تُرفض بـ`IMAGE_UNREADABLE`. ولكل حساب رفع صورة منتج واحد في الوقت نفسه، وإلا `409 IMAGE_UPLOAD_IN_PROGRESS` (ينطبق على الشريك وموظفيه، كل حساب على حدة). صورة العضو المستبدلة أو المحذوفة تُسجل للإزالة في معاملة العملية نفسها (`pending_object_deletions`، V21)؛ إن فشل التخزين أو لم يكن مهيأً تبقى معلقة وتعاد المحاولة (كل 5 دقائق، بانتظار يتضاعف حتى 6 ساعات، دون استسلام). يوقف المهمة `STORAGE_CLEANUP_ENABLED=false`.
+
+مع التخزين المحلي (`STORAGE_LOCAL_DIR`) تُخدم الصورة من المسار العام `GET /api/v1/public/images/avatars/{memberId}/{file}`.
+
+معالجة الصور (للأعضاء والمنتجات): أقصى بُعد للمصدر 12000 بكسل وأقصى مساحة 40 مليون بكسل. صور JPEG التدريجية (progressive) أو المقسمة إلى عدة مسحات أقصاها 8 ملايين بكسل و40 مسحة، وأنواع JPEG غير الشائعة (الحسابي، دون فقد، CMYK) مرفوضة. كل ما يتجاوز ذلك يُرفض بـ`IMAGE_UNREADABLE`، وتُعالج صورة واحدة في كل مرة وينتظر أربع غيرها حتى 10 ثوانٍ، وما زاد يُرفض بـ`IMAGE_PROCESSING_BUSY`. عدّاد الملفات المرفوضة ومنع الرفع المتزامن لصورة العضو محفوظان في ذاكرة الخادم (لكل نسخة تشغيل، ويصفّران عند إعادة التشغيل). يُطبَّق اتجاه EXIF في صور JPEG قبل إعادة الترميز.
+
+### توجيه تخزين الصور إلى Cloudflare R2
+
+لا يلزم تغيير في الشيفرة. أنشئ bucket وفعّل له رابطًا عامًا ومفتاح API بصلاحية الكتابة والحذف عليه، ثم اضبط متغيرات البيئة الخمسة على الخادم وأعد تشغيله:
+
+| المتغير | القيمة |
+|---|---|
+| `STORAGE_S3_ENDPOINT` | رابط S3 للحساب: `https://<account-id>.r2.cloudflarestorage.com` |
+| `STORAGE_S3_BUCKET` | اسم الـbucket |
+| `STORAGE_S3_ACCESS_KEY_ID` | معرّف مفتاح الوصول |
+| `STORAGE_S3_SECRET_ACCESS_KEY` | المفتاح السري (لا يوضع في المستودع) |
+| `STORAGE_PUBLIC_BASE_URL` | الرابط العام للـbucket ويبدأ بـ`https://` |
+
+إن نقص أحدها فلا يُستخدم R2: يعمل `STORAGE_LOCAL_DIR` إن كان مضبوطًا (للتطوير فقط)، وإلا يُرفض الرفع بـ`IMAGE_STORAGE_NOT_CONFIGURED`. الملفات المحفوظة محليًا لا تُنقل تلقائيًا. روابط الصور عامة لمن يعرفها، وقد تبقى نسخة مخزنة مؤقتًا بعد حذف الصورة: يومًا واحدًا لصور الأعضاء، وسنة لصور المنتجات.
 
 ## نقطة البيع (V12)
 
@@ -194,6 +241,7 @@ JOVX_MIGRATION_PASSWORD
 |---|---|---|
 | تسجيل الجهاز / إلغاؤه عند الخروج | `PUT /api/v1/devices/token`، `POST /api/v1/devices/token/removal` | العضو أو الشريك |
 | صندوق الإشعارات، قراءة واحد، قراءة الكل | `GET /api/v1/notifications`، `POST .../{id}/read`، `POST .../read-all` | العضو أو الشريك |
+| تسجيل حدث على إشعار (V24) | `POST /api/v1/notifications/{id}/events` | صاحب الإشعار فقط (العضو أو الشريك) |
 | تشغيل أنواع الإشعارات وإيقافها | `GET/PUT /api/v1/admin/notification-settings` | SUPER_ADMIN |
 | رسالة لشريك أو لكل الشركاء النشطين | `POST /api/v1/admin/partner-messages` (للنسخ القديمة) | SUPER_ADMIN أو `notification.manage` |
 | رسالة لكل الأعضاء النشطين أو الشركاء أو شريك واحد (V17) | `POST /api/v1/admin/messages` (`audience`: `MEMBERS` أو `PARTNERS`) | SUPER_ADMIN أو `notification.manage` |
@@ -201,6 +249,61 @@ JOVX_MIGRATION_PASSWORD
 | كتم نوع للعضو أو الشريك (Push فقط، يبقى في الصندوق) | `GET/PUT /api/v1/notifications/preferences` | العضو أو الشريك |
 
 كل إشعار صف في الصندوق يُكتب في معاملة العملية نفسها، ونسخة Push تنتظر في `notification_outbox` وتُرسل بعد الالتزام (كل 10 ثوانٍ، `SKIP LOCKED`، إعادة محاولة حتى 6 مرات). بلا `FIREBASE_SERVICE_ACCOUNT_BASE64` تبقى في الصندوق فقط (`SKIPPED`). موظفو الشريك والإدارة لا يتلقون إشعارات (قرار 31). تنبيه الرصيد المنخفض يوميًا 9:00 بتوقيت دمشق، مرة واحدة لكل شريك في اليوم. تذكير انتهاء العضوية 10:00 دمشق قبل 7 أيام ويوم الانتهاء، مرة واحدة لكل مرحلة؛ وبيع العضوية وتجديدها يرسلان `MEMBERSHIP_RENEWED`. الإشعارات الأقدم من 90 يومًا تُحذف يوميًا 03:00. بيانات الـPush تحمل `kind` ليفتح التطبيق المكان الصحيح، على قناتي `jovx_general` و`jovx_important`. متغيرات: `FIREBASE_SERVICE_ACCOUNT_BASE64`، `NOTIFICATIONS_DISPATCH_ENABLED`، `LOW_BALANCE_ALERTS_ENABLED`. الدليل: `docs/firebase-setup-ar.md` في مساحة العمل.
+
+أحداث الإشعار (V24، طبّق الترحيل قبل النشر): الجسم `{"eventType": "OPENED"|"CLICKED"|"DESTINATION_OPENED", "metadata": {..}}` والرد 204. يُسجَّل كل نوع مرة واحدة لكل إشعار، والتكرار يُتجاهل (الأول يبقى). من ليس صاحب الإشعار يتلقى 404 `NOTIFICATION_NOT_FOUND` نفسها التي يتلقاها المعرّف المجهول. `metadata` اختيارية: كائن مسطح، حتى 10 مفاتيح من `[A-Za-z0-9_.-]` بطول 1 إلى 40، والقيم نص (حتى 200 محرف بلا NUL) أو منطقي أو عدد صحيح ضمن 64 بت (لا `null` ولا مصفوفات ولا كائنات)، وحجمها كـJSON مضغوط حتى 1024 بايت (UTF-8)، وإلا 400 `INVALID_EVENT_METADATA`. لا تُعاد في أي رد ولا تُكتب في السجلات. الأحداث لا تغيّر `read_at`، فالقراءة تبقى عبر `/read`. تُحذف الأحداث مع إشعارها (تنظيف 90 يومًا وحذف الحساب). `GET /api/v1/admin/notification-stats` يضيف `events` (`opened` و`clicked` و`destinationOpened`) لإشعارات آخر 7 أيام.
+
+## المستندات القانونية (V20)
+
+| العملية | المسار | من يملكها |
+|---|---|---|
+| قراءة الشروط والأحكام أو سياسة الخصوصية | `GET /api/v1/public/legal-documents/{key}?locale=ar` (`terms` أو `privacy`) | عام |
+| النسخة الحالية لكل مستند ولغة | `GET /api/v1/admin/legal-documents` | SUPER_ADMIN أو `legal.manage` |
+| سجل نسخ مستند بلغة واحدة (20 في الصفحة، الأحدث أولًا) | `GET /api/v1/admin/legal-documents/{key}/versions?locale=ar&before=` | SUPER_ADMIN أو `legal.manage` |
+| نشر نسخة جديدة | `PUT /api/v1/admin/legal-documents/{key}` بالحقول `locale` و`title` و`body` و`expectedVersion` | SUPER_ADMIN أو `legal.manage` |
+
+قبل النشر طبّق ملف الترحيل `V20__legal_documents.sql`. الجواب العام `{key, locale, title, body, version, updatedAt}`، والنص عادي UTF-8 تفصل بين فقراته سطر فارغ. اللغات `ar` (الافتراضية) و`ku` و`en`، والعربية وحدها مضافة مسبقًا بنص التطبيق دون تغيير؛ اللغة غير المنشورة أو غير المعروفة تُجاب بالعربية ويذكر `locale` اللغة المعادة. كل نشر صف جديد لا يُعدّل ولا يُحذف، ويسجل الناشر والوقت. `expectedVersion` هو رقم النسخة الحالية (و0 لأول نشر بلغة)؛ إن نشر غيرك قبلك فالرد `409 LEGAL_DOCUMENT_VERSION_CONFLICT`. إعادة الطلب نفسه لا تنشئ نسخة جديدة. العنوان حتى 200 حرف والنص حتى 50000، وتُحذف المسافات من الطرفين وتوحَّد نهايات الأسطر. بقية الرموز: `LEGAL_DOCUMENT_NOT_FOUND` (404)، `UNSUPPORTED_LOCALE`، `LEGAL_TITLE_INVALID`، `LEGAL_BODY_INVALID`، `INVALID_REQUEST` (400).
+
+## حذف الحساب (V21)
+
+| العملية | المسار | من يملكها |
+|---|---|---|
+| آخر طلب حذف للعضو (`{"request": null}` إن لم يطلب قط) | `GET /api/v1/member/account-deletion` | العضو |
+| طلب حذف الحساب بالرمز الحالي `{currentPin, source?}` (`APP` افتراضيًا أو `WEB`) | `POST /api/v1/member/account-deletion` | العضو |
+| إلغاء الطلب ما دام `PENDING` | `POST /api/v1/member/account-deletion/cancellation` | العضو |
+| قائمة الطلبات، الأحدث أولًا (`?status=&limit=&offset=`) | `GET /api/v1/admin/account-deletions` | SUPER_ADMIN أو `account.deletion.manage` |
+| بدء المعالجة (يمنع إلغاء العضو) | `POST /api/v1/admin/account-deletions/{id}/processing` | SUPER_ADMIN أو `account.deletion.manage` |
+| إتمام الحذف (لا رجعة فيه) | `POST /api/v1/admin/account-deletions/{id}/completion` | SUPER_ADMIN أو `account.deletion.manage` |
+| تسجيل تعذر التنفيذ `{errorCode}` ثم يمكن للعضو الطلب من جديد | `POST /api/v1/admin/account-deletions/{id}/failure` | SUPER_ADMIN أو `account.deletion.manage` |
+
+قبل النشر طبّق ملف الترحيل `V21__account_deletion.sql`. الحالات: `PENDING` ثم `PROCESSING` ثم `COMPLETED`؛ و`PENDING` إلى `CANCELLED`؛ و`PENDING` أو `PROCESSING` إلى `FAILED`. للحساب طلب مفتوح واحد، وإعادة الطلب تعيده نفسه (مع التحقق من الرمز كل مرة)، وكل انتقال إداري يتكرر دون أثر. الإتمام يتطلب `PROCESSING`. الرمز الخاطئ يُحسب في عدّاد قفل الدخول نفسه ويُحفظ رغم فشل الطلب.
+
+الإتمام معاملة واحدة: تُلغى كل الجلسات؛ يُمحى الاسم (يحل محله «حساب محذوف») ورقم الهاتف (فيصبح متاحًا لعضوية جديدة ببطاقة جديدة) وتاريخ الميلاد ومرجع الصورة وبيانات الدخول؛ تنتهي العضوية وتُوقف البطاقة نهائيًا وتُحذف رموز QR؛ تُصفّر النقاط بحركة `ACCOUNT_DELETED` دون تعديل السجل؛ يُحذف صندوق الإشعارات والـPush والأجهزة وإعدادات الكتم؛ تُحذف تذاكر خدمة العملاء ورسائلها؛ تُغلق طلبات إلغاء الفواتير المعلقة وتُمحى أسبابها النصية. تبقى المدفوعات (ومنها خانة المرجع النصية) والفواتير وسجلا النقاط والمحافظ وسجلات التدقيق دون هوية. تُسجل الصورة المخزنة للإزالة داخل المعاملة نفسها وتُحذف بعد الالتزام؛ إن فشل الحذف أو توقف الخادم أو لم يكن التخزين مهيأً تعيد المهمة المجدولة المحاولة حتى تنجح. قاعدة البيانات نفسها ترفض أي تعديل على حساب محذوف.
+
+الرموز: `CURRENT_PIN_INCORRECT` (400)، `ACCOUNT_LOCKED` (423 مع `Retry-After`)، `INVALID_REQUEST` (400)، `DELETION_REQUEST_NOT_FOUND` (404)، `DELETION_REQUEST_NOT_CANCELLABLE`، `DELETION_REQUEST_NOT_PROCESSING`، `DELETION_REQUEST_CLOSED`، `DELETION_TARGET_NOT_MEMBER` (409). وفي المبيعات: `MEMBER_ACCOUNT_DELETED` (409) عند طلب إلغاء فاتورة لعضو حُذف حسابه.
+
+## خدمة العملاء (V22)
+
+| العملية | المسار | من يملكها |
+|---|---|---|
+| تذاكر العضو، الأحدث نشاطًا أولًا (`?limit=&offset=`) مع `unreadCount` | `GET /api/v1/member/support/tickets` | العضو |
+| فتح تذكرة `{requestId, subject, body}` | `POST /api/v1/member/support/tickets` | العضو |
+| تذكرة ورسائلها (`?before=&limit=`) | `GET /api/v1/member/support/tickets/{id}` | العضو |
+| رد `{requestId, body}` | `POST /api/v1/member/support/tickets/{id}/messages` | العضو |
+| تعليم ردود الدعم مقروءة (`?upToMessageId=` اختياري) | `POST /api/v1/member/support/tickets/{id}/read` | العضو |
+| إغلاق التذكرة | `POST /api/v1/member/support/tickets/{id}/closure` | العضو |
+| كل التذاكر (`?status=&limit=&offset=`) مع اسم العضو ورقمه وهاتفه | `GET /api/v1/admin/support/tickets` | SUPER_ADMIN أو `support.manage` |
+| تذكرة ورسائلها | `GET /api/v1/admin/support/tickets/{id}` | SUPER_ADMIN أو `support.manage` |
+| رد الدعم `{requestId, body}` | `POST /api/v1/admin/support/tickets/{id}/messages` | SUPER_ADMIN أو `support.manage` |
+| تعليم رسائل العضو مقروءة (`?upToMessageId=` اختياري) | `POST /api/v1/admin/support/tickets/{id}/read` | SUPER_ADMIN أو `support.manage` |
+| إغلاق / إعادة فتح | `POST /api/v1/admin/support/tickets/{id}/closure`، `.../reopening` | SUPER_ADMIN أو `support.manage` |
+
+قبل النشر طبّق ملف الترحيل `V22__support_tickets.sql`. الحالات: `WAITING_SUPPORT` (آخر رسالة من العضو)، `WAITING_MEMBER` (آخر رسالة من الدعم)، `CLOSED`. العضو والإدارة يغلقان، والإدارة وحدها تعيد الفتح، فتعود الحالة بحسب كاتب آخر رسالة. لا رد على تذكرة مغلقة من الطرفين. القراءة (`GET`) لا تغيّر شيئًا: على التطبيق استدعاء `.../read?upToMessageId=<أحدث رسالة معروضة>` عند عرض المحادثة، فتبقى الأحدث منها غير مقروءة؛ دون المعامل تُعلَّم كلها، ومعرّف ليس من التذكرة نفسها يُجاب `400 INVALID_REQUEST`. علامة قراءة الإدارة مشتركة بين كل المشرفين. تذكرة عضو آخر تُجاب `404`.
+
+الرسائل تعود من الأقدم إلى الأحدث، آخر 50 (حتى 100)؛ ما دام `hasMore` صحيحًا مرّر `before=<معرّف أول رسالة وصلت>`. العنوان سطر واحد حتى 120 حرفًا والنص حتى 4000 بعد حذف المسافات من الطرفين وتوحيد نهايات الأسطر، ورموز التحكم مرفوضة، ويُرفض في العنوان أيضًا فاصلا السطر والفقرة (U+2028 وU+2029) ورموز تضمين اتجاه النص وتجاوزه وعزله (U+202A–U+202E وU+2066–U+2069). الحدود: 3 تذاكر غير مغلقة للعضو (تسري على إعادة الفتح أيضًا)، و20 رسالة من العضو في كل ساعة متحركة (فتح التذكرة يُحسب رسالة)؛ ردود الدعم بلا حد. إعادة الطلب بنفس `requestId` تعيد النتيجة نفسها دون كتابة جديدة.
+
+رد الدعم يرسل إشعار `SUPPORT_REPLY` في المعاملة نفسها، بنص عام لا يحوي العنوان ولا الرسالة، و`data.ticketId`. للعضو كتم الـPush الخاص به، ولـSUPER_ADMIN إيقاف النوع. إتمام حذف الحساب يحذف تذاكر العضو ورسائلها كلها.
+
+الرموز: `SUPPORT_TICKET_NOT_FOUND`، `MEMBER_NOT_FOUND` (404)، `SUPPORT_TICKET_CLOSED`، `SUPPORT_TICKET_LIMIT_REACHED`، `SUPPORT_MESSAGE_LIMIT_REACHED`، `REQUEST_ID_REUSED` (409)، `SUPPORT_SUBJECT_INVALID`، `SUPPORT_MESSAGE_INVALID`، `INVALID_REQUEST` (400).
 
 ## البناء والاختبارات
 
@@ -216,7 +319,7 @@ JOVX_MIGRATION_PASSWORD
 
 ## قواعد التصميم المفروضة باختبارات
 
-- **أي مسار تحت `/api/v1` يتطلب تسجيل الدخول تلقائيًا.** المسارات العامة محددة صراحة في إعدادات الأمان: الدخول والتجديد والخروج، وفحص التحديثات، ودليل الشركاء والخطط العامة، واستلام البطاقة.
+- **أي مسار تحت `/api/v1` يتطلب تسجيل الدخول تلقائيًا.** المسارات العامة محددة صراحة في إعدادات الأمان: الدخول والتجديد والخروج، وفحص التحديثات، ودليل الشركاء والخطط العامة، واستلام البطاقة، وقراءة المستندات القانونية.
 - **كل endpoint يعلن صلاحيته بـ`@PreAuthorize`.** الاختبار يفشل إذا أُضيف endpoint بلا صلاحية ولم يُعتمد صراحة كعام.
 - **الخدمات لا تعتمد على طبقة الويب.** ترمي `DomainException` (نوع الخطأ ورمزه)، و`ApiErrors` وحده يحوّل نوع الخطأ إلى رمز HTTP.
 - **الطبقات في كل وحدة:** controller لا يصل إلى repository، ولا SQL خارج repository.

@@ -16,10 +16,11 @@ final class JdbcAccountDirectory implements AccountDirectory {
         if(ids==null || ids.isEmpty()) return result;
         var keys=ids.stream().map(UUID::toString).distinct().toList();
         String marks=String.join(",",Collections.nCopies(keys.size(),"?"));
-        jdbc.query("SELECT id,name,phone_e164,status FROM users WHERE id IN ("+marks+")",
+        jdbc.query("SELECT id,name,phone_e164,status,created_at FROM users WHERE id IN ("+marks+")",
             (org.springframework.jdbc.core.RowCallbackHandler) r->{
                 var id=UUID.fromString(r.getString(1));
-                result.put(id,new AccountSummary(id,r.getString(2),r.getString(3),r.getString(4)));
+                result.put(id,new AccountSummary(id,r.getString(2),r.getString(3),r.getString(4),
+                    r.getTimestamp(5).toInstant()));
             },keys.toArray());
         return result;
     }
@@ -33,7 +34,7 @@ final class JdbcAccountDirectory implements AccountDirectory {
         String phone=digits.length()>=3?"%"+digits+"%":null;
         return jdbc.query("""
             SELECT u.id FROM users u JOIN roles r ON r.id=u.role_id
-            WHERE r.\"key\"=? AND (lower(u.name) LIKE ? ESCAPE '\\' OR (CAST(? AS varchar) IS NOT NULL AND u.phone_e164 LIKE ?))
+            WHERE r.\"key\"=? AND u.status<>'DELETED' AND (lower(u.name) LIKE ? ESCAPE '\\' OR (CAST(? AS varchar) IS NOT NULL AND u.phone_e164 LIKE ?))
             ORDER BY u.created_at DESC LIMIT ?
             """,(r,i)->UUID.fromString(r.getString(1)),role,"%"+name+"%",phone,phone,Math.max(1,Math.min(limit,100)));
     }

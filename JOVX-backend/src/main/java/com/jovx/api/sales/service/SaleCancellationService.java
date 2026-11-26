@@ -6,6 +6,7 @@ import static com.jovx.api.sales.service.Sellers.*;
 import com.jovx.api.catalog.api.ProductSales;
 import com.jovx.api.common.DomainException;
 import com.jovx.api.common.DomainException.Kind;
+import com.jovx.api.membership.api.MemberScans;
 import com.jovx.api.points.api.PointsDebits;
 import com.jovx.api.sales.dto.SalesDtos.*;
 import com.jovx.api.sales.model.SalesModels.*;
@@ -42,11 +43,13 @@ public class SaleCancellationService {
   private final SaleEvents events;
   private final TransactionTemplate tx;
   private final Clock clock;
+  private final MemberScans members;
 
   public SaleCancellationService(
       SalesRepository repository, Sellers sellers, ActorAccess actors, PointsDebits points, WalletCredits wallets,
       ProductSales products, SaleViews views, SaleEvents events,
-      @Qualifier("salesTransactions") TransactionTemplate tx, Clock clock) {
+      @Qualifier("salesTransactions") TransactionTemplate tx, Clock clock, MemberScans members) {
+    this.members = members;
     this.repository = repository; this.sellers = sellers; this.actors = actors; this.points = points;
     this.wallets = wallets; this.products = products; this.views = views; this.events = events; this.tx = tx;
     this.clock = clock;
@@ -61,6 +64,8 @@ public class SaleCancellationService {
           .orElseThrow(() -> fail(Kind.NOT_FOUND, "SALE_NOT_FOUND"));
       if (!seller.owner() && !sale.sellerId().equals(actor)) throw fail(Kind.FORBIDDEN, "SALE_NOT_YOURS");
       if (sale.cancelled()) throw fail(Kind.CONFLICT, "SALE_ALREADY_CANCELLED");
+      // Nobody could answer for a deleted account.
+      if (members.holdForSale(sale.cardId()).isEmpty()) throw fail(Kind.CONFLICT, "MEMBER_ACCOUNT_DELETED");
       Instant now = clock.instant();
       if (!now.isBefore(sale.createdAt().plus(CANCEL_REQUEST_WINDOW))) throw fail(Kind.CONFLICT, "CANCEL_WINDOW_CLOSED");
       var pending = repository.pendingFor(saleId);

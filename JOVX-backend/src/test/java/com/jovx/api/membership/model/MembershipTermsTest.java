@@ -3,6 +3,7 @@ package com.jovx.api.membership.model;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.jovx.api.membership.model.MembershipModels.*;
+import java.time.Duration;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
@@ -31,6 +32,36 @@ class MembershipTermsTest {
     var expiry = Instant.parse("2026-12-01T09:00:00Z");
     assertEquals(MembershipState.ACTIVE, Terms.state(expiry.minusSeconds(1), expiry));
     assertEquals(MembershipState.EXPIRED, Terms.state(expiry, expiry));
+  }
+
+  @Test
+  void daysRemainingRoundsAStartedDayUpAndIsZeroOnlyWhenExpired() {
+    var expiry = Instant.parse("2026-12-10T09:00:00Z");
+    assertEquals(0, Terms.daysRemaining(expiry.plus(Duration.ofDays(3)), expiry));
+    assertEquals(0, Terms.daysRemaining(expiry, expiry), "expiry itself is already expired");
+    assertEquals(1, Terms.daysRemaining(expiry.minusNanos(1_000), expiry));
+    assertEquals(1, Terms.daysRemaining(expiry.minus(Duration.ofDays(1)), expiry), "exactly one day");
+    assertEquals(2, Terms.daysRemaining(expiry.minus(Duration.ofDays(1)).minusSeconds(1), expiry));
+    assertEquals(7, Terms.daysRemaining(expiry.minus(Duration.ofDays(7)), expiry));
+    assertEquals(8, Terms.daysRemaining(expiry.minus(Duration.ofDays(7)).minusSeconds(1), expiry));
+    // 23:59 to 00:01 Damascus crosses midnight but is still within one day.
+    assertEquals(1, Terms.daysRemaining(Instant.parse("2026-12-09T20:59:00Z"), Instant.parse("2026-12-09T21:01:00Z")));
+  }
+
+  @Test
+  void daysRemainingCountsDamascusCalendarDaysAcrossAClockChange() {
+    // On 2021-10-29 Damascus moved from +03:00 to +02:00: that calendar day lasted 25 hours.
+    var noonBefore = Instant.parse("2021-10-28T09:00:00Z");
+    var noonAfter = Instant.parse("2021-10-29T10:00:00Z");
+    assertEquals(1, Terms.daysRemaining(noonBefore, noonAfter));
+    assertEquals(2, Terms.daysRemaining(noonBefore, noonAfter.plusSeconds(1)));
+  }
+
+  @Test
+  void aFreshTermStartsWithItsFullCalendarLength() {
+    var start = Instant.parse("2026-01-31T07:00:00Z");
+    assertEquals(28, Terms.daysRemaining(start, Terms.end(start, 1)));
+    assertEquals(365, Terms.daysRemaining(start, Terms.end(start, 12)));
   }
 
   @Test

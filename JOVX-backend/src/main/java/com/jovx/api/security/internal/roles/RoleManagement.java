@@ -55,7 +55,7 @@ public final class RoleManagement {
         tx.executeWithoutResult(s->{
             sessions.requireRole(actor,sid,"SUPER_ADMIN");
             var role=role(roleKey);
-            var users=jdbc.queryForList("SELECT u.role_id,r.\"key\" FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? FOR UPDATE",target.toString());
+            var users=jdbc.queryForList("SELECT u.role_id,r.\"key\" FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.status<>'DELETED' FOR UPDATE",target.toString());
             if(users.isEmpty()) throw new AuthFailure(404,"USER_NOT_FOUND");
             var current=users.getFirst();
             if(roleKey.equals(current.get("key"))) return;

@@ -1,6 +1,7 @@
 package com.jovx.api.notifications.dto;
 
 import com.jovx.api.notifications.model.NotificationModels.*;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
@@ -61,7 +62,26 @@ public final class NotificationDtos {
     }
   }
 
-  public record DeliveryStats(long sent, long pending, long skipped, long failed) {}
+  public record EventRequest(
+      @NotNull EventType eventType,
+      @Schema(types = {"object", "null"},
+          description = "Optional flat object: at most 10 keys matching [A-Za-z0-9_.-]{1,40}; values are strings"
+              + " (at most 200 characters, no NUL), booleans or 64-bit whole numbers, never null, arrays or objects;"
+              + " at most 1024 bytes as compact UTF-8 JSON. Stored with the first report of a type, never returned.")
+      Map<String, Object> metadata) {
+    @Override
+    public String toString() {
+      return "EventRequest[eventType=" + eventType + ", metadata redacted]";
+    }
+  }
+
+  /** How many notifications have each event; one notification counts once per type. */
+  @Schema(requiredProperties = {"opened", "clicked", "destinationOpened"})
+  public record EventCounts(long opened, long clicked, long destinationOpened) {}
+
+  /** Delivery and events of the notifications created in the last 7 days. */
+  @Schema(requiredProperties = {"events"})
+  public record DeliveryStats(long sent, long pending, long skipped, long failed, EventCounts events) {}
 
   public record PreferenceView(String kind, boolean muted) {}
 

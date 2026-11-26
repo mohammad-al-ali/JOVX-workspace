@@ -18,14 +18,24 @@ public final class AttemptLimiter {
         this.clock = clock; this.settings = settings;
     }
     public void consume(String operation, String address) {
-        boolean login = "login".equals(operation) || "claim".equals(operation);
+        // The public credential routes share the login limits, each in its own bucket.
+        boolean login = "login".equals(operation) || "claim".equals(operation) || "recovery".equals(operation);
         int limit = login ? settings.loginIpLimit() : settings.tokenIpLimit();
         Duration window = login ? settings.loginIpWindow() : settings.tokenIpWindow();
-        String bucket = TokenSupport.digest(operation + ":" + address);
-        // Bounded cleanup is separate from the locked per-address bucket transaction.
+        // Bounded cleanup is separate from the locked bucket transaction.
         jdbc.update("DELETE FROM identity_auth_rate_limits WHERE bucket_key IN (SELECT bucket_key FROM identity_auth_rate_limits WHERE expires_at < ? ORDER BY expires_at LIMIT 100)",
             Timestamp.from(clock.instant().minus(Duration.ofDays(1))));
-        long retry = tx.execute(status -> {
+        long retry = reserve(operation + ":" + address, limit, window);
+        if (retry > 0) throw new AuthFailure(429, "RATE_LIMITED", retry);
+    }
+    /**
+     * Takes one of {@code limit} places in the key's fixed window, committed before the caller does the work
+     * being limited, so parallel callers cannot exceed it. Returns 0 when taken, otherwise the seconds until
+     * the window ends. A refused call changes nothing. Only the digest of the key is stored.
+     */
+    public long reserve(String key, int limit, Duration window) {
+        String bucket = TokenSupport.digest(key);
+        return tx.execute(status -> {
             var now = clock.instant();
             jdbc.update("INSERT INTO identity_auth_rate_limits (bucket_key,expires_at,attempts) VALUES (?,?,0) ON CONFLICT (bucket_key) DO NOTHING",
                 bucket, Timestamp.from(now.plus(window)));
@@ -41,7 +51,10 @@ public final class AttemptLimiter {
             jdbc.update("UPDATE identity_auth_rate_limits SET attempts=attempts+1 WHERE bucket_key=?", bucket);
             return 0L;
         });
-        if (retry > 0) throw new AuthFailure(429, "RATE_LIMITED", retry);
+    }
+    /** Forgets the key's window, for a caller that proved itself. Joins the caller's transaction. */
+    public void release(String key) {
+        jdbc.update("DELETE FROM identity_auth_rate_limits WHERE bucket_key=?", TokenSupport.digest(key));
     }
     private record Bucket(java.time.Instant expires,int attempts) {}
 }

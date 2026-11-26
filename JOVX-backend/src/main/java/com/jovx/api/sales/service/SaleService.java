@@ -85,7 +85,9 @@ public class SaleService {
       Instant now = clock.instant();
       String code = r.code().strip();
       boolean qr = code.startsWith(MemberScans.QR_PREFIX);
-      ScannedMember member = (qr ? scans.consumeQr(code, now) : scans.byCard(code))
+      // Either way the member is held until the scan is stored.
+      ScannedMember member = (qr ? scans.consumeQr(code, now)
+              : scans.byCard(code).flatMap(found -> scans.holdForSale(found.cardId())))
           .orElseThrow(() -> fail(Kind.INVALID, "MEMBER_SCAN_INVALID"));
       requireCanBuy(member);
       var scan = new Scan(UUID.randomUUID(), seller.partner().id(), store.id(), member.memberAccount(), member.cardId(),
@@ -116,7 +118,8 @@ public class SaleService {
       if (scan.consumedAt() != null) throw fail(Kind.CONFLICT, "SCAN_ALREADY_USED");
       if (!now.isBefore(scan.expiresAt())) throw fail(Kind.CONFLICT, "SCAN_EXPIRED");
       seller.sellingStore(scan.storeId());
-      requireCanBuy(scans.byCardId(scan.cardId()).orElseThrow(() -> fail(Kind.CONFLICT, "CARD_NOT_ACTIVE")));
+      // Held to the end of the sale, so an account deletion cannot run between this check and the points.
+      requireCanBuy(scans.holdForSale(scan.cardId()).orElseThrow(() -> fail(Kind.CONFLICT, "CARD_NOT_ACTIVE")));
 
       UUID saleId = UUID.randomUUID();
       var lines = new ArrayList<SaleLine>();

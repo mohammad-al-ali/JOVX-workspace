@@ -5,6 +5,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.*;
 import javax.sql.DataSource;
 import org.springframework.context.annotation.Profile;
@@ -12,7 +13,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
-/** Membership-owned tables only. Account facts come through security::api. */
+/**
+ * Membership-owned tables only. Account facts come through security::api. A deleted membership
+ * ({@code deleted_at}) is invisible to every member lookup.
+ */
 @Repository
 @Profile("local-postgres")
 public final class MembershipRepository {
@@ -20,6 +24,7 @@ public final class MembershipRepository {
       "id,name_ar,price_amount,currency,duration_months,family_slots,active";
   private static final String MEMBER_COLUMNS =
       "account_id,member_number,plan_id,starts_at,expires_at";
+  private static final String NOT_DELETED = "deleted_at IS NULL";
   private static final String CARD_COLUMNS =
       "id,code,batch_label,status,member_account_id,registered_at,assigned_at,suspended_at";
   private static final String PAYMENT_COLUMNS =
@@ -137,7 +142,8 @@ public final class MembershipRepository {
 
   /** Members whose current term ends in [from, to); suspended cards still get the reminder. */
   public List<Member> membersExpiringBetween(Instant from, Instant to) {
-    return jdbc.query("SELECT " + MEMBER_COLUMNS + " FROM members WHERE expires_at>=? AND expires_at<? ORDER BY expires_at",
+    return jdbc.query("SELECT " + MEMBER_COLUMNS + " FROM members WHERE expires_at>=? AND expires_at<? AND " + NOT_DELETED
+            + " ORDER BY expires_at",
         MEMBER, Timestamp.from(from), Timestamp.from(to));
   }
 
@@ -150,30 +156,45 @@ public final class MembershipRepository {
   /** Accounts whose membership is current and claimed (they can sign in and read messages). */
   public List<UUID> currentMemberAccounts(Instant now) {
     return jdbc.query("SELECT m.account_id FROM members m JOIN users u ON u.id=m.account_id"
-            + " WHERE m.starts_at<=? AND m.expires_at>? AND u.status='ACTIVE'",
+            + " WHERE m.starts_at<=? AND m.expires_at>? AND m.deleted_at IS NULL AND u.status='ACTIVE'",
         (r, i) -> UUID.fromString(r.getString(1).strip()), Timestamp.from(now), Timestamp.from(now));
   }
 
   public Optional<Member> member(UUID account) {
-    return first(jdbc.query("SELECT " + MEMBER_COLUMNS + " FROM members WHERE account_id=?", MEMBER, account.toString()));
+    return first(jdbc.query("SELECT " + MEMBER_COLUMNS + " FROM members WHERE account_id=? AND " + NOT_DELETED,
+        MEMBER, account.toString()));
   }
 
+  /**
+   * Orders changes of one membership. NO KEY UPDATE: rows referring to the member can still be written
+   * meanwhile, so work that holds the account first (opening a support ticket) cannot deadlock with it.
+   * The key columns are never changed.
+   */
   public Optional<Member> memberForUpdate(UUID account) {
-    return first(jdbc.query("SELECT " + MEMBER_COLUMNS + " FROM members WHERE account_id=? FOR UPDATE", MEMBER, account.toString()));
+    return first(jdbc.query("SELECT " + MEMBER_COLUMNS + " FROM members WHERE account_id=? AND " + NOT_DELETED
+            + " FOR NO KEY UPDATE",
+        MEMBER, account.toString()));
   }
 
   public boolean isMember(UUID account) {
+    return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM members WHERE account_id=? AND " + NOT_DELETED + ")",
+        Boolean.class, account.toString()));
+  }
+
+  /** Whether the account was ever a member, deleted or not. */
+  public boolean hasMemberRecord(UUID account) {
     return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM members WHERE account_id=?)", Boolean.class, account.toString()));
   }
 
   /** Exact match on the stored member number. */
   public Optional<UUID> accountByMemberNumber(String number) {
-    return first(jdbc.query("SELECT account_id FROM members WHERE member_number=?",
+    return first(jdbc.query("SELECT account_id FROM members WHERE member_number=? AND " + NOT_DELETED,
         (r, i) -> UUID.fromString(r.getString(1).strip()), number));
   }
 
   public List<Member> membersByNumber(String fragment, int limit) {
-    return jdbc.query("SELECT " + MEMBER_COLUMNS + " FROM members WHERE member_number ILIKE ? ORDER BY created_at DESC LIMIT ?",
+    return jdbc.query("SELECT " + MEMBER_COLUMNS + " FROM members WHERE member_number ILIKE ? AND " + NOT_DELETED
+            + " ORDER BY created_at DESC LIMIT ?",
         MEMBER, "%" + fragment.replaceAll("[^A-Za-z0-9-]", "") + "%", limit);
   }
 
@@ -181,15 +202,39 @@ public final class MembershipRepository {
     if (accounts.isEmpty()) return List.of();
     var keys = accounts.stream().map(UUID::toString).distinct().toList();
     String marks = String.join(",", Collections.nCopies(keys.size(), "?"));
-    return jdbc.query("SELECT " + MEMBER_COLUMNS + " FROM members WHERE account_id IN (" + marks + ")", MEMBER, keys.toArray());
+    return jdbc.query("SELECT " + MEMBER_COLUMNS + " FROM members WHERE account_id IN (" + marks + ") AND " + NOT_DELETED,
+        MEMBER, keys.toArray());
   }
 
   public List<Member> recentMembers(int limit) {
-    return jdbc.query("SELECT " + MEMBER_COLUMNS + " FROM members ORDER BY created_at DESC LIMIT ?", MEMBER, limit);
+    return jdbc.query("SELECT " + MEMBER_COLUMNS + " FROM members WHERE " + NOT_DELETED + " ORDER BY created_at DESC LIMIT ?",
+        MEMBER, limit);
   }
 
   public void updateTerm(UUID member, UUID plan, Instant expiresAt) {
     jdbc.update("UPDATE members SET plan_id=?,expires_at=? WHERE account_id=?", plan.toString(), ts(expiresAt), member.toString());
+  }
+
+  /** Null when the member never entered one or cleared it. */
+  public LocalDate birthDate(UUID account) {
+    var rows = jdbc.query("SELECT birth_date FROM members WHERE account_id=?",
+        (r, i) -> r.getObject(1, LocalDate.class), account.toString());
+    return rows.isEmpty() ? null : rows.getFirst();
+  }
+
+  public void updateBirthDate(UUID account, LocalDate birthDate) {
+    jdbc.update("UPDATE members SET birth_date=? WHERE account_id=?", birthDate, account.toString());
+  }
+
+  /** Object key of the member's picture; null when there is none. */
+  public String avatarKey(UUID account) {
+    var rows = jdbc.query("SELECT avatar_key FROM members WHERE account_id=?",
+        (r, i) -> r.getString(1), account.toString());
+    return rows.isEmpty() ? null : rows.getFirst();
+  }
+
+  public void updateAvatarKey(UUID account, String key) {
+    jdbc.update("UPDATE members SET avatar_key=? WHERE account_id=?", key, account.toString());
   }
 
   // ---- payments and audit ----
@@ -220,12 +265,31 @@ public final class MembershipRepository {
         UUID.randomUUID().toString(), member.toString(), actor.toString(), action, ts(now));
   }
 
+  /** When the member set the first PIN with the card; empty while unclaimed. */
+  public Optional<Instant> claimedAt(UUID member) {
+    return first(jdbc.query("SELECT created_at FROM membership_events WHERE member_account_id=? AND action='ACCOUNT_CLAIMED'"
+        + " ORDER BY created_at LIMIT 1", (r, i) -> instant(r, 1), member.toString()));
+  }
+
+  /** How many events of one action the member has had after the given time. */
+  public int eventsSince(UUID member, String action, Instant since) {
+    return jdbc.queryForObject(
+        "SELECT COUNT(*) FROM membership_events WHERE member_account_id=? AND action=? AND created_at>?",
+        Integer.class, member.toString(), action, ts(since));
+  }
+
   // ---- scan tokens ----
 
   public void replaceScanToken(String digest, UUID member, UUID card, Instant now, Instant expires) {
     jdbc.update("DELETE FROM member_scan_tokens WHERE member_account_id=? AND consumed_at IS NULL", member.toString());
     jdbc.update("INSERT INTO member_scan_tokens(token_digest,member_account_id,card_id,issued_at,expires_at) VALUES (?,?,?,?,?)",
         digest, member.toString(), card.toString(), ts(now), ts(expires));
+  }
+
+  /** Whose QR token this is, without locking it. */
+  public Optional<UUID> scanTokenMember(String digest) {
+    return first(jdbc.query("SELECT member_account_id FROM member_scan_tokens WHERE token_digest=?",
+        (r, i) -> uuid(r, 1), digest));
   }
 
   /**
@@ -250,6 +314,42 @@ public final class MembershipRepository {
 
   public void dropScanTokens(UUID member) {
     jdbc.update("DELETE FROM member_scan_tokens WHERE member_account_id=? AND consumed_at IS NULL", member.toString());
+  }
+
+  // ---- account deletion ----
+
+  /** Shared by work that must not overlap a deletion of the member; held until the transaction ends. */
+  public void holdMember(UUID member) {
+    jdbc.queryForList("SELECT pg_advisory_xact_lock_shared(hashtextextended(?, 0))", memberLock(member));
+  }
+
+  /** Taken by the deletion: waits for every holder of {@link #holdMember} and blocks new ones. */
+  public void lockMemberForErasure(UUID member) {
+    jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", memberLock(member));
+  }
+
+  private static String memberLock(UUID member) {
+    return "member-account:" + member;
+  }
+
+  /** Suspended and still bound to this member, so the printed card can never be sold or used again. */
+  public void retireCard(UUID member, Instant now) {
+    jdbc.update("UPDATE member_cards SET status='SUSPENDED',suspended_at=COALESCE(suspended_at,?) WHERE member_account_id=?",
+        ts(now), member.toString());
+  }
+
+  /** Consumed tokens go too: nothing refers to them. */
+  public void dropAllScanTokens(UUID member) {
+    jdbc.update("DELETE FROM member_scan_tokens WHERE member_account_id=?", member.toString());
+  }
+
+  /** Ends the term now (an earlier end stays; the term check needs it after the start) and marks the row. */
+  public void eraseMember(UUID member, Instant now) {
+    if (jdbc.update("UPDATE members SET birth_date=NULL,avatar_key=NULL,"
+            + "expires_at=GREATEST(starts_at + INTERVAL '1 microsecond', LEAST(expires_at, CAST(? AS timestamp))),"
+            + "deleted_at=? WHERE account_id=? AND deleted_at IS NULL",
+        ts(now), ts(now), member.toString()) != 1)
+      throw new IllegalStateException("Membership was not erased");
   }
 
   // ---- mapping ----

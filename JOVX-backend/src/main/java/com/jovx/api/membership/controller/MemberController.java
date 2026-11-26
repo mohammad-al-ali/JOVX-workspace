@@ -4,28 +4,49 @@ import static com.jovx.api.membership.controller.MembershipAdminController.id;
 import static com.jovx.api.membership.controller.MembershipAdminController.sid;
 
 import com.jovx.api.membership.dto.MembershipDtos.*;
+import com.jovx.api.membership.service.MemberAvatarService;
 import com.jovx.api.membership.service.MemberSelfService;
+import com.jovx.api.security.api.IssuedRecoveryCode;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
+import java.io.IOException;
 import java.util.List;
 import org.springframework.context.annotation.Profile;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @Profile("local-postgres")
 public class MemberController {
+  /** The shared error schema, registered by the OpenAPI configuration. */
+  private static final String API_ERROR = "#/components/schemas/ApiError";
   private final MemberSelfService service;
-  public MemberController(MemberSelfService service) {
+  private final MemberAvatarService avatars;
+  public MemberController(MemberSelfService service, MemberAvatarService avatars) {
     this.service = service;
+    this.avatars = avatars;
   }
 
   /** Public and rate limited: sets the first PIN with the physical card (decision 44). */
   @PostMapping("/api/v1/member/claim")
-  @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void claim(@Valid @RequestBody ClaimRequest body) {
-    service.claim(body);
+  @Operation(summary = "Set the first PIN with the physical card",
+      description = "Returns the member's recovery code once. If the answer is lost, the account is already claimed"
+          + " (409 ACCOUNT_ALREADY_CLAIMED): sign in with the chosen PIN and rotate the recovery code."
+          + " 400 CARD_CLAIM_REJECTED or INVALID_REQUEST; 409 CARD_SUSPENDED; 413 REQUEST_TOO_LARGE;"
+          + " 429 RATE_LIMITED.")
+  @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
+  public IssuedRecoveryCode claim(@Valid @RequestBody ClaimRequest body) {
+    return service.claim(body);
   }
 
   /** Public: guests see what they can subscribe to. */
@@ -38,6 +59,61 @@ public class MemberController {
   @PreAuthorize("hasRole('MEMBER')")
   public MemberProfile me(JwtAuthenticationToken a) {
     return service.profile(id(a), sid(a));
+  }
+
+  /** Idempotent: sending the stored value again changes and records nothing. */
+  @PutMapping("/api/v1/member/birth-date")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @PreAuthorize("hasRole('MEMBER')")
+  @Operation(summary = "Set or clear the signed-in member's birth date",
+      description = "birthDate is yyyy-MM-dd, or null to clear. It must be before today (Damascus) and at most 120"
+          + " years ago, otherwise 400 BIRTH_DATE_INVALID; a malformed date is 400 INVALID_REQUEST.")
+  public void birthDate(JwtAuthenticationToken a, @Valid @RequestBody BirthDateRequest body) {
+    service.changeBirthDate(id(a), sid(a), body);
+  }
+
+  @PutMapping(path = "/api/v1/member/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+  @PreAuthorize("hasRole('MEMBER')")
+  @Operation(summary = "Upload or replace the signed-in member's picture",
+      description = "Multipart part 'file': JPEG or PNG up to 2 MB; stored re-encoded as JPEG without metadata."
+          + " 400 IMAGE_TOO_LARGE, IMAGE_TYPE_NOT_ALLOWED or IMAGE_UNREADABLE; 413 IMAGE_TOO_LARGE above the request"
+          + " limit; 409 AVATAR_CHANGE_LIMIT after 10 uploads, or 10 unusable files, in 24 hours;"
+          + " 409 AVATAR_UPLOAD_IN_PROGRESS while another upload of this member runs; 502 IMAGE_STORAGE_FAILED;"
+          + " 503 IMAGE_STORAGE_NOT_CONFIGURED, or IMAGE_PROCESSING_BUSY (retry shortly)."
+          + " A refused call keeps the previous picture.")
+  @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
+  @ApiResponse(responseCode = "413", description = "IMAGE_TOO_LARGE: over the request limit",
+      content = @Content(mediaType = "application/json", schema = @Schema(ref = API_ERROR)))
+  @ApiResponse(responseCode = "502", description = "IMAGE_STORAGE_FAILED",
+      content = @Content(mediaType = "application/json", schema = @Schema(ref = API_ERROR)))
+  @ApiResponse(responseCode = "503", description = "IMAGE_STORAGE_NOT_CONFIGURED or IMAGE_PROCESSING_BUSY",
+      content = @Content(mediaType = "application/json", schema = @Schema(ref = API_ERROR)))
+  public AvatarView uploadAvatar(JwtAuthenticationToken a, @RequestPart("file") MultipartFile file) {
+    byte[] bytes;
+    try {
+      bytes = file.getBytes();
+    } catch (IOException e) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "IMAGE_UNREADABLE");
+    }
+    return avatars.upload(id(a), sid(a), bytes);
+  }
+
+  /** Idempotent: removing a picture that is not there succeeds and records nothing. */
+  @DeleteMapping("/api/v1/member/avatar")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @PreAuthorize("hasRole('MEMBER')")
+  @Operation(summary = "Remove the signed-in member's picture")
+  public void deleteAvatar(JwtAuthenticationToken a) {
+    avatars.delete(id(a), sid(a));
+  }
+
+  /** Public, development storage only; online pictures are served by the storage provider. */
+  @GetMapping("/api/v1/public/images/avatars/{memberId}/{file}")
+  public ResponseEntity<byte[]> avatarImage(@PathVariable String memberId, @PathVariable String file) {
+    return avatars.localImage("avatars/" + memberId + "/" + file)
+        .map(bytes -> ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG)
+            .cacheControl(CacheControl.maxAge(java.time.Duration.ofDays(1)).cachePublic()).body(bytes))
+        .orElseGet(() -> ResponseEntity.notFound().build());
   }
 
   @PostMapping("/api/v1/member/scan-token")

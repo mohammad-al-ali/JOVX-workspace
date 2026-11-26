@@ -2,6 +2,8 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'event_counts.dart';
+
 part 'delivery_stats.freezed.dart';
 part 'delivery_stats.g.dart';
 
@@ -44,6 +46,9 @@ class const DeliveryStats({
   )
   final int? failed,
 
+  @JsonKey(required: true, disallowNullValue: true)
+  required final EventCounts events,
+
   @JsonKey(
     readValue: DeliveryStats._extras,
     fromJson: DeliveryStats._readExtras,
@@ -51,7 +56,13 @@ class const DeliveryStats({
   )
   final Map<String, Object?> additionalProperties = const {},
 }) with _$DeliveryStats {
-  static const _knownKeys = <String>{"sent", "pending", "skipped", "failed"};
+  static const _knownKeys = <String>{
+    "sent",
+    "pending",
+    "skipped",
+    "failed",
+    "events",
+  };
 
   factory DeliveryStats.fromJson(Map<String, Object?> json) =>
       _$DeliveryStatsFromJson(json);

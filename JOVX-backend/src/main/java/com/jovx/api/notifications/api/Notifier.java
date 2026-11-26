@@ -30,6 +30,8 @@ public interface Notifier {
   String MEMBERSHIP_EXPIRING = "MEMBERSHIP_EXPIRING";
   /** Member: a message from administration. data: messageId. */
   String MEMBER_MESSAGE = "MEMBER_MESSAGE";
+  /** Member: support answered a ticket; carries none of its text. data: ticketId. */
+  String SUPPORT_REPLY = "SUPPORT_REPLY";
 
   void notify(UUID account, String kind, String title, String body, Map<String, String> data, Instant now);
 }

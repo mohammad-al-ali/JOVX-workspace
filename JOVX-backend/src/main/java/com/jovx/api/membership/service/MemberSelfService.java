@@ -8,11 +8,14 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Profile;
 import com.jovx.api.common.DomainException;
 import com.jovx.api.common.DomainException.Kind;
+import com.jovx.api.common.storage.ImageStore;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -27,18 +30,20 @@ public class MemberSelfService {
   private final MemberAccounts accounts;
   private final AccountDirectory directory;
   private final ActorAccess actors;
+  private final ImageStore images;
   private final TransactionTemplate tx;
   private final Clock clock;
 
   public MemberSelfService(
       MembershipRepository repository, MemberAccounts accounts, AccountDirectory directory, ActorAccess actors,
-      @Qualifier("membershipTransactions") TransactionTemplate tx, Clock clock) {
+      ImageStore images, @Qualifier("membershipTransactions") TransactionTemplate tx, Clock clock) {
     this.repository = repository; this.accounts = accounts; this.directory = directory;
-    this.actors = actors; this.tx = tx; this.clock = clock;
+    this.actors = actors; this.images = images; this.tx = tx; this.clock = clock;
   }
 
-  public void claim(ClaimRequest r) {
-    tx.executeWithoutResult(s -> {
+  /** Returns the first recovery code. A retry after a lost answer is ACCOUNT_ALREADY_CLAIMED. */
+  public IssuedRecoveryCode claim(ClaimRequest r) {
+    return tx.execute(s -> {
       String code = Terms.cardCode(r.cardCode());
       if (code == null) throw fail(Kind.INVALID, CLAIM_REJECTED);
       Card card = repository.cardByCodeForUpdate(code).orElseThrow(() -> fail(Kind.INVALID, CLAIM_REJECTED));
@@ -46,8 +51,9 @@ public class MemberSelfService {
         throw fail(Kind.INVALID, CLAIM_REJECTED);
       if (card.status() == CardStatus.SUSPENDED) throw fail(Kind.CONFLICT, "CARD_SUSPENDED");
       if (!accounts.unclaimed(card.member())) throw fail(Kind.CONFLICT, "ACCOUNT_ALREADY_CLAIMED");
-      accounts.claim(card.member(), r.pin());
+      IssuedRecoveryCode recovery = accounts.claim(card.member(), r.pin());
       repository.event(card.member(), card.member(), "ACCOUNT_CLAIMED", clock.instant());
+      return recovery;
     });
   }
 
@@ -61,12 +67,44 @@ public class MemberSelfService {
       Member m = repository.member(actor).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"));
       var who = directory.summaries(List.of(actor)).get(actor);
       var card = repository.cardOf(actor);
-      var state = Terms.state(clock.instant(), m.expiresAt());
+      var plan = repository.plan(m.planId());
+      Instant now = clock.instant();
+      var state = Terms.state(now, m.expiresAt());
       boolean qr = state == MembershipState.ACTIVE && card.map(c -> c.status() == CardStatus.ASSIGNED).orElse(false);
+      String avatar = repository.avatarKey(actor);
       return new MemberProfile(actor, m.memberNumber(), who == null ? "" : who.name(),
-          repository.plan(m.planId()).map(Plan::name).orElse(""), m.startsAt(), m.expiresAt(), state,
-          card.map(c -> new MemberCardView(Terms.maskedCode(c.code()), c.status())).orElse(null), qr);
+          plan.map(Plan::name).orElse(""), m.startsAt(), m.expiresAt(), state,
+          card.map(c -> new MemberCardView(Terms.maskedCode(c.code()), c.status(), c.id(), c.assignedAt())).orElse(null),
+          qr, who == null ? "" : who.phone(), repository.birthDate(actor),
+          avatar == null ? null : images.publicUrl(avatar),
+          who == null ? "" : who.status(), who == null ? null : who.createdAt(),
+          repository.claimedAt(actor).orElse(null), Terms.daysRemaining(now, m.expiresAt()), m.planId(),
+          plan.map(Plan::familySlots).orElse(0));
     });
+  }
+
+  /** The member may set, change or clear it any number of times; only real changes are audited. */
+  public void changeBirthDate(UUID actor, UUID sid, BirthDateRequest r) {
+    tx.executeWithoutResult(s -> {
+      actors.requireRole(actor, sid, "MEMBER");
+      // The row lock orders concurrent writes, so the audit matches what was really stored.
+      repository.memberForUpdate(actor).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"));
+      Instant now = clock.instant();
+      LocalDate birthDate = r.birthDate() == null ? null : calendarDate(r.birthDate());
+      if (birthDate != null && !BirthDates.accepted(birthDate, now)) throw fail(Kind.INVALID, "BIRTH_DATE_INVALID");
+      if (Objects.equals(birthDate, repository.birthDate(actor))) return;
+      repository.updateBirthDate(actor, birthDate);
+      repository.event(actor, actor, birthDate == null ? "BIRTH_DATE_CLEARED" : "BIRTH_DATE_CHANGED", now);
+    });
+  }
+
+  /** The request pattern checks the shape; this rejects days that do not exist, such as 30 February. */
+  private static LocalDate calendarDate(String text) {
+    try {
+      return LocalDate.parse(text);
+    } catch (DateTimeParseException ex) {
+      throw fail(Kind.INVALID, "INVALID_REQUEST");
+    }
   }
 
   /** A fresh 60-second QR token; any earlier unused token of the member stops working. */
