@@ -12,11 +12,6 @@ part 'saved_location_view.g.dart';
   disallowUnrecognizedKeys: false,
 )
 class const SavedLocationView({
-  @JsonKey(required: true, disallowNullValue: true) required final num latitude,
-
-  @JsonKey(required: true, disallowNullValue: true)
-  required final num longitude,
-
   @JsonKey(
     required: true,
     disallowNullValue: true,
@@ -48,13 +43,7 @@ class const SavedLocationView({
   )
   final Map<String, Object?> additionalProperties = const {},
 }) with _$SavedLocationView {
-  static const _knownKeys = <String>{
-    "latitude",
-    "longitude",
-    "accuracyMeters",
-    "capturedAt",
-    "savedAt",
-  };
+  static const _knownKeys = <String>{"accuracyMeters", "capturedAt", "savedAt"};
 
   factory SavedLocationView.fromJson(Map<String, Object?> json) =>
       _$SavedLocationViewFromJson(json);

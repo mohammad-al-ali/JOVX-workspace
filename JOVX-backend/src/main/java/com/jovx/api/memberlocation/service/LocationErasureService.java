@@ -7,6 +7,10 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/**
+ * The position and the withdrawal time go. A report already taken stays until the next one replaces it: it
+ * holds rounded counts of areas only, with nothing that refers to a member.
+ */
 @Service
 @Profile("local-postgres")
 public class LocationErasureService implements LocationErasure {
@@ -19,6 +23,6 @@ public class LocationErasureService implements LocationErasure {
   public void eraseMember(UUID memberAccount) {
     if (!TransactionSynchronizationManager.isActualTransactionActive())
       throw new IllegalStateException("Location erasure must join the caller's transaction");
-    repository.delete(memberAccount);
+    repository.erase(memberAccount);
   }
 }

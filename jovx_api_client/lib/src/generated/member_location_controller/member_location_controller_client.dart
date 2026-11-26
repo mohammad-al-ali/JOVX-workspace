@@ -18,7 +18,6 @@ import 'package:retrofit/retrofit.dart'
 
 import 'models/member_location_view.dart' show MemberLocationView;
 import 'models/save_location_request.dart' show SaveLocationRequest;
-import 'models/saved_location_view.dart' show SavedLocationView;
 
 part 'member_location_controller_client.g.dart';
 
@@ -60,9 +59,9 @@ abstract class MemberLocationControllerClient {
     return MemberLocationView.fromJson(response.data as Map<String, Object?>);
   }
 
-  /// Read the signed-in member's saved location
+  /// Read when the signed-in member's location was saved
   ///
-  /// location is null when none is saved.
+  /// location is null when none is saved. Coordinates are never returned.
   @GET('/api/v1/member/location')
   Future<MemberLocationView> readMyLocation({
     @Extras()
@@ -80,7 +79,7 @@ abstract class MemberLocationControllerClient {
     @CancelRequest() CancelToken? cancelToken,
     Options? options,
   });
-  Future<SavedLocationView> _saveMyLocationWithOptions({
+  Future<MemberLocationView> _saveMyLocationWithOptions({
     Map<String, Object?> extra = const {
       "openapi.servers": [
         {"url": "/"},
@@ -114,15 +113,15 @@ abstract class MemberLocationControllerClient {
       data: convert.jsonEncode(body),
       cancelToken: cancelToken,
     );
-    return SavedLocationView.fromJson(response.data as Map<String, Object?>);
+    return MemberLocationView.fromJson(response.data as Map<String, Object?>);
   }
 
   /// Save the signed-in member's location, replacing the previous one
   ///
-  /// Send it only after the member agreed (consent=true). Only the latest position is kept, rounded to 4 decimals. capturedAt may be at most 10 minutes old and 2 minutes ahead of the server. A capturedAt not newer than the stored one changes nothing and returns the stored location, so retries are safe. 10 changing saves per member per hour. 400 INVALID_REQUEST, LOCATION_CONSENT_REQUIRED, LOCATION_COORDINATES_INVALID, LOCATION_ACCURACY_INVALID, LOCATION_CAPTURE_STALE or LOCATION_CAPTURE_IN_FUTURE; 404 MEMBER_NOT_FOUND; 429 RATE_LIMITED with Retry-After.
+  /// Send it only after the member agreed (consent must be the JSON value true). Only the latest position is kept, rounded to 4 decimals, and no response returns it. capturedAt may be at most 10 minutes old and 2 minutes ahead of the server. A capturedAt not newer than the stored one changes nothing and answers what is stored, so retries are safe. After a removal, capturedAt must be more than 2 minutes later than the removal, so wait and measure again. 10 changing saves, and 60 save or removal requests of any outcome, per member per hour. 400 INVALID_REQUEST, LOCATION_CONSENT_REQUIRED, LOCATION_COORDINATES_INVALID, LOCATION_ACCURACY_INVALID, LOCATION_CAPTURE_STALE or LOCATION_CAPTURE_IN_FUTURE; 404 MEMBER_NOT_FOUND; 409 LOCATION_CAPTURE_BEFORE_WITHDRAWAL; 429 RATE_LIMITED with Retry-After.
   @PUT('/api/v1/member/location')
   @Headers({'Content-Type': 'application/json'})
-  Future<SavedLocationView> saveMyLocation({
+  Future<MemberLocationView> saveMyLocation({
     @Extras()
     Map<String, Object?> extra = const {
       "openapi.servers": [
@@ -169,7 +168,7 @@ abstract class MemberLocationControllerClient {
 
   /// Remove the signed-in member's saved location
   ///
-  /// Used when the member withdraws consent. Repeating it succeeds. 404 MEMBER_NOT_FOUND.
+  /// Used when the member withdraws consent. A save captured before this moment, or up to 2 minutes after it, is refused from now on. Repeating it succeeds, and it is never rate limited. 404 MEMBER_NOT_FOUND.
   @DELETE('/api/v1/member/location')
   Future<void> deleteMyLocation({
     @Extras()
@@ -223,7 +222,7 @@ class _MemberLocationControllerClientWithOptions
   }
 
   @override
-  Future<SavedLocationView> saveMyLocation({
+  Future<MemberLocationView> saveMyLocation({
     Map<String, Object?> extra = const {
       "openapi.servers": [
         {"url": "/"},

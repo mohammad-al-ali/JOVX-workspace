@@ -9,24 +9,10 @@ part of 'saved_location_view.dart';
 SavedLocationView _$SavedLocationViewFromJson(Map<String, dynamic> json) {
   $checkKeys(
     json,
-    requiredKeys: const [
-      'latitude',
-      'longitude',
-      'accuracyMeters',
-      'capturedAt',
-      'savedAt',
-    ],
-    disallowNullValues: const [
-      'latitude',
-      'longitude',
-      'accuracyMeters',
-      'capturedAt',
-      'savedAt',
-    ],
+    requiredKeys: const ['accuracyMeters', 'capturedAt', 'savedAt'],
+    disallowNullValues: const ['accuracyMeters', 'capturedAt', 'savedAt'],
   );
   return SavedLocationView(
-    latitude: json['latitude'] as num,
-    longitude: json['longitude'] as num,
     accuracyMeters: SavedLocationView._read_accuracyMeters(
       json['accuracyMeters'],
     ),
@@ -43,8 +29,6 @@ SavedLocationView _$SavedLocationViewFromJson(Map<String, dynamic> json) {
 
 Map<String, dynamic> _$SavedLocationViewToJson(SavedLocationView instance) =>
     <String, dynamic>{
-      'latitude': instance.latitude,
-      'longitude': instance.longitude,
       'accuracyMeters': ?SavedLocationView._write_accuracyMeters(
         instance.accuracyMeters,
       ),

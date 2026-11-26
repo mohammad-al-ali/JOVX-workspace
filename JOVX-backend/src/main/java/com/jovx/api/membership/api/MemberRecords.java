@@ -18,6 +18,9 @@ public interface MemberRecords {
   /** Member numbers of the given accounts that are members and not deleted. */
   Map<UUID, String> memberNumbers(Collection<UUID> accounts);
 
-  /** Members who can sign in now: an active account with a running membership term, not deleted. */
-  Set<UUID> currentAccounts(Instant now);
+  /**
+   * Members who can use their membership now: an active account, a running term, an assigned card that is not
+   * suspended, and not deleted.
+   */
+  Set<UUID> currentCardHolders(Instant now);
 }

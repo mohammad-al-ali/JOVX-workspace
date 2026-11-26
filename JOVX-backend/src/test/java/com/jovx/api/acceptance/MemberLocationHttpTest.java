@@ -9,7 +9,9 @@ import static org.mockito.Mockito.*;
 import com.jovx.api.membership.model.MembershipModels.Member;
 import com.jovx.api.membership.repository.MembershipRepository;
 import com.jovx.api.memberlocation.model.LocationAggregate.Area;
-import com.jovx.api.memberlocation.model.LocationModels.Location;
+import com.jovx.api.memberlocation.model.LocationModels.SavedLocation;
+import com.jovx.api.memberlocation.model.ReportSnapshot;
+import com.jovx.api.memberlocation.repository.LocationReportRepository;
 import com.jovx.api.memberlocation.repository.MemberLocationRepository;
 import com.jovx.api.security.internal.sessions.AttemptLimiter;
 import com.jovx.api.security.internal.sessions.AuthSessionService;
@@ -64,6 +66,7 @@ class MemberLocationHttpTest {
   @MockitoBean AuthSessionService sessions;
   @MockitoBean AttemptLimiter limiter;
   @MockitoBean MemberLocationRepository repository;
+  @MockitoBean LocationReportRepository reports;
   @MockitoBean MembershipRepository memberships;
   @TestBean(name = "memberLocationTransactions", methodName = "noDatabaseTransactions") TransactionTemplate transactions;
   final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
@@ -188,7 +191,7 @@ class MemberLocationHttpTest {
   void everyRouteNeedsASession() throws Exception {
     for (var response : memberCalls(null)) assertStatus(401, response);
     assertStatus(401, send("GET", REPORT, null, null));
-    verifyNoInteractions(repository, memberships, limiter);
+    verifyNoInteractions(repository, reports, memberships, limiter);
   }
 
   @Test
@@ -203,7 +206,7 @@ class MemberLocationHttpTest {
   void theReportNeedsItsPermission() throws Exception {
     for (String role : List.of("MEMBER", "PARTNER", "ADMIN", "ADMIN_EMPLOYEE"))
       assertStatus(403, send("GET", REPORT, null, token(role, "member.manage", "support.manage")));
-    verifyNoInteractions(repository, memberships);
+    verifyNoInteractions(repository, reports, memberships);
   }
 
   @Test
@@ -216,25 +219,64 @@ class MemberLocationHttpTest {
 
     var saved = send("PUT", MEMBER, valid(), access);
     assertStatus(200, saved);
-    assertTrue(saved.body().startsWith("{\"latitude\":33.5138,\"longitude\":36.2765,\"accuracyMeters\":13,"
-        + "\"capturedAt\":\"" + now + "\",\"savedAt\":\""), saved.body());
+    assertTrue(saved.body().startsWith(
+        "{\"location\":{\"accuracyMeters\":13,\"capturedAt\":\"" + now + "\",\"savedAt\":\""), saved.body());
+    assertNoPosition(saved);
     verify(repository).saveIfNewer(any());
     verify(limiter).reserve("member-location:" + actor, 10, Duration.ofHours(1));
 
-    when(repository.find(actor))
-        .thenReturn(Optional.of(Location.measured(actor, 33.5138, 36.2765, 13, now, now)));
+    when(repository.find(actor)).thenReturn(Optional.of(new SavedLocation(13, now, now)));
     var read = send("GET", MEMBER, null, access);
     assertStatus(200, read);
-    assertTrue(read.body().startsWith("{\"location\":{\"latitude\":33.5138,"), read.body());
+    assertEquals("{\"location\":{\"accuracyMeters\":13,\"capturedAt\":\"" + now + "\",\"savedAt\":\"" + now + "\"}}",
+        read.body());
 
-    // A retry of the same capture writes nothing.
-    assertStatus(200, send("PUT", MEMBER, valid(), access));
+    // A retry of the same capture, and an older one with other coordinates, write and reveal nothing.
+    for (String again : List.of(valid(), body("1", "1", "5", now.minusSeconds(3600), "true"))) {
+      var replayed = send("PUT", MEMBER, again, access);
+      assertStatus(200, replayed);
+      assertEquals(read.body(), replayed.body());
+    }
     verify(repository).saveIfNewer(any());
 
     for (int i = 0; i < 2; i++) assertStatus(204, send("DELETE", MEMBER, null, access));
     verify(repository, times(2)).delete(actor);
+    verify(repository, times(2)).recordWithdrawal(eq(actor), any());
     // The service re-checks the stored account and session inside each transaction.
-    verify(sessions, times(6)).requireRole(eq(actor), any(), eq("MEMBER"));
+    verify(sessions, times(7)).requireRole(eq(actor), any(), eq("MEMBER"));
+    verify(limiter, times(5)).reserve("member-location-request:" + actor, 60, Duration.ofHours(1));
+  }
+
+  static void assertNoPosition(HttpResponse<String> response) {
+    for (String fragment : List.of("latitude", "longitude", "33.5", "36.2"))
+      assertFalse(response.body().contains(fragment), response.body());
+  }
+
+  @Test
+  void consentMustBeTheJsonValueTrue() throws Exception {
+    String access = token("MEMBER");
+    for (String consent : List.of("\"true\"", "1", "\"yes\"", "0", "1.0", "[true]", "{}", "\"\""))
+      assertError(400, "INVALID_REQUEST",
+          send("PUT", MEMBER, body("33.5", "36.2", "5", now, consent), access));
+    for (String consent : List.of("false", "null"))
+      assertError(400, "LOCATION_CONSENT_REQUIRED",
+          send("PUT", MEMBER, body("33.5", "36.2", "5", now, consent), access));
+    verifyNoInteractions(repository);
+  }
+
+  @Test
+  void anEarlierCaptureCannotUndoARemovalAndRemovalIsNeverLimited() throws Exception {
+    String access = token("MEMBER");
+    when(repository.withdrawnAt(actor)).thenReturn(Optional.of(now));
+    assertError(409, "LOCATION_CAPTURE_BEFORE_WITHDRAWAL", send("PUT", MEMBER, valid(), access));
+
+    when(limiter.reserve(any(), anyInt(), any())).thenReturn(60L);
+    var limited = send("PUT", MEMBER, valid(), access);
+    assertError(429, "RATE_LIMITED", limited);
+    assertEquals("60", limited.headers().firstValue("Retry-After").orElse(""));
+    assertStatus(204, send("DELETE", MEMBER, null, access));
+    verify(repository).delete(actor);
+    verify(repository, never()).saveIfNewer(any());
   }
 
   @Test
@@ -265,7 +307,7 @@ class MemberLocationHttpTest {
     assertError(400, "LOCATION_CAPTURE_IN_FUTURE",
         send("PUT", MEMBER, body("33.987654", "36.987654", "5", now.plusSeconds(200), "true"), access));
 
-    when(limiter.reserve(any(), anyInt(), any())).thenReturn(1800L);
+    when(limiter.reserve(eq("member-location:" + actor), anyInt(), any())).thenReturn(1800L);
     var limited = send("PUT", MEMBER, body("33.987654", "36.987654", "5", now, "true"), access);
     assertError(429, "RATE_LIMITED", limited);
     assertEquals("1800", limited.headers().firstValue("Retry-After").orElse(""));
@@ -285,7 +327,14 @@ class MemberLocationHttpTest {
     for (int i = 0; i < 7; i++) saved.put(UUID.randomUUID(), new Area(335, 362));
     saved.put(UUID.randomUUID(), new Area(362, 371));
     when(repository.areas()).thenAnswer(call -> new HashMap<>(saved));
-    when(memberships.currentMemberAccounts(any())).thenReturn(List.copyOf(saved.keySet()));
+    when(memberships.currentCardHolders(any())).thenReturn(List.copyOf(saved.keySet()));
+    var stored = new java.util.concurrent.atomic.AtomicReference<ReportSnapshot>();
+    when(reports.latest()).thenAnswer(call -> Optional.ofNullable(stored.get()));
+    doAnswer(call -> {
+      stored.set(call.getArgument(0));
+      return null;
+    }).when(reports).replace(any());
+    String first = null;
     for (String access : List.of(token("SUPER_ADMIN"), token("ADMIN", "member.location.report"))) {
       clearInvocations(sessions);
       // A would-be filter is ignored: the report is always the whole grid.
@@ -297,6 +346,12 @@ class MemberLocationHttpTest {
           + "\"suppressedMemberCount\":0}"), report.body());
       for (var id : saved.keySet()) assertFalse(report.body().contains(id.toString()));
       verify(sessions).require(eq(actor), any(), eq("member.location.report"));
+      // The same day answers the same snapshot, whatever members did meanwhile.
+      if (first != null) assertEquals(first, report.body());
+      first = report.body();
+      saved.clear();
     }
+    verify(reports).replace(any());
+    verify(repository).areas();
   }
 }

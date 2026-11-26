@@ -27,8 +27,8 @@ public class MemberRecordsService implements MemberRecords {
     return repository.member(member).isPresent();
   }
 
-  public Set<UUID> currentAccounts(Instant now) {
-    return new HashSet<>(repository.currentMemberAccounts(now));
+  public Set<UUID> currentCardHolders(Instant now) {
+    return new HashSet<>(repository.currentCardHolders(now));
   }
 
   public Map<UUID, String> memberNumbers(Collection<UUID> accounts) {

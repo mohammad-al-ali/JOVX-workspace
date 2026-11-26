@@ -1054,8 +1054,8 @@
     "/api/v1/member/location" : {
       "get" : {
         "tags" : [ "member-location-controller" ],
-        "summary" : "Read the signed-in member's saved location",
-        "description" : "location is null when none is saved.",
+        "summary" : "Read when the signed-in member's location was saved",
+        "description" : "location is null when none is saved. Coordinates are never returned.",
         "operationId" : "readMyLocation",
         "responses" : {
           "200" : {
@@ -1123,7 +1123,7 @@
       "put" : {
         "tags" : [ "member-location-controller" ],
         "summary" : "Save the signed-in member's location, replacing the previous one",
-        "description" : "Send it only after the member agreed (consent=true). Only the latest position is kept, rounded to 4 decimals. capturedAt may be at most 10 minutes old and 2 minutes ahead of the server. A capturedAt not newer than the stored one changes nothing and returns the stored location, so retries are safe. 10 changing saves per member per hour. 400 INVALID_REQUEST, LOCATION_CONSENT_REQUIRED, LOCATION_COORDINATES_INVALID, LOCATION_ACCURACY_INVALID, LOCATION_CAPTURE_STALE or LOCATION_CAPTURE_IN_FUTURE; 404 MEMBER_NOT_FOUND; 429 RATE_LIMITED with Retry-After.",
+        "description" : "Send it only after the member agreed (consent must be the JSON value true). Only the latest position is kept, rounded to 4 decimals, and no response returns it. capturedAt may be at most 10 minutes old and 2 minutes ahead of the server. A capturedAt not newer than the stored one changes nothing and answers what is stored, so retries are safe. After a removal, capturedAt must be more than 2 minutes later than the removal, so wait and measure again. 10 changing saves, and 60 save or removal requests of any outcome, per member per hour. 400 INVALID_REQUEST, LOCATION_CONSENT_REQUIRED, LOCATION_COORDINATES_INVALID, LOCATION_ACCURACY_INVALID, LOCATION_CAPTURE_STALE or LOCATION_CAPTURE_IN_FUTURE; 404 MEMBER_NOT_FOUND; 409 LOCATION_CAPTURE_BEFORE_WITHDRAWAL; 429 RATE_LIMITED with Retry-After.",
         "operationId" : "saveMyLocation",
         "requestBody" : {
           "content" : {
@@ -1141,7 +1141,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/SavedLocationView"
+                  "$ref" : "#/components/schemas/MemberLocationView"
                 }
               }
             }
@@ -1211,7 +1211,7 @@
       "delete" : {
         "tags" : [ "member-location-controller" ],
         "summary" : "Remove the signed-in member's saved location",
-        "description" : "Used when the member withdraws consent. Repeating it succeeds. 404 MEMBER_NOT_FOUND.",
+        "description" : "Used when the member withdraws consent. A save captured before this moment, or up to 2 minutes after it, is refused from now on. Repeating it succeeds, and it is never rate limited. 404 MEMBER_NOT_FOUND.",
         "operationId" : "deleteMyLocation",
         "responses" : {
           "204" : {
@@ -11613,7 +11613,7 @@
       "get" : {
         "tags" : [ "admin-location-report-controller" ],
         "summary" : "Count members per area of their saved location",
-        "description" : "Fixed grid squares of 0.1 degree, listed south to north, for current members (active account, running membership, not deleted). Squares with fewer than 5 members are not listed. All counts are rounded down to a multiple of 5, including suppressedMemberCount for the unlisted squares together. There are no filters and no member is identified.",
+        "description" : "A snapshot taken by the first request of each Damascus day; later requests that day answer the same one, and generatedAt says when it was taken. Fixed grid squares of 0.1 degree, listed south to north, for members with an active account, a running membership and an assigned card that is not suspended. Squares with fewer than 5 members are not listed. All counts are rounded down to a multiple of 5, including suppressedMemberCount for the unlisted squares together. There are no filters and no member is identified. Do not give this permission to someone who also holds member.manage.",
         "operationId" : "readMemberLocationReport",
         "responses" : {
           "200" : {
@@ -13088,22 +13088,27 @@
           },
           "consent" : {
             "type" : "boolean",
-            "description" : "Must be true: the member agreed to save this position"
+            "description" : "Must be the JSON value true: the member agreed to save this position"
           }
         },
         "required" : [ "accuracyMeters", "capturedAt", "consent", "latitude", "longitude" ]
       },
+      "MemberLocationView" : {
+        "type" : "object",
+        "properties" : {
+          "location" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/SavedLocationView"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "location" ]
+      },
       "SavedLocationView" : {
         "type" : "object",
         "properties" : {
-          "latitude" : {
-            "type" : "number",
-            "format" : "double"
-          },
-          "longitude" : {
-            "type" : "number",
-            "format" : "double"
-          },
           "accuracyMeters" : {
             "type" : "integer",
             "format" : "int32"
@@ -13117,7 +13122,7 @@
             "format" : "date-time"
           }
         },
-        "required" : [ "accuracyMeters", "capturedAt", "latitude", "longitude", "savedAt" ]
+        "required" : [ "accuracyMeters", "capturedAt", "savedAt" ]
       },
       "BirthDateRequest" : {
         "type" : "object",
@@ -15799,19 +15804,6 @@
             "format" : "int32"
           }
         }
-      },
-      "MemberLocationView" : {
-        "type" : "object",
-        "properties" : {
-          "location" : {
-            "anyOf" : [ {
-              "$ref" : "#/components/schemas/SavedLocationView"
-            }, {
-              "type" : "null"
-            } ]
-          }
-        },
-        "required" : [ "location" ]
       },
       "DeletionStatusView" : {
         "type" : "object",

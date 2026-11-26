@@ -1,11 +1,13 @@
 package com.jovx.api.memberlocation.dto;
 
 import com.jovx.api.memberlocation.model.LocationAggregate;
-import com.jovx.api.memberlocation.model.LocationModels.Location;
+import com.jovx.api.memberlocation.model.LocationModels.SavedLocation;
+import com.jovx.api.memberlocation.model.ReportSnapshot;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
 import java.util.List;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 public final class LocationDtos {
   private LocationDtos() {}
@@ -20,35 +22,32 @@ public final class LocationDtos {
       @NotNull @Schema(description = "Degrees, -180 to 180") Double longitude,
       @NotNull @Schema(description = "Radius of uncertainty in metres, above 0 and at most 10000") Double accuracyMeters,
       @NotNull @Schema(description = "When the phone measured the position (UTC)") Instant capturedAt,
-      @Schema(description = "Must be true: the member agreed to save this position") Boolean consent) {
+      @JsonDeserialize(using = JsonBooleanOnly.class)
+      @Schema(description = "Must be the JSON value true: the member agreed to save this position")
+      Boolean consent) {
     @Override
     public String toString() {
       return "SaveLocationRequest[redacted]";
     }
   }
 
-  /** The stored position: coordinates rounded to 4 decimals, accuracy up to whole metres. */
-  @Schema(requiredProperties = {"latitude", "longitude", "accuracyMeters", "capturedAt", "savedAt"})
-  public record SavedLocationView(
-      double latitude, double longitude, int accuracyMeters, Instant capturedAt, Instant savedAt) {
+  /**
+   * That a position is saved, and when. The coordinates are deliberately absent: whoever can sign in as the
+   * member, an administrator who reset the PIN included, must not learn where the member was.
+   */
+  @Schema(requiredProperties = {"accuracyMeters", "capturedAt", "savedAt"})
+  public record SavedLocationView(int accuracyMeters, Instant capturedAt, Instant savedAt) {
 
-    public static SavedLocationView of(Location l) {
-      return new SavedLocationView(l.latitude().doubleValue(), l.longitude().doubleValue(), l.accuracyMeters(),
-          l.capturedAt(), l.savedAt());
-    }
-
-    @Override
-    public String toString() {
-      return "SavedLocationView[redacted]";
+    public static SavedLocationView of(SavedLocation l) {
+      return new SavedLocationView(l.accuracyMeters(), l.capturedAt(), l.savedAt());
     }
   }
 
   /** {@code location} is null when nothing is saved. */
   @Schema(requiredProperties = {"location"})
   public record MemberLocationView(SavedLocationView location) {
-    @Override
-    public String toString() {
-      return "MemberLocationView[redacted]";
+    public static MemberLocationView of(SavedLocation saved) {
+      return new MemberLocationView(SavedLocationView.of(saved));
     }
   }
 
@@ -57,8 +56,9 @@ public final class LocationDtos {
   public record LocationCellView(double southLatitude, double westLongitude, int memberCount) {}
 
   /**
-   * Every count is rounded down to a multiple of {@code countGranularity}. {@code suppressedMemberCount}
-   * covers, together and rounded the same way, the members of squares too small to list.
+   * The counts as they were at {@code generatedAt}; one report is taken per Damascus day. Every count is
+   * rounded down to a multiple of {@code countGranularity}. {@code suppressedMemberCount} covers, together
+   * and rounded the same way, the members of squares too small to list.
    */
   @Schema(requiredProperties = {"generatedAt", "cellSizeDegrees", "minimumCellCount", "countGranularity", "cells",
       "suppressedMemberCount"})
@@ -70,13 +70,14 @@ public final class LocationDtos {
       List<LocationCellView> cells,
       int suppressedMemberCount) {
 
-    public static MemberLocationReportView of(LocationAggregate aggregate, Instant at) {
+    public static MemberLocationReportView of(ReportSnapshot snapshot) {
+      var aggregate = snapshot.aggregate();
       var cells = aggregate.areas().stream()
           .map(c -> new LocationCellView(c.area().southLatitude().doubleValue(),
               c.area().westLongitude().doubleValue(), c.members()))
           .toList();
-      return new MemberLocationReportView(at, LocationAggregate.CELL_DEGREES.doubleValue(), LocationAggregate.MINIMUM,
-          LocationAggregate.GRANULARITY, cells, aggregate.suppressedMembers());
+      return new MemberLocationReportView(snapshot.generatedAt(), LocationAggregate.CELL_DEGREES.doubleValue(),
+          LocationAggregate.MINIMUM, LocationAggregate.GRANULARITY, cells, aggregate.suppressedMembers());
     }
   }
 }

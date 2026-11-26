@@ -32,7 +32,7 @@ class const SaveLocationRequest({
   )
   required final DateTime capturedAt,
 
-  /// Must be true: the member agreed to save this position
+  /// Must be the JSON value true: the member agreed to save this position
   @JsonKey(required: true, disallowNullValue: true) required final bool consent,
 
   @JsonKey(

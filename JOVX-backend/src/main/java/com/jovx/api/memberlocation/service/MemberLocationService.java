@@ -19,10 +19,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * The signed-in member's own saved position. Nothing here logs or audits it.
+ * The signed-in member's own saved position. Nothing here logs or audits it, and nothing returns it.
  *
  * <p>Lock order of every write: the member's deletion lock, the account (the session re-check, which also
- * puts one member's writes in order), the save limit, the row. A deletion takes the first two in that order.
+ * puts one member's writes in order), the save limit, the rows. A deletion takes the first two in that order.
+ * The request limit is counted outside that transaction, so a refused request still counts.
  */
 @Service
 @Profile("local-postgres")
@@ -51,33 +52,50 @@ public class MemberLocationService {
 
   /**
    * Replaces the stored position. A capture that is not newer than the stored one (a retry, or a delayed
-   * earlier request) changes nothing, counts against no limit and returns what is stored.
+   * earlier request) changes nothing, does not count as a change and answers what is stored. After a removal,
+   * only a capture later than the removal by more than the clock skew is accepted: an earlier one may be a
+   * delayed request from a phone whose clock runs ahead.
    */
-  public SavedLocationView save(UUID actor, UUID sid, SaveLocationRequest request) {
+  public MemberLocationView save(UUID actor, UUID sid, SaveLocationRequest request) {
+    long wait = countRequest(actor);
+    if (wait > 0) throw DomainException.rateLimited("RATE_LIMITED", wait);
     requireConsentAndRanges(request);
     Instant captured = request.capturedAt().truncatedTo(ChronoUnit.MICROS);
     return tx.execute(s -> {
       requireWriter(actor, sid);
       var stored = repository.find(actor);
-      if (stored.isPresent() && !captured.isAfter(stored.get().capturedAt())) return SavedLocationView.of(stored.get());
+      if (stored.isPresent() && !captured.isAfter(stored.get().capturedAt())) return MemberLocationView.of(stored.get());
       Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
       if (captured.isBefore(now.minus(MAX_CAPTURE_AGE))) throw invalid("LOCATION_CAPTURE_STALE");
       if (captured.isAfter(now.plus(MAX_CLOCK_SKEW))) throw invalid("LOCATION_CAPTURE_IN_FUTURE");
+      var withdrawn = repository.withdrawnAt(actor);
+      if (withdrawn.isPresent() && !captured.isAfter(withdrawn.get().plus(MAX_CLOCK_SKEW)))
+        throw new DomainException(Kind.CONFLICT, "LOCATION_CAPTURE_BEFORE_WITHDRAWAL");
       long retry = limits.reserve("member-location:" + actor, MAX_SAVES, SAVE_WINDOW);
       if (retry > 0) throw DomainException.rateLimited("RATE_LIMITED", retry);
       var location = Location.measured(actor, request.latitude(), request.longitude(), request.accuracyMeters(),
           captured, now);
       repository.saveIfNewer(location);
-      return SavedLocationView.of(location);
+      return MemberLocationView.of(location.saved());
     });
   }
 
-  /** Withdrawing consent removes the position. Removing what is not there succeeds. */
+  /**
+   * Withdrawing consent removes the position and remembers when, even if nothing was stored yet: a save may
+   * still be on its way. Removing again succeeds. It counts towards the request limit and is never refused.
+   */
   public void delete(UUID actor, UUID sid) {
     tx.executeWithoutResult(s -> {
       requireWriter(actor, sid);
+      repository.recordWithdrawal(actor, clock.instant().truncatedTo(ChronoUnit.MICROS));
       repository.delete(actor);
     });
+    countRequest(actor);
+  }
+
+  /** 0 when the request is within the limit, otherwise the seconds to wait. */
+  private long countRequest(UUID actor) {
+    return limits.reserve("member-location-request:" + actor, MAX_REQUESTS, SAVE_WINDOW);
   }
 
   private void requireWriter(UUID actor, UUID sid) {

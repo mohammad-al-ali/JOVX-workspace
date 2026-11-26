@@ -2919,28 +2919,32 @@ class PartnerJourneyTest {
         return call("PUT",LOCATION,Map.of("latitude",latitude,"longitude",longitude,"accuracyMeters",12.4,
             "capturedAt",captured.toString(),"consent",true),access);
     }
+    int storedAt(String member,String latitude,String longitude){
+        return rows("SELECT COUNT(*) FROM member_locations WHERE member_account_id=? AND latitude="+latitude
+            +" AND longitude="+longitude,member);
+    }
 
-    @Test void onlyTheLatestNewerLocationIsKeptAndTheMemberCanRemoveIt() throws Exception {
+    @Test void onlyTheLatestNewerLocationIsKeptAndNoResponseReturnsIt() throws Exception {
         String root=superAccess(),planId=plan(root,"موقع "+UUID.randomUUID(),6,true);
         var m=claimedMember(root,planId);String access=login(m.phone(),"048291").access();
         assertTrue(call("GET",LOCATION,null,access).json().path("location").isNull());
 
         var first=saveLocation(access,33.513807,36.276528,TIME.instant());
         assertEquals(200,first.status(),first.json().toString());
-        assertEquals(first.json(),call("GET",LOCATION,null,access).json().path("location"));
-        assertEquals(1,rows("SELECT COUNT(*) FROM member_locations WHERE member_account_id=? AND latitude=33.5138"
-            +" AND longitude=36.2765 AND accuracy_meters=13",m.id()));
+        assertEquals(13,first.json().path("location").path("accuracyMeters").asInt());
+        assertFalse(first.json().toString().contains("itude"),first.json().toString());
+        assertEquals(first.json(),call("GET",LOCATION,null,access).json());
+        assertEquals(1,storedAt(m.id(),"33.5138","36.2765"));
         assertEquals(first.json(),saveLocation(access,33.513807,36.276528,TIME.instant()).json(),"a retry");
         assertEquals(first.json(),saveLocation(access,10,10,TIME.instant().minusSeconds(30)).json(),"an older capture");
+        assertEquals(1,storedAt(m.id(),"33.5138","36.2765"));
 
         TIME.advance(Duration.ofSeconds(5));
         assertEquals(200,saveLocation(access,-33.86885,-151.20929,TIME.instant()).status());
         assertEquals(1,rows("SELECT COUNT(*) FROM member_locations WHERE member_account_id=?",m.id()),"no history");
-        assertEquals(-151.2093,call("GET",LOCATION,null,access).json().path("location").path("longitude").asDouble());
+        assertEquals(1,storedAt(m.id(),"-33.8689","-151.2093"));
 
-        // Two saves counted so far: eight more are accepted in this hour, even across a removal.
-        for(int i=0;i<2;i++)assertEquals(204,call("DELETE",LOCATION,null,access).status());
-        assertEquals(0,rows("SELECT COUNT(*) FROM member_locations WHERE member_account_id=?",m.id()));
+        // Two changes counted so far: eight more are accepted in this hour.
         for(int i=0;i<8;i++){
             TIME.advance(Duration.ofSeconds(1));
             assertEquals(200,saveLocation(access,33.5,36.3,TIME.instant()).status());
@@ -2953,6 +2957,29 @@ class PartnerJourneyTest {
         assertEquals(200,saveLocation(access,90,180,TIME.instant()).status());
         assertThrows(org.springframework.dao.DataAccessException.class,
             ()->jdbc.update("UPDATE member_locations SET latitude=91 WHERE member_account_id=?",m.id()));
+
+        // Sixty requests of any outcome fill the hour; a removal still works.
+        for(int i=0;i<59;i++)assertEquals(200,saveLocation(access,1,1,TIME.instant()).status(),"a replay");
+        assertEquals(429,saveLocation(access,1,1,TIME.instant()).status());
+        assertEquals(204,call("DELETE",LOCATION,null,access).status());
+        assertEquals(0,rows("SELECT COUNT(*) FROM member_locations WHERE member_account_id=?",m.id()));
+    }
+
+    @Test void aDelayedSaveCannotUndoARemoval() throws Exception {
+        String root=superAccess();var m=claimedMember(root,plan(root,"سحب الموقع "+UUID.randomUUID(),6,true));
+        String access=login(m.phone(),"048291").access();
+        Instant inFlight=TIME.instant().plusSeconds(90);
+        for(int i=0;i<2;i++){
+            assertEquals(204,call("DELETE",LOCATION,null,access).status(),"also with nothing stored");
+            TIME.advance(Duration.ofSeconds(1));
+        }
+        assertEquals(1,rows("SELECT COUNT(*) FROM member_location_withdrawals WHERE member_account_id=?",m.id()));
+        var late=saveLocation(access,33.5,36.3,inFlight);
+        assertEquals(409,late.status(),late.json().toString());
+        assertEquals("LOCATION_CAPTURE_BEFORE_WITHDRAWAL",late.text("code"));
+        assertEquals(409,saveLocation(access,33.5,36.3,TIME.instant()).status(),"too soon for an accurate clock");
+        TIME.advance(Duration.ofMinutes(2));
+        assertEquals(200,saveLocation(access,33.5,36.3,TIME.instant()).status());
     }
 
     @Test void concurrentSavesLeaveTheNewestCapture() throws Exception {
@@ -2964,34 +2991,54 @@ class PartnerJourneyTest {
             for(int i=0;i<6;i++){int n=i;results.add(pool.submit(()->saveLocation(access,30+n,36,TIME.instant().minusSeconds(60-n))));}
             for(var f:results)assertEquals(200,f.get(30,TimeUnit.SECONDS).status());
         } finally {pool.shutdownNow();}
-        assertEquals(35.0,call("GET",LOCATION,null,access).json().path("location").path("latitude").asDouble());
+        assertEquals(1,storedAt(m.id(),"35","36"));
     }
 
-    @Test void theReportCountsCurrentMembersByAreaAndDeletionRemovesTheLocation() throws Exception {
+    @Test void theDailyReportCountsCardHoldersByAreaAndDeletionRemovesTheirData() throws Exception {
         String root=superAccess(),planId=plan(root,"إحصاء الموقع "+UUID.randomUUID(),6,true);
-        jdbc.update("DELETE FROM member_locations");
+        jdbc.update("DELETE FROM member_locations");jdbc.update("DELETE FROM member_location_reports");
         var saved=new ArrayList<SoldMember>();
-        for(int i=0;i<6;i++){
+        for(int i=0;i<7;i++){
             var m=claimedMember(root,planId);saved.add(m);
             assertEquals(200,saveLocation(login(m.phone(),"048291").access(),-0.05-i*0.001,36.25,TIME.instant()).status());
         }
+        assertEquals(204,call("POST","/api/v1/admin/members/"+saved.get(0).id()+"/card/suspension",null,root).status());
         var person=account(AccountRole.ADMIN);String admin=login(person).access();
         assertEquals(403,call("GET",LOCATION_REPORT,null,admin).status());
         assertEquals(204,roleGrants(root,"ADMIN",Set.of("member.location.report")).status());
-        var report=call("GET",LOCATION_REPORT,null,admin);
-        assertEquals(200,report.status(),report.json().toString());
-        assertEquals(1,report.json().path("cells").size());
-        assertEquals(-0.1,report.json().path("cells").get(0).path("southLatitude").asDouble());
-        assertEquals(36.2,report.json().path("cells").get(0).path("westLongitude").asDouble());
-        assertEquals(5,report.json().path("cells").get(0).path("memberCount").asInt(),"six, rounded down");
+        var pool=Executors.newFixedThreadPool(4);
+        JsonNode report;
+        try {
+            var firsts=new ArrayList<Future<Response>>();
+            for(int i=0;i<4;i++){String who=i%2==0?root:admin;firsts.add(pool.submit(()->call("GET",LOCATION_REPORT,null,who)));}
+            var answers=new HashSet<JsonNode>();
+            for(var f:firsts){var r=f.get(30,TimeUnit.SECONDS);assertEquals(200,r.status(),r.json().toString());answers.add(r.json());}
+            assertEquals(1,answers.size(),"one snapshot for simultaneous first requests");
+            report=answers.iterator().next();
+        } finally {pool.shutdownNow();}
+        assertEquals(1,report.path("cells").size());
+        assertEquals(-0.1,report.path("cells").get(0).path("southLatitude").asDouble());
+        assertEquals(36.2,report.path("cells").get(0).path("westLongitude").asDouble());
+        assertEquals(5,report.path("cells").get(0).path("memberCount").asInt(),"six card holders, rounded down");
+        assertEquals(1,rows("SELECT COUNT(*) FROM member_location_reports"));
 
-        // A suspended account stops being counted; so does a deleted one, whose row is removed.
-        jdbc.update("UPDATE users SET status='SUSPENDED' WHERE id=?",saved.get(0).id());
-        assertEquals(5,call("GET",LOCATION_REPORT,null,root).json().path("cells").get(0).path("memberCount").asInt());
-        var leaving=saved.get(1);String access=login(leaving.phone(),"048291").access();
+        // Four remain countable, but today's report does not move.
+        jdbc.update("UPDATE users SET status='SUSPENDED' WHERE id=?",saved.get(1).id());
+        var leaving=saved.get(2);String access=login(leaving.phone(),"048291").access();
+        assertEquals(204,call("DELETE",LOCATION,null,access).status());
         assertEquals(200,deletionStep(root,processingDeletion(root,leaving),"completion").status());
         assertEquals(0,rows("SELECT COUNT(*) FROM member_locations WHERE member_account_id=?",leaving.id()));
+        assertEquals(0,rows("SELECT COUNT(*) FROM member_location_withdrawals WHERE member_account_id=?",leaving.id()));
         assertEquals(401,saveLocation(access,1,1,TIME.instant()).status());
-        assertEquals(0,call("GET",LOCATION_REPORT,null,root).json().path("cells").size(),"four are too few");
+        assertEquals(report,call("GET",LOCATION_REPORT,null,root).json());
+
+        TIME.advance(Duration.ofDays(1));
+        var next=call("GET",LOCATION_REPORT,null,superAccess());
+        assertEquals(200,next.status(),next.json().toString());
+        assertEquals(0,next.json().path("cells").size(),"four are too few");
+        assertEquals(1,rows("SELECT COUNT(*) FROM member_location_reports"),"only the latest is kept");
+        assertEquals(0,rows("SELECT COUNT(*) FROM member_location_report_cells"));
+        assertThrows(org.springframework.dao.DataAccessException.class,()->jdbc.update(
+            "INSERT INTO member_location_report_cells SELECT report_date,0,0,4 FROM member_location_reports"));
     }
 }

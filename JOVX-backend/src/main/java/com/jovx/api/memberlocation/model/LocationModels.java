@@ -21,8 +21,14 @@ public final class LocationModels {
   public static final Duration MAX_CLOCK_SKEW = Duration.ofMinutes(2);
   /** Saves that change the stored position, per member in each window. */
   public static final int MAX_SAVES = 10;
+  /** Every save and removal request of a member in each window, whatever its outcome. */
+  public static final int MAX_REQUESTS = 60;
   public static final Duration SAVE_WINDOW = Duration.ofHours(1);
 
+  /** What is read back about a saved position: everything but where it is. */
+  public record SavedLocation(int accuracyMeters, Instant capturedAt, Instant savedAt) {}
+
+  /** A position on its way into storage; it is never read back. */
   public record Location(UUID member, BigDecimal latitude, BigDecimal longitude, int accuracyMeters,
       Instant capturedAt, Instant savedAt) {
 
@@ -31,6 +37,10 @@ public final class LocationModels {
         Instant capturedAt, Instant savedAt) {
       return new Location(member, degrees(latitude), degrees(longitude), (int) Math.ceil(accuracyMeters),
           capturedAt.truncatedTo(ChronoUnit.MICROS), savedAt.truncatedTo(ChronoUnit.MICROS));
+    }
+
+    public SavedLocation saved() {
+      return new SavedLocation(accuracyMeters, capturedAt, savedAt);
     }
 
     private static BigDecimal degrees(double value) {

@@ -51,7 +51,7 @@ abstract class AdminLocationReportControllerClient {
 
   /// Count members per area of their saved location
   ///
-  /// Fixed grid squares of 0.1 degree, listed south to north, for current members (active account, running membership, not deleted). Squares with fewer than 5 members are not listed. All counts are rounded down to a multiple of 5, including suppressedMemberCount for the unlisted squares together. There are no filters and no member is identified.
+  /// A snapshot taken by the first request of each Damascus day; later requests that day answer the same one, and generatedAt says when it was taken. Fixed grid squares of 0.1 degree, listed south to north, for members with an active account, a running membership and an assigned card that is not suspended. Squares with fewer than 5 members are not listed. All counts are rounded down to a multiple of 5, including suppressedMemberCount for the unlisted squares together. There are no filters and no member is identified. Do not give this permission to someone who also holds member.manage.
   @GET('/api/v1/admin/reports/member-locations')
   Future<MemberLocationReportView> readMemberLocationReport({
     @Extras()

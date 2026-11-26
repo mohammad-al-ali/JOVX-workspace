@@ -71,7 +71,7 @@ class _MemberLocationControllerClient extends MemberLocationControllerClient {
   }
 
   @override
-  Future<SavedLocationView> saveMyLocation({
+  Future<MemberLocationView> saveMyLocation({
     Map<String, Object?> extra = const {
       "openapi.servers": [
         {"url": "/"},
@@ -98,7 +98,7 @@ class _MemberLocationControllerClient extends MemberLocationControllerClient {
     _headers.removeWhere((k, v) => v == null);
     final _data = <String, dynamic>{};
     _data.addAll(body.toJson());
-    final _options = _setStreamType<SavedLocationView>(
+    final _options = _setStreamType<MemberLocationView>(
       Options(
             method: 'PUT',
             headers: _headers,
@@ -115,9 +115,9 @@ class _MemberLocationControllerClient extends MemberLocationControllerClient {
           .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
     );
     final _result = await _dio.fetch<Map<String, Object?>>(_options);
-    late SavedLocationView _value;
+    late MemberLocationView _value;
     try {
-      _value = SavedLocationView.fromJson(_result.data!);
+      _value = MemberLocationView.fromJson(_result.data!);
     } on Object catch (e, s) {
       errorLogger?.logError(e, s, _options, response: _result);
       rethrow;
