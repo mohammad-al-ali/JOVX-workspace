@@ -3,6 +3,7 @@ package com.jovx.api.notifications.controller;
 import com.jovx.api.notifications.dto.NotificationDtos.*;
 import com.jovx.api.notifications.service.AdminMessageService;
 import com.jovx.api.notifications.service.NotificationService;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import java.util.*;
 import org.springframework.context.annotation.Profile;
@@ -48,6 +49,16 @@ public class NotificationController {
   @PreAuthorize(RECEIVER)
   public void read(JwtAuthenticationToken a, @PathVariable UUID notificationId) {
     notifications.markRead(id(a), sid(a), role(a), notificationId);
+  }
+
+  @PostMapping("/api/v1/notifications/{notificationId}/events")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @PreAuthorize(RECEIVER)
+  @Operation(summary = "Report that the recipient opened or tapped a notification",
+      description = "Recorded once per notification and type: a repeat changes nothing. Does not mark it read.")
+  public void event(
+      JwtAuthenticationToken a, @PathVariable UUID notificationId, @Valid @RequestBody EventRequest body) {
+    notifications.recordEvent(id(a), sid(a), role(a), notificationId, body);
   }
 
   @PostMapping("/api/v1/notifications/read-all")

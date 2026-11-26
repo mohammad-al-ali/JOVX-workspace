@@ -11,6 +11,7 @@ import com.jovx.api.notifications.model.NotificationModels.*;
 import com.jovx.api.notifications.repository.NotificationRepository;
 import com.jovx.api.security.api.ActorAccess;
 import com.jovx.api.security.api.ErasedAccounts;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
@@ -19,6 +20,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Raises notifications (Notifier), the inbox, device tokens and SUPER_ADMIN's per-kind switches. */
 @Service
@@ -26,6 +28,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class NotificationService implements Notifier, NotificationErasure {
   /** Only these roles receive notifications: partner employees and administration do not (decision 31). */
   private static final Set<String> RECEIVERS = Set.of("MEMBER", "PARTNER");
+  private static final JsonMapper JSON = JsonMapper.builder().build();
   private final NotificationRepository repository;
   private final ActorAccess actors;
   private final TransactionTemplate tx;
@@ -78,6 +81,19 @@ public class NotificationService implements Notifier, NotificationErasure {
     tx.executeWithoutResult(s -> {
       requireReceiver(actor, sid, role);
       repository.markAllRead(actor, clock.instant());
+    });
+  }
+
+  /**
+   * Records what the recipient did with a notification. Only the recipient may report; anyone else gets the
+   * answer of an unknown id. Reading stays explicit: no event changes {@code read_at}.
+   */
+  public void recordEvent(UUID actor, UUID sid, String role, UUID id, EventRequest r) {
+    tx.executeWithoutResult(s -> {
+      requireReceiver(actor, sid, role);
+      String metadata = metadataJson(r.metadata());
+      if (!repository.holdOwned(actor, id)) throw new DomainException(Kind.NOT_FOUND, "NOTIFICATION_NOT_FOUND");
+      repository.recordEvent(id, r.eventType(), metadata, clock.instant());
     });
   }
 
@@ -137,6 +153,15 @@ public class NotificationService implements Notifier, NotificationErasure {
           throw new DomainException(Kind.INVALID, "UNKNOWN_NOTIFICATION_KIND");
       return repository.settings().stream().map(SettingView::of).toList();
     });
+  }
+
+  private static String metadataJson(Map<String, Object> metadata) {
+    if (metadata == null) return "{}";
+    if (Rules.flatMetadata(metadata)) {
+      String json = JSON.writeValueAsString(metadata);
+      if (json.getBytes(StandardCharsets.UTF_8).length <= MAX_METADATA_BYTES) return json;
+    }
+    throw new DomainException(Kind.INVALID, "INVALID_EVENT_METADATA");
   }
 
   private void requireReceiver(UUID actor, UUID sid, String role) {

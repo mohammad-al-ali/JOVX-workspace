@@ -88,13 +88,17 @@ public class AdminMessageService {
     });
   }
 
-  /** Last 7 days of delivery, so administration sees failures without reading logs. */
+  /** Last 7 days of delivery and events, so administration sees failures without reading logs. */
   public DeliveryStats stats(UUID actor, UUID sid) {
     return tx.execute(s -> {
       admin.require(actor, sid, GRANT);
-      var counts = repository.outboxCounts(clock.instant().minus(Duration.ofDays(7)));
+      Instant since = clock.instant().minus(Duration.ofDays(7));
+      var counts = repository.outboxCounts(since);
+      var events = repository.eventCounts(since);
       return new DeliveryStats(counts.getOrDefault("SENT", 0L), counts.getOrDefault("PENDING", 0L),
-          counts.getOrDefault("SKIPPED", 0L), counts.getOrDefault("FAILED", 0L));
+          counts.getOrDefault("SKIPPED", 0L), counts.getOrDefault("FAILED", 0L),
+          new EventCounts(events.getOrDefault(EventType.OPENED, 0L), events.getOrDefault(EventType.CLICKED, 0L),
+              events.getOrDefault(EventType.DESTINATION_OPENED, 0L)));
     });
   }
 }

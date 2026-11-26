@@ -4369,6 +4369,88 @@
         }
       }
     },
+    "/api/v1/notifications/{notificationId}/events" : {
+      "post" : {
+        "tags" : [ "notification-controller" ],
+        "summary" : "Report that the recipient opened or tapped a notification",
+        "description" : "Recorded once per notification and type: a repeat changes nothing. Does not mark it read.",
+        "operationId" : "event",
+        "parameters" : [ {
+          "name" : "notificationId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EventRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/notifications/read-all" : {
       "post" : {
         "tags" : [ "notification-controller" ],
@@ -13613,6 +13695,21 @@
           }
         }
       },
+      "EventRequest" : {
+        "type" : "object",
+        "properties" : {
+          "eventType" : {
+            "type" : "string",
+            "enum" : [ "OPENED", "CLICKED", "DESTINATION_OPENED" ]
+          },
+          "metadata" : {
+            "type" : [ "object", "null" ],
+            "additionalProperties" : { },
+            "description" : "Optional flat object: at most 10 keys matching [A-Za-z0-9_.-]{1,40}; values are strings (at most 200 characters, no NUL), booleans or 64-bit whole numbers, never null, arrays or objects; at most 1024 bytes as compact UTF-8 JSON. Stored with the first report of a type, never returned."
+          }
+        },
+        "required" : [ "eventType" ]
+      },
       "CreateTicketRequest" : {
         "type" : "object",
         "properties" : {
@@ -15629,8 +15726,30 @@
           "failed" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "events" : {
+            "$ref" : "#/components/schemas/EventCounts"
           }
-        }
+        },
+        "required" : [ "events" ]
+      },
+      "EventCounts" : {
+        "type" : "object",
+        "properties" : {
+          "opened" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "clicked" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "destinationOpened" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "clicked", "destinationOpened", "opened" ]
       },
       "SentMessageView" : {
         "type" : "object",

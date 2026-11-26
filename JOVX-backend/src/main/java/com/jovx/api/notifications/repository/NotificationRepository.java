@@ -14,7 +14,7 @@ import org.springframework.stereotype.Repository;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Module-owned tables: device_tokens, notifications, notification_outbox, settings, admin_messages. */
+/** Module-owned tables: device_tokens, notifications and their outbox and events, settings, admin_messages. */
 @Repository
 @Profile("local-postgres")
 public final class NotificationRepository {
@@ -69,6 +69,31 @@ public final class NotificationRepository {
 
   public void markAllRead(UUID account, Instant now) {
     jdbc.update("UPDATE notifications SET read_at=? WHERE account_id=? AND read_at IS NULL", ts(now), account.toString());
+  }
+
+  // ---- events (removed with their notification by the V24 cascade) ----
+
+  /** Whether the account is the recipient; if so the row cannot be deleted until the transaction ends. */
+  public boolean holdOwned(UUID account, UUID id) {
+    return !jdbc.queryForList("SELECT id FROM notifications WHERE id=? AND account_id=? FOR KEY SHARE", String.class,
+        id.toString(), account.toString()).isEmpty();
+  }
+
+  /** The first report of a type wins; a repeat changes nothing. */
+  public void recordEvent(UUID notification, EventType type, String metadataJson, Instant now) {
+    jdbc.update("INSERT INTO notification_events(notification_id,event_type,metadata,occurred_at)"
+            + " VALUES (?,?,?::jsonb,?) ON CONFLICT (notification_id,event_type) DO NOTHING",
+        notification.toString(), type.name(), metadataJson, ts(now));
+  }
+
+  /** type → events of notifications created since {@code since}. */
+  public Map<EventType, Long> eventCounts(Instant since) {
+    var result = new EnumMap<EventType, Long>(EventType.class);
+    jdbc.query("SELECT e.event_type,COUNT(*) FROM notification_events e JOIN notifications n ON n.id=e.notification_id"
+            + " WHERE n.created_at>=? GROUP BY e.event_type",
+        (org.springframework.jdbc.core.RowCallbackHandler) r ->
+            result.put(EventType.valueOf(r.getString(1)), r.getLong(2)), ts(since));
+    return result;
   }
 
   /** Due rows, locked so parallel dispatchers never send the same notification twice. */

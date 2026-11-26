@@ -241,6 +241,7 @@ JPEG أو PNG فقط حتى 2 ميغابايت (لا يُقبل WebP؛ يُرف�
 |---|---|---|
 | تسجيل الجهاز / إلغاؤه عند الخروج | `PUT /api/v1/devices/token`، `POST /api/v1/devices/token/removal` | العضو أو الشريك |
 | صندوق الإشعارات، قراءة واحد، قراءة الكل | `GET /api/v1/notifications`، `POST .../{id}/read`، `POST .../read-all` | العضو أو الشريك |
+| تسجيل حدث على إشعار (V24) | `POST /api/v1/notifications/{id}/events` | صاحب الإشعار فقط (العضو أو الشريك) |
 | تشغيل أنواع الإشعارات وإيقافها | `GET/PUT /api/v1/admin/notification-settings` | SUPER_ADMIN |
 | رسالة لشريك أو لكل الشركاء النشطين | `POST /api/v1/admin/partner-messages` (للنسخ القديمة) | SUPER_ADMIN أو `notification.manage` |
 | رسالة لكل الأعضاء النشطين أو الشركاء أو شريك واحد (V17) | `POST /api/v1/admin/messages` (`audience`: `MEMBERS` أو `PARTNERS`) | SUPER_ADMIN أو `notification.manage` |
@@ -248,6 +249,8 @@ JPEG أو PNG فقط حتى 2 ميغابايت (لا يُقبل WebP؛ يُرف�
 | كتم نوع للعضو أو الشريك (Push فقط، يبقى في الصندوق) | `GET/PUT /api/v1/notifications/preferences` | العضو أو الشريك |
 
 كل إشعار صف في الصندوق يُكتب في معاملة العملية نفسها، ونسخة Push تنتظر في `notification_outbox` وتُرسل بعد الالتزام (كل 10 ثوانٍ، `SKIP LOCKED`، إعادة محاولة حتى 6 مرات). بلا `FIREBASE_SERVICE_ACCOUNT_BASE64` تبقى في الصندوق فقط (`SKIPPED`). موظفو الشريك والإدارة لا يتلقون إشعارات (قرار 31). تنبيه الرصيد المنخفض يوميًا 9:00 بتوقيت دمشق، مرة واحدة لكل شريك في اليوم. تذكير انتهاء العضوية 10:00 دمشق قبل 7 أيام ويوم الانتهاء، مرة واحدة لكل مرحلة؛ وبيع العضوية وتجديدها يرسلان `MEMBERSHIP_RENEWED`. الإشعارات الأقدم من 90 يومًا تُحذف يوميًا 03:00. بيانات الـPush تحمل `kind` ليفتح التطبيق المكان الصحيح، على قناتي `jovx_general` و`jovx_important`. متغيرات: `FIREBASE_SERVICE_ACCOUNT_BASE64`، `NOTIFICATIONS_DISPATCH_ENABLED`، `LOW_BALANCE_ALERTS_ENABLED`. الدليل: `docs/firebase-setup-ar.md` في مساحة العمل.
+
+أحداث الإشعار (V24، طبّق الترحيل قبل النشر): الجسم `{"eventType": "OPENED"|"CLICKED"|"DESTINATION_OPENED", "metadata": {..}}` والرد 204. يُسجَّل كل نوع مرة واحدة لكل إشعار، والتكرار يُتجاهل (الأول يبقى). من ليس صاحب الإشعار يتلقى 404 `NOTIFICATION_NOT_FOUND` نفسها التي يتلقاها المعرّف المجهول. `metadata` اختيارية: كائن مسطح، حتى 10 مفاتيح من `[A-Za-z0-9_.-]` بطول 1 إلى 40، والقيم نص (حتى 200 محرف بلا NUL) أو منطقي أو عدد صحيح ضمن 64 بت (لا `null` ولا مصفوفات ولا كائنات)، وحجمها كـJSON مضغوط حتى 1024 بايت (UTF-8)، وإلا 400 `INVALID_EVENT_METADATA`. لا تُعاد في أي رد ولا تُكتب في السجلات. الأحداث لا تغيّر `read_at`، فالقراءة تبقى عبر `/read`. تُحذف الأحداث مع إشعارها (تنظيف 90 يومًا وحذف الحساب). `GET /api/v1/admin/notification-stats` يضيف `events` (`opened` و`clicked` و`destinationOpened`) لإشعارات آخر 7 أيام.
 
 ## المستندات القانونية (V20)
 

@@ -1968,6 +1968,62 @@ class PartnerJourneyTest {
         var late=cancel(owner.access(),ownerSale);
         assertEquals(409,late.status());assertEquals("CANCEL_WINDOW_CLOSED",late.text("code"),"24 hours after the sale");
     }
+    Response event(String access,String notification,String type,Map<String,Object> metadata) throws Exception {
+        var body=new HashMap<String,Object>();body.put("eventType",type);body.put("metadata",metadata);
+        return call("POST","/api/v1/notifications/"+notification+"/events",body,access);
+    }
+    long eventCount(String root,String type) throws Exception {
+        var stats=call("GET","/api/v1/admin/notification-stats",null,root);assertEquals(200,stats.status(),stats.json().toString());
+        return stats.json().path("events").path(type).asLong();
+    }
+    @Test void theRecipientReportsEachEventOnceAndCleanupRemovesThemWithTheNotification() throws Exception {
+        String root=superAccess();var m=claimedMember(root,plan(root,"أحداث "+UUID.randomUUID(),6,true));
+        var member=login(m.phone(),"048291");var owner=partner();
+        String id=kind(inbox(member.access()),"MEMBERSHIP_RENEWED").path("id").asString();
+        long opened=eventCount(root,"opened"),clicked=eventCount(root,"clicked"),arrived=eventCount(root,"destinationOpened");
+        long unread=inbox(member.access()).path("unread").asLong();
+
+        assertEquals("NOTIFICATION_NOT_FOUND",event(owner.access(),id,"OPENED",null).text("code"));
+        assertEquals("NOTIFICATION_NOT_FOUND",event(member.access(),UUID.randomUUID().toString(),"OPENED",null).text("code"));
+        assertEquals(204,event(member.access(),id,"OPENED",Map.of("source","push","position",1,"cold",true)).status());
+        assertEquals(204,event(member.access(),id,"OPENED",Map.of("source","inbox")).status(),"a repeat is accepted");
+        assertEquals(204,event(member.access(),id,"CLICKED",null).status());
+        // Control characters and four-byte text near the caps still pass the database check.
+        var wide=new LinkedHashMap<String,Object>();
+        for(String key:List.of("a","b","c","d"))wide.put(key,"\u0001".repeat(30));
+        wide.put("e","😀".repeat(60));
+        assertEquals(204,event(member.access(),id,"DESTINATION_OPENED",wide).status());
+
+        assertEquals(3,rows("SELECT COUNT(*) FROM notification_events WHERE notification_id=?",id));
+        assertEquals(1,rows("SELECT COUNT(*) FROM notification_events WHERE notification_id=? AND event_type='OPENED'"
+            +" AND metadata->>'source'='push' AND metadata->>'cold'='true'",id),"the first report wins");
+        assertEquals(unread,inbox(member.access()).path("unread").asLong(),"events never mark a notification read");
+        assertEquals(opened+1,eventCount(root,"opened"));assertEquals(clicked+1,eventCount(root,"clicked"));
+        assertEquals(arrived+1,eventCount(root,"destinationOpened"));
+        assertThrows(org.springframework.dao.DataAccessException.class,()->jdbc.update(
+            "INSERT INTO notification_events(notification_id,event_type,occurred_at) VALUES (?,'CONVERTED',now())",id));
+        assertThrows(org.springframework.dao.DataAccessException.class,()->jdbc.update(
+            "UPDATE notification_events SET metadata='[]'::jsonb WHERE notification_id=?",id));
+
+        jdbc.update("UPDATE notifications SET created_at=? WHERE id=?",
+            java.sql.Timestamp.from(TIME.instant().minus(Duration.ofDays(91))),id);
+        assertEquals(opened,eventCount(root,"opened"),"older notifications leave the 7 day statistics");
+        assertTrue(dispatcher.purge()>=1);
+        assertEquals(0,rows("SELECT COUNT(*) FROM notification_events WHERE notification_id=?",id));
+        assertEquals("NOTIFICATION_NOT_FOUND",event(member.access(),id,"OPENED",null).text("code"));
+    }
+    @Test void concurrentReportsOfOneEventKeepOneRow() throws Exception {
+        String root=superAccess();var m=claimedMember(root,plan(root,"تزامن "+UUID.randomUUID(),6,true));
+        var member=login(m.phone(),"048291");
+        String id=kind(inbox(member.access()),"MEMBERSHIP_RENEWED").path("id").asString();
+        var pool=Executors.newFixedThreadPool(4);
+        try {
+            var calls=new ArrayList<Callable<Integer>>();
+            for(int i=0;i<8;i++)calls.add(()->event(member.access(),id,"OPENED",null).status());
+            for(var done:pool.invokeAll(calls))assertEquals(204,done.get());
+        } finally {pool.shutdownNow();}
+        assertEquals(1,rows("SELECT COUNT(*) FROM notification_events WHERE notification_id=?",id));
+    }
     JsonNode kind(JsonNode box,String kind){
         for(var n:box.path("items"))if(kind.equals(n.path("kind").asString()))return n;
         return box.path("missing-"+kind);
@@ -2394,6 +2450,8 @@ class PartnerJourneyTest {
         String openScan=scanMember(owner.access(),owner,m.code()).text("scanId");
         String id=processingDeletion(root,m);
         var last=login(m.phone(),"048291");access=last.access();
+        String reported=inbox(access).path("items").path(0).path("id").asString();
+        assertEquals(204,event(access,reported,"OPENED",null).status());
 
         var done=deletionStep(root,id,"completion");
         assertEquals(200,done.status(),done.json().toString());assertEquals("COMPLETED",done.text("status"));
@@ -2412,6 +2470,7 @@ class PartnerJourneyTest {
                 "notifications WHERE account_id","notification_mutes WHERE account_id","user_permissions WHERE user_id",
                 "identity_recovery_codes WHERE account_id"))
             assertEquals(0,rows("SELECT COUNT(*) FROM "+table+"=?",m.id()),table);
+        assertEquals(0,rows("SELECT COUNT(*) FROM notification_events WHERE notification_id=?",reported));
         assertFalse(Files.exists(IMAGES.resolve(picture)),"the stored picture is gone");
         assertEquals(0,rows("SELECT COUNT(*) FROM pending_object_deletions WHERE object_key=?",picture));
         assertEquals(0,memberPoints(m.id()));
