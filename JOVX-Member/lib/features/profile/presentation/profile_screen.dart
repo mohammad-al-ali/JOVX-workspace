@@ -894,16 +894,20 @@ class _ProfileIcon extends StatelessWidget {
 
 String _avatarError(String code) {
   switch (code) {
-    case 'AVATAR_TOO_LARGE':
+    case 'IMAGE_TOO_LARGE':
       return 'الصورة كبيرة جدًا. اختر صورة أخرى.';
-    case 'AVATAR_JPEG_REQUIRED':
-    case 'AVATAR_INVALID_BASE64':
+    case 'IMAGE_TYPE_NOT_ALLOWED':
+    case 'IMAGE_UNREADABLE':
       return 'تعذر تجهيز الصورة بصيغة مناسبة.';
-    case 'AVATAR_UPLOAD_FAILED':
-    case 'AVATAR_PROFILE_UPDATE_FAILED':
+    case 'IMAGE_STORAGE_FAILED':
+    case 'IMAGE_STORAGE_NOT_CONFIGURED':
       return 'تعذر حفظ صورة الحساب.';
-    case 'MEMBER_ACCESS_REQUIRED':
-      return 'تغيير الصورة متاح للعضو الأساسي فقط.';
+    case 'AVATAR_CHANGE_LIMIT':
+      return 'بلغت حد تغيير الصورة اليوم. حاول غداً.';
+    case 'AVATAR_UPLOAD_IN_PROGRESS':
+    case 'IMAGE_PROCESSING_BUSY':
+    case 'IMAGE_UPLOAD_IN_PROGRESS':
+      return 'الخدمة مشغولة. أعد المحاولة بعد قليل.';
     case 'NETWORK_TIMEOUT':
       return 'الاتصال بطيء. حاول مرة أخرى.';
     case 'NETWORK_ERROR':

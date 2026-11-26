@@ -137,6 +137,62 @@ void main() {
     expect(details.daysRemaining, greaterThan(0));
   });
 
+  test('contact, picture, birth date and allowances come from the profile', () async {
+    final server = _Server((_) => _json(200, {
+          ..._profile(),
+          'phone': '+963900000000',
+          'birthDate': '1995-03-12',
+          'avatarUrl': 'https://images.test/avatars/a.jpg',
+          'daysRemaining': 42,
+          'familySlots': 3,
+        }));
+    final member = await repository(server).me();
+    expect(member.phone, '+963900000000');
+    expect(member.avatarUrl, 'https://images.test/avatars/a.jpg');
+    expect(member.familySlots, 3);
+
+    final details = await AccountRepository(sessions: sessions, members: repository(server)).loadDetails();
+    expect(details.birthDate, DateTime(1995, 3, 12));
+    expect(details.daysRemaining, 42);
+  });
+
+  test('a picture path from local storage is resolved against the API', () {
+    expect(memberImageUrl('/api/v1/public/images/avatars/a/b.jpg', baseUrl: 'http://api.test'),
+        'http://api.test/api/v1/public/images/avatars/a/b.jpg');
+    expect(memberImageUrl(null), '');
+  });
+
+  test('the picture is uploaded as a multipart file and removed through the API', () async {
+    final bodies = <Object?>[];
+    final server = _Server((options) {
+      bodies.add(options.data);
+      if (options.method == 'PUT') return _json(200, {'avatarUrl': 'https://images.test/new.jpg'});
+      if (options.method == 'DELETE') return ResponseBody.fromString('', 204);
+      return _json(200, _profile());
+    });
+    final members = repository(server);
+
+    final url = await members.uploadAvatar('data:image/jpeg;base64,${base64Encode([1, 2, 3])}');
+    await members.deleteAvatar();
+
+    expect(url, 'https://images.test/new.jpg');
+    expect(server.calls, ['GET /api/v1/member/me', 'PUT /api/v1/member/avatar', 'DELETE /api/v1/member/avatar']);
+    final file = (bodies[1]! as FormData).files.single;
+    expect(file.key, 'file');
+    expect(file.value.length, 3);
+  });
+
+  test('a refused picture surfaces the server code', () async {
+    final server = _Server((o) => o.method == 'PUT'
+        ? _json(409, {'code': 'AVATAR_CHANGE_LIMIT', 'status': 409})
+        : _json(200, _profile()));
+
+    await expectLater(
+      repository(server).uploadAvatar('data:image/jpeg;base64,${base64Encode([1])}'),
+      throwsA(isA<JovxApiException>().having((e) => e.code, 'code', 'AVATAR_CHANGE_LIMIT')),
+    );
+  });
+
   test('the token store is the member session', () async {
     final tokens = MemberSessionTokenStore(sessions);
     expect((await tokens.read())?.refreshToken, _springRefresh);

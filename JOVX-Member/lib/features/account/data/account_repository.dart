@@ -1,32 +1,36 @@
 import '../../../core/config/jovx_config.dart';
+import '../../../core/network/api_error_bridge.dart';
+import '../../../core/network/api_providers.dart';
 import '../../../core/network/jovx_api.dart';
 import '../../../core/network/jovx_endpoints.dart';
-import 'package:jovx_api_client/jovx_api_client.dart' show MemberProfile;
+import 'package:dio/dio.dart' show DioException;
+import 'package:jovx_api_client/jovx_api_client.dart' as spring;
 
 import '../../../core/storage/session_store.dart';
 import '../../../core/utils/jovx_member_presentation.dart';
 import '../../member/data/member_repository.dart';
 import '../domain/account_models.dart';
 
-/// The Spring profile as the account screen's details. Fields the API does not
-/// serve yet (phone, birth date, avatar, plan code, savings, points) stay empty.
-AccountDetails accountDetailsFromProfile(MemberProfile profile) {
+/// The Spring profile as the account screen's details. Plan code, savings and
+/// points are not part of the profile and stay empty.
+AccountDetails accountDetailsFromProfile(spring.MemberProfile profile) {
   final expiresAt = profile.expiresAt?.toLocal();
   return AccountDetails(
     name: profile.name ?? '',
-    phone: '',
-    avatarUrl: '',
-    accountStatus: '',
-    profileCreatedAt: null,
+    phone: profile.phone ?? '',
+    birthDate: DateTime.tryParse(profile.birthDate ?? ''),
+    avatarUrl: memberImageUrl(profile.avatarUrl),
+    accountStatus: profile.accountStatus ?? '',
+    profileCreatedAt: profile.accountCreatedAt?.toLocal(),
     memberNumber: profile.memberNumber ?? '',
     planCode: '',
     planName: profile.planName ?? '',
     membershipStatus: memberStatusFromProfile(profile),
-    activatedAt: null,
+    activatedAt: profile.claimedAt?.toLocal(),
     startsAt: profile.startsAt?.toLocal(),
     expiresAt: expiresAt,
-    daysRemaining: JovxMemberPresentation.daysRemaining(expiresAt: expiresAt),
-    familySlots: 0,
+    daysRemaining: profile.daysRemaining ?? JovxMemberPresentation.daysRemaining(expiresAt: expiresAt),
+    familySlots: profile.familySlots ?? 0,
     savingsSyp: 0,
     pointsBalance: 0,
     cardPublicId: profile.card?.maskedCode ?? '',
@@ -35,64 +39,49 @@ AccountDetails accountDetailsFromProfile(MemberProfile profile) {
   );
 }
 
+/// Account details and the deletion request on the Spring API.
 class AccountRepository {
-  final JovxApi api;
   final SessionStore sessions;
 
   final MemberRepository members;
+  final spring.JovxApi? _memberApi;
 
   AccountRepository({
-    JovxApi? api,
     SessionStore? sessions,
     MemberRepository? members,
-  })  : api = api ?? JovxApi(),
-        sessions = sessions ?? SessionStore(),
-        members = members ?? MemberRepository(sessions: sessions);
+    spring.JovxApi? memberApi,
+  })  : sessions = sessions ?? SessionStore(),
+        members = members ?? MemberRepository(sessions: sessions),
+        _memberApi = memberApi;
 
   Future<AccountDetails> loadDetails() async =>
       accountDetailsFromProfile(await members.profile());
 
+  /// The member's latest deletion request, if there is one still worth showing:
+  /// a cancelled request is the same as none.
   Future<AccountDeletionRequest?> deletionStatus() async {
-    final session = await _memberSession();
-    final data = await api.function(
-      JovxEndpoints.memberAccountDeletion,
-      method: 'GET',
-      session: session,
+    final status = await _call(
+      (client) => client.accountDeletionController.accountDeletionStatus(),
     );
-    final raw = data['request'];
-    if (raw is! Map) return null;
-    return AccountDeletionRequest.fromJson(
-      Map<String, dynamic>.from(raw),
-    );
+    final request = status.request;
+    if (request == null) return null;
+    final mapped = _deletionRequest(request);
+    return mapped.status == 'cancelled' ? null : mapped;
   }
 
-  Future<AccountDeletionRequest> requestDeletion() async {
-    final session = await _memberSession();
-    final data = await api.function(
-      JovxEndpoints.memberAccountDeletion,
-      session: session,
-      body: const {
-        'action': 'request',
-        'source': 'app',
-      },
-    );
-    final raw = data['request'];
-    if (raw is! Map) {
-      throw JovxApiException('DELETION_REQUEST_INVALID');
-    }
-    return AccountDeletionRequest.fromJson(
-      Map<String, dynamic>.from(raw),
-    );
-  }
+  /// The server accepts the request only with the member's current PIN.
+  Future<AccountDeletionRequest> requestDeletion({required String currentPin}) async =>
+      _deletionRequest(
+        await _call(
+          (client) => client.accountDeletionController.requestAccountDeletion(
+            body: spring.CreateDeletionRequest(currentPin: currentPin),
+          ),
+        ),
+      );
 
-  Future<void> cancelDeletion() async {
-    final session = await _memberSession();
-    await api.function(
-      JovxEndpoints.memberAccountDeletion,
-      session: session,
-      body: const {'action': 'cancel'},
-    );
-  }
+  Future<void> cancelDeletion() => _call(
+        (client) => client.accountDeletionController.cancelAccountDeletion(),
+      );
 
   Uri legalUri(String page) {
     return Uri.parse(
@@ -100,12 +89,27 @@ class AccountRepository {
     ).replace(queryParameters: {'page': page});
   }
 
-  Future<StoredSession> _memberSession() async {
-    final session = await sessions.readMember();
-    if (session == null) throw JovxApiException('AUTH_REQUIRED');
-    return session;
+  Future<T> _call<T>(Future<T> Function(spring.JovxApi client) request) async {
+    if (await sessions.readMember() == null) throw JovxApiException('AUTH_REQUIRED');
+    final spring.JovxApi client = _memberApi ?? appContainer.read(jovxApiProvider);
+    try {
+      return await request(client);
+    } on DioException catch (error) {
+      throw legacyApiException(error);
+    }
   }
 }
+
+AccountDeletionRequest _deletionRequest(spring.DeletionRequestView view) => AccountDeletionRequest(
+      id: view.id,
+      requestRef: view.requestRef,
+      status: view.status.toJson().toLowerCase(),
+      source: view.source.toJson().toLowerCase(),
+      requestedAt: view.requestedAt.toLocal(),
+      updatedAt: view.updatedAt.toLocal(),
+      completedAt: view.completedAt?.toLocal(),
+      errorCode: view.errorCode ?? '',
+    );
 
 String accountErrorText(JovxApiException error) {
   switch (error.code) {
@@ -117,16 +121,15 @@ String accountErrorText(JovxApiException error) {
       return 'الاتصال بطيء. حاول مرة أخرى.';
     case 'NETWORK_ERROR':
       return 'تعذر الاتصال بالسيرفر. تحقق من الإنترنت.';
-    case 'DELETION_STATUS_FAILED':
-      return 'تعذر تحميل حالة طلب حذف الحساب.';
-    case 'DELETION_REQUEST_CREATE_FAILED':
-      return 'تعذر إنشاء طلب الحذف. حاول مجدداً.';
+    case 'CURRENT_PIN_INCORRECT':
+      return 'رمز PIN الحالي غير صحيح.';
+    case 'ACCOUNT_LOCKED':
+    case 'RATE_LIMITED':
+      return 'محاولات كثيرة جداً. حاول لاحقاً.';
     case 'DELETION_REQUEST_NOT_FOUND':
       return 'لا يوجد طلب حذف مفتوح.';
     case 'DELETION_REQUEST_NOT_CANCELLABLE':
       return 'بدأت معالجة الطلب ولم يعد قابلاً للإلغاء من التطبيق.';
-    case 'DELETION_CANCEL_FAILED':
-      return 'تعذر إلغاء طلب الحذف.';
     default:
       return 'تعذر إكمال العملية حالياً.';
   }
