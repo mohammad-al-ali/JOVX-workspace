@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../features/card/presentation/card_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
+import '../../features/notifications/domain/notification_payload.dart';
 import '../../features/ads/presentation/rewarded_ads_screen.dart';
 import '../../features/partners/presentation/partners_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
@@ -16,7 +17,8 @@ final GlobalKey<JovxAppShellState> jovxAppShellKey =
 
 int? _pendingJovxShellTab;
 
-int? jovxShellTabForNotificationPayload(Map<String, dynamic> payload) {
+int? jovxShellTabForNotificationPayload(Map<String, dynamic> rawPayload) {
+  final payload = normalizeNotificationPayload(rawPayload);
   final kind = (payload['kind'] ?? payload['type'] ?? '')
       .toString()
       .trim()

@@ -29,6 +29,7 @@ import '../../partner_mode/presentation/partner_store_orders_screen.dart';
 import '../../partner_mode/services/partner_push_registration.dart';
 import '../../partner_mode/services/partner_push_signal.dart';
 import '../data/notifications_repository.dart';
+import '../domain/notification_payload.dart';
 import '../domain/notification_models.dart';
 
 const bool jovxFirebaseEnabled = bool.fromEnvironment(
@@ -381,19 +382,15 @@ class JovxNotificationPushService {
   bool _isImportant(Map<String, dynamic> data) {
     final priority = (data['priority'] ?? '').toString().toLowerCase();
     final kind = (data['kind'] ?? '').toString().toLowerCase();
-    final category = (data['category'] ?? '').toString().toLowerCase();
     return priority == 'high' ||
         priority == 'critical' ||
         kind == 'order_status' ||
-        kind == 'reward_won' ||
-        category == 'orders' ||
-        category == 'prizes' ||
-        category == 'account';
+        kind == 'reward_won';
   }
 
   int _notificationId(RemoteMessage message) {
     final raw = message.messageId ??
-        message.data['notification_id']?.toString() ??
+        normalizeNotificationPayload(message.data)['notification_id']?.toString() ??
         '${DateTime.now().microsecondsSinceEpoch}';
     return raw.hashCode & 0x7fffffff;
   }
@@ -586,10 +583,11 @@ class JovxNotificationPushService {
   }
 
   Future<void> _handlePayload(
-    Map<String, dynamic> data,
+    Map<String, dynamic> rawData,
     JovxController controller,
     GlobalKey<NavigatorState> navigatorKey,
   ) async {
+    final data = normalizeNotificationPayload(rawData);
     if (_isPartnerPayload(data)) {
       await _handlePartnerPayload(data, navigatorKey);
       return;
@@ -703,8 +701,9 @@ Future<bool> _openShellTab(BuildContext context, int tabIndex) async {
 Future<bool> openNotificationPayload(
   BuildContext context,
   JovxController controller,
-  Map<String, dynamic> payload,
+  Map<String, dynamic> rawPayload,
 ) async {
+  final payload = normalizeNotificationPayload(rawPayload);
   final kind = (payload['kind'] ?? payload['type'] ?? '').toString().trim().toLowerCase();
   var action = (payload['action_type'] ?? '').toString().trim().toLowerCase();
   if (action.isEmpty) {
