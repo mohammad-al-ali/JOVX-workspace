@@ -18,7 +18,8 @@ public final class AttemptLimiter {
         this.clock = clock; this.settings = settings;
     }
     public void consume(String operation, String address) {
-        boolean login = "login".equals(operation) || "claim".equals(operation);
+        // The public credential routes share the login limits, each in its own bucket.
+        boolean login = "login".equals(operation) || "claim".equals(operation) || "recovery".equals(operation);
         int limit = login ? settings.loginIpLimit() : settings.tokenIpLimit();
         Duration window = login ? settings.loginIpWindow() : settings.tokenIpWindow();
         String bucket = TokenSupport.digest(operation + ":" + address);

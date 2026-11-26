@@ -15,8 +15,8 @@ public interface MemberAccountErasure {
     boolean lockForErasure(UUID account);
 
     /**
-     * Revokes every session, removes the name, phone (released for reuse) and credential, and marks the
-     * account deleted for good. Refuses anything but a not yet deleted MEMBER account.
+     * Revokes every session, removes the name, phone (released for reuse), credential and recovery code,
+     * and marks the account deleted for good. Refuses anything but a not yet deleted MEMBER account.
      */
     void erase(UUID account, Instant now);
 }

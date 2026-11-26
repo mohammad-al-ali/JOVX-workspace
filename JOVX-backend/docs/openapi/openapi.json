@@ -4916,9 +4916,101 @@
         }
       }
     },
+    "/api/v1/member/recovery-code/rotation" : {
+      "post" : {
+        "tags" : [ "recovery-code-controller" ],
+        "summary" : "Issue a new recovery code for the signed-in member",
+        "description" : "Retires any earlier code and returns the new one once. After a lost answer call it again. 400 CURRENT_PIN_INCORRECT or INVALID_REQUEST; 423 ACCOUNT_LOCKED (wrong PINs count toward the login lockout); 401 INVALID_CREDENTIALS when the session ended during the call.",
+        "operationId" : "rotateRecoveryCode",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RotateRecoveryCodeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IssuedRecoveryCode"
+                }
+              }
+            }
+          },
+          "423" : {
+            "description" : "ACCOUNT_LOCKED, with Retry-After",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/claim" : {
       "post" : {
         "tags" : [ "member-controller" ],
+        "summary" : "Set the first PIN with the physical card",
+        "description" : "Returns the member's recovery code once. If the answer is lost, the account is already claimed (409 ACCOUNT_ALREADY_CLAIMED): sign in with the chosen PIN and rotate the recovery code. 400 CARD_CLAIM_REJECTED or INVALID_REQUEST; 409 CARD_SUSPENDED; 413 REQUEST_TOO_LARGE; 429 RATE_LIMITED.",
         "operationId" : "claim",
         "requestBody" : {
           "content" : {
@@ -4931,8 +5023,15 @@
           "required" : true
         },
         "responses" : {
-          "204" : {
-            "description" : "No Content"
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IssuedRecoveryCode"
+                }
+              }
+            }
           },
           "400" : {
             "description" : "Error",
@@ -5461,6 +5560,116 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/LoginResult"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/pin-reset" : {
+      "post" : {
+        "tags" : [ "recovery-code-controller" ],
+        "summary" : "Reset a forgotten member PIN with the recovery code",
+        "description" : "Public and rate limited. username is the phone or member number. On success the old code is used up, every session ends and the next code is returned once; if that answer is lost, sign in with the new PIN and rotate the code. 400 INVALID_RECOVERY for every refusal (unknown account, wrong or missing code, account that cannot recover, recovery paused after repeated wrong codes); 400 INVALID_REQUEST for a malformed body or PIN.",
+        "operationId" : "recoverPin",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RecoverPinRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IssuedRecoveryCode"
+                }
+              }
+            }
+          },
+          "413" : {
+            "description" : "REQUEST_TOO_LARGE: over 4 KB",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "RATE_LIMITED, with Retry-After",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "AUTH_UNAVAILABLE or SERVICE_UNAVAILABLE",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
                 }
               }
             }
@@ -13514,6 +13723,27 @@
           }
         }
       },
+      "RotateRecoveryCodeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "currentPin" : {
+            "type" : "string",
+            "pattern" : "[0-9]{6}"
+          }
+        },
+        "required" : [ "currentPin" ]
+      },
+      "IssuedRecoveryCode" : {
+        "type" : "object",
+        "properties" : {
+          "recoveryCode" : {
+            "type" : "string",
+            "description" : "Shown once; the server cannot return it again.",
+            "pattern" : "^RC-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+          }
+        },
+        "required" : [ "recoveryCode" ]
+      },
       "ClaimRequest" : {
         "type" : "object",
         "properties" : {
@@ -13657,6 +13887,26 @@
             "format" : "date-time"
           }
         }
+      },
+      "RecoverPinRequest" : {
+        "type" : "object",
+        "properties" : {
+          "username" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          },
+          "recoveryCode" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          },
+          "newPin" : {
+            "type" : "string",
+            "pattern" : "[0-9]{6}"
+          }
+        },
+        "required" : [ "newPin", "recoveryCode", "username" ]
       },
       "Login" : {
         "type" : "object",

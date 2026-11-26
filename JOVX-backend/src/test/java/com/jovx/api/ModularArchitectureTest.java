@@ -23,6 +23,8 @@ class ModularArchitectureTest {
     /** The only endpoints reachable without a role/permission check (decided by the product owner). */
     private static final Set<String> PUBLIC_OR_SESSION_ONLY = Set.of(
         "AuthController#login", "AuthController#refresh", "AuthController#logout",
+        // Public and rate limited: the recovery code is the proof (owner-approved plan).
+        "RecoveryCodeController#recoverPin",
         "SessionController#session",
         "MemberController#claim", "MemberController#publicPlans", "MemberController#avatarImage",
         "PublicPartnerController#partners", "ReferenceDefaultsController#publicDefaults",

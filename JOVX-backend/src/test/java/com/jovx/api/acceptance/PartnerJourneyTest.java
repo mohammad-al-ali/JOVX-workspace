@@ -953,12 +953,12 @@ class PartnerJourneyTest {
     Response claim(String code,String phone,String pin) throws Exception {
         return call("POST","/api/v1/member/claim",Map.of("cardCode",code,"phone",phone,"pin",pin),null);
     }
-    record SoldMember(String id,String phone,String code){}
+    record SoldMember(String id,String phone,String code,String recoveryCode){}
     SoldMember claimedMember(String root,String planId) throws Exception {
         String phone=nextPhone(),code=stockCard(root);
         var sold=sell(root,UUID.randomUUID(),phone,code,planId);assertEquals(200,sold.status(),sold.json().toString());
-        assertEquals(204,claim(code,phone,"048291").status());
-        return new SoldMember(sold.text("memberId"),phone,code);
+        var claimed=claim(code,phone,"048291");assertEquals(200,claimed.status(),claimed.json().toString());
+        return new SoldMember(sold.text("memberId"),phone,code,claimed.text("recoveryCode"));
     }
     Instant instantOf(Response r,String field){return Instant.parse(r.text(field));}
 
@@ -968,7 +968,7 @@ class PartnerJourneyTest {
         assertEquals(200,sold.status(),sold.json().toString());
         String number=sold.text("memberNumber");
         assertEquals(401,login(number,"048291").status(),"no PIN before the card claim");
-        assertEquals(204,claim(code,phone,"048291").status());
+        assertEquals(200,claim(code,phone,"048291").status());
 
         var byNumber=login(number,"048291");
         assertEquals(200,byNumber.status(),byNumber.json().toString());
@@ -1008,7 +1008,7 @@ class PartnerJourneyTest {
         assertEquals(401,login(phone,"048291").status(),"no PIN before the card claim");
         assertEquals("CARD_CLAIM_REJECTED",claim(code,nextPhone(),"048291").text("code"),"phone must match the seller's record");
         assertEquals("CARD_CLAIM_REJECTED",claim("UNKNOWN-CARD-1",phone,"048291").text("code"));
-        assertEquals(204,claim(code,phone,"048291").status());
+        assertEquals(200,claim(code,phone,"048291").status());
         var again=claim(code,phone,"112233");
         assertEquals(409,again.status());assertEquals("ACCOUNT_ALREADY_CLAIMED",again.text("code"));
 
@@ -1131,7 +1131,7 @@ class PartnerJourneyTest {
         var sold=sell(root,UUID.randomUUID(),phone,code,planId);assertEquals(200,sold.status(),sold.json().toString());
         String id=sold.text("memberId");
         TIME.advance(Duration.ofHours(1));
-        assertEquals(204,claim(code,phone,"048291").status());
+        assertEquals(200,claim(code,phone,"048291").status());
         Instant claimed=TIME.instant(),expires=instantOf(sold,"expiresAt");
 
         var member=login(phone,"048291");
@@ -1716,7 +1716,7 @@ class PartnerJourneyTest {
         var stocked=call("POST","/api/v1/admin/member-cards/batches",Map.of("batchLabel","PDF417","codes",List.of(code)),root);
         assertEquals(1,stocked.json().path("added").asInt(),stocked.json().toString());
         assertEquals(200,sell(root,UUID.randomUUID(),phone,code,planId).status());
-        assertEquals(204,claim(code,phone,"048291").status());
+        assertEquals(200,claim(code,phone,"048291").status());
         assertEquals(200,login(phone,"048291").status());
     }
 
@@ -1729,7 +1729,7 @@ class PartnerJourneyTest {
         assertEquals("بيع مباشر",jdbc.queryForObject("SELECT batch_label FROM member_cards WHERE code=?",String.class,code));
         var again=sell(root,UUID.randomUUID(),nextPhone(),code,planId);
         assertEquals(409,again.status());assertEquals("CARD_NOT_AVAILABLE",again.text("code"));
-        assertEquals(204,claim(code,phone,"048291").status());
+        assertEquals(200,claim(code,phone,"048291").status());
     }
 
     // ---- point of sale (plan decisions 6-17, 39-41, 70-73) ----
@@ -2409,7 +2409,8 @@ class PartnerJourneyTest {
             +" AND deleted_at IS NOT NULL AND expires_at=deleted_at",m.id()));
         assertEquals(1,rows("SELECT COUNT(*) FROM member_cards WHERE member_account_id=? AND status='SUSPENDED'",m.id()));
         for(String table:List.of("member_scan_tokens WHERE member_account_id","device_tokens WHERE account_id",
-                "notifications WHERE account_id","notification_mutes WHERE account_id","user_permissions WHERE user_id"))
+                "notifications WHERE account_id","notification_mutes WHERE account_id","user_permissions WHERE user_id",
+                "identity_recovery_codes WHERE account_id"))
             assertEquals(0,rows("SELECT COUNT(*) FROM "+table+"=?",m.id()),table);
         assertFalse(Files.exists(IMAGES.resolve(picture)),"the stored picture is gone");
         assertEquals(0,rows("SELECT COUNT(*) FROM pending_object_deletions WHERE object_key=?",picture));
@@ -2427,6 +2428,7 @@ class PartnerJourneyTest {
         assertEquals(401,session(access).status());assertEquals(401,refresh(last.refresh()).status());
         assertEquals(401,login(m.phone(),"048291").status());assertEquals(401,login(number,"048291").status());
         assertEquals("CARD_CLAIM_REJECTED",claim(m.code(),m.phone(),"048291").text("code"));
+        assertEquals("INVALID_RECOVERY",resetPin(m.phone(),m.recoveryCode(),"246802").text("code"));
         assertEquals("MEMBER_SCAN_INVALID",scanMember(owner.access(),owner,m.code()).text("code"));
         assertEquals("MEMBER_SCAN_INVALID",scanMember(owner.access(),owner,qr).text("code"));
         long wallet=walletBalance(partnerId);
@@ -2461,7 +2463,7 @@ class PartnerJourneyTest {
         assertEquals("CARD_NOT_AVAILABLE",sell(root,UUID.randomUUID(),m.phone(),m.code(),planId).text("code"));
         String code=stockCard(root);var resold=sell(root,UUID.randomUUID(),m.phone(),code,planId);
         assertEquals(200,resold.status(),resold.json().toString());assertNotEquals(m.id(),resold.text("memberId"));
-        assertEquals(204,claim(code,m.phone(),"135790").status());
+        assertEquals(200,claim(code,m.phone(),"135790").status());
         var fresh=login(m.phone(),"135790");assertEquals(200,fresh.status());
         assertTrue(call("GET","/api/v1/member/account-deletion",null,fresh.access()).json().path("request").isNull());
         assertEquals(0,memberPoints(resold.text("memberId")));
@@ -2528,6 +2530,113 @@ class PartnerJourneyTest {
             for(int i=0;i<4;i++)results.add(pool.submit(()->deletionStep(root,second,"completion")));
             for(var f:results){var r=f.get(30,TimeUnit.SECONDS);assertEquals(200,r.status(),r.json().toString());}
             assertEquals(1,rows("SELECT COUNT(*) FROM identity_auth_events WHERE account_id=? AND action='ACCOUNT_DELETED'",other.id()));
+        } finally {pool.shutdownNow();}
+    }
+
+    // ---- member recovery code (V23) ----
+    Response resetPin(String username,String code,String newPin) throws Exception {
+        return call("POST","/api/v1/auth/pin-reset",Map.of("username",username,"recoveryCode",code,"newPin",newPin),null);
+    }
+    Response rotateRecovery(String access,String pin) throws Exception {
+        return call("POST","/api/v1/member/recovery-code/rotation",Map.of("currentPin",pin),access);
+    }
+    static final String WRONG_RECOVERY="RC-ZZZZ-ZZZZ-ZZZZ";
+    int authEvents(String account,String action){return rows("SELECT COUNT(*) FROM identity_auth_events WHERE account_id=? AND action=?",account,action);}
+
+    @Test void theClaimIssuesACodeThatResetsThePinOnceAndEndsEverySession() throws Exception {
+        String root=superAccess();var m=claimedMember(root,plan(root,"استرداد "+UUID.randomUUID(),6,true));
+        assertTrue(m.recoveryCode().matches("RC-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}"));
+        String hash=jdbc.queryForObject("SELECT code_hash FROM identity_recovery_codes WHERE account_id=?",String.class,m.id());
+        assertTrue(hash.startsWith("{bcrypt}"));assertFalse(hash.contains(m.recoveryCode()));
+        assertEquals(1,authEvents(m.id(),"RECOVERY_CODE_ISSUED"));
+        var signedIn=login(m.phone(),"048291");
+        // Locked out of the PIN: the code is the way back in.
+        Response last=login(m.phone(),"000000");
+        for(int i=0;i<10 && last.status()!=423;i++)last=login(m.phone(),"000000");
+        assertEquals(423,last.status());
+        String number=jdbc.queryForObject("SELECT member_number FROM members WHERE account_id=?",String.class,m.id());
+
+        var done=resetPin(number,m.recoveryCode().toLowerCase(Locale.ROOT).replace("-"," "),"135790");
+        assertEquals(200,done.status(),done.json().toString());
+        String next=done.text("recoveryCode");assertNotEquals(m.recoveryCode(),next);
+        assertEquals(401,session(signedIn.access()).status());assertEquals(401,refresh(signedIn.refresh()).status());
+        assertEquals(401,login(m.phone(),"048291").status());assertEquals(200,login(m.phone(),"135790").status());
+        assertEquals(1,authEvents(m.id(),"PIN_RECOVERY_SUCCESS"));
+        assertEquals("INVALID_RECOVERY",resetPin(m.phone(),m.recoveryCode(),"246802").text("code"),"single use");
+        assertEquals(200,resetPin(m.phone(),next,"246802").status());
+        assertEquals(1,rows("SELECT COUNT(*) FROM identity_recovery_codes WHERE account_id=?",m.id()));
+    }
+
+    @Test void wrongRecoveryCodesPauseRecoveryButNeverThePinLogin() throws Exception {
+        String root=superAccess();var m=claimedMember(root,plan(root,"محاولات "+UUID.randomUUID(),6,true));
+        for(int i=0;i<5;i++){
+            var r=resetPin(m.phone(),WRONG_RECOVERY,"135790");
+            assertEquals(400,r.status());assertEquals("INVALID_RECOVERY",r.text("code"));
+        }
+        assertEquals(5,rows("SELECT failed_attempts FROM identity_recovery_codes WHERE account_id=?",m.id()),"counted although the calls failed");
+        assertEquals(4,authEvents(m.id(),"PIN_RECOVERY_FAILURE"));assertEquals(1,authEvents(m.id(),"PIN_RECOVERY_LOCKED"));
+        assertEquals("INVALID_RECOVERY",resetPin(m.phone(),m.recoveryCode(),"135790").text("code"),"paused");
+        assertEquals(0,rows("SELECT failed_pin_attempts FROM users WHERE id=?",m.id()));
+        assertEquals(200,login(m.phone(),"048291").status(),"the PIN login is untouched");
+        TIME.advance(Duration.ofMinutes(15).plusSeconds(1));
+        assertEquals(200,resetPin(m.phone(),m.recoveryCode(),"135790").status());
+    }
+
+    @Test void everyRefusedRecoveryLooksTheSame() throws Exception {
+        String root=superAccess(),planId=plan(root,"رفض "+UUID.randomUUID(),6,true);
+        var m=claimedMember(root,planId);var owner=account(AccountRole.PARTNER);
+        String unclaimedPhone=nextPhone();
+        assertEquals(200,sell(root,UUID.randomUUID(),unclaimedPhone,stockCard(root),planId).status());
+        var answers=new ArrayList<Response>();
+        answers.add(resetPin(nextPhone(),m.recoveryCode(),"135790"));
+        answers.add(resetPin("JVX-99999999",m.recoveryCode(),"135790"));
+        answers.add(resetPin(owner.phone(),m.recoveryCode(),"135790"));
+        answers.add(resetPin(unclaimedPhone,m.recoveryCode(),"135790"));
+        answers.add(resetPin(m.phone(),"not a code","135790"));
+        jdbc.update("UPDATE users SET status='SUSPENDED' WHERE id=?",m.id());
+        answers.add(resetPin(m.phone(),m.recoveryCode(),"135790"));
+        jdbc.update("UPDATE users SET status='ACTIVE' WHERE id=?",m.id());
+        for(var r:answers){assertEquals(400,r.status());assertEquals(answers.getFirst().json(),r.json());}
+        assertEquals("INVALID_RECOVERY",answers.getFirst().text("code"));
+        assertEquals(200,login(m.phone(),"048291").status(),"nothing changed");
+        assertEquals(200,resetPin(m.phone(),m.recoveryCode(),"135790").status());
+    }
+
+    @Test void membersRotateWithTheirPinAndAnAdministrativeResetRetiresTheCode() throws Exception {
+        String root=superAccess();var m=claimedMember(root,plan(root,"تدوير "+UUID.randomUUID(),6,true));
+        // As for a member who claimed before recovery codes existed.
+        jdbc.update("DELETE FROM identity_recovery_codes WHERE account_id=?",m.id());
+        String access=login(m.phone(),"048291").access();
+        var wrong=rotateRecovery(access,"000000");
+        assertEquals("CURRENT_PIN_INCORRECT",wrong.text("code"));
+        assertEquals(1,rows("SELECT failed_pin_attempts FROM users WHERE id=?",m.id()));
+        assertEquals(0,rows("SELECT COUNT(*) FROM identity_recovery_codes WHERE account_id=?",m.id()));
+        var first=rotateRecovery(access,"048291");assertEquals(200,first.status(),first.json().toString());
+        var second=rotateRecovery(access,"048291");assertEquals(200,second.status());
+        assertEquals(2,authEvents(m.id(),"RECOVERY_CODE_ROTATED"));
+        assertEquals("INVALID_RECOVERY",resetPin(m.phone(),first.text("recoveryCode"),"135790").text("code"),"replaced");
+        assertEquals(403,rotateRecovery(partner().access(),"048291").status());
+
+        assertEquals(204,call("PUT","/api/v1/admin/members/"+m.id()+"/pin",Map.of("pin","553311"),root).status());
+        assertEquals(0,rows("SELECT COUNT(*) FROM identity_recovery_codes WHERE account_id=?",m.id()));
+        assertEquals(1,authEvents(m.id(),"RECOVERY_CODE_REVOKED"));
+        assertEquals("INVALID_RECOVERY",resetPin(m.phone(),second.text("recoveryCode"),"135790").text("code"));
+        assertEquals(401,rotateRecovery(access,"048291").status(),"the reset ended the session");
+        assertEquals(200,rotateRecovery(login(m.phone(),"553311").access(),"553311").status());
+    }
+
+    @Test void oneRecoveryCodeUsedConcurrentlyWorksExactlyOnce() throws Exception {
+        String root=superAccess();var m=claimedMember(root,plan(root,"تزامن الاسترداد "+UUID.randomUUID(),6,true));
+        var pool=Executors.newFixedThreadPool(2);
+        try {
+            var barrier=new java.util.concurrent.CyclicBarrier(2);
+            var results=new ArrayList<Future<Response>>();
+            for(String pin:List.of("135790","246802"))
+                results.add(pool.submit(()->{barrier.await(5,TimeUnit.SECONDS);return resetPin(m.phone(),m.recoveryCode(),pin);}));
+            var statuses=new ArrayList<Integer>();
+            for(var f:results)statuses.add(f.get(30,TimeUnit.SECONDS).status());
+            assertEquals(List.of(200,400),statuses.stream().sorted().toList());
+            assertEquals(1,authEvents(m.id(),"PIN_RECOVERY_SUCCESS"));
         } finally {pool.shutdownNow();}
     }
 

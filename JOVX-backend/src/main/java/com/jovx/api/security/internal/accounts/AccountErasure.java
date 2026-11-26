@@ -53,6 +53,7 @@ final class AccountErasure implements MemberAccountErasure, ErasedAccounts {
         if (changed != 1) throw new IllegalStateException("Only a member account can be erased, once");
         jdbc.update("UPDATE identity_sessions SET revoked_at=? WHERE account_id=? AND revoked_at IS NULL", at, account.toString());
         jdbc.update("DELETE FROM user_permissions WHERE user_id=?", account.toString());
+        jdbc.update("DELETE FROM identity_recovery_codes WHERE account_id=?", account.toString());
         jdbc.update("INSERT INTO identity_auth_events (id,account_id,action,session_id,created_at) VALUES (?,?,'ACCOUNT_DELETED',NULL,?)",
             UUID.randomUUID().toString(), account.toString(), at);
     }
