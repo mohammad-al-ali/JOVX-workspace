@@ -2913,6 +2913,164 @@ class PartnerJourneyTest {
         assertEquals(1,rows("SELECT COUNT(*) FROM support_tickets WHERE member_account_id=?",kept.id()),"others keep theirs");
     }
 
+    // ---- member notification settings and weekly inbox (V26) ----
+    static final String WEEKLY="/api/v1/notifications/weekly",PUSH_SETTINGS="/api/v1/notifications/settings";
+    static Map<String,Object> pushSettings(boolean savings,boolean support,boolean quiet,String start,String end){
+        return Map.of("offers",true,"partners",true,"prizes",true,"store",true,"savings",savings,"orders",true,
+            "support",support,"quietHours",Map.of("enabled",quiet,"start",start,"end",end));
+    }
+    String storedNotice(String account,String kind,Instant created){
+        String id=UUID.randomUUID().toString();
+        jdbc.update("INSERT INTO notifications(id,account_id,kind,title,body,created_at) VALUES (?,?,?,'t','b',?)",
+            id,account,kind,java.sql.Timestamp.from(created));
+        return id;
+    }
+    Map<String,Object> outbox(String account,String kind){
+        return jdbc.queryForMap("SELECT o.status,o.attempts,o.last_error,o.next_attempt_at FROM notification_outbox o"
+            +" JOIN notifications n ON n.id=o.notification_id WHERE n.account_id=? AND n.kind=?"
+            +" ORDER BY n.created_at DESC LIMIT 1",account,kind);
+    }
+    void assertWaiting(String account,String kind,Instant until){
+        var row=outbox(account,kind);
+        assertEquals("PENDING",row.get("status"),kind);assertEquals("QUIET_HOURS",row.get("last_error"),kind);
+        assertEquals(0,row.get("attempts"),"waiting uses no attempt");
+        assertEquals(java.sql.Timestamp.from(until),row.get("next_attempt_at"),kind);
+    }
+    void assertSkipped(String account,String kind,String reason){
+        var row=outbox(account,kind);
+        assertEquals("SKIPPED",row.get("status"),kind);assertEquals(reason,row.get("last_error"),kind);
+    }
+
+    @Test void theWeeklyInboxPagesByCursorWithoutLosingMicrosecondsAndCountsAllWeeks() throws Exception {
+        String root=superAccess();var m=claimedMember(root,plan(root,"أسبوع "+UUID.randomUUID(),6,true));
+        String access=login(m.phone(),"048291").access();
+        jdbc.update("DELETE FROM notification_outbox WHERE notification_id IN (SELECT id FROM notifications WHERE account_id=?)",m.id());
+        jdbc.update("DELETE FROM notifications WHERE account_id=?",m.id());
+        var week=com.jovx.api.notifications.model.NotificationModels.Week.of(0,TIME.instant());
+        var shared=week.start().plusSeconds(1).plus(1,ChronoUnit.MICROS);
+        String first=storedNotice(m.id(),"SALE_RECEIPT",week.start());
+        String twinA=storedNotice(m.id(),"SUPPORT_REPLY",shared),twinB=storedNotice(m.id(),"MEMBER_MESSAGE",shared);
+        String newest=storedNotice(m.id(),"MEMBERSHIP_RENEWED",shared.plus(1,ChronoUnit.MICROS));
+        String older=storedNotice(m.id(),"SUPPORT_REPLY",week.start().minus(1,ChronoUnit.MICROS));
+        storedNotice(m.id(),"SALE_RECEIPT",week.end());
+
+        var expected=new ArrayList<String>();expected.add(newest);
+        expected.addAll(twinA.compareTo(twinB)>0?List.of(twinA,twinB):List.of(twinB,twinA));expected.add(first);
+        var seen=new ArrayList<String>();String cursor="";
+        for(int page=0;page<5;page++){
+            var r=call("GET",WEEKLY+"?limit=1"+cursor,null,access);assertEquals(200,r.status(),r.json().toString());
+            for(var n:r.json().path("items"))seen.add(n.path("id").asString());
+            assertEquals(6,r.json().path("unread").path("total").asInt(),"every week counts");
+            assertEquals(2,r.json().path("unread").path("support").asInt());
+            assertEquals(1,r.json().path("unread").path("jovx").asInt());
+            if(!r.json().path("hasMore").asBoolean()){assertTrue(r.json().path("nextBeforeId").isNull());break;}
+            cursor="&beforeCreatedAt="+r.text("nextBeforeCreatedAt")+"&beforeId="+r.text("nextBeforeId");
+        }
+        assertEquals(expected,seen,"newest first, the id breaking ties, nothing skipped or repeated");
+        var before=call("GET",WEEKLY+"?weekOffset=1",null,access).json();
+        assertEquals(1,before.path("items").size());assertEquals(older,before.path("items").get(0).path("id").asString());
+        assertEquals(week.start().toString(),before.path("weekEnd").asString());
+
+        var other=claimedMember(root,plan(root,"أسبوع آخر "+UUID.randomUUID(),6,true));
+        var theirs=call("GET",WEEKLY+"?weekOffset=1",null,login(other.phone(),"048291").access()).json();
+        assertEquals(0,theirs.path("items").size(),"only the recipient's own");
+        assertEquals(200,call("GET",WEEKLY,null,partner().access()).status());
+    }
+    @Test void switchedOffCategoriesAndQuietHoursHoldOnlyThePush() throws Exception {
+        String root=superAccess(),planId=plan(root,"هدوء "+UUID.randomUUID(),6,true);
+        var owner=partner();String partnerId=owner.created().text("partnerId");
+        var m=claimedMember(root,planId);String access=login(m.phone(),"048291").access();
+        assertEquals(403,call("GET",PUSH_SETTINGS,null,owner.access()).status());
+        var defaults=call("GET",PUSH_SETTINGS,null,access);assertEquals(200,defaults.status(),defaults.json().toString());
+        assertTrue(defaults.json().path("support").asBoolean());
+        assertFalse(defaults.json().path("quietHours").path("enabled").asBoolean());
+        String product=approvedProduct(root,owner,10000,200,null);
+        walletPost("/api/v1/admin/wallets/"+partnerId+"/topups",root,100000,UUID.randomUUID(),"CASH");
+        while(dispatcher.dispatchDue()>0){}
+
+        var now=TIME.instant().atZone(ZoneId.of("Asia/Damascus")).toLocalTime().truncatedTo(ChronoUnit.MINUTES);
+        String from=now.minusHours(1).toString(),to=now.plusHours(1).toString();
+        var until=new com.jovx.api.notifications.model.NotificationModels.QuietHours(true,LocalTime.parse(from),
+            LocalTime.parse(to)).endOfWindow(TIME.instant()).orElseThrow();
+        assertEquals("INVALID_QUIET_HOURS",call("PUT",PUSH_SETTINGS,pushSettings(true,true,true,from,from),access).text("code"));
+        for(int i=0;i<2;i++){
+            var saved=call("PUT",PUSH_SETTINGS,pushSettings(true,false,true,from,to),access);
+            assertEquals(200,saved.status(),saved.json().toString());assertEquals(saved.json(),call("GET",PUSH_SETTINGS,null,access).json());
+        }
+        assertEquals(1,rows("SELECT COUNT(*) FROM notification_push_settings WHERE account_id=?",m.id()));
+
+        String sale=sellProducts(owner.access(),UUID.randomUUID(),scanMember(owner.access(),owner,m.code()).text("scanId"),product,1).text("id");
+        assertEquals(201,cancel(owner.access(),sale).status());
+        String ticket=openTicket(access,UUID.randomUUID(),"سؤال","نص").json().path("ticket").path("id").asString();
+        assertEquals(201,answerTicket(root,SUPPORT_ADMIN,ticket,UUID.randomUUID(),"رد").status());
+        while(dispatcher.dispatchDue()>0){}
+        assertWaiting(m.id(),"SALE_RECEIPT",until);
+        assertSkipped(m.id(),"SUPPORT_REPLY","CATEGORY_OFF");
+        assertSkipped(m.id(),"SALE_CANCEL_REQUESTED","PUSH_NOT_CONFIGURED");
+        var box=inbox(access);
+        for(String kind:List.of("SALE_RECEIPT","SUPPORT_REPLY","SALE_CANCEL_REQUESTED"))
+            assertFalse(kind(box,kind).isMissingNode(),kind+" stays in the inbox");
+        var asked=kind(box,"SALE_CANCEL_REQUESTED");
+        assertEquals("ACCOUNT",asked.path("category").asString());assertEquals("HIGH",asked.path("priority").asString());
+        assertFalse(asked.path("data").path("cancellationId").asString().isEmpty());
+
+        // Switching quiet hours off makes the waiting push due at once.
+        assertEquals(200,call("PUT",PUSH_SETTINGS,pushSettings(false,false,false,from,to),access).status());
+        while(dispatcher.dispatchDue()>0){}
+        assertSkipped(m.id(),"SALE_RECEIPT","CATEGORY_OFF");
+
+        // And a window that is left alone releases the push when it ends.
+        assertEquals(200,call("PUT",PUSH_SETTINGS,pushSettings(false,false,true,from,to),access).status());
+        // Later than the notice of the membership sale, so the newest one below is the renewal's.
+        TIME.advance(Duration.ofSeconds(1));
+        assertEquals(200,call("POST","/api/v1/admin/members/"+m.id()+"/renewals",Map.of("requestId",UUID.randomUUID(),"planId",planId,
+            "payment",Map.of("method","CASH")),root).status());
+        while(dispatcher.dispatchDue()>0){}
+        assertWaiting(m.id(),"MEMBERSHIP_RENEWED",until);
+        TIME.instant=until.minusSeconds(1);while(dispatcher.dispatchDue()>0){}
+        assertWaiting(m.id(),"MEMBERSHIP_RENEWED",until);
+        TIME.instant=until;while(dispatcher.dispatchDue()>0){}
+        assertSkipped(m.id(),"MEMBERSHIP_RENEWED","PUSH_NOT_CONFIGURED");
+    }
+    @Test void readingASupportConversationReadsTheNotificationsOfTheRepliesShown() throws Exception {
+        String root=superAccess();var m=claimedMember(root,plan(root,"قراءة "+UUID.randomUUID(),6,true));
+        String access=login(m.phone(),"048291").access();
+        String ticket=openTicket(access,UUID.randomUUID(),"أولى","نص").json().path("ticket").path("id").asString();
+        String second=openTicket(access,UUID.randomUUID(),"ثانية","نص").json().path("ticket").path("id").asString();
+        var replies=new ArrayList<String>();
+        for(String target:List.of(ticket,ticket,second)){
+            TIME.advance(Duration.ofSeconds(1));
+            replies.add(answerTicket(root,SUPPORT_ADMIN,target,UUID.randomUUID(),"رد").json().path("message").path("id").asString());
+        }
+        String unread="SELECT COUNT(*) FROM notifications WHERE account_id=? AND kind='SUPPORT_REPLY' AND read_at IS NULL"
+            +" AND data->>'ticketId'=?";
+        assertEquals(204,ticketStep(access,SUPPORT,ticket,"read?upToMessageId="+replies.get(0)).status());
+        assertEquals(1,rows(unread,m.id(),ticket),"the later reply stays unread");
+        assertEquals(1,rows(unread,m.id(),second));
+        var summary=call("GET",WEEKLY,null,access).json().path("unread");
+        assertEquals(2,summary.path("support").asInt());
+        for(int i=0;i<2;i++)assertEquals(204,ticketStep(access,SUPPORT,ticket,"read").status());
+        assertEquals(0,rows(unread,m.id(),ticket));assertEquals(1,rows(unread,m.id(),second),"another ticket is untouched");
+        assertEquals(1,rows("SELECT COUNT(*) FROM notifications WHERE account_id=? AND kind='MEMBERSHIP_RENEWED' AND read_at IS NULL",m.id()));
+    }
+    @Test void devicesKeepVersionAndLocaleAndDeletionRemovesThePushSettings() throws Exception {
+        String root=superAccess();var m=claimedMember(root,plan(root,"جهاز "+UUID.randomUUID(),6,true));
+        String access=login(m.phone(),"048291").access(),token="device-"+UUID.randomUUID();
+        assertEquals(204,call("PUT","/api/v1/devices/token",Map.of("token",token,"platform","ANDROID","appVersion","1.4.0","locale","ar"),access).status());
+        assertEquals(1,rows("SELECT COUNT(*) FROM device_tokens WHERE token=? AND app_version='1.4.0' AND locale='ar'",token));
+        assertEquals(204,call("PUT","/api/v1/devices/token",Map.of("token",token,"platform","ANDROID"),access).status());
+        assertEquals(1,rows("SELECT COUNT(*) FROM device_tokens WHERE token=? AND app_version IS NULL AND locale IS NULL",token));
+
+        assertEquals(200,call("PUT",PUSH_SETTINGS,pushSettings(false,true,true,"22:00","08:00"),access).status());
+        for(String broken:List.of("quiet_start='08:00'","quiet_end='08:00:30'"))
+            assertThrows(org.springframework.dao.DataAccessException.class,
+                ()->jdbc.update("UPDATE notification_push_settings SET "+broken+" WHERE account_id=?",m.id()));
+        assertEquals(200,deletionStep(root,processingDeletion(root,m),"completion").status());
+        assertEquals(0,rows("SELECT COUNT(*) FROM notification_push_settings WHERE account_id=?",m.id()));
+        assertEquals(0,rows("SELECT COUNT(*) FROM device_tokens WHERE account_id=?",m.id()));
+        assertEquals(401,call("PUT",PUSH_SETTINGS,pushSettings(true,true,false,"22:00","08:00"),access).status());
+    }
+
     // ---- member saved location (V25) ----
     static final String LOCATION="/api/v1/member/location",LOCATION_REPORT="/api/v1/admin/reports/member-locations";
     Response saveLocation(String access,double latitude,double longitude,Instant captured) throws Exception {

@@ -27,20 +27,20 @@ $DeviceRequestCopyWith<DeviceRequest> get copyWith => _$DeviceRequestCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as DeviceRequest;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is DeviceRequest&&(identical(other.token, _this.token) || other.token == _this.token)&&(identical(other.platform, _this.platform) || other.platform == _this.platform)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is DeviceRequest&&(identical(other.token, _this.token) || other.token == _this.token)&&(identical(other.platform, _this.platform) || other.platform == _this.platform)&&(identical(other.appVersion, _this.appVersion) || other.appVersion == _this.appVersion)&&(identical(other.locale, _this.locale) || other.locale == _this.locale)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
 }
 
 
 @override
 int get hashCode {
   final _this = this as DeviceRequest;
-  return Object.hash(runtimeType,_this.token,_this.platform,const DeepCollectionEquality().hash(_this.additionalProperties));
+  return Object.hash(runtimeType,_this.token,_this.platform,_this.appVersion,_this.locale,const DeepCollectionEquality().hash(_this.additionalProperties));
 }
 
 @override
 String toString() {
   final _this = this as DeviceRequest;
-  return 'DeviceRequest(token: ${_this.token}, platform: ${_this.platform}, additionalProperties: ${_this.additionalProperties})';
+  return 'DeviceRequest(token: ${_this.token}, platform: ${_this.platform}, appVersion: ${_this.appVersion}, locale: ${_this.locale}, additionalProperties: ${_this.additionalProperties})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $DeviceRequestCopyWith<$Res>  {
   factory $DeviceRequestCopyWith(DeviceRequest value, $Res Function(DeviceRequest) _then) = _$DeviceRequestCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(required: true, disallowNullValue: true) String token,@JsonKey(required: true, disallowNullValue: true, fromJson: DeviceRequest._read_platform, toJson: DeviceRequest._write_platform) DeviceRequestPlatform platform,@JsonKey(readValue: DeviceRequest._extras, fromJson: DeviceRequest._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
+@JsonKey(required: true, disallowNullValue: true) String token,@JsonKey(required: true, disallowNullValue: true, fromJson: DeviceRequest._read_platform, toJson: DeviceRequest._write_platform) DeviceRequestPlatform platform,@JsonKey(includeIfNull: false) String? appVersion,@JsonKey(includeIfNull: false) String? locale,@JsonKey(readValue: DeviceRequest._extras, fromJson: DeviceRequest._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
 });
 
 
@@ -68,11 +68,13 @@ class _$DeviceRequestCopyWithImpl<$Res>
 
 /// Create a copy of DeviceRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? token = null,Object? platform = null,Object? additionalProperties = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? token = null,Object? platform = null,Object? appVersion = freezed,Object? locale = freezed,Object? additionalProperties = null,}) {
   return _then(DeviceRequest(
 token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
 as String,platform: null == platform ? _self.platform : platform // ignore: cast_nullable_to_non_nullable
-as DeviceRequestPlatform,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
+as DeviceRequestPlatform,appVersion: freezed == appVersion ? _self.appVersion : appVersion // ignore: cast_nullable_to_non_nullable
+as String?,locale: freezed == locale ? _self.locale : locale // ignore: cast_nullable_to_non_nullable
+as String?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>,
   ));
 }

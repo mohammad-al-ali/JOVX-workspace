@@ -109,6 +109,12 @@ public class SupportRepository {
         message.toString(), ticket.toString()));
   }
 
+  /** When a message of the ticket was written; empty when the ticket has no such message. */
+  public Optional<Instant> writtenAt(UUID ticket, UUID message) {
+    return first(jdbc.query("SELECT created_at FROM support_messages WHERE id=? AND ticket_id=?",
+        (r, i) -> instant(r, 1), message.toString(), ticket.toString()));
+  }
+
   /** Up to {@code limit} messages older than the position (null: from the latest), newest first. */
   public List<Message> messagesBefore(UUID ticket, Long position, int limit) {
     var sql = "SELECT " + MESSAGE_COLUMNS + " FROM support_messages WHERE ticket_id=?";

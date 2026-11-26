@@ -1,8 +1,16 @@
 package com.jovx.api.notifications.model;
 
+import com.jovx.api.notifications.api.Notifier;
+import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.TemporalAdjusters;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -17,6 +25,14 @@ public final class NotificationModels {
 
   public enum Audience { MEMBER, PARTNER }
 
+  /** How the app groups a notification. Derived from its kind, never stored. */
+  public enum Category { MEMBERSHIP, SUPPORT, SAVINGS, ACCOUNT, STORE, GENERAL }
+
+  public enum Priority { NORMAL, HIGH }
+
+  /** Quiet hours and inbox weeks follow this clock. */
+  public static final ZoneId DAMASCUS = ZoneId.of("Asia/Damascus");
+
   /** What the recipient did with a notification; each type is recorded once per notification. */
   public enum EventType { OPENED, CLICKED, DESTINATION_OPENED }
 
@@ -26,6 +42,111 @@ public final class NotificationModels {
   public record Notification(
       UUID id, UUID accountId, String kind, String title, String body, Map<String, String> data, Instant createdAt,
       Instant readAt) {}
+
+  /** What the app needs to group a notification and to open its destination. */
+  public record Presentation(Category category, String actionType, String actionValue, Priority priority) {
+    private static final String NONE = "none";
+
+    /** An unknown kind is general, opens nothing and is of normal priority. */
+    public static Presentation of(String kind, Map<String, String> data) {
+      return switch (kind) {
+        case Notifier.MEMBERSHIP_RENEWED, Notifier.MEMBERSHIP_EXPIRING -> normal(Category.MEMBERSHIP, "membership");
+        case Notifier.SUPPORT_REPLY -> new Presentation(Category.SUPPORT, "support",
+            data.getOrDefault("ticketId", ""), Priority.NORMAL);
+        case Notifier.SALE_RECEIPT -> normal(Category.SAVINGS, "savings");
+        // The app has no cancellation screen; data.cancellationId stays available to it.
+        case Notifier.SALE_CANCEL_REQUESTED -> new Presentation(Category.ACCOUNT, "savings", "", Priority.HIGH);
+        // Partner kinds: only destinations the partner app already knows.
+        case Notifier.LOW_BALANCE, Notifier.WALLET_REQUEST_RESULT -> normal(Category.ACCOUNT, "partner_wallet");
+        case Notifier.SALE_CANCEL_RESULT -> normal(Category.ACCOUNT, NONE);
+        case Notifier.PRODUCT_REVIEWED -> normal(Category.STORE, NONE);
+        case Notifier.ADMIN_MESSAGE -> normal(Category.GENERAL, "partner_notifications");
+        default -> normal(Category.GENERAL, NONE);
+      };
+    }
+
+    private static Presentation normal(Category category, String actionType) {
+      return new Presentation(category, actionType, "", Priority.NORMAL);
+    }
+  }
+
+  /**
+   * A daily window in Damascus time during which pushes wait: the start is inside, the end is not, and a
+   * window whose start is later than its end passes midnight. Start and end differ.
+   */
+  public record QuietHours(boolean enabled, LocalTime start, LocalTime end) {
+    public static final QuietHours DEFAULT = new QuietHours(false, LocalTime.of(22, 0), LocalTime.of(8, 0));
+
+    /** When the window holding {@code now} ends; empty outside the window or while switched off. */
+    public Optional<Instant> endOfWindow(Instant now) {
+      if (!enabled) return Optional.empty();
+      var local = now.atZone(DAMASCUS);
+      LocalTime time = local.toLocalTime();
+      boolean overnight = start.isAfter(end);
+      boolean afterStart = !time.isBefore(start), beforeEnd = time.isBefore(end);
+      boolean inside = overnight ? afterStart || beforeEnd : afterStart && beforeEnd;
+      if (!inside) return Optional.empty();
+      LocalDate day = overnight && afterStart ? local.toLocalDate().plusDays(1) : local.toLocalDate();
+      var at = day.atTime(end).atZone(DAMASCUS);
+      // A repeated wall-clock hour: never answer an instant that has already passed.
+      if (!at.toInstant().isAfter(now)) at = at.withLaterOffsetAtOverlap();
+      return Optional.of(at.toInstant());
+    }
+  }
+
+  /** A member's push switches and quiet hours; without a stored row the {@link #DEFAULT} applies. */
+  public record PushSettings(boolean offers, boolean partners, boolean prizes, boolean store, boolean savings,
+      boolean orders, boolean support, QuietHours quietHours) {
+    public static final PushSettings DEFAULT =
+        new PushSettings(true, true, true, true, true, true, true, QuietHours.DEFAULT);
+
+    /** Membership, account and general pushes have no switch. */
+    public boolean allows(Category category) {
+      return switch (category) {
+        case SAVINGS -> savings;
+        case SUPPORT -> support;
+        case STORE -> store;
+        case MEMBERSHIP, ACCOUNT, GENERAL -> true;
+      };
+    }
+  }
+
+  /** Saturday 00:00 up to, not including, the next Saturday 00:00 in Damascus. */
+  public record Week(Instant start, Instant end) {
+    /** About a hundred years back. */
+    public static final int MAX_OFFSET = 5200;
+
+    /** The week holding {@code now}, moved {@code offset} weeks into the past. */
+    public static Week of(int offset, Instant now) {
+      LocalDate saturday = now.atZone(DAMASCUS).toLocalDate()
+          .with(TemporalAdjusters.previousOrSame(DayOfWeek.SATURDAY)).minusWeeks(offset);
+      return new Week(saturday.atStartOfDay(DAMASCUS).toInstant(),
+          saturday.plusWeeks(1).atStartOfDay(DAMASCUS).toInstant());
+    }
+
+    public boolean contains(Instant instant) {
+      return !instant.isBefore(start) && instant.isBefore(end);
+    }
+  }
+
+  /** The last item of a page: the next page holds what is older, or equally old with a smaller id. */
+  public record Cursor(Instant createdAt, UUID id) {
+    /** Empty unless both are present and well formed; the time is no finer than the stored microseconds. */
+    public static Optional<Cursor> parse(String createdAt, String id) {
+      if (createdAt == null || id == null) return Optional.empty();
+      try {
+        Instant at = Instant.parse(createdAt);
+        UUID uuid = UUID.fromString(id);
+        if (at.getNano() % 1000 != 0 || !uuid.toString().equalsIgnoreCase(id)) return Optional.empty();
+        return Optional.of(new Cursor(at, uuid));
+      } catch (DateTimeParseException | IllegalArgumentException e) {
+        return Optional.empty();
+      }
+    }
+  }
+
+  /** Unread notifications of one recipient, whatever their week. */
+  public record Unread(long total, long support, long jovx) {}
 
   /** A due outbox row joined with what the push needs. */
   public record Pending(UUID notificationId, UUID accountId, String kind, String title, String body,

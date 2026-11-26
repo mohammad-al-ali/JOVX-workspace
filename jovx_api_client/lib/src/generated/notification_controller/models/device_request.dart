@@ -24,6 +24,10 @@ class const DeviceRequest({
   )
   required final DeviceRequestPlatform platform,
 
+  @JsonKey(includeIfNull: false) final String? appVersion,
+
+  @JsonKey(includeIfNull: false) final String? locale,
+
   @JsonKey(
     readValue: DeviceRequest._extras,
     fromJson: DeviceRequest._readExtras,
@@ -31,7 +35,12 @@ class const DeviceRequest({
   )
   final Map<String, Object?> additionalProperties = const {},
 }) with _$DeviceRequest {
-  static const _knownKeys = <String>{"token", "platform"};
+  static const _knownKeys = <String>{
+    "token",
+    "platform",
+    "appVersion",
+    "locale",
+  };
 
   factory DeviceRequest.fromJson(Map<String, Object?> json) =>
       _$DeviceRequestFromJson(json);

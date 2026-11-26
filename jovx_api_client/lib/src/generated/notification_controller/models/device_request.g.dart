@@ -15,6 +15,8 @@ DeviceRequest _$DeviceRequestFromJson(Map<String, dynamic> json) {
   return DeviceRequest(
     token: json['token'] as String,
     platform: DeviceRequest._read_platform(json['platform']),
+    appVersion: json['appVersion'] as String?,
+    locale: json['locale'] as String?,
     additionalProperties:
         DeviceRequest._extras(json, 'additionalProperties') == null
         ? const {}
@@ -28,4 +30,6 @@ Map<String, dynamic> _$DeviceRequestToJson(DeviceRequest instance) =>
     <String, dynamic>{
       'token': instance.token,
       'platform': ?DeviceRequest._write_platform(instance.platform),
+      'appVersion': ?instance.appVersion,
+      'locale': ?instance.locale,
     };

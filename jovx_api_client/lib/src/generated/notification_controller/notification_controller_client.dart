@@ -9,9 +9,9 @@ import 'package:retrofit/retrofit.dart'
         RestApi,
         Extras,
         CancelRequest,
+        GET,
         PUT,
         POST,
-        GET,
         ParseErrorLogger,
         Body,
         Headers,
@@ -31,8 +31,10 @@ import 'models/message_request.dart' show MessageRequest;
 import 'models/message_result.dart' show MessageResult;
 import 'models/preference_change.dart' as models show PreferenceChange;
 import 'models/preference_view.dart' as models show PreferenceView;
+import 'models/push_settings_body.dart' show PushSettingsBody;
 import 'models/sent_message_view.dart' as models show SentMessageView;
 import 'models/setting_view.dart' as models show SettingView;
+import 'models/weekly_inbox_view.dart' show WeeklyInboxView;
 
 part 'notification_controller_client.g.dart';
 
@@ -45,6 +47,114 @@ abstract class NotificationControllerClient {
 
   final Dio _transport;
 
+  Future<PushSettingsBody> _readPushSettingsWithOptions({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/v1/notifications/settings",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return PushSettingsBody.fromJson(response.data as Map<String, Object?>);
+  }
+
+  /// The member's push switches per category and quiet hours
+  ///
+  /// Before the first save every category is on and quiet hours are off (22:00 to 08:00).
+  @GET('/api/v1/notifications/settings')
+  Future<PushSettingsBody> readPushSettings({
+    @Extras()
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    @CancelRequest() CancelToken? cancelToken,
+    Options? options,
+  });
+  Future<PushSettingsBody> _savePushSettingsWithOptions({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required PushSettingsBody body,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "PUT",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry
+            in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/v1/notifications/settings",
+      options: _options,
+      data: convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+    return PushSettingsBody.fromJson(response.data as Map<String, Object?>);
+  }
+
+  /// Replace the member's push switches and quiet hours
+  ///
+  /// Send every field. A switched-off category blocks its push only; the notification still reaches the inbox. Membership and account pushes cannot be switched off. Quiet hours are Damascus time, start inclusive and end exclusive, and may pass midnight; pushes wait until they end, except a request to cancel a purchase. A kind muted through /notifications/preferences stays blocked whatever is set here. 400 INVALID_REQUEST for a missing field or a time that is not HH:mm; INVALID_QUIET_HOURS when start equals end.
+  @PUT('/api/v1/notifications/settings')
+  @Headers({'Content-Type': 'application/json'})
+  Future<PushSettingsBody> savePushSettings({
+    @Extras()
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    @CancelRequest() CancelToken? cancelToken,
+    Options? options,
+    @Body() required PushSettingsBody body,
+  });
   Future<List<models.PreferenceView>> preferences({
     Map<String, Object?> extra = const {
       "openapi.servers": [
@@ -662,6 +772,73 @@ abstract class NotificationControllerClient {
     @Query('offset') int? offset,
     @Query('limit') int? limit,
   });
+  Future<WeeklyInboxView> _weeklyInboxWithOptions({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    int? weekOffset,
+    String? beforeCreatedAt,
+    String? beforeId,
+    int? limit,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/v1/notifications/weekly",
+      options: _options,
+      queryParameters: <String, Object?>{
+        if (weekOffset != null) "weekOffset": weekOffset,
+        if (beforeCreatedAt != null) "beforeCreatedAt": beforeCreatedAt,
+        if (beforeId != null) "beforeId": beforeId,
+        if (limit != null) "limit": limit,
+      },
+      cancelToken: cancelToken,
+    );
+    return WeeklyInboxView.fromJson(response.data as Map<String, Object?>);
+  }
+
+  /// One week of the inbox, newest first, with the unread counts
+  ///
+  /// A week runs from Saturday 00:00 to the next Saturday in Asia/Damascus; weekOffset 0 is the current one, up to 5200 weeks back. limit is 1 to 100. While hasMore is true pass nextBeforeCreatedAt and nextBeforeId, unchanged, as beforeCreatedAt and beforeId with the same weekOffset. unread covers every week. Reading marks nothing. 400 INVALID_WEEK for a weekOffset outside 0 to 5200; INVALID_CURSOR when only one cursor part is given, one is malformed or the time is outside the week.
+  @GET('/api/v1/notifications/weekly')
+  Future<WeeklyInboxView> weeklyInbox({
+    @Extras()
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    @CancelRequest() CancelToken? cancelToken,
+    Options? options,
+    @Query('weekOffset') int? weekOffset,
+
+    /// nextBeforeCreatedAt of the previous page
+    @Query('beforeCreatedAt') String? beforeCreatedAt,
+
+    /// nextBeforeId of the previous page
+    @Query('beforeId') String? beforeId,
+    @Query('limit') int? limit,
+  });
   Future<DeliveryStats> _statsWithOptions({
     Map<String, Object?> extra = const {
       "openapi.servers": [
@@ -713,6 +890,67 @@ abstract class NotificationControllerClient {
 class _NotificationControllerClientWithOptions
     extends _NotificationControllerClient {
   _NotificationControllerClientWithOptions(Dio dio) : super._(dio, dio);
+
+  @override
+  Future<PushSettingsBody> readPushSettings({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+  }) {
+    return options == null
+        ? super.readPushSettings(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+          )
+        : _readPushSettingsWithOptions(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+          );
+  }
+
+  @override
+  Future<PushSettingsBody> savePushSettings({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required PushSettingsBody body,
+  }) {
+    return options == null
+        ? super.savePushSettings(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            body: body,
+          )
+        : _savePushSettingsWithOptions(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            body: body,
+          );
+  }
 
   @override
   Future<void> registerDevice({
@@ -969,6 +1207,47 @@ class _NotificationControllerClientWithOptions
             cancelToken: cancelToken,
             options: options,
             offset: offset,
+            limit: limit,
+          );
+  }
+
+  @override
+  Future<WeeklyInboxView> weeklyInbox({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    int? weekOffset,
+    String? beforeCreatedAt,
+    String? beforeId,
+    int? limit,
+  }) {
+    return options == null
+        ? super.weeklyInbox(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            weekOffset: weekOffset,
+            beforeCreatedAt: beforeCreatedAt,
+            beforeId: beforeId,
+            limit: limit,
+          )
+        : _weeklyInboxWithOptions(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            weekOffset: weekOffset,
+            beforeCreatedAt: beforeCreatedAt,
+            beforeId: beforeId,
             limit: limit,
           );
   }

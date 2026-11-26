@@ -901,6 +901,154 @@
         }
       }
     },
+    "/api/v1/notifications/settings" : {
+      "get" : {
+        "tags" : [ "notification-controller" ],
+        "summary" : "The member's push switches per category and quiet hours",
+        "description" : "Before the first save every category is on and quiet hours are off (22:00 to 08:00).",
+        "operationId" : "readPushSettings",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PushSettingsBody"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "notification-controller" ],
+        "summary" : "Replace the member's push switches and quiet hours",
+        "description" : "Send every field. A switched-off category blocks its push only; the notification still reaches the inbox. Membership and account pushes cannot be switched off. Quiet hours are Damascus time, start inclusive and end exclusive, and may pass midnight; pushes wait until they end, except a request to cancel a purchase. A kind muted through /notifications/preferences stays blocked whatever is set here. 400 INVALID_REQUEST for a missing field or a time that is not HH:mm; INVALID_QUIET_HOURS when start equals end.",
+        "operationId" : "savePushSettings",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PushSettingsBody"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PushSettingsBody"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/notifications/preferences" : {
       "get" : {
         "tags" : [ "notification-controller" ],
@@ -4905,7 +5053,7 @@
       "post" : {
         "tags" : [ "member-support-controller" ],
         "summary" : "Mark the ticket's support messages as read by the member",
-        "description" : "Call it when the conversation is shown, with upToMessageId=<id of the newest message shown> so that later ones stay unread; without it every message is marked. Repeating it changes nothing. 400 INVALID_REQUEST for an id that is not a message of this ticket; 404 SUPPORT_TICKET_NOT_FOUND.",
+        "description" : "Call it when the conversation is shown, with upToMessageId=<id of the newest message shown> so that later ones stay unread; without it every message is marked. The notifications of the replies marked this way become read too. Repeating it changes nothing. 400 INVALID_REQUEST for an id that is not a message of this ticket; 404 SUPPORT_TICKET_NOT_FOUND.",
         "operationId" : "markSupportTicketRead",
         "parameters" : [ {
           "name" : "id",
@@ -10530,6 +10678,112 @@
         }
       }
     },
+    "/api/v1/notifications/weekly" : {
+      "get" : {
+        "tags" : [ "notification-controller" ],
+        "summary" : "One week of the inbox, newest first, with the unread counts",
+        "description" : "A week runs from Saturday 00:00 to the next Saturday in Asia/Damascus; weekOffset 0 is the current one, up to 5200 weeks back. limit is 1 to 100. While hasMore is true pass nextBeforeCreatedAt and nextBeforeId, unchanged, as beforeCreatedAt and beforeId with the same weekOffset. unread covers every week. Reading marks nothing. 400 INVALID_WEEK for a weekOffset outside 0 to 5200; INVALID_CURSOR when only one cursor part is given, one is malformed or the time is outside the week.",
+        "operationId" : "weeklyInbox",
+        "parameters" : [ {
+          "name" : "weekOffset",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "name" : "beforeCreatedAt",
+          "in" : "query",
+          "description" : "nextBeforeCreatedAt of the previous page",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "beforeId",
+          "in" : "query",
+          "description" : "nextBeforeId of the previous page",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 30
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WeeklyInboxView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/support/tickets/{id}" : {
       "get" : {
         "tags" : [ "member-support-controller" ],
@@ -13038,6 +13292,53 @@
         },
         "required" : [ "permissions" ]
       },
+      "PushSettingsBody" : {
+        "type" : "object",
+        "properties" : {
+          "offers" : {
+            "type" : "boolean"
+          },
+          "partners" : {
+            "type" : "boolean"
+          },
+          "prizes" : {
+            "type" : "boolean"
+          },
+          "store" : {
+            "type" : "boolean"
+          },
+          "savings" : {
+            "type" : "boolean"
+          },
+          "orders" : {
+            "type" : "boolean"
+          },
+          "support" : {
+            "type" : "boolean"
+          },
+          "quietHours" : {
+            "$ref" : "#/components/schemas/QuietHoursBody"
+          }
+        },
+        "required" : [ "offers", "orders", "partners", "prizes", "quietHours", "savings", "store", "support" ]
+      },
+      "QuietHoursBody" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "start" : {
+            "type" : "string",
+            "pattern" : "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "end" : {
+            "type" : "string",
+            "pattern" : "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          }
+        },
+        "required" : [ "enabled", "end", "start" ]
+      },
       "PreferenceChange" : {
         "type" : "object",
         "properties" : {
@@ -13153,6 +13454,18 @@
           "platform" : {
             "type" : "string",
             "enum" : [ "ANDROID", "IOS", "WEB" ]
+          },
+          "appVersion" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 64,
+            "minLength" : 0,
+            "pattern" : "^[^\\p{Cc}]*$"
+          },
+          "locale" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 32,
+            "minLength" : 0,
+            "pattern" : "^[^\\p{Cc}]*$"
           }
         },
         "required" : [ "platform", "token" ]
@@ -15603,8 +15916,85 @@
           },
           "read" : {
             "type" : "boolean"
+          },
+          "category" : {
+            "type" : "string",
+            "enum" : [ "MEMBERSHIP", "SUPPORT", "SAVINGS", "ACCOUNT", "STORE", "GENERAL" ]
+          },
+          "actionType" : {
+            "type" : "string",
+            "description" : "Where a tap leads: membership, support, savings, partner_wallet, partner_notifications or none"
+          },
+          "actionValue" : {
+            "type" : "string",
+            "description" : "The ticket id when actionType is support, otherwise empty"
+          },
+          "priority" : {
+            "type" : "string",
+            "enum" : [ "NORMAL", "HIGH" ]
           }
-        }
+        },
+        "required" : [ "actionType", "actionValue", "body", "category", "createdAt", "data", "id", "kind", "priority", "read", "title" ]
+      },
+      "UnreadSummaryView" : {
+        "type" : "object",
+        "properties" : {
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "support" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "store" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "rewards" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "jovx" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "jovx", "rewards", "store", "support", "total" ]
+      },
+      "WeeklyInboxView" : {
+        "type" : "object",
+        "properties" : {
+          "weekStart" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "weekEnd" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/NotificationView"
+            }
+          },
+          "hasMore" : {
+            "type" : "boolean"
+          },
+          "nextBeforeCreatedAt" : {
+            "type" : [ "string", "null" ],
+            "description" : "UTC time with up to microseconds; send it back unchanged as beforeCreatedAt"
+          },
+          "nextBeforeId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "unread" : {
+            "$ref" : "#/components/schemas/UnreadSummaryView"
+          }
+        },
+        "required" : [ "hasMore", "items", "nextBeforeCreatedAt", "nextBeforeId", "unread", "weekEnd", "weekStart" ]
       },
       "SupportTicketSummaryView" : {
         "type" : "object",

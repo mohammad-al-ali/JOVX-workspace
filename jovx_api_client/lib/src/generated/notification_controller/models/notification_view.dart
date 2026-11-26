@@ -2,6 +2,9 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'notification_view_category.dart';
+import 'notification_view_priority.dart';
+
 part 'notification_view.freezed.dart';
 part 'notification_view.g.dart';
 
@@ -12,26 +15,50 @@ part 'notification_view.g.dart';
   disallowUnrecognizedKeys: false,
 )
 class const NotificationView({
-  @JsonKey(disallowNullValue: true, includeIfNull: false) final String? id,
+  @JsonKey(required: true, disallowNullValue: true) required final String id,
 
-  @JsonKey(disallowNullValue: true, includeIfNull: false) final String? kind,
+  @JsonKey(required: true, disallowNullValue: true) required final String kind,
 
-  @JsonKey(disallowNullValue: true, includeIfNull: false) final String? title,
+  @JsonKey(required: true, disallowNullValue: true) required final String title,
 
-  @JsonKey(disallowNullValue: true, includeIfNull: false) final String? body,
+  @JsonKey(required: true, disallowNullValue: true) required final String body,
 
-  @JsonKey(disallowNullValue: true, includeIfNull: false)
-  final Map<String, String>? data,
+  @JsonKey(required: true, disallowNullValue: true)
+  required final Map<String, String> data,
 
   @JsonKey(
+    required: true,
     disallowNullValue: true,
-    includeIfNull: false,
     fromJson: NotificationView._read_createdAt,
     toJson: NotificationView._write_createdAt,
   )
-  final DateTime? createdAt,
+  required final DateTime createdAt,
 
-  @JsonKey(disallowNullValue: true, includeIfNull: false) final bool? read,
+  @JsonKey(required: true, disallowNullValue: true) required final bool read,
+
+  @JsonKey(
+    required: true,
+    disallowNullValue: true,
+    fromJson: NotificationView._read_category,
+    toJson: NotificationView._write_category,
+  )
+  required final NotificationViewCategory category,
+
+  /// Where a tap leads: membership, support, savings, partner_wallet, partner_notifications or none
+  @JsonKey(required: true, disallowNullValue: true)
+  required final String actionType,
+
+  /// The ticket id when actionType is support, otherwise empty
+  @JsonKey(required: true, disallowNullValue: true)
+  required final String actionValue,
+
+  @JsonKey(
+    required: true,
+    disallowNullValue: true,
+    fromJson: NotificationView._read_priority,
+    toJson: NotificationView._write_priority,
+  )
+  required final NotificationViewPriority priority,
 
   @JsonKey(
     readValue: NotificationView._extras,
@@ -48,15 +75,27 @@ class const NotificationView({
     "data",
     "createdAt",
     "read",
+    "category",
+    "actionType",
+    "actionValue",
+    "priority",
   };
 
   factory NotificationView.fromJson(Map<String, Object?> json) =>
       _$NotificationViewFromJson(json);
 
-  static DateTime? _read_createdAt(Object? value) =>
-      value == null ? null : DateTime.parse(value as String).toUtc();
-  static Object? _write_createdAt(DateTime? value) =>
-      value?.toUtc().toIso8601String();
+  static DateTime _read_createdAt(Object? value) =>
+      DateTime.parse(value as String).toUtc();
+  static Object? _write_createdAt(DateTime value) =>
+      value.toUtc().toIso8601String();
+  static NotificationViewCategory _read_category(Object? value) =>
+      NotificationViewCategory.fromJson(value);
+  static Object? _write_category(NotificationViewCategory value) =>
+      value.toJson();
+  static NotificationViewPriority _read_priority(Object? value) =>
+      NotificationViewPriority.fromJson(value);
+  static Object? _write_priority(NotificationViewPriority value) =>
+      value.toJson();
   static Object? _extras(Map map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,

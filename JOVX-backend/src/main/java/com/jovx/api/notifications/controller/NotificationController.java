@@ -3,7 +3,10 @@ package com.jovx.api.notifications.controller;
 import com.jovx.api.notifications.dto.NotificationDtos.*;
 import com.jovx.api.notifications.service.AdminMessageService;
 import com.jovx.api.notifications.service.NotificationService;
+import com.jovx.api.notifications.service.PushSettingsService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import java.util.*;
 import org.springframework.context.annotation.Profile;
@@ -18,9 +21,11 @@ public class NotificationController {
   private static final String RECEIVER = "hasRole('MEMBER') or hasRole('PARTNER')";
   private final NotificationService notifications;
   private final AdminMessageService messages;
+  private final PushSettingsService pushSettings;
 
-  public NotificationController(NotificationService notifications, AdminMessageService messages) {
-    this.notifications = notifications; this.messages = messages;
+  public NotificationController(NotificationService notifications, AdminMessageService messages,
+      PushSettingsService pushSettings) {
+    this.notifications = notifications; this.messages = messages; this.pushSettings = pushSettings;
   }
 
   @PutMapping("/api/v1/devices/token")
@@ -42,6 +47,47 @@ public class NotificationController {
   public InboxView inbox(
       JwtAuthenticationToken a, @RequestParam(defaultValue = "0") int offset, @RequestParam(defaultValue = "30") int limit) {
     return notifications.inbox(id(a), sid(a), role(a), offset, limit);
+  }
+
+  @GetMapping("/api/v1/notifications/weekly")
+  @PreAuthorize(RECEIVER)
+  @Operation(summary = "One week of the inbox, newest first, with the unread counts",
+      description = "A week runs from Saturday 00:00 to the next Saturday in Asia/Damascus; weekOffset 0 is the"
+          + " current one, up to 5200 weeks back. limit is 1 to 100. While hasMore is true pass nextBeforeCreatedAt"
+          + " and nextBeforeId, unchanged, as beforeCreatedAt and beforeId with the same weekOffset. unread covers"
+          + " every week. Reading marks nothing. 400 INVALID_WEEK for a weekOffset outside 0 to 5200;"
+          + " INVALID_CURSOR when only one cursor part is given, one is malformed or the time is outside the week.")
+  public WeeklyInboxView weeklyInbox(
+      JwtAuthenticationToken a,
+      @RequestParam(defaultValue = "0") int weekOffset,
+      @Parameter(description = "nextBeforeCreatedAt of the previous page", schema = @Schema(type = "string"))
+      @RequestParam(required = false) String beforeCreatedAt,
+      @Parameter(description = "nextBeforeId of the previous page",
+          schema = @Schema(type = "string", format = "uuid"))
+      @RequestParam(required = false) String beforeId,
+      @RequestParam(defaultValue = "30") int limit) {
+    return notifications.weekly(id(a), sid(a), role(a), weekOffset, beforeCreatedAt, beforeId, limit);
+  }
+
+  @GetMapping("/api/v1/notifications/settings")
+  @PreAuthorize("hasRole('MEMBER')")
+  @Operation(summary = "The member's push switches per category and quiet hours",
+      description = "Before the first save every category is on and quiet hours are off (22:00 to 08:00).")
+  public PushSettingsBody readPushSettings(JwtAuthenticationToken a) {
+    return pushSettings.read(id(a), sid(a));
+  }
+
+  @PutMapping("/api/v1/notifications/settings")
+  @PreAuthorize("hasRole('MEMBER')")
+  @Operation(summary = "Replace the member's push switches and quiet hours",
+      description = "Send every field. A switched-off category blocks its push only; the notification still reaches"
+          + " the inbox. Membership and account pushes cannot be switched off. Quiet hours are Damascus time, start"
+          + " inclusive and end exclusive, and may pass midnight; pushes wait until they end, except a request to"
+          + " cancel a purchase. A kind muted through /notifications/preferences stays blocked whatever is set"
+          + " here. 400 INVALID_REQUEST for a missing field or a time that is not HH:mm; INVALID_QUIET_HOURS when"
+          + " start equals end.")
+  public PushSettingsBody savePushSettings(JwtAuthenticationToken a, @Valid @RequestBody PushSettingsBody body) {
+    return pushSettings.save(id(a), sid(a), body);
   }
 
   @PostMapping("/api/v1/notifications/{notificationId}/read")

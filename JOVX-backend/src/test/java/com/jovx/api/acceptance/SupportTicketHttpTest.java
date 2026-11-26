@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
 import com.jovx.api.membership.model.MembershipModels.Member;
@@ -254,15 +255,19 @@ class SupportTicketHttpTest {
     verify(repository).markReadByMember(eq(ticket.id()), eq(Long.MAX_VALUE), any());
     UUID shown = UUID.randomUUID();
     when(repository.position(ticket.id(), shown)).thenReturn(Optional.of(5L));
+    when(repository.writtenAt(ticket.id(), shown)).thenReturn(Optional.of(AT));
     assertStatus(204, send("POST", one + "/read?upToMessageId=" + shown, null, access));
     verify(repository).markReadByMember(eq(ticket.id()), eq(5L), any());
+    verify(notifications).markSupportRepliesRead(eq(actor), eq(ticket.id()), eq(AT), any());
     assertError(400, "INVALID_REQUEST",
         send("POST", one + "/read?upToMessageId=" + UUID.randomUUID(), null, access));
 
     var closed = send("POST", one + "/closure", null, access);
     assertStatus(200, closed);
     assertContains(closed, "\"status\":\"CLOSED\"", "\"closedAt\":\"");
-    verifyNoInteractions(notifications);
+    // The member's own commands notify nobody; reading without upToMessageId reads every reply notice.
+    verify(notifications).markSupportRepliesRead(eq(actor), eq(ticket.id()), isNull(), any());
+    verifyNoMoreInteractions(notifications);
   }
 
   @Test
