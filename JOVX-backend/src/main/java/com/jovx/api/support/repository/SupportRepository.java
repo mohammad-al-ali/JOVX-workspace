@@ -129,14 +129,14 @@ public class SupportRepository {
         + " AND created_at>?", Integer.class, member.toString(), ts(since));
   }
 
-  public void markReadByMember(UUID ticket, Instant now) {
+  public void markReadByMember(UUID ticket, long upTo, Instant now) {
     jdbc.update("UPDATE support_messages SET read_by_member_at=? WHERE ticket_id=? AND sender_type='SUPPORT'"
-        + " AND read_by_member_at IS NULL", ts(now), ticket.toString());
+        + " AND read_by_member_at IS NULL AND seq<=?", ts(now), ticket.toString(), upTo);
   }
 
-  public void markReadByAdmin(UUID ticket, Instant now) {
+  public void markReadByAdmin(UUID ticket, long upTo, Instant now) {
     jdbc.update("UPDATE support_messages SET read_by_admin_at=? WHERE ticket_id=? AND sender_type='MEMBER'"
-        + " AND read_by_admin_at IS NULL", ts(now), ticket.toString());
+        + " AND read_by_admin_at IS NULL AND seq<=?", ts(now), ticket.toString(), upTo);
   }
 
   // ---- account deletion ----

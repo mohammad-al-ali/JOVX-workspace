@@ -14,9 +14,10 @@ public final class SupportDtos {
   /** As sent: CRLF line endings may double the length before they are stored as line feeds. */
   public static final int MAX_BODY_AS_SENT = 2 * SupportModels.MAX_BODY;
 
+  /** The subject's length is checked after trimming, so it has no limit as sent. */
   public record CreateTicketRequest(
       @NotNull UUID requestId,
-      @NotBlank @Size(max = SupportModels.MAX_SUBJECT) String subject,
+      @NotBlank String subject,
       @NotBlank @Size(max = MAX_BODY_AS_SENT) String body) {
     @Override
     public String toString() {

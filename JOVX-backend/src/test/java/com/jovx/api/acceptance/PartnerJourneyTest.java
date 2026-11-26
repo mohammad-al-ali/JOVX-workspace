@@ -2605,6 +2605,13 @@ class PartnerJourneyTest {
         assertEquals("سطر أول\nسطر ثان",older.path("messages").get(0).path("body").asString());
         assertEquals(204,ticketStep(access,SUPPORT,id,"read").status());
         assertEquals(0,call("GET",SUPPORT,null,access).json().get(0).path("unreadCount").asInt());
+        String second=answerTicket(admin,SUPPORT_ADMIN,id,UUID.randomUUID(),"رد ثان").json().path("message").path("id").asString();
+        assertEquals(201,answerTicket(admin,SUPPORT_ADMIN,id,UUID.randomUUID(),"رد ثالث").status());
+        assertEquals(204,ticketStep(access,SUPPORT,id,"read?upToMessageId="+second).status());
+        assertEquals(1,call("GET",SUPPORT,null,access).json().get(0).path("unreadCount").asInt(),"later ones stay unread");
+        String foreign=openTicket(other,UUID.randomUUID(),"أخرى","نص").json().path("message").path("id").asString();
+        assertEquals("INVALID_REQUEST",ticketStep(access,SUPPORT,id,"read?upToMessageId="+foreign).text("code"));
+        assertEquals(204,ticketStep(admin,SUPPORT_ADMIN,id,"read?upToMessageId="+newest).status());
 
         for(int i=0;i<2;i++)assertEquals("CLOSED",ticketStep(access,SUPPORT,id,"closure").text("status"));
         assertEquals("SUPPORT_TICKET_CLOSED",answerTicket(access,SUPPORT,id,UUID.randomUUID(),"x").text("code"));
@@ -2676,9 +2683,31 @@ class PartnerJourneyTest {
         assertEquals(31,rows("SELECT COUNT(*) FROM support_messages WHERE ticket_id=?",id));
     }
 
+    @Test void openingATicketWhileTheMembershipIsRenewedDoesNotDeadlock() throws Exception {
+        String root=superAccess(),planId=plan(root,"تجديد ودعم "+UUID.randomUUID(),6,true);
+        var m=claimedMember(root,planId);String access=login(m.phone(),"048291").access();
+        var pool=Executors.newFixedThreadPool(2);
+        try {
+            for(int round=0;round<15;round++){
+                var barrier=new java.util.concurrent.CyclicBarrier(2);
+                var opened=pool.submit(()->{barrier.await(5,TimeUnit.SECONDS);return openTicket(access,UUID.randomUUID(),"تذكرة","نص");});
+                var renewed=pool.submit(()->{barrier.await(5,TimeUnit.SECONDS);return call("POST","/api/v1/admin/members/"+m.id()+"/renewals",
+                    Map.of("requestId",UUID.randomUUID(),"planId",planId,"payment",Map.of("method","CASH")),root);});
+                var ticket=opened.get(30,TimeUnit.SECONDS);var renewal=renewed.get(30,TimeUnit.SECONDS);
+                assertEquals(201,ticket.status(),ticket.json().toString());
+                assertEquals(200,renewal.status(),renewal.json().toString());
+                assertEquals(200,ticketStep(access,SUPPORT,ticket.json().path("ticket").path("id").asString(),"closure").status());
+            }
+        } finally {pool.shutdownNow();}
+        assertEquals(16,rows("SELECT COUNT(*) FROM membership_payments WHERE member_account_id=?",m.id()));
+    }
+
     @Test void deletingAnAccountRemovesItsTicketsEvenWhileSupportIsAnswering() throws Exception {
         String root=superAccess(),planId=plan(root,"محو الدعم "+UUID.randomUUID(),6,true);
         var kept=claimedMember(root,planId);
+        var person=account(AccountRole.ADMIN);
+        assertEquals(204,roleGrants(root,"ADMIN",Set.of("support.manage")).status());
+        String agent=login(person).access();
         assertEquals(201,openTicket(login(kept.phone(),"048291").access(),UUID.randomUUID(),"باقية","نص").status());
         var pool=Executors.newFixedThreadPool(2);
         try {
@@ -2688,8 +2717,8 @@ class PartnerJourneyTest {
                 assertEquals(201,answerTicket(root,SUPPORT_ADMIN,id,UUID.randomUUID(),"رد").status());
                 String deletion=processingDeletion(root,m);
                 var barrier=new java.util.concurrent.CyclicBarrier(2);
-                // A second administrator, so the two calls do not simply queue on one account.
-                String agent=superAccess();
+                // The session check locks the caller's role row: an ADMIN answers while the SUPER_ADMIN completes,
+                // so the two calls meet only on the member's locks.
                 var answer=pool.submit(()->{barrier.await(5,TimeUnit.SECONDS);return answerTicket(agent,SUPPORT_ADMIN,id,UUID.randomUUID(),"متزامن");});
                 var completion=pool.submit(()->{barrier.await(5,TimeUnit.SECONDS);return deletionStep(root,deletion,"completion");});
                 var answered=answer.get(30,TimeUnit.SECONDS);var done=completion.get(30,TimeUnit.SECONDS);

@@ -103,12 +103,15 @@ public class SupportAdministrationService {
     });
   }
 
-  /** Marks every member message of the ticket as read by support. Repeating it changes nothing. */
-  public void markRead(UUID actor, UUID sid, UUID id) {
+  /**
+   * Marks the ticket's member messages as read by support, up to {@code upTo} or all of them when it is
+   * null. Repeating it changes nothing.
+   */
+  public void markRead(UUID actor, UUID sid, UUID id, UUID upTo) {
     tx.executeWithoutResult(s -> {
       access.require(actor, sid, PERMISSION);
       hold(id);
-      repository.markReadByAdmin(id, now(clock));
+      repository.markReadByAdmin(id, readUpTo(repository, id, upTo), now(clock));
     });
   }
 

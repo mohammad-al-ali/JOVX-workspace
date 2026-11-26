@@ -3,6 +3,7 @@ package com.jovx.api.support.service;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
 
 import com.jovx.api.common.DomainException;
@@ -145,7 +146,7 @@ class SupportAdministrationServiceTest {
     when(members.hold(member)).thenReturn(false);
     for (org.junit.jupiter.api.function.Executable call : List.<org.junit.jupiter.api.function.Executable>of(
         () -> service.reply(admin, session, open.id(), answer),
-        () -> service.markRead(admin, session, open.id()),
+        () -> service.markRead(admin, session, open.id(), null),
         () -> service.close(admin, session, open.id()),
         () -> service.reopen(admin, session, open.id())))
       assertEquals("SUPPORT_TICKET_NOT_FOUND", code(call));
@@ -158,7 +159,7 @@ class SupportAdministrationServiceTest {
     when(repository.lockTicket(open.id())).thenReturn(Optional.empty());
     assertEquals("SUPPORT_TICKET_NOT_FOUND", code(() -> service.reply(admin, session, open.id(), answer)));
     assertEquals("SUPPORT_TICKET_NOT_FOUND", code(() -> service.close(admin, session, open.id())));
-    verify(repository, never()).markReadByAdmin(any(), any());
+    verify(repository, never()).markReadByAdmin(any(), anyLong(), any());
     nothingWasWritten();
   }
 
@@ -174,11 +175,17 @@ class SupportAdministrationServiceTest {
   void readingMarksNothingAndMarkingIsExplicit() {
     stored(open);
     service.ticket(admin, session, open.id(), null, 50);
-    verify(repository, never()).markReadByAdmin(any(), any());
-    service.markRead(admin, session, open.id());
+    verify(repository, never()).markReadByAdmin(any(), anyLong(), any());
+    service.markRead(admin, session, open.id(), null);
     var order = inOrder(members, repository);
     order.verify(members).hold(member);
-    order.verify(repository).markReadByAdmin(open.id(), NOW);
+    order.verify(repository).markReadByAdmin(open.id(), Long.MAX_VALUE, NOW);
+    var shown = UUID.randomUUID();
+    when(repository.position(open.id(), shown)).thenReturn(Optional.of(4L));
+    service.markRead(admin, session, open.id(), shown);
+    verify(repository).markReadByAdmin(open.id(), 4L, NOW);
+    assertEquals("INVALID_REQUEST", code(() -> service.markRead(admin, session, open.id(), UUID.randomUUID())));
+    verify(repository, times(2)).markReadByAdmin(any(), anyLong(), any());
     verifyNoInteractions(notifier);
   }
 
@@ -248,7 +255,7 @@ class SupportAdministrationServiceTest {
         () -> service.list(admin, session, null, 50, 0),
         () -> service.ticket(admin, session, open.id(), null, 50),
         () -> service.reply(admin, session, open.id(), answer),
-        () -> service.markRead(admin, session, open.id()),
+        () -> service.markRead(admin, session, open.id(), null),
         () -> service.close(admin, session, open.id()),
         () -> service.reopen(admin, session, open.id())))
       assertThrows(IllegalStateException.class, call);

@@ -91,7 +91,15 @@ public final class SupportModels {
 
     /** One line, surrounding blank space removed; empty when it may not be stored. */
     public static Optional<String> subject(String value) {
-      return accepted(value.strip(), MAX_SUBJECT, false);
+      return accepted(value.strip(), MAX_SUBJECT, false).filter(Texts::keepsItsLine);
+    }
+
+    /**
+     * No line or paragraph separator, and none of the characters that embed, override or isolate text
+     * direction, which could disguise what a list of subjects shows.
+     */
+    private static boolean keepsItsLine(String text) {
+      return text.codePoints().noneMatch(c -> (c >= 0x2028 && c <= 0x202E) || (c >= 0x2066 && c <= 0x2069));
     }
 
     /** Line endings become {@code \n}, so the same text sent from any device compares equal. */

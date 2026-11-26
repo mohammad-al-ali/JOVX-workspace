@@ -63,9 +63,12 @@ public class AdminSupportController {
   @PostMapping(TICKET + "/read")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @Operation(summary = "Mark the ticket's member messages as read by support",
-      description = "Shared by all administrators. Repeating it changes nothing. 404 SUPPORT_TICKET_NOT_FOUND.")
-  public void markMemberSupportTicketRead(JwtAuthenticationToken a, @PathVariable UUID id) {
-    support.markRead(id(a), sid(a), id);
+      description = "Shared by all administrators. upToMessageId=<id of the newest message shown> leaves later ones"
+          + " unread; without it every message is marked. Repeating it changes nothing. 400 INVALID_REQUEST for an id"
+          + " that is not a message of this ticket; 404 SUPPORT_TICKET_NOT_FOUND.")
+  public void markMemberSupportTicketRead(
+      JwtAuthenticationToken a, @PathVariable UUID id, @RequestParam(required = false) UUID upToMessageId) {
+    support.markRead(id(a), sid(a), id, upToMessageId);
   }
 
   @PostMapping(TICKET + "/closure")

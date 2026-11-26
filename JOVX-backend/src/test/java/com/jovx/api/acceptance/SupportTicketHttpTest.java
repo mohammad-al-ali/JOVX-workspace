@@ -2,6 +2,7 @@ package com.jovx.api.acceptance;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -242,7 +243,7 @@ class SupportTicketHttpTest {
     assertStatus(200, detail);
     assertContains(detail, "\"ticket\":{\"id\":\"" + ticket.id(), "\"messages\":[]", "\"hasMore\":false",
         "\"updatedAt\":\"", "\"closedAt\":null");
-    verify(repository, never()).markReadByMember(any(), any());
+    verify(repository, never()).markReadByMember(any(), anyLong(), any());
 
     var answered = send("POST", one + "/messages", reply, access);
     assertStatus(201, answered);
@@ -250,7 +251,13 @@ class SupportTicketHttpTest {
 
     var read = send("POST", one + "/read", null, access);
     assertStatus(204, read);
-    verify(repository).markReadByMember(eq(ticket.id()), any());
+    verify(repository).markReadByMember(eq(ticket.id()), eq(Long.MAX_VALUE), any());
+    UUID shown = UUID.randomUUID();
+    when(repository.position(ticket.id(), shown)).thenReturn(Optional.of(5L));
+    assertStatus(204, send("POST", one + "/read?upToMessageId=" + shown, null, access));
+    verify(repository).markReadByMember(eq(ticket.id()), eq(5L), any());
+    assertError(400, "INVALID_REQUEST",
+        send("POST", one + "/read?upToMessageId=" + UUID.randomUUID(), null, access));
 
     var closed = send("POST", one + "/closure", null, access);
     assertStatus(200, closed);
@@ -265,13 +272,16 @@ class SupportTicketHttpTest {
     String request = "{\"requestId\":\"" + UUID.randomUUID() + "\",";
     for (String invalid : List.of("{}", "not json", "{\"subject\":\"a\",\"body\":\"b\"}",
         "{\"requestId\":\"1\",\"subject\":\"a\",\"body\":\"b\"}", request + "\"subject\":\" \",\"body\":\"b\"}",
-        request + "\"subject\":\"" + "a".repeat(121) + "\",\"body\":\"b\"}", request + "\"subject\":\"a\"}",
+        request + "\"subject\":\"a\"}",
         request + "\"subject\":\"a\",\"body\":\"" + "b".repeat(8001) + "\"}"))
       assertError(400, "INVALID_REQUEST", send("POST", MEMBER, invalid, access));
     for (String invalid : List.of("{}", "{\"body\":\"b\"}", request + "\"body\":\"  \"}"))
       assertError(400, "INVALID_REQUEST", send("POST", one + "/messages", invalid, access));
     assertError(400, "SUPPORT_SUBJECT_INVALID",
         send("POST", MEMBER, request + "\"subject\":\"a\\nb\",\"body\":\"b\"}", access));
+    for (String subject : List.of("a".repeat(121), "a\\u2028b", "a\\u202eb"))
+      assertError(400, "SUPPORT_SUBJECT_INVALID",
+          send("POST", MEMBER, request + "\"subject\":\"" + subject + "\",\"body\":\"b\"}", access));
     assertError(400, "SUPPORT_MESSAGE_INVALID",
         send("POST", MEMBER, request + "\"subject\":\"a\",\"body\":\"b\\u0000\"}", access));
     assertError(400, "SUPPORT_MESSAGE_INVALID",
@@ -301,7 +311,7 @@ class SupportTicketHttpTest {
       assertError(404, "SUPPORT_TICKET_NOT_FOUND", send("POST", path + "/closure", null, access));
     }
     verify(repository, never()).insert(any(Message.class));
-    verify(repository, never()).markReadByMember(any(), any());
+    verify(repository, never()).markReadByMember(any(), anyLong(), any());
     verify(repository, never()).update(any());
   }
 
@@ -330,7 +340,7 @@ class SupportTicketHttpTest {
       // The service re-checks the stored account and session inside its transaction.
       verify(sessions, times(6)).require(eq(actor), any(), eq("support.manage"));
     }
-    verify(repository, times(2)).markReadByAdmin(eq(ticket.id()), any());
+    verify(repository, times(2)).markReadByAdmin(eq(ticket.id()), eq(Long.MAX_VALUE), any());
     verify(notifications, times(2)).setting("SUPPORT_REPLY");
     verify(notifications, never()).insert(any());
   }

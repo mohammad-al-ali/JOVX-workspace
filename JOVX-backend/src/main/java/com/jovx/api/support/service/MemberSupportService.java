@@ -106,12 +106,15 @@ public class MemberSupportService {
     });
   }
 
-  /** Marks every support message of the ticket as read by the member. Repeating it changes nothing. */
-  public void markRead(UUID actor, UUID sid, UUID id) {
+  /**
+   * Marks the ticket's support messages as read by the member, up to {@code upTo} or all of them when it
+   * is null. Repeating it changes nothing.
+   */
+  public void markRead(UUID actor, UUID sid, UUID id, UUID upTo) {
     tx.executeWithoutResult(s -> {
       requireWriter(actor, sid);
       own(actor, repository.ticket(id));
-      repository.markReadByMember(id, now(clock));
+      repository.markReadByMember(id, readUpTo(repository, id, upTo), now(clock));
     });
   }
 
@@ -119,6 +122,8 @@ public class MemberSupportService {
   public SupportTicketView close(UUID actor, UUID sid, UUID id) {
     return tx.execute(s -> {
       requireWriter(actor, sid);
+      // Checked before locking, so nobody can hold another member's ticket.
+      own(actor, repository.ticket(id));
       var ticket = own(actor, repository.lockTicket(id));
       if (ticket.closed()) return SupportTicketView.of(ticket);
       var closed = ticket.close(now(clock));

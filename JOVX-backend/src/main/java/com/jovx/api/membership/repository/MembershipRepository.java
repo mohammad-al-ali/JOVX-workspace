@@ -165,8 +165,14 @@ public final class MembershipRepository {
         MEMBER, account.toString()));
   }
 
+  /**
+   * Orders changes of one membership. NO KEY UPDATE: rows referring to the member can still be written
+   * meanwhile, so work that holds the account first (opening a support ticket) cannot deadlock with it.
+   * The key columns are never changed.
+   */
   public Optional<Member> memberForUpdate(UUID account) {
-    return first(jdbc.query("SELECT " + MEMBER_COLUMNS + " FROM members WHERE account_id=? AND " + NOT_DELETED + " FOR UPDATE",
+    return first(jdbc.query("SELECT " + MEMBER_COLUMNS + " FROM members WHERE account_id=? AND " + NOT_DELETED
+            + " FOR NO KEY UPDATE",
         MEMBER, account.toString()));
   }
 

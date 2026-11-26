@@ -21,11 +21,20 @@ final class SupportRules {
 
   static Page page(SupportRepository repository, UUID ticket, UUID before, int limit) {
     int size = limit(limit);
-    Long position = before == null ? null : repository.position(ticket, before)
-        .orElseThrow(() -> error(Kind.INVALID, "INVALID_REQUEST"));
+    Long position = before == null ? null : position(repository, ticket, before);
     var found = repository.messagesBefore(ticket, position, size + 1);
     var newest = found.subList(0, Math.min(size, found.size()));
     return new Page(newest.reversed().stream().map(SupportMessageView::of).toList(), found.size() > size);
+  }
+
+  /** The last position to mark as read: the named message's, or every message when none is named. */
+  static long readUpTo(SupportRepository repository, UUID ticket, UUID upToMessage) {
+    return upToMessage == null ? Long.MAX_VALUE : position(repository, ticket, upToMessage);
+  }
+
+  /** A message that is unknown or belongs to another ticket is an invalid request. */
+  private static long position(SupportRepository repository, UUID ticket, UUID message) {
+    return repository.position(ticket, message).orElseThrow(() -> error(Kind.INVALID, "INVALID_REQUEST"));
   }
 
   /**

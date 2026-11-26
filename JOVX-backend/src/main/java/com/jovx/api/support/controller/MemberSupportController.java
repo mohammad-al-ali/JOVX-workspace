@@ -38,7 +38,7 @@ public class MemberSupportController {
   @ResponseStatus(HttpStatus.CREATED)
   @Operation(summary = "Open a support ticket with its first message",
       description = "requestId makes retries safe: the same request returns the same ticket. subject is one line of"
-          + " up to 120 characters, body up to 4000 once surrounding blank space is trimmed and line endings are"
+          + " up to 120 characters once trimmed, without bidirectional formatting characters, body up to 4000 once surrounding blank space is trimmed and line endings are"
           + " turned into line feeds. 400 INVALID_REQUEST, SUPPORT_SUBJECT_INVALID or SUPPORT_MESSAGE_INVALID;"
           + " 409 SUPPORT_TICKET_LIMIT_REACHED (3 tickets not closed), SUPPORT_MESSAGE_LIMIT_REACHED (20 messages"
           + " in the last hour) or REQUEST_ID_REUSED.")
@@ -74,10 +74,12 @@ public class MemberSupportController {
   @PostMapping(TICKET + "/read")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @Operation(summary = "Mark the ticket's support messages as read by the member",
-      description = "Call it when the conversation is shown. Repeating it changes nothing."
-          + " 404 SUPPORT_TICKET_NOT_FOUND.")
-  public void markSupportTicketRead(JwtAuthenticationToken a, @PathVariable UUID id) {
-    support.markRead(id(a), sid(a), id);
+      description = "Call it when the conversation is shown, with upToMessageId=<id of the newest message shown> so"
+          + " that later ones stay unread; without it every message is marked. Repeating it changes nothing."
+          + " 400 INVALID_REQUEST for an id that is not a message of this ticket; 404 SUPPORT_TICKET_NOT_FOUND.")
+  public void markSupportTicketRead(
+      JwtAuthenticationToken a, @PathVariable UUID id, @RequestParam(required = false) UUID upToMessageId) {
+    support.markRead(id(a), sid(a), id, upToMessageId);
   }
 
   @PostMapping(TICKET + "/closure")

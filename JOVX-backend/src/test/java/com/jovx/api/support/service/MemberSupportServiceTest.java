@@ -3,6 +3,7 @@ package com.jovx.api.support.service;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
 
 import com.jovx.api.common.DomainException;
@@ -190,11 +191,12 @@ class MemberSupportServiceTest {
     for (org.junit.jupiter.api.function.Executable call : List.<org.junit.jupiter.api.function.Executable>of(
         () -> service.ticket(member, session, open.id(), null, 50),
         () -> service.reply(member, session, open.id(), answer()),
-        () -> service.markRead(member, session, open.id()),
+        () -> service.markRead(member, session, open.id(), null),
         () -> service.close(member, session, open.id())))
       assertEquals("SUPPORT_TICKET_NOT_FOUND", code(call));
     verify(repository, never()).messagesBefore(any(), any(), anyInt());
-    verify(repository, never()).markReadByMember(any(), any());
+    verify(repository, never()).markReadByMember(any(), anyLong(), any());
+    verify(repository, never()).lockTicket(any());
     verify(repository, never()).messageByRequest(any());
     nothingWasWritten();
   }
@@ -203,10 +205,17 @@ class MemberSupportServiceTest {
   void closingHappensOnceAndMarkingReadIsExplicit() {
     stored(open);
     service.ticket(member, session, open.id(), null, 50);
-    verify(repository, never()).markReadByMember(any(), any());
+    verify(repository, never()).markReadByMember(any(), anyLong(), any());
 
-    service.markRead(member, session, open.id());
-    verify(repository).markReadByMember(open.id(), NOW);
+    service.markRead(member, session, open.id(), null);
+    verify(repository).markReadByMember(open.id(), Long.MAX_VALUE, NOW);
+    var shown = UUID.randomUUID();
+    when(repository.position(open.id(), shown)).thenReturn(Optional.of(7L));
+    service.markRead(member, session, open.id(), shown);
+    verify(repository).markReadByMember(open.id(), 7L, NOW);
+    assertEquals("INVALID_REQUEST",
+        code(() -> service.markRead(member, session, open.id(), UUID.randomUUID())));
+    verify(repository, times(2)).markReadByMember(any(), anyLong(), any());
 
     var view = service.close(member, session, open.id());
     assertEquals(Status.CLOSED, view.status());
@@ -252,6 +261,12 @@ class MemberSupportServiceTest {
 
   @Test
   void unstorableTextIsRefusedBeforeAnyTransaction() {
+    var disguised = new ArrayList<String>();
+    for (int c : new int[] {0x2028, 0x2029, 0x202A, 0x202D, 0x202E, 0x2066, 0x2069})
+      disguised.add("a" + Character.toString(c) + "b");
+    for (String subject : disguised)
+      assertEquals("SUPPORT_SUBJECT_INVALID",
+          code(() -> service.create(member, session, new CreateTicketRequest(request, subject, "body"))), subject);
     for (String subject : List.of("   ", "two\nlines", "tab\there", "nul\u0000", "x".repeat(121), "half \ud800"))
       assertEquals("SUPPORT_SUBJECT_INVALID",
           code(() -> service.create(member, session, new CreateTicketRequest(request, subject, "body"))), subject);
@@ -270,6 +285,10 @@ class MemberSupportServiceTest {
     var posted = service.create(member, session, new CreateTicketRequest(request, "x".repeat(120), body));
     assertEquals(4000, posted.message().body().length());
     assertEquals("a\tb 😀", Texts.body("a\tb 😀").orElseThrow());
+    assertEquals("x".repeat(120), Texts.subject(" ".repeat(500) + "x".repeat(120) + "\r\n").orElseThrow());
+    // Direction marks are ordinary in mixed Arabic and Latin text.
+    String marked = "a" + Character.toString(0x200F) + "b";
+    assertEquals(marked, Texts.subject(marked).orElseThrow());
   }
 
   @Test
@@ -285,7 +304,7 @@ class MemberSupportServiceTest {
     doNothing().when(actors).requireRole(member, session, "MEMBER");
     when(members.hold(member)).thenReturn(false);
     assertEquals("MEMBER_NOT_FOUND", code(() -> service.create(member, session, creation())));
-    assertEquals("MEMBER_NOT_FOUND", code(() -> service.markRead(member, session, open.id())));
+    assertEquals("MEMBER_NOT_FOUND", code(() -> service.markRead(member, session, open.id(), null)));
     verifyNoInteractions(repository);
   }
 
