@@ -9,6 +9,7 @@ import '../../../core/widgets/jovx_skeleton.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../ads/presentation/rewarded_ads_screen.dart';
+import '../../daily_rewards/presentation/daily_prizes_screen.dart';
 import '../data/points_repository.dart';
 import '../domain/points_models.dart';
 import 'points_view_state.dart';
@@ -865,6 +866,25 @@ class _PointsScreenState extends State<PointsScreen>
                       ],
                     ),
                   ),
+                  if (widget.historyOnly)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: Card(
+                        child: ListTile(
+                          key: const Key('points-daily-prizes'),
+                          leading: const Icon(Icons.redeem),
+                          title: const Text('جوائزي اليومية'),
+                          subtitle: const Text('تفاصيل الجوائز ورموز الاستلام'),
+                          trailing: const Icon(Icons.chevron_left),
+                          onTap: () => Navigator.push(
+                            sheetContext,
+                            MaterialPageRoute(
+                              builder: (_) => const DailyPrizesScreen(),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   SizedBox(
                     height: 46,
                     child: ListView(

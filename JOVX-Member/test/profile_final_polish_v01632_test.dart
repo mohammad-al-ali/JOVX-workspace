@@ -18,14 +18,12 @@ void main() {
     expect(source, contains("'الدعم وخيارات المساعدة'"));
   });
 
-  test('diagnostics entry is production-hidden by default', () {
+  test('the diagnostics screen is gone from the account screen', () {
     final source = File(
       'lib/features/profile/presentation/profile_screen.dart',
     ).readAsStringSync();
 
-    expect(source, contains("bool.fromEnvironment("));
-    expect(source, contains("'JOVX_DIAGNOSTICS'"));
-    expect(source, contains('defaultValue: false'));
-    expect(source, contains('if (_profileDiagnosticsEnabled)'));
+    expect(source, isNot(contains('AppDiagnosticsScreen')));
+    expect(source, isNot(contains('JOVX_DIAGNOSTICS')));
   });
 }
