@@ -202,6 +202,24 @@ jobs:
           echo "size=$(stat -c %s "$RUNNER_TEMP/app.apk")" >> "$GITHUB_OUTPUT"
           echo "url=https://github.com/$RELEASES_REPO/releases/download/$TAG/app.apk" >> "$GITHUB_OUTPUT"
 
+      # One address per app that never changes (printed as a QR code, docs/app-releases.md):
+      # the release "{app}-latest" always holds the newest build, published on the backend or not.
+      - name: Update the permanent download link
+        if: needs.changes.outputs[matrix.app] == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+          APP: ${{ matrix.app }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}+${{ steps.version.outputs.build }}
+        run: |
+          file="$RUNNER_TEMP/jovx-$APP.apk"
+          cp "$RUNNER_TEMP/app.apk" "$file"
+          if gh release view "$APP-latest" --repo "$RELEASES_REPO" >/dev/null 2>&1; then
+            gh release upload "$APP-latest" "$file" --repo "$RELEASES_REPO" --clobber
+            gh release edit "$APP-latest" --repo "$RELEASES_REPO"               --title "$APP latest" --notes "Newest build: $VERSION_NAME"
+          else
+            gh release create "$APP-latest" "$file" --repo "$RELEASES_REPO" --latest=false               --title "$APP latest" --notes "Newest build: $VERSION_NAME"
+          fi
+
       # The backend reads {pages}/{app}/android/version.json (HttpManifestClient).
       - name: Publish manifest
         if: needs.changes.outputs[matrix.app] == 'true'
