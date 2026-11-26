@@ -4920,7 +4920,7 @@
       "post" : {
         "tags" : [ "recovery-code-controller" ],
         "summary" : "Issue a new recovery code for the signed-in member",
-        "description" : "Retires any earlier code and returns the new one once. After a lost answer call it again. 400 CURRENT_PIN_INCORRECT or INVALID_REQUEST; 423 ACCOUNT_LOCKED (wrong PINs count toward the login lockout); 401 INVALID_CREDENTIALS when the session ended during the call.",
+        "description" : "Retires any earlier code and returns the new one once. After a lost answer call it again. 400 CURRENT_PIN_INCORRECT or INVALID_REQUEST; 423 ACCOUNT_LOCKED (wrong PINs count toward the login lockout); 401 INVALID_CREDENTIALS when the session ended during the call; 429 RATE_LIMITED after 5 calls by one member within an hour.",
         "operationId" : "rotateRecoveryCode",
         "requestBody" : {
           "content" : {
@@ -4945,6 +4945,16 @@
           },
           "423" : {
             "description" : "ACCOUNT_LOCKED, with Retry-After",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "RATE_LIMITED, with Retry-After",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5621,7 +5631,7 @@
       "post" : {
         "tags" : [ "recovery-code-controller" ],
         "summary" : "Reset a forgotten member PIN with the recovery code",
-        "description" : "Public and rate limited. username is the phone or member number. On success the old code is used up, every session ends and the next code is returned once; if that answer is lost, sign in with the new PIN and rotate the code. 400 INVALID_RECOVERY for every refusal (unknown account, wrong or missing code, account that cannot recover, recovery paused after repeated wrong codes); 400 INVALID_REQUEST for a malformed body or PIN.",
+        "description" : "Public and rate limited. username is the phone or member number. On success the old code is used up, every session ends and the next code is returned once; if that answer is lost, sign in with the new PIN and rotate the code. 400 INVALID_RECOVERY for every refusal (unknown account, wrong or missing code, account that cannot recover, recovery paused after repeated attempts); 400 INVALID_REQUEST for a malformed body or PIN; 503 RECOVERY_BUSY, with Retry-After, when too many resets are being checked at once.",
         "operationId" : "recoverPin",
         "requestBody" : {
           "content" : {
@@ -5665,7 +5675,7 @@
             }
           },
           "503" : {
-            "description" : "AUTH_UNAVAILABLE or SERVICE_UNAVAILABLE",
+            "description" : "RECOVERY_BUSY, AUTH_UNAVAILABLE or SERVICE_UNAVAILABLE",
             "content" : {
               "application/json" : {
                 "schema" : {

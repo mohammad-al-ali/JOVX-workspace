@@ -2567,19 +2567,30 @@ class PartnerJourneyTest {
         assertEquals(1,rows("SELECT COUNT(*) FROM identity_recovery_codes WHERE account_id=?",m.id()));
     }
 
-    @Test void wrongRecoveryCodesPauseRecoveryButNeverThePinLogin() throws Exception {
+    @Test void wrongRecoveryCodesPauseThatSourceButNeverThePinLogin() throws Exception {
         String root=superAccess();var m=claimedMember(root,plan(root,"محاولات "+UUID.randomUUID(),6,true));
         for(int i=0;i<5;i++){
             var r=resetPin(m.phone(),WRONG_RECOVERY,"135790");
             assertEquals(400,r.status());assertEquals("INVALID_RECOVERY",r.text("code"));
         }
-        assertEquals(5,rows("SELECT failed_attempts FROM identity_recovery_codes WHERE account_id=?",m.id()),"counted although the calls failed");
-        assertEquals(4,authEvents(m.id(),"PIN_RECOVERY_FAILURE"));assertEquals(1,authEvents(m.id(),"PIN_RECOVERY_LOCKED"));
+        assertEquals(5,authEvents(m.id(),"PIN_RECOVERY_FAILURE"),"kept although the calls failed");
         assertEquals("INVALID_RECOVERY",resetPin(m.phone(),m.recoveryCode(),"135790").text("code"),"paused");
+        assertEquals(1,authEvents(m.id(),"PIN_RECOVERY_LOCKED"));
         assertEquals(0,rows("SELECT failed_pin_attempts FROM users WHERE id=?",m.id()));
         assertEquals(200,login(m.phone(),"048291").status(),"the PIN login is untouched");
         TIME.advance(Duration.ofMinutes(15).plusSeconds(1));
         assertEquals(200,resetPin(m.phone(),m.recoveryCode(),"135790").status());
+    }
+
+    @Test void rotationIsLimitedPerMember() throws Exception {
+        String root=superAccess();var m=claimedMember(root,plan(root,"حد التدوير "+UUID.randomUUID(),6,true));
+        String access=login(m.phone(),"048291").access();
+        for(int i=0;i<5;i++)assertEquals(200,rotateRecovery(access,"048291").status());
+        var limited=rotateRecovery(access,"048291");
+        assertEquals(429,limited.status());assertEquals("RATE_LIMITED",limited.text("code"));
+        assertTrue(limited.headers().firstValue("Retry-After").isPresent());
+        TIME.advance(Duration.ofHours(1).plusSeconds(1));
+        assertEquals(200,rotateRecovery(access,"048291").status());
     }
 
     @Test void everyRefusedRecoveryLooksTheSame() throws Exception {

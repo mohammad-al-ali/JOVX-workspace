@@ -145,7 +145,7 @@ class RecoveryCodeHttpTest {
 
   @Test
   void thePinResetIsPublicRateLimitedAndAnswersTheNextCode() throws Exception {
-    when(recovery.reset("+12025550100", "RC-ABCD-EFGH-JKMN", "135790")).thenReturn(ISSUED);
+    when(recovery.reset("+12025550100", "RC-ABCD-EFGH-JKMN", "135790", "127.0.0.1")).thenReturn(ISSUED);
     assertIssued(send("POST", RESET, RESET_BODY, null));
     verify(limiter).consume(eq("recovery"), anyString());
     verifyNoMoreInteractions(limiter);
@@ -162,8 +162,16 @@ class RecoveryCodeHttpTest {
 
   @Test
   void aRefusedResetIsTheOneUniformError() throws Exception {
-    when(recovery.reset(any(), any(), any())).thenThrow(new AuthFailure(400, "INVALID_RECOVERY"));
+    when(recovery.reset(any(), any(), any(), any())).thenThrow(new AuthFailure(400, "INVALID_RECOVERY"));
     assertError(400, "INVALID_RECOVERY", send("POST", RESET, RESET_BODY, null));
+  }
+
+  @Test
+  void aBusyResetAsksToRetry() throws Exception {
+    when(recovery.reset(any(), any(), any(), any())).thenThrow(new AuthFailure(503, "RECOVERY_BUSY", 2));
+    var busy = send("POST", RESET, RESET_BODY, null);
+    assertError(503, "RECOVERY_BUSY", busy);
+    assertEquals("2", busy.headers().firstValue("Retry-After").orElse(""));
   }
 
   @Test
@@ -213,6 +221,10 @@ class RecoveryCodeHttpTest {
     var locked = send("POST", ROTATE, PIN, access);
     assertError(423, "ACCOUNT_LOCKED", locked);
     assertEquals("900", locked.headers().firstValue("Retry-After").orElse(""));
+    doThrow(new AuthFailure(429, "RATE_LIMITED", 3600)).when(recovery).rotate(any(), any(), any());
+    var limited = send("POST", ROTATE, PIN, access);
+    assertError(429, "RATE_LIMITED", limited);
+    assertEquals("3600", limited.headers().firstValue("Retry-After").orElse(""));
   }
 
   @Test

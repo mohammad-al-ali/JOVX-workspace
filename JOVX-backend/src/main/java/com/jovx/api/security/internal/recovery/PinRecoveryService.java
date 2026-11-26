@@ -7,14 +7,18 @@ import com.jovx.api.security.api.LoginIdentifier;
 import com.jovx.api.security.api.OwnPinVerification;
 import com.jovx.api.security.internal.accounts.InternationalPhone;
 import com.jovx.api.security.internal.accounts.SixDigitPinEncoder;
+import com.jovx.api.security.internal.sessions.AttemptLimiter;
 import com.jovx.api.security.internal.sessions.AuthFailure;
 import com.jovx.api.security.internal.sessions.AuthSettings;
 import java.sql.Timestamp;
 import java.time.Clock;
-import java.time.Instant;
+import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.JdbcTransactionManager;
@@ -25,7 +29,21 @@ public class PinRecoveryService {
     static final String SUCCESS = "PIN_RECOVERY_SUCCESS";
     static final String FAILURE = "PIN_RECOVERY_FAILURE";
     static final String LOCKED = "PIN_RECOVERY_LOCKED";
+    /**
+     * Attempts on one account from all addresses together. One address sustains 20 an hour, so keeping it full
+     * takes about ten; even kept full all year it allows under 2 million guesses against about 8e17 codes.
+     */
+    static final int ACCOUNT_CEILING = 200;
+    static final Duration ACCOUNT_WINDOW = Duration.ofHours(1);
+    static final int ROTATIONS = 5;
+    static final Duration ROTATION_WINDOW = Duration.ofHours(1);
+    /** Resets hashing at once: half the default connection pool, and a bounded share of the processors. */
+    private static final int HASHING_PERMITS = 2;
+    private static final Duration PERMIT_WAIT = Duration.ofSeconds(1);
+    private static final int BUSY_RETRY_SECONDS = 2;
     private static final String MEMBER = "MEMBER";
+    /** Read instead of a missing account, so every identifier costs the same queries. */
+    private static final UUID NOBODY = new UUID(0, 0);
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
     private final OwnPinVerification ownPin;
@@ -34,73 +52,112 @@ public class PinRecoveryService {
     private final SixDigitPinEncoder pins;
     private final Clock clock;
     private final AuthSettings settings;
+    private final AttemptLimiter attempts;
     private final List<LoginEligibility> eligibility;
     private final List<LoginIdentifier> identifiers;
+    private final Semaphore hashing;
+    private final Duration permitWait;
 
     public PinRecoveryService(DataSource source, OwnPinVerification ownPin, ActorAccess actors, RecoveryCodes codes,
-        SixDigitPinEncoder pins, Clock clock, AuthSettings settings, List<LoginEligibility> eligibility,
-        List<LoginIdentifier> identifiers) {
+        SixDigitPinEncoder pins, Clock clock, AuthSettings settings, AttemptLimiter attempts,
+        List<LoginEligibility> eligibility, List<LoginIdentifier> identifiers) {
+        this(source, ownPin, actors, codes, pins, clock, settings, attempts, eligibility, identifiers,
+            HASHING_PERMITS, PERMIT_WAIT);
+    }
+
+    PinRecoveryService(DataSource source, OwnPinVerification ownPin, ActorAccess actors, RecoveryCodes codes,
+        SixDigitPinEncoder pins, Clock clock, AuthSettings settings, AttemptLimiter attempts,
+        List<LoginEligibility> eligibility, List<LoginIdentifier> identifiers, int permits, Duration permitWait) {
         jdbc = new JdbcTemplate(source); tx = new TransactionTemplate(new JdbcTransactionManager(source));
         this.ownPin = ownPin; this.actors = actors; this.codes = codes; this.pins = pins; this.clock = clock;
-        this.settings = settings; this.eligibility = List.copyOf(eligibility); this.identifiers = List.copyOf(identifiers);
+        this.settings = settings; this.attempts = attempts; this.eligibility = List.copyOf(eligibility);
+        this.identifiers = List.copyOf(identifiers); this.hashing = new Semaphore(permits, true); this.permitWait = permitWait;
     }
 
     /**
      * Gives the signed-in member a new code and retires the earlier one. Calling it again (for example after
      * a lost answer) simply issues another one: the code is never stored in a form that could be replayed.
+     * Each member has a few calls an hour.
      */
     public IssuedRecoveryCode rotate(UUID account, UUID session, String currentPin) {
+        long retry = attempts.reserve("recovery-rotation:" + account, ROTATIONS, ROTATION_WINDOW);
+        if (retry > 0) throw new AuthFailure(429, "RATE_LIMITED", retry);
         // Its own transaction, so a wrong attempt is counted although this call fails.
         ownPin.verifyOwnPin(account, session, currentPin);
+        var next = codes.prepare();
         return tx.execute(status -> {
             // Locks the account and refuses a session that ended since the PIN check.
             actors.requireRole(account, session, MEMBER);
-            return codes.replace(account, RecoveryCodes.ROTATED, session);
+            return codes.replace(account, next, RecoveryCodes.ROTATED, session);
         });
     }
 
     /**
-     * Replaces a forgotten PIN: consumes the code, ends every session and returns the next code, all in one
-     * transaction. Every refusal is the same {@code INVALID_RECOVERY} after one hash comparison, so it tells
-     * nothing about the account. Wrong codes are counted per account, apart from the PIN login counter:
-     * whoever knows a phone number can pause its recovery, but can never lock its owner out of signing in.
+     * Replaces a forgotten PIN: consumes the code, ends every session and returns the next code. Every
+     * refusal is the same {@code INVALID_RECOVERY} after one hash comparison, whether or not the identifier
+     * exists. No lock or database connection is held while hashing, so requests for one account do not queue
+     * behind each other; only a few requests hash at once and the rest get {@code RECOVERY_BUSY}.
+     *
+     * <p>Attempts are counted apart from the PIN login counter, per account and client address with a higher
+     * ceiling per account: guessing never locks anyone out of signing in, and one address cannot pause the
+     * owner's recovery from another.
      */
-    public IssuedRecoveryCode reset(String identifier, String typedCode, String newPin) {
+    public IssuedRecoveryCode reset(String identifier, String typedCode, String newPin, String clientAddress) {
         if (newPin == null || !newPin.matches("[0-9]{6}")) throw new AuthFailure(400, "INVALID_PIN");
         String code = RecoveryCodeFormat.normalize(typedCode);
-        Optional<IssuedRecoveryCode> next = tx.execute(status -> attempt(identifier, code, newPin));
-        // Thrown only here: the failure counter and audit must commit first.
-        return next.orElseThrow(() -> new AuthFailure(400, "INVALID_RECOVERY"));
+        // Before anything is read or counted: a busy answer says nothing and costs the caller no attempt.
+        if (!acquire()) throw new AuthFailure(503, "RECOVERY_BUSY", BUSY_RETRY_SECONDS);
+        try {
+            return attempt(identifier, code, newPin, clientAddress)
+                .orElseThrow(() -> new AuthFailure(400, "INVALID_RECOVERY"));
+        } finally {
+            hashing.release();
+        }
     }
 
-    private Optional<IssuedRecoveryCode> attempt(String identifier, String code, String newPin) {
-        // The account row lock makes attempts on one account run one after another, so a code works once
-        // and parallel guesses cannot outrun the counter.
+    private Optional<IssuedRecoveryCode> attempt(String identifier, String code, String newPin, String clientAddress) {
         Account account = find(identifier);
+        String subject = account != null ? account.id().toString() : unknown(identifier);
+        String fromHere = "recovery-source:" + subject + "|" + clientAddress;
+        String fromAnywhere = "recovery-account:" + subject;
+        // Reserved before comparing, so parallel guesses cannot outrun the count. A malformed code cannot be
+        // a guess. A refused address takes nothing from the account's ceiling.
+        boolean paused = code != null
+            && (attempts.reserve(fromHere, settings.maxPinAttempts(), settings.pinLockDuration()) > 0
+                || attempts.reserve(fromAnywhere, ACCOUNT_CEILING, ACCOUNT_WINDOW) > 0);
         // PENDING (unclaimed), SUSPENDED and DELETED accounts and every other role never recover this way.
-        boolean candidate = account != null && MEMBER.equals(account.role()) && "ACTIVE".equals(account.status());
-        RecoveryCodes.Stored stored = candidate ? codes.lock(account.id()).orElse(null) : null;
-        Instant now = clock.instant();
-        boolean paused = stored != null && stored.lockedUntil() != null && stored.lockedUntil().isAfter(now);
-        boolean matches = codes.matches(code, paused ? null : stored);
-        if (!matches || !eligible(account)) {
-            String action = paused ? LOCKED : FAILURE;
-            // A malformed code cannot be a guess, and a running pause is not extended.
-            if (!matches && !paused && stored != null && code != null) {
-                int attempts = (stored.lockedUntil() == null ? stored.failed() : 0) + 1;
-                Instant lockedUntil = attempts >= settings.maxPinAttempts() ? now.plus(settings.pinLockDuration()) : null;
-                codes.countFailure(account.id(), attempts, lockedUntil);
-                if (lockedUntil != null) action = LOCKED;
-            }
-            codes.audit(account == null ? null : account.id(), action, null);
-            return Optional.empty();
+        boolean candidate = account != null && account.recoverable();
+        String stored = codes.hashOf(candidate ? account.id() : NOBODY).orElse(null);
+        String compared = candidate && !paused ? stored : null;
+        if (codes.matches(code, compared) && eligible(account)) {
+            String pinHash = pins.encode(newPin);
+            var next = codes.prepare();
+            boolean done = tx.execute(status -> {
+                // Both may have changed while hashing: look again under the account's lock.
+                Account current = locked(account.id());
+                if (current == null || !current.recoverable() || !codes.swap(account.id(), compared, next)) return false;
+                var at = Timestamp.from(clock.instant());
+                jdbc.update("UPDATE users SET pin_hash=?,pin_changed_at=?,failed_pin_attempts=0,locked_until=NULL WHERE id=?",
+                    pinHash, at, account.id().toString());
+                jdbc.update("UPDATE identity_sessions SET revoked_at=? WHERE account_id=? AND revoked_at IS NULL", at, account.id().toString());
+                codes.audit(account.id(), SUCCESS, null);
+                attempts.release(fromHere);
+                attempts.release(fromAnywhere);
+                return true;
+            });
+            if (done) return Optional.of(new IssuedRecoveryCode(next.code()));
         }
-        var at = Timestamp.from(now);
-        jdbc.update("UPDATE users SET pin_hash=?,pin_changed_at=?,failed_pin_attempts=0,locked_until=NULL WHERE id=?",
-            pins.encode(newPin), at, account.id().toString());
-        jdbc.update("UPDATE identity_sessions SET revoked_at=? WHERE account_id=? AND revoked_at IS NULL", at, account.id().toString());
-        // Overwrites the row just compared: the used code stops working in the same commit.
-        return Optional.of(codes.replace(account.id(), SUCCESS, null));
+        codes.audit(account == null ? null : account.id(), paused ? LOCKED : FAILURE, null);
+        return Optional.empty();
+    }
+
+    private boolean acquire() {
+        try {
+            return hashing.tryAcquire(permitWait.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
     }
 
     /** The same identifiers as sign-in: a phone number, or one an owning module resolves (a member number). */
@@ -109,27 +166,35 @@ public class PinRecoveryService {
         try {
             phone = InternationalPhone.normalize(identifier);
         } catch (IllegalArgumentException ex) {
-            for (var resolver : identifiers) {
-                var id = resolver.accountFor(identifier);
-                if (id.isPresent()) return account("a.id=?", id.get().toString());
-            }
-            return null;
+            UUID id = identifiers.stream().map(r -> r.accountFor(identifier)).flatMap(Optional::stream).findFirst().orElse(NOBODY);
+            return account("a.id=?", id.toString(), "");
         }
-        return account("a.phone_e164=?", phone);
+        return account("a.phone_e164=?", phone, "");
     }
 
-    private Account account(String predicate, String value) {
-        return jdbc.query("SELECT a.id,r.\"key\",a.status FROM users a JOIN roles r ON r.id=a.role_id WHERE " + predicate
-                + " FOR UPDATE OF a",
+    /** What an identifier without an account is counted under, so it is limited like any other. */
+    private static String unknown(String identifier) {
+        try { return "unknown:" + InternationalPhone.normalize(identifier); }
+        catch (IllegalArgumentException ex) { return "unknown:" + String.valueOf(identifier).strip().toUpperCase(Locale.ROOT); }
+    }
+
+    private Account locked(UUID id) {
+        return account("a.id=?", id.toString(), " FOR UPDATE OF a");
+    }
+
+    private Account account(String predicate, String value, String lock) {
+        return jdbc.query("SELECT a.id,r.\"key\",a.status FROM users a JOIN roles r ON r.id=a.role_id WHERE " + predicate + lock,
             (row, index) -> new Account(UUID.fromString(row.getString(1)), row.getString(2), row.getString(3)), value)
             .stream().findFirst().orElse(null);
     }
 
-    /** Reached with a null account only after a mismatch, which short-circuits the caller's condition. */
+    /** Reached only with a matching code, which an account that does not exist cannot have. */
     private boolean eligible(Account account) {
         var policies = eligibility.stream().filter(p -> p.supports(account.role())).toList();
         return !policies.isEmpty() && policies.stream().allMatch(p -> p.allowed(account.id(), account.role()));
     }
 
-    private record Account(UUID id, String role, String status) { }
+    private record Account(UUID id, String role, String status) {
+        boolean recoverable() { return MEMBER.equals(role) && "ACTIVE".equals(status); }
+    }
 }

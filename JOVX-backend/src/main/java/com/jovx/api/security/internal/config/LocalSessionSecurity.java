@@ -82,8 +82,9 @@ public class LocalSessionSecurity {
     }
     @Bean PinRecoveryService pinRecovery(DataSource source,com.jovx.api.security.api.OwnPinVerification ownPin,
         com.jovx.api.security.api.ActorAccess actors,RecoveryCodes codes,com.jovx.api.security.internal.accounts.SixDigitPinEncoder pins,
-        Clock clock,AuthSettings settings,List<LoginEligibility> policies,List<com.jovx.api.security.api.LoginIdentifier> identifiers){
-        return new PinRecoveryService(source,ownPin,actors,codes,pins,clock,settings,policies,identifiers);
+        Clock clock,AuthSettings settings,AttemptLimiter limiter,List<LoginEligibility> policies,
+        List<com.jovx.api.security.api.LoginIdentifier> identifiers){
+        return new PinRecoveryService(source,ownPin,actors,codes,pins,clock,settings,limiter,policies,identifiers);
     }
     @Bean AttemptLimiter attemptLimiter(DataSource source,Clock clock,AuthSettings settings){return new AttemptLimiter(source,clock,settings);}
     @Bean SecurityFilterChain localApiSecurity(HttpSecurity http,AuthSessionService sessions,AttemptLimiter limiter) throws Exception {

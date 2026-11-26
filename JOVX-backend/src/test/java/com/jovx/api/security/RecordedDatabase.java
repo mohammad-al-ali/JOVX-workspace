@@ -16,12 +16,14 @@ import javax.sql.DataSource;
  */
 public final class RecordedDatabase {
   /** Writes as {@code sql [parameters]}, plus {@code commit} and {@code rollback}. */
-  public final List<String> log = new ArrayList<>();
+  public final List<String> log = Collections.synchronizedList(new ArrayList<>());
   /** Queries, in the same form. */
-  public final List<String> queries = new ArrayList<>();
+  public final List<String> queries = Collections.synchronizedList(new ArrayList<>());
   public final DataSource source = mock(DataSource.class);
   /** The rows a query returns, each as its column values in order; none by default. */
   public Function<String, List<Object[]>> rows = sql -> List.of();
+  /** The number of rows a write changes; one by default. */
+  public Function<String, Integer> updates = sql -> 1;
   private final Connection connection = mock(Connection.class);
 
   public RecordedDatabase() {
@@ -41,7 +43,7 @@ public final class RecordedDatabase {
   }
 
   public List<String> writes(String fragment) {
-    return log.stream().filter(l -> l.contains(fragment)).toList();
+    return List.copyOf(log).stream().filter(l -> l.contains(fragment)).toList();
   }
 
   private PreparedStatement statement(String sql) throws SQLException {
@@ -54,7 +56,7 @@ public final class RecordedDatabase {
     doAnswer(i -> parameters.put(i.getArgument(0), null)).when(statement).setNull(anyInt(), anyInt());
     when(statement.executeUpdate()).thenAnswer(i -> {
       log.add(sql + " " + parameters.values());
-      return 1;
+      return updates.apply(sql);
     });
     when(statement.executeQuery()).thenAnswer(i -> {
       queries.add(sql + " " + parameters.values());

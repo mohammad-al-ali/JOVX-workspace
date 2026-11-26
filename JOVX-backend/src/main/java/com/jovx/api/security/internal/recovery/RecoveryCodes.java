@@ -4,7 +4,6 @@ import com.jovx.api.security.api.IssuedRecoveryCode;
 import java.security.SecureRandom;
 import java.sql.Timestamp;
 import java.time.Clock;
-import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -21,7 +20,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 /**
  * The stored recovery codes: at most one per account, kept only as a salted bcrypt hash. A code is about
  * 59 bits; a slow hash keeps guessing it from a leaked table out of reach, which a plain digest would not.
- * Every command joins the caller's transaction, which must already hold the account row.
+ * Every write joins the caller's transaction, which must already hold the account row. Hashing is slow, so
+ * the recovery routes prepare and compare outside any transaction and then write.
  */
 @Component
 @Profile("local-postgres")
@@ -49,19 +49,33 @@ public class RecoveryCodes {
 
     /** The first code of a member who has just claimed the account. */
     public IssuedRecoveryCode issue(UUID account) {
-        return replace(account, ISSUED, null);
+        return replace(account, prepare(), ISSUED, null);
     }
 
-    /** Stores a new code in place of any earlier one, with a clear failure counter. */
-    IssuedRecoveryCode replace(UUID account, String action, UUID session) {
-        transaction();
+    /** A new code and its hash, not yet stored. */
+    Prepared prepare() {
         String code = RecoveryCodeFormat.generate(RANDOM);
-        jdbc.update("INSERT INTO identity_recovery_codes (account_id,code_hash,created_at,failed_attempts,locked_until)"
-                + " VALUES (?,?,?,0,NULL) ON CONFLICT (account_id) DO UPDATE SET code_hash=EXCLUDED.code_hash,"
-                + "created_at=EXCLUDED.created_at,failed_attempts=0,locked_until=NULL",
-            account.toString(), hashes.encode(code), Timestamp.from(clock.instant()));
+        return new Prepared(code, hashes.encode(code));
+    }
+
+    /** Stores the prepared code in place of any earlier one. */
+    IssuedRecoveryCode replace(UUID account, Prepared next, String action, UUID session) {
+        transaction();
+        jdbc.update("INSERT INTO identity_recovery_codes (account_id,code_hash,created_at) VALUES (?,?,?)"
+                + " ON CONFLICT (account_id) DO UPDATE SET code_hash=EXCLUDED.code_hash,created_at=EXCLUDED.created_at",
+            account.toString(), next.hash(), Timestamp.from(clock.instant()));
         audit(account, action, session);
-        return new IssuedRecoveryCode(code);
+        return new IssuedRecoveryCode(next.code());
+    }
+
+    /**
+     * Consumes the compared code by putting the prepared one in its place. False, with nothing written, when
+     * the stored code is no longer the compared one: used, rotated, revoked or erased meanwhile.
+     */
+    boolean swap(UUID account, String comparedHash, Prepared next) {
+        transaction();
+        return jdbc.update("UPDATE identity_recovery_codes SET code_hash=?,created_at=? WHERE account_id=? AND code_hash=?",
+            next.hash(), Timestamp.from(clock.instant()), account.toString(), comparedHash) == 1;
     }
 
     /** Retires the account's code, if it has one. */
@@ -71,27 +85,17 @@ public class RecoveryCodes {
             audit(account, REVOKED, null);
     }
 
-    /** The account's code, locked until the transaction ends. */
-    Optional<Stored> lock(UUID account) {
-        transaction();
-        return jdbc.query("SELECT code_hash,failed_attempts,locked_until FROM identity_recovery_codes WHERE account_id=? FOR UPDATE",
-            (row, index) -> {
-                Timestamp until = row.getTimestamp(3);
-                return new Stored(row.getString(1), row.getInt(2), until == null ? null : until.toInstant());
-            }, account.toString()).stream().findFirst();
+    /** The account's stored hash, read without a lock. */
+    Optional<String> hashOf(UUID account) {
+        return jdbc.queryForList("SELECT code_hash FROM identity_recovery_codes WHERE account_id=?", String.class,
+            account.toString()).stream().findFirst();
     }
 
     /** Always one hash comparison: against the decoy when the code is malformed or nothing may be compared. */
-    boolean matches(String canonicalCode, Stored stored) {
-        boolean comparable = canonicalCode != null && stored != null;
-        boolean equal = hashes.matches(comparable ? canonicalCode : "RC-0000-0000-0000", comparable ? stored.hash() : decoy);
+    boolean matches(String canonicalCode, String storedHash) {
+        boolean comparable = canonicalCode != null && storedHash != null;
+        boolean equal = hashes.matches(comparable ? canonicalCode : "RC-0000-0000-0000", comparable ? storedHash : decoy);
         return comparable && equal;
-    }
-
-    void countFailure(UUID account, int attempts, Instant lockedUntil) {
-        transaction();
-        jdbc.update("UPDATE identity_recovery_codes SET failed_attempts=?,locked_until=? WHERE account_id=?",
-            attempts, lockedUntil == null ? null : Timestamp.from(lockedUntil), account.toString());
     }
 
     /** No code, hash, PIN or typed identifier is ever recorded. */
@@ -106,7 +110,7 @@ public class RecoveryCodes {
             throw new IllegalStateException("Recovery code command requires its owner's transaction");
     }
 
-    record Stored(String hash, int failed, Instant lockedUntil) {
-        @Override public String toString() { return "Stored[redacted]"; }
+    record Prepared(String code, String hash) {
+        @Override public String toString() { return "Prepared[redacted]"; }
     }
 }
