@@ -18,6 +18,8 @@ public final class DomainException extends RuntimeException {
     NOT_FOUND,
     /** The current state forbids the change (HTTP 409). */
     CONFLICT,
+    /** The actor must wait before trying again (HTTP 429 with Retry-After). */
+    RATE_LIMITED,
     /** A required external source answered badly (HTTP 502). */
     UPSTREAM_FAILED,
     /** A required dependency is not configured or not reachable (HTTP 503). */
@@ -26,11 +28,26 @@ public final class DomainException extends RuntimeException {
 
   private final Kind kind;
   private final String code;
+  private final long retryAfterSeconds;
 
   public DomainException(Kind kind, String code) {
+    this(kind, code, 0);
+  }
+
+  private DomainException(Kind kind, String code, long retryAfterSeconds) {
     super(code);
     this.kind = java.util.Objects.requireNonNull(kind);
     this.code = java.util.Objects.requireNonNull(code);
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+
+  public static DomainException rateLimited(String code, long retryAfterSeconds) {
+    return new DomainException(Kind.RATE_LIMITED, code, retryAfterSeconds);
+  }
+
+  /** Seconds to wait before trying again; 0 when the failure says nothing about it. */
+  public long retryAfterSeconds() {
+    return retryAfterSeconds;
   }
 
   public Kind kind() {

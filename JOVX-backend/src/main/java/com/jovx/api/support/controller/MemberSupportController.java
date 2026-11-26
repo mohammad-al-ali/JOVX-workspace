@@ -75,7 +75,8 @@ public class MemberSupportController {
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @Operation(summary = "Mark the ticket's support messages as read by the member",
       description = "Call it when the conversation is shown, with upToMessageId=<id of the newest message shown> so"
-          + " that later ones stay unread; without it every message is marked. Repeating it changes nothing."
+          + " that later ones stay unread; without it every message is marked. The notifications of the replies"
+          + " marked this way become read too. Repeating it changes nothing."
           + " 400 INVALID_REQUEST for an id that is not a message of this ticket; 404 SUPPORT_TICKET_NOT_FOUND.")
   public void markSupportTicketRead(
       JwtAuthenticationToken a, @PathVariable UUID id, @RequestParam(required = false) UUID upToMessageId) {

@@ -160,6 +160,15 @@ public final class MembershipRepository {
         (r, i) -> UUID.fromString(r.getString(1).strip()), Timestamp.from(now), Timestamp.from(now));
   }
 
+  /** As {@link #currentMemberAccounts}, keeping only those whose card is assigned and not suspended. */
+  public List<UUID> currentCardHolders(Instant now) {
+    return jdbc.query("SELECT m.account_id FROM members m JOIN users u ON u.id=m.account_id"
+            + " JOIN member_cards c ON c.member_account_id=m.account_id"
+            + " WHERE m.starts_at<=? AND m.expires_at>? AND m.deleted_at IS NULL AND u.status='ACTIVE'"
+            + " AND c.status='ASSIGNED'",
+        (r, i) -> UUID.fromString(r.getString(1).strip()), Timestamp.from(now), Timestamp.from(now));
+  }
+
   public Optional<Member> member(UUID account) {
     return first(jdbc.query("SELECT " + MEMBER_COLUMNS + " FROM members WHERE account_id=? AND " + NOT_DELETED,
         MEMBER, account.toString()));

@@ -4,6 +4,7 @@ import static com.jovx.api.support.service.SupportRules.*;
 
 import com.jovx.api.common.DomainException.Kind;
 import com.jovx.api.membership.api.MemberRecords;
+import com.jovx.api.notifications.api.SupportReplyReads;
 import com.jovx.api.security.api.ActorAccess;
 import com.jovx.api.support.dto.SupportDtos.*;
 import com.jovx.api.support.model.SupportModels;
@@ -32,12 +33,14 @@ public class MemberSupportService {
   private final SupportRepository repository;
   private final ActorAccess actors;
   private final MemberRecords members;
+  private final SupportReplyReads replyNotices;
   private final TransactionTemplate tx;
   private final Clock clock;
 
   public MemberSupportService(SupportRepository repository, ActorAccess actors, MemberRecords members,
-      @Qualifier("supportTransactions") TransactionTemplate tx, Clock clock) {
-    this.repository = repository; this.actors = actors; this.members = members; this.tx = tx; this.clock = clock;
+      SupportReplyReads replyNotices, @Qualifier("supportTransactions") TransactionTemplate tx, Clock clock) {
+    this.repository = repository; this.actors = actors; this.members = members; this.replyNotices = replyNotices;
+    this.tx = tx; this.clock = clock;
   }
 
   /** Newest activity first; the page is clamped to 1..100. */
@@ -108,13 +111,18 @@ public class MemberSupportService {
 
   /**
    * Marks the ticket's support messages as read by the member, up to {@code upTo} or all of them when it
-   * is null. Repeating it changes nothing.
+   * is null, together with the notifications of the replies written no later than that. Repeating it
+   * changes nothing.
    */
   public void markRead(UUID actor, UUID sid, UUID id, UUID upTo) {
     tx.executeWithoutResult(s -> {
       requireWriter(actor, sid);
       own(actor, repository.ticket(id));
-      repository.markReadByMember(id, readUpTo(repository, id, upTo), now(clock));
+      long position = readUpTo(repository, id, upTo);
+      Instant shownUpTo = upTo == null ? null : repository.writtenAt(id, upTo).orElseThrow(SupportRules::notFound);
+      Instant now = now(clock);
+      repository.markReadByMember(id, position, now);
+      replyNotices.markSupportRepliesRead(actor, id, shownUpTo, now);
     });
   }
 

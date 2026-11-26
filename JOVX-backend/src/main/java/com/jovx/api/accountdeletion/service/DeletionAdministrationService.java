@@ -6,6 +6,7 @@ import com.jovx.api.accountdeletion.repository.AccountDeletionRepository;
 import com.jovx.api.common.DomainException;
 import com.jovx.api.common.DomainException.Kind;
 import com.jovx.api.membership.api.MembershipErasure;
+import com.jovx.api.memberlocation.api.LocationErasure;
 import com.jovx.api.notifications.api.NotificationErasure;
 import com.jovx.api.points.api.PointsForfeiture;
 import com.jovx.api.sales.api.SalesErasure;
@@ -41,16 +42,17 @@ public class DeletionAdministrationService {
   private final NotificationErasure notifications;
   private final SalesErasure sales;
   private final SupportErasure support;
+  private final LocationErasure locations;
   private final TransactionTemplate tx;
   private final Clock clock;
 
   public DeletionAdministrationService(AccountDeletionRepository repository, AdministrationAccess access,
       AccountDirectory directory, MemberAccountErasure accounts, MembershipErasure membership, PointsForfeiture points,
-      NotificationErasure notifications, SalesErasure sales, SupportErasure support,
+      NotificationErasure notifications, SalesErasure sales, SupportErasure support, LocationErasure locations,
       @Qualifier("accountDeletionTransactions") TransactionTemplate tx, Clock clock) {
     this.repository = repository; this.access = access; this.directory = directory; this.accounts = accounts;
     this.membership = membership; this.points = points; this.notifications = notifications; this.sales = sales;
-    this.support = support;
+    this.support = support; this.locations = locations;
     this.tx = tx; this.clock = clock;
   }
 
@@ -117,6 +119,7 @@ public class DeletionAdministrationService {
       notifications.eraseAccount(member);
       sales.eraseMember(member, now);
       support.eraseMember(member);
+      locations.eraseMember(member);
       var completed = request.completed(actor, now);
       repository.update(completed);
       return new Completion(view(completed), picture);

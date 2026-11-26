@@ -6,6 +6,7 @@ import com.jovx.api.common.DomainException;
 import com.jovx.api.common.DomainException.Kind;
 import com.jovx.api.notifications.api.NotificationErasure;
 import com.jovx.api.notifications.api.Notifier;
+import com.jovx.api.notifications.api.SupportReplyReads;
 import com.jovx.api.notifications.dto.NotificationDtos.*;
 import com.jovx.api.notifications.model.NotificationModels.*;
 import com.jovx.api.notifications.repository.NotificationRepository;
@@ -22,12 +23,16 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Raises notifications (Notifier), the inbox, device tokens and SUPER_ADMIN's per-kind switches. */
+/**
+ * Raises notifications (Notifier), the inbox and its weeks, device tokens, per-kind mutes and SUPER_ADMIN's
+ * per-kind switches.
+ */
 @Service
 @Profile("local-postgres")
-public class NotificationService implements Notifier, NotificationErasure {
+public class NotificationService implements Notifier, NotificationErasure, SupportReplyReads {
   /** Only these roles receive notifications: partner employees and administration do not (decision 31). */
   private static final Set<String> RECEIVERS = Set.of("MEMBER", "PARTNER");
+  private static final int MAX_PAGE = 100;
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private final NotificationRepository repository;
   private final ActorAccess actors;
@@ -52,6 +57,14 @@ public class NotificationService implements Notifier, NotificationErasure {
         Rules.clip(body, MAX_BODY), data == null ? Map.of() : Map.copyOf(data), now, null));
   }
 
+  // ---- support conversations (caller's transaction) ----
+
+  public void markSupportRepliesRead(UUID account, UUID ticket, Instant upTo, Instant now) {
+    if (!TransactionSynchronizationManager.isActualTransactionActive())
+      throw new IllegalStateException("Reading support replies must join the caller's transaction");
+    repository.markSupportRepliesRead(account, ticket, upTo, now);
+  }
+
   // ---- account deletion (caller's transaction) ----
 
   public void eraseAccount(UUID account) {
@@ -67,6 +80,30 @@ public class NotificationService implements Notifier, NotificationErasure {
       requireReceiver(actor, sid, role);
       var items = repository.inbox(actor, offset, limit).stream().map(NotificationView::of).toList();
       return new InboxView(repository.unread(actor), items);
+    });
+  }
+
+  /**
+   * One Saturday-to-Friday week of the inbox in Damascus time, newest first, with the unread counts of all
+   * weeks. Pass both cursor parts of the previous page, or neither.
+   */
+  public WeeklyInboxView weekly(UUID actor, UUID sid, String role, int weekOffset, String beforeCreatedAt,
+      String beforeId, int limit) {
+    return tx.execute(s -> {
+      requireReceiver(actor, sid, role);
+      if (weekOffset < 0 || weekOffset > Week.MAX_OFFSET) throw new DomainException(Kind.INVALID, "INVALID_WEEK");
+      Week week = Week.of(weekOffset, clock.instant());
+      Cursor before = beforeCreatedAt == null && beforeId == null ? null
+          : Cursor.parse(beforeCreatedAt, beforeId).filter(c -> week.contains(c.createdAt()))
+              .orElseThrow(() -> new DomainException(Kind.INVALID, "INVALID_CURSOR"));
+      int size = Math.max(1, Math.min(limit, MAX_PAGE));
+      var found = repository.week(actor, week, before, size + 1);
+      boolean more = found.size() > size;
+      var page = more ? found.subList(0, size) : found;
+      var last = more ? page.getLast() : null;
+      return new WeeklyInboxView(week.start(), week.end(), page.stream().map(NotificationView::of).toList(), more,
+          last == null ? null : last.createdAt().toString(), last == null ? null : last.id(),
+          UnreadSummaryView.of(repository.unreadSummary(actor)));
     });
   }
 
@@ -100,7 +137,8 @@ public class NotificationService implements Notifier, NotificationErasure {
   public void registerDevice(UUID actor, UUID sid, String role, DeviceRequest r) {
     tx.executeWithoutResult(s -> {
       requireReceiver(actor, sid, role);
-      repository.saveToken(actor, r.token().strip(), r.platform(), clock.instant());
+      repository.saveToken(actor, r.token().strip(), r.platform(), optional(r.appVersion()), optional(r.locale()),
+          clock.instant());
     });
   }
 
@@ -153,6 +191,11 @@ public class NotificationService implements Notifier, NotificationErasure {
           throw new DomainException(Kind.INVALID, "UNKNOWN_NOTIFICATION_KIND");
       return repository.settings().stream().map(SettingView::of).toList();
     });
+  }
+
+  /** Blank means not given. */
+  private static String optional(String value) {
+    return value == null || value.isBlank() ? null : value.strip();
   }
 
   private static String metadataJson(Map<String, Object> metadata) {

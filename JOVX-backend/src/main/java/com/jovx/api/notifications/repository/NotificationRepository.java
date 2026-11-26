@@ -1,10 +1,12 @@
 package com.jovx.api.notifications.repository;
 
+import com.jovx.api.notifications.api.Notifier;
 import com.jovx.api.notifications.model.NotificationModels.*;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.util.*;
 import javax.sql.DataSource;
 import org.springframework.context.annotation.Profile;
@@ -14,7 +16,10 @@ import org.springframework.stereotype.Repository;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Module-owned tables: device_tokens, notifications and their outbox and events, settings, admin_messages. */
+/**
+ * Module-owned tables: device_tokens, notifications and their outbox and events, mutes, members' push
+ * settings, per-kind switches, admin_messages.
+ */
 @Repository
 @Profile("local-postgres")
 public final class NotificationRepository {
@@ -55,6 +60,39 @@ public final class NotificationRepository {
     return jdbc.query("SELECT id,account_id,kind,title,body,data::text,created_at,read_at FROM notifications"
             + " WHERE account_id=? ORDER BY created_at DESC,id DESC OFFSET ? LIMIT ?",
         NOTIFICATION, account.toString(), Math.max(0, offset), Math.max(1, Math.min(limit, 100)));
+  }
+
+  /** Newest first within the week; a null {@code before} starts at the newest. */
+  public List<Notification> week(UUID account, Week week, Cursor before, int limit) {
+    var sql = "SELECT id,account_id,kind,title,body,data::text,created_at,read_at FROM notifications"
+        + " WHERE account_id=? AND created_at>=? AND created_at<?";
+    var arguments = new ArrayList<Object>(List.of(account.toString(), ts(week.start()), ts(week.end())));
+    if (before != null) {
+      sql += " AND (created_at<? OR (created_at=? AND id<?))";
+      Collections.addAll(arguments, ts(before.createdAt()), ts(before.createdAt()), before.id().toString());
+    }
+    arguments.add(limit);
+    return jdbc.query(sql + " ORDER BY created_at DESC,id DESC LIMIT ?", NOTIFICATION, arguments.toArray());
+  }
+
+  public Unread unreadSummary(UUID account) {
+    return jdbc.queryForObject("SELECT COUNT(*),COUNT(*) FILTER (WHERE kind=?),COUNT(*) FILTER (WHERE kind IN (?,?))"
+            + " FROM notifications WHERE account_id=? AND read_at IS NULL",
+        (r, i) -> new Unread(r.getLong(1), r.getLong(2), r.getLong(3)),
+        Notifier.SUPPORT_REPLY, Notifier.MEMBER_MESSAGE, Notifier.ADMIN_MESSAGE, account.toString());
+  }
+
+  /** Unread replies about one ticket raised no later than {@code upTo}; a null {@code upTo} means all. */
+  public void markSupportRepliesRead(UUID account, UUID ticket, Instant upTo, Instant now) {
+    var sql = "UPDATE notifications SET read_at=? WHERE account_id=? AND read_at IS NULL AND kind=?"
+        + " AND data->>'ticketId'=?";
+    var arguments = new ArrayList<Object>(
+        List.of(ts(now), account.toString(), Notifier.SUPPORT_REPLY, ticket.toString()));
+    if (upTo != null) {
+      sql += " AND created_at<=?";
+      arguments.add(ts(upTo));
+    }
+    jdbc.update(sql, arguments.toArray());
   }
 
   public long unread(UUID account) {
@@ -98,12 +136,12 @@ public final class NotificationRepository {
 
   /** Due rows, locked so parallel dispatchers never send the same notification twice. */
   public List<Pending> lockDue(Instant now, int limit) {
-    return jdbc.query("SELECT o.notification_id,n.account_id,n.kind,n.title,n.body,n.data::text,o.attempts"
+    return jdbc.query("SELECT o.notification_id,n.account_id,n.kind,n.title,n.body,n.data::text,o.attempts,o.last_error,n.read_at IS NOT NULL"
             + " FROM notification_outbox o JOIN notifications n ON n.id=o.notification_id"
             + " WHERE o.status='PENDING' AND o.next_attempt_at<=? ORDER BY o.next_attempt_at LIMIT ?"
             + " FOR UPDATE OF o SKIP LOCKED",
         (r, i) -> new Pending(uuid(r, 1), uuid(r, 2), r.getString(3), r.getString(4), r.getString(5),
-            map(r.getString(6)), r.getInt(7)),
+            map(r.getString(6)), r.getInt(7), r.getString(8), r.getBoolean(9)),
         ts(now), limit);
   }
 
@@ -115,6 +153,42 @@ public final class NotificationRepository {
   public void retryLater(UUID notification, int attempts, Instant next, String error, Instant now) {
     jdbc.update("UPDATE notification_outbox SET attempts=?,next_attempt_at=?,last_error=?,updated_at=? WHERE notification_id=?",
         attempts, ts(next), error, ts(now), notification.toString());
+  }
+
+  /** Waits until {@code next} without using up an attempt. */
+  public void defer(UUID notification, Instant next, String reason, Instant now) {
+    jdbc.update("UPDATE notification_outbox SET next_attempt_at=?,last_error=?,updated_at=? WHERE notification_id=?",
+        ts(next), reason, ts(now), notification.toString());
+  }
+
+  /**
+   * Makes the account's pushes deferred for {@code reason} due again. Rows a dispatcher holds right now are
+   * skipped rather than waited for.
+   */
+  public void releaseDeferred(UUID account, String reason, Instant now) {
+    jdbc.update("UPDATE notification_outbox SET next_attempt_at=?,updated_at=? WHERE notification_id IN"
+            + " (SELECT o.notification_id FROM notification_outbox o JOIN notifications n ON n.id=o.notification_id"
+            + " WHERE n.account_id=? AND o.status='PENDING' AND o.last_error=? AND o.next_attempt_at>?"
+            + " FOR UPDATE OF o SKIP LOCKED)",
+        ts(now), ts(now), account.toString(), reason, ts(now));
+  }
+
+  // ---- members' push settings ----
+
+  public Optional<PushSettings> pushSettings(UUID account) {
+    return first(jdbc.query("SELECT offers,partners,prizes,store,savings,orders,support,quiet_enabled,quiet_start,"
+        + "quiet_end FROM notification_push_settings WHERE account_id=?", PUSH_SETTINGS, account.toString()));
+  }
+
+  public void savePushSettings(UUID account, PushSettings s, Instant now) {
+    jdbc.update("INSERT INTO notification_push_settings(account_id,offers,partners,prizes,store,savings,orders,support,"
+            + "quiet_enabled,quiet_start,quiet_end,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)"
+            + " ON CONFLICT (account_id) DO UPDATE SET offers=EXCLUDED.offers,partners=EXCLUDED.partners,"
+            + "prizes=EXCLUDED.prizes,store=EXCLUDED.store,savings=EXCLUDED.savings,orders=EXCLUDED.orders,"
+            + "support=EXCLUDED.support,quiet_enabled=EXCLUDED.quiet_enabled,quiet_start=EXCLUDED.quiet_start,"
+            + "quiet_end=EXCLUDED.quiet_end,updated_at=EXCLUDED.updated_at",
+        account.toString(), s.offers(), s.partners(), s.prizes(), s.store(), s.savings(), s.orders(), s.support(),
+        s.quietHours().enabled(), s.quietHours().start(), s.quietHours().end(), ts(now));
   }
 
   // ---- mutes (push only; the inbox keeps everything) ----
@@ -163,15 +237,18 @@ public final class NotificationRepository {
     jdbc.update("DELETE FROM notifications WHERE account_id=?", account.toString());
     jdbc.update("DELETE FROM device_tokens WHERE account_id=?", account.toString());
     jdbc.update("DELETE FROM notification_mutes WHERE account_id=?", account.toString());
+    jdbc.update("DELETE FROM notification_push_settings WHERE account_id=?", account.toString());
   }
 
   // ---- devices ----
 
-  public void saveToken(UUID account, String token, Platform platform, Instant now) {
-    jdbc.update("INSERT INTO device_tokens(token,account_id,platform,updated_at) VALUES (?,?,?,?)"
-            + " ON CONFLICT (token) DO UPDATE SET account_id=EXCLUDED.account_id,platform=EXCLUDED.platform,"
+  /** The latest registration replaces everything kept about the token, including what it leaves out. */
+  public void saveToken(UUID account, String token, Platform platform, String appVersion, String locale, Instant now) {
+    jdbc.update("INSERT INTO device_tokens(token,account_id,platform,app_version,locale,updated_at)"
+            + " VALUES (?,?,?,?,?,?) ON CONFLICT (token) DO UPDATE SET account_id=EXCLUDED.account_id,"
+            + "platform=EXCLUDED.platform,app_version=EXCLUDED.app_version,locale=EXCLUDED.locale,"
             + "updated_at=EXCLUDED.updated_at",
-        token, account.toString(), platform.name(), ts(now));
+        token, account.toString(), platform.name(), appVersion, locale, ts(now));
   }
 
   public void deleteToken(UUID account, String token) {
@@ -219,6 +296,9 @@ public final class NotificationRepository {
 
   private static final RowMapper<EventSetting> SETTING = (r, i) ->
       new EventSetting(r.getString(1), Audience.valueOf(r.getString(2)), r.getBoolean(3));
+  private static final RowMapper<PushSettings> PUSH_SETTINGS = (r, i) -> new PushSettings(r.getBoolean(1),
+      r.getBoolean(2), r.getBoolean(3), r.getBoolean(4), r.getBoolean(5), r.getBoolean(6), r.getBoolean(7),
+      new QuietHours(r.getBoolean(8), r.getObject(9, LocalTime.class), r.getObject(10, LocalTime.class)));
   private static final RowMapper<Notification> NOTIFICATION = (r, i) -> new Notification(uuid(r, 1), uuid(r, 2),
       r.getString(3), r.getString(4), r.getString(5), map(r.getString(6)), instant(r, 7), instant(r, 8));
 

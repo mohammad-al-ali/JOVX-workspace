@@ -26,10 +26,11 @@ public class ApiErrors {
     @ExceptionHandler(AccessDeniedException.class) ResponseEntity<ApiError> denied(){return error(403,"FORBIDDEN",0);}
     /** The only place a business failure kind becomes an HTTP status. */
     @ExceptionHandler(com.jovx.api.common.DomainException.class)
-    ResponseEntity<ApiError> business(com.jovx.api.common.DomainException ex){return error(status(ex.kind()),ex.code(),0);}
+    ResponseEntity<ApiError> business(com.jovx.api.common.DomainException ex){return error(status(ex.kind()),ex.code(),ex.retryAfterSeconds());}
     static int status(com.jovx.api.common.DomainException.Kind kind){
         return switch(kind){
             case INVALID -> 400; case FORBIDDEN -> 403; case NOT_FOUND -> 404; case CONFLICT -> 409;
+            case RATE_LIMITED -> 429;
             case UPSTREAM_FAILED -> 502; case UNAVAILABLE -> 503;
         };
     }

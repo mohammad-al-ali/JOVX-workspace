@@ -8,6 +8,7 @@ import static org.mockito.Mockito.*;
 
 import com.jovx.api.common.DomainException;
 import com.jovx.api.membership.api.MemberRecords;
+import com.jovx.api.notifications.api.SupportReplyReads;
 import com.jovx.api.security.api.ActorAccess;
 import com.jovx.api.support.dto.SupportDtos.*;
 import com.jovx.api.support.model.SupportModels.*;
@@ -26,7 +27,8 @@ class MemberSupportServiceTest {
   private final SupportRepository repository = mock(SupportRepository.class);
   private final ActorAccess actors = mock(ActorAccess.class);
   private final MemberRecords members = mock(MemberRecords.class);
-  private final MemberSupportService service = new MemberSupportService(repository, actors, members,
+  private final SupportReplyReads replyNotices = mock(SupportReplyReads.class);
+  private final MemberSupportService service = new MemberSupportService(repository, actors, members, replyNotices,
       new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.fixed(NOW, ZoneOffset.UTC));
   private final UUID member = UUID.randomUUID();
   private final UUID session = UUID.randomUUID();
@@ -198,6 +200,7 @@ class MemberSupportServiceTest {
     verify(repository, never()).markReadByMember(any(), anyLong(), any());
     verify(repository, never()).lockTicket(any());
     verify(repository, never()).messageByRequest(any());
+    verifyNoInteractions(replyNotices);
     nothingWasWritten();
   }
 
@@ -207,15 +210,22 @@ class MemberSupportServiceTest {
     service.ticket(member, session, open.id(), null, 50);
     verify(repository, never()).markReadByMember(any(), anyLong(), any());
 
+    verifyNoInteractions(replyNotices);
+
     service.markRead(member, session, open.id(), null);
     verify(repository).markReadByMember(open.id(), Long.MAX_VALUE, NOW);
+    verify(replyNotices).markSupportRepliesRead(member, open.id(), null, NOW);
     var shown = UUID.randomUUID();
     when(repository.position(open.id(), shown)).thenReturn(Optional.of(7L));
+    when(repository.writtenAt(open.id(), shown)).thenReturn(Optional.of(EARLIER));
     service.markRead(member, session, open.id(), shown);
     verify(repository).markReadByMember(open.id(), 7L, NOW);
+    // Replies written after the newest message shown keep their notification unread.
+    verify(replyNotices).markSupportRepliesRead(member, open.id(), EARLIER, NOW);
     assertEquals("INVALID_REQUEST",
         code(() -> service.markRead(member, session, open.id(), UUID.randomUUID())));
     verify(repository, times(2)).markReadByMember(any(), anyLong(), any());
+    verifyNoMoreInteractions(replyNotices);
 
     var view = service.close(member, session, open.id());
     assertEquals(Status.CLOSED, view.status());
