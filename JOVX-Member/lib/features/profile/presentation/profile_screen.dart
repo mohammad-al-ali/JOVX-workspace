@@ -4,6 +4,7 @@ import '../../../core/router/customer_home_navigation.dart';
 import '../../../core/router/logout_confirmation.dart';
 
 import 'package:flutter/material.dart';
+import '../../member_location/presentation/member_location_card.dart';
 
 import '../../../core/app/jovx_controller.dart';
 import '../../../core/brand/jovx_mark.dart';
@@ -582,6 +583,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ],
         const SizedBox(height: 12),
+        const MemberLocationCard(
+          leading: _ProfileIcon(Icons.location_on_outlined, value: true),
+        ),
+        const SizedBox(height: 18),
         const _ProfileSectionTitle(
           title: 'قيمة العضوية',
           subtitle:
