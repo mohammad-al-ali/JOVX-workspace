@@ -1,3 +1,4 @@
+import '../../../core/widgets/jovx_snack.dart';
 import '../../support/presentation/support_screen.dart';
 import '../../../core/widgets/jovx_v3_chrome.dart';
 import '../../../core/widgets/jovx_brand_panel.dart';
@@ -195,12 +196,7 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
     if (value.trim().isEmpty || value == '—') return;
     await Clipboard.setData(ClipboardData(text: value));
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('تم نسخ رقم العضوية.'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    showJovxSnack(context, 'تم نسخ رقم العضوية.');
   }
 
   @override

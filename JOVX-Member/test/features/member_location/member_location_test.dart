@@ -151,18 +151,26 @@ void main() {
       await show(tester);
 
       expect(find.text(JovxMemberLocationStrings.loadFailed), findsOneWidget);
-      expect(find.byKey(const Key('member-location-delete')), findsOneWidget);
+      expect(find.byKey(const Key('member-location-menu')), findsOneWidget);
 
+      await tester.tap(find.byKey(const Key('member-location-menu')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('member-location-retry')));
       await tester.pumpAndSettle();
       expect(find.text(JovxMemberLocationStrings.loadFailed), findsOneWidget);
 
       repository.readFailure = null;
+      await tester.tap(find.byKey(const Key('member-location-menu')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('member-location-retry')));
       await tester.pumpAndSettle();
 
       expect(find.text(JovxMemberLocationStrings.lastUpdate('26/11/2026 14:30')), findsOneWidget);
+      // Once loaded, the menu offers an update and a delete.
+      await tester.tap(find.byKey(const Key('member-location-menu')));
+      await tester.pumpAndSettle();
       expect(find.byKey(const Key('member-location-retry')), findsNothing);
+      expect(find.byKey(const Key('member-location-update')), findsOneWidget);
       expect(find.byKey(const Key('member-location-delete')), findsOneWidget);
     });
 
@@ -171,6 +179,8 @@ void main() {
       repository.readFailure = StateError('unreadable answer');
       await show(tester);
 
+      await tester.tap(find.byKey(const Key('member-location-menu')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('member-location-delete')));
       await tester.pumpAndSettle();
       await tester.tap(find.text(JovxMemberLocationStrings.deleteConfirm));
@@ -178,8 +188,8 @@ void main() {
 
       expect(repository.deletes, 1);
       expect(find.text(JovxMemberLocationStrings.invite), findsOneWidget);
-      expect(find.byKey(const Key('member-location-retry')), findsNothing);
-      expect(find.byKey(const Key('member-location-delete')), findsNothing);
+      // Nothing saved: no menu, only the invitation.
+      expect(find.byKey(const Key('member-location-menu')), findsNothing);
     });
 
     testWidgets('does not read the position without consent', (tester) async {
@@ -206,6 +216,8 @@ void main() {
       expect(find.text(JovxMemberLocationStrings.saved), findsOneWidget);
       expect(find.text(JovxMemberLocationStrings.lastUpdate('26/11/2026 14:30')), findsOneWidget);
 
+      await tester.tap(find.byKey(const Key('member-location-menu')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('member-location-delete')));
       await tester.pumpAndSettle();
       await tester.tap(find.text(JovxMemberLocationStrings.deleteConfirm));

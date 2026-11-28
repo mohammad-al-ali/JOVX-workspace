@@ -1,3 +1,4 @@
+import '../../../core/widgets/jovx_snack.dart';
 import '../../partner_mode/presentation/partner_notifications_screen.dart';
 import '../../partner_mode/presentation/partner_dashboard_screen.dart';
 import 'dart:async';
@@ -396,15 +397,17 @@ class JovxNotificationPushService {
       );
     } catch (_) {
       if (context != null && context.mounted) {
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          SnackBar(
-            content: Text(body.isEmpty ? title : '$title\n$body'),
+        final messenger = ScaffoldMessenger.maybeOf(context);
+        if (messenger != null) {
+          showJovxMessage(
+            messenger,
+            body.isEmpty ? title : '$title\n$body',
             action: SnackBarAction(
               label: 'فتح',
               onPressed: () => unawaited(_handleOpened(message, controller, navigatorKey)),
             ),
-          ),
-        );
+          );
+        }
       }
     }
   }

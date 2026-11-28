@@ -1,3 +1,4 @@
+import '../../../core/widgets/jovx_snack.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -146,9 +147,7 @@ class _PartnerProfileScreenState extends State<PartnerProfileScreen> {
 
       if (!mounted) return;
       _apply(next);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('تم حفظ ملف الشريك.')));
+      showJovxSnack(context, 'تم حفظ ملف الشريك.');
     } on JovxApiException catch (e) {
       error = partnerErrorText(e);
     } catch (_) {
@@ -243,9 +242,7 @@ class _PartnerProfileScreenState extends State<PartnerProfileScreen> {
       longitude = position.longitude;
       if (mounted) {
         setState(() {});
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('تم تحديث موقع الفرع.')));
+        showJovxSnack(context, 'تم تحديث موقع الفرع.');
       }
     } on _LocationDenied {
       error = 'اسمح للتطبيق بالوصول للموقع لتحديد مكان الفرع.';

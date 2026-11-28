@@ -1,3 +1,5 @@
+import '../../../core/localization/jovx_birth_date_strings.dart';
+import '../../../core/widgets/jovx_snack.dart';
 import '../../../core/storage/session_store.dart';
 import 'package:flutter/material.dart';
 import '../../membership/renewal_screen.dart';
@@ -24,6 +26,7 @@ class AccountDetailsScreen extends StatefulWidget {
 
 class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
   final AccountRepository repository = AccountRepository();
+  bool savingBirthDate = false;
 
   AccountDetails? details;
   bool loading = true;
@@ -157,6 +160,8 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                                 : _date(data.birthDate),
                             icon: Icons.cake_outlined,
                             ltrValue: data.birthDate != null,
+                            tileKey: const Key('account-birth-date'),
+                            onEdit: savingBirthDate ? null : () => editBirthDate(data.birthDate),
                           ),
                         ],
                       ),
@@ -261,13 +266,62 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
     );
   }
 
+  /// The value, with a pencil beside it when the row can be edited.
+  Widget _editable(bool editable, Widget value) => editable
+      ? Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(child: value),
+            const SizedBox(width: 6),
+            const Icon(Icons.edit_outlined, size: 16, color: JovxColors.emerald),
+          ],
+        )
+      : value;
+
+  Future<void> editBirthDate(DateTime? current) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    // The server accepts a day before today and at most 120 years back.
+    final first = DateTime(today.year - 120, today.month, today.day + 1);
+    final last = today.subtract(const Duration(days: 1));
+    var initial = current ?? DateTime(today.year - 25, today.month, today.day);
+    if (initial.isBefore(first)) initial = first;
+    if (initial.isAfter(last)) initial = last;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: first,
+      lastDate: last,
+      initialDatePickerMode: current == null ? DatePickerMode.year : DatePickerMode.day,
+      helpText: JovxBirthDateStrings.title,
+      confirmText: JovxBirthDateStrings.save,
+      cancelText: JovxBirthDateStrings.back,
+    );
+    if (picked == null || !mounted) return;
+    setState(() => savingBirthDate = true);
+    try {
+      await repository.updateBirthDate(picked);
+      if (!mounted) return;
+      showJovxSnack(context, JovxBirthDateStrings.saved);
+      await load(refresh: true);
+    } on JovxApiException catch (e) {
+      if (mounted) showJovxSnack(context, accountErrorText(e));
+    } finally {
+      if (mounted) setState(() => savingBirthDate = false);
+    }
+  }
+
   Widget _row(
     String label,
     String value, {
     required IconData icon,
     bool ltrValue = false,
+    Key? tileKey,
+    VoidCallback? onEdit,
   }) {
     return ListTile(
+      key: tileKey,
+      onTap: onEdit,
       leading: Container(
         width: 36,
         height: 36,
@@ -290,7 +344,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
         constraints: BoxConstraints(
           maxWidth: MediaQuery.sizeOf(context).width * .42,
         ),
-        child: Text(
+        child: _editable(onEdit != null, Text(
           value,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
@@ -300,7 +354,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
             color: JovxColors.evergreen,
             fontWeight: FontWeight.w700,
           ),
-        ),
+        )),
       ),
     );
   }

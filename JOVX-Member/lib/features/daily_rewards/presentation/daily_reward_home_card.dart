@@ -107,9 +107,7 @@ class _DailyRewardHomeCardState extends State<DailyRewardHomeCard> {
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showJovxSnack(context, message);
   }
 
   Future<void> _open() async {

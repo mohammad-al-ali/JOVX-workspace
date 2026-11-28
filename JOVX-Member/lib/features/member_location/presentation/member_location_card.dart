@@ -89,47 +89,55 @@ class _MemberLocationCardState extends State<MemberLocationCard> {
           final saved = controller.saved;
           final failed = controller.loadFailed;
           final working = controller.busy || (failed && controller.loading);
-          return Column(
-            children: [
-              ListTile(
-                key: const Key('member-location-save'),
-                leading: widget.leading,
-                title: const Text(JovxMemberLocationStrings.title),
-                subtitle: Text(
-                  failed
-                      ? JovxMemberLocationStrings.loadFailed
-                      : saved == null
-                          ? JovxMemberLocationStrings.invite
-                          : JovxMemberLocationStrings.lastUpdate(_dateTime(saved.savedAt)),
-                ),
-                trailing: working
-                    ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+          return ListTile(
+            key: const Key('member-location-save'),
+            leading: widget.leading,
+            title: const Text(JovxMemberLocationStrings.title),
+            subtitle: Text(
+              failed
+                  ? JovxMemberLocationStrings.loadFailed
+                  : saved == null
+                      ? JovxMemberLocationStrings.invite
+                      : JovxMemberLocationStrings.lastUpdate(_dateTime(saved.savedAt)),
+            ),
+            trailing: working
+                ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                // Consent can be withdrawn even when the saved state is unknown.
+                : saved != null || failed
+                    ? _menu(failed)
                     : const Icon(Icons.my_location, color: JovxColors.emerald),
-                onTap: controller.busy ? null : _share,
-              ),
-              // Consent can be withdrawn even when the saved state is unknown.
-              if (saved != null || failed) ...[
-                const Divider(height: 1),
-                if (failed)
-                  TextButton.icon(
-                    key: const Key('member-location-retry'),
-                    onPressed: working ? null : controller.load,
-                    icon: const Icon(Icons.refresh),
-                    label: const Text(JovxMemberLocationStrings.retry),
-                  ),
-                TextButton.icon(
-                  key: const Key('member-location-delete'),
-                  onPressed: controller.busy ? null : _delete,
-                  icon: const Icon(Icons.delete_outline),
-                  label: const Text(JovxMemberLocationStrings.delete),
-                ),
-              ],
-            ],
+            onTap: controller.busy ? null : _share,
           );
         },
       ),
     );
   }
+
+  Widget _menu(bool failed) => PopupMenuButton<VoidCallback>(
+        key: const Key('member-location-menu'),
+        tooltip: JovxMemberLocationStrings.options,
+        icon: const Icon(Icons.more_vert),
+        onSelected: (action) => action(),
+        itemBuilder: (_) => [
+          if (failed)
+            PopupMenuItem(
+              key: const Key('member-location-retry'),
+              value: () => controller.load(),
+              child: const Text(JovxMemberLocationStrings.retry),
+            )
+          else
+            PopupMenuItem(
+              key: const Key('member-location-update'),
+              value: () => _share(),
+              child: const Text(JovxMemberLocationStrings.update),
+            ),
+          PopupMenuItem(
+            key: const Key('member-location-delete'),
+            value: () => _delete(),
+            child: const Text(JovxMemberLocationStrings.menuDelete),
+          ),
+        ],
+      );
 }
 
 String _dateTime(DateTime value) {

@@ -11,7 +11,9 @@ abstract final class JovxMemberLocationStrings {
 
   static const saved = 'تم حفظ موقعك.';
 
-  static const delete = 'حذف موقعي المحفوظ';
+  static const options = 'خيارات الموقع';
+  static const update = 'تحديث';
+  static const menuDelete = 'حذف';
   static const deleteTitle = 'حذف موقعي المحفوظ؟';
   static const deleteBody = 'لن تحتفظ JOVX بموقعك بعد الحذف.';
   static const deleteConfirm = 'حذف';

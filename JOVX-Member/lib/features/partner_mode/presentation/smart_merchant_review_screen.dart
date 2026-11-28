@@ -1,3 +1,4 @@
+import '../../../core/widgets/jovx_snack.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/network/jovx_api.dart';
@@ -279,7 +280,7 @@ class _SmartMerchantReviewScreenState extends State<SmartMerchantReviewScreen> {
     );
   }
 
-  void _snack(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  void _snack(String text) => showJovxSnack(context, text);
 
   @override
   Widget build(BuildContext context) {

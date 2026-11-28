@@ -1310,9 +1310,7 @@ class _PointsScreenState extends State<PointsScreen>
       await load(refresh: true);
     } on JovxApiException catch (e) {
       if (!currentAccount()) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(pointsErrorText(e))));
+      showJovxSnack(context, pointsErrorText(e));
     } catch (_) {
       if (!currentAccount()) return;
       showJovxSnack(context, 'تعذر تأكيد الاستبدال. حدّث الرصيد والسجل قبل المحاولة مجددًا.');
