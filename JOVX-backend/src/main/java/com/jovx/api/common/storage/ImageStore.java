@@ -4,7 +4,8 @@ import java.util.Optional;
 
 /**
  * Where uploaded images (products, member avatars) live. Implementations: S3-compatible (Cloudflare R2
- * online), a local directory (development) and "not configured" (uploads refused, everything else works).
+ * or Supabase Storage), a local directory (development) and "not configured" (uploads refused, everything
+ * else works).
  */
 public interface ImageStore {
   boolean configured();

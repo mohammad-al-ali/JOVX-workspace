@@ -3,29 +3,44 @@ package com.jovx.api.common.storage;
 import java.net.URI;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.core.checksums.RequestChecksumCalculation;
+import software.amazon.awssdk.core.checksums.ResponseChecksumValidation;
 import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.http.SdkHttpClient;
 import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3Configuration;
 
-/** S3-compatible object storage (Cloudflare R2: region "auto", path-style addressing). */
+/**
+ * S3-compatible object storage with path-style addressing (Cloudflare R2, Supabase Storage). Everything
+ * that differs between services comes from the configuration.
+ */
 public final class S3ImageStore implements ImageStore, AutoCloseable {
   private final S3Client client;
   private final String bucket;
   private final String publicBase;
 
-  public S3ImageStore(String endpoint, String bucket, String accessKeyId, String secretAccessKey, String publicBase) {
+  public S3ImageStore(String endpoint, String region, String bucket, String accessKeyId, String secretAccessKey,
+      String publicBase) {
+    this(endpoint, region, bucket, accessKeyId, secretAccessKey, publicBase, UrlConnectionHttpClient.create());
+  }
+
+  S3ImageStore(String endpoint, String region, String bucket, String accessKeyId, String secretAccessKey,
+      String publicBase, SdkHttpClient http) {
     if (!endpoint.startsWith("https://") || !publicBase.startsWith("https://"))
       throw new IllegalArgumentException("Image storage URLs must use https");
     this.bucket = bucket;
     this.publicBase = publicBase.endsWith("/") ? publicBase : publicBase + "/";
     this.client = S3Client.builder()
         .endpointOverride(URI.create(endpoint))
-        .region(Region.of("auto"))
+        .region(Region.of(region))
         .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(accessKeyId, secretAccessKey)))
         .serviceConfiguration(S3Configuration.builder().pathStyleAccessEnabled(true).build())
-        .httpClient(UrlConnectionHttpClient.create())
+        // Since 2.30 the SDK adds CRC32 checksums by default, which S3-compatible services may not accept.
+        .requestChecksumCalculation(RequestChecksumCalculation.WHEN_REQUIRED)
+        .responseChecksumValidation(ResponseChecksumValidation.WHEN_REQUIRED)
+        .httpClient(http)
         .build();
   }
 
