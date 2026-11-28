@@ -11,19 +11,16 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /**
- * The Arabic documents seeded by V20 must be the text the Member app shipped, character for character.
- * Skipped once the app no longer carries the text (after its screen reads from the API), or when only the
- * backend folder is checked out.
+ * The Arabic terms seeded by V20 must be the text the Member app carries, character for character. Skipped
+ * once the app no longer carries the text, or when only the backend folder is checked out.
+ *
+ * <p>The privacy policy is not compared: it was revised after V20 (published through the API, and in the
+ * app's bundled copy), while an applied migration keeps its original text.
  */
 class LegalSeedTextTest {
   static final Path DART =
       Path.of("..", "JOVX-Member", "lib", "features", "account", "presentation", "legal_document_screen.dart");
   static final Path SQL = Path.of("src", "main", "resources", "db", "postgresql", "V20__legal_documents.sql");
-
-  @Test
-  void theSeededPrivacyPolicyIsTheAppText() throws IOException {
-    compare("privacy", "_privacy", "سياسة الخصوصية");
-  }
 
   @Test
   void theSeededTermsAreTheAppText() throws IOException {
