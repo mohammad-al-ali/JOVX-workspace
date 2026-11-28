@@ -216,6 +216,9 @@ void main() {
     await tester.tap(find.text('اعرض'));
     await tester.pump();
     expect(find.text('تم الحفظ'), findsOneWidget);
-    expect(find.byType(SnackBar), findsOneWidget);
+    // Let the message leave, so no timer outlives the test.
+    await tester.pump(jovxMessageDuration);
+    await tester.pumpAndSettle();
+    expect(find.text('تم الحفظ'), findsNothing);
   });
 }

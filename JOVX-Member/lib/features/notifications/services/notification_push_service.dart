@@ -397,10 +397,10 @@ class JovxNotificationPushService {
       );
     } catch (_) {
       if (context != null && context.mounted) {
-        final messenger = ScaffoldMessenger.maybeOf(context);
-        if (messenger != null) {
+        final overlay = navigatorKey.currentState?.overlay;
+        if (overlay != null) {
           showJovxMessage(
-            messenger,
+            overlay,
             body.isEmpty ? title : '$title\n$body',
             action: SnackBarAction(
               label: 'فتح',

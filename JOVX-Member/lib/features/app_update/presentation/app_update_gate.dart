@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/design/jovx_colors.dart';
 import '../../../core/localization/jovx_locale.dart';
-import '../domain/app_update.dart';
 import 'app_update_controller.dart';
+import 'app_update_widgets.dart';
 
 /// Checks for an update when the app starts and when it returns to the foreground,
 /// and shows the prompt over [child]: a dismissible card for an optional update,
@@ -59,7 +60,7 @@ class _AppUpdateGateState extends ConsumerState<AppUpdateGate> with WidgetsBindi
             child: IgnorePointer(ignoring: blocking, child: widget.child),
           ),
         ),
-        if (state.visible) _overlay(context, state) else const SizedBox.shrink(),
+        if (state.prompting) _overlay(context, state) else const SizedBox.shrink(),
       ],
     );
   }
@@ -100,6 +101,8 @@ class _AppUpdateGateState extends ConsumerState<AppUpdateGate> with WidgetsBindi
   }
 }
 
+/// The automatic prompt: a card at the bottom for an optional update, the
+/// whole screen for a required one.
 class AppUpdatePrompt extends StatelessWidget {
   const AppUpdatePrompt({
     super.key,
@@ -118,75 +121,69 @@ class AppUpdatePrompt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final update = state.update;
-    final busy = state.stage == AppUpdateStage.downloading || state.stage == AppUpdateStage.installing;
-    final megabytes = (update.sizeBytes / (1024 * 1024)).ceil();
+    final actions = AppUpdateActions(
+      state: state,
+      strings: strings,
+      onUpdate: onUpdate,
+      onLater: update.isRequired ? null : onLater,
+      onBrowser: onBrowser,
+    );
     return ConstrainedBox(
       // Large text scales scroll inside the prompt instead of overflowing the screen.
-      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.7),
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.8),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              update.isRequired ? strings.updateRequiredTitle : strings.updateAvailableTitle,
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 6),
-            Text(strings.updateVersionLine(update.versionName, megabytes), style: theme.textTheme.bodyMedium),
-            if (update.isRequired) ...[
-              const SizedBox(height: 6),
-              Text(strings.updateRequiredBody, style: theme.textTheme.bodyMedium),
-            ],
-            if (update.notes.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(update.notes, maxLines: 4, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall),
-            ],
-            if (state.stage == AppUpdateStage.downloading) ...[
-              const SizedBox(height: 14),
-              LinearProgressIndicator(value: state.progress > 0 ? state.progress : null),
-              const SizedBox(height: 6),
-              Text(strings.updateDownloading((state.progress * 100).round()), style: theme.textTheme.bodySmall),
-            ],
-            if (state.stage == AppUpdateStage.installing) ...[
-              const SizedBox(height: 14),
-              Text(strings.updateInstallHint, style: theme.textTheme.bodySmall),
-            ],
-            if (state.stage == AppUpdateStage.failed) ...[
-              const SizedBox(height: 10),
-              Text(
-                switch (state.failure) {
-                  AppUpdateFailureKind.integrity => strings.updateFailedIntegrity,
-                  AppUpdateFailureKind.install => strings.updateFailedInstall,
-                  _ => strings.updateFailedNetwork,
-                },
-                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
-              ),
-            ],
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton(
-                    onPressed: busy ? null : onUpdate,
-                    child: Text(state.stage == AppUpdateStage.failed ? strings.updateRetry : strings.updateNow),
-                  ),
-                ),
-                if (!update.isRequired) ...[
-                  const SizedBox(width: 10),
-                  TextButton(onPressed: busy ? null : onLater, child: Text(strings.updateLater)),
+        padding: update.isRequired ? const EdgeInsets.all(16) : EdgeInsets.zero,
+        child: update.isRequired
+            ? AppUpdateCard(
+                icon: Icons.lock_outline,
+                title: strings.updateRequiredTitle,
+                subtitle: strings.updateVersionLine(update.versionName, update.megabytes),
+                children: [
+                  Text(strings.updateRequiredBody, textAlign: TextAlign.center),
+                  const SizedBox(height: 14),
+                  actions,
                 ],
-              ],
-            ),
-            if (state.offersBrowser) ...[
-              const SizedBox(height: 6),
-              OutlinedButton(onPressed: busy ? null : onBrowser, child: Text(strings.updateOpenInBrowser)),
-            ],
-          ],
-        ),
+              )
+            : Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        const AppUpdateIcon(Icons.system_update_outlined),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                strings.updateAvailableTitle,
+                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                              ),
+                              Text(
+                                strings.updateVersionLine(update.versionName, update.megabytes),
+                                style: const TextStyle(color: JovxColors.gray, fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (update.requiredAfter != null) ...[
+                      const SizedBox(height: 10),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: AppUpdateDeadline(strings.updateRequiredAfter(update.requiredAfter!)),
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    actions,
+                  ],
+                ),
+              ),
       ),
     );
   }

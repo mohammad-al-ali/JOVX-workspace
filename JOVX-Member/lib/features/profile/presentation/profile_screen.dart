@@ -1,10 +1,11 @@
+import '../../app_update/presentation/app_update_tile.dart';
 import '../../../core/widgets/jovx_brand_panel.dart';
 import 'dart:async';
 import '../../../core/router/customer_home_navigation.dart';
 import '../../../core/router/logout_confirmation.dart';
 
 import 'package:flutter/material.dart';
-import '../../member_location/presentation/member_location_card.dart';
+import '../../member_location/presentation/member_location_tile.dart';
 
 import '../../../core/app/jovx_controller.dart';
 import '../../../core/brand/jovx_mark.dart';
@@ -583,10 +584,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ],
         const SizedBox(height: 12),
-        const MemberLocationCard(
-          leading: _ProfileIcon(Icons.location_on_outlined, value: true),
-        ),
-        const SizedBox(height: 18),
         const _ProfileSectionTitle(
           title: 'قيمة العضوية',
           subtitle:
@@ -723,6 +720,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
               ),
+              const Divider(height: 1),
+              const MemberLocationTile(
+                leading: _ProfileIcon(Icons.location_on_outlined),
+              ),
             ],
           ),
         ),
@@ -754,6 +755,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         const SupportScreen(),
                   ),
                 ),
+              ),
+              const Divider(height: 1),
+              const AppUpdateTile(
+                leading: _ProfileIcon(Icons.system_update_outlined),
               ),
             ],
           ),
