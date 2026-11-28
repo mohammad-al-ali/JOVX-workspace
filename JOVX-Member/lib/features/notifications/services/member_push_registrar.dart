@@ -94,12 +94,14 @@ class MemberPushRegistrar {
   Future<void> release({required bool memberSignedOut}) {
     final account = member();
     final registrationInFlight = _sending > 0;
+    // The token the server is known to hold for the departing member.
+    final confirmed = account != null && _registeredMember == account ? _token : null;
     if (account != null) _releasedMember = account;
     _registeredMember = null;
     final run = _run;
     _run = null;
     run?.wake();
-    return _enqueue(() => _releaseNow(account, memberSignedOut, registrationInFlight));
+    return _enqueue(() => _releaseNow(account, memberSignedOut, registrationInFlight, confirmed));
   }
 
   /// Call when the app returns to the foreground.
@@ -174,7 +176,12 @@ class MemberPushRegistrar {
     }
   }
 
-  Future<void> _releaseNow(String? account, bool memberSignedOut, bool registrationInFlight) async {
+  Future<void> _releaseNow(
+    String? account,
+    bool memberSignedOut,
+    bool registrationInFlight,
+    String? confirmed,
+  ) async {
     if (_released) return;
     final binding = await _readBinding();
     if (!memberSignedOut && binding == null) return;
@@ -183,11 +190,15 @@ class MemberPushRegistrar {
     // and its answer settles nothing if a registration may still arrive after it.
     if (binding != stale && !registrationInFlight && account != null && member() == account) {
       try {
-        final token = _token.isNotEmpty ? _token : await tokens.getToken().timeout(tokenTimeout);
+        final token = await tokens.getToken().timeout(tokenTimeout);
         if (token != null && token.isNotEmpty) {
           await unregister(token).timeout(unregisterTimeout);
-          await _markReleased();
-          return;
+          // The server forgets only this member's row. Unless it had accepted
+          // this very token from them, another member's row may still hold it.
+          if (token == confirmed) {
+            await _markReleased();
+            return;
+          }
         }
       } catch (_) {}
     }

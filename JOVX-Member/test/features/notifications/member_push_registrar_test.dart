@@ -187,6 +187,48 @@ void main() {
       expect(await _binding(), MemberPushRegistrar.bound);
     });
 
+    testWidgets('an unconfirmed member cannot clear the previous binding on the server', (tester) async {
+      await phone.registrar.ensureRegistered();
+      phone.online = false;
+      phone.tokens.failDelete = true;
+      await phone.registrar.release(memberSignedOut: true);
+
+      // B signs in while nothing is reachable, so A's row is still there.
+      phone.member = 'member-b';
+      await phone.registrar.ensureRegistered();
+      expect(await _binding(), MemberPushRegistrar.bound);
+
+      phone
+        ..online = true
+        ..tokens.failDelete = false;
+      await phone.registrar.release(memberSignedOut: true);
+
+      expect(phone.tokens.deletes, 1);
+      expect(await _binding(), isNull);
+    });
+
+    testWidgets('a refreshed token whose answer was lost is deleted', (tester) async {
+      await phone.registrar.ensureRegistered();
+      phone.online = false;
+      phone.tokens.issued = 2;
+      await phone.registrar.ensureRegistered(refreshedToken: 'token-2');
+
+      phone.online = true;
+      await phone.registrar.release(memberSignedOut: true);
+
+      expect(phone.unregistrations, ['token-2']);
+      expect(phone.tokens.deletes, 1);
+    });
+
+    testWidgets('a token replaced before it was sent is deleted', (tester) async {
+      await phone.registrar.ensureRegistered();
+      phone.tokens.issued = 2;
+
+      await phone.registrar.release(memberSignedOut: true);
+
+      expect(phone.tokens.deletes, 1);
+    });
+
     testWidgets('a delete that keeps failing does not stop the next member', (tester) async {
       await phone.registrar.ensureRegistered();
       phone.online = false;
