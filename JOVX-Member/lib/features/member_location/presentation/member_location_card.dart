@@ -87,6 +87,8 @@ class _MemberLocationCardState extends State<MemberLocationCard> {
         listenable: controller,
         builder: (context, _) {
           final saved = controller.saved;
+          final failed = controller.loadFailed;
+          final working = controller.busy || (failed && controller.loading);
           return Column(
             children: [
               ListTile(
@@ -94,17 +96,27 @@ class _MemberLocationCardState extends State<MemberLocationCard> {
                 leading: widget.leading,
                 title: const Text(JovxMemberLocationStrings.title),
                 subtitle: Text(
-                  saved == null
-                      ? JovxMemberLocationStrings.invite
-                      : JovxMemberLocationStrings.lastUpdate(_dateTime(saved.savedAt)),
+                  failed
+                      ? JovxMemberLocationStrings.loadFailed
+                      : saved == null
+                          ? JovxMemberLocationStrings.invite
+                          : JovxMemberLocationStrings.lastUpdate(_dateTime(saved.savedAt)),
                 ),
-                trailing: controller.busy
+                trailing: working
                     ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.my_location, color: JovxColors.emerald),
                 onTap: controller.busy ? null : _share,
               ),
-              if (saved != null) ...[
+              // Consent can be withdrawn even when the saved state is unknown.
+              if (saved != null || failed) ...[
                 const Divider(height: 1),
+                if (failed)
+                  TextButton.icon(
+                    key: const Key('member-location-retry'),
+                    onPressed: working ? null : controller.load,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text(JovxMemberLocationStrings.retry),
+                  ),
                 TextButton.icon(
                   key: const Key('member-location-delete'),
                   onPressed: controller.busy ? null : _delete,

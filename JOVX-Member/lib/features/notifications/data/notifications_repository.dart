@@ -85,11 +85,17 @@ class NotificationsRepository {
     );
   }
 
-  Future<JovxNotificationCount> markRead(String notificationId) async {
+  /// Marks one notification read. Returns the new unread counts, or null when
+  /// they cannot be fetched now: the notification is read either way.
+  Future<JovxNotificationCount?> markRead(String notificationId) async {
     await _call(
       (client) => client.notificationController.read(notificationId: _bareId(notificationId)),
     );
-    return unreadCount();
+    try {
+      return await unreadCount().timeout(const Duration(seconds: 5));
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<JovxNotificationCount> markAllRead() async {

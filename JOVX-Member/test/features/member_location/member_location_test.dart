@@ -52,9 +52,13 @@ class _Repository implements MemberLocationRepository {
   SavedLocation? stored;
   final saved = <CapturedPosition>[];
   int deletes = 0;
+  Object? readFailure;
 
   @override
-  Future<SavedLocation?> read() async => stored;
+  Future<SavedLocation?> read() async {
+    if (readFailure != null) throw readFailure!;
+    return stored;
+  }
 
   @override
   Future<SavedLocation?> save(CapturedPosition position) async {
@@ -138,6 +142,44 @@ void main() {
     setUp(() {
       repository = _Repository();
       reads = 0;
+    });
+
+    testWidgets('a failed load offers a retry that shows the saved position', (tester) async {
+      repository
+        ..stored = SavedLocation(savedAt: DateTime(2026, 11, 26, 14, 30), accuracyMeters: 12)
+        ..readFailure = JovxApiException('NETWORK_ERROR');
+      await show(tester);
+
+      expect(find.text(JovxMemberLocationStrings.loadFailed), findsOneWidget);
+      expect(find.byKey(const Key('member-location-delete')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('member-location-retry')));
+      await tester.pumpAndSettle();
+      expect(find.text(JovxMemberLocationStrings.loadFailed), findsOneWidget);
+
+      repository.readFailure = null;
+      await tester.tap(find.byKey(const Key('member-location-retry')));
+      await tester.pumpAndSettle();
+
+      expect(find.text(JovxMemberLocationStrings.lastUpdate('26/11/2026 14:30')), findsOneWidget);
+      expect(find.byKey(const Key('member-location-retry')), findsNothing);
+      expect(find.byKey(const Key('member-location-delete')), findsOneWidget);
+    });
+
+    testWidgets('the position can be deleted although it could not be loaded', (tester) async {
+      // An unreadable answer is an Error, not an Exception.
+      repository.readFailure = StateError('unreadable answer');
+      await show(tester);
+
+      await tester.tap(find.byKey(const Key('member-location-delete')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(JovxMemberLocationStrings.deleteConfirm));
+      await tester.pumpAndSettle();
+
+      expect(repository.deletes, 1);
+      expect(find.text(JovxMemberLocationStrings.invite), findsOneWidget);
+      expect(find.byKey(const Key('member-location-retry')), findsNothing);
+      expect(find.byKey(const Key('member-location-delete')), findsNothing);
     });
 
     testWidgets('does not read the position without consent', (tester) async {

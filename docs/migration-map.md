@@ -15,7 +15,9 @@ Guest/public Supabase calls and the partner and courier sessions are unaffected.
 the app accepts a member session only when its refresh token has the Spring shape (`r1.` + 43 base64url characters, `TokenSupport.validRefresh`).
 A stored member session without that shape is never sent to the Spring API: the API client does not see it, and the app drops it at the next
 start with a "session expired" message, so users upgrading from a Supabase build sign in once again.
-Sign-out unregisters the device's push token through the Spring API. A device registered by an older build stays
+Sign-out unregisters the device's push token through the Spring API. When that fails, or the session is already gone, the app deletes the FCM
+token instead (a failed delete is retried at the next start, resume or registration), and a partner signed in on the phone registers the new
+token. A failed member registration is retried with backoff and on app resume. A device registered by an older build stays
 registered on Supabase.
 
 ## 0. Foundations (do first)

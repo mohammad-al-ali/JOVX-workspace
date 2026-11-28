@@ -16,6 +16,9 @@ abstract final class JovxMemberLocationStrings {
   static const deleteBody = 'لن تحتفظ JOVX بموقعك بعد الحذف.';
   static const deleteConfirm = 'حذف';
 
+  static const loadFailed = 'تعذر التحقق من موقعك المحفوظ.';
+  static const retry = 'إعادة المحاولة';
+
   static const saveFailed = 'تعذر حفظ موقعك. حاول مرة أخرى.';
   static const deleteFailed = 'تعذر حذف موقعك. حاول مرة أخرى.';
   static const tooManyAttempts = 'محاولات كثيرة جداً. حاول لاحقاً.';

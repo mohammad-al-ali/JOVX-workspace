@@ -15,3 +15,19 @@ Map<String, dynamic> normalizeNotificationPayload(Map<String, dynamic> payload) 
   });
   return result;
 }
+
+/// Whether a foreground push goes to the important channel. The Spring API says
+/// so with `priority`. The lowercase categories are matched exactly: older
+/// partner pushes use them, the Spring API's uppercase ones do not match.
+bool isImportantNotificationPayload(Map<String, dynamic> data) {
+  final priority = (data['priority'] ?? '').toString().toLowerCase();
+  final kind = (data['kind'] ?? '').toString().toLowerCase();
+  final category = (data['category'] ?? '').toString();
+  return priority == 'high' ||
+      priority == 'critical' ||
+      kind == 'order_status' ||
+      kind == 'reward_won' ||
+      category == 'orders' ||
+      category == 'prizes' ||
+      category == 'account';
+}

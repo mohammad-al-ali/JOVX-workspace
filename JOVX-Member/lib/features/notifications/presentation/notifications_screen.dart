@@ -911,12 +911,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
-  void _markLocalRead(String id, JovxNotificationCount count) {
+  void _markLocalRead(String id, JovxNotificationCount? count) {
     final current = snapshot;
     if (current == null) return;
     final now = DateTime.now();
     snapshot = JovxNotificationsSnapshot(
-      unread: count,
+      unread: count ?? current.unread,
       preferences: current.preferences,
       rows: current.rows
           .map((item) => item.id == id ? item.copyWith(unread: false, readAt: now) : item)
@@ -1051,7 +1051,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       onPressed: () async {
                         final ok = await JovxNotificationPushService.instance
                             .requestPermissionAndRegister();
-                        if (!context.mounted) return;
+                        // Null: allowed, still registering in the background.
+                        if (!context.mounted || ok == null) return;
                         showJovxSnack(context, ok
                                   ? 'تم تفعيل إشعارات الهاتف.'
                                   : 'لم يتم منح إذن الإشعارات.');

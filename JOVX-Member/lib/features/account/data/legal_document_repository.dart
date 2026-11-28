@@ -1,4 +1,3 @@
-import 'package:dio/dio.dart' show DioException;
 import 'package:jovx_api_client/jovx_api_client.dart' as spring;
 
 import '../../../core/network/api_providers.dart';
@@ -23,10 +22,8 @@ final class ApiLegalDocumentRepository implements LegalDocumentRepository {
       final spring.JovxApi client = _api ?? appContainer.read(jovxApiProvider);
       final document = await client.legalDocumentController.readLegalDocument(key: key, locale: 'ar').timeout(timeout);
       return document.body.trim().isEmpty ? null : document.body;
-    } on DioException {
-      return null;
-    } on Exception {
-      // Timed out, or an answer this build cannot read.
+    } catch (_) {
+      // No answer in time, or one this build cannot read (parsing may throw an Error).
       return null;
     }
   }

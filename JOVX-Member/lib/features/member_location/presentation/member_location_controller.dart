@@ -25,20 +25,30 @@ class MemberLocationController extends ChangeNotifier {
 
   SavedLocation? saved;
   bool busy = false;
+  bool loading = false;
+
+  /// The server could not say whether a position is saved.
+  bool loadFailed = false;
   bool _disposed = false;
   int _writes = 0;
 
-  /// Shows what the server holds. A failure leaves the card inviting the member to save.
+  /// Shows what the server holds.
   Future<void> load() async {
+    if (loading) return;
     final writes = _writes;
+    loading = true;
+    _notify();
     try {
       final current = await repository.read();
       // A save or delete made meanwhile is newer than this answer.
       if (writes != _writes) return;
       saved = current;
+      loadFailed = false;
+    } catch (_) {
+      if (writes == _writes) loadFailed = true;
+    } finally {
+      loading = false;
       _notify();
-    } on Exception {
-      // Nothing to show; saving still works and reports its own failure.
     }
   }
 
@@ -53,10 +63,11 @@ class MemberLocationController extends ChangeNotifier {
   Future<void> _write(Future<void> Function() action) async {
     if (busy) return;
     busy = true;
-    _writes++;
     _notify();
     try {
       await action();
+      _writes++;
+      loadFailed = false;
     } finally {
       busy = false;
       _notify();

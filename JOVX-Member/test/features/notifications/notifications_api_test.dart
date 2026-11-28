@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_api_client/jovx_api_client.dart' as spring;
+import 'package:jovx_flutter_clean/core/network/jovx_api.dart';
 import 'package:jovx_flutter_clean/core/router/app_shell.dart';
 import 'package:jovx_flutter_clean/core/storage/home_swr_cache.dart';
 import 'package:jovx_flutter_clean/core/storage/session_store.dart';
@@ -140,6 +141,49 @@ void main() {
     expect(sent('PUT', '/settings')['offers'], false);
     expect(sent('PUT', '/settings')['quietHours'], {'enabled': true, 'start': '22:00', 'end': '08:00'});
     expect(sent('PUT', '/devices/token')['platform'], 'ANDROID');
+  });
+
+  test('a notification counts as read even when the new count cannot be fetched', () async {
+    final server = _Server((o) => o.method == 'POST'
+        ? ResponseBody.fromString('', 204)
+        : _json(503, {'code': 'UNAVAILABLE', 'status': 503}));
+
+    expect(await repository(server).markRead('jovx:n1'), isNull);
+    expect(server.calls.first.path, '/api/v1/notifications/n1/read');
+  });
+
+  test('marking read returns the new counts, and fails when the server refuses it', () async {
+    expect((await repository(_Server((o) => o.method == 'POST'
+            ? ResponseBody.fromString('', 204)
+            : inbox(o))).markRead('jovx:n1'))!.total, 3);
+
+    await expectLater(
+      repository(_Server((_) => _json(404, {'code': 'NOTIFICATION_NOT_FOUND', 'status': 404}))).markRead('jovx:n1'),
+      throwsA(isA<JovxApiException>().having((e) => e.code, 'code', 'NOTIFICATION_NOT_FOUND')),
+    );
+  });
+
+  test('the important channel follows priority, kind and the older lowercase categories', () {
+    for (final data in <Map<String, dynamic>>[
+      {'priority': 'HIGH'},
+      {'priority': 'critical'},
+      {'kind': 'ORDER_STATUS'},
+      {'kind': 'reward_won'},
+      {'category': 'orders'},
+      {'category': 'prizes'},
+      {'category': 'account'},
+    ]) {
+      expect(isImportantNotificationPayload(data), isTrue, reason: '$data');
+    }
+    for (final data in <Map<String, dynamic>>[
+      {},
+      {'category': 'ORDERS'},
+      {'category': 'PRIZES', 'priority': 'NORMAL'},
+      {'category': 'ACCOUNT'},
+      {'category': 'offers'},
+    ]) {
+      expect(isImportantNotificationPayload(data), isFalse, reason: '$data');
+    }
   });
 
   test('camelCase push data routes like the older names', () {
