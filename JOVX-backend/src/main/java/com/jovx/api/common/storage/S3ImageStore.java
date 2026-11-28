@@ -13,8 +13,8 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3Configuration;
 
 /**
- * S3-compatible object storage with path-style addressing: Cloudflare R2 (region "auto") or Supabase
- * Storage (the region of the Supabase project).
+ * S3-compatible object storage with path-style addressing (Cloudflare R2, Supabase Storage). Everything
+ * that differs between services comes from the configuration.
  */
 public final class S3ImageStore implements ImageStore, AutoCloseable {
   private final S3Client client;
@@ -34,7 +34,7 @@ public final class S3ImageStore implements ImageStore, AutoCloseable {
     this.publicBase = publicBase.endsWith("/") ? publicBase : publicBase + "/";
     this.client = S3Client.builder()
         .endpointOverride(URI.create(endpoint))
-        .region(Region.of(region.isBlank() ? "auto" : region.strip()))
+        .region(Region.of(region))
         .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(accessKeyId, secretAccessKey)))
         .serviceConfiguration(S3Configuration.builder().pathStyleAccessEnabled(true).build())
         // Since 2.30 the SDK adds CRC32 checksums by default, which S3-compatible services may not accept.

@@ -56,16 +56,6 @@ class S3ImageStoreTest {
   }
 
   @Test
-  void aBlankRegionMeansAuto() {
-    var http = new RecordingHttp();
-    try (var store = store(" ", http)) {
-      store.delete("avatars/a/b.jpg");
-    }
-    var authorization = http.requests.getFirst().firstMatchingHeader("Authorization").orElseThrow();
-    assertTrue(authorization.contains("/auto/s3/aws4_request"));
-  }
-
-  @Test
   void uploadsSendThePictureBytesWithoutAddedChecksums() {
     var http = new RecordingHttp();
     try (var store = store("eu-central-1", http)) {
