@@ -245,12 +245,7 @@ class _HomeScreenState extends State<HomeScreen> {
         savingsError = '';
       });
       if (manualRefresh && refreshFailed && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('تعذر جلب بيانات أحدث. ما زالت آخر بيانات موثوقة ظاهرة.'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        showJovxSnack(context, 'تعذر جلب بيانات أحدث. ما زالت آخر بيانات موثوقة ظاهرة.');
       }
     } catch (_) {
       if (!mounted || epoch != _savingsEpoch ||
@@ -267,12 +262,7 @@ class _HomeScreenState extends State<HomeScreen> {
         }
       });
       if (manualRefresh && homeSavingsSnapshot != null && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('تعذر جلب بيانات أحدث. ما زالت آخر بيانات موثوقة ظاهرة.'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        showJovxSnack(context, 'تعذر جلب بيانات أحدث. ما زالت آخر بيانات موثوقة ظاهرة.');
       }
     } finally {
       if (epoch == _savingsEpoch) {

@@ -14,6 +14,7 @@ final class AppUpdateState {
     this.failure,
     this.failures = 0,
     this.handOffs = 0,
+    this.inPage = false,
   });
 
   /// After this many attempts that did not replace the app, the prompt also offers the browser.
@@ -32,16 +33,36 @@ final class AppUpdateState {
   /// Times this offer was given to the system installer and the user is still here.
   final int handOffs;
 
+  /// The update page is open and shows this offer itself.
+  final bool inPage;
+
   /// Whether the prompt should be on screen.
   bool get visible => stage != AppUpdateStage.idle && update.available;
 
   /// A required update cannot be postponed.
   bool get blocking => visible && update.isRequired;
 
+  /// An optional prompt stays away while the update page shows the same offer;
+  /// a required one always covers the app.
+  bool get prompting => visible && (blocking || !inPage);
+
+  AppUpdateState onPage(bool open) => AppUpdateState(
+        stage: stage,
+        update: update,
+        progress: progress,
+        failure: failure,
+        failures: failures,
+        handOffs: handOffs,
+        inPage: open,
+      );
+
   /// The in-app install keeps failing or keeps not happening: also offer the same link in the browser.
   bool get offersBrowser =>
       visible && (failures >= attemptsBeforeBrowser || handOffs >= attemptsBeforeBrowser);
 }
+
+/// The answer to a check the member asked for.
+enum ManualCheck { upToDate, available, failed }
 
 final appUpdateControllerProvider = NotifierProvider<AppUpdateController, AppUpdateState>(AppUpdateController.new);
 
@@ -54,6 +75,12 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   /// Highest optional build the user postponed in this run, known before the store has saved it.
   int _dismissedBuild = 0;
 
+  /// Whether the update page is open.
+  bool _inPage = false;
+
+  @override
+  set state(AppUpdateState value) => super.state = value.onPage(_inPage);
+
   @override
   AppUpdateState build() => const AppUpdateState();
 
@@ -64,15 +91,16 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   /// must never get between the user and the app.
   Future<void> check({bool force = false}) async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
-    if (_checking || _busy) return;
+    // The open update page checks for itself.
+    if (_checking || _busy || _inPage) return;
     final last = _checkedAt;
     if (!force && last != null && DateTime.now().difference(last) < _recheckAfter) return;
     _checking = true;
     try {
       final update = await ref.read(appUpdateRepositoryProvider).check();
       _checkedAt = DateTime.now();
-      // A download or install started while the server was answering: leave it alone.
-      if (_busy) return;
+      // A download or install started, or the page opened, while the server was answering.
+      if (_busy || _inPage) return;
       if (!update.available) {
         state = const AppUpdateState();
         return;
@@ -92,6 +120,44 @@ class AppUpdateController extends Notifier<AppUpdateState> {
       // Keep whatever is shown; the next launch or resume asks again.
     } finally {
       _checking = false;
+    }
+  }
+
+  /// Asks now, because the member wants to know: no waiting period, and an
+  /// offer they postponed earlier is shown again.
+  Future<ManualCheck> checkNow() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return ManualCheck.failed;
+    if (_busy) return ManualCheck.available;
+    try {
+      final update = await ref.read(appUpdateRepositoryProvider).check();
+      _checkedAt = DateTime.now();
+      if (_busy) return ManualCheck.available;
+      if (!update.available) {
+        state = const AppUpdateState();
+        return ManualCheck.upToDate;
+      }
+      if (!(state.visible && state.update.sameOfferAs(update))) {
+        state = AppUpdateState(stage: AppUpdateStage.available, update: update);
+      }
+      return ManualCheck.available;
+    } on Object {
+      return ManualCheck.failed;
+    }
+  }
+
+  void openPage() {
+    _inPage = true;
+    state = state;
+  }
+
+  /// Leaving the page: an offer the member had postponed goes back to being quiet.
+  Future<void> closePage() async {
+    _inPage = false;
+    state = state;
+    final update = state.update;
+    if (state.stage != AppUpdateStage.available || update.isRequired) return;
+    if (await _postponed(update) || update.buildNumber <= _dismissedBuild) {
+      if (!_busy && !_inPage) state = const AppUpdateState();
     }
   }
 

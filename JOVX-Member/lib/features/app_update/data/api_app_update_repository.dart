@@ -103,6 +103,7 @@ final class ApiAppUpdateRepository implements AppUpdateRepository {
       sha256: sha,
       sizeBytes: size,
       notes: response.notes ?? '',
+      requiredAfter: response.requiredAfter?.toLocal(),
     );
   }
 

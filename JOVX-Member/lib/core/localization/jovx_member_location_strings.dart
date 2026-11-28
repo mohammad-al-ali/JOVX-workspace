@@ -1,4 +1,4 @@
-/// Texts of the "my location" card on the account screen (Arabic, RTL).
+/// Texts of the "my location" row and page on the account screen (Arabic, RTL).
 abstract final class JovxMemberLocationStrings {
   static const title = 'موقعي';
   static const invite = 'اضغط لتحديد موقعك وحفظه';
@@ -11,7 +11,12 @@ abstract final class JovxMemberLocationStrings {
 
   static const saved = 'تم حفظ موقعك.';
 
-  static const delete = 'حذف موقعي المحفوظ';
+  static const save = 'حفظ موقعي';
+  static const noneTitle = 'لم تحفظ موقعك بعد';
+  static const savedTitle = 'موقعك المحفوظ';
+  static const mapCredit = '© OpenStreetMap contributors';
+  static const update = 'تحديث';
+  static const delete = 'حذف';
   static const deleteTitle = 'حذف موقعي المحفوظ؟';
   static const deleteBody = 'لن تحتفظ JOVX بموقعك بعد الحذف.';
   static const deleteConfirm = 'حذف';

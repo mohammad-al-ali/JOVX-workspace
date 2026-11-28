@@ -11,6 +11,7 @@ final class AppUpdate {
     required this.sha256,
     required this.sizeBytes,
     this.notes = '',
+    this.requiredAfter,
   });
 
   /// Nothing to install.
@@ -33,7 +34,13 @@ final class AppUpdate {
   final int sizeBytes;
   final String notes;
 
+  /// When an optional update becomes required, if the server announced a date.
+  final DateTime? requiredAfter;
+
   bool get available => action != UpdateAction.none;
+
+  /// The download size, rounded up.
+  int get megabytes => (sizeBytes / (1024 * 1024)).ceil();
   bool get isRequired => action == UpdateAction.required;
 
   /// Whether [other] is the very same offer (same build, same file, same urgency).
@@ -41,7 +48,8 @@ final class AppUpdate {
       action == other.action &&
       buildNumber == other.buildNumber &&
       downloadUrl == other.downloadUrl &&
-      sha256 == other.sha256;
+      sha256 == other.sha256 &&
+      requiredAfter == other.requiredAfter;
 }
 
 enum AppUpdateFailureKind {

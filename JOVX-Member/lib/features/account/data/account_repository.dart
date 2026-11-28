@@ -57,6 +57,16 @@ class AccountRepository {
   Future<AccountDetails> loadDetails() async =>
       accountDetailsFromProfile(await members.profile());
 
+  /// Saves the member's birth date as a calendar day.
+  Future<void> updateBirthDate(DateTime day) {
+    String two(int part) => part.toString().padLeft(2, '0');
+    return _call(
+      (client) => client.memberController.birthDate(
+        body: spring.BirthDateRequest(birthDate: '${day.year}-${two(day.month)}-${two(day.day)}'),
+      ),
+    );
+  }
+
   /// The member's latest deletion request, if there is one still worth showing:
   /// a cancelled request is the same as none.
   Future<AccountDeletionRequest?> deletionStatus() async {
@@ -121,6 +131,8 @@ String accountErrorText(JovxApiException error) {
       return 'الاتصال بطيء. حاول مرة أخرى.';
     case 'NETWORK_ERROR':
       return 'تعذر الاتصال بالسيرفر. تحقق من الإنترنت.';
+    case 'BIRTH_DATE_INVALID':
+      return 'تاريخ الميلاد غير صالح.';
     case 'CURRENT_PIN_INCORRECT':
       return 'رمز PIN الحالي غير صحيح.';
     case 'ACCOUNT_LOCKED':

@@ -1,3 +1,4 @@
+import '../../../core/widgets/jovx_snack.dart';
 import '../domain/partner_product_categories.dart';
 
 import 'dart:async';
@@ -361,9 +362,7 @@ class _PartnerProductEditorScreenState
       return;
     }
     if (editing && !dirty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('لا توجد تغييرات للحفظ.')));
+      showJovxSnack(context, 'لا توجد تغييرات للحفظ.');
       return;
     }
     draftTimer?.cancel();

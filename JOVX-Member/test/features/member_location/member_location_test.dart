@@ -10,7 +10,8 @@ import 'package:jovx_flutter_clean/core/network/jovx_api.dart';
 import 'package:jovx_flutter_clean/core/storage/session_store.dart';
 import 'package:jovx_flutter_clean/features/member_location/data/api_member_location_repository.dart';
 import 'package:jovx_flutter_clean/features/member_location/domain/member_location_repository.dart';
-import 'package:jovx_flutter_clean/features/member_location/presentation/member_location_card.dart';
+import 'package:jovx_flutter_clean/features/member_location/domain/member_place.dart';
+import 'package:jovx_flutter_clean/features/member_location/presentation/member_location_tile.dart';
 import 'package:jovx_flutter_clean/features/member_location/presentation/member_location_controller.dart';
 
 class _Sessions extends SessionStore {
@@ -47,6 +48,29 @@ final _position = CapturedPosition(
   accuracyMeters: 12,
   capturedAt: DateTime.utc(2026, 11, 26, 10),
 );
+
+class _Places implements MemberPlaceStore {
+  MemberPlace? stored;
+
+  @override
+  Future<MemberPlace?> read() async => stored;
+
+  @override
+  Future<void> write(MemberPlace place) async => stored = place;
+
+  @override
+  Future<void> clear() async => stored = null;
+}
+
+class _Names implements PlaceNameResolver {
+  Object? failure;
+
+  @override
+  Future<PlaceNames> resolve(double latitude, double longitude) async {
+    if (failure != null) throw failure!;
+    return const PlaceNames(governorate: 'Governorate', district: 'District');
+  }
+}
 
 class _Repository implements MemberLocationRepository {
   SavedLocation? stored;
@@ -123,10 +147,14 @@ void main() {
   group('card', () {
     late _Repository repository;
     late int reads;
+    late _Places places;
+    late _Names names;
 
     Future<void> show(WidgetTester tester) async {
       final controller = MemberLocationController(
         repository: repository,
+        places: places,
+        names: names,
         readPosition: () async {
           reads++;
           return _position;
@@ -134,12 +162,16 @@ void main() {
       );
       addTearDown(controller.dispose);
       await tester.pumpWidget(MaterialApp(
-        home: Scaffold(body: MemberLocationCard(leading: const Icon(Icons.place), controller: controller)),
+        home: Scaffold(body: MemberLocationTile(leading: const Icon(Icons.place), controller: controller)),
       ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('member-location-row')));
       await tester.pumpAndSettle();
     }
 
     setUp(() {
+      places = _Places();
+      names = _Names();
       repository = _Repository();
       reads = 0;
     });
@@ -162,7 +194,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(JovxMemberLocationStrings.lastUpdate('26/11/2026 14:30')), findsOneWidget);
+      // Once loaded, the page offers an update and a delete.
       expect(find.byKey(const Key('member-location-retry')), findsNothing);
+      expect(find.byKey(const Key('member-location-save')), findsOneWidget);
       expect(find.byKey(const Key('member-location-delete')), findsOneWidget);
     });
 
@@ -173,12 +207,12 @@ void main() {
 
       await tester.tap(find.byKey(const Key('member-location-delete')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(JovxMemberLocationStrings.deleteConfirm));
+      await tester.tap(find.widgetWithText(FilledButton, JovxMemberLocationStrings.deleteConfirm));
       await tester.pumpAndSettle();
 
       expect(repository.deletes, 1);
       expect(find.text(JovxMemberLocationStrings.invite), findsOneWidget);
-      expect(find.byKey(const Key('member-location-retry')), findsNothing);
+      // Nothing saved: only saving is offered.
       expect(find.byKey(const Key('member-location-delete')), findsNothing);
     });
 
@@ -205,14 +239,43 @@ void main() {
       expect(repository.saved.single, same(_position));
       expect(find.text(JovxMemberLocationStrings.saved), findsOneWidget);
       expect(find.text(JovxMemberLocationStrings.lastUpdate('26/11/2026 14:30')), findsOneWidget);
+      // The area names and the position stay on this phone.
+      expect(find.text('Governorate · District'), findsOneWidget);
+      expect(places.stored?.latitude, _position.latitude);
 
       await tester.tap(find.byKey(const Key('member-location-delete')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(JovxMemberLocationStrings.deleteConfirm));
+      await tester.tap(find.widgetWithText(FilledButton, JovxMemberLocationStrings.deleteConfirm));
       await tester.pumpAndSettle();
 
       expect(repository.deletes, 1);
       expect(find.text(JovxMemberLocationStrings.invite), findsOneWidget);
+      expect(places.stored, isNull);
+    });
+
+    testWidgets('saving works when the phone cannot name the area', (tester) async {
+      names.failure = StateError('no geocoder');
+      await show(tester);
+      await tester.tap(find.byKey(const Key('member-location-save')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(JovxMemberLocationStrings.consentAccept));
+      await tester.pumpAndSettle();
+
+      expect(find.text(JovxMemberLocationStrings.savedTitle), findsOneWidget);
+    });
+
+    testWidgets('details of an older position are not shown for a newer one', (tester) async {
+      repository.stored = SavedLocation(savedAt: DateTime(2026, 11, 27), accuracyMeters: 12);
+      places.stored = MemberPlace(
+        latitude: 1,
+        longitude: 2,
+        names: const PlaceNames(governorate: 'Old'),
+        savedAt: DateTime(2026, 11, 26),
+      );
+      await show(tester);
+
+      expect(find.text('Old'), findsNothing);
+      expect(find.text(JovxMemberLocationStrings.savedTitle), findsOneWidget);
     });
   });
 }

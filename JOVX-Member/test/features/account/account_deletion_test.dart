@@ -81,6 +81,15 @@ void main() {
     expect((jsonDecode(jsonEncode(server.calls.first.data)) as Map)['currentPin'], 'pin');
   });
 
+  test('the birth date is saved as a calendar day', () async {
+    final server = _Server((_) => ResponseBody.fromString('', 204));
+
+    await repository(server).updateBirthDate(DateTime(1995, 3, 2));
+
+    expect('${server.calls.single.method} ${server.calls.single.path}', 'PUT /api/v1/member/birth-date');
+    expect((jsonDecode(jsonEncode(server.calls.single.data)) as Map)['birthDate'], '1995-03-02');
+  });
+
   test('a wrong PIN surfaces the server code and its message', () async {
     final server = _Server((_) => _json(400, {'code': 'CURRENT_PIN_INCORRECT', 'status': 400}));
 

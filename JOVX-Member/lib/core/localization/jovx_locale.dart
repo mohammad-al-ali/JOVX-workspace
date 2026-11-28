@@ -52,11 +52,35 @@ class JovxEntryStrings {
         ku: 'This version is no longer supported. Update the app to continue.',
         en: 'This version is no longer supported. Update the app to continue.',
       );
+  /// A version number kept left to right inside right-to-left text, so
+  /// `1.2.3+2004` is not shown back to front.
+  String _leftToRight(String value) => '\u2066$value\u2069';
+
   String updateVersionLine(String version, int megabytes) => _pick(
-        ar: 'الإصدار $version · $megabytes ميغابايت',
+        ar: 'الإصدار ${_leftToRight(version)} · $megabytes ميغابايت',
         ku: 'Version $version · $megabytes MB',
         en: 'Version $version · $megabytes MB',
       );
+  // The update page. Kurdish uses the English text until a reviewed translation exists.
+  String get updatePageTitle => _pick(ar: 'تحديث التطبيق', ku: 'App update', en: 'App update');
+  String updateInstalledVersion(String version) =>
+      _pick(ar: 'الإصدار ${_leftToRight(version)}', ku: 'Version $version', en: 'Version $version');
+  String get updateChecking => _pick(ar: 'جارٍ التحقق…', ku: 'Checking…', en: 'Checking…');
+  String get updateUpToDate => _pick(ar: 'تطبيقك محدّث', ku: 'Your app is up to date', en: 'Your app is up to date');
+  String get updateCheckAgain => _pick(ar: 'التحقق من جديد', ku: 'Check again', en: 'Check again');
+  String get updateCheckFailed => _pick(
+        ar: 'تعذر التحقق من التحديثات',
+        ku: 'Could not check for updates',
+        en: 'Could not check for updates',
+      );
+  String get updateDownloadingTitle =>
+      _pick(ar: 'جارٍ تنزيل التحديث', ku: 'Downloading the update', en: 'Downloading the update');
+  String updateRequiredAfter(DateTime date) {
+    String two(int part) => part.toString().padLeft(2, '0');
+    final day = '${two(date.day)}/${two(date.month)}/${date.year}';
+    return _pick(ar: 'إجباري بعد $day', ku: 'Required after $day', en: 'Required after $day');
+  }
+
   String get updateNow => _pick(ar: 'تحديث الآن', ku: 'Update now', en: 'Update now');
   String get updateLater => _pick(ar: 'لاحقاً', ku: 'Later', en: 'Later');
   String get updateRetry => _pick(ar: 'إعادة المحاولة', ku: 'Try again', en: 'Try again');

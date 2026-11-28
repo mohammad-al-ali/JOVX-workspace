@@ -144,10 +144,9 @@ class _StoreOrdersScreenState extends State<StoreOrdersScreen> with WidgetsBindi
         showJovxSnack(context, 'هذا الطلب غير متاح في حسابك.');
       }
     } catch (_) {
-      if (current()) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: const Text('تعذر فتح تفاصيل الطلب.'),
+      if (current()) showJovxSnack(context, 'تعذر فتح تفاصيل الطلب.',
         action: SnackBarAction(label: 'إعادة المحاولة', onPressed: () => _openArchivedOrder(id)),
-      ));
+      );
     }
   }
 

@@ -12,6 +12,8 @@ import '../../features/home/data/home_bootstrap_repository.dart';
 import '../../features/member/data/member_repository.dart';
 import '../../features/points/data/points_repository.dart';
 import '../../features/store/data/store_repository.dart';
+import '../../features/member_location/data/device_member_place.dart';
+import '../../features/member_location/domain/member_place.dart';
 import '../../features/savings/data/savings_repository.dart';
 import '../../features/savings/domain/savings_models.dart';
 import '../network/jovx_api.dart';
@@ -34,7 +36,9 @@ class JovxController extends ChangeNotifier {
     ExperienceRepository? experienceRepo,
     SavingsRepository? savingsRepo,
     MemberAuthRepository? memberAuth,
+    MemberPlaceStore? memberPlaces,
   })  : sessions = sessions ?? SessionStore(),
+        memberPlaces = memberPlaces ?? SecureMemberPlaceStore(sessions: sessions),
         cache = cache ?? AppCache(),
         memberRepo = memberRepo ?? MemberRepository(),
         homeBootstrapRepo = homeBootstrapRepo ?? HomeBootstrapRepository(),
@@ -47,6 +51,9 @@ class JovxController extends ChangeNotifier {
 
   final SessionStore sessions;
   final AppCache cache;
+
+  /// The saved position this phone keeps to draw it; gone with the session.
+  final MemberPlaceStore memberPlaces;
   final MemberAuthRepository auth;
   final MemberRepository memberRepo;
   final HomeBootstrapRepository homeBootstrapRepo;
@@ -602,8 +609,17 @@ class JovxController extends ChangeNotifier {
     guest = false;
     error = JovxEntryStrings(appLanguage).sessionExpired;
     unawaited(cache.clearMember());
+    unawaited(_forgetPlace());
     _notifyAppGate();
     notifyListeners();
+  }
+
+  Future<void> _forgetPlace() async {
+    try {
+      await memberPlaces.clear();
+    } catch (_) {
+      // The record names its owner, so no other account reads it.
+    }
   }
 
   void continueAsGuest() {
@@ -645,7 +661,11 @@ class JovxController extends ChangeNotifier {
         } catch (_) {}
       }
       try {
-        await Future.wait([sessions.clearPartner(), cache.clearMember()]);
+        await Future.wait([
+          sessions.clearPartner(),
+          cache.clearMember(),
+          memberPlaces.clear(),
+        ]);
       } catch (_) {}
     } finally {
       // Signed out in memory whatever local storage did; never rethrown, the

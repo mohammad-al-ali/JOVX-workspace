@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jovx_flutter_clean/features/member_location/domain/member_place.dart';
 import 'package:jovx_flutter_clean/core/localization/jovx_locale.dart';
 import 'package:jovx_flutter_clean/core/network/jovx_api.dart';
 import 'package:jovx_flutter_clean/features/catalog/data/catalog_repository.dart';
@@ -92,9 +93,21 @@ class _Members extends MemberRepository {
   }
 }
 
+class _Places implements MemberPlaceStore {
+  int cleared = 0;
+
+  @override
+  Future<MemberPlace?> read() async => null;
+  @override
+  Future<void> write(MemberPlace place) async {}
+  @override
+  Future<void> clear() async => cleared++;
+}
+
 class _Controller extends JovxController {
-  _Controller(_Sessions sessions, _Auth auth, _Members members)
+  _Controller(_Sessions sessions, _Auth auth, _Members members, [MemberPlaceStore? places])
       : super(
+          memberPlaces: places ?? _Places(),
           sessions: sessions,
           cache: _Cache(),
           memberRepo: members,
@@ -123,6 +136,34 @@ void main() {
     controller = _Controller(sessions, auth, members);
   });
   tearDown(() => controller.dispose());
+
+  group('the saved position kept on the phone', () {
+    late _Places places;
+    late JovxController signedIn;
+
+    setUp(() async {
+      places = _Places();
+      signedIn = _Controller(sessions, auth, members, places);
+      await signedIn.login('JVX-000042', '048291');
+    });
+    tearDown(() => signedIn.dispose());
+
+    test('is cleared at sign-out', () async {
+      await signedIn.logout();
+
+      expect(places.cleared, 1);
+    });
+
+    test('is cleared when the server ends the session', () async {
+      sessions.stored = null;
+      // What the session store does when a refresh is refused.
+      SessionManager.instance.clearMember();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(signedIn.loggedIn, isFalse);
+      expect(places.cleared, 1);
+    });
+  });
 
   test('a successful sign-in opens the member area', () async {
     expect(await controller.login('JVX-000042', '048291'), isTrue);
