@@ -29,7 +29,9 @@ import '../../partner_mode/presentation/partner_store_orders_screen.dart';
 import '../../partner_mode/services/partner_push_registration.dart';
 import '../../partner_mode/services/partner_push_signal.dart';
 import '../data/notifications_repository.dart';
+import '../domain/notification_payload.dart';
 import '../domain/notification_models.dart';
+import 'member_push_registrar.dart';
 
 const bool jovxFirebaseEnabled = bool.fromEnvironment(
   'JOVX_FIREBASE_ENABLED',
@@ -65,6 +67,16 @@ Future<void> jovxFirebaseBackgroundHandler(RemoteMessage message) async {
   // below to avoid duplicates.
 }
 
+class _FirebasePushTokenSource implements PushTokenSource {
+  const _FirebasePushTokenSource();
+
+  @override
+  Future<String?> getToken() => FirebaseMessaging.instance.getToken();
+
+  @override
+  Future<void> deleteToken() => FirebaseMessaging.instance.deleteToken();
+}
+
 class JovxNotificationPushService {
   JovxNotificationPushService._();
 
@@ -73,6 +85,17 @@ class JovxNotificationPushService {
   final NotificationsRepository repository = NotificationsRepository();
   final FlutterLocalNotificationsPlugin localNotifications = FlutterLocalNotificationsPlugin();
   final ValueNotifier<int> incomingRevision = ValueNotifier<int>(0);
+  late final MemberPushRegistrar registrar = MemberPushRegistrar(
+    tokens: const _FirebasePushTokenSource(),
+    register: (token) => repository.registerDevice(
+      token: token,
+      platform: _platform,
+      appVersion: JovxConfig.appVersion,
+    ),
+    unregister: (token) => repository.unregisterDevice(token: token),
+    member: _signedInMember,
+    onTokenDeleted: _restorePartnerPush,
+  );
 
   bool initialized = false;
   bool localNotificationsInitialized = false;
@@ -83,7 +106,9 @@ class JovxNotificationPushService {
   JovxController? attachedController;
   GlobalKey<NavigatorState>? attachedNavigatorKey;
   bool lastLoggedIn = false;
-  String currentToken = '';
+  String? lastMember;
+  bool leftoverBindingChecked = false;
+  AppLifecycleListener? lifecycleListener;
   RemoteMessage? pendingOpenedMessage;
   Map<String, dynamic>? pendingOpenedPayload;
   bool pendingDrainScheduled = false;
@@ -107,10 +132,21 @@ class JovxNotificationPushService {
       attachedController = controller;
       attachedNavigatorKey = navigatorKey;
       lastLoggedIn = controller.loggedIn;
+      lastMember = _signedInMember();
 
       controllerListener = () {
         final loggedIn = controller.loggedIn;
-        if (loggedIn == lastLoggedIn) return;
+        final member = _signedInMember();
+        final memberChanged = member != null && member != lastMember;
+        lastMember = member;
+        if (loggedIn == lastLoggedIn) {
+          // Another member replaced this one without a sign-out in between.
+          if (loggedIn && memberChanged) {
+            unawaited(registrar.ensureRegistered());
+          }
+          _releaseLeftoverBinding(controller);
+          return;
+        }
         lastLoggedIn = loggedIn;
         if (loggedIn) {
           PartnerPushRegistration.instance.detach();
@@ -127,11 +163,15 @@ class JovxNotificationPushService {
             }
           });
         } else {
-          unawaited(_unregisterCurrentToken());
+          unawaited(registrar.release(memberSignedOut: true));
         }
       };
       controller.addListener(controllerListener!);
-      controller.beforeMemberLogout = _unregisterCurrentToken;
+      controller.beforeMemberLogout = _releaseOnLogout;
+      lifecycleListener = AppLifecycleListener(
+        onResume: () => unawaited(_onResume(controller)),
+      );
+      _releaseLeftoverBinding(controller);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         appContext = navigatorKey.currentContext;
       });
@@ -139,19 +179,9 @@ class JovxNotificationPushService {
       tokenSubscription = FirebaseMessaging.instance.onTokenRefresh.listen((token) {
         if (token.trim().isEmpty) return;
         if (controller.loggedIn) {
-          currentToken = token;
-          unawaited(() async {
-            try {
-              await repository.registerDevice(
-                token: token,
-                platform: _platform,
-                appVersion: JovxConfig.appVersion,
-              );
-            } catch (_) {}
-          }());
+          unawaited(registrar.ensureRegistered(refreshedToken: token));
           return;
         }
-        currentToken = '';
         unawaited(() async {
           try {
             await PartnerPushRegistration.instance.handleTokenRefresh(token);
@@ -239,8 +269,9 @@ class JovxNotificationPushService {
         return;
       }
       if (_authorized(settings.authorizationStatus)) {
-        unawaited(_registerCurrentToken());
+        unawaited(registrar.ensureRegistered());
       } else {
+        unawaited(registrar.dropStaleToken());
         unawaited(requestPermissionAndRegister());
       }
     } catch (error, stack) {
@@ -337,7 +368,7 @@ class JovxNotificationPushService {
       await _initializeLocalNotifications(controller, navigatorKey);
     }
 
-    final important = _isImportant(message.data);
+    final important = isImportantNotificationPayload(message.data);
     final channel = important ? _jovxImportantChannel : _jovxGeneralChannel;
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
@@ -378,27 +409,16 @@ class JovxNotificationPushService {
     }
   }
 
-  bool _isImportant(Map<String, dynamic> data) {
-    final priority = (data['priority'] ?? '').toString().toLowerCase();
-    final kind = (data['kind'] ?? '').toString().toLowerCase();
-    final category = (data['category'] ?? '').toString().toLowerCase();
-    return priority == 'high' ||
-        priority == 'critical' ||
-        kind == 'order_status' ||
-        kind == 'reward_won' ||
-        category == 'orders' ||
-        category == 'prizes' ||
-        category == 'account';
-  }
-
   int _notificationId(RemoteMessage message) {
     final raw = message.messageId ??
-        message.data['notification_id']?.toString() ??
+        normalizeNotificationPayload(message.data)['notification_id']?.toString() ??
         '${DateTime.now().microsecondsSinceEpoch}';
     return raw.hashCode & 0x7fffffff;
   }
 
-  Future<bool> requestPermissionAndRegister() async {
+  /// True when this phone is registered, false when permission was not granted,
+  /// null when permission was granted but registration has not succeeded yet.
+  Future<bool?> requestPermissionAndRegister() async {
     if (!jovxFirebaseEnabled) return false;
     if (!initialized) {
       try {
@@ -408,22 +428,61 @@ class JovxNotificationPushService {
         return false;
       }
     }
-    final settings = await FirebaseMessaging.instance.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-      provisional: false,
-    );
-    if (!_authorized(settings.authorizationStatus)) return false;
-    await _registerCurrentToken();
-    return true;
+    try {
+      final settings = await FirebaseMessaging.instance.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+        provisional: false,
+      );
+      if (!_authorized(settings.authorizationStatus)) return false;
+    } catch (_) {
+      return null;
+    }
+    return await registrar.ensureRegistered() ? true : null;
   }
 
-  Future<void> _registerCurrentToken() async {
-    final token = await FirebaseMessaging.instance.getToken();
-    if (token == null || token.trim().isEmpty) return;
-    currentToken = token;
-    await repository.registerDevice(token: token, platform: _platform, appVersion: JovxConfig.appVersion);
+  String? _signedInMember() {
+    final controller = attachedController;
+    if (controller != null && !controller.loggedIn) return null;
+    final sessions = controller?.sessions ?? repository.sessions;
+    if (sessions.currentMember == null) return null;
+    return '${sessions.memberIdentity}|${sessions.memberGeneration}';
+  }
+
+  Future<void> _releaseOnLogout() => registrar.release(
+        memberSignedOut: attachedController?.loggedIn ?? false,
+      );
+
+  /// Once per start, after the stored session is known: a signed-out phone must
+  /// not keep a token that an earlier run left bound to a member.
+  void _releaseLeftoverBinding(JovxController controller) {
+    if (leftoverBindingChecked || controller.initializing || controller.loggedIn) {
+      return;
+    }
+    leftoverBindingChecked = true;
+    unawaited(registrar.release(memberSignedOut: false));
+  }
+
+  Future<void> _onResume(JovxController controller) async {
+    if (controller.initializing) return;
+    try {
+      await registrar.resume(
+        signedOut: !controller.loggedIn,
+        canRegister: () async {
+          final settings = await FirebaseMessaging.instance.getNotificationSettings();
+          return _authorized(settings.authorizationStatus);
+        },
+      );
+    } catch (_) {
+      // The next resume or start tries again.
+    }
+  }
+
+  /// A partner signed in on this phone shares the token that was just deleted.
+  void _restorePartnerPush() {
+    if (attachedController?.loggedIn ?? false) return;
+    unawaited(PartnerPushRegistration.instance.restoreIfPartnerSessionExists());
   }
 
   bool _isPartnerPayload(Map<String, dynamic> data) {
@@ -586,10 +645,11 @@ class JovxNotificationPushService {
   }
 
   Future<void> _handlePayload(
-    Map<String, dynamic> data,
+    Map<String, dynamic> rawData,
     JovxController controller,
     GlobalKey<NavigatorState> navigatorKey,
   ) async {
+    final data = normalizeNotificationPayload(rawData);
     if (_isPartnerPayload(data)) {
       await _handlePartnerPayload(data, navigatorKey);
       return;
@@ -647,17 +707,6 @@ class JovxNotificationPushService {
     } catch (_) {}
   }
 
-  Future<void> _unregisterCurrentToken() async {
-    final token = currentToken.isNotEmpty
-        ? currentToken
-        : (await FirebaseMessaging.instance.getToken()) ?? '';
-    if (token.isEmpty) return;
-    try {
-      await repository.unregisterDevice(token: token);
-    } catch (_) {}
-    currentToken = '';
-  }
-
   bool _authorized(AuthorizationStatus status) {
     return status == AuthorizationStatus.authorized ||
         status == AuthorizationStatus.provisional;
@@ -685,9 +734,12 @@ class JovxNotificationPushService {
       attachedController?.removeListener(controllerListener!);
     }
     controllerListener = null;
-    if (identical(attachedController?.beforeMemberLogout, _unregisterCurrentToken)) {
+    if (attachedController?.beforeMemberLogout == _releaseOnLogout) {
       attachedController?.beforeMemberLogout = null;
     }
+    lifecycleListener?.dispose();
+    lifecycleListener = null;
+    registrar.dispose();
     attachedController = null;
     attachedNavigatorKey = null;
   }
@@ -703,8 +755,9 @@ Future<bool> _openShellTab(BuildContext context, int tabIndex) async {
 Future<bool> openNotificationPayload(
   BuildContext context,
   JovxController controller,
-  Map<String, dynamic> payload,
+  Map<String, dynamic> rawPayload,
 ) async {
+  final payload = normalizeNotificationPayload(rawPayload);
   final kind = (payload['kind'] ?? payload['type'] ?? '').toString().trim().toLowerCase();
   var action = (payload['action_type'] ?? '').toString().trim().toLowerCase();
   if (action.isEmpty) {

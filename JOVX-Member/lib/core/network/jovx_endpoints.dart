@@ -23,7 +23,6 @@ abstract final class JovxEndpoints {
   static const storeCatalog = 'store-catalog';
   static const storeEvents = 'store-events';
   static const storeMemberExtras = 'store-member-extras';
-  static const memberNotifications = 'member-notifications';
   static const memberPoints = 'member-points';
   static const memberPointsMissions = 'member-points-missions';
   static const memberDailyRewards = 'member-daily-rewards';
