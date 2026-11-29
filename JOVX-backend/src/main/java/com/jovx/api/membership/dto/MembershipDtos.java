@@ -97,6 +97,31 @@ public final class MembershipDtos {
     }
   }
 
+  // ---- family accounts ----
+
+  /** requestId is created once per "add" screen; a retried submit returns the first account. */
+  public record CreateFamilyAccountRequest(
+      @NotNull UUID requestId,
+      @NotBlank @Size(max = 100) String name,
+      @NotBlank @Size(max = 64) String phone,
+      @NotNull @Pattern(regexp = "[0-9]{6}") String pin) {
+    @Override
+    public String toString() {
+      return "CreateFamilyAccountRequest[redacted]";
+    }
+  }
+
+  /** The PIN is never returned: the holder who chose it hands it over. */
+  public record FamilyAccountView(UUID id, String name, String phone, Instant createdAt) {
+    @Override
+    public String toString() {
+      return "FamilyAccountView[id=" + id + ", redacted]";
+    }
+  }
+
+  /** slots: the family size of the holder's current plan. used: the accounts that take one now. */
+  public record FamilyOverview(int slots, int used, List<FamilyAccountView> accounts) {}
+
   /** The member's own card; the full code never leaves the server. */
   public record MemberCardView(
       String maskedCode, CardStatus status, UUID id, @Schema(types = {"string", "null"}) Instant assignedAt) {}

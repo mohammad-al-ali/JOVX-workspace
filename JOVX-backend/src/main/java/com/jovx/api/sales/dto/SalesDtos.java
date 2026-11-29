@@ -86,4 +86,14 @@ public final class SalesDtos {
       long points, List<TopProductView> topProducts) {}
 
   public record MemberPurchases(long purchases, long totalSavings, long totalPoints, List<SaleView> items) {}
+
+  /**
+   * The Home savings card, over every completed sale since the start (a cancelled sale saves nothing).
+   * holder: the reader is the card holder. householdSize: the holder and the family accounts.
+   * familySavings: what the whole household saved with the card. personalSavings, purchases and items: the
+   * reader's own completed purchases; the holder also reads the purchases nobody else is recorded for.
+   */
+  public record MemberSavings(
+      boolean holder, int householdSize, long familySavings, long personalSavings, long purchases,
+      List<SaleView> items) {}
 }

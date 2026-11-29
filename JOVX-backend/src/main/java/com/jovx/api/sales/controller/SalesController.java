@@ -4,6 +4,7 @@ import com.jovx.api.sales.dto.SalesDtos.*;
 import com.jovx.api.sales.service.SaleCancellationService;
 import com.jovx.api.sales.service.SaleService;
 import com.jovx.api.sales.service.SalesReadService;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import java.util.*;
 import org.springframework.context.annotation.Profile;
@@ -103,6 +104,18 @@ public class SalesController {
   public MemberPurchases purchases(
       JwtAuthenticationToken a, @RequestParam(defaultValue = "0") int offset, @RequestParam(defaultValue = "30") int limit) {
     return reads.memberPurchases(id(a), sid(a), offset, limit);
+  }
+
+  @GetMapping("/api/v1/member/savings")
+  @PreAuthorize("hasRole('MEMBER') or hasRole('FAMILY_MEMBER')")
+  @Operation(summary = "The savings of the reader and of the household that shares the card",
+      description = "Over every completed sale since the start; a cancelled sale is not counted. The card holder"
+          + " reads personalSavings, purchases and items (newest first, limit 1 to 100). A family account reads"
+          + " holder=false, the household's familySavings and nothing of its own: every sale is recorded on the"
+          + " card holder. 404 MEMBER_NOT_FOUND.")
+  public MemberSavings savings(
+      JwtAuthenticationToken a, @RequestParam(defaultValue = "0") int offset, @RequestParam(defaultValue = "30") int limit) {
+    return reads.memberSavings(id(a), sid(a), role(a), offset, limit);
   }
 
   private static UUID id(JwtAuthenticationToken a) {

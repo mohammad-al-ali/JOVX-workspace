@@ -203,6 +203,14 @@ public final class SalesRepository {
         SALE, member.toString(), Math.max(0, offset), Math.max(1, Math.min(limit, 100)));
   }
 
+  /** Newest first, without cancelled sales: the sales {@link #memberTotals} adds up. */
+  public List<Sale> memberCompletedSales(UUID member, int offset, int limit) {
+    return jdbc.query("SELECT " + SALE_COLUMNS + " FROM sales WHERE member_account_id=? AND " + COMPLETED
+            + " ORDER BY created_at DESC,id DESC OFFSET ? LIMIT ?",
+        SALE, member.toString(), Math.max(0, offset), Math.max(1, Math.min(limit, 100)));
+  }
+
+  /** {purchases, saved, points} over the member's completed sales. */
   public long[] memberTotals(UUID member) {
     return jdbc.queryForObject("SELECT COUNT(*),COALESCE(SUM(discount_amount),0),COALESCE(SUM(points),0) FROM sales"
         + " WHERE member_account_id=? AND " + COMPLETED, (r, i) -> new long[] {r.getLong(1), r.getLong(2), r.getLong(3)}, member.toString());

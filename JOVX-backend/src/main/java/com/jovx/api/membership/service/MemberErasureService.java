@@ -18,8 +18,11 @@ public class MemberErasureService implements MembershipErasure {
   private final MembershipRepository repository;
   private final ObjectDeletions deletions;
 
-  public MemberErasureService(MembershipRepository repository, ObjectDeletions deletions) {
-    this.repository = repository; this.deletions = deletions;
+  private final FamilyAccountService families;
+
+  public MemberErasureService(
+      MembershipRepository repository, ObjectDeletions deletions, FamilyAccountService families) {
+    this.repository = repository; this.deletions = deletions; this.families = families;
   }
 
   public void lockForErasure(UUID member) {
@@ -33,6 +36,8 @@ public class MemberErasureService implements MembershipErasure {
     var picture = Optional.ofNullable(repository.avatarKey(member));
     repository.retireCard(member, now);
     repository.dropAllScanTokens(member);
+    // The family accounts go with their holder (owner decision 2026-11-29).
+    families.closeAll(member, now);
     repository.event(member, actor, DELETED, now);
     // Last: a deleted membership row accepts no further change.
     repository.eraseMember(member, now);

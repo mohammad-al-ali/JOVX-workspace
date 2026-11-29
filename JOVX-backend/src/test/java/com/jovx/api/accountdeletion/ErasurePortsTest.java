@@ -8,6 +8,7 @@ import com.jovx.api.mediacleanup.api.ObjectDeletions;
 import com.jovx.api.membership.model.MembershipModels.*;
 import com.jovx.api.membership.repository.MembershipRepository;
 import com.jovx.api.membership.service.MemberAccessPolicy;
+import com.jovx.api.membership.service.FamilyAccountService;
 import com.jovx.api.membership.service.MemberErasureService;
 import com.jovx.api.membership.service.MemberScanService;
 import com.jovx.api.notifications.api.Notifier;
@@ -36,6 +37,7 @@ class ErasurePortsTest {
   private final UUID admin = UUID.randomUUID();
   private final MembershipRepository memberships = mock(MembershipRepository.class);
   private final ObjectDeletions deletions = mock(ObjectDeletions.class);
+  private final FamilyAccountService families = mock(FamilyAccountService.class);
 
   @BeforeEach
   void insideATransaction() {
@@ -56,7 +58,7 @@ class ErasurePortsTest {
     when(memberships.memberForUpdate(member)).thenReturn(Optional.of(row()));
     when(memberships.avatarKey(member)).thenReturn("avatars/a/b.jpg");
 
-    var picture = new MemberErasureService(memberships, deletions).erase(member, admin, NOW);
+    var picture = new MemberErasureService(memberships, deletions, families).erase(member, admin, NOW);
 
     assertEquals(Optional.of("avatars/a/b.jpg"), picture);
     var order = inOrder(memberships, deletions);
@@ -72,7 +74,7 @@ class ErasurePortsTest {
 
   @Test
   void afterTheCommitThePictureIsRemovedThroughTheRetriedQueue() {
-    new MemberErasureService(memberships, deletions).discardPicture("avatars/a/b.jpg");
+    new MemberErasureService(memberships, deletions, families).discardPicture("avatars/a/b.jpg");
     verify(deletions).deleteNow("avatars/a/b.jpg");
   }
 
@@ -164,7 +166,7 @@ class ErasurePortsTest {
   @Test
   void noPortActsOutsideTheCallersTransaction() {
     TransactionSynchronizationManager.setActualTransactionActive(false);
-    var membership = new MemberErasureService(memberships, deletions);
+    var membership = new MemberErasureService(memberships, deletions, families);
     var sales = mock(SalesRepository.class);
     assertThrows(IllegalStateException.class, () -> membership.lockForErasure(member));
     assertThrows(IllegalStateException.class, () -> membership.erase(member, admin, NOW));
