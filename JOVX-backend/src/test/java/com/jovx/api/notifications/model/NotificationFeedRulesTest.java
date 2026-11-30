@@ -88,6 +88,7 @@ class NotificationFeedRulesTest {
     var normal = Priority.NORMAL;
     expected.put(Notifier.MEMBERSHIP_RENEWED, new Presentation(Category.MEMBERSHIP, "membership", "", normal));
     expected.put(Notifier.MEMBERSHIP_EXPIRING, new Presentation(Category.MEMBERSHIP, "membership", "", normal));
+    expected.put(Notifier.FAMILY_ACCOUNT_REMOVED, new Presentation(Category.MEMBERSHIP, "membership", "", normal));
     expected.put(Notifier.SUPPORT_REPLY, new Presentation(Category.SUPPORT, "support", "t-1", normal));
     expected.put(Notifier.SALE_RECEIPT, new Presentation(Category.SAVINGS, "savings", "", normal));
     expected.put(Notifier.SALE_CANCEL_REQUESTED,

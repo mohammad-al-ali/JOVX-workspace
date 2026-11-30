@@ -55,12 +55,29 @@ public class FamilyAccountService {
   public FamilyOverview list(UUID actor, UUID sid) {
     return tx.execute(s -> {
       actors.requireRole(actor, sid, "MEMBER");
-      Member holder = repository.member(actor).orElseThrow(FamilyAccountService::noMember);
-      var current = families.current(actor);
-      var people = directory.summaries(current.stream().map(FamilyAccount::accountId).toList());
-      return new FamilyOverview(slots(holder), current.size(),
-          current.stream().map(f -> view(f, people.get(f.accountId()))).toList());
+      return overview(repository.member(actor).orElseThrow(FamilyAccountService::noMember));
     });
+  }
+
+  /** The holder's current accounts against the plan's slots. The caller owns the transaction and the check. */
+  FamilyOverview overview(Member holder) {
+    var current = families.current(holder.accountId());
+    var people = directory.summaries(current.stream().map(FamilyAccount::accountId).toList());
+    return new FamilyOverview(slots(holder), current.size(),
+        current.stream().map(f -> view(f, people.get(f.accountId()))).toList());
+  }
+
+  /**
+   * Administration removes a holder's family account. The caller owns the transaction, has checked the staff
+   * permission and has locked the holder's membership, so the lock order stays the holder's own. False when
+   * the account was removed before; another holder's account is as unknown as one that never existed.
+   */
+  boolean closeFor(UUID holder, UUID account, Instant now) {
+    var found = families.find(account).filter(f -> f.holder().equals(holder))
+        .orElseThrow(() -> fail(Kind.NOT_FOUND, "FAMILY_ACCOUNT_NOT_FOUND"));
+    if (found.removedAt() != null) return false;
+    close(account, now);
+    return true;
   }
 
   /** The family account's own page: who it is and the state of the membership it uses. */
@@ -139,13 +156,8 @@ public class FamilyAccountService {
     tx.executeWithoutResult(s -> {
       actors.requireRole(actor, sid, "MEMBER");
       repository.memberForUpdate(actor).orElseThrow(FamilyAccountService::noMember);
-      // Another holder's account is as unknown as one that never existed.
-      var found = families.find(account).filter(f -> f.holder().equals(actor))
-          .orElseThrow(() -> fail(Kind.NOT_FOUND, "FAMILY_ACCOUNT_NOT_FOUND"));
-      if (found.removedAt() != null) return;
       Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
-      close(account, now);
-      repository.event(actor, actor, REMOVED, now);
+      if (closeFor(actor, account, now)) repository.event(actor, actor, REMOVED, now);
     });
   }
 
