@@ -289,10 +289,25 @@ public final class MembershipRepository {
 
   // ---- scan tokens ----
 
-  public void replaceScanToken(String digest, UUID member, UUID card, Instant now, Instant expires) {
-    jdbc.update("DELETE FROM member_scan_tokens WHERE member_account_id=? AND consumed_at IS NULL", member.toString());
-    jdbc.update("INSERT INTO member_scan_tokens(token_digest,member_account_id,card_id,issued_at,expires_at) VALUES (?,?,?,?,?)",
-        digest, member.toString(), card.toString(), ts(now), ts(expires));
+  /**
+   * shownBy: the family account the token is issued to, or null for the card holder. A new token ends the
+   * earlier unused token of the same person only, so the household's phones do not end each other's codes.
+   */
+  public void replaceScanToken(String digest, UUID member, UUID card, Instant now, Instant expires, UUID shownBy) {
+    if (shownBy == null)
+      jdbc.update("DELETE FROM member_scan_tokens WHERE member_account_id=? AND consumed_at IS NULL"
+          + " AND shown_by_account_id IS NULL", member.toString());
+    else
+      jdbc.update("DELETE FROM member_scan_tokens WHERE member_account_id=? AND consumed_at IS NULL"
+          + " AND shown_by_account_id=?", member.toString(), shownBy.toString());
+    jdbc.update("INSERT INTO member_scan_tokens(token_digest,member_account_id,card_id,issued_at,expires_at,"
+            + "shown_by_account_id) VALUES (?,?,?,?,?,?)",
+        digest, member.toString(), card.toString(), ts(now), ts(expires), shownBy == null ? null : shownBy.toString());
+  }
+
+  /** Used or not: a removed family account leaves no token behind. */
+  public void dropScanTokensShownBy(UUID familyAccount) {
+    jdbc.update("DELETE FROM member_scan_tokens WHERE shown_by_account_id=?", familyAccount.toString());
   }
 
   /** Whose QR token this is, without locking it. */
@@ -303,13 +318,13 @@ public final class MembershipRepository {
 
   /**
    * Marks an unused, unexpired QR token as used in one statement, so two scanners racing on the
-   * same token cannot both succeed. Returns {member, card} or empty.
+   * same token cannot both succeed. Returns {member, card, family account it was issued to or null} or empty.
    */
   public Optional<UUID[]> consumeScanToken(String digest, Instant now) {
     var rows = jdbc.query(
         "UPDATE member_scan_tokens SET consumed_at=? WHERE token_digest=? AND consumed_at IS NULL AND expires_at>?"
-            + " RETURNING member_account_id,card_id",
-        (r, i) -> new UUID[] {uuid(r, 1), uuid(r, 2)}, ts(now), digest, ts(now));
+            + " RETURNING member_account_id,card_id,shown_by_account_id",
+        (r, i) -> new UUID[] {uuid(r, 1), uuid(r, 2), uuid(r, 3)}, ts(now), digest, ts(now));
     return rows.isEmpty() ? Optional.empty() : Optional.of(rows.getFirst());
   }
 

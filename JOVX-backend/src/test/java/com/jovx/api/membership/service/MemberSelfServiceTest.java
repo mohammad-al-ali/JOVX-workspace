@@ -2,12 +2,15 @@ package com.jovx.api.membership.service;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
 import com.jovx.api.common.DomainException;
 import com.jovx.api.common.storage.ImageStore;
 import com.jovx.api.membership.dto.MembershipDtos.BirthDateRequest;
 import com.jovx.api.membership.model.MembershipModels.*;
+import com.jovx.api.membership.repository.FamilyAccountRepository;
 import com.jovx.api.membership.repository.MembershipRepository;
 import com.jovx.api.security.api.*;
 import java.time.*;
@@ -23,8 +26,9 @@ class MemberSelfServiceTest {
   private final AccountDirectory directory = mock(AccountDirectory.class);
   private final ActorAccess actors = mock(ActorAccess.class);
   private final ImageStore images = mock(ImageStore.class);
-  private final MemberSelfService service = new MemberSelfService(repository, mock(MemberAccounts.class), directory,
-      actors, images, new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.fixed(NOW, ZoneOffset.UTC));
+  private final FamilyAccountRepository families = mock(FamilyAccountRepository.class);
+  private final MemberSelfService service = new MemberSelfService(repository, families, mock(MemberAccounts.class),
+      directory, actors, images, new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.fixed(NOW, ZoneOffset.UTC));
   private final UUID member = UUID.randomUUID();
   private final UUID session = UUID.randomUUID();
   private final UUID planId = UUID.randomUUID();
@@ -52,6 +56,10 @@ class MemberSelfServiceTest {
     when(repository.plan(planId)).thenReturn(Optional.of(new Plan(planId, "Gold", 1900, "SYP", 6, 5, true)));
     when(repository.birthDate(member)).thenReturn(LocalDate.of(1990, 5, 17));
     when(repository.claimedAt(member)).thenReturn(Optional.of(claimed));
+    // Newest first, as the repository answers: the renewal at a discount, then the first sale.
+    when(repository.payments(member)).thenReturn(List.of(
+        payment(PaymentKind.RENEWAL, 1500, NOW.minus(Duration.ofDays(30))),
+        payment(PaymentKind.SALE, 1900, NOW.minus(Duration.ofDays(400)))));
 
     var me = service.profile(member, session);
 
@@ -64,6 +72,8 @@ class MemberSelfServiceTest {
     assertEquals(10, me.daysRemaining());
     assertEquals(planId, me.planId());
     assertEquals(5, me.familySlots());
+    assertEquals(1500L, me.paidAmount(), "what was really paid, not the plan's price of 1900");
+    assertEquals("SYP", me.paidCurrency());
     assertEquals(card.id(), me.card().id());
     assertEquals(card.assignedAt(), me.card().assignedAt());
     assertFalse(me.card().maskedCode().contains("SECRET"));
@@ -71,6 +81,88 @@ class MemberSelfServiceTest {
     assertFalse(me.toString().contains("1990"));
     assertFalse(me.toString().contains("Member name"));
     verify(actors).requireRole(member, session, "MEMBER");
+  }
+
+  private Payment payment(PaymentKind kind, long amount, Instant at) {
+    return new Payment(UUID.randomUUID(), UUID.randomUUID(), member, planId, kind, amount, "SYP", PaymentMethod.CASH,
+        null, null, NOW.plus(Duration.ofDays(10)), UUID.randomUUID(), at);
+  }
+
+  @Test
+  void aFreeMembershipReadsAPaidAmountOfZeroAndNoPaymentReadsNull() {
+    assertNull(service.profile(member, session).paidAmount());
+    assertNull(service.profile(member, session).paidCurrency());
+
+    when(repository.payments(member)).thenReturn(List.of(payment(PaymentKind.SALE, 0, NOW)));
+    assertEquals(0L, service.profile(member, session).paidAmount());
+  }
+
+  private void anAssignedCard() {
+    when(repository.cardOf(member)).thenReturn(Optional.of(
+        new Card(UUID.randomUUID(), "JVXC-SECRET-1234", "batch", CardStatus.ASSIGNED, member, NOW, NOW, null)));
+  }
+
+  @Test
+  void theHoldersQrCodeIsIssuedToNobodyElse() {
+    anAssignedCard();
+    var token = service.scanToken(member, session, "MEMBER");
+    assertTrue(token.token().startsWith("JX2."));
+    verify(actors).requireRole(member, session, "MEMBER");
+    verify(repository).replaceScanToken(any(), eq(member), any(), eq(NOW), any(), isNull());
+    verifyNoInteractions(families);
+  }
+
+  @Test
+  void aFamilyAccountsQrCodeBelongsToTheHoldersCardAndNamesTheFamilyAccount() {
+    UUID sara = UUID.randomUUID();
+    anAssignedCard();
+    when(families.currentHolder(sara)).thenReturn(Optional.of(member));
+
+    var token = service.scanToken(sara, session, "FAMILY_MEMBER");
+
+    assertTrue(token.token().startsWith("JX2."));
+    // The holder's membership is locked before the family account's own row (the order of a removal).
+    var order = inOrder(repository, actors);
+    order.verify(repository).memberForUpdate(member);
+    order.verify(actors).requireRole(sara, session, "FAMILY_MEMBER");
+    order.verify(repository).replaceScanToken(any(), eq(member), any(), eq(NOW), any(), eq(sara));
+  }
+
+  @Test
+  void aFamilyAccountRemovedWhileItWaitedForTheLockGetsNoCode() {
+    UUID sara = UUID.randomUUID();
+    anAssignedCard();
+    when(families.currentHolder(sara)).thenReturn(Optional.of(member), Optional.empty());
+    assertEquals("MEMBER_NOT_FOUND",
+        assertThrows(DomainException.class, () -> service.scanToken(sara, session, "FAMILY_MEMBER")).code());
+    verify(repository, never()).replaceScanToken(any(), any(), any(), any(), any(), any());
+  }
+
+  @Test
+  void aFamilyAccountGetsNoCodeWhileTheHolderCannotBuy() {
+    UUID sara = UUID.randomUUID();
+    when(families.currentHolder(sara)).thenReturn(Optional.of(member));
+    // No card stubbed: suspended or never assigned.
+    assertEquals("CARD_NOT_ACTIVE",
+        assertThrows(DomainException.class, () -> service.scanToken(sara, session, "FAMILY_MEMBER")).code());
+
+    anAssignedCard();
+    var ended = new Member(member, "JVX-000001", planId, NOW.minus(Duration.ofDays(30)), NOW);
+    when(repository.memberForUpdate(member)).thenReturn(Optional.of(ended));
+    assertEquals("MEMBERSHIP_EXPIRED",
+        assertThrows(DomainException.class, () -> service.scanToken(sara, session, "FAMILY_MEMBER")).code());
+
+    when(families.currentHolder(sara)).thenReturn(Optional.empty());
+    assertEquals("MEMBER_NOT_FOUND",
+        assertThrows(DomainException.class, () -> service.scanToken(sara, session, "FAMILY_MEMBER")).code());
+    verify(repository, never()).replaceScanToken(any(), any(), any(), any(), any(), any());
+  }
+
+  @Test
+  void noOtherRoleGetsACode() {
+    assertEquals(DomainException.Kind.FORBIDDEN,
+        assertThrows(DomainException.class, () -> service.scanToken(member, session, "PARTNER")).kind());
+    verifyNoInteractions(actors);
   }
 
   @Test

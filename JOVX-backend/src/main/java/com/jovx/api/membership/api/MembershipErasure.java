@@ -17,7 +17,8 @@ public interface MembershipErasure {
   /**
    * Inside the caller's transaction and before the account is erased: removes the birth date and picture
    * reference, records the stored picture for removal, ends the term, retires the card for good, removes QR
-   * tokens and hides the membership from every later operation. Payments and the audit trail stay.
+   * tokens, closes every family account the member created (their names, phones, credentials and
+   * notifications go) and hides the membership from every later operation. Payments and the audit trail stay.
    *
    * @return the stored picture's key, to pass to {@link #discardPicture} after the commit
    */

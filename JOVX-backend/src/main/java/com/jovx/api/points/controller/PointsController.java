@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.*;
 /** The member's own points; the session is re-checked by the JWT converter on every request. */
 @RestController
 @Profile("local-postgres")
-@PreAuthorize("hasRole('MEMBER')")
 public class PointsController {
   private final PointsQueryService points;
 
@@ -20,12 +19,15 @@ public class PointsController {
     this.points = points;
   }
 
+  /** A family account reads the card holder's balance; the history stays the holder's. */
   @GetMapping("/api/v1/member/points")
+  @PreAuthorize("hasRole('MEMBER') or hasRole('FAMILY_MEMBER')")
   public Balance balance(JwtAuthenticationToken a) {
     return points.balance(UUID.fromString(a.getName()));
   }
 
   @GetMapping("/api/v1/member/points/history")
+  @PreAuthorize("hasRole('MEMBER')")
   public List<HistoryEntry> history(
       JwtAuthenticationToken a,
       @RequestParam(defaultValue = "0") int offset,

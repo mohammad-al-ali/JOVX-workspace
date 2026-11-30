@@ -35,6 +35,12 @@ public final class MembershipModels {
       PaymentMethod method, String reference, Instant previousExpiresAt, Instant newExpiresAt,
       UUID recordedBy, Instant createdAt) {}
 
+  /**
+   * A sign-in account the card holder created for the family (V27). A removed one keeps its row and no
+   * longer takes a slot.
+   */
+  public record FamilyAccount(UUID accountId, UUID holder, UUID requestId, Instant createdAt, Instant removedAt) {}
+
   /** Pure birth-date rules; "today" is the Damascus calendar date. */
   public static final class BirthDates {
     public static final int MAX_AGE_YEARS = 120;

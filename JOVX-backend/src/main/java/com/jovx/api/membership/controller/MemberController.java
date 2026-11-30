@@ -117,8 +117,12 @@ public class MemberController {
   }
 
   @PostMapping("/api/v1/member/scan-token")
-  @PreAuthorize("hasRole('MEMBER')")
+  @PreAuthorize("hasRole('MEMBER') or hasRole('FAMILY_MEMBER')")
+  @Operation(summary = "A fresh 60-second QR code for the point of sale",
+      description = "A family account gets a code for the card holder's membership: the sale is recorded for the"
+          + " family account and the points go to the holder. 404 MEMBER_NOT_FOUND; 409 MEMBERSHIP_EXPIRED or"
+          + " CARD_NOT_ACTIVE, both about the card holder.")
   public ScanToken scanToken(JwtAuthenticationToken a) {
-    return service.scanToken(id(a), sid(a));
+    return service.scanToken(id(a), sid(a), a.getToken().getClaimAsString("role"));
   }
 }

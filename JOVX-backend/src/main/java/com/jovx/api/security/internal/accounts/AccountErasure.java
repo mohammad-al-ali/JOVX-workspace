@@ -43,14 +43,24 @@ final class AccountErasure implements MemberAccountErasure, ErasedAccounts {
 
     @Override public void erase(UUID account, Instant now) {
         transaction();
+        erase(jdbc, account, now, AccountRole.MEMBER);
+    }
+
+    /**
+     * The same erasure for the roles the V27 constraint lets be deleted: a member or a family account.
+     * The caller has checked that its transaction is open.
+     */
+    static void erase(JdbcTemplate jdbc, UUID account, Instant now, AccountRole role) {
+        if (role != AccountRole.MEMBER && role != AccountRole.FAMILY_MEMBER)
+            throw new IllegalArgumentException("Only member and family accounts can be erased");
         byte[] filler = new byte[24]; RANDOM.nextBytes(filler);
         var at = Timestamp.from(now);
         // Changing the phone (a unique column) takes the full row lock, which waits for those writes.
         int changed = jdbc.update("UPDATE users SET status='DELETED',name=?,phone_e164=NULL,pin_hash=?,pin_changed_at=?,"
                 + "failed_pin_attempts=0,locked_until=NULL WHERE id=? AND status<>'DELETED'"
-                + " AND role_id=(SELECT id FROM roles WHERE \"key\"='MEMBER')",
-            DELETED_NAME, DELETED_PREFIX + HexFormat.of().formatHex(filler), at, account.toString());
-        if (changed != 1) throw new IllegalStateException("Only a member account can be erased, once");
+                + " AND role_id=(SELECT id FROM roles WHERE \"key\"=?)",
+            DELETED_NAME, DELETED_PREFIX + HexFormat.of().formatHex(filler), at, account.toString(), role.name());
+        if (changed != 1) throw new IllegalStateException("Only an account of that role can be erased, once");
         jdbc.update("UPDATE identity_sessions SET revoked_at=? WHERE account_id=? AND revoked_at IS NULL", at, account.toString());
         jdbc.update("DELETE FROM user_permissions WHERE user_id=?", account.toString());
         jdbc.update("DELETE FROM identity_recovery_codes WHERE account_id=?", account.toString());

@@ -1,5 +1,6 @@
 package com.jovx.api.points.service;
 
+import com.jovx.api.membership.api.Households;
 import com.jovx.api.membership.api.MemberStanding;
 import com.jovx.api.points.dto.PointsDtos.Balance;
 import com.jovx.api.points.dto.PointsDtos.HistoryEntry;
@@ -13,14 +14,20 @@ import org.springframework.stereotype.Service;
 public class PointsQueryService {
   private final PointsRepository repository;
   private final MemberStanding standing;
+  private final Households households;
 
-  public PointsQueryService(PointsRepository repository, MemberStanding standing) {
-    this.repository = repository; this.standing = standing;
+  public PointsQueryService(PointsRepository repository, MemberStanding standing, Households households) {
+    this.repository = repository; this.standing = standing; this.households = households;
   }
 
-  /** The balance is shown in full; it is frozen (not spendable) after the term ends (decision 55). */
-  public Balance balance(UUID member) {
-    return new Balance(repository.balance(member), !standing.termActive(member));
+  /**
+   * The balance is shown in full; it is frozen (not spendable) after the term ends (decision 55). Points
+   * belong to the card holder alone: a family account reads the holder's balance and nothing else (owner
+   * decision 2026-11-29).
+   */
+  public Balance balance(UUID account) {
+    UUID holder = households.of(account).map(Households.Household::holder).orElse(account);
+    return new Balance(repository.balance(holder), !standing.termActive(holder));
   }
 
   public List<HistoryEntry> history(UUID member, int offset, int limit) {

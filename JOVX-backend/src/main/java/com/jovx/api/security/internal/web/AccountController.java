@@ -10,12 +10,15 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.*;
 
-/** Own-PIN change. Approved for PARTNER only; employees' PINs stay owning-Partner-only. */
+/**
+ * Own-PIN change. Approved for PARTNER and for a family account; employees' PINs stay owning-Partner-only
+ * and a member changes the PIN through the recovery code.
+ */
 @RestController @Profile("local-postgres")
 public class AccountController {
     private final AuthSessionService sessions;
     public AccountController(AuthSessionService sessions){this.sessions=sessions;}
-    @PutMapping("/api/v1/account/pin") @ResponseStatus(HttpStatus.NO_CONTENT) @PreAuthorize("hasRole('PARTNER')")
+    @PutMapping("/api/v1/account/pin") @ResponseStatus(HttpStatus.NO_CONTENT) @PreAuthorize("hasRole('PARTNER') or hasRole('FAMILY_MEMBER')")
     public void changePin(JwtAuthenticationToken actor,@Valid @RequestBody PinChange body){
         sessions.changeOwnPin(UUID.fromString(actor.getName()),UUID.fromString(actor.getToken().getClaimAsString("sid")),body.currentPin(),body.newPin());
     }

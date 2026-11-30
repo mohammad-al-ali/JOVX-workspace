@@ -2,7 +2,9 @@ package com.jovx.api.security.internal.accounts;
 
 /** Predefined roles. Role facts live here once instead of string sets spread across services. */
 public enum AccountRole {
-    SUPER_ADMIN(false), ADMIN(false), PARTNER(true), MEMBER(true), ADMIN_EMPLOYEE(true), PARTNER_EMPLOYEE(true);
+    SUPER_ADMIN(false), ADMIN(false), PARTNER(true), MEMBER(true), ADMIN_EMPLOYEE(true), PARTNER_EMPLOYEE(true),
+    /** A sign-in account a card holder created for the family; it has no card of its own. */
+    FAMILY_MEMBER(true);
 
     private final boolean domainProvisioned;
 

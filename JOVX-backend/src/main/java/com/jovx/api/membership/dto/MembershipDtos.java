@@ -97,6 +97,53 @@ public final class MembershipDtos {
     }
   }
 
+  // ---- family accounts ----
+
+  /** requestId is created once per "add" screen; a retried submit returns the first account. */
+  public record CreateFamilyAccountRequest(
+      @NotNull UUID requestId,
+      @NotBlank @Size(max = 100) String name,
+      @NotBlank @Size(max = 64) String phone,
+      @NotNull @Pattern(regexp = "[0-9]{6}") String pin) {
+    @Override
+    public String toString() {
+      return "CreateFamilyAccountRequest[redacted]";
+    }
+  }
+
+  public record FamilyPinRequest(@NotNull @Pattern(regexp = "[0-9]{6}") String pin) {
+    @Override
+    public String toString() {
+      return "FamilyPinRequest[redacted]";
+    }
+  }
+
+  /** The PIN is never returned: the holder who chose it hands it over. */
+  public record FamilyAccountView(UUID id, String name, String phone, Instant createdAt) {
+    @Override
+    public String toString() {
+      return "FamilyAccountView[id=" + id + ", redacted]";
+    }
+  }
+
+  /** slots: the family size of the holder's current plan. used: the accounts that take one now. */
+  public record FamilyOverview(int slots, int used, List<FamilyAccountView> accounts) {}
+
+  /**
+   * The signed-in family account and the membership it uses. The holder is shown by name and member number
+   * (which the holder can also sign in with), without phone or card code;
+   * {@code state}, {@code expiresAt} and {@code daysRemaining} are the holder's term, and {@code canShowQr}
+   * tells whether a QR code would be issued now (term running, card assigned and not suspended).
+   */
+  public record FamilyProfile(
+      UUID id, String name, String phone, Instant createdAt, String holderName, String holderMemberNumber,
+      String planName, Instant expiresAt, MembershipState state, int daysRemaining, boolean canShowQr) {
+    @Override
+    public String toString() {
+      return "FamilyProfile[id=" + id + ", redacted]";
+    }
+  }
+
   /** The member's own card; the full code never leaves the server. */
   public record MemberCardView(
       String maskedCode, CardStatus status, UUID id, @Schema(types = {"string", "null"}) Instant assignedAt) {}
@@ -105,7 +152,9 @@ public final class MembershipDtos {
    * The signed-in member's own account. {@code daysRemaining} follows {@code Terms.daysRemaining};
    * {@code familySlots} is the current value of the member's plan; {@code birthDate}, {@code avatarUrl}
    * and {@code claimedAt} may be null. {@code avatarUrl} is an absolute URL, or a path under this API when
-   * the server stores files locally.
+   * the server stores files locally. {@code paidAmount} and {@code paidCurrency} are what the member's latest
+   * payment (the sale or the latest renewal) recorded, in whole units of the currency: the amount really paid,
+   * which may be 0 and may differ from the plan's price today; both null when no payment is recorded.
    */
   public record MemberProfile(
       UUID id, String memberNumber, String name, String planName, Instant startsAt, Instant expiresAt,
@@ -113,7 +162,9 @@ public final class MembershipDtos {
       @Schema(types = {"string", "null"}) LocalDate birthDate,
       @Schema(types = {"string", "null"}) String avatarUrl, String accountStatus, Instant accountCreatedAt,
       @Schema(types = {"string", "null"}) Instant claimedAt, int daysRemaining,
-      UUID planId, int familySlots) {
+      UUID planId, int familySlots,
+      @Schema(types = {"integer", "null"}) Long paidAmount,
+      @Schema(types = {"string", "null"}) String paidCurrency) {
     @Override
     public String toString() {
       return "MemberProfile[id=" + id + ", redacted]";
