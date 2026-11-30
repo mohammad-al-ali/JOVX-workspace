@@ -9865,6 +9865,95 @@
         }
       }
     },
+    "/api/v1/public/home/top-discounts" : {
+      "get" : {
+        "tags" : [ "top-discount-controller" ],
+        "summary" : "Home: biggest discounts",
+        "description" : "Public. Up to 8 products in display order, already ranked: show them as they are. Ranked by discount percent (ties: the larger saving); only visible, in-stock products at or above the minimum percent (5 by default); at most one product per partner; categories take daily turns, so the order is the same for everyone during one day (Syria time) while the offers do not change. Offers of cityId come first and slots that city cannot fill come from other cities. The answer may be up to 5 minutes old. 400 INVALID_QUERY when limit is outside 1-8.",
+        "operationId" : "topDiscounts",
+        "parameters" : [ {
+          "name" : "cityId",
+          "in" : "query",
+          "description" : "The member's city; without it, or when it has no offers, every city counts.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "description" : "1 to 8 (default 8): the first slots of the same list.",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TopDiscountList"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "INVALID_QUERY",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/partner/workspace" : {
       "get" : {
         "tags" : [ "partner-controller" ],
@@ -15277,6 +15366,10 @@
           "description" : {
             "type" : "string"
           },
+          "categoryId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "categoryName" : {
             "type" : "string"
           },
@@ -15287,6 +15380,10 @@
           "memberPriceAmount" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "discountPercent" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "currency" : {
             "type" : "string"
@@ -15433,6 +15530,71 @@
           }
         },
         "required" : [ "body", "key", "locale", "title", "updatedAt", "version" ]
+      },
+      "TopDiscountItem" : {
+        "type" : "object",
+        "properties" : {
+          "productId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "storeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "storeName" : {
+            "type" : "string"
+          },
+          "categoryId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "categoryName" : {
+            "type" : "string"
+          },
+          "priceAmount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "memberPriceAmount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "discountPercent" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "points" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "imageUrls" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "featured" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "TopDiscountList" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TopDiscountItem"
+            }
+          }
+        }
       },
       "StoreRef" : {
         "type" : "object",

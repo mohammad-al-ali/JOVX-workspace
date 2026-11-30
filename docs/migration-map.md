@@ -68,7 +68,7 @@ registered on Supabase.
 
 | Legacy | App | Spring | Backend | Flutter |
 |---|---|---|---|---|
-| `store-catalog`, `public-app-catalog`, `store-events`, `store-member-extras` | Member | `catalog` `/public/*` | partial | supabase |
+| `store-catalog`, `public-app-catalog`, `store-events`, `store-member-extras` | Member | `catalog` `/public/*` | partial. Home "Biggest discounts" (phase 1, owner decisions 2026-11-30): `GET /public/home/top-discounts?cityId=&limit=` returns the list already ranked (`{items}`, up to 8, `limit` 1..8), replacing the ranking the app does on `store-catalog` data; no migration. Rules: exact discount percent (ties: larger saving, then id), floor `TOP_DISCOUNTS_MINIMUM_PERCENT` (5), in stock (untracked counts), one product per partner, the two strongest product categories then a daily category rotation (Damascus day, computed from what is eligible now), the city first and other cities fill the rest, candidates kept 5 minutes in memory. Featured partners are not built: `featured` is always false and their three slots join the general ones. `/public/products` gained `sort=DISCOUNT_PERCENT_DESC` and the fields `categoryId`, `discountPercent` (the "view all" page: an order only). The new SQL has not run yet (the PostgreSQL tests need the test database) | supabase (the app still ranks `store-catalog` data itself; the Dart client is not regenerated yet) |
 | `admin-product-review`, `admin-manage`, `admin-inventory` | Admin | `catalog` `/admin/catalog/*` | partial | supabase |
 | `member-store`, `member-checkout`, `member-fulfillment`, `partner-fulfillment`, `admin-orders` | Both | new `orders` module | none | supabase |
 

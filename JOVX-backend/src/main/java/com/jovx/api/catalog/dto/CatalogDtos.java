@@ -48,11 +48,23 @@ public final class CatalogDtos {
       long points, boolean stockTracked, Integer stock, ReviewStatus reviewStatus, String reviewReason,
       boolean published, boolean visibleToMembers, int version, List<ImageView> images, Instant updatedAt) {}
 
-  /** For members and guests: only what is shown in the store. */
+  /** For members and guests: only what is shown in the store. discountPercent is whole, rounded down. */
   public record PublicProductView(
-      UUID id, String name, String description, String categoryName, long priceAmount, long memberPriceAmount,
-      String currency, long points, boolean outOfStock, List<String> imageUrls,
-      UUID storeId, String storeName, String cityName) {}
+      UUID id, String name, String description, UUID categoryId, String categoryName, long priceAmount,
+      long memberPriceAmount, int discountPercent, String currency, long points, boolean outOfStock,
+      List<String> imageUrls, UUID storeId, String storeName, String cityName) {}
+
+  /**
+   * One slot of the Home "Biggest discounts" list. Amounts are whole currency units; discountPercent is
+   * whole, rounded down; featured marks a featured partner's slot (always false until featured partners exist).
+   */
+  public record TopDiscountItem(
+      UUID productId, String name, UUID storeId, String storeName, UUID categoryId, String categoryName,
+      long priceAmount, long memberPriceAmount, String currency, int discountPercent, long points,
+      List<String> imageUrls, boolean featured) {}
+
+  /** The list in display order, already ranked: clients show it as it is. */
+  public record TopDiscountList(List<TopDiscountItem> items) {}
 
   /** One page of public search results; total counts every match. */
   public record PublicProductPage(long total, int offset, int limit, List<PublicProductView> items) {}

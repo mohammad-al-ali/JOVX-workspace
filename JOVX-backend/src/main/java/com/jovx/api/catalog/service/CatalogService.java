@@ -269,8 +269,9 @@ public class CatalogService {
     return hits.stream().map(h -> {
       var p = h.product();
       var store = stores.get(p.storeId());
-      return new PublicProductView(p.id(), p.name(), p.description(), categories.getOrDefault(p.categoryId(), ""),
-          p.priceAmount(), h.memberPrice(), p.currency(), p.points(),
+      return new PublicProductView(p.id(), p.name(), p.description(), p.categoryId(),
+          categories.getOrDefault(p.categoryId(), ""), p.priceAmount(), h.memberPrice(),
+          com.jovx.api.catalog.model.TopDiscounts.percent(p.priceAmount(), h.memberPrice()), p.currency(), p.points(),
           p.stockTracked() && p.stock() != null && p.stock() == 0,
           stored.getOrDefault(p.id(), List.of()).stream().map(i -> images.publicUrl(i.objectKey())).toList(),
           p.storeId(), store.name(), store.cityName());

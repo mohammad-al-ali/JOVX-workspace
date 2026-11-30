@@ -85,7 +85,7 @@ class PartnerJourneyTest {
         r.add("jovx.security.jwt.private-key",()->privateKey.toUri().toString());
         r.add("jovx.security.jwt.issuer",()->"https://identity.jovx.test");
         r.add("jovx.security.jwt.audience",()->"jovx-api");
-        r.add("jovx.storage.local-dir",()->IMAGES.toString());
+        r.add("jovx.storage.local-dir",()->IMAGES.toString());r.add("jovx.catalog.top-discounts.cache",()->"0s");
         r.add("jovx.releases.ci-token",()->CI_TOKEN);r.add("jovx.releases.ci-actor-id",()->CI_ACTOR.toString());
         r.add("jovx.notifications.dispatch-enabled",()->"false");r.add("jovx.wallets.low-balance-alerts-enabled",()->"false");r.add("jovx.membership.expiry-reminders-enabled",()->"false");r.add("jovx.storage.cleanup-enabled",()->"false");
     }
@@ -1654,6 +1654,41 @@ class PartnerJourneyTest {
         }
         assertEquals(204,call("PUT","/api/v1/partner/stores/"+store+"/status",Map.of("status","SUSPENDED"),owner.access()).status());
         assertEquals(0,call("GET",base,null,null).json().path("total").asLong(),"a suspended store disappears");
+    }
+    @Test void homeTopDiscountsShowOnlyEligibleProductsOncePerPartnerAndTheSearchSortsByPercent() throws Exception {
+        String root=superAccess();var owner=partner();String store=owner.created().text("storeId");
+        named(root,owner,"خصم تلقائي",10000,200,null,true);
+        for(var spec:List.of(new Object[]{"خصم قوي 95",1000L,false,null,true},new Object[]{"نافد 99",200L,true,0,true},new Object[]{"معلّق 99",200L,false,null,false})){
+            var body=productBody(20000,(Long)spec[1],400,(Boolean)spec[2],(Integer)spec[3]);body.put("name",spec[0]);
+            var created=createProduct(owner,UUID.randomUUID(),body);assertEquals(201,created.status(),created.json().toString());
+            if((Boolean)spec[4])assertEquals("APPROVED",call("POST","/api/v1/admin/catalog/products/"+created.text("id")+"/approve",null,root).text("reviewStatus"));
+        }
+        var sorted=call("GET","/api/v1/public/products?storeId="+store+"&sort=DISCOUNT_PERCENT_DESC",null,null);
+        assertEquals(200,sorted.status(),sorted.json().toString());
+        assertEquals(List.of("نافد 99","خصم قوي 95","خصم تلقائي"),names(sorted),"an order only: the sold-out product stays");
+        var best=sorted.json().path("items").get(1);
+        assertEquals(95,best.path("discountPercent").asInt());assertEquals("7f0b1c1e-0001-4a00-8000-000000000001",best.path("categoryId").asString());
+
+        for(String query:List.of("","?cityId="+CITY,"?cityId="+OTHER_CITY,"?cityId="+UUID.randomUUID())){
+            var top=call("GET","/api/v1/public/home/top-discounts"+query,null,null);
+            assertEquals(200,top.status(),top.json().toString());
+            var items=top.json().path("items");assertTrue(items.size()>=1&&items.size()<=8,query);
+            var stores=new HashSet<String>();var mine=new ArrayList<tools.jackson.databind.JsonNode>();
+            for(var item:items){
+                assertTrue(stores.add(item.path("storeId").asString()),"one product per partner "+query);
+                assertTrue(item.path("discountPercent").asInt()>=5,query);assertFalse(item.path("featured").asBoolean());
+                if(item.path("storeId").asString().equals(store))mine.add(item);
+            }
+            assertEquals(1,mine.size(),"95% is the strongest eligible discount there is "+query);
+            assertEquals("خصم قوي 95",mine.getFirst().path("name").asString(),"not the sold-out or the pending 99%");
+            assertEquals(1000,mine.getFirst().path("memberPriceAmount").asLong());assertEquals(20000,mine.getFirst().path("priceAmount").asLong());
+            assertEquals(95,mine.getFirst().path("discountPercent").asInt());assertEquals(400,mine.getFirst().path("points").asLong());
+            assertFalse(mine.getFirst().path("categoryName").asString().isBlank());assertEquals("SYP",mine.getFirst().path("currency").asString());
+        }
+        assertEquals("خصم قوي 95",call("GET","/api/v1/public/home/top-discounts?limit=1",null,null).json().path("items").get(0).path("name").asString());
+        assertEquals("INVALID_QUERY",call("GET","/api/v1/public/home/top-discounts?limit=9",null,null).text("code"));
+        assertEquals(204,call("PUT","/api/v1/partner/stores/"+store+"/status",Map.of("status","SUSPENDED"),owner.access()).status());
+        for(var item:call("GET","/api/v1/public/home/top-discounts",null,null).json().path("items"))assertNotEquals(store,item.path("storeId").asString(),"a suspended store disappears");
     }
     static String enc(String value){return java.net.URLEncoder.encode(value,java.nio.charset.StandardCharsets.UTF_8);}
     @Test void imagesAreReencodedAtMostFourAndSendTheProductBackToReview() throws Exception {
