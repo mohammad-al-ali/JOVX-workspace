@@ -18,9 +18,11 @@ public class ProductSaleService implements ProductSales {
   private final CatalogRepository repository;
   private final PartnerLookup partners;
   private final ImageStore images;
+  private final TopDiscountCache topDiscounts;
 
-  public ProductSaleService(CatalogRepository repository, PartnerLookup partners, ImageStore images) {
-    this.repository = repository; this.partners = partners; this.images = images;
+  public ProductSaleService(CatalogRepository repository, PartnerLookup partners, ImageStore images,
+      TopDiscountCache topDiscounts) {
+    this.repository = repository; this.partners = partners; this.images = images; this.topDiscounts = topDiscounts;
   }
 
   public List<SellableProduct> sellableIn(UUID storeId) {
@@ -41,11 +43,16 @@ public class ProductSaleService implements ProductSales {
     if (!p.stockTracked()) return;
     if (p.stock() < quantity) throw new IllegalStateException("Stock checked by the caller");
     repository.updateStock(productId, p.stock() - quantity, now);
+    // Only selling out changes what members are shown; other sales leave the Home list as it is.
+    if (p.stock() == quantity) topDiscounts.changed();
   }
 
   public void returnStock(UUID productId, int quantity, Instant now) {
     repository.lock(productId).filter(Product::stockTracked)
-        .ifPresent(p -> repository.updateStock(productId, Math.min(com.jovx.api.catalog.model.CatalogModels.MAX_STOCK, p.stock() + quantity), now));
+        .ifPresent(p -> {
+          repository.updateStock(productId, Math.min(com.jovx.api.catalog.model.CatalogModels.MAX_STOCK, p.stock() + quantity), now);
+          if (p.stock() == 0 && quantity > 0) topDiscounts.changed(); // back in stock
+        });
   }
 
   private BigDecimal minimumDiscount(UUID partnerId) {

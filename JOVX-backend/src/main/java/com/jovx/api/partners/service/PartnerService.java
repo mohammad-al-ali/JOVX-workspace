@@ -8,6 +8,8 @@ import com.jovx.api.partners.repository.ReferenceDefaultsRepository;
 import java.time.Clock;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Qualifier;
+import com.jovx.api.partners.api.PartnerListingChanged;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Profile;
 import com.jovx.api.common.DomainException;
 import com.jovx.api.common.DomainException.Kind;
@@ -23,6 +25,7 @@ public class PartnerService {
   private final PartnerAccountProvisioning accounts;
   private final AdministrationAccess access;
   private final Clock clock;
+  private final ApplicationEventPublisher events;
 
   public PartnerService(
       PartnerRepository repository,
@@ -30,7 +33,9 @@ public class PartnerService {
       @Qualifier("partnerTransactions") TransactionTemplate tx,
       PartnerAccountProvisioning accounts,
       AdministrationAccess access,
-      Clock clock) {
+      Clock clock,
+      ApplicationEventPublisher events) {
+    this.events = events;
     this.repository = repository;
     this.defaults = defaults;
     this.tx = tx;
@@ -85,6 +90,7 @@ public class PartnerService {
             throw error(Kind.CONFLICT, "INITIAL_REGISTRATION_REQUIRED");
           accounts.activate(owner.accountId());
           repository.activateRegistration(partner);
+          events.publishEvent(new PartnerListingChanged());
           repository.audit(partner, actor, "PARTNER_ACTIVATED", clock.instant());
         });
   }

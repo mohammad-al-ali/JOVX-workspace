@@ -21,7 +21,7 @@ class CatalogImageUploadTest {
   private final ImageProcessor processor = mock(ImageProcessor.class);
   private final CatalogService service = new CatalogService(repository, mock(PartnerLookup.class),
       mock(ActorAccess.class), images, processor, new TransactionTemplate(mock(PlatformTransactionManager.class)),
-      Clock.systemUTC());
+      Clock.systemUTC(), mock(TopDiscountCache.class));
 
   @Test
   void aCallerWithoutTheProductNeverReachesTheSharedProcessor() {
@@ -53,7 +53,7 @@ class CatalogImageUploadTest {
       return java.util.Optional.empty();
     });
     holder[0] = new CatalogService(repository, partners, mock(ActorAccess.class), images, processor,
-        new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.systemUTC());
+        new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.systemUTC(), mock(TopDiscountCache.class));
 
     assertEquals("PRODUCT_NOT_FOUND", attempt.apply(actor));
     assertEquals(java.util.List.of("running", "IMAGE_UPLOAD_IN_PROGRESS", "PRODUCT_NOT_FOUND"), meanwhile,

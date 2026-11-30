@@ -35,12 +35,14 @@ public class CatalogService {
   private final ImageProcessor processor;
   private final TransactionTemplate tx;
   private final Clock clock;
+  private final TopDiscountCache topDiscounts;
   private final UploadsInProgress uploads = new UploadsInProgress();
 
   public CatalogService(CatalogRepository repository, PartnerLookup partners, ActorAccess actors, ImageStore images,
-      ImageProcessor processor, @Qualifier("catalogTransactions") TransactionTemplate tx, Clock clock) {
+      ImageProcessor processor, @Qualifier("catalogTransactions") TransactionTemplate tx, Clock clock,
+      TopDiscountCache topDiscounts) {
     this.repository = repository; this.partners = partners; this.actors = actors; this.images = images;
-    this.processor = processor; this.tx = tx; this.clock = clock;
+    this.processor = processor; this.tx = tx; this.clock = clock; this.topDiscounts = topDiscounts;
   }
 
   record Scope(StoreRef store, PartnerRef partner) {}
@@ -112,6 +114,7 @@ public class CatalogService {
       boolean review = Rules.needsReview(before, draft);
       var status = review ? ReviewStatus.PENDING : before.reviewStatus();
       repository.updateDetails(productId, draft, status, review ? null : before.reviewReason(), now);
+      topDiscounts.changed();
       repository.event(productId, actor, review ? "PRODUCT_RESUBMITTED" : "PRODUCT_UPDATED", null, now);
       return view(repository.product(productId).orElseThrow(), scope.store(), scope.partner());
     });
@@ -124,6 +127,7 @@ public class CatalogService {
       if (!before.stockTracked()) throw fail(Kind.INVALID, "STOCK_NOT_TRACKED");
       if (stock == null || stock < 0 || stock > MAX_STOCK) throw fail(Kind.INVALID, "INVALID_STOCK");
       repository.updateStock(productId, stock, clock.instant());
+      topDiscounts.changed();
       var scope = scope(actor, sid, role, before.storeId(), true);
       return view(repository.product(productId).orElseThrow(), scope.store(), scope.partner());
     });
@@ -135,6 +139,7 @@ public class CatalogService {
       var before = owned(actor, sid, role, productId, true);
       Instant now = clock.instant();
       repository.updatePublished(productId, published, now);
+      topDiscounts.changed();
       repository.event(productId, actor, published ? "PRODUCT_SHOWN" : "PRODUCT_UNPUBLISHED", null, now);
       var scope = scope(actor, sid, role, before.storeId(), true);
       return view(repository.product(productId).orElseThrow(), scope.store(), scope.partner());
@@ -148,6 +153,7 @@ public class CatalogService {
       Instant now = clock.instant();
       var stored = repository.images(productId);
       repository.softDelete(productId, now);
+      topDiscounts.changed();
       repository.event(productId, actor, "PRODUCT_DELETED", null, now);
       return stored.stream().map(ProductImage::objectKey).toList();
     });
@@ -191,6 +197,7 @@ public class CatalogService {
         repository.insertImage(new ProductImage(UUID.randomUUID(), productId, existing.size(), key,
             processed.contentType(), processed.bytes().length), now);
         repository.backToReview(productId, now);
+        topDiscounts.changed();
         repository.event(productId, actor, "IMAGE_ADDED", null, now);
         var scope = scope(actor, sid, role, product.storeId(), true);
         return view(repository.product(productId).orElseThrow(), scope.store(), scope.partner());
@@ -207,6 +214,7 @@ public class CatalogService {
       var removed = repository.deleteImage(productId, imageId).orElseThrow(() -> fail(Kind.NOT_FOUND, "IMAGE_NOT_FOUND"));
       Instant now = clock.instant();
       repository.backToReview(productId, now);
+      topDiscounts.changed();
       repository.event(productId, actor, "IMAGE_REMOVED", null, now);
       var scope = scope(actor, sid, role, product.storeId(), true);
       return Map.entry(removed.objectKey(), view(repository.product(productId).orElseThrow(), scope.store(), scope.partner()));
@@ -269,8 +277,9 @@ public class CatalogService {
     return hits.stream().map(h -> {
       var p = h.product();
       var store = stores.get(p.storeId());
-      return new PublicProductView(p.id(), p.name(), p.description(), categories.getOrDefault(p.categoryId(), ""),
-          p.priceAmount(), h.memberPrice(), p.currency(), p.points(),
+      return new PublicProductView(p.id(), p.name(), p.description(), p.categoryId(),
+          categories.getOrDefault(p.categoryId(), ""), p.priceAmount(), h.memberPrice(),
+          com.jovx.api.catalog.model.TopDiscounts.percent(p.priceAmount(), h.memberPrice()), p.currency(), p.points(),
           p.stockTracked() && p.stock() != null && p.stock() == 0,
           stored.getOrDefault(p.id(), List.of()).stream().map(i -> images.publicUrl(i.objectKey())).toList(),
           p.storeId(), store.name(), store.cityName());

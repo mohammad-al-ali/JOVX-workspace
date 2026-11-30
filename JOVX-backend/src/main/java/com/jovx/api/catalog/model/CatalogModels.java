@@ -17,8 +17,11 @@ public final class CatalogModels {
 
   public record Category(UUID id, String name, int sortOrder, boolean active) {}
 
-  /** Public product browsing order; NEWEST is the default. Prices compare the member price. */
-  public enum ProductSort { NEWEST, PRICE_ASC, PRICE_DESC, SAVING_DESC, POINTS_DESC, NAME }
+  /**
+   * Public product browsing order; NEWEST is the default. Prices compare the member price. SAVING_DESC is
+   * the saved amount, DISCOUNT_PERCENT_DESC the saved share of the price (ties: the larger amount).
+   */
+  public enum ProductSort { NEWEST, PRICE_ASC, PRICE_DESC, SAVING_DESC, POINTS_DESC, NAME, DISCOUNT_PERCENT_DESC }
 
   /** A validated public query: every filter is optional; text is already normalized (ArabicText). */
   public record ProductSearch(
@@ -31,6 +34,9 @@ public final class CatalogModels {
   public record SearchHit(Product product, long memberPrice) {}
 
   public record SearchPage(long total, List<SearchHit> hits) {}
+
+  /** A "Biggest discounts" candidate: a visible product, its member price and the city of its store. */
+  public record TopOffer(Product product, long memberPrice, UUID cityId) {}
 
   /**
    * Search normalization shared with the SQL function jovx_ar_norm (V13): lower case, no tashkeel or
