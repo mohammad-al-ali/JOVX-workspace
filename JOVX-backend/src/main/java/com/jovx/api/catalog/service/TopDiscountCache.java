@@ -9,9 +9,8 @@ import java.util.OptionalLong;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.core.JacksonException;
@@ -22,7 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
  * it is out of date. Whatever changes a candidate calls {@link #changed()} inside its transaction: a
  * product's review, price, stock reaching or leaving zero, show/hide switch, images or deletion, and a
  * category's name. Store and partner changes arrive as {@link PartnerListingChanged}. The entry is
- * dropped only after the commit, so nobody can cache the old data again in between.
+ * dropped only after the commit, so nobody can cache the old data again in between; a rollback leaves it.
  *
  * <p>Changes made directly in the database are not seen; the entry then lives until its expiry.
  */
@@ -33,13 +32,13 @@ public class TopDiscountCache {
   static final String NAME = "catalog:top-discounts:v1";
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
-  /** One eligible product with everything its Home card shows. */
+  /** One eligible product with everything its Home card shows; images as storage keys, not URLs. */
   public record Candidate(UUID productId, UUID partnerId, UUID categoryId, UUID cityId, String name, UUID storeId,
       String storeName, String categoryName, long priceAmount, long memberPriceAmount, String currency, long points,
-      List<String> imageUrls) {}
+      List<String> imageKeys) {}
 
-  /** The candidates of one Syrian calendar day. */
-  public record Candidates(long day, List<Candidate> items) {}
+  /** The candidates of one Syrian calendar day, selected with one minimum percent. */
+  public record Candidates(long day, String floorPercent, List<Candidate> items) {}
 
   private final SharedCache cache;
   private final Duration ttl;
@@ -49,11 +48,14 @@ public class TopDiscountCache {
     this.ttl = ttl;
   }
 
-  /** The stored candidates of that day; an entry of another day or one that cannot be read is a miss. */
-  Optional<Candidates> read(long day) {
+  /**
+   * The stored candidates of that day and minimum percent. An entry of another day, one selected with
+   * another minimum (the setting changed) or one that cannot be read is a miss.
+   */
+  Optional<Candidates> read(long day, String floorPercent) {
     try {
       return cache.get(NAME).map(json -> JSON.readValue(json, Candidates.class))
-          .filter(c -> c.day() == day && c.items() != null);
+          .filter(c -> c.day() == day && floorPercent.equals(c.floorPercent()) && c.items() != null);
     } catch (JacksonException e) {
       return Optional.empty();
     }
@@ -69,22 +71,34 @@ public class TopDiscountCache {
     cache.putIfGeneration(NAME, generation, JSON.writeValueAsString(candidates), ttl);
   }
 
-  /** Something the list shows changed in the running transaction: drop the entry once it is committed. */
+  /**
+   * Something the list shows changed in the running transaction: drop the entry once it is committed
+   * (once per transaction, however many changes it holds). Outside a transaction it is dropped at once.
+   */
   public void changed() {
     if (!TransactionSynchronizationManager.isSynchronizationActive()) {
       cache.invalidate(NAME);
       return;
     }
+    if (TransactionSynchronizationManager.hasResource(this)) return; // already registered in this transaction
+    TransactionSynchronizationManager.bindResource(this, Boolean.TRUE);
     TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
       @Override public void afterCommit() {
         cache.invalidate(NAME);
       }
+
+      @Override public void afterCompletion(int status) {
+        TransactionSynchronizationManager.unbindResourceIfPossible(TopDiscountCache.this);
+      }
     });
   }
 
-  /** A store or partner was listed, unlisted, renamed, moved or got another minimum discount. */
-  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+  /**
+   * A store or partner was listed, unlisted, renamed, moved or got another minimum discount. The event
+   * arrives inside the publisher's transaction, so this waits for its commit like every other change.
+   */
+  @EventListener
   void partnerListingChanged(PartnerListingChanged event) {
-    cache.invalidate(NAME);
+    changed();
   }
 }

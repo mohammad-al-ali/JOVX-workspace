@@ -197,6 +197,21 @@ class TopDiscountServiceTest {
   }
 
   @Test
+  void anEntrySelectedWithAnotherMinimumPercentIsNotUsedAndImageAddressesAreBuiltPerRequest() {
+    var kunafa = offer("كنافة", DAMASCUS, SWEETS, 1000, 900);
+    var id = kunafa.product().id();
+    when(repository.images(List.of(id))).thenReturn(Map.of(id, List.of(
+        new ProductImage(UUID.randomUUID(), id, 0, "products/" + id + "/a.jpg", "image/jpeg", 10))));
+    assertEquals(List.of("كنافة"), names(null, null));
+    assertFalse(shared.values.get(TopDiscountCache.NAME).contains("https://"), "storage keys are stored, not addresses");
+    assertEquals(List.of("https://img.test/products/" + id + "/a.jpg"), service.topDiscounts(null, null).items().getFirst().imageUrls());
+
+    var stricter = new TopDiscountService(repository, partners, images, cache, clock, new BigDecimal("20"));
+    assertEquals(List.of(), stricter.topDiscounts(null, null).items(), "10% no longer qualifies: the 5% entry is ignored");
+    verify(repository, times(2)).topOffers(any(), any(), any(), any());
+  }
+
+  @Test
   void aFailedLoadFailsTheRequestAndStoresNothing() {
     when(partners.listedStores()).thenThrow(new IllegalStateException("database down"));
     assertThrows(IllegalStateException.class, () -> service.topDiscounts(null, null));

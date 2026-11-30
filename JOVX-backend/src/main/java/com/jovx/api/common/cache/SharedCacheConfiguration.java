@@ -17,6 +17,14 @@ public class SharedCacheConfiguration {
       LoggerFactory.getLogger(SharedCacheConfiguration.class).info("Shared cache is off: REDIS_URL is not set");
       return new SharedCache.Off();
     }
-    return new RedisSharedCache(url.strip(), clock);
+    try {
+      return new RedisSharedCache(url.strip(), clock);
+    } catch (RuntimeException e) {
+      // The cache is an optimisation: a bad address must not stop the server. The exception text may
+      // quote the URL with its password, so it is not logged.
+      LoggerFactory.getLogger(SharedCacheConfiguration.class)
+          .error("Shared cache is off: REDIS_URL is not a valid redis:// or rediss:// URL");
+      return new SharedCache.Off();
+    }
   }
 }

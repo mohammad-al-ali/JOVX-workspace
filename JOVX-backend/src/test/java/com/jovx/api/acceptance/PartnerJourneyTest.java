@@ -52,6 +52,7 @@ class PartnerJourneyTest {
     @Autowired com.jovx.api.wallets.service.LowBalanceAlerts lowBalance;
     @org.springframework.test.context.bean.override.convention.TestBean(name="identityDataSource",methodName="testDataSource") DataSource dataSource;
     @org.springframework.test.context.bean.override.convention.TestBean(name="identityClock",methodName="testClock") Clock clock;
+    @org.springframework.test.context.bean.override.convention.TestBean(name="sharedCache",methodName="testCache") com.jovx.api.common.cache.SharedCache sharedCache;
     @org.springframework.test.context.bean.override.convention.TestBean(name="manifestClient",methodName="testManifests") com.jovx.api.releases.service.ManifestClient manifestClient;
     JdbcTemplate jdbc;
     final HttpClient client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
@@ -85,12 +86,15 @@ class PartnerJourneyTest {
         r.add("jovx.security.jwt.private-key",()->privateKey.toUri().toString());
         r.add("jovx.security.jwt.issuer",()->"https://identity.jovx.test");
         r.add("jovx.security.jwt.audience",()->"jovx-api");
-        r.add("jovx.storage.local-dir",()->IMAGES.toString());r.add("jovx.cache.redis-url",()->"");
+        r.add("jovx.storage.local-dir",()->IMAGES.toString());
         r.add("jovx.releases.ci-token",()->CI_TOKEN);r.add("jovx.releases.ci-actor-id",()->CI_ACTOR.toString());
         r.add("jovx.notifications.dispatch-enabled",()->"false");r.add("jovx.wallets.low-balance-alerts-enabled",()->"false");r.add("jovx.membership.expiry-reminders-enabled",()->"false");r.add("jovx.storage.cleanup-enabled",()->"false");
     }
     static DataSource testDataSource(){setup();return source;}
     static Clock testClock(){return TIME;}
+    /** The shared cache without Redis, so the journey also proves which writes drop the Home list. */
+    static final com.jovx.api.common.cache.InMemorySharedCache CACHE=new com.jovx.api.common.cache.InMemorySharedCache();
+    static com.jovx.api.common.cache.SharedCache testCache(){return CACHE;}
     static class TestClock extends Clock {
         volatile Instant instant=START;
         public ZoneId getZone(){return ZoneOffset.UTC;}
@@ -1665,6 +1669,22 @@ class PartnerJourneyTest {
         }
         var sorted=call("GET","/api/v1/public/products?storeId="+store+"&sort=DISCOUNT_PERCENT_DESC",null,null);
         assertEquals(200,sorted.status(),sorted.json().toString());
+        int dropped=CACHE.invalidations;
+        call("GET","/api/v1/public/home/top-discounts",null,null);call("GET","/api/v1/public/home/top-discounts",null,null);
+        assertEquals(dropped,CACHE.invalidations,"reading never drops the list");
+        var late=productBody(20000,400L,400,false,null);late.put("name","خصم أقوى 98");
+        var lateId=createProduct(owner,UUID.randomUUID(),late).text("id");
+        assertEquals(dropped,CACHE.invalidations,"a product waiting for review is not on the list");
+        assertFalse(call("GET","/api/v1/public/home/top-discounts",null,null).json().toString().contains("خصم أقوى 98"));
+        call("POST","/api/v1/admin/catalog/products/"+lateId+"/approve",null,root);
+        assertEquals(dropped+1,CACHE.invalidations,"an approval drops the stored list once, after its commit");
+        assertEquals("خصم أقوى 98",call("GET","/api/v1/public/home/top-discounts?limit=1",null,null).json().path("items").get(0).path("name").asString(),"and the next request shows it");
+        call("PUT","/api/v1/partner/products/"+lateId+"/published",Map.of("published",false),owner.access());
+        assertEquals(dropped+2,CACHE.invalidations,"hiding a product drops it");
+        assertEquals(409,call("PUT","/api/v1/partner/products/"+lateId,Map.of("expectedVersion",0,"product",late),owner.access()).status());
+        assertEquals(dropped+2,CACHE.invalidations,"a refused, rolled-back edit drops nothing");
+        assertEquals(204,call("DELETE","/api/v1/partner/products/"+lateId,null,owner.access()).status());
+        assertEquals(dropped+3,CACHE.invalidations,"so does deleting it");
         assertEquals(List.of("نافد 99","خصم قوي 95","خصم تلقائي"),names(sorted),"an order only: the sold-out product stays");
         var best=sorted.json().path("items").get(1);
         assertEquals(95,best.path("discountPercent").asInt());assertEquals("7f0b1c1e-0001-4a00-8000-000000000001",best.path("categoryId").asString());
@@ -1687,7 +1707,9 @@ class PartnerJourneyTest {
         }
         assertEquals("خصم قوي 95",call("GET","/api/v1/public/home/top-discounts?limit=1",null,null).json().path("items").get(0).path("name").asString());
         assertEquals("INVALID_QUERY",call("GET","/api/v1/public/home/top-discounts?limit=9",null,null).text("code"));
+        call("GET","/api/v1/public/home/top-discounts",null,null);int beforeSuspension=CACHE.invalidations;
         assertEquals(204,call("PUT","/api/v1/partner/stores/"+store+"/status",Map.of("status","SUSPENDED"),owner.access()).status());
+        assertEquals(beforeSuspension+1,CACHE.invalidations,"suspending a store drops the stored list");
         for(var item:call("GET","/api/v1/public/home/top-discounts",null,null).json().path("items"))assertNotEquals(store,item.path("storeId").asString(),"a suspended store disappears");
     }
     static String enc(String value){return java.net.URLEncoder.encode(value,java.nio.charset.StandardCharsets.UTF_8);}

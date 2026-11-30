@@ -23,6 +23,14 @@ Environment variables: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_PUBLIC_KEY_L
 `RELEASES_DOWNLOAD_URL_PREFIX=https://github.com/mohammad-al-ali/jovx-releases/releases/download/`.
 `render.yaml` at the repository root records the same configuration.
 
+### Shared cache (Redis, optional)
+
+Set `REDIS_URL` (`redis://...` or `rediss://...` for TLS; it holds the password, so dashboard only) to keep the
+Home "Biggest discounts" candidates in Redis. Without it, or while Redis does not answer, the server computes
+them from the database on every request; an invalid URL switches the cache off and is logged at start.
+`TOP_DISCOUNTS_CACHE` (default `1h`) is the entry's expiry; `TOP_DISCOUNTS_MINIMUM_PERCENT` (default `5`) the
+lowest discount that enters the list.
+
 ### Database migrations
 
 Flyway does **not** run when the server starts. A deploy that needs a new `V<n>__*.sql` fails or misbehaves until it is applied.

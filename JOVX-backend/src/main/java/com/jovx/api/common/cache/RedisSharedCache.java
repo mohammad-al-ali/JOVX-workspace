@@ -7,13 +7,15 @@ import io.lettuce.core.ScriptOutputType;
 import io.lettuce.core.SocketOptions;
 import io.lettuce.core.api.StatefulRedisConnection;
 import io.lettuce.core.api.sync.RedisCommands;
+import io.lettuce.core.codec.StringCodec;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.OptionalLong;
-import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,10 +25,12 @@ import org.slf4j.LoggerFactory;
  *
  * <ul>
  *   <li>Keys: {@code jovx:{name}:data} and {@code jovx:{name}:gen}. The braces keep both on one cluster slot.
- *   <li>Short timeouts, and commands are rejected at once while disconnected, so Redis never holds a request.
+ *   <li>The connection is opened in the background, never on a request thread: until it is there the cache
+ *       counts as not answering, so a wrong address or a Redis that is down costs a request nothing.
+ *   <li>Commands have a short timeout and are rejected at once while disconnected.
  *   <li>After a failure Redis is left alone for a short pause instead of being tried on every request.
- *   <li>An invalidation that could not be sent is remembered: the entry is not read here until it went through.
- *   <li>The connection is opened on first use, so the server starts when Redis is down.
+ *   <li>An invalidation that could not be sent is remembered by this instance: the entry is not read here
+ *       until it went through. Other instances do not know about it; for them the entry's expiry is the limit.
  * </ul>
  */
 public final class RedisSharedCache implements SharedCache, AutoCloseable {
@@ -40,15 +44,19 @@ public final class RedisSharedCache implements SharedCache, AutoCloseable {
   private static final Logger log = LoggerFactory.getLogger(RedisSharedCache.class);
 
   private final RedisClient client;
+  private final RedisURI uri;
   private final Clock clock;
-  private final Set<String> owedInvalidations = ConcurrentHashMap.newKeySet();
-  private volatile StatefulRedisConnection<String, String> connection;
+  /** Per entry: the number of the latest invalidation Redis has not confirmed yet. */
+  private final ConcurrentHashMap<String, Long> owedInvalidations = new ConcurrentHashMap<>();
+  private final AtomicLong invalidationNumbers = new AtomicLong();
+  private CompletableFuture<StatefulRedisConnection<String, String>> connecting; // guarded by this
   private volatile Instant pausedUntil = Instant.MIN;
 
+  /** @throws IllegalArgumentException when the URL is not a redis:// or rediss:// URL (the message may quote it) */
   public RedisSharedCache(String url, Clock clock) {
-    var uri = RedisURI.create(url); // redis:// or rediss:// (TLS); the password is part of the URL
+    uri = RedisURI.create(url); // the password is part of the URL
     uri.setTimeout(COMMAND_TIMEOUT);
-    client = RedisClient.create(uri);
+    client = RedisClient.create();
     client.setOptions(ClientOptions.builder().autoReconnect(true)
         .disconnectedBehavior(ClientOptions.DisconnectedBehavior.REJECT_COMMANDS)
         .socketOptions(SocketOptions.builder().connectTimeout(CONNECT_TIMEOUT).build()).build());
@@ -57,14 +65,14 @@ public final class RedisSharedCache implements SharedCache, AutoCloseable {
 
   @Override
   public Optional<String> get(String name) {
-    if (owedInvalidations.contains(name) && !sendInvalidation(name, false)) return Optional.empty();
-    return Optional.ofNullable(run(redis -> redis.get(data(name)), null));
+    if (!settled(name)) return Optional.empty();
+    return Optional.ofNullable(run(redis -> redis.get(data(name))));
   }
 
   @Override
   public OptionalLong generation(String name) {
-    if (owedInvalidations.contains(name) && !sendInvalidation(name, false)) return OptionalLong.empty();
-    String value = run(redis -> Optional.ofNullable(redis.get(gen(name))).orElse("0"), null);
+    if (!settled(name)) return OptionalLong.empty();
+    String value = run(redis -> Optional.ofNullable(redis.get(gen(name))).orElse("0"));
     try {
       return value == null ? OptionalLong.empty() : OptionalLong.of(Long.parseLong(value));
     } catch (NumberFormatException e) {
@@ -76,46 +84,66 @@ public final class RedisSharedCache implements SharedCache, AutoCloseable {
   public void putIfGeneration(String name, long generation, String value, Duration ttl) {
     if (ttl.toMillis() <= 0) return;
     run(redis -> redis.eval(PUT_IF_GENERATION, ScriptOutputType.INTEGER, new String[] {gen(name), data(name)},
-        Long.toString(generation), value, Long.toString(ttl.toMillis())), null);
+        Long.toString(generation), value, Long.toString(ttl.toMillis())));
   }
 
   @Override
   public void invalidate(String name) {
-    owedInvalidations.add(name); // owed until Redis confirmed it, also when it fails right now
-    sendInvalidation(name, true);
+    owedInvalidations.put(name, invalidationNumbers.incrementAndGet()); // owed until Redis confirms it
+    settled(name);
   }
 
-  /** now: a fresh change is sent even during the pause; a repeat from a read waits for the pause to end. */
-  private boolean sendInvalidation(String name, boolean now) {
-    Function<RedisCommands<String, String>, Object> script =
-        redis -> redis.eval(INVALIDATE, ScriptOutputType.INTEGER, new String[] {gen(name), data(name)});
-    Object done = now ? attempt(script, null) : run(script, null);
-    if (done != null) owedInvalidations.remove(name);
-    return done != null;
+  /** True when no invalidation of the entry is owed, sending the owed one first if Redis answers. */
+  private boolean settled(String name) {
+    Long owed = owedInvalidations.get(name);
+    if (owed == null) return true;
+    Object done = run(redis -> redis.eval(INVALIDATE, ScriptOutputType.INTEGER, new String[] {gen(name), data(name)}));
+    // Only this debt is cleared: a newer invalidation that failed meanwhile stays owed.
+    return done != null && (owedInvalidations.remove(name, owed) || !owedInvalidations.containsKey(name));
   }
 
-  private <T> T run(Function<RedisCommands<String, String>, T> command, T whenUnavailable) {
-    return clock.instant().isBefore(pausedUntil) ? whenUnavailable : attempt(command, whenUnavailable);
-  }
-
-  private <T> T attempt(Function<RedisCommands<String, String>, T> command, T whenUnavailable) {
+  /** The command's result; null when Redis is paused, not connected yet or did not answer. */
+  private <T> T run(Function<RedisCommands<String, String>, T> command) {
+    if (clock.instant().isBefore(pausedUntil)) return null;
     try {
-      return command.apply(connection().sync());
+      var connection = connection();
+      return connection == null ? null : command.apply(connection.sync());
     } catch (RuntimeException e) {
-      if (!clock.instant().isBefore(pausedUntil))
-        log.warn("Redis did not answer; working without the shared cache for {} s: {}", PAUSE_AFTER_FAILURE.toSeconds(), e.toString());
-      pausedUntil = clock.instant().plus(PAUSE_AFTER_FAILURE);
-      return whenUnavailable;
+      failed(e);
+      return null;
     }
   }
 
-  private StatefulRedisConnection<String, String> connection() {
-    var open = connection;
-    if (open != null) return open;
-    synchronized (this) {
-      if (connection == null) connection = client.connect();
-      return connection;
+  /** The open connection, or null while it is being opened in the background. Never blocks. */
+  private synchronized StatefulRedisConnection<String, String> connection() {
+    if (connecting == null) {
+      // Started on its own thread: even resolving the host name must not run on a request thread.
+      connecting = CompletableFuture
+          .supplyAsync(() -> client.connectAsync(StringCodec.UTF8, uri).toCompletableFuture(), RedisSharedCache::background)
+          .thenCompose(opening -> opening);
+      connecting.whenComplete((opened, error) -> {
+        if (error != null) failed(error);
+      });
     }
+    if (!connecting.isDone()) return null;
+    if (connecting.isCompletedExceptionally()) {
+      connecting = null; // tried again after the pause
+      return null;
+    }
+    return connecting.getNow(null);
+  }
+
+  private void failed(Throwable error) {
+    Instant now = clock.instant();
+    if (!now.isBefore(pausedUntil)) // Lettuce messages name the host and port, never the password
+      log.warn("Redis did not answer; working without the shared cache for {} s: {}", PAUSE_AFTER_FAILURE.toSeconds(), error.toString());
+    pausedUntil = now.plus(PAUSE_AFTER_FAILURE);
+  }
+
+  private static void background(Runnable work) {
+    var thread = new Thread(work, "jovx-redis-connect");
+    thread.setDaemon(true);
+    thread.start();
   }
 
   static String data(String name) { return "jovx:{" + name + "}:data"; }

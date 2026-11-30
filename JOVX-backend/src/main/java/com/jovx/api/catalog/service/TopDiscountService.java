@@ -48,6 +48,7 @@ public class TopDiscountService {
   private final TopDiscountCache cache;
   private final Clock clock;
   private final BigDecimal floorPercent;
+  private final String floorKey;
   /** Featured partners do not exist yet: their lookup plugs in here, the slot rules are already in place. */
   private final Predicate<UUID> featuredPartner = partner -> false;
   private final ReentrantLock loading = new ReentrantLock();
@@ -59,6 +60,7 @@ public class TopDiscountService {
       throw new IllegalStateException("jovx.catalog.top-discounts.minimum-percent must be 0-100");
     this.repository = repository; this.partners = partners; this.images = images; this.cache = cache;
     this.clock = clock; this.floorPercent = floorPercent;
+    this.floorKey = floorPercent.stripTrailingZeros().toPlainString();
   }
 
   /** limit: 1 to 8, the first slots of the same list; an unknown city or one without offers gets every city. */
@@ -71,7 +73,7 @@ public class TopDiscountService {
   }
 
   private List<Candidate> candidates(long day) {
-    var cached = cache.read(day);
+    var cached = cache.read(day, floorKey);
     if (cached.isPresent()) return cached.get().items();
     if (cache.generation().isEmpty()) return load(); // no cache, or it does not answer: straight from the database
     // A miss with a working cache: one request loads and stores, the others wait for it and read its result.
@@ -83,13 +85,13 @@ public class TopDiscountService {
     }
     if (!alone) return load();
     try {
-      cached = cache.read(day);
+      cached = cache.read(day, floorKey);
       if (cached.isPresent()) return cached.get().items();
       // The generation is read before the database: a change committed after this point makes the cache
       // drop the write below, so data older than a change is never stored.
       var generation = cache.generation();
       var loaded = load();
-      if (generation.isPresent()) cache.store(generation.getAsLong(), new Candidates(day, loaded));
+      if (generation.isPresent()) cache.store(generation.getAsLong(), new Candidates(day, floorKey, loaded));
       return loaded;
     } finally {
       loading.unlock();
@@ -116,7 +118,7 @@ public class TopDiscountService {
       return new Candidate(p.id(), p.partnerId(), p.categoryId(), o.cityId(), p.name(), p.storeId(),
           stores.get(p.storeId()).name(), categories.getOrDefault(p.categoryId(), ""), p.priceAmount(), o.memberPrice(),
           p.currency(), p.points(),
-          stored.getOrDefault(p.id(), List.of()).stream().map(i -> images.publicUrl(i.objectKey())).toList());
+          stored.getOrDefault(p.id(), List.of()).stream().map(i -> i.objectKey()).toList());
     }).toList();
   }
 
@@ -133,7 +135,7 @@ public class TopDiscountService {
       var c = byProduct.get(pick.offer().productId());
       return new TopDiscountItem(c.productId(), c.name(), c.storeId(), c.storeName(), c.categoryId(), c.categoryName(),
           c.priceAmount(), c.memberPriceAmount(), c.currency(), TopDiscounts.percent(c.priceAmount(), c.memberPriceAmount()),
-          c.points(), c.imageUrls(), pick.featured());
+          c.points(), c.imageKeys().stream().map(images::publicUrl).toList(), pick.featured());
     }).toList();
   }
 }
