@@ -206,6 +206,46 @@ class FamilyAccountServiceTest {
   }
 
   @Test
+  void aFamilyAccountReadsItsOwnPageAndTheHoldersTerm() {
+    when(families.find(created)).thenReturn(Optional.of(family(created, null)));
+    when(repository.cardOf(holder)).thenReturn(Optional.of(
+        new Card(UUID.randomUUID(), "JVXC-SECRET-1234", "batch", CardStatus.ASSIGNED, holder, NOW, NOW, null)));
+
+    var me = service.profile(created, session);
+
+    assertEquals(created, me.id());
+    assertEquals("Sara", me.name());
+    assertEquals("JVX-000001", me.holderMemberNumber());
+    assertEquals("Family", me.planName());
+    assertEquals(MembershipState.ACTIVE, me.state());
+    assertEquals(10, me.daysRemaining());
+    assertTrue(me.canShowQr());
+    assertFalse(me.toString().contains("Sara"));
+    assertFalse(me.toString().contains("+12025550101"));
+    verify(actors).requireRole(created, session, "FAMILY_MEMBER");
+  }
+
+  @Test
+  void theFamilyPageSaysWhenNoQrCodeWouldBeIssued() {
+    when(families.find(created)).thenReturn(Optional.of(family(created, null)));
+    assertFalse(service.profile(created, session).canShowQr(), "no assigned card");
+
+    when(repository.cardOf(holder)).thenReturn(Optional.of(
+        new Card(UUID.randomUUID(), "JVXC-SECRET-1234", "batch", CardStatus.ASSIGNED, holder, NOW, NOW, null)));
+    member(NOW);
+    var ended = service.profile(created, session);
+    assertFalse(ended.canShowQr());
+    assertEquals(MembershipState.EXPIRED, ended.state());
+    assertEquals(0, ended.daysRemaining());
+  }
+
+  @Test
+  void aRemovedAccountHasNoPage() {
+    when(families.find(created)).thenReturn(Optional.of(family(created, NOW.minusSeconds(1))));
+    assertFails(Kind.NOT_FOUND, "FAMILY_ACCOUNT_NOT_FOUND", () -> service.profile(created, session));
+  }
+
+  @Test
   void deletingTheHolderClosesEveryFamilyAccount() {
     var first = family(UUID.randomUUID(), null);
     var second = family(UUID.randomUUID(), null);

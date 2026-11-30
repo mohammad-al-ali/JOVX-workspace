@@ -11432,6 +11432,76 @@
         }
       }
     },
+    "/api/v1/member/family-profile" : {
+      "get" : {
+        "tags" : [ "family-account-controller" ],
+        "summary" : "The signed-in family account and the membership it uses",
+        "description" : "The card holder is named without phone or card. state, expiresAt and daysRemaining are the holder's term; canShowQr tells whether POST /member/scan-token would answer now. 404 FAMILY_ACCOUNT_NOT_FOUND or MEMBER_NOT_FOUND.",
+        "operationId" : "familyProfile",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FamilyProfile"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/cancellations" : {
       "get" : {
         "tags" : [ "sales-controller" ],
@@ -16586,6 +16656,49 @@
           },
           "paidCurrency" : {
             "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "FamilyProfile" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "holderName" : {
+            "type" : "string"
+          },
+          "holderMemberNumber" : {
+            "type" : "string"
+          },
+          "planName" : {
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "ACTIVE", "EXPIRED" ]
+          },
+          "daysRemaining" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "canShowQr" : {
+            "type" : "boolean"
           }
         }
       },

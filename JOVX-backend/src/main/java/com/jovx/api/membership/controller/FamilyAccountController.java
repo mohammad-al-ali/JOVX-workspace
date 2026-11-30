@@ -14,7 +14,10 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.*;
 
-/** The card holder's family accounts. A family account itself cannot use these routes. */
+/**
+ * The card holder's family accounts, which a family account itself cannot manage, and the family account's
+ * own page.
+ */
 @RestController
 @Profile("local-postgres")
 @PreAuthorize("hasRole('MEMBER')")
@@ -24,6 +27,16 @@ public class FamilyAccountController {
 
   public FamilyAccountController(FamilyAccountService service) {
     this.service = service;
+  }
+
+  @GetMapping("/api/v1/member/family-profile")
+  @PreAuthorize("hasRole('FAMILY_MEMBER')")
+  @Operation(summary = "The signed-in family account and the membership it uses",
+      description = "The card holder is named without phone or card. state, expiresAt and daysRemaining are the"
+          + " holder's term; canShowQr tells whether POST /member/scan-token would answer now."
+          + " 404 FAMILY_ACCOUNT_NOT_FOUND or MEMBER_NOT_FOUND.")
+  public FamilyProfile familyProfile(JwtAuthenticationToken a) {
+    return service.profile(id(a), sid(a));
   }
 
   @GetMapping(ACCOUNTS)

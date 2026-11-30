@@ -366,6 +366,33 @@ class FamilySavingsHttpTest {
   }
 
   @Test
+  void aFamilyAccountReadsItsOwnPage() throws Exception {
+    for (String role : List.of("MEMBER", "SUPER_ADMIN", "ADMIN", "PARTNER", "PARTNER_EMPLOYEE", "ADMIN_EMPLOYEE"))
+      assertError(403, "FORBIDDEN", send("GET", "/api/v1/member/family-profile", null, token(role)));
+    assertEquals(401, send("GET", "/api/v1/member/family-profile", null, null).statusCode());
+    verifyNoInteractions(families);
+
+    String access = token("FAMILY_MEMBER");
+    assertError(404, "FAMILY_ACCOUNT_NOT_FOUND", send("GET", "/api/v1/member/family-profile", null, access));
+
+    when(families.find(actor)).thenReturn(Optional.of(new FamilyAccount(actor, holder, UUID.randomUUID(), NOW, null)));
+    when(memberships.member(holder)).thenReturn(Optional.of(
+        new Member(holder, "JVX-000001", planId, NOW.minus(Duration.ofDays(30)), NOW.plus(Duration.ofDays(30)))));
+    when(memberships.plan(planId)).thenReturn(Optional.of(new Plan(planId, "Family", 1900, "SYP", 12, 2, true)));
+    when(directory.summaries(any())).thenReturn(Map.of(
+        actor, new AccountDirectory.AccountSummary(actor, "Sara", "+12025550101", "ACTIVE", NOW),
+        holder, new AccountDirectory.AccountSummary(holder, "Ahmad", "+12025550100", "ACTIVE", NOW)));
+    var page = send("GET", "/api/v1/member/family-profile", null, access);
+    assertEquals(200, page.statusCode(), page.body());
+    for (String field : List.of("\"id\":\"" + actor + "\"", "\"name\":\"Sara\"", "\"phone\":\"+12025550101\"",
+        "\"holderName\":\"Ahmad\"", "\"holderMemberNumber\":\"JVX-000001\"", "\"planName\":\"Family\"",
+        "\"state\":\"ACTIVE\"", "\"canShowQr\":false", "\"daysRemaining\":"))
+      assertTrue(page.body().contains(field), field + " in " + page.body());
+    assertFalse(page.body().contains("+12025550100"), "the holder's phone is not the family account's to read");
+    verify(sessions, times(2)).requireRole(eq(actor), any(), eq("FAMILY_MEMBER"));
+  }
+
+  @Test
   void anAccountWithoutAHouseholdHasNoSavings() throws Exception {
     assertError(404, "MEMBER_NOT_FOUND", send("GET", SAVINGS, null, token("FAMILY_MEMBER")));
     verify(sales, never()).memberTotals(any());

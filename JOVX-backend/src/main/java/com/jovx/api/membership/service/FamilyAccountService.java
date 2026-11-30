@@ -62,6 +62,27 @@ public class FamilyAccountService {
     });
   }
 
+  /** The family account's own page: who it is and the state of the membership it uses. */
+  public FamilyProfile profile(UUID actor, UUID sid) {
+    return tx.execute(s -> {
+      actors.requireRole(actor, sid, FamilyAccessPolicy.ROLE);
+      var family = families.find(actor).filter(f -> f.removedAt() == null)
+          .orElseThrow(() -> fail(Kind.NOT_FOUND, "FAMILY_ACCOUNT_NOT_FOUND"));
+      Member holder = repository.member(family.holder()).orElseThrow(FamilyAccountService::noMember);
+      var people = directory.summaries(List.of(actor, holder.accountId()));
+      var me = people.get(actor);
+      var owner = people.get(holder.accountId());
+      Instant now = clock.instant();
+      var state = Terms.state(now, holder.expiresAt());
+      boolean qr = state == MembershipState.ACTIVE
+          && repository.cardOf(holder.accountId()).map(c -> c.status() == CardStatus.ASSIGNED).orElse(false);
+      return new FamilyProfile(actor, me == null ? "" : me.name(), me == null ? "" : me.phone(), family.createdAt(),
+          owner == null ? "" : owner.name(), holder.memberNumber(),
+          repository.plan(holder.planId()).map(Plan::name).orElse(""), holder.expiresAt(), state,
+          Terms.daysRemaining(now, holder.expiresAt()), qr);
+    });
+  }
+
   /**
    * A retry with the same request id answers the account the first call created; the same id with
    * another phone is refused. Every call counts towards the daily limit, whatever its outcome.

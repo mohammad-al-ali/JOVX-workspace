@@ -122,6 +122,20 @@ public final class MembershipDtos {
   /** slots: the family size of the holder's current plan. used: the accounts that take one now. */
   public record FamilyOverview(int slots, int used, List<FamilyAccountView> accounts) {}
 
+  /**
+   * The signed-in family account and the membership it uses. The holder is named, without phone or card;
+   * {@code state}, {@code expiresAt} and {@code daysRemaining} are the holder's term, and {@code canShowQr}
+   * tells whether a QR code would be issued now (term running, card assigned and not suspended).
+   */
+  public record FamilyProfile(
+      UUID id, String name, String phone, Instant createdAt, String holderName, String holderMemberNumber,
+      String planName, Instant expiresAt, MembershipState state, int daysRemaining, boolean canShowQr) {
+    @Override
+    public String toString() {
+      return "FamilyProfile[id=" + id + ", redacted]";
+    }
+  }
+
   /** The member's own card; the full code never leaves the server. */
   public record MemberCardView(
       String maskedCode, CardStatus status, UUID id, @Schema(types = {"string", "null"}) Instant assignedAt) {}
