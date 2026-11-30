@@ -9,6 +9,8 @@ import java.time.Clock;
 import java.time.LocalTime;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Qualifier;
+import com.jovx.api.partners.api.PartnerListingChanged;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Profile;
 import com.jovx.api.common.DomainException;
 import com.jovx.api.common.DomainException.Kind;
@@ -35,6 +37,7 @@ public class PartnerManagementService {
   private final AccountDirectory directory;
   private final PartnerAccountProvisioning accounts;
   private final Clock clock;
+  private final ApplicationEventPublisher events;
 
   public PartnerManagementService(
       PartnerRepository repository,
@@ -43,7 +46,9 @@ public class PartnerManagementService {
       ActorAccess actors,
       AccountDirectory directory,
       PartnerAccountProvisioning accounts,
-      Clock clock) {
+      Clock clock,
+      ApplicationEventPublisher events) {
+    this.events = events;
     this.repository = repository;
     this.tx = tx;
     this.admin = admin;
@@ -103,6 +108,7 @@ public class PartnerManagementService {
           if (value.stripTrailingZeros().scale() > 2)
             throw error(Kind.INVALID, "INVALID_DISCOUNT_PRECISION");
           repository.updateDiscount(owner.id(), value);
+          events.publishEvent(new PartnerListingChanged());
           repository.audit(owner.id(), actor, "DISCOUNT_CHANGED", clock.instant());
         });
   }
@@ -199,6 +205,7 @@ public class PartnerManagementService {
     String status = "ACTIVE".equals(owner.status()) ? "ACTIVE" : "PENDING";
     UUID store = UUID.randomUUID();
     repository.insertStore(store, owner.id(), data, status, clock.instant());
+    if ("ACTIVE".equals(status)) events.publishEvent(new PartnerListingChanged());
     repository.audit(owner.id(), actor, "STORE_CREATED", clock.instant());
     return new StoreCreatedResponse(store, status);
   }
@@ -208,6 +215,7 @@ public class PartnerManagementService {
       throw error(Kind.NOT_FOUND, "STORE_NOT_FOUND");
     // Contact phone is independent of the login phone; this never touches credentials.
     repository.updateStore(store, validated(request));
+    events.publishEvent(new PartnerListingChanged());
     repository.audit(owner.id(), actor, "STORE_UPDATED", clock.instant());
   }
 
@@ -221,6 +229,7 @@ public class PartnerManagementService {
     if ("PENDING".equals(current))
       throw error(Kind.CONFLICT, "STORE_PENDING_ACTIVATION");
     repository.setStoreStatus(store, status);
+    events.publishEvent(new PartnerListingChanged());
     repository.audit(
         owner.id(),
         actor,

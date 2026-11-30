@@ -10,6 +10,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Qualifier;
+import com.jovx.api.partners.api.PartnerListingChanged;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -31,10 +33,12 @@ public class PartnerLifecycleService {
   private final AccountDirectory directory;
   private final TransactionTemplate tx;
   private final Clock clock;
+  private final ApplicationEventPublisher events;
 
   public PartnerLifecycleService(PartnerRepository repository, AdministrationAccess admin, ActorAccess actors,
       EmployeeAccounts accounts, AccountDirectory directory,
-      @Qualifier("partnerTransactions") TransactionTemplate tx, Clock clock) {
+      @Qualifier("partnerTransactions") TransactionTemplate tx, Clock clock, ApplicationEventPublisher events) {
+    this.events = events;
     this.repository = repository; this.admin = admin; this.actors = actors; this.accounts = accounts;
     this.directory = directory; this.tx = tx; this.clock = clock;
   }
@@ -51,6 +55,7 @@ public class PartnerLifecycleService {
       if (suspend && reason == null) throw fail(Kind.INVALID, "REASON_REQUIRED");
       Instant now = clock.instant();
       repository.setOwnerStatus(owner.id(), r.status(), suspend ? reason : null, actor, now);
+      events.publishEvent(new PartnerListingChanged());
       repository.audit(owner.id(), actor, suspend ? "PARTNER_SUSPENDED" : "PARTNER_REACTIVATED", now);
     });
   }
@@ -64,6 +69,7 @@ public class PartnerLifecycleService {
       if (reason == null) throw fail(Kind.INVALID, "REASON_REQUIRED");
       Instant now = clock.instant();
       repository.setOwnerStatus(owner.id(), "TERMINATED", reason, actor, now);
+      events.publishEvent(new PartnerListingChanged());
       repository.audit(owner.id(), actor, "PARTNER_TERMINATED", now);
     });
   }

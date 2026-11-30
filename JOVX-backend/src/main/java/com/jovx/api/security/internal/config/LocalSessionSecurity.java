@@ -103,6 +103,8 @@ public class LocalSessionSecurity {
                     "/api/v1/public/product-categories","/api/v1/public/products","/api/v1/public/stores/*/products","/api/v1/public/images/products/*/*",
                     // Member pictures from local storage (owner approval 2026-11-25); R2 serves them directly in production.
                     "/api/v1/public/images/avatars/*/*").permitAll()
+                // Home "Biggest discounts", shown to guests too (owner decision 2026-11-30).
+                .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/home/top-discounts").permitAll()
                 // Terms and privacy policy, readable before signing in (owner approval, legal documents plan).
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/legal-documents/*").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/member/claim").permitAll()

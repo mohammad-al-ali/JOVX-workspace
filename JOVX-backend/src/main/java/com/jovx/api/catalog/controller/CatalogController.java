@@ -123,6 +123,10 @@ public class CatalogController {
       @RequestParam(required = false) Long minPrice,
       @RequestParam(required = false) Long maxPrice,
       @RequestParam(required = false) Boolean inStock,
+      @io.swagger.v3.oas.annotations.Parameter(description = "Default NEWEST. Prices compare the member price;"
+          + " SAVING_DESC is the saved amount, DISCOUNT_PERCENT_DESC the saved share of the price.",
+          schema = @Schema(allowableValues = {"NEWEST", "PRICE_ASC", "PRICE_DESC", "SAVING_DESC", "POINTS_DESC", "NAME",
+              "DISCOUNT_PERCENT_DESC"}))
       @RequestParam(required = false) String sort,
       @RequestParam(required = false) Integer offset,
       @RequestParam(required = false) Integer limit) {
