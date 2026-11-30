@@ -155,6 +155,32 @@ class TopDiscountServiceTest {
   }
 
   @Test
+  void aFailedLoadServesTodaysLastAnswerForAShortWhileAndFailsWhenThereIsNone() {
+    when(partners.listedStores()).thenThrow(new IllegalStateException("database down"));
+    assertThrows(IllegalStateException.class, () -> service.topDiscounts(null, null), "nothing to fall back on");
+
+    doReturn(stores).when(partners).listedStores();
+    offer("أ", DAMASCUS, SWEETS, 1000, 500);
+    assertEquals(List.of("أ"), names(null, null));
+    clock.now = clock.now.plusSeconds(300);
+    doThrow(new IllegalStateException("database down")).when(partners).listedStores();
+    assertEquals(List.of("أ"), names(null, null), "the last answer of the same day");
+    assertEquals(List.of("أ"), names(null, null));
+    verify(partners, times(3)).listedStores(); // the second request did not retry the failed load
+    clock.now = clock.now.plus(TopDiscountService.RETRY_AFTER_FAILURE);
+    doReturn(stores).when(partners).listedStores();
+    offer("ب", DAMASCUS, DRINKS, 1000, 400);
+    assertEquals(List.of("ب", "أ"), names(null, null), "the next load is tried again shortly after");
+  }
+
+  @Test
+  void anOfferBelowTheFloorIsDroppedEvenIfTheQueryReturnedIt() {
+    offer("4.6%", DAMASCUS, SWEETS, 1000, 954);
+    offer("5%", DAMASCUS, DRINKS, 1000, 950);
+    assertEquals(List.of("5%"), names(null, null));
+  }
+
+  @Test
   void noListedStoreMeansAnEmptyListWithoutAskingForProducts() {
     assertEquals(List.of(), service.topDiscounts(DAMASCUS, null).items());
     verify(repository, never()).topOffers(any(), any(), any(), any());

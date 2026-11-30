@@ -37,6 +37,7 @@ import org.springframework.stereotype.Service;
 @Profile("local-postgres")
 public class TopDiscountService {
   static final ZoneId SYRIA = ZoneId.of("Asia/Damascus");
+  static final Duration RETRY_AFTER_FAILURE = Duration.ofSeconds(15);
 
   private final CatalogRepository repository;
   private final PartnerLookup partners;
@@ -67,36 +68,56 @@ public class TopDiscountService {
     if (size < 1 || size > TopDiscounts.SLOTS) throw new DomainException(Kind.INVALID, "INVALID_QUERY");
     var current = current();
     var city = Optional.ofNullable(cityId).filter(c -> current.offers().stream().anyMatch(o -> o.cityId().equals(c)));
-    var items = current.lists().computeIfAbsent(city, c -> rank(current, c));
+    var items = current.lists().get(city);
+    if (items == null) { // ranked outside the map so its lock never waits on the image query; a repeat is harmless
+      var ranked = rank(current, city);
+      items = Objects.requireNonNullElse(current.lists().putIfAbsent(city, ranked), ranked);
+    }
     return new TopDiscountList(List.copyOf(items.subList(0, Math.min(size, items.size()))));
   }
 
   private Snapshot current() {
-    Instant now = clock.instant();
-    long day = LocalDate.ofInstant(now, SYRIA).toEpochDay();
     var known = snapshot;
-    if (fresh(known, now, day)) return known;
+    Instant now = clock.instant();
+    if (fresh(known, now, day(now))) return known;
     synchronized (this) { // one load at a time: waiting requests reuse its result
-      if (!fresh(snapshot, now, day)) snapshot = load(now, day);
+      now = clock.instant(); // read again: the wait may have crossed midnight
+      long day = day(now);
+      if (fresh(snapshot, now, day)) return snapshot;
+      var last = snapshot;
+      try {
+        snapshot = load(now, day, cache);
+      } catch (RuntimeException e) {
+        // The database did not answer. Today's last answer, when there is one, is served a little longer
+        // so the requests waiting here do not each retry the failed load in turn.
+        if (last == null || last.day() != day) throw e;
+        snapshot = new Snapshot(now.plus(RETRY_AFTER_FAILURE), day, last.offers(), last.stores(), last.categories(), last.lists());
+      }
       return snapshot;
     }
+  }
+
+  private static long day(Instant now) {
+    return LocalDate.ofInstant(now, SYRIA).toEpochDay();
   }
 
   private static boolean fresh(Snapshot s, Instant now, long day) {
     return s != null && s.day() == day && now.isBefore(s.expires());
   }
 
-  private Snapshot load(Instant now, long day) {
+  private Snapshot load(Instant now, long day, Duration keep) {
     var stores = new LinkedHashMap<UUID, ListedStore>();
     partners.listedStores().forEach(s -> stores.put(s.id(), s));
     var listed = List.copyOf(stores.values());
     List<TopOffer> offers = listed.isEmpty() ? List.of() : repository.topOffers(
         listed.stream().map(ListedStore::id).toList(),
         listed.stream().map(ListedStore::minimumDiscountPercent).toList(),
-        listed.stream().map(ListedStore::cityId).toList(), floorPercent);
+        listed.stream().map(ListedStore::cityId).toList(), floorPercent).stream()
+        // The query already applies the floor; the rule is repeated here where it is unit tested.
+        .filter(o -> TopDiscounts.reachesFloor(o.product().priceAmount(), o.memberPrice(), floorPercent)).toList();
     var categories = new HashMap<UUID, String>();
     if (!offers.isEmpty()) repository.categories(false).forEach(c -> categories.put(c.id(), c.name()));
-    return new Snapshot(now.plus(cache), day, offers, stores, categories, new ConcurrentHashMap<>());
+    return new Snapshot(now.plus(keep), day, offers, stores, categories, new ConcurrentHashMap<>());
   }
 
   private List<TopDiscountItem> rank(Snapshot s, Optional<UUID> city) {

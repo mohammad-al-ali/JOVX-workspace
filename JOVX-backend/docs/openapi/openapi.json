@@ -9237,9 +9237,11 @@
         }, {
           "name" : "sort",
           "in" : "query",
+          "description" : "Default NEWEST. Prices compare the member price; SAVING_DESC is the saved amount, DISCOUNT_PERCENT_DESC the saved share of the price.",
           "required" : false,
           "schema" : {
-            "type" : "string"
+            "type" : "string",
+            "enum" : [ "NEWEST", "PRICE_ASC", "PRICE_DESC", "SAVING_DESC", "POINTS_DESC", "NAME", "DISCOUNT_PERCENT_DESC" ]
           }
         }, {
           "name" : "offset",

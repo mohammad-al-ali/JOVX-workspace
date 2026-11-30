@@ -183,4 +183,47 @@ class TopDiscountsTest {
     }
     assertEquals(5, inFeaturedSlots.size());
   }
+
+  @Test
+  void aFeaturedPartnerOfAnotherCityOnlyTakesAFeaturedSlotTheCityLeftEmpty() {
+    Predicate<UUID> featured = Set.of(partner(1), partner(9))::contains;
+    var city = List.of(offer(1, 1, 1, 10), offer(2, 2, 2, 50));
+    var elsewhere = List.of(offer(3, 9, 3, 90), offer(4, 4, 4, 80));
+    var picks = TopDiscounts.select(List.of(city, elsewhere), featured, 0);
+    assertEquals(List.of(1, 3, 2, 4), products(picks), "featured: the city's, then the other city's; then the general slots");
+    assertEquals(List.of(true, true, false, false), picks.stream().map(Pick::featured).toList());
+  }
+
+  @Test
+  void anyMixOfOffersKeepsTheRulesOfTheList() {
+    var random = new Random(20261130);
+    for (int round = 0; round < 500; round++) {
+      var pools = new ArrayList<List<Offer>>();
+      int product = 0;
+      for (int pool = 0; pool < 1 + random.nextInt(2); pool++) {
+        var offers = new ArrayList<Offer>();
+        for (int i = random.nextInt(40); i > 0; i--)
+          offers.add(offer(++product, 1 + random.nextInt(12), 1 + random.nextInt(6), 5 + random.nextInt(60)));
+        pools.add(offers);
+      }
+      int featuredUpTo = random.nextInt(6);
+      Predicate<UUID> featured = p -> p.toString().compareTo(partner(featuredUpTo).toString()) <= 0;
+      long day = random.nextInt(1000) - 500;
+
+      var picks = TopDiscounts.select(pools, featured, day);
+
+      var all = pools.stream().flatMap(List::stream).toList();
+      long partners = all.stream().map(Offer::partnerId).distinct().count();
+      assertEquals(Math.min(TopDiscounts.SLOTS, partners), picks.size(), "a slot stays empty only when no partner is left");
+      assertEquals(picks.size(), picks.stream().map(p -> p.offer().partnerId()).distinct().count(), "one per partner");
+      assertTrue(picks.stream().filter(Pick::featured).count() <= TopDiscounts.FEATURED_SLOTS);
+      for (int i = 0; i < picks.size(); i++) {
+        var pick = picks.get(i);
+        assertEquals(pick.featured(), featured.test(pick.offer().partnerId()) && i < TopDiscounts.FEATURED_SLOTS
+            && picks.subList(0, i).stream().allMatch(Pick::featured), "featured picks are exactly the leading featured block");
+      }
+      var shuffled = pools.stream().map(p -> { var copy = new ArrayList<>(p); Collections.shuffle(copy, random); return List.copyOf(copy); }).toList();
+      assertEquals(picks, TopDiscounts.select(shuffled, featured, day), "the arrival order never matters");
+    }
+  }
 }
