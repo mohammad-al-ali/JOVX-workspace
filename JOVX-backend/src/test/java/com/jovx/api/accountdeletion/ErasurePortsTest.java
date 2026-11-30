@@ -6,6 +6,7 @@ import static org.mockito.Mockito.*;
 
 import com.jovx.api.mediacleanup.api.ObjectDeletions;
 import com.jovx.api.membership.model.MembershipModels.*;
+import com.jovx.api.membership.repository.FamilyAccountRepository;
 import com.jovx.api.membership.repository.MembershipRepository;
 import com.jovx.api.membership.service.MemberAccessPolicy;
 import com.jovx.api.membership.service.FamilyAccountService;
@@ -81,7 +82,7 @@ class ErasurePortsTest {
   @Test
   void aQrTokenHoldsItsMemberBeforeTheTokenRowIsTaken() {
     when(memberships.scanTokenMember(anyString())).thenReturn(Optional.of(member));
-    var scans = new MemberScanService(memberships, Clock.fixed(NOW, ZoneOffset.UTC));
+    var scans = new MemberScanService(memberships, mock(FamilyAccountRepository.class), Clock.fixed(NOW, ZoneOffset.UTC));
     assertTrue(scans.consumeQr("JX2.token", NOW).isEmpty());
     var order = inOrder(memberships);
     order.verify(memberships).scanTokenMember(anyString());
@@ -97,7 +98,7 @@ class ErasurePortsTest {
   void aSaleHoldsTheMemberBeforeReadingWhetherTheyStillExist() {
     var card = new Card(UUID.randomUUID(), "CODE-1234", "batch", CardStatus.ASSIGNED, member, NOW, NOW, null);
     when(memberships.card(card.id())).thenReturn(Optional.of(card));
-    var scans = new MemberScanService(memberships, Clock.fixed(NOW, ZoneOffset.UTC));
+    var scans = new MemberScanService(memberships, mock(FamilyAccountRepository.class), Clock.fixed(NOW, ZoneOffset.UTC));
 
     assertTrue(scans.holdForSale(card.id()).isEmpty(), "a deleted membership is not found");
     var order = inOrder(memberships);

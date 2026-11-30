@@ -16,10 +16,11 @@ import org.springframework.stereotype.Repository;
 @Profile("local-postgres")
 public final class SalesRepository {
   private static final String SCAN_COLUMNS =
-      "id,partner_id,store_id,member_account_id,card_id,method,scanned_by,created_at,expires_at,consumed_at";
+      "id,partner_id,store_id,member_account_id,card_id,method,scanned_by,created_at,expires_at,consumed_at,"
+          + "buyer_account_id";
   private static final String INSERT_COLUMNS =
       "id,request_id,request_digest,partner_id,store_id,member_account_id,card_id,scan_id,kind,currency,"
-          + "gross_amount,discount_amount,net_amount,discount_percent,points,seller_id,created_at";
+          + "gross_amount,discount_amount,net_amount,discount_percent,points,seller_id,created_at,buyer_account_id";
   private static final String SALE_COLUMNS = INSERT_COLUMNS + ",status,cancelled_at";
   private static final String CANCEL_COLUMNS =
       "id,sale_id,requested_by,requested_at,expires_at,status,reason,decided_at";
@@ -34,9 +35,10 @@ public final class SalesRepository {
   // ---- scans ----
 
   public void insertScan(Scan s) {
-    jdbc.update("INSERT INTO sale_scans(" + SCAN_COLUMNS + ") VALUES (?,?,?,?,?,?,?,?,?,?)",
+    jdbc.update("INSERT INTO sale_scans(" + SCAN_COLUMNS + ") VALUES (?,?,?,?,?,?,?,?,?,?,?)",
         s.id().toString(), s.partnerId().toString(), s.storeId().toString(), s.memberAccount().toString(),
-        s.cardId().toString(), s.method().name(), s.scannedBy().toString(), ts(s.createdAt()), ts(s.expiresAt()), null);
+        s.cardId().toString(), s.method().name(), s.scannedBy().toString(), ts(s.createdAt()), ts(s.expiresAt()), null,
+        text(s.buyer()));
   }
 
   public Optional<Scan> lockScan(UUID id) {
@@ -63,11 +65,11 @@ public final class SalesRepository {
   }
 
   public void insertSale(Sale s, List<SaleLine> lines) {
-    jdbc.update("INSERT INTO sales(" + INSERT_COLUMNS + ") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    jdbc.update("INSERT INTO sales(" + INSERT_COLUMNS + ") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         s.id().toString(), s.requestId().toString(), s.requestDigest(), s.partnerId().toString(), s.storeId().toString(),
         s.memberAccount().toString(), s.cardId().toString(), s.scanId().toString(), s.kind().name(), s.currency(),
         s.grossAmount(), s.discountAmount(), s.netAmount(), s.discountPercent(), s.points(), s.sellerId().toString(),
-        ts(s.createdAt()));
+        ts(s.createdAt()), text(s.buyer()));
     for (var l : lines)
       jdbc.update("INSERT INTO sale_lines(sale_id,line_no,product_id,name,unit_price,unit_member_price,unit_points,quantity)"
               + " VALUES (?,?,?,?,?,?,?,?)",
@@ -141,6 +143,14 @@ public final class SalesRepository {
         SALE, member.toString(), ts(now));
   }
 
+  /** As {@link #salesAwaitingMember}, for the sales one family account bought. */
+  public List<Sale> salesAwaitingBuyer(UUID buyer, Instant now) {
+    return jdbc.query("SELECT " + prefixed("s.") + " FROM sales s JOIN sale_cancellations c ON c.sale_id=s.id"
+            + " WHERE s.buyer_account_id=? AND s.status='COMPLETED' AND c.status='PENDING' AND c.expires_at>?"
+            + " ORDER BY c.requested_at DESC",
+        SALE, buyer.toString(), ts(now));
+  }
+
   private static String prefixed(String p) {
     return String.join(",", Arrays.stream(SALE_COLUMNS.split(",")).map(c -> p + c).toList());
   }
@@ -210,7 +220,26 @@ public final class SalesRepository {
         SALE, member.toString(), Math.max(0, offset), Math.max(1, Math.min(limit, 100)));
   }
 
-  /** {purchases, saved, points} over the member's completed sales. */
+  /** Newest first, without cancelled sales: what one family account bought with the member's card. */
+  public List<Sale> buyerCompletedSales(UUID member, UUID buyer, int offset, int limit) {
+    return jdbc.query("SELECT " + SALE_COLUMNS + " FROM sales WHERE member_account_id=? AND buyer_account_id=? AND "
+            + COMPLETED + " ORDER BY created_at DESC,id DESC OFFSET ? LIMIT ?",
+        SALE, member.toString(), buyer.toString(), Math.max(0, offset), Math.max(1, Math.min(limit, 100)));
+  }
+
+  /**
+   * {purchases, saved} over the completed sales one person of the household bought: a family account, or
+   * the card holder (buyer null: the sales no family account is recorded for, the printed card included).
+   */
+  public long[] buyerTotals(UUID member, UUID buyer) {
+    String who = buyer == null ? "buyer_account_id IS NULL" : "buyer_account_id=?";
+    Object[] args = buyer == null ? new Object[] {member.toString()} : new Object[] {member.toString(), buyer.toString()};
+    return jdbc.queryForObject("SELECT COUNT(*),COALESCE(SUM(discount_amount),0) FROM sales"
+        + " WHERE member_account_id=? AND " + who + " AND " + COMPLETED,
+        (r, i) -> new long[] {r.getLong(1), r.getLong(2)}, args);
+  }
+
+  /** {purchases, saved, points} over the member's completed sales, whoever of the household bought. */
   public long[] memberTotals(UUID member) {
     return jdbc.queryForObject("SELECT COUNT(*),COALESCE(SUM(discount_amount),0),COALESCE(SUM(points),0) FROM sales"
         + " WHERE member_account_id=? AND " + COMPLETED, (r, i) -> new long[] {r.getLong(1), r.getLong(2), r.getLong(3)}, member.toString());
@@ -233,11 +262,12 @@ public final class SalesRepository {
   // ---- mapping ----
 
   private static final RowMapper<Scan> SCAN = (r, i) -> new Scan(uuid(r, 1), uuid(r, 2), uuid(r, 3), uuid(r, 4),
-      uuid(r, 5), ScanMethod.valueOf(r.getString(6)), uuid(r, 7), instant(r, 8), instant(r, 9), instant(r, 10));
+      uuid(r, 5), ScanMethod.valueOf(r.getString(6)), uuid(r, 7), instant(r, 8), instant(r, 9), instant(r, 10),
+      uuid(r, 11));
   private static final RowMapper<Sale> SALE = (r, i) -> new Sale(uuid(r, 1), uuid(r, 2), r.getString(3), uuid(r, 4),
       uuid(r, 5), uuid(r, 6), uuid(r, 7), uuid(r, 8), SaleKind.valueOf(r.getString(9)), r.getString(10), r.getLong(11),
       r.getLong(12), r.getLong(13), r.getBigDecimal(14), r.getLong(15), uuid(r, 16), instant(r, 17),
-      SaleStatus.valueOf(r.getString(18)), instant(r, 19));
+      SaleStatus.valueOf(r.getString(19)), instant(r, 20), uuid(r, 18));
   private static final RowMapper<Cancellation> CANCEL = (r, i) -> new Cancellation(uuid(r, 1), uuid(r, 2), uuid(r, 3),
       instant(r, 4), instant(r, 5), CancellationStatus.valueOf(r.getString(6)), r.getString(7), instant(r, 8));
   private static final RowMapper<SaleLine> LINE = (r, i) -> new SaleLine(r.getInt(1), uuid(r, 2), r.getString(3),
@@ -251,6 +281,10 @@ public final class SalesRepository {
   private static Instant instant(ResultSet r, int column) throws SQLException {
     Timestamp v = r.getTimestamp(column);
     return v == null ? null : v.toInstant();
+  }
+
+  private static String text(UUID v) {
+    return v == null ? null : v.toString();
   }
 
   private static Timestamp ts(Instant v) {

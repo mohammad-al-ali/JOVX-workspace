@@ -91,7 +91,7 @@ public class SaleService {
           .orElseThrow(() -> fail(Kind.INVALID, "MEMBER_SCAN_INVALID"));
       requireCanBuy(member);
       var scan = new Scan(UUID.randomUUID(), seller.partner().id(), store.id(), member.memberAccount(), member.cardId(),
-          qr ? ScanMethod.QR : ScanMethod.CARD, actor, now, now.plus(SCAN_WINDOW), null);
+          qr ? ScanMethod.QR : ScanMethod.CARD, actor, now, now.plus(SCAN_WINDOW), null, member.presentedBy());
       repository.insertScan(scan);
       return new ScanView(scan.id(), store.id(), scan.expiresAt(), views.member(member),
           seller.partner().minimumDiscountPercent());
@@ -145,10 +145,11 @@ public class SaleService {
       if (!wallets.debitSalePoints(seller.partner().id(), total, saleId, actor, now))
         throw fail(Kind.CONFLICT, "INSUFFICIENT_WALLET_BALANCE");
       for (var l : lines) products.takeStock(l.productId(), l.quantity(), now);
+      // Always the card holder: a family account that buys earns no points (owner decision 2026-11-29).
       points.credit(scan.memberAccount(), total, POINTS_KIND, saleId, now);
       var sale = new Sale(saleId, r.requestId(), digest, seller.partner().id(), scan.storeId(), scan.memberAccount(),
           scan.cardId(), scan.id(), r.kind(), "SYP", gross, gross - net, net, percent, total, actor, now,
-          SaleStatus.COMPLETED, null);
+          SaleStatus.COMPLETED, null, scan.buyer());
       repository.insertSale(sale, lines);
       repository.consumeScan(scan.id(), now);
       events.saleCompleted(sale);

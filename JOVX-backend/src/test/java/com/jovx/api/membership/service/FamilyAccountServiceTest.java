@@ -182,6 +182,7 @@ class FamilyAccountServiceTest {
     order.verify(actors).requireRole(holder, session, "MEMBER");
     order.verify(repository).memberForUpdate(holder);
     order.verify(families).markRemoved(created, NOW);
+    order.verify(repository).dropScanTokensShownBy(created);
     order.verify(accounts).close(created, NOW);
     order.verify(notifications).eraseAccount(created);
     order.verify(repository).event(holder, holder, "FAMILY_ACCOUNT_REMOVED", NOW);

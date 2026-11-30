@@ -2,6 +2,7 @@ package com.jovx.api.membership.service;
 
 import com.jovx.api.membership.dto.MembershipDtos.*;
 import com.jovx.api.membership.model.MembershipModels.*;
+import com.jovx.api.membership.repository.FamilyAccountRepository;
 import com.jovx.api.membership.repository.MembershipRepository;
 import com.jovx.api.security.api.*;
 import java.security.MessageDigest;
@@ -27,6 +28,7 @@ public class MemberSelfService {
   static final String CLAIM_REJECTED = "CARD_CLAIM_REJECTED";
   private static final SecureRandom RANDOM = new SecureRandom();
   private final MembershipRepository repository;
+  private final FamilyAccountRepository families;
   private final MemberAccounts accounts;
   private final AccountDirectory directory;
   private final ActorAccess actors;
@@ -35,9 +37,10 @@ public class MemberSelfService {
   private final Clock clock;
 
   public MemberSelfService(
-      MembershipRepository repository, MemberAccounts accounts, AccountDirectory directory, ActorAccess actors,
-      ImageStore images, @Qualifier("membershipTransactions") TransactionTemplate tx, Clock clock) {
-    this.repository = repository; this.accounts = accounts; this.directory = directory;
+      MembershipRepository repository, FamilyAccountRepository families, MemberAccounts accounts,
+      AccountDirectory directory, ActorAccess actors, ImageStore images,
+      @Qualifier("membershipTransactions") TransactionTemplate tx, Clock clock) {
+    this.repository = repository; this.families = families; this.accounts = accounts; this.directory = directory;
     this.actors = actors; this.images = images; this.tx = tx; this.clock = clock;
   }
 
@@ -110,20 +113,29 @@ public class MemberSelfService {
     }
   }
 
-  /** A fresh 60-second QR token; any earlier unused token of the member stops working. */
-  public ScanToken scanToken(UUID actor, UUID sid) {
+  /**
+   * A fresh 60-second QR token; any earlier unused token of the same person stops working. A family
+   * account's token belongs to the holder's membership and card (owner decision 2026-11-30): it is refused
+   * while the holder's term has ended or the card is suspended, and the sale it starts is recorded for the
+   * family account while the points go to the holder.
+   */
+  public ScanToken scanToken(UUID actor, UUID sid, String role) {
+    boolean family = FamilyAccessPolicy.ROLE.equals(role);
+    if (!family && !"MEMBER".equals(role)) throw fail(Kind.FORBIDDEN, "FORBIDDEN");
     return tx.execute(s -> {
-      actors.requireRole(actor, sid, "MEMBER");
-      Member m = repository.memberForUpdate(actor).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"));
+      actors.requireRole(actor, sid, role);
+      UUID holder = family
+          ? families.currentHolder(actor).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND")) : actor;
+      Member m = repository.memberForUpdate(holder).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"));
       Instant now = clock.instant();
       if (Terms.state(now, m.expiresAt()) != MembershipState.ACTIVE) throw fail(Kind.CONFLICT, "MEMBERSHIP_EXPIRED");
-      Card card = repository.cardOf(actor).filter(c -> c.status() == CardStatus.ASSIGNED)
+      Card card = repository.cardOf(holder).filter(c -> c.status() == CardStatus.ASSIGNED)
           .orElseThrow(() -> fail(Kind.CONFLICT, "CARD_NOT_ACTIVE"));
       byte[] secret = new byte[32];
       RANDOM.nextBytes(secret);
       String token = "JX2." + Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
       Instant expires = now.plus(com.jovx.api.membership.model.MembershipModels.SCAN_TOKEN_LIFETIME);
-      repository.replaceScanToken(digest(token), actor, card.id(), now, expires);
+      repository.replaceScanToken(digest(token), holder, card.id(), now, expires, family ? actor : null);
       return new ScanToken(token, expires);
     });
   }

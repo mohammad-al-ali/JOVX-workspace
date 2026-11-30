@@ -31,7 +31,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Profile("local-postgres")
 public class NotificationService implements Notifier, NotificationErasure, SupportReplyReads {
   /** Only these roles receive notifications: partner employees and administration do not (decision 31). */
-  private static final Set<String> RECEIVERS = Set.of("MEMBER", "PARTNER");
+  private static final Set<String> RECEIVERS = Set.of("MEMBER", "PARTNER", "FAMILY_MEMBER");
   private static final int MAX_PAGE = 100;
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private final NotificationRepository repository;

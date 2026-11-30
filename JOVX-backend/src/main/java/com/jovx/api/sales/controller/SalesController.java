@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 @Profile("local-postgres")
 public class SalesController {
   private static final String PARTNER_SIDE = "hasRole('PARTNER') or hasRole('PARTNER_EMPLOYEE')";
+  private static final String HOUSEHOLD = "hasRole('MEMBER') or hasRole('FAMILY_MEMBER')";
   private final SaleService sales;
   private final SalesReadService reads;
   private final SaleCancellationService cancellations;
@@ -81,22 +82,23 @@ public class SalesController {
     return cancellations.request(id(a), sid(a), role(a), saleId, body);
   }
 
+  /** The card holder for every sale of the card, a family account for the sales it bought. */
   @GetMapping("/api/v1/member/cancellations")
-  @PreAuthorize("hasRole('MEMBER')")
+  @PreAuthorize(HOUSEHOLD)
   public List<SaleView> awaitingCancellations(JwtAuthenticationToken a) {
-    return cancellations.awaiting(id(a), sid(a));
+    return cancellations.awaiting(id(a), sid(a), role(a));
   }
 
   @PostMapping("/api/v1/member/cancellations/{cancellationId}/accept")
-  @PreAuthorize("hasRole('MEMBER')")
+  @PreAuthorize(HOUSEHOLD)
   public SaleView acceptCancellation(JwtAuthenticationToken a, @PathVariable UUID cancellationId) {
-    return cancellations.decide(id(a), sid(a), cancellationId, true);
+    return cancellations.decide(id(a), sid(a), role(a), cancellationId, true);
   }
 
   @PostMapping("/api/v1/member/cancellations/{cancellationId}/reject")
-  @PreAuthorize("hasRole('MEMBER')")
+  @PreAuthorize(HOUSEHOLD)
   public SaleView rejectCancellation(JwtAuthenticationToken a, @PathVariable UUID cancellationId) {
-    return cancellations.decide(id(a), sid(a), cancellationId, false);
+    return cancellations.decide(id(a), sid(a), role(a), cancellationId, false);
   }
 
   @GetMapping("/api/v1/member/purchases")
@@ -107,12 +109,13 @@ public class SalesController {
   }
 
   @GetMapping("/api/v1/member/savings")
-  @PreAuthorize("hasRole('MEMBER') or hasRole('FAMILY_MEMBER')")
+  @PreAuthorize(HOUSEHOLD)
   @Operation(summary = "The savings of the reader and of the household that shares the card",
-      description = "Over every completed sale since the start; a cancelled sale is not counted. The card holder"
-          + " reads personalSavings, purchases and items (newest first, limit 1 to 100). A family account reads"
-          + " holder=false, the household's familySavings and nothing of its own: every sale is recorded on the"
-          + " card holder. 404 MEMBER_NOT_FOUND.")
+      description = "Over every completed sale since the start; a cancelled sale is not counted. familySavings is"
+          + " the household's total. personalSavings and purchases are the reader's own: a family account's are"
+          + " the sales started by its own QR code, the card holder's every other sale. items (newest first, limit"
+          + " 1 to 100) are a family account's own purchases, and for the holder every purchase of the card."
+          + " 404 MEMBER_NOT_FOUND.")
   public MemberSavings savings(
       JwtAuthenticationToken a, @RequestParam(defaultValue = "0") int offset, @RequestParam(defaultValue = "30") int limit) {
     return reads.memberSavings(id(a), sid(a), role(a), offset, limit);

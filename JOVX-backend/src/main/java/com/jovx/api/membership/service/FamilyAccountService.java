@@ -122,6 +122,7 @@ public class FamilyAccountService {
   /** Identity first, then what notifications keep for it: nothing new can be addressed to it afterwards. */
   private void close(UUID account, Instant now) {
     families.markRemoved(account, now);
+    repository.dropScanTokensShownBy(account);
     accounts.close(account, now);
     notifications.eraseAccount(account);
   }

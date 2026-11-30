@@ -48,7 +48,10 @@ class SaleViews {
   List<SaleView> sales(List<Sale> sales, Map<UUID, List<SaleLine>> lines) {
     if (sales.isEmpty()) return List.of();
     var people = new HashSet<UUID>();
-    sales.forEach(s -> { people.add(s.memberAccount()); people.add(s.sellerId()); });
+    sales.forEach(s -> {
+      people.add(s.memberAccount()); people.add(s.sellerId());
+      if (s.buyer() != null) people.add(s.buyer());
+    });
     var names = accounts.summaries(people);
     var storeNames = new HashMap<UUID, String>();
     var partnerNames = new HashMap<UUID, String>();
@@ -69,7 +72,8 @@ class SaleViews {
               card.map(ScannedMember::maskedCard).orElse("")),
           seller == null ? "" : seller.name(),
           lines.getOrDefault(s.id(), List.of()).stream().map(LineView::of).toList(), s.status(), s.cancelledAt(),
-          cancellation(requests.get(s.id()))));
+          cancellation(requests.get(s.id())),
+          s.buyer() == null ? null : Optional.ofNullable(names.get(s.buyer())).map(a -> a.name()).orElse("")));
     }
     return result;
   }

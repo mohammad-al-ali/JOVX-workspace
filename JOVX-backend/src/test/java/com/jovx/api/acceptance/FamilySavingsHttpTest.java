@@ -283,13 +283,14 @@ class FamilySavingsHttpTest {
     aHolder();
     String access = token("MEMBER");
     when(families.current(actor)).thenReturn(List.of(new FamilyAccount(created, actor, UUID.randomUUID(), NOW, null)));
-    when(sales.memberTotals(actor)).thenReturn(new long[] {2, 15_000, 75});
+    when(sales.memberTotals(actor)).thenReturn(new long[] {3, 15_000, 75});
+    when(sales.buyerTotals(actor, null)).thenReturn(new long[] {1, 5_000});
     when(points.balance(actor)).thenReturn(75L);
 
     var savings = send("GET", SAVINGS, null, access);
     assertEquals(200, savings.statusCode(), savings.body());
-    assertEquals("{\"holder\":true,\"householdSize\":2,\"familySavings\":15000,\"personalSavings\":15000,"
-        + "\"purchases\":2,\"items\":[]}", savings.body());
+    assertEquals("{\"holder\":true,\"householdSize\":2,\"familySavings\":15000,\"personalSavings\":5000,"
+        + "\"purchases\":1,\"items\":[]}", savings.body());
     verify(sessions).requireRole(eq(actor), any(), eq("MEMBER"));
 
     var balance = send("GET", POINTS, null, access);
@@ -306,21 +307,62 @@ class FamilySavingsHttpTest {
         new FamilyAccount(UUID.randomUUID(), holder, UUID.randomUUID(), NOW, null)));
     when(memberships.member(holder)).thenReturn(Optional.of(
         new Member(holder, "JVX-000001", planId, NOW.minus(Duration.ofDays(30)), NOW.plus(Duration.ofDays(30)))));
-    when(sales.memberTotals(holder)).thenReturn(new long[] {2, 15_000, 75});
+    when(sales.memberTotals(holder)).thenReturn(new long[] {3, 15_000, 75});
+    when(sales.buyerTotals(holder, actor)).thenReturn(new long[] {2, 10_000});
     when(points.balance(holder)).thenReturn(75L);
 
     var savings = send("GET", SAVINGS, null, access);
     assertEquals(200, savings.statusCode(), savings.body());
-    assertEquals("{\"holder\":false,\"householdSize\":3,\"familySavings\":15000,\"personalSavings\":0,"
-        + "\"purchases\":0,\"items\":[]}", savings.body());
+    assertEquals("{\"holder\":false,\"householdSize\":3,\"familySavings\":15000,\"personalSavings\":10000,"
+        + "\"purchases\":2,\"items\":[]}", savings.body());
     verify(sessions).requireRole(eq(actor), any(), eq("FAMILY_MEMBER"));
     verify(sales, never()).memberCompletedSales(any(), anyInt(), anyInt());
+    verify(sales).buyerCompletedSales(holder, actor, 0, 30);
 
     var balance = send("GET", POINTS, null, access);
     assertEquals(200, balance.statusCode(), balance.body());
     assertEquals("{\"balance\":75,\"frozen\":false}", balance.body());
     verify(points, never()).balance(actor);
     verify(points, never()).history(any(), anyInt(), anyInt());
+  }
+
+  @Test
+  void aFamilyAccountShowsAQrCodeOfTheHoldersCardAndAnswersItsOwnCancellations() throws Exception {
+    String access = token("FAMILY_MEMBER");
+    when(families.currentHolder(actor)).thenReturn(Optional.of(holder));
+    when(memberships.memberForUpdate(holder)).thenReturn(Optional.of(
+        new Member(holder, "JVX-000001", planId, NOW.minus(Duration.ofDays(30)), NOW.plus(Duration.ofDays(30)))));
+    UUID card = UUID.randomUUID();
+    when(memberships.cardOf(holder)).thenReturn(Optional.of(
+        new Card(card, "JVXC-SECRET-1234", "batch", CardStatus.ASSIGNED, holder, NOW, NOW, null)));
+
+    var code = send("POST", "/api/v1/member/scan-token", null, access);
+    assertEquals(200, code.statusCode(), code.body());
+    assertTrue(code.body().startsWith("{\"token\":\"JX2."), code.body());
+    verify(memberships).replaceScanToken(any(), eq(holder), eq(card), any(), any(), eq(actor));
+
+    when(memberships.cardOf(holder)).thenReturn(Optional.empty());
+    assertError(409, "CARD_NOT_ACTIVE", send("POST", "/api/v1/member/scan-token", null, access));
+
+    var waiting = send("GET", "/api/v1/member/cancellations", null, access);
+    assertEquals(200, waiting.statusCode(), waiting.body());
+    assertEquals("[]", waiting.body());
+    verify(sales).salesAwaitingBuyer(eq(actor), any());
+    verify(sales, never()).salesAwaitingMember(any(), any());
+    assertError(404, "CANCEL_REQUEST_NOT_FOUND",
+        send("POST", "/api/v1/member/cancellations/" + UUID.randomUUID() + "/accept", null, access));
+  }
+
+  @Test
+  void onlyTheHouseholdUsesTheQrCodeAndCancellationRoutes() throws Exception {
+    for (String role : List.of("SUPER_ADMIN", "ADMIN", "PARTNER", "PARTNER_EMPLOYEE", "ADMIN_EMPLOYEE")) {
+      String access = token(role);
+      assertError(403, "FORBIDDEN", send("POST", "/api/v1/member/scan-token", null, access));
+      assertError(403, "FORBIDDEN", send("GET", "/api/v1/member/cancellations", null, access));
+      assertError(403, "FORBIDDEN",
+          send("POST", "/api/v1/member/cancellations/" + UUID.randomUUID() + "/reject", null, access));
+    }
+    verifyNoInteractions(sales, memberships, families);
   }
 
   @Test

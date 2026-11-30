@@ -5300,6 +5300,8 @@
     "/api/v1/member/scan-token" : {
       "post" : {
         "tags" : [ "member-controller" ],
+        "summary" : "A fresh 60-second QR code for the point of sale",
+        "description" : "A family account gets a code for the card holder's membership: the sale is recorded for the family account and the points go to the holder. 404 MEMBER_NOT_FOUND; 409 MEMBERSHIP_EXPIRED or CARD_NOT_ACTIVE, both about the card holder.",
         "operationId" : "scanToken",
         "responses" : {
           "200" : {
@@ -11032,7 +11034,7 @@
       "get" : {
         "tags" : [ "sales-controller" ],
         "summary" : "The savings of the reader and of the household that shares the card",
-        "description" : "Over every completed sale since the start; a cancelled sale is not counted. The card holder reads personalSavings, purchases and items (newest first, limit 1 to 100). A family account reads holder=false, the household's familySavings and nothing of its own: every sale is recorded on the card holder. 404 MEMBER_NOT_FOUND.",
+        "description" : "Over every completed sale since the start; a cancelled sale is not counted. familySavings is the household's total. personalSavings and purchases are the reader's own: a family account's are the sales started by its own QR code, the card holder's every other sale. items (newest first, limit 1 to 100) are a family account's own purchases, and for the holder every purchase of the card. 404 MEMBER_NOT_FOUND.",
         "operationId" : "savings",
         "parameters" : [ {
           "name" : "offset",
@@ -14539,6 +14541,9 @@
           },
           "cancellation" : {
             "$ref" : "#/components/schemas/CancellationView"
+          },
+          "buyerName" : {
+            "type" : [ "string", "null" ]
           }
         }
       },

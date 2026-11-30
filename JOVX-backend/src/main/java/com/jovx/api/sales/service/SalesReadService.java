@@ -87,20 +87,21 @@ public class SalesReadService {
   }
 
   /**
-   * What the household saved with the holder's card (owner decisions 2026-11-29). Every sale is recorded on
-   * the card holder, so a family account reads the household total with nothing of its own, until a family
-   * account can show its own QR code.
+   * What the household saved with the holder's card (owner decisions 2026-11-29). A sale started by a
+   * family account's QR code is that account's own; every other sale, the printed card included, is the
+   * holder's. The holder lists every purchase of the card, a family account only its own.
    */
   public MemberSavings memberSavings(UUID actor, UUID sid, String role, int offset, int limit) {
     if (!SAVERS.contains(role)) throw fail(Kind.FORBIDDEN, "FORBIDDEN");
     return tx.execute(s -> {
       actors.requireRole(actor, sid, role);
       var household = households.of(actor).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"));
-      long[] totals = repository.memberTotals(household.holder());
-      if (!household.holder().equals(actor))
-        return new MemberSavings(false, household.size(), totals[1], 0, 0, List.of());
-      var sales = repository.memberCompletedSales(actor, offset, limit);
-      return new MemberSavings(true, household.size(), totals[1], totals[1], totals[0],
+      boolean holder = household.holder().equals(actor);
+      long family = repository.memberTotals(household.holder())[1];
+      long[] own = repository.buyerTotals(household.holder(), holder ? null : actor);
+      var sales = holder ? repository.memberCompletedSales(actor, offset, limit)
+          : repository.buyerCompletedSales(household.holder(), actor, offset, limit);
+      return new MemberSavings(holder, household.size(), family, own[1], own[0],
           views.sales(sales, repository.lines(sales.stream().map(Sale::id).toList())));
     });
   }

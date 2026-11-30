@@ -19,7 +19,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** The savings card: the holder reads the purchases, a family account only the household total. */
+/**
+ * The savings card. The owner's example: Sara bought with her QR code and saved 10,000, the holder bought
+ * and saved 5,000, Omar bought nothing.
+ */
 class MemberSavingsTest {
   private static final Instant NOW = Instant.parse("2026-11-29T09:00:00Z");
   private final SalesRepository repository = mock(SalesRepository.class);
@@ -35,54 +38,70 @@ class MemberSavingsTest {
 
   private void aHouseholdOfThree() {
     var household = Optional.of(new Household(holder, List.of(sara, omar)));
-    when(households.of(holder)).thenReturn(household);
-    when(households.of(sara)).thenReturn(household);
-    // {purchases, saved, points} over the holder's completed sales.
+    for (UUID account : List.of(holder, sara, omar)) when(households.of(account)).thenReturn(household);
+    // {purchases, saved, points} over every completed sale of the card.
     when(repository.memberTotals(holder)).thenReturn(new long[] {2, 15_000, 75});
+    // {purchases, saved} of each person; null is the holder.
+    when(repository.buyerTotals(holder, null)).thenReturn(new long[] {1, 5_000});
+    when(repository.buyerTotals(holder, sara)).thenReturn(new long[] {1, 10_000});
+    when(repository.buyerTotals(holder, omar)).thenReturn(new long[] {0, 0});
   }
 
-  private Sale sale() {
+  private Sale sale(UUID buyer) {
     return new Sale(UUID.randomUUID(), UUID.randomUUID(), "digest", UUID.randomUUID(), UUID.randomUUID(), holder,
         UUID.randomUUID(), UUID.randomUUID(), SaleKind.FREE, "SYP", 100_000, 10_000, 90_000, null, 50,
-        UUID.randomUUID(), NOW, SaleStatus.COMPLETED, null);
+        UUID.randomUUID(), NOW, SaleStatus.COMPLETED, null, buyer);
   }
 
   @Test
-  void theHolderReadsTheHouseholdTotalAndTheCompletedPurchases() {
+  void theHolderReadsTheHouseholdTotalOwnSavingsAndEveryPurchaseOfTheCard() {
     aHouseholdOfThree();
-    var sale = sale();
-    var view = mock(SaleView.class);
-    when(repository.memberCompletedSales(holder, 0, 30)).thenReturn(List.of(sale));
-    when(repository.lines(List.of(sale.id()))).thenReturn(Map.of());
-    when(views.sales(List.of(sale), Map.of())).thenReturn(List.of(view));
+    var sales = List.of(sale(sara), sale(null));
+    var shown = List.of(mock(SaleView.class), mock(SaleView.class));
+    when(repository.memberCompletedSales(holder, 0, 30)).thenReturn(sales);
+    when(repository.lines(sales.stream().map(Sale::id).toList())).thenReturn(Map.of());
+    when(views.sales(sales, Map.of())).thenReturn(shown);
 
     var savings = service.memberSavings(holder, session, "MEMBER", 0, 30);
 
     assertTrue(savings.holder());
     assertEquals(3, savings.householdSize());
     assertEquals(15_000, savings.familySavings());
-    assertEquals(15_000, savings.personalSavings());
-    assertEquals(2, savings.purchases());
-    assertEquals(List.of(view), savings.items());
+    assertEquals(5_000, savings.personalSavings());
+    assertEquals(1, savings.purchases());
+    assertEquals(shown, savings.items());
     verify(actors).requireRole(holder, session, "MEMBER");
     verify(repository, never()).memberSales(any(), anyInt(), anyInt());
   }
 
   @Test
-  void aFamilyAccountReadsTheHouseholdTotalAndNoPurchases() {
+  void aFamilyAccountReadsTheHouseholdTotalAndOnlyWhatItBought() {
     aHouseholdOfThree();
+    var sales = List.of(sale(sara));
+    var shown = List.of(mock(SaleView.class));
+    when(repository.buyerCompletedSales(holder, sara, 0, 30)).thenReturn(sales);
+    when(repository.lines(List.of(sales.getFirst().id()))).thenReturn(Map.of());
+    when(views.sales(sales, Map.of())).thenReturn(shown);
 
     var savings = service.memberSavings(sara, session, "FAMILY_MEMBER", 0, 30);
 
     assertFalse(savings.holder());
     assertEquals(3, savings.householdSize());
     assertEquals(15_000, savings.familySavings());
-    assertEquals(0, savings.personalSavings());
-    assertEquals(0, savings.purchases());
-    assertEquals(List.of(), savings.items());
+    assertEquals(10_000, savings.personalSavings());
+    assertEquals(1, savings.purchases());
+    assertEquals(shown, savings.items());
     verify(actors).requireRole(sara, session, "FAMILY_MEMBER");
     verify(repository, never()).memberCompletedSales(any(), anyInt(), anyInt());
-    verifyNoInteractions(views);
+  }
+
+  @Test
+  void aFamilyAccountThatBoughtNothingStillReadsTheHouseholdTotal() {
+    aHouseholdOfThree();
+    var savings = service.memberSavings(omar, session, "FAMILY_MEMBER", 0, 30);
+    assertEquals(15_000, savings.familySavings());
+    assertEquals(0, savings.personalSavings());
+    assertEquals(0, savings.purchases());
   }
 
   @Test

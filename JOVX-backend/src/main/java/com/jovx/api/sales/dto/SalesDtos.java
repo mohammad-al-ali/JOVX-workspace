@@ -1,6 +1,7 @@
 package com.jovx.api.sales.dto;
 
 import com.jovx.api.sales.model.SalesModels.*;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
@@ -67,12 +68,15 @@ public final class SalesDtos {
     }
   }
 
-  /** Receipt (decision 15): amount, saving and points; lines for a product invoice. */
+  /**
+   * Receipt (decision 15): amount, saving and points; lines for a product invoice. member is always the
+   * card holder; buyerName is the family account that bought, null when the holder did.
+   */
   public record SaleView(
       UUID id, Instant createdAt, UUID storeId, String storeName, String partnerName, SaleKind kind, String currency,
       long grossAmount, long discountAmount, long netAmount, BigDecimal discountPercent, long points,
       MemberView member, String sellerName, List<LineView> lines, SaleStatus status, Instant cancelledAt,
-      CancellationView cancellation) {}
+      CancellationView cancellation, @Schema(types = {"string", "null"}) String buyerName) {}
 
   /** The latest cancellation request of a sale; a pending one past its window reads EXPIRED. */
   public record CancellationView(
@@ -90,8 +94,10 @@ public final class SalesDtos {
   /**
    * The Home savings card, over every completed sale since the start (a cancelled sale saves nothing).
    * holder: the reader is the card holder. householdSize: the holder and the family accounts.
-   * familySavings: what the whole household saved with the card. personalSavings, purchases and items: the
-   * reader's own completed purchases; the holder also reads the purchases nobody else is recorded for.
+   * familySavings: what the whole household saved with the card. personalSavings and purchases: the
+   * completed purchases the reader made (a family account: those started by its own QR code; the holder:
+   * every other one, the printed card included). items: a family account's own purchases, and for the holder
+   * every purchase of the card, each naming a family buyer in buyerName.
    */
   public record MemberSavings(
       boolean holder, int householdSize, long familySavings, long personalSavings, long purchases,
