@@ -139,7 +139,7 @@ JOVX_MIGRATION_PASSWORD
 | رفع صورة العضو أو استبدالها (V19) | `PUT /api/v1/member/avatar` (جزء `file` في multipart) | العضو |
 | حذف صورة العضو (تكراره آمن) | `DELETE /api/v1/member/avatar` | العضو |
 | رمز QR لمدة 60 ثانية | `POST /api/v1/member/scan-token` | العضو، بعضوية سارية وبطاقة نشطة |
-| تسجيل الهاتف لرمز البطاقة دون اتصال (V29، يحتاج `OFFLINE_CODE_SECRET_KEY`) | `PUT /api/v1/member/offline-code/device` | العضو أو الحساب العائلي، 10 مرات في 24 ساعة |
+| تسجيل الهاتف لرمز البطاقة دون اتصال (V30، يحتاج `OFFLINE_CODE_SECRET_KEY`) | `PUT /api/v1/member/offline-code/device` | العضو أو الحساب العائلي، 10 مرات في 24 ساعة |
 | إبلاغ الخادم أن الهاتف المسجَّل متصل (يمدّد الرمز 7 أيام ويعيد وقت الخادم) | `POST /api/v1/member/offline-code/device/contact` | العضو أو الحساب العائلي |
 | النقاط وسجلها | `GET /api/v1/member/points`، `GET .../points/history` | العضو |
 | الشركاء والخطط للزائر | `GET /api/v1/public/partners`، `GET /api/v1/public/membership-plans` | عام |

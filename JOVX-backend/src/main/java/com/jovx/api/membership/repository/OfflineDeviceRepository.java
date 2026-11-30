@@ -14,7 +14,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
-/** The phone each member or family account enrolled for offline card codes (V29): one row per account. */
+/** The phone each member or family account enrolled for offline card codes (V30): one row per account. */
 @Repository
 @Profile("local-postgres")
 public class OfflineDeviceRepository {

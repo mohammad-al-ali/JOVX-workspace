@@ -44,7 +44,7 @@ public final class OfflineCodes {
   }
 
   /**
-   * One enrolled phone of an account (V29). secretCipher is the device secret, encrypted; holder is the
+   * One enrolled phone of an account (V30). secretCipher is the device secret, encrypted; holder is the
    * card holder, equal to account unless account is a family account. lastStep is the newest time step a
    * scan has accepted, or null.
    */

@@ -3204,7 +3204,7 @@ class PartnerJourneyTest {
             "INSERT INTO member_location_report_cells SELECT report_date,0,0,4 FROM member_location_reports"));
     }
 
-    // ---- offline card codes (owner decisions 2026-11-30; V29) ----
+    // ---- offline card codes (owner decisions 2026-11-30; V30) ----
     static final String OFFLINE_DEVICE="/api/v1/member/offline-code/device";
     /** What the phone shows when its own clock reads phoneClock. */
     static String offlineCode(Response device,Instant phoneClock){
