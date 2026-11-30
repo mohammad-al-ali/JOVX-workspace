@@ -26,8 +26,12 @@ public class OfflineDeviceRepository {
     jdbc = new JdbcTemplate(source);
   }
 
-  public Optional<OfflineDevice> ofAccount(UUID account) {
-    return first(jdbc.query("SELECT " + COLUMNS + " FROM member_offline_devices WHERE account_id=?", ROW,
+  /**
+   * The account's device, locked until the transaction ends. Enrolment and the report take it before they
+   * lock the account itself, the order in which a scan reaches the two.
+   */
+  public Optional<OfflineDevice> ofAccountForUpdate(UUID account) {
+    return first(jdbc.query("SELECT " + COLUMNS + " FROM member_offline_devices WHERE account_id=? FOR UPDATE", ROW,
         account.toString()));
   }
 

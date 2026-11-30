@@ -44,7 +44,7 @@ class OfflineCodeServiceTest {
     final OfflineDeviceRepository repository = mock(OfflineDeviceRepository.class);
 
     Devices() {
-      when(repository.ofAccount(any())).thenAnswer(i -> Optional.ofNullable(rows.get(i.<UUID>getArgument(0))));
+      when(repository.ofAccountForUpdate(any())).thenAnswer(i -> Optional.ofNullable(rows.get(i.<UUID>getArgument(0))));
       when(repository.byDeviceId(any())).thenAnswer(i -> byDeviceId(i.getArgument(0)));
       when(repository.byDeviceIdForUpdate(any())).thenAnswer(i -> byDeviceId(i.getArgument(0)));
       doAnswer(i -> rows.put(i.<OfflineDevice>getArgument(0).account(), i.getArgument(0)))
@@ -151,7 +151,8 @@ class OfflineCodeServiceTest {
     assertFalse(row.secretCipher().contains(device.secret()));
     assertFalse(row.installationDigest().contains(phone.toString()));
     assertArrayEquals(Base64.getUrlDecoder().decode(device.secret()),
-        cipher.open(row.secretCipher(), row.deviceId()).orElseThrow());
+        cipher.open(row.secretCipher(), row.deviceId() + "|" + holder + "|" + holder + "|" + card.id()).orElseThrow());
+    assertTrue(cipher.open(row.secretCipher(), row.deviceId()).isEmpty(), "bound to the whole row, not the device id alone");
     verify(actors).requireRole(holder, session, "MEMBER");
     verify(repository).event(holder, holder, "OFFLINE_DEVICE_ENROLLED", START);
   }
@@ -346,7 +347,7 @@ class OfflineCodeServiceTest {
   void enrolmentsAndReportsAreLimitedPerAccount() {
     when(limits.reserve(startsWith("offline-device:"), anyInt(), any())).thenReturn(0L, 120L);
     var device = enrol();
-    verify(limits).reserve("offline-device:" + holder, 10, Duration.ofHours(24));
+    verify(limits).reserve("offline-device:" + holder + ":" + session, 10, Duration.ofHours(24));
     var limited = assertThrows(DomainException.class, this::enrol);
     assertEquals(Kind.RATE_LIMITED, limited.kind());
     assertEquals(120, limited.retryAfterSeconds());
@@ -372,6 +373,56 @@ class OfflineCodeServiceTest {
     otherKey[5] = 9;
     var rotated = service(new OfflineCodeCipher(Base64.getEncoder().encodeToString(otherKey)));
     assertTrue(rotated.consume(code(device, clock.now), clock.now).isEmpty());
+  }
+
+  @Test
+  void aSecretThatNoLongerOpensSendsThePhoneBackToEnrolment() {
+    var device = enrol();
+    byte[] otherKey = new byte[32];
+    otherKey[5] = 9;
+    var rotated = service(new OfflineCodeCipher(Base64.getEncoder().encodeToString(otherKey)));
+    assertFails(Kind.CONFLICT, "OFFLINE_DEVICE_NOT_ENROLLED",
+        () -> rotated.contact(holder, session, "MEMBER", new DeviceContactRequest(device.deviceId())));
+
+    // The sealed secret copied into another account's row opens for neither account.
+    var row = devices.rows.get(holder);
+    UUID thief = UUID.randomUUID();
+    devices.rows.put(holder, new OfflineDevice(row.account(), thief, row.cardId(), row.deviceId(),
+        row.installationDigest(), row.sessionId(), row.secretCipher(), row.enrolledAt(), row.lastContactAt(),
+        row.expiresAt(), null));
+    assertTrue(scan(code(device, clock.now)).isEmpty());
+  }
+
+  @Test
+  void locksAreTakenInOneOrderAndNeverForAForgedCode() {
+    var device = enrol();
+    var enrolOrder = inOrder(repository, devices.repository, actors);
+    enrolOrder.verify(repository).memberForUpdate(holder);
+    enrolOrder.verify(devices.repository).ofAccountForUpdate(holder);
+    enrolOrder.verify(actors).requireRole(holder, session, "MEMBER");
+    enrolOrder.verify(devices.repository).replace(any());
+
+    assertTrue(scan(OfflineCodes.code(new byte[32], device.deviceId(), OfflineCodes.step(clock.now, STEP))).isEmpty());
+    assertTrue(scan(code(device, START.plusSeconds(600))).isEmpty(), "genuine, but far outside the steps");
+    verify(repository, never()).holdMember(any());
+    verify(devices.repository, never()).byDeviceIdForUpdate(any());
+    verifyNoInteractions(sessions);
+
+    assertTrue(scan(code(device, clock.now)).isPresent());
+    var scanOrder = inOrder(repository, devices.repository, sessions);
+    scanOrder.verify(repository).holdMember(holder);
+    scanOrder.verify(devices.repository).byDeviceIdForUpdate(device.deviceId());
+    scanOrder.verify(sessions).ended(holder, session);
+    scanOrder.verify(devices.repository).useStep(eq(device.deviceId()), anyLong());
+  }
+
+  @Test
+  void anotherSignInHasItsOwnEnrolmentAllowance() {
+    UUID stolen = UUID.randomUUID();
+    when(limits.reserve(eq("offline-device:" + holder + ":" + stolen), anyInt(), any())).thenReturn(3600L);
+    assertEquals(Kind.RATE_LIMITED, assertThrows(DomainException.class,
+        () -> service.enrol(holder, stolen, "MEMBER", new EnrolDeviceRequest(UUID.randomUUID()))).kind());
+    assertNotNull(enrol().secret(), "the owner's new sign-in still enrols");
   }
 
   @Test

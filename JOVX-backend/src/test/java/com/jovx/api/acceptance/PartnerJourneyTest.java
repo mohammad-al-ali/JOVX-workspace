@@ -3254,12 +3254,14 @@ class PartnerJourneyTest {
         assertEquals(201,offlineScan(shop,call("POST","/api/v1/member/scan-token",null,member.access()).text("token")).status());
         assertEquals(201,offlineScan(shop,m.code()).status());
 
-        // Two tills, one code: one of them buys.
-        TIME.advance(Duration.ofSeconds(30));String raced=offlineCode(device,TIME.instant());
-        var auth=login(shop.phone(),"048291");var till=new Partner(auth.access(),shop.created());var barrier=new CyclicBarrier(2);
+        // Two partners, one code at the same moment: one of them buys.
+        TIME.advance(Duration.ofSeconds(30));String raced=offlineCode(device,TIME.instant());var other=shop();
+        var auth=login(shop.phone(),"048291");var till=new Partner(auth.access(),shop.created());
+        var otherAuth=login(other.phone(),"048291");var otherTill=new Partner(otherAuth.access(),other.created());
+        var barrier=new CyclicBarrier(2);
         try(var executor=Executors.newFixedThreadPool(2)){
-            Callable<Response> task=()->{barrier.await(5,TimeUnit.SECONDS);return scanMember(till.access(),till,raced);};
-            var a=executor.submit(task);var b=executor.submit(task);
+            var a=executor.submit(()->{barrier.await(5,TimeUnit.SECONDS);return scanMember(till.access(),till,raced);});
+            var b=executor.submit(()->{barrier.await(5,TimeUnit.SECONDS);return scanMember(otherTill.access(),otherTill,raced);});
             var statuses=new ArrayList<>(List.of(a.get(20,TimeUnit.SECONDS).status(),b.get(20,TimeUnit.SECONDS).status()));Collections.sort(statuses);
             assertEquals(List.of(201,400),statuses);
         }
@@ -3340,7 +3342,7 @@ class PartnerJourneyTest {
         assertRefused(offlineScan(shop,offlineCode(fourth,TIME.instant())),"the card is suspended");
         assertEquals("CARD_NOT_ACTIVE",enrolPhone(login(m.phone(),"112233").access(),UUID.randomUUID()).text("code"));
 
-        // Ten enrolments in 24 hours for one account.
+        // Ten enrolments in 24 hours for one sign-in.
         var busy=claimedMember(root,plan(root,"حد "+UUID.randomUUID(),6,true));String access=login(busy.phone(),"048291").access();
         for(int i=0;i<10;i++)assertEquals(200,enrolPhone(access,UUID.randomUUID()).status());
         var limited=enrolPhone(access,UUID.randomUUID());

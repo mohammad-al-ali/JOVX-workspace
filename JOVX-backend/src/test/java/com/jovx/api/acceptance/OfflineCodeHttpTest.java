@@ -181,7 +181,7 @@ class OfflineCodeHttpTest {
   OfflineDevice stored() {
     var row = ArgumentCaptor.forClass(OfflineDevice.class);
     verify(devices).replace(row.capture());
-    when(devices.ofAccount(actor)).thenReturn(Optional.of(row.getValue()));
+    when(devices.ofAccountForUpdate(actor)).thenReturn(Optional.of(row.getValue()));
     when(devices.byDeviceId(row.getValue().deviceId())).thenReturn(Optional.of(row.getValue()));
     when(devices.byDeviceIdForUpdate(row.getValue().deviceId())).thenReturn(Optional.of(row.getValue()));
     when(devices.contact(eq(actor), eq(row.getValue().deviceId()), any(), any())).thenReturn(true);
@@ -216,7 +216,7 @@ class OfflineCodeHttpTest {
     assertEquals(serverTime.plus(Duration.ofDays(7)), Instant.parse(field(enrolled.body(), "expiresAt")));
     // The service re-checks the stored account and session inside its transaction.
     verify(sessions).requireRole(actor, session, "MEMBER");
-    verify(limiter).reserve("offline-device:" + actor, 10, Duration.ofHours(24));
+    verify(limiter).reserve("offline-device:" + actor + ":" + session, 10, Duration.ofHours(24));
     verify(notifications).notify(eq(actor), eq("OFFLINE_DEVICE_ENROLLED"), anyString(), anyString(), any(), any());
 
     var row = stored();
@@ -303,7 +303,7 @@ class OfflineCodeHttpTest {
   }
 
   @Test
-  void theAnsweredSecretMakesTheCodeOfTheContract() throws Exception {
+  void theAnsweredSecretAndDeviceIdMakeAWellFormedCodeOfTheStoredPhone() throws Exception {
     aCardOf(actor);
     var enrolled = send("PUT", DEVICE, enrolBody(), token("MEMBER"));
     assertEquals(200, enrolled.statusCode(), enrolled.body());

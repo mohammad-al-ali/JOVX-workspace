@@ -78,12 +78,13 @@ public class OfflineCodeService {
   }
 
   /**
-   * Makes this phone the account's only one and answers its secret, this once. Safe to repeat: a retry
-   * after a lost answer simply enrols again, and whatever was answered before stops working.
+   * Makes this phone the account's only one and answers its secret, this once. Safe to repeat: every call
+   * enrols again, and whatever was answered before stops working. The limit counts per sign-in, so that
+   * somebody else's sign-in cannot use up the account's enrolments.
    */
   public EnrolledDevice enrol(UUID actor, UUID sid, String role, EnrolDeviceRequest r) {
     requireConfigured();
-    long wait = limits.reserve("offline-device:" + actor, MAX_ENROLMENTS, ENROLMENT_WINDOW);
+    long wait = limits.reserve("offline-device:" + actor + ":" + sid, MAX_ENROLMENTS, ENROLMENT_WINDOW);
     if (wait > 0) throw DomainException.rateLimited("RATE_LIMITED", wait);
     return tx.execute(s -> {
       Presented p = presented(actor, sid, role);
@@ -94,10 +95,10 @@ public class OfflineCodeService {
       byte[] secret = new byte[OfflineCodes.SECRET_BYTES];
       RANDOM.nextBytes(secret);
       String installation = MemberSelfService.digest(r.installationId().toString());
-      boolean samePhone = devices.ofAccount(actor).filter(d -> d.installationDigest().equals(installation)).isPresent();
+      boolean samePhone = p.device().filter(d -> d.installationDigest().equals(installation)).isPresent();
       Instant expires = expiry(now, p.member());
       devices.replace(new OfflineDevice(actor, p.holder(), p.card().id(), deviceId, installation, sid,
-          cipher.seal(secret, deviceId), now, now, expires, null));
+          cipher.seal(secret, binding(deviceId, actor, p.holder(), p.card().id())), now, now, expires, null));
       repository.event(p.holder(), actor, "OFFLINE_DEVICE_ENROLLED", now);
       // The same installation signing in again is not news; any other phone is (owner decision 2026-11-30).
       if (!samePhone) notices.offlineDeviceEnrolled(actor, now);
@@ -110,7 +111,9 @@ public class OfflineCodeService {
 
   /**
    * The phone is online: its codes work for another {@code validity}, and it learns the server's time.
-   * Repeating it changes nothing but the dates. NOT_ENROLLED tells the app to enrol again.
+   * Repeating it changes nothing but the dates. NOT_ENROLLED tells the app to enrol again: the account's
+   * phone is another one by now, another sign-in enrolled it, or its secret no longer opens (a changed
+   * environment key).
    */
   public DeviceStatus contact(UUID actor, UUID sid, String role, DeviceContactRequest r) {
     requireConfigured();
@@ -120,10 +123,12 @@ public class OfflineCodeService {
       Presented p = presented(actor, sid, role);
       Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
       // Only the sign-in that enrolled the phone renews it, and only for the card it was enrolled with.
-      devices.ofAccount(actor)
+      OfflineDevice device = p.device()
           .filter(d -> d.deviceId().equals(r.deviceId()) && d.sessionId().equals(sid)
               && d.holder().equals(p.holder()) && d.cardId().equals(p.card().id()))
           .orElseThrow(() -> fail(Kind.CONFLICT, NOT_ENROLLED));
+      var secret = open(device).orElseThrow(() -> fail(Kind.CONFLICT, NOT_ENROLLED));
+      Arrays.fill(secret, (byte) 0);
       Instant expires = expiry(now, p.member());
       if (!devices.contact(actor, r.deviceId(), now, expires)) throw fail(Kind.CONFLICT, NOT_ENROLLED);
       return new DeviceStatus(r.deviceId(), (int) step.toSeconds(), now, expires);
@@ -140,28 +145,46 @@ public class OfflineCodeService {
     var parsed = OfflineCodes.parse(code);
     if (parsed.isEmpty() || !cipher.configured()) return Optional.empty();
     var claim = parsed.get();
-    var seen = devices.byDeviceId(claim.deviceId());
+    // Proven before anything is locked: a made-up code that names a real phone holds nobody up.
+    var seen = devices.byDeviceId(claim.deviceId()).filter(d -> genuine(d, claim));
     if (seen.isEmpty()) return Optional.empty();
+    if (Math.abs(claim.step() - OfflineCodes.step(now, step)) > skewSteps) return Optional.empty();
     // The member is held before the device row is locked: a deletion takes them in that order too.
     repository.holdMember(seen.get().holder());
-    // Before the row lock as well: the account row is read here, and an enrolment reads it first too.
-    if (sessions.ended(seen.get().account(), seen.get().sessionId())) return Optional.empty();
-    // Read again under the lock: an enrolment that replaced the phone has committed by now.
-    var locked = devices.byDeviceIdForUpdate(claim.deviceId()).filter(d -> d.sessionId().equals(seen.get().sessionId()));
+    // Read again under the lock: an enrolment that replaced the phone has committed by now, and every
+    // enrolment makes a new device id and a new sealed secret.
+    var locked = devices.byDeviceIdForUpdate(claim.deviceId())
+        .filter(d -> d.secretCipher().equals(seen.get().secretCipher()) && d.account().equals(seen.get().account())
+            && d.sessionId().equals(seen.get().sessionId()));
     if (locked.isEmpty()) return Optional.empty();
     OfflineDevice device = locked.get();
-    var secret = cipher.open(device.secretCipher(), device.deviceId());
-    if (secret.isEmpty()) return Optional.empty();
-    boolean genuine = OfflineCodes.matches(secret.get(), claim);
-    Arrays.fill(secret.get(), (byte) 0);
-    if (!genuine) return Optional.empty();
-    if (Math.abs(claim.step() - OfflineCodes.step(now, step)) > skewSteps) return Optional.empty();
+    // After the row lock, so that a sign-out which committed while this scan waited for the row is seen. It
+    // reads the account without locking it: the scan row written next references that account, and an
+    // enrolment locks the device row before the account.
+    if (sessions.ended(device.account(), device.sessionId())) return Optional.empty();
     if (!now.isBefore(device.expiresAt())) return Optional.empty();
     boolean family = !device.account().equals(device.holder());
     if (family && !families.currentHolder(device.account()).filter(device.holder()::equals).isPresent())
       return Optional.empty();
     if (!devices.useStep(device.deviceId(), claim.step())) return Optional.empty();
     return Optional.of(new UUID[] {device.holder(), device.cardId(), family ? device.account() : null});
+  }
+
+  private boolean genuine(OfflineDevice device, OfflineCodes.Claim claim) {
+    var secret = open(device);
+    if (secret.isEmpty()) return false;
+    boolean matches = OfflineCodes.matches(secret.get(), claim);
+    Arrays.fill(secret.get(), (byte) 0);
+    return matches;
+  }
+
+  private Optional<byte[]> open(OfflineDevice d) {
+    return cipher.open(d.secretCipher(), binding(d.deviceId(), d.account(), d.holder(), d.cardId()));
+  }
+
+  /** What a sealed secret is tied to: all of it must still be what the row says. */
+  private static String binding(String deviceId, UUID account, UUID holder, UUID card) {
+    return deviceId + "|" + account + "|" + holder + "|" + card;
   }
 
   private Instant expiry(Instant now, Member member) {
@@ -173,34 +196,33 @@ public class OfflineCodeService {
     if (!cipher.configured()) throw fail(Kind.UNAVAILABLE, NOT_CONFIGURED);
   }
 
-  private record Presented(UUID holder, Member member, Card card) {}
+  private record Presented(UUID holder, Member member, Card card, Optional<OfflineDevice> device) {}
 
   /**
-   * Whose card the account shows, with the same checks and lock order as the online QR token
-   * ({@link MemberSelfService#scanToken}): the holder's membership row is locked first.
+   * Whose card the account shows, with the checks of the online QR token ({@link MemberSelfService#scanToken}),
+   * and the account's device row, locked. Lock order: the holder's membership (as card suspension and family
+   * removal take it before they drop device rows), then the device row, then the account itself. A scan
+   * locks the device row and then touches the account (the scan row references it), so the account must
+   * never be locked first here.
    */
   private Presented presented(UUID actor, UUID sid, String role) {
     boolean family = FamilyAccessPolicy.ROLE.equals(role);
     if (!family && !"MEMBER".equals(role)) throw fail(Kind.FORBIDDEN, "FORBIDDEN");
-    final UUID holder;
-    final Member m;
-    if (family) {
-      holder = families.currentHolder(actor).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"));
-      m = repository.memberForUpdate(holder).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"));
-      actors.requireRole(actor, sid, role);
-      // Read again under the lock: a removal that held the membership first has committed by now.
-      if (!families.currentHolder(actor).filter(holder::equals).isPresent())
-        throw fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND");
-    } else {
-      actors.requireRole(actor, sid, role);
-      holder = actor;
-      m = repository.memberForUpdate(holder).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"));
-    }
+    UUID holder = family
+        ? families.currentHolder(actor).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"))
+        : actor;
+    Optional<Member> membership = repository.memberForUpdate(holder);
+    Optional<OfflineDevice> device = devices.ofAccountForUpdate(actor);
+    actors.requireRole(actor, sid, role);
+    Member m = membership.orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"));
+    // Read again under the lock: a removal that held the membership first has committed by now.
+    if (family && !families.currentHolder(actor).filter(holder::equals).isPresent())
+      throw fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND");
     if (Terms.state(clock.instant(), m.expiresAt()) != MembershipState.ACTIVE)
       throw fail(Kind.CONFLICT, "MEMBERSHIP_EXPIRED");
     Card card = repository.cardOf(holder).filter(c -> c.status() == CardStatus.ASSIGNED)
         .orElseThrow(() -> fail(Kind.CONFLICT, "CARD_NOT_ACTIVE"));
-    return new Presented(holder, m, card);
+    return new Presented(holder, m, card, device);
   }
 
   private static DomainException fail(Kind kind, String code) {

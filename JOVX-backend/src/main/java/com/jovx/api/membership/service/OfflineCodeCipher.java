@@ -16,7 +16,8 @@ import org.springframework.stereotype.Component;
 /**
  * Keeps device secrets unreadable in the database (owner decision 2026-11-30): AES-256-GCM under a key that
  * comes only from the environment, so a copy of the database alone cannot make a member's code. Each
- * secret is bound to its device id; moved to another row it does not open.
+ * secret is bound to what its row says ({@code binding}: device, account, holder and card); copied into
+ * another row, or beside other values, it does not open.
  */
 @Component
 @Profile("local-postgres")
@@ -49,11 +50,11 @@ class OfflineCodeCipher {
     return key != null;
   }
 
-  String seal(byte[] secret, String deviceId) {
+  String seal(byte[] secret, String binding) {
     byte[] nonce = new byte[NONCE_BYTES];
     RANDOM.nextBytes(nonce);
     try {
-      byte[] sealed = cipher(Cipher.ENCRYPT_MODE, nonce, deviceId).doFinal(secret);
+      byte[] sealed = cipher(Cipher.ENCRYPT_MODE, nonce, binding).doFinal(secret);
       byte[] out = Arrays.copyOf(nonce, NONCE_BYTES + sealed.length);
       System.arraycopy(sealed, 0, out, NONCE_BYTES, sealed.length);
       return Base64.getEncoder().withoutPadding().encodeToString(out);
@@ -62,24 +63,24 @@ class OfflineCodeCipher {
     }
   }
 
-  /** Empty when the text was not sealed with this key for this device. */
-  Optional<byte[]> open(String sealed, String deviceId) {
+  /** Empty when the text was not sealed with this key for this binding. */
+  Optional<byte[]> open(String sealed, String binding) {
     if (key == null || sealed == null) return Optional.empty();
     try {
       byte[] in = Base64.getDecoder().decode(sealed);
       if (in.length <= NONCE_BYTES) return Optional.empty();
-      return Optional.of(cipher(Cipher.DECRYPT_MODE, Arrays.copyOf(in, NONCE_BYTES), deviceId)
+      return Optional.of(cipher(Cipher.DECRYPT_MODE, Arrays.copyOf(in, NONCE_BYTES), binding)
           .doFinal(in, NONCE_BYTES, in.length - NONCE_BYTES));
     } catch (GeneralSecurityException | IllegalArgumentException ex) {
       return Optional.empty();
     }
   }
 
-  private Cipher cipher(int mode, byte[] nonce, String deviceId) throws GeneralSecurityException {
+  private Cipher cipher(int mode, byte[] nonce, String binding) throws GeneralSecurityException {
     if (key == null) throw new IllegalStateException("Offline codes are not configured");
     Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
     cipher.init(mode, key, new GCMParameterSpec(TAG_BITS, nonce));
-    cipher.updateAAD(deviceId.getBytes(StandardCharsets.US_ASCII));
+    cipher.updateAAD(binding.getBytes(StandardCharsets.US_ASCII));
     return cipher;
   }
 }

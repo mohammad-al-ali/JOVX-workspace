@@ -25,7 +25,6 @@ CREATE TABLE "member_offline_devices" (
     CONSTRAINT "member_offline_devices_uq_device" UNIQUE ("device_id"),
     CONSTRAINT "member_offline_devices_chk_device" CHECK ("device_id" ~ '^[0-9a-f]{16}$'),
     CONSTRAINT "member_offline_devices_chk_step" CHECK ("last_step" IS NULL OR "last_step" BETWEEN 0 AND 4294967295),
-    CONSTRAINT "member_offline_devices_chk_dates" CHECK ("last_contact_at" >= "enrolled_at"),
     CONSTRAINT "member_offline_devices_fk_account" FOREIGN KEY ("account_id") REFERENCES "users" ("id"),
     CONSTRAINT "member_offline_devices_fk_holder" FOREIGN KEY ("holder_account_id") REFERENCES "members" ("account_id"),
     CONSTRAINT "member_offline_devices_fk_card" FOREIGN KEY ("card_id") REFERENCES "member_cards" ("id")

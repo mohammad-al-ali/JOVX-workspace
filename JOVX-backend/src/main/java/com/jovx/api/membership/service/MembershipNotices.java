@@ -38,7 +38,8 @@ class MembershipNotices {
   /** Says nothing about the phone: the server knows nothing about it. */
   void offlineDeviceEnrolled(UUID account, Instant now) {
     notifier.notify(account, Notifier.OFFLINE_DEVICE_ENROLLED, "فُعّل رمز بطاقتك على هاتف جديد",
-        "صار هذا الهاتف يعرض رمز بطاقتك دون اتصال. إن لم تكن أنت من فعل ذلك فغيّر رقمك السري فورًا.",
+        "صار هذا الهاتف يعرض رمز بطاقتك دون اتصال. إن لم تكن أنت من فعل ذلك فسجّل الدخول من هاتفك من جديد ليتوقف"
+            + " ذلك الهاتف فورًا، ثم تواصل مع JOVX لتغيير رقمك السري.",
         Map.of(), now);
   }
 
