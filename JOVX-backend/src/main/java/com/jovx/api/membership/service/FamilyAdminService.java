@@ -5,6 +5,7 @@ import com.jovx.api.common.DomainException.Kind;
 import com.jovx.api.membership.dto.MembershipDtos.FamilyOverview;
 import com.jovx.api.membership.repository.MembershipRepository;
 import com.jovx.api.security.api.AdministrationAccess;
+import com.jovx.api.security.api.ErasedAccounts;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -26,15 +27,17 @@ public class FamilyAdminService {
   private final MembershipRepository repository;
   private final FamilyAccountService families;
   private final AdministrationAccess access;
+  private final ErasedAccounts erased;
   private final MembershipNotices notices;
   private final TransactionTemplate tx;
   private final Clock clock;
 
   public FamilyAdminService(
       MembershipRepository repository, FamilyAccountService families, AdministrationAccess access,
-      MembershipNotices notices, @Qualifier("membershipTransactions") TransactionTemplate tx, Clock clock) {
-    this.repository = repository; this.families = families; this.access = access; this.notices = notices;
-    this.tx = tx; this.clock = clock;
+      ErasedAccounts erased, MembershipNotices notices,
+      @Qualifier("membershipTransactions") TransactionTemplate tx, Clock clock) {
+    this.repository = repository; this.families = families; this.access = access; this.erased = erased;
+    this.notices = notices; this.tx = tx; this.clock = clock;
   }
 
   public FamilyOverview list(UUID actor, UUID sid, UUID memberId) {
@@ -48,8 +51,11 @@ public class FamilyAdminService {
   public void remove(UUID actor, UUID sid, UUID memberId, UUID account, String reason) {
     tx.executeWithoutResult(s -> {
       access.require(actor, sid, MembershipAdminService.PERMISSION);
-      // Before the row locks: this and a deletion of the holder lock the member and account rows in opposite order.
+      // A deletion of the holder waits for this, or this for it.
       repository.holdMember(memberId);
+      // The holder's account row before the membership row, as the holder's own commands take them: the
+      // notification below needs the account row, and taking it later could deadlock with the holder.
+      if (erased.erased(memberId)) throw noMember();
       repository.memberForUpdate(memberId).orElseThrow(FamilyAdminService::noMember);
       Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
       if (!families.closeFor(memberId, account, now)) return;

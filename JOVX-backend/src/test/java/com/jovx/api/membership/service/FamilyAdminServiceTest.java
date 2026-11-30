@@ -32,12 +32,13 @@ class FamilyAdminServiceTest {
   private final NotificationErasure erasure = mock(NotificationErasure.class);
   private final AdministrationAccess access = mock(AdministrationAccess.class);
   private final Notifier notifier = mock(Notifier.class);
+  private final ErasedAccounts erased = mock(ErasedAccounts.class);
   private final TransactionTemplate tx = new TransactionTemplate(mock(PlatformTransactionManager.class));
   private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
   private final FamilyAccountService holderSide = new FamilyAccountService(repository, families, accounts, directory,
       mock(ActorAccess.class), mock(ActionLimits.class), erasure, tx, clock);
   private final FamilyAdminService service =
-      new FamilyAdminService(repository, holderSide, access, new MembershipNotices(notifier), tx, clock);
+      new FamilyAdminService(repository, holderSide, access, erased, new MembershipNotices(notifier), tx, clock);
   private final UUID staff = UUID.randomUUID();
   private final UUID session = UUID.randomUUID();
   private final UUID holder = UUID.randomUUID();
@@ -92,10 +93,11 @@ class FamilyAdminServiceTest {
 
     service.remove(staff, session, holder, sara, "  the phone's owner does not know the holder  ");
 
-    var order = inOrder(access, repository, families, accounts, erasure, notifier);
+    var order = inOrder(access, repository, erased, families, accounts, erasure, notifier);
     order.verify(access).require(staff, session, "member.manage");
     order.verify(repository).holdMember(holder);
-    // The holder's membership row before the family account's own row, as on the holder's side.
+    // The holder's account row, then the membership row, then the family account's own row: the holder's order.
+    order.verify(erased).erased(holder);
     order.verify(repository).memberForUpdate(holder);
     order.verify(families).markRemoved(sara, NOW);
     order.verify(repository).dropScanTokensShownBy(sara);
@@ -154,10 +156,18 @@ class FamilyAdminServiceTest {
   }
 
   @Test
+  void aHolderBeingDeletedIsNoLongerAMember() {
+    when(erased.erased(holder)).thenReturn(true);
+    assertFails("MEMBER_NOT_FOUND", () -> service.remove(staff, session, holder, sara, null));
+    verify(repository, never()).memberForUpdate(any());
+    verifyNoInteractions(families, accounts, notifier);
+  }
+
+  @Test
   void aRefusedPermissionReadsAndChangesNothing() {
     doThrow(new DomainException(Kind.FORBIDDEN, "FORBIDDEN")).when(access).require(any(), any(), any());
     assertThrows(DomainException.class, () -> service.list(staff, session, holder));
     assertThrows(DomainException.class, () -> service.remove(staff, session, holder, sara, null));
-    verifyNoInteractions(repository, families, accounts, erasure, notifier);
+    verifyNoInteractions(repository, erased, families, accounts, erasure, notifier);
   }
 }

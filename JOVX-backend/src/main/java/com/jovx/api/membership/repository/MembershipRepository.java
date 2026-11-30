@@ -270,7 +270,8 @@ public final class MembershipRepository {
   }
 
   public void event(UUID member, UUID actor, String action, Instant now) {
-    event(member, actor, action, null, now);
+    jdbc.update("INSERT INTO membership_events(id,member_account_id,actor_id,action,created_at) VALUES (?,?,?,?,?)",
+        UUID.randomUUID().toString(), member.toString(), actor.toString(), action, ts(now));
   }
 
   /** The reason is what staff typed for the action (V29); null when none was given. */

@@ -68,9 +68,10 @@ public class FamilyAccountService {
   }
 
   /**
-   * Administration removes a holder's family account. The caller owns the transaction, has checked the staff
-   * permission and has locked the holder's membership, so the lock order stays the holder's own. False when
-   * the account was removed before; another holder's account is as unknown as one that never existed.
+   * Closes one family account of this holder, for the holder and for administration. The caller owns the
+   * transaction, has checked who is asking and has locked the holder's membership row, which comes before the
+   * family account's own row. False when the account was removed before; another holder's account is as
+   * unknown as one that never existed.
    */
   boolean closeFor(UUID holder, UUID account, Instant now) {
     var found = families.find(account).filter(f -> f.holder().equals(holder))

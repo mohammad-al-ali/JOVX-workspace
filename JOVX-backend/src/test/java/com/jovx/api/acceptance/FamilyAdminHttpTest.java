@@ -11,6 +11,8 @@ import com.jovx.api.membership.repository.FamilyAccountRepository;
 import com.jovx.api.membership.repository.MembershipRepository;
 import com.jovx.api.notifications.service.NotificationService;
 import com.jovx.api.security.api.AccountDirectory;
+import com.jovx.api.security.api.ErasedAccounts;
+import com.jovx.api.security.api.MemberAccountErasure;
 import com.jovx.api.security.api.FamilyAccounts;
 import com.jovx.api.security.internal.sessions.AttemptLimiter;
 import com.jovx.api.security.internal.sessions.AuthFailure;
@@ -62,6 +64,7 @@ class FamilyAdminHttpTest {
   @MockitoBean FamilyAccounts accounts;
   @MockitoBean AccountDirectory directory;
   @MockitoBean NotificationService notifications;
+  @MockitoBean(extraInterfaces = MemberAccountErasure.class) ErasedAccounts erased;
   @TestBean(name = "membershipTransactions", methodName = "noDatabaseTransactions") TransactionTemplate membershipTx;
   final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
   final UUID staff = UUID.randomUUID();
@@ -226,11 +229,12 @@ class FamilyAdminHttpTest {
     verify(memberships).event(eq(holder), eq(staff), eq("FAMILY_ACCOUNT_REMOVED"), eq("not the family's phone"), any());
     verify(notifications).notify(eq(holder), eq("FAMILY_ACCOUNT_REMOVED"), anyString(), anyString(), eq(Map.of()), any());
 
-    for (String body : Arrays.asList(null, "{}", "{\"reason\":null}", "{\"reason\":\"  \"}")) {
+    // "" is an empty body sent as application/json, which is what an HTTP client without a reason does.
+    for (String body : Arrays.asList(null, "", "{}", "{\"reason\":null}", "{\"reason\":\"  \"}")) {
       var again = send("POST", removal, body, token("SUPER_ADMIN"));
       assertEquals(204, again.statusCode(), body + " " + again.body());
     }
-    verify(memberships, times(4)).event(eq(holder), eq(staff), eq("FAMILY_ACCOUNT_REMOVED"), isNull(), any());
+    verify(memberships, times(5)).event(eq(holder), eq(staff), eq("FAMILY_ACCOUNT_REMOVED"), isNull(), any());
   }
 
   @Test
