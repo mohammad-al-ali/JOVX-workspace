@@ -35,3 +35,6 @@ services:
         value: https://github.com/mohammad-al-ali/jovx-releases/releases/download/
       - key: FIREBASE_SERVICE_ACCOUNT_BASE64
         sync: false
+      # Shared cache (Redis). Optional: without it everything is computed from the database.
+      - key: REDIS_URL
+        sync: false

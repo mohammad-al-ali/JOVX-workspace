@@ -8,6 +8,9 @@ import static org.mockito.Mockito.*;
 
 import com.jovx.api.catalog.model.CatalogModels.*;
 import com.jovx.api.catalog.repository.CatalogRepository;
+import com.jovx.api.common.cache.InMemorySharedCache;
+import com.jovx.api.common.cache.SharedCache;
+import com.jovx.api.partners.api.PartnerListingChanged;
 import com.jovx.api.partners.service.PartnerLookupService;
 import com.jovx.api.partners.api.PartnerLookup.ListedStore;
 import com.jovx.api.security.internal.sessions.AuthSessionService;
@@ -24,7 +27,9 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
@@ -49,6 +54,7 @@ class TopDiscountHttpTest {
   static final UUID DRINKS = UUID.fromString("7f0b1c1e-0002-4a00-8000-000000000002");
   static final Instant CREATED = Instant.parse("2026-11-01T00:00:00Z");
   @LocalServerPort int port;
+  @Autowired ApplicationEventPublisher events;
   @MockitoBean AuthSessionService sessions;
   @MockitoBean CatalogRepository repository;
   @MockitoBean PartnerLookupService partners;
@@ -63,8 +69,15 @@ class TopDiscountHttpTest {
         "SYP", null, 600, false, null, ReviewStatus.APPROVED, null, true, 1, CREATED, CREATED);
   }
 
+  static final InMemorySharedCache SHARED = new InMemorySharedCache();
+
   @TestConfiguration
   static class Stub {
+    /** Same bean name as the production cache, so it replaces it. */
+    @Bean SharedCache sharedCache() {
+      return SHARED;
+    }
+
     @Bean DataSource identityDataSource() {
       return new DriverManagerDataSource("jdbc:postgresql://127.0.0.1:1/top_discounts_http_only", "unused", "unused");
     }
@@ -94,12 +107,12 @@ class TopDiscountHttpTest {
     r.add("jovx.wallets.low-balance-alerts-enabled", () -> "false");
     r.add("jovx.membership.expiry-reminders-enabled", () -> "false");
     r.add("jovx.storage.cleanup-enabled", () -> "false");
-    // Every request loads again, so one test's stand-in answers never reach another test.
-    r.add("jovx.catalog.top-discounts.cache", () -> "0s");
+    r.add("jovx.cache.redis-url", () -> ""); // the shared cache is the in-memory stand-in below
   }
 
   @BeforeEach
   void twoStoresInTwoCities() {
+    SHARED.invalidate("catalog:top-discounts:v1"); // one test's stand-in answers never reach another test
     when(partners.listedStores()).thenReturn(List.of(near, far));
     when(repository.categories(false)).thenReturn(List.of(new Category(SWEETS, "حلويات", 1, true), new Category(DRINKS, "مشروبات", 2, true)));
     when(repository.images(anyCollection())).thenReturn(Map.of());
@@ -142,6 +155,20 @@ class TopDiscountHttpTest {
     verify(repository, atLeastOnce()).topOffers(List.of(near.id(), far.id()),
         List.of(new BigDecimal("10"), new BigDecimal("10")), List.of(CITY, OTHER_CITY), new BigDecimal("5"));
     verifyNoInteractions(sessions);
+  }
+
+  @Test
+  void theListIsServedFromTheSharedCacheUntilAPartnerListingChangeDropsIt() throws Exception {
+    String first = send("GET", TOP).body();
+    when(repository.topOffers(any(), any(), any(), any())).thenReturn(List.of(new TopOffer(kunafa, 24_750, CITY)));
+    assertEquals(first, send("GET", TOP).body(), "the stored candidates");
+    assertEquals(first, send("GET", TOP + "?cityId=" + OTHER_CITY).body(), "ranked per request from the same candidates");
+    verify(repository, times(1)).topOffers(any(), any(), any(), any());
+
+    events.publishEvent(new PartnerListingChanged()); // what the partners module publishes when a store is suspended
+
+    assertEquals("{\"items\":[" + item(kunafa, near, "حلويات", 24_750, 17) + "]}", send("GET", TOP).body());
+    verify(repository, times(2)).topOffers(any(), any(), any(), any());
   }
 
   @Test

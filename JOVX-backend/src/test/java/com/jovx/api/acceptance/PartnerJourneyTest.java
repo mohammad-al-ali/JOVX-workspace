@@ -85,7 +85,7 @@ class PartnerJourneyTest {
         r.add("jovx.security.jwt.private-key",()->privateKey.toUri().toString());
         r.add("jovx.security.jwt.issuer",()->"https://identity.jovx.test");
         r.add("jovx.security.jwt.audience",()->"jovx-api");
-        r.add("jovx.storage.local-dir",()->IMAGES.toString());r.add("jovx.catalog.top-discounts.cache",()->"0s");
+        r.add("jovx.storage.local-dir",()->IMAGES.toString());r.add("jovx.cache.redis-url",()->"");
         r.add("jovx.releases.ci-token",()->CI_TOKEN);r.add("jovx.releases.ci-actor-id",()->CI_ACTOR.toString());
         r.add("jovx.notifications.dispatch-enabled",()->"false");r.add("jovx.wallets.low-balance-alerts-enabled",()->"false");r.add("jovx.membership.expiry-reminders-enabled",()->"false");r.add("jovx.storage.cleanup-enabled",()->"false");
     }

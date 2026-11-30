@@ -9,6 +9,8 @@ import com.jovx.api.catalog.dto.CatalogDtos.TopDiscountItem;
 import com.jovx.api.catalog.model.CatalogModels.*;
 import com.jovx.api.catalog.repository.CatalogRepository;
 import com.jovx.api.common.DomainException;
+import com.jovx.api.common.cache.InMemorySharedCache;
+import com.jovx.api.common.cache.SharedCache;
 import com.jovx.api.common.storage.ImageStore;
 import com.jovx.api.partners.api.PartnerLookup;
 import com.jovx.api.partners.api.PartnerLookup.ListedStore;
@@ -38,8 +40,10 @@ class TopDiscountServiceTest {
   final PartnerLookup partners = mock(PartnerLookup.class);
   final ImageStore images = mock(ImageStore.class);
   final Hands clock = new Hands("2026-11-30T09:00:00Z");
+  final InMemorySharedCache shared = new InMemorySharedCache();
+  final TopDiscountCache cache = new TopDiscountCache(shared, Duration.ofHours(1));
   final TopDiscountService service =
-      new TopDiscountService(repository, partners, images, clock, new BigDecimal("5"), Duration.ofMinutes(5));
+      new TopDiscountService(repository, partners, images, cache, clock, new BigDecimal("5"));
   final List<ListedStore> stores = new ArrayList<>();
   final List<TopOffer> offers = new ArrayList<>();
 
@@ -112,31 +116,69 @@ class TopDiscountServiceTest {
   }
 
   @Test
-  void theCandidatesAreLoadedOnceInFiveMinutes() {
+  void theCandidatesComeFromTheSharedCacheUntilSomethingChanges() {
     offer("أ", DAMASCUS, SWEETS, 1000, 500);
-    names(null, null);
+    assertEquals(List.of("أ"), names(null, null));
     names(DAMASCUS, 3);
-    offer("ب", DAMASCUS, DRINKS, 1000, 400);
-    clock.now = clock.now.plusSeconds(299);
-    assertEquals(List.of("أ"), names(null, null), "still the kept answer");
+    offer("ب", DAMASCUS, DRINKS, 1000, 400); // in the database, but nothing announced the change
+    assertEquals(List.of("أ"), names(null, null), "still the stored answer");
     verify(repository, times(1)).topOffers(any(), any(), any(), any());
+    assertEquals(Duration.ofHours(1), shared.ttls.get(TopDiscountCache.NAME), "it expires by itself after an hour");
 
-    clock.now = clock.now.plusSeconds(1);
-    assertEquals(List.of("ب", "أ"), names(null, null));
+    cache.changed();
+    assertEquals(List.of("ب", "أ"), names(null, null), "the change is visible at once");
     verify(repository, times(2)).topOffers(any(), any(), any(), any());
   }
 
   @Test
-  void aNewSyrianDayDropsTheKeptAnswerSoTheRotationTurnsAtMidnight() {
+  void aChangeCommittedWhileLoadingKeepsTheOldDataOutOfTheCache() {
+    offer("أ", DAMASCUS, SWEETS, 1000, 500);
+    when(repository.topOffers(any(), any(), any(), any())).thenAnswer(i -> {
+      cache.changed(); // somebody commits a change after this load started reading
+      return offers;
+    });
+    assertEquals(List.of("أ"), names(null, null), "this request still gets an answer");
+    assertEquals(0, shared.writes, "but what it read may be older than the change, so it is not stored");
+    assertTrue(shared.values.isEmpty());
+  }
+
+  @Test
+  void aNewSyrianDayIgnoresYesterdaysEntrySoTheRotationTurnsAtMidnight() {
     offer("أ", DAMASCUS, SWEETS, 1000, 500);
     clock.now = Instant.parse("2026-11-30T20:58:00Z"); // 23:58 in Syria
     names(null, null);
     clock.now = Instant.parse("2026-11-30T20:59:59Z");
     names(null, null);
     verify(repository, times(1)).topOffers(any(), any(), any(), any());
-    clock.now = Instant.parse("2026-11-30T21:00:00Z"); // midnight in Syria, two minutes into the kept answer
+    clock.now = Instant.parse("2026-11-30T21:00:00Z"); // midnight in Syria, two minutes into the stored entry
     names(null, null);
     verify(repository, times(2)).topOffers(any(), any(), any(), any());
+  }
+
+  @Test
+  void withoutACacheOrWhileItDoesNotAnswerEveryRequestLoadsFromTheDatabase() {
+    offer("أ", DAMASCUS, SWEETS, 1000, 500);
+    shared.answers = false;
+    assertEquals(List.of("أ"), names(null, null));
+    assertEquals(List.of("أ"), names(null, null));
+    verify(repository, times(2)).topOffers(any(), any(), any(), any());
+    assertEquals(0, shared.writes);
+
+    var direct = new TopDiscountService(repository, partners, images,
+        new TopDiscountCache(new SharedCache.Off(), Duration.ofHours(1)), clock, new BigDecimal("5"));
+    assertEquals(1, direct.topDiscounts(null, null).items().size());
+    assertEquals(1, direct.topDiscounts(null, null).items().size());
+    verify(repository, times(4)).topOffers(any(), any(), any(), any());
+  }
+
+  @Test
+  void anEntryThatCannotBeReadIsLoadedAgainAndReplaced() {
+    shared.values.put(TopDiscountCache.NAME, "{\"day\":\"not a number\"");
+    offer("أ", DAMASCUS, SWEETS, 1000, 500);
+    assertEquals(List.of("أ"), names(null, null));
+    assertTrue(shared.values.get(TopDiscountCache.NAME).startsWith("{\"day\":"), shared.values.toString());
+    names(null, null);
+    verify(repository, times(1)).topOffers(any(), any(), any(), any());
   }
 
   @Test
@@ -155,22 +197,13 @@ class TopDiscountServiceTest {
   }
 
   @Test
-  void aFailedLoadServesTodaysLastAnswerForAShortWhileAndFailsWhenThereIsNone() {
+  void aFailedLoadFailsTheRequestAndStoresNothing() {
     when(partners.listedStores()).thenThrow(new IllegalStateException("database down"));
-    assertThrows(IllegalStateException.class, () -> service.topDiscounts(null, null), "nothing to fall back on");
-
+    assertThrows(IllegalStateException.class, () -> service.topDiscounts(null, null));
+    assertEquals(0, shared.writes);
     doReturn(stores).when(partners).listedStores();
     offer("أ", DAMASCUS, SWEETS, 1000, 500);
-    assertEquals(List.of("أ"), names(null, null));
-    clock.now = clock.now.plusSeconds(300);
-    doThrow(new IllegalStateException("database down")).when(partners).listedStores();
-    assertEquals(List.of("أ"), names(null, null), "the last answer of the same day");
-    assertEquals(List.of("أ"), names(null, null));
-    verify(partners, times(3)).listedStores(); // the second request did not retry the failed load
-    clock.now = clock.now.plus(TopDiscountService.RETRY_AFTER_FAILURE);
-    doReturn(stores).when(partners).listedStores();
-    offer("ب", DAMASCUS, DRINKS, 1000, 400);
-    assertEquals(List.of("ب", "أ"), names(null, null), "the next load is tried again shortly after");
+    assertEquals(List.of("أ"), names(null, null), "the next request loads again");
   }
 
   @Test
@@ -189,7 +222,7 @@ class TopDiscountServiceTest {
   @Test
   void aFloorOutsideZeroToHundredStopsTheStart() {
     for (String bad : List.of("-1", "100.5"))
-      assertThrows(IllegalStateException.class, () -> new TopDiscountService(repository, partners, images, clock,
-          new BigDecimal(bad), Duration.ofMinutes(5)));
+      assertThrows(IllegalStateException.class, () -> new TopDiscountService(repository, partners, images, cache, clock,
+          new BigDecimal(bad)));
   }
 }

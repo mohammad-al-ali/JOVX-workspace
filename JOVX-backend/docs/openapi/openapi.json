@@ -9871,7 +9871,7 @@
       "get" : {
         "tags" : [ "top-discount-controller" ],
         "summary" : "Home: biggest discounts",
-        "description" : "Public. Up to 8 products in display order, already ranked: show them as they are. Ranked by discount percent (ties: the larger saving); only visible, in-stock products at or above the minimum percent (5 by default); at most one product per partner; categories take daily turns, so the order is the same for everyone during one day (Syria time) while the offers do not change. Offers of cityId come first and slots that city cannot fill come from other cities. The answer may be up to 5 minutes old. 400 INVALID_QUERY when limit is outside 1-8.",
+        "description" : "Public. Up to 8 products in display order, already ranked: show them as they are. Ranked by discount percent (ties: the larger saving); only visible, in-stock products at or above the minimum percent (5 by default); at most one product per partner; categories take daily turns, so the order is the same for everyone during one day (Syria time) while the offers do not change. Offers of cityId come first and slots that city cannot fill come from other cities. Changes to products, stores and partners show at once. 400 INVALID_QUERY when limit is outside 1-8.",
         "operationId" : "topDiscounts",
         "parameters" : [ {
           "name" : "cityId",
