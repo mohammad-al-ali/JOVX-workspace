@@ -70,6 +70,28 @@ class FamilyProvisioningTest {
   }
 
   @Test
+  void aResetStoresTheNewPinEndsTheLockoutAndSignsTheAccountOut() {
+    UUID id = UUID.randomUUID();
+    when(pins.encode("135790")).thenReturn("{bcrypt}new");
+
+    tx.executeWithoutResult(s -> family.resetPin(id, "135790", NOW));
+
+    var stored = db.writes("UPDATE users SET pin_hash=?");
+    assertEquals(1, stored.size());
+    assertTrue(stored.getFirst().contains("failed_pin_attempts=0,locked_until=NULL"));
+    assertTrue(stored.getFirst().contains("status='ACTIVE'"));
+    assertTrue(stored.getFirst().endsWith(id + ", FAMILY_MEMBER]"), stored.getFirst());
+    assertEquals(1, db.writes("UPDATE identity_sessions SET revoked_at").size());
+    assertFalse(String.join("\n", db.log).contains("135790"));
+
+    db.updates = sql -> 0;
+    assertThrows(IllegalStateException.class, () -> tx.executeWithoutResult(s -> family.resetPin(id, "135790", NOW)),
+        "an account of another role, or a closed one");
+    assertThrows(IllegalArgumentException.class, () -> tx.executeWithoutResult(s -> family.resetPin(id, "12345", NOW)));
+    assertThrows(IllegalStateException.class, () -> family.resetPin(id, "135790", NOW), "outside a transaction");
+  }
+
+  @Test
   void closingErasesOnlyAFamilyAccount() {
     UUID id = UUID.randomUUID();
     tx.executeWithoutResult(s -> family.close(id, NOW));

@@ -19,6 +19,12 @@ public interface FamilyAccounts {
     boolean phoneMatches(UUID account, String phone);
 
     /**
+     * Replaces the PIN of a not yet closed FAMILY_MEMBER account, clears its lockout and revokes every
+     * session. For the card holder, when the family member forgot the PIN.
+     */
+    void resetPin(UUID account, String pin, Instant now);
+
+    /**
      * Revokes every session, removes the name, phone (released for reuse) and credential, and marks the
      * account deleted for good. Refuses anything but a not yet deleted FAMILY_MEMBER account.
      */

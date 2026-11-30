@@ -9,6 +9,7 @@ import static org.mockito.Mockito.*;
 import com.jovx.api.common.DomainException;
 import com.jovx.api.common.DomainException.Kind;
 import com.jovx.api.membership.dto.MembershipDtos.CreateFamilyAccountRequest;
+import com.jovx.api.membership.dto.MembershipDtos.FamilyPinRequest;
 import com.jovx.api.membership.model.MembershipModels.*;
 import com.jovx.api.membership.repository.FamilyAccountRepository;
 import com.jovx.api.membership.repository.MembershipRepository;
@@ -243,6 +244,31 @@ class FamilyAccountServiceTest {
   void aRemovedAccountHasNoPage() {
     when(families.find(created)).thenReturn(Optional.of(family(created, NOW.minusSeconds(1))));
     assertFails(Kind.NOT_FOUND, "FAMILY_ACCOUNT_NOT_FOUND", () -> service.profile(created, session));
+  }
+
+  @Test
+  void theHolderGivesAFamilyAccountANewPin() {
+    when(families.find(created)).thenReturn(Optional.of(family(created, null)));
+
+    service.resetPin(holder, session, created, new FamilyPinRequest("135790"));
+
+    var order = inOrder(actors, repository, accounts);
+    order.verify(actors).requireRole(holder, session, "MEMBER");
+    order.verify(repository).memberForUpdate(holder);
+    order.verify(accounts).resetPin(created, "135790", NOW);
+    order.verify(repository).event(holder, holder, "FAMILY_ACCOUNT_PIN_RESET", NOW);
+    assertFalse(new FamilyPinRequest("135790").toString().contains("135790"));
+  }
+
+  @Test
+  void aPinIsNotResetForARemovedAccountOrAnotherHolders() {
+    var request = new FamilyPinRequest("135790");
+    when(families.find(created)).thenReturn(Optional.of(family(created, NOW.minusSeconds(1))));
+    assertFails(Kind.NOT_FOUND, "FAMILY_ACCOUNT_NOT_FOUND", () -> service.resetPin(holder, session, created, request));
+    when(families.find(created)).thenReturn(Optional.of(
+        new FamilyAccount(created, UUID.randomUUID(), UUID.randomUUID(), NOW.minusSeconds(60), null)));
+    assertFails(Kind.NOT_FOUND, "FAMILY_ACCOUNT_NOT_FOUND", () -> service.resetPin(holder, session, created, request));
+    verifyNoInteractions(accounts);
   }
 
   @Test

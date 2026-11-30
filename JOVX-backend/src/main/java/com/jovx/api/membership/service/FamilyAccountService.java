@@ -32,6 +32,7 @@ public class FamilyAccountService {
   static final Duration ADDITION_WINDOW = Duration.ofHours(24);
   static final String ADDED = "FAMILY_ACCOUNT_ADDED";
   static final String REMOVED = "FAMILY_ACCOUNT_REMOVED";
+  static final String PIN_RESET = "FAMILY_ACCOUNT_PIN_RESET";
 
   private final MembershipRepository repository;
   private final FamilyAccountRepository families;
@@ -114,6 +115,22 @@ public class FamilyAccountService {
       families.insert(created);
       repository.event(actor, actor, ADDED, now);
       return view(created, directory.summaries(List.of(account)).get(account));
+    });
+  }
+
+  /**
+   * The holder gives a family account a new PIN, for a forgotten one (owner decision 2026-11-30): the
+   * account is signed out everywhere and its lockout ends.
+   */
+  public void resetPin(UUID actor, UUID sid, UUID account, FamilyPinRequest r) {
+    tx.executeWithoutResult(s -> {
+      actors.requireRole(actor, sid, "MEMBER");
+      repository.memberForUpdate(actor).orElseThrow(FamilyAccountService::noMember);
+      families.find(account).filter(f -> f.holder().equals(actor) && f.removedAt() == null)
+          .orElseThrow(() -> fail(Kind.NOT_FOUND, "FAMILY_ACCOUNT_NOT_FOUND"));
+      Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+      accounts.resetPin(account, r.pin(), now);
+      repository.event(actor, actor, PIN_RESET, now);
     });
   }
 

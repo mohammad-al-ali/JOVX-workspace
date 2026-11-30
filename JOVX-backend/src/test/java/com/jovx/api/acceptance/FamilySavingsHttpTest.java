@@ -393,6 +393,34 @@ class FamilySavingsHttpTest {
   }
 
   @Test
+  void theHolderResetsAFamilyPinAndAFamilyAccountChangesItsOwn() throws Exception {
+    aHolder();
+    String pinPath = ACCOUNTS + "/" + created + "/pin";
+    String newPin = "{\"pin\":\"135790\"}";
+    for (String role : List.of("FAMILY_MEMBER", "ADMIN", "PARTNER"))
+      assertError(403, "FORBIDDEN", send("PUT", pinPath, newPin, token(role)));
+    assertEquals(401, send("PUT", pinPath, newPin, null).statusCode());
+
+    String access = token("MEMBER");
+    for (String invalid : List.of("{}", "{\"pin\":\"12345\"}", "{\"pin\":\"abcdef\"}", "{\"pin\":null}"))
+      assertError(400, "INVALID_REQUEST", send("PUT", pinPath, invalid, access));
+    assertError(404, "FAMILY_ACCOUNT_NOT_FOUND", send("PUT", pinPath, newPin, access));
+    verify(accounts, never()).resetPin(any(), any(), any());
+
+    when(families.find(created)).thenReturn(Optional.of(new FamilyAccount(created, actor, UUID.randomUUID(), NOW, null)));
+    var reset = send("PUT", pinPath, newPin, access);
+    assertEquals(204, reset.statusCode(), reset.body());
+    verify(accounts).resetPin(eq(created), eq("135790"), any());
+
+    String change = "{\"currentPin\":\"048291\",\"newPin\":\"135790\"}";
+    for (String role : List.of("MEMBER", "ADMIN", "PARTNER_EMPLOYEE"))
+      assertError(403, "FORBIDDEN", send("PUT", "/api/v1/account/pin", change, token(role)));
+    var changed = send("PUT", "/api/v1/account/pin", change, token("FAMILY_MEMBER"));
+    assertEquals(204, changed.statusCode(), changed.body());
+    verify(sessions).changeOwnPin(eq(actor), any(), eq("048291"), eq("135790"));
+  }
+
+  @Test
   void anAccountWithoutAHouseholdHasNoSavings() throws Exception {
     assertError(404, "MEMBER_NOT_FOUND", send("GET", SAVINGS, null, token("FAMILY_MEMBER")));
     verify(sales, never()).memberTotals(any());

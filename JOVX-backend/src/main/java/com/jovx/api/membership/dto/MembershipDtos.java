@@ -111,6 +111,13 @@ public final class MembershipDtos {
     }
   }
 
+  public record FamilyPinRequest(@NotNull @Pattern(regexp = "[0-9]{6}") String pin) {
+    @Override
+    public String toString() {
+      return "FamilyPinRequest[redacted]";
+    }
+  }
+
   /** The PIN is never returned: the holder who chose it hands it over. */
   public record FamilyAccountView(UUID id, String name, String phone, Instant createdAt) {
     @Override

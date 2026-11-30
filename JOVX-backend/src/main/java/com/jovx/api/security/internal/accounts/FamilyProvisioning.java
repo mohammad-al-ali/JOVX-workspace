@@ -1,6 +1,7 @@
 package com.jovx.api.security.internal.accounts;
 
 import com.jovx.api.security.api.FamilyAccounts;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
 import javax.sql.DataSource;
@@ -51,6 +52,19 @@ final class FamilyProvisioning implements FamilyAccounts {
         catch (IllegalArgumentException ex) { return false; }
         // A deleted account has no phone.
         return jdbc.queryForList("SELECT phone_e164 FROM users WHERE id=?", String.class, account.toString()).contains(phone);
+    }
+
+    public void resetPin(UUID account, String pin, Instant now) {
+        transaction();
+        SixDigitPinEncoder.validateForCreation(pin);
+        var at = Timestamp.from(now);
+        int changed = jdbc.update("UPDATE users SET pin_hash=?,pin_changed_at=?,failed_pin_attempts=0,locked_until=NULL"
+                + " WHERE id=? AND status='ACTIVE' AND role_id=(SELECT id FROM roles WHERE \"key\"=?)",
+            encoder.encode(pin), at, account.toString(), AccountRole.FAMILY_MEMBER.name());
+        if (changed != 1) throw new IllegalStateException("Only an active family account's PIN can be reset");
+        jdbc.update("UPDATE identity_sessions SET revoked_at=? WHERE account_id=? AND revoked_at IS NULL", at, account.toString());
+        jdbc.update("INSERT INTO identity_auth_events (id,account_id,action,session_id,created_at) VALUES (?,?,'PIN_RESET',NULL,?)",
+            UUID.randomUUID().toString(), account.toString(), at);
     }
 
     public void close(UUID account, Instant now) {

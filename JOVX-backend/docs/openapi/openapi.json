@@ -1418,6 +1418,88 @@
         }
       }
     },
+    "/api/v1/member/family-accounts/{accountId}/pin" : {
+      "put" : {
+        "tags" : [ "family-account-controller" ],
+        "summary" : "Give a family account a new PIN",
+        "description" : "For a forgotten PIN: the holder chooses six digits and hands them over. The account is signed out everywhere and its lockout ends. A family account that knows its PIN changes it itself with PUT /account/pin. 400 INVALID_REQUEST; 404 FAMILY_ACCOUNT_NOT_FOUND, also for a removed account and for another holder's.",
+        "operationId" : "resetFamilyAccountPin",
+        "parameters" : [ {
+          "name" : "accountId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FamilyPinRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/birth-date" : {
       "put" : {
         "tags" : [ "member-controller" ],
@@ -13805,6 +13887,16 @@
           }
         },
         "required" : [ "accuracyMeters", "capturedAt", "savedAt" ]
+      },
+      "FamilyPinRequest" : {
+        "type" : "object",
+        "properties" : {
+          "pin" : {
+            "type" : "string",
+            "pattern" : "[0-9]{6}"
+          }
+        },
+        "required" : [ "pin" ]
       },
       "BirthDateRequest" : {
         "type" : "object",

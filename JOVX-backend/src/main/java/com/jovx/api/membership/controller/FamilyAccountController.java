@@ -61,6 +61,18 @@ public class FamilyAccountController {
     return service.create(id(a), sid(a), body);
   }
 
+  @PutMapping(ACCOUNTS + "/{accountId}/pin")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @Operation(summary = "Give a family account a new PIN",
+      description = "For a forgotten PIN: the holder chooses six digits and hands them over. The account is signed"
+          + " out everywhere and its lockout ends. A family account that knows its PIN changes it itself with"
+          + " PUT /account/pin. 400 INVALID_REQUEST; 404 FAMILY_ACCOUNT_NOT_FOUND, also for a removed account and"
+          + " for another holder's.")
+  public void resetFamilyAccountPin(
+      JwtAuthenticationToken a, @PathVariable UUID accountId, @Valid @RequestBody FamilyPinRequest body) {
+    service.resetPin(id(a), sid(a), accountId, body);
+  }
+
   @DeleteMapping(ACCOUNTS + "/{accountId}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @Operation(summary = "Remove a family account for good",
