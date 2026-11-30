@@ -30,7 +30,8 @@ import org.slf4j.LoggerFactory;
  *   <li>Commands have a short timeout and are rejected at once while disconnected.
  *   <li>After a failure Redis is left alone for a short pause instead of being tried on every request.
  *   <li>An invalidation that could not be sent is remembered by this instance: the entry is not read here
- *       until it went through. Other instances do not know about it; for them the entry's expiry is the limit.
+ *       until it went through. Other instances do not know about it, and a restart forgets it; then the
+ *       entry's expiry is the limit.
  * </ul>
  */
 public final class RedisSharedCache implements SharedCache, AutoCloseable {
@@ -87,13 +88,31 @@ public final class RedisSharedCache implements SharedCache, AutoCloseable {
         Long.toString(generation), value, Long.toString(ttl.toMillis())));
   }
 
+  /**
+   * Sent without waiting for the answer, and also during the pause: the caller has just committed and must
+   * not be held, and the other instances should stop reading the entry as soon as Redis can be told.
+   */
   @Override
   public void invalidate(String name) {
-    owedInvalidations.put(name, invalidationNumbers.incrementAndGet()); // owed until Redis confirms it
-    settled(name);
+    long number = invalidationNumbers.incrementAndGet();
+    owedInvalidations.put(name, number); // owed until Redis confirms it
+    try {
+      var connection = connection();
+      if (connection == null) return;
+      connection.async().eval(INVALIDATE, ScriptOutputType.INTEGER, new String[] {gen(name), data(name)})
+          .whenComplete((done, error) -> {
+            if (error == null) owedInvalidations.remove(name, number);
+            else failed(error);
+          });
+    } catch (RuntimeException e) {
+      failed(e);
+    }
   }
 
-  /** True when no invalidation of the entry is owed, sending the owed one first if Redis answers. */
+  /**
+   * True when no invalidation of the entry is owed, sending the owed one first if Redis answers. A read that
+   * arrives while the first send is still on its way sends it again; a repeated invalidation is harmless.
+   */
   private boolean settled(String name) {
     Long owed = owedInvalidations.get(name);
     if (owed == null) return true;

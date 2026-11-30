@@ -80,17 +80,25 @@ public class TopDiscountCache {
       cache.invalidate(NAME);
       return;
     }
-    if (TransactionSynchronizationManager.hasResource(this)) return; // already registered in this transaction
-    TransactionSynchronizationManager.bindResource(this, Boolean.TRUE);
-    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-      @Override public void afterCommit() {
-        cache.invalidate(NAME);
-      }
+    // The list belongs to the running transaction (a suspended outer one has its own), so one registration
+    // per transaction is enough.
+    for (var registered : TransactionSynchronizationManager.getSynchronizations())
+      if (registered instanceof DropAfterCommit drop && drop.owner() == this) return;
+    TransactionSynchronizationManager.registerSynchronization(new DropAfterCommit());
+  }
 
-      @Override public void afterCompletion(int status) {
-        TransactionSynchronizationManager.unbindResourceIfPossible(TopDiscountCache.this);
-      }
-    });
+  /**
+   * Note for whoever adds another synchronization: Spring stops at the first afterCommit that throws, so
+   * one registered before this and failing would skip the invalidation.
+   */
+  private final class DropAfterCommit implements TransactionSynchronization {
+    TopDiscountCache owner() {
+      return TopDiscountCache.this;
+    }
+
+    @Override public void afterCommit() {
+      cache.invalidate(NAME);
+    }
   }
 
   /**

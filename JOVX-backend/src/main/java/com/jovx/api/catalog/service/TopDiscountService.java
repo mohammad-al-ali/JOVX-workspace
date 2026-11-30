@@ -88,7 +88,7 @@ public class TopDiscountService {
       cached = cache.read(day, floorKey);
       if (cached.isPresent()) return cached.get().items();
       // The generation is read before the database: a change committed after this point makes the cache
-      // drop the write below, so data older than a change is never stored.
+      // drop the write below, so data older than a change the cache was told about is not stored.
       var generation = cache.generation();
       var loaded = load();
       if (generation.isPresent()) cache.store(generation.getAsLong(), new Candidates(day, floorKey, loaded));

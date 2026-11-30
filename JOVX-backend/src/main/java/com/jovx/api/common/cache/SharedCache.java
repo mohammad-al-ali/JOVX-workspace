@@ -11,7 +11,9 @@ import java.util.OptionalLong;
  *
  * <p>Each named entry has a generation that {@link #invalidate} raises. A writer reads the generation
  * BEFORE reading the database and stores with {@link #putIfGeneration}; if something was invalidated in
- * between, the write is dropped, so an answer computed from old data never outlives the change.
+ * between, the write is dropped, so an answer computed from old data does not outlive the change. The
+ * one exception: an invalidation that could not reach the cache. The instance that owes it stops reading
+ * the entry, but other instances keep it until it expires, so every entry needs an expiry.
  */
 public interface SharedCache {
   /** The stored value, or empty when there is none, the cache is off or it does not answer. */

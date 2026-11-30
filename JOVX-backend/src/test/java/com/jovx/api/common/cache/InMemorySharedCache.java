@@ -12,8 +12,8 @@ public final class InMemorySharedCache implements SharedCache {
   public final Map<String, Long> generations = new HashMap<>();
   public final Map<String, Duration> ttls = new HashMap<>();
   /** false = Redis does not answer. */
-  public boolean answers = true;
-  public int reads, writes, invalidations;
+  public volatile boolean answers = true;
+  public volatile int reads, writes, invalidations;
 
   @Override
   public synchronized Optional<String> get(String name) {

@@ -30,6 +30,9 @@ Home "Biggest discounts" candidates in Redis. Without it, or while Redis does no
 them from the database on every request; an invalid URL switches the cache off and is logged at start.
 `TOP_DISCOUNTS_CACHE` (default `1h`) is the entry's expiry; `TOP_DISCOUNTS_MINIMUM_PERCENT` (default `5`) the
 lowest discount that enters the list.
+Not yet proven: the Redis commands have only run against a stand-in, never a real Redis server, so check the
+Home list after the first deploy with `REDIS_URL` (change a product, see it change). With more than one instance,
+or across a restart, a change whose invalidation could not reach Redis shows only after the entry expires.
 
 ### Database migrations
 
