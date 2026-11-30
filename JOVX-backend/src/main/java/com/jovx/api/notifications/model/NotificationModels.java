@@ -50,7 +50,8 @@ public final class NotificationModels {
     /** An unknown kind is general, opens nothing and is of normal priority. */
     public static Presentation of(String kind, Map<String, String> data) {
       return switch (kind) {
-        case Notifier.MEMBERSHIP_RENEWED, Notifier.MEMBERSHIP_EXPIRING -> normal(Category.MEMBERSHIP, "membership");
+        case Notifier.MEMBERSHIP_RENEWED, Notifier.MEMBERSHIP_EXPIRING, Notifier.FAMILY_ACCOUNT_REMOVED ->
+            normal(Category.MEMBERSHIP, "membership");
         case Notifier.SUPPORT_REPLY -> new Presentation(Category.SUPPORT, "support",
             data.getOrDefault("ticketId", ""), Priority.NORMAL);
         case Notifier.SALE_RECEIPT -> normal(Category.SAVINGS, "savings");

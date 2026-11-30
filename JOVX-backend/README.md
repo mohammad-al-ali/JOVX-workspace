@@ -133,6 +133,7 @@ JOVX_MIGRATION_PASSWORD
 | التجديد | `POST /api/v1/admin/members/{id}/renewals` | نفس الصلاحية |
 | إيقاف البطاقة (دون استبدال) | `POST /api/v1/admin/members/{id}/card/suspension` | نفس الصلاحية |
 | إعادة تعيين PIN العضو | `PUT /api/v1/admin/members/{id}/pin` | نفس الصلاحية |
+| الحسابات العائلية للعضو (عرض الحالية، وإزالة حساب مع سبب اختياري يُحفظ في سجل التدقيق ويُشعَر صاحب البطاقة) | `GET /api/v1/admin/members/{id}/family-accounts`، `POST .../family-accounts/{accountId}/removal` | نفس الصلاحية |
 | إنشاء الحساب بالبطاقة (أول PIN) | `POST /api/v1/member/claim` | عام، بحدود المحاولات نفسها للدخول |
 | بيانات العضو وبطاقته | `GET /api/v1/member/me` | العضو |
 | تعديل تاريخ الميلاد أو مسحه (V18) | `PUT /api/v1/member/birth-date` | العضو |
@@ -271,7 +272,7 @@ JPEG أو PNG فقط حتى 2 ميغابايت (لا يُقبل WebP؛ يُرف�
 
 | `kind` | `category` | `actionType` | `actionValue` | `priority` |
 |---|---|---|---|---|
-| `MEMBERSHIP_RENEWED`، `MEMBERSHIP_EXPIRING` | `MEMBERSHIP` | `membership` | فارغ | `NORMAL` |
+| `MEMBERSHIP_RENEWED`، `MEMBERSHIP_EXPIRING`، `FAMILY_ACCOUNT_REMOVED` (أزالت الإدارة حسابًا عائليًا، V29) | `MEMBERSHIP` | `membership` | فارغ | `NORMAL` |
 | `SUPPORT_REPLY` | `SUPPORT` | `support` | معرّف التذكرة | `NORMAL` |
 | `SALE_RECEIPT` | `SAVINGS` | `savings` | فارغ | `NORMAL` |
 | `SALE_CANCEL_REQUESTED` | `ACCOUNT` | `savings` (لا شاشة إلغاء؛ `data.cancellationId` باقٍ) | فارغ | `HIGH` |

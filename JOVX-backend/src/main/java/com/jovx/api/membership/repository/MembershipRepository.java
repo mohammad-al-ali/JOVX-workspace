@@ -274,6 +274,18 @@ public final class MembershipRepository {
         UUID.randomUUID().toString(), member.toString(), actor.toString(), action, ts(now));
   }
 
+  /** The reason is what staff typed for the action (V29); null when none was given. */
+  public void event(UUID member, UUID actor, String action, String reason, Instant now) {
+    jdbc.update("INSERT INTO membership_events(id,member_account_id,actor_id,action,reason,created_at) VALUES (?,?,?,?,?,?)",
+        UUID.randomUUID().toString(), member.toString(), actor.toString(), action, reason, ts(now));
+  }
+
+  /** Part of deleting the member: the free text staff wrote may name people. */
+  public void eraseEventReasons(UUID member) {
+    jdbc.update("UPDATE membership_events SET reason=NULL WHERE member_account_id=? AND reason IS NOT NULL",
+        member.toString());
+  }
+
   /** When the member set the first PIN with the card; empty while unclaimed. */
   public Optional<Instant> claimedAt(UUID member) {
     return first(jdbc.query("SELECT created_at FROM membership_events WHERE member_account_id=? AND action='ACCOUNT_CLAIMED'"

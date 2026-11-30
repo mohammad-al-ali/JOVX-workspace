@@ -36,6 +36,8 @@ class MemberErasureFamilyTest {
     var order = inOrder(repository, families);
     order.verify(repository).memberForUpdate(holder);
     order.verify(families).closeAll(holder, NOW);
+    // What staff wrote when removing a family account may name people.
+    order.verify(repository).eraseEventReasons(holder);
     order.verify(repository).eraseMember(holder, NOW);
   }
 }
