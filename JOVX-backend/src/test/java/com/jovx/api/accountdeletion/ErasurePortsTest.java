@@ -67,6 +67,7 @@ class ErasurePortsTest {
     order.verify(memberships).avatarKey(member);
     order.verify(memberships).retireCard(member, NOW);
     order.verify(memberships).dropAllScanTokens(member);
+    order.verify(memberships).dropOfflineDevices(member);
     order.verify(memberships).event(member, admin, "ACCOUNT_DELETED", NOW);
     order.verify(memberships).eraseMember(member, NOW);
     order.verify(deletions).schedule("avatars/a/b.jpg", NOW);
@@ -82,7 +83,8 @@ class ErasurePortsTest {
   @Test
   void aQrTokenHoldsItsMemberBeforeTheTokenRowIsTaken() {
     when(memberships.scanTokenMember(anyString())).thenReturn(Optional.of(member));
-    var scans = new MemberScanService(memberships, mock(FamilyAccountRepository.class), Clock.fixed(NOW, ZoneOffset.UTC));
+    var scans = new MemberScanService(memberships, mock(FamilyAccountRepository.class),
+        mock(com.jovx.api.membership.service.OfflineCodeService.class), Clock.fixed(NOW, ZoneOffset.UTC));
     assertTrue(scans.consumeQr("JX2.token", NOW).isEmpty());
     var order = inOrder(memberships);
     order.verify(memberships).scanTokenMember(anyString());
@@ -98,7 +100,8 @@ class ErasurePortsTest {
   void aSaleHoldsTheMemberBeforeReadingWhetherTheyStillExist() {
     var card = new Card(UUID.randomUUID(), "CODE-1234", "batch", CardStatus.ASSIGNED, member, NOW, NOW, null);
     when(memberships.card(card.id())).thenReturn(Optional.of(card));
-    var scans = new MemberScanService(memberships, mock(FamilyAccountRepository.class), Clock.fixed(NOW, ZoneOffset.UTC));
+    var scans = new MemberScanService(memberships, mock(FamilyAccountRepository.class),
+        mock(com.jovx.api.membership.service.OfflineCodeService.class), Clock.fixed(NOW, ZoneOffset.UTC));
 
     assertTrue(scans.holdForSale(card.id()).isEmpty(), "a deleted membership is not found");
     var order = inOrder(memberships);

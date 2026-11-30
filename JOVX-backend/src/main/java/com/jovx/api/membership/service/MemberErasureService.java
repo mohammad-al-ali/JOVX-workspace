@@ -36,6 +36,7 @@ public class MemberErasureService implements MembershipErasure {
     var picture = Optional.ofNullable(repository.avatarKey(member));
     repository.retireCard(member, now);
     repository.dropAllScanTokens(member);
+    repository.dropOfflineDevices(member);
     // The family accounts go with their holder (owner decision 2026-11-29).
     families.closeAll(member, now);
     repository.event(member, actor, DELETED, now);

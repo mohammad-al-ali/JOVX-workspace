@@ -88,7 +88,9 @@ class PartnerJourneyTest {
         r.add("jovx.storage.local-dir",()->IMAGES.toString());
         r.add("jovx.releases.ci-token",()->CI_TOKEN);r.add("jovx.releases.ci-actor-id",()->CI_ACTOR.toString());
         r.add("jovx.notifications.dispatch-enabled",()->"false");r.add("jovx.wallets.low-balance-alerts-enabled",()->"false");r.add("jovx.membership.expiry-reminders-enabled",()->"false");r.add("jovx.storage.cleanup-enabled",()->"false");
+        r.add("jovx.membership.offline-code.secret-key",()->Base64.getEncoder().encodeToString(OFFLINE_KEY));
     }
+    static final byte[] OFFLINE_KEY=new byte[32];static{new SecureRandom().nextBytes(OFFLINE_KEY);}
     static DataSource testDataSource(){setup();return source;}
     static Clock testClock(){return TIME;}
     static class TestClock extends Clock {
@@ -3200,5 +3202,184 @@ class PartnerJourneyTest {
         assertEquals(0,rows("SELECT COUNT(*) FROM member_location_report_cells"));
         assertThrows(org.springframework.dao.DataAccessException.class,()->jdbc.update(
             "INSERT INTO member_location_report_cells SELECT report_date,0,0,4 FROM member_location_reports"));
+    }
+
+    // ---- offline card codes (owner decisions 2026-11-30; V29) ----
+    static final String OFFLINE_DEVICE="/api/v1/member/offline-code/device";
+    /** What the phone shows when its own clock reads phoneClock. */
+    static String offlineCode(Response device,Instant phoneClock){
+        return com.jovx.api.membership.model.OfflineCodes.code(Base64.getUrlDecoder().decode(device.text("secret")),device.text("deviceId"),
+            com.jovx.api.membership.model.OfflineCodes.step(phoneClock,Duration.ofSeconds(30)));
+    }
+    Response enrolPhone(String access,UUID installation) throws Exception {return call("PUT",OFFLINE_DEVICE,Map.of("installationId",installation),access);}
+    Response reportPhone(String access,Response device) throws Exception {return call("POST",OFFLINE_DEVICE+"/contact",Map.of("deviceId",device.text("deviceId")),access);}
+    long enrolNotices(String access) throws Exception {long n=0;for(var i:inbox(access).path("items"))if("OFFLINE_DEVICE_ENROLLED".equals(i.path("kind").asString()))n++;return n;}
+    /** A partner whose owner can sign in again after the clock moved past the 24 hours of an access token. */
+    record Shop(String phone,Response created){}
+    Shop shop() throws Exception {String admin=superAccess(),phone=nextPhone();var created=create(admin,phone);assertEquals(201,created.status());activate(admin,created);return new Shop(phone,created);}
+    Response offlineScan(Shop shop,String code) throws Exception {
+        var auth=login(shop.phone(),"048291");assertEquals(200,auth.status());return scanMember(auth.access(),new Partner(auth.access(),shop.created()),code);
+    }
+    void assertRefused(Response scan,String why){assertEquals(400,scan.status(),why);assertEquals("MEMBER_SCAN_INVALID",scan.text("code"),why);}
+
+    @Test void aPhoneEnrolledOnlineShowsCodesThatEachBuyOnceAroundTheirTimeStep() throws Exception {
+        String root=superAccess();var shop=shop();var m=claimedMember(root,plan(root,"دون اتصال "+UUID.randomUUID(),6,true));
+        var member=login(m.phone(),"048291");
+        var device=enrolPhone(member.access(),UUID.randomUUID());
+        assertEquals(200,device.status(),device.json().toString());
+        assertTrue(device.text("deviceId").matches("[0-9a-f]{16}"));assertEquals(30,device.json().path("stepSeconds").asInt());
+        assertEquals(TIME.instant(),instantOf(device,"serverTime"));assertEquals(TIME.instant().plus(Duration.ofDays(7)),instantOf(device,"expiresAt"));
+        String stored=jdbc.queryForObject("SELECT secret_cipher FROM member_offline_devices WHERE account_id=?",String.class,m.id());
+        assertFalse(stored.contains(device.text("secret")),"only the sealed secret is stored");
+        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM member_offline_devices WHERE installation_digest LIKE '%-%'",Integer.class));
+        assertEquals(1,enrolNotices(member.access()),"the account hears about the phone");
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM membership_events WHERE member_account_id=? AND action='OFFLINE_DEVICE_ENROLLED'",Integer.class,m.id()));
+
+        String code=offlineCode(device,TIME.instant());assertEquals(42,code.length());
+        var scan=offlineScan(shop,code);
+        assertEquals(201,scan.status(),scan.json().toString());
+        assertTrue(scan.json().path("member").path("memberNumber").asString().startsWith("JVX-"));
+        assertEquals("QR",jdbc.queryForObject("SELECT method FROM sale_scans WHERE id=?",String.class,scan.text("scanId")));
+        assertNull(jdbc.queryForObject("SELECT buyer_account_id FROM sale_scans WHERE id=?",String.class,scan.text("scanId")));
+        assertRefused(offlineScan(shop,code),"a code works once");
+        assertRefused(offlineScan(shop,offlineCode(device,TIME.instant().minusSeconds(30))),"an earlier step after a later one");
+        assertRefused(offlineScan(shop,offlineCode(device,TIME.instant().plusSeconds(60))),"two steps ahead of the server");
+        assertRefused(offlineScan(shop,code.substring(0,30)+(code.charAt(30)=='A'?'Q':'A')+code.substring(31)),"a changed code");
+        assertRefused(offlineScan(shop,"JX3.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"),"an unknown phone");
+        assertEquals(201,offlineScan(shop,offlineCode(device,TIME.instant().plusSeconds(30))).status(),"a phone one step ahead");
+        TIME.advance(Duration.ofSeconds(60));
+        assertEquals(201,offlineScan(shop,offlineCode(device,TIME.instant())).status(),"every later step is a new code");
+
+        // The online code and the printed card keep working beside it.
+        assertEquals(201,offlineScan(shop,call("POST","/api/v1/member/scan-token",null,member.access()).text("token")).status());
+        assertEquals(201,offlineScan(shop,m.code()).status());
+
+        // Two tills, one code: one of them buys.
+        TIME.advance(Duration.ofSeconds(30));String raced=offlineCode(device,TIME.instant());
+        var auth=login(shop.phone(),"048291");var till=new Partner(auth.access(),shop.created());var barrier=new CyclicBarrier(2);
+        try(var executor=Executors.newFixedThreadPool(2)){
+            Callable<Response> task=()->{barrier.await(5,TimeUnit.SECONDS);return scanMember(till.access(),till,raced);};
+            var a=executor.submit(task);var b=executor.submit(task);
+            var statuses=new ArrayList<>(List.of(a.get(20,TimeUnit.SECONDS).status(),b.get(20,TimeUnit.SECONDS).status()));Collections.sort(statuses);
+            assertEquals(List.of(201,400),statuses);
+        }
+    }
+    @Test void thePhoneStopsSevenDaysAfterItLastReportedAndNeverPassesTheMembershipEnd() throws Exception {
+        String root=superAccess();var shop=shop();String planId=plan(root,"سبعة أيام "+UUID.randomUUID(),6,true);
+        var m=claimedMember(root,planId);var member=login(m.phone(),"048291");
+        var device=enrolPhone(member.access(),UUID.randomUUID());assertEquals(200,device.status(),device.json().toString());
+
+        TIME.advance(Duration.ofDays(6));
+        var report=reportPhone(refresh(member.refresh()).access(),device);
+        assertEquals(200,report.status(),report.json().toString());
+        assertEquals(TIME.instant(),instantOf(report,"serverTime"));assertEquals(TIME.instant().plus(Duration.ofDays(7)),instantOf(report,"expiresAt"));
+        assertTrue(report.json().path("secret").isMissingNode(),"the secret is answered once");
+
+        // The sign-in reached its normal end on day 7; nobody withdrew it, so the phone goes on offline.
+        TIME.advance(Duration.ofDays(6));
+        assertEquals(201,offlineScan(shop,offlineCode(device,TIME.instant())).status());
+        TIME.advance(Duration.ofDays(1).plusSeconds(30));
+        assertRefused(offlineScan(shop,offlineCode(device,TIME.instant())),"7 days after the last report, whatever the phone clock says");
+
+        // Back online: a new sign-in and a new enrolment of the same installation, without a second notification.
+        UUID installation=UUID.randomUUID();
+        var again=login(m.phone(),"048291");
+        assertEquals("OFFLINE_DEVICE_NOT_ENROLLED",reportPhone(again.access(),device).text("code"));
+        var second=enrolPhone(again.access(),installation);assertEquals(200,second.status());
+        long heard=enrolNotices(again.access());
+        var third=enrolPhone(again.access(),installation);assertEquals(200,third.status());
+        assertEquals(heard,enrolNotices(again.access()),"the same installation again is not news");
+        assertRefused(offlineScan(shop,offlineCode(second,TIME.instant())),"the earlier secret of the same phone");
+        assertEquals(201,offlineScan(shop,offlineCode(third,TIME.instant())).status());
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM member_offline_devices WHERE account_id=?",Integer.class,m.id()));
+
+        // A term that ends in two days caps the phone, and a renewal needs one report.
+        Instant end=TIME.instant().plus(Duration.ofDays(2));
+        jdbc.update("UPDATE members SET expires_at=? WHERE account_id=?",java.sql.Timestamp.from(end),m.id());
+        var capped=reportPhone(again.access(),third);assertEquals(end,instantOf(capped,"expiresAt"));
+        assertEquals(200,call("POST","/api/v1/admin/members/"+m.id()+"/renewals",Map.of("requestId",UUID.randomUUID(),"planId",planId,
+            "payment",Map.of("method","CASH")),superAccess()).status());
+        TIME.advance(Duration.ofDays(2).plusSeconds(30));
+        assertRefused(offlineScan(shop,offlineCode(third,TIME.instant())),"renewed, but the phone has not reported since");
+        var online=refresh(again.refresh());
+        assertEquals(200,reportPhone(online.access(),third).status());
+        assertEquals(201,offlineScan(shop,offlineCode(third,TIME.instant())).status());
+
+        // After the end nothing is enrolled or renewed.
+        jdbc.update("UPDATE members SET expires_at=? WHERE account_id=?",java.sql.Timestamp.from(TIME.instant().minusSeconds(1)),m.id());
+        assertEquals("MEMBERSHIP_EXPIRED",reportPhone(online.access(),third).text("code"));
+        assertEquals("MEMBERSHIP_EXPIRED",enrolPhone(online.access(),installation).text("code"));
+        TIME.advance(Duration.ofSeconds(30));
+        assertEquals("MEMBERSHIP_EXPIRED",offlineScan(shop,offlineCode(third,TIME.instant())).text("code"),"told like the printed card");
+    }
+    @Test void signingOutSigningInElsewhereAPinChangeAndACardSuspensionEndThePhone() throws Exception {
+        String root=superAccess();var shop=shop();var m=claimedMember(root,plan(root,"إبطال "+UUID.randomUUID(),6,true));
+        var member=login(m.phone(),"048291");
+        var device=enrolPhone(member.access(),UUID.randomUUID());assertEquals(200,device.status(),device.json().toString());
+        assertEquals(201,offlineScan(shop,offlineCode(device,TIME.instant())).status());
+
+        assertEquals(204,call("POST","/api/v1/auth/logout",Map.of("refresh_token",member.refresh()),null).status());
+        TIME.advance(Duration.ofSeconds(30));
+        assertRefused(offlineScan(shop,offlineCode(device,TIME.instant())),"signed out");
+
+        var second=login(m.phone(),"048291");var phone=enrolPhone(second.access(),UUID.randomUUID());assertEquals(200,phone.status());
+        assertEquals(2,enrolNotices(second.access()),"another installation is news");
+        var elsewhere=login(m.phone(),"048291");
+        assertRefused(offlineScan(shop,offlineCode(phone,TIME.instant())),"a sign-in elsewhere replaced this one");
+        assertEquals("OFFLINE_DEVICE_NOT_ENROLLED",reportPhone(elsewhere.access(),phone).text("code"),"another sign-in cannot keep it alive");
+
+        var third=enrolPhone(elsewhere.access(),UUID.randomUUID());assertEquals(200,third.status());
+        assertEquals(204,call("PUT","/api/v1/admin/members/"+m.id()+"/pin",Map.of("pin","112233"),root).status());
+        assertRefused(offlineScan(shop,offlineCode(third,TIME.instant())),"the PIN was reset");
+
+        var fourth=enrolPhone(login(m.phone(),"112233").access(),UUID.randomUUID());assertEquals(200,fourth.status());
+        assertEquals(201,offlineScan(shop,offlineCode(fourth,TIME.instant())).status());
+        assertEquals(204,call("POST","/api/v1/admin/members/"+m.id()+"/card/suspension",null,root).status());
+        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM member_offline_devices WHERE holder_account_id=?",Integer.class,m.id()));
+        TIME.advance(Duration.ofSeconds(30));
+        assertRefused(offlineScan(shop,offlineCode(fourth,TIME.instant())),"the card is suspended");
+        assertEquals("CARD_NOT_ACTIVE",enrolPhone(login(m.phone(),"112233").access(),UUID.randomUUID()).text("code"));
+
+        // Ten enrolments in 24 hours for one account.
+        var busy=claimedMember(root,plan(root,"حد "+UUID.randomUUID(),6,true));String access=login(busy.phone(),"048291").access();
+        for(int i=0;i<10;i++)assertEquals(200,enrolPhone(access,UUID.randomUUID()).status());
+        var limited=enrolPhone(access,UUID.randomUUID());
+        assertEquals(429,limited.status());assertEquals("RATE_LIMITED",limited.text("code"));assertTrue(limited.headers().firstValue("Retry-After").isPresent());
+    }
+    @Test void aFamilyAccountBuysOfflineWithItsOwnPhoneUntilItIsRemoved() throws Exception {
+        String root=superAccess();var shop=shop();var m=claimedMember(root,plan(root,"عائلة دون اتصال "+UUID.randomUUID(),6,true));
+        var holder=login(m.phone(),"048291");String saraPhone=nextPhone();
+        var made=call("POST","/api/v1/member/family-accounts",Map.of("requestId",UUID.randomUUID(),"name","سارة","phone",saraPhone,"pin","135790"),holder.access());
+        assertEquals(201,made.status(),made.json().toString());String saraId=made.text("id");
+        var sara=login(saraPhone,"135790");assertEquals(200,sara.status(),sara.json().toString());
+        assertEquals("FAMILY_MEMBER",sara.json().path("account").path("role").asString());
+
+        var holders=enrolPhone(holder.access(),UUID.randomUUID());assertEquals(200,holders.status(),holders.json().toString());
+        var saras=enrolPhone(sara.access(),UUID.randomUUID());assertEquals(200,saras.status(),saras.json().toString());
+        assertEquals(2,jdbc.queryForObject("SELECT COUNT(*) FROM member_offline_devices WHERE holder_account_id=?",Integer.class,m.id()),"one phone per account");
+        assertEquals(1,enrolNotices(sara.access()),"the family account hears about its own phone");
+        assertEquals(200,reportPhone(sara.access(),saras).status());
+        assertEquals("OFFLINE_DEVICE_NOT_ENROLLED",reportPhone(sara.access(),holders).text("code"),"never another account's phone");
+
+        var scan=offlineScan(shop,offlineCode(saras,TIME.instant()));
+        assertEquals(201,scan.status(),scan.json().toString());
+        assertEquals(m.id(),jdbc.queryForObject("SELECT member_account_id FROM sale_scans WHERE id=?",String.class,scan.text("scanId")).strip(),"the sale stays the holder's");
+        assertEquals(saraId,jdbc.queryForObject("SELECT buyer_account_id FROM sale_scans WHERE id=?",String.class,scan.text("scanId")).strip(),"and records who bought");
+        var own=offlineScan(shop,offlineCode(holders,TIME.instant()));
+        assertEquals(201,own.status(),"each phone has its own steps");
+        assertNull(jdbc.queryForObject("SELECT buyer_account_id FROM sale_scans WHERE id=?",String.class,own.text("scanId")));
+
+        // The holder resets her PIN: her sign-in is withdrawn, and the phone with it.
+        assertEquals(204,call("PUT","/api/v1/member/family-accounts/"+saraId+"/pin",Map.of("pin","246802"),holder.access()).status());
+        TIME.advance(Duration.ofSeconds(30));
+        assertRefused(offlineScan(shop,offlineCode(saras,TIME.instant())),"the family PIN was reset");
+        var back=enrolPhone(login(saraPhone,"246802").access(),UUID.randomUUID());assertEquals(200,back.status(),back.json().toString());
+        assertEquals(201,offlineScan(shop,offlineCode(back,TIME.instant())).status());
+
+        assertEquals(204,call("DELETE","/api/v1/member/family-accounts/"+saraId,null,holder.access()).status());
+        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM member_offline_devices WHERE account_id=?",Integer.class,saraId));
+        TIME.advance(Duration.ofSeconds(30));
+        assertRefused(offlineScan(shop,offlineCode(back,TIME.instant())),"removed from the household");
+        assertEquals(201,offlineScan(shop,offlineCode(holders,TIME.instant())).status(),"the holder's phone is untouched");
     }
 }

@@ -58,6 +58,7 @@ public final class NotificationModels {
         case Notifier.SALE_CANCEL_REQUESTED -> new Presentation(Category.ACCOUNT, "savings", "", Priority.HIGH);
         // Partner kinds: only destinations the partner app already knows.
         case Notifier.LOW_BALANCE, Notifier.WALLET_REQUEST_RESULT -> normal(Category.ACCOUNT, "partner_wallet");
+        case Notifier.OFFLINE_DEVICE_ENROLLED -> new Presentation(Category.ACCOUNT, NONE, "", Priority.HIGH);
         case Notifier.SALE_CANCEL_RESULT -> normal(Category.ACCOUNT, NONE);
         case Notifier.PRODUCT_REVIEWED -> normal(Category.STORE, NONE);
         case Notifier.ADMIN_MESSAGE -> normal(Category.GENERAL, "partner_notifications");

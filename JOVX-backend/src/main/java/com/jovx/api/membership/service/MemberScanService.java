@@ -17,13 +17,20 @@ import org.springframework.stereotype.Service;
 public class MemberScanService implements MemberScans {
   private final MembershipRepository repository;
   private final FamilyAccountRepository families;
+  private final OfflineCodeService offline;
   private final Clock clock;
 
-  public MemberScanService(MembershipRepository repository, FamilyAccountRepository families, Clock clock) {
-    this.repository = repository; this.families = families; this.clock = clock;
+  public MemberScanService(
+      MembershipRepository repository, FamilyAccountRepository families, OfflineCodeService offline, Clock clock) {
+    this.repository = repository; this.families = families; this.offline = offline; this.clock = clock;
   }
 
   public Optional<ScannedMember> consumeQr(String token, Instant now) {
+    if (token != null && token.startsWith(OFFLINE_PREFIX)) {
+      // The card the phone was enrolled with must still be the holder's: a replaced card ends the phone too.
+      return offline.consume(token, now).flatMap(ids -> repository.card(ids[1])
+          .filter(card -> ids[0].equals(card.member())).flatMap(this::scanned).map(m -> m.presentedBy(ids[2])));
+    }
     if (token == null || !token.startsWith(QR_PREFIX) || token.length() > 100) return Optional.empty();
     String digest = MemberSelfService.digest(token);
     // The member is held before the token row is locked: a deletion takes them in that order too.

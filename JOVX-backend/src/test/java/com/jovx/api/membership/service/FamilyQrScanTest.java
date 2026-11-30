@@ -18,7 +18,7 @@ class FamilyQrScanTest {
   private static final Instant NOW = Instant.parse("2026-11-30T09:00:00Z");
   private final MembershipRepository repository = mock(MembershipRepository.class);
   private final FamilyAccountRepository families = mock(FamilyAccountRepository.class);
-  private final MemberScanService scans = new MemberScanService(repository, families, Clock.fixed(NOW, ZoneOffset.UTC));
+  private final MemberScanService scans = new MemberScanService(repository, families, mock(OfflineCodeService.class), Clock.fixed(NOW, ZoneOffset.UTC));
   private final UUID holder = UUID.randomUUID();
   private final UUID sara = UUID.randomUUID();
   private final Card card =

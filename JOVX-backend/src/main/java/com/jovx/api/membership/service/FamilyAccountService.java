@@ -161,6 +161,7 @@ public class FamilyAccountService {
   private void close(UUID account, Instant now) {
     families.markRemoved(account, now);
     repository.dropScanTokensShownBy(account);
+    repository.dropOfflineDevice(account);
     accounts.close(account, now);
     notifications.eraseAccount(account);
   }
