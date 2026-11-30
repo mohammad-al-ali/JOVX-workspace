@@ -1,6 +1,7 @@
 package com.jovx.api.sales.dto;
 
 import com.jovx.api.sales.model.SalesModels.*;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
@@ -67,12 +68,16 @@ public final class SalesDtos {
     }
   }
 
-  /** Receipt (decision 15): amount, saving and points; lines for a product invoice. */
+  /**
+   * Receipt (decision 15): amount, saving and points; lines for a product invoice. member is always the
+   * card holder; buyerName is the family account that bought, null when the holder did and empty once that
+   * family account has been removed.
+   */
   public record SaleView(
       UUID id, Instant createdAt, UUID storeId, String storeName, String partnerName, SaleKind kind, String currency,
       long grossAmount, long discountAmount, long netAmount, BigDecimal discountPercent, long points,
       MemberView member, String sellerName, List<LineView> lines, SaleStatus status, Instant cancelledAt,
-      CancellationView cancellation) {}
+      CancellationView cancellation, @Schema(types = {"string", "null"}) String buyerName) {}
 
   /** The latest cancellation request of a sale; a pending one past its window reads EXPIRED. */
   public record CancellationView(
@@ -86,4 +91,17 @@ public final class SalesDtos {
       long points, List<TopProductView> topProducts) {}
 
   public record MemberPurchases(long purchases, long totalSavings, long totalPoints, List<SaleView> items) {}
+
+  /**
+   * The Home savings card, over every completed sale since the start (a cancelled sale saves nothing).
+   * holder: the reader is the card holder. householdSize: the holder and the family accounts.
+   * familySavings: what the whole household saved with the card. personalSavings and purchases: the
+   * completed purchases the reader made (a family account: those started by its own QR code; the holder:
+   * every other one, the printed card included). items: a family account's own purchases, and for the holder
+   * every purchase of the card, each naming a family buyer in buyerName: for the holder purchases is not the
+   * length of items. What a family account removed since had bought stays in familySavings only.
+   */
+  public record MemberSavings(
+      boolean holder, int householdSize, long familySavings, long personalSavings, long purchases,
+      List<SaleView> items) {}
 }

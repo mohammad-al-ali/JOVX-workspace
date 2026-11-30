@@ -464,7 +464,8 @@ class PartnerJourneyTest {
         }
         assertEquals(401,roleGrants(null,"ADMIN",Set.of()).status());
         var catalog=call("GET","/api/v1/admin/access/catalog",null,root);assertEquals(200,catalog.status());
-        assertEquals(6,catalog.json().path("roles").size());
+        // The six of V1 and FAMILY_MEMBER of V27, listed like MEMBER (owner decision 2026-11-30).
+        assertEquals(7,catalog.json().path("roles").size());
         for(var p:catalog.json().path("permissions")){
             assertFalse(p.path("name_ar").asString().isBlank());assertFalse(p.path("description_ar").asString().isBlank());
             assertTrue(Set.of("ADMIN","PARTNER","MEMBER").contains(p.path("level").asString()));

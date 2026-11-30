@@ -14,7 +14,7 @@ public interface MemberScans {
 
   /**
    * Uses up the QR token, holding its member as {@link #holdForSale} does. Empty when unknown, already used
-   * or expired.
+   * or expired, and when the family account it was issued to has been removed since.
    */
   Optional<ScannedMember> consumeQr(String token, Instant now);
 
@@ -31,11 +31,29 @@ public interface MemberScans {
   Optional<ScannedMember> holdForSale(UUID cardId);
 
   /**
+   * True while the family account still belongs to the holder's household; its removal then waits until the
+   * caller's transaction ends. Call it before a sale is stored for a scan that names a family account.
+   */
+  boolean holdPresenter(UUID familyAccount, UUID holder);
+
+  /**
    * termActive: membership not ended. cardActive: the card is assigned, not suspended.
-   * A sale needs both (decisions 50, 55).
+   * A sale needs both (decisions 50, 55). memberAccount is always the card holder; presentedBy is the family
+   * account whose QR code was scanned, or null for the holder's own QR code and for the printed card.
    */
   record ScannedMember(
-      UUID memberAccount, UUID cardId, String memberNumber, String maskedCard, boolean termActive, boolean cardActive) {
+      UUID memberAccount, UUID cardId, String memberNumber, String maskedCard, boolean termActive, boolean cardActive,
+      UUID presentedBy) {
+    public ScannedMember(
+        UUID memberAccount, UUID cardId, String memberNumber, String maskedCard, boolean termActive,
+        boolean cardActive) {
+      this(memberAccount, cardId, memberNumber, maskedCard, termActive, cardActive, null);
+    }
+
+    public ScannedMember presentedBy(UUID familyAccount) {
+      return new ScannedMember(memberAccount, cardId, memberNumber, maskedCard, termActive, cardActive, familyAccount);
+    }
+
     public boolean canTransact() {
       return termActive && cardActive;
     }

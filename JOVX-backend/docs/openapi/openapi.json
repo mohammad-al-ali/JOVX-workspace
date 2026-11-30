@@ -1418,6 +1418,88 @@
         }
       }
     },
+    "/api/v1/member/family-accounts/{accountId}/pin" : {
+      "put" : {
+        "tags" : [ "family-account-controller" ],
+        "summary" : "Give a family account a new PIN",
+        "description" : "For a forgotten PIN: the holder chooses six digits and hands them over. The account is signed out everywhere and its lockout ends. A family account that knows its PIN changes it itself with PUT /account/pin. 400 INVALID_REQUEST; 404 FAMILY_ACCOUNT_NOT_FOUND, also for a removed account and for another holder's.",
+        "operationId" : "resetFamilyAccountPin",
+        "parameters" : [ {
+          "name" : "accountId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FamilyPinRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/birth-date" : {
       "put" : {
         "tags" : [ "member-controller" ],
@@ -5300,6 +5382,8 @@
     "/api/v1/member/scan-token" : {
       "post" : {
         "tags" : [ "member-controller" ],
+        "summary" : "A fresh 60-second QR code for the point of sale",
+        "description" : "A family account gets a code for the card holder's membership: the sale is recorded for the family account and the points go to the holder. 404 MEMBER_NOT_FOUND; 409 MEMBERSHIP_EXPIRED or CARD_NOT_ACTIVE, both about the card holder.",
         "operationId" : "scanToken",
         "responses" : {
           "200" : {
@@ -5465,6 +5549,154 @@
         }
       }
     },
+    "/api/v1/member/family-accounts" : {
+      "get" : {
+        "tags" : [ "family-account-controller" ],
+        "summary" : "List the card holder's family accounts",
+        "description" : "slots is the family size of the holder's current plan and used the accounts that take one, oldest first. 404 MEMBER_NOT_FOUND.",
+        "operationId" : "listFamilyAccounts",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FamilyOverview"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "family-account-controller" ],
+        "summary" : "Create a sign-in account for a family member",
+        "description" : "The holder chooses the name, the phone and a six-digit PIN and hands them over; the account signs in with that phone and uses the holder's card. requestId makes retries safe: the same request returns the same account. 400 INVALID_REQUEST or INVALID_PHONE_NUMBER; 404 MEMBER_NOT_FOUND; 409 MEMBERSHIP_EXPIRED, FAMILY_SLOTS_FULL, PHONE_ALREADY_REGISTERED or REQUEST_ID_REUSED (the request id of an account that was removed since, or sent again with another phone: use a new id whenever the form changes); 429 RATE_LIMITED after 10 calls in 24 hours.",
+        "operationId" : "createFamilyAccount",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateFamilyAccountRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FamilyAccountView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/claim" : {
       "post" : {
         "tags" : [ "member-controller" ],
@@ -5548,6 +5780,8 @@
     "/api/v1/member/cancellations/{cancellationId}/reject" : {
       "post" : {
         "tags" : [ "sales-controller" ],
+        "summary" : "Reject a cancellation request",
+        "description" : "By the card holder, or by the family account that bought; the first answer stands. 404 CANCEL_REQUEST_NOT_FOUND; 409 CANCEL_REQUEST_CLOSED or CANCEL_REQUEST_EXPIRED.",
         "operationId" : "rejectCancellation",
         "parameters" : [ {
           "name" : "cancellationId",
@@ -5625,6 +5859,8 @@
     "/api/v1/member/cancellations/{cancellationId}/accept" : {
       "post" : {
         "tags" : [ "sales-controller" ],
+        "summary" : "Accept a cancellation request",
+        "description" : "By the card holder, or by the family account that bought; the first answer stands and the points leave the card holder. 404 CANCEL_REQUEST_NOT_FOUND, also for a sale that is not the caller's to answer; 409 CANCEL_REQUEST_CLOSED, CANCEL_REQUEST_EXPIRED or INSUFFICIENT_MEMBER_POINTS.",
         "operationId" : "acceptCancellation",
         "parameters" : [ {
           "name" : "cancellationId",
@@ -10971,6 +11207,95 @@
         }
       }
     },
+    "/api/v1/member/savings" : {
+      "get" : {
+        "tags" : [ "sales-controller" ],
+        "summary" : "The savings of the reader and of the household that shares the card",
+        "description" : "Over every completed sale since the start; a cancelled sale is not counted. familySavings is the household's total. personalSavings and purchases are the reader's own: a family account's are the sales started by its own QR code, the card holder's every other sale. items (newest first, limit 1 to 100) are a family account's own purchases, and for the holder every purchase of the card, so the holder's purchases is not the length of items. 404 MEMBER_NOT_FOUND.",
+        "operationId" : "savings",
+        "parameters" : [ {
+          "name" : "offset",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 30
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberSavings"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/purchases" : {
       "get" : {
         "tags" : [ "sales-controller" ],
@@ -11284,9 +11609,81 @@
         }
       }
     },
+    "/api/v1/member/family-profile" : {
+      "get" : {
+        "tags" : [ "family-account-controller" ],
+        "summary" : "The signed-in family account and the membership it uses",
+        "description" : "The card holder is shown by name and member number, without phone or card code. state, expiresAt and daysRemaining are the holder's term; canShowQr tells whether POST /member/scan-token would answer now. 404 FAMILY_ACCOUNT_NOT_FOUND or MEMBER_NOT_FOUND.",
+        "operationId" : "familyProfile",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FamilyProfile"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/cancellations" : {
       "get" : {
         "tags" : [ "sales-controller" ],
+        "summary" : "Sales with a cancellation request waiting for an answer",
+        "description" : "The card holder reads every sale of the card, a family account the sales it bought.",
         "operationId" : "awaitingCancellations",
         "responses" : {
           "200" : {
@@ -13063,6 +13460,78 @@
           }
         }
       }
+    },
+    "/api/v1/member/family-accounts/{accountId}" : {
+      "delete" : {
+        "tags" : [ "family-account-controller" ],
+        "summary" : "Remove a family account for good",
+        "description" : "Signs the account out, erases its name, phone and PIN and frees its slot; the phone can be used again. Removing it again succeeds. 404 FAMILY_ACCOUNT_NOT_FOUND, also for another holder's account.",
+        "operationId" : "removeFamilyAccount",
+        "parameters" : [ {
+          "name" : "accountId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components" : {
@@ -13515,6 +13984,16 @@
           }
         },
         "required" : [ "accuracyMeters", "capturedAt", "savedAt" ]
+      },
+      "FamilyPinRequest" : {
+        "type" : "object",
+        "properties" : {
+          "pin" : {
+            "type" : "string",
+            "pattern" : "[0-9]{6}"
+          }
+        },
+        "required" : [ "pin" ]
       },
       "BirthDateRequest" : {
         "type" : "object",
@@ -14321,6 +14800,9 @@
           },
           "cancellation" : {
             "$ref" : "#/components/schemas/CancellationView"
+          },
+          "buyerName" : {
+            "type" : [ "string", "null" ]
           }
         }
       },
@@ -14604,6 +15086,49 @@
           }
         },
         "required" : [ "recoveryCode" ]
+      },
+      "CreateFamilyAccountRequest" : {
+        "type" : "object",
+        "properties" : {
+          "requestId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "phone" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          },
+          "pin" : {
+            "type" : "string",
+            "pattern" : "[0-9]{6}"
+          }
+        },
+        "required" : [ "name", "phone", "pin", "requestId" ]
+      },
+      "FamilyAccountView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
       },
       "ClaimRequest" : {
         "type" : "object",
@@ -16207,6 +16732,36 @@
         },
         "required" : [ "hasMore", "messages", "ticket" ]
       },
+      "MemberSavings" : {
+        "type" : "object",
+        "properties" : {
+          "holder" : {
+            "type" : "boolean"
+          },
+          "householdSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "familySavings" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "personalSavings" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "purchases" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SaleView"
+            }
+          }
+        }
+      },
       "MemberPurchases" : {
         "type" : "object",
         "properties" : {
@@ -16356,6 +16911,75 @@
           "familySlots" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "paidAmount" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "paidCurrency" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "FamilyProfile" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "holderName" : {
+            "type" : "string"
+          },
+          "holderMemberNumber" : {
+            "type" : "string"
+          },
+          "planName" : {
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "ACTIVE", "EXPIRED" ]
+          },
+          "daysRemaining" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "canShowQr" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "FamilyOverview" : {
+        "type" : "object",
+        "properties" : {
+          "slots" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "used" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "accounts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FamilyAccountView"
+            }
           }
         }
       },

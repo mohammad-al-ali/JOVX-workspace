@@ -94,7 +94,8 @@ public class DeletionAdministrationService {
    * Erases the member. Repeating it on a completed request changes nothing.
    *
    * <p>Lock order: the member's deletion lock (waits for running sales and renewals), the account
-   * (sign-in and the member's own commands wait), the request, then the membership.
+   * (sign-in and the member's own commands wait), the request, then the membership and, inside its
+   * erasure, the account of each family account the member created.
    */
   public AdminDeletionView complete(UUID actor, UUID sid, UUID id) {
     Completion result = tx.execute(s -> {

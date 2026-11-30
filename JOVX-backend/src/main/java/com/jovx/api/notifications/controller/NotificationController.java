@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @Profile("local-postgres")
 public class NotificationController {
-  private static final String RECEIVER = "hasRole('MEMBER') or hasRole('PARTNER')";
+  private static final String RECEIVER = "hasRole('MEMBER') or hasRole('PARTNER') or hasRole('FAMILY_MEMBER')";
   private final NotificationService notifications;
   private final AdminMessageService messages;
   private final PushSettingsService pushSettings;

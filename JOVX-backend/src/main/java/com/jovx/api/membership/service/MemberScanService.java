@@ -2,6 +2,7 @@ package com.jovx.api.membership.service;
 
 import com.jovx.api.membership.api.MemberScans;
 import com.jovx.api.membership.model.MembershipModels.*;
+import com.jovx.api.membership.repository.FamilyAccountRepository;
 import com.jovx.api.membership.repository.MembershipRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -15,10 +16,11 @@ import org.springframework.stereotype.Service;
 @Profile("local-postgres")
 public class MemberScanService implements MemberScans {
   private final MembershipRepository repository;
+  private final FamilyAccountRepository families;
   private final Clock clock;
 
-  public MemberScanService(MembershipRepository repository, Clock clock) {
-    this.repository = repository; this.clock = clock;
+  public MemberScanService(MembershipRepository repository, FamilyAccountRepository families, Clock clock) {
+    this.repository = repository; this.families = families; this.clock = clock;
   }
 
   public Optional<ScannedMember> consumeQr(String token, Instant now) {
@@ -26,8 +28,17 @@ public class MemberScanService implements MemberScans {
     String digest = MemberSelfService.digest(token);
     // The member is held before the token row is locked: a deletion takes them in that order too.
     repository.scanTokenMember(digest).ifPresent(repository::holdMember);
-    return repository.consumeScanToken(digest, now)
-        .flatMap(ids -> repository.card(ids[1])).flatMap(this::scanned);
+    return repository.consumeScanToken(digest, now).flatMap(ids -> {
+      UUID shownBy = ids[2];
+      // A family account removed after its code was issued buys nothing.
+      if (shownBy != null && !families.currentHolder(shownBy).filter(ids[0]::equals).isPresent())
+        return Optional.empty();
+      return repository.card(ids[1]).flatMap(this::scanned).map(m -> m.presentedBy(shownBy));
+    });
+  }
+
+  public boolean holdPresenter(UUID familyAccount, UUID holder) {
+    return families.holdCurrent(familyAccount, holder);
   }
 
   public Optional<ScannedMember> byCard(String cardCode) {

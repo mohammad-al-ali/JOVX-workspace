@@ -2,6 +2,7 @@ package com.jovx.api.membership.service;
 
 import com.jovx.api.membership.dto.MembershipDtos.*;
 import com.jovx.api.membership.model.MembershipModels.*;
+import com.jovx.api.membership.repository.FamilyAccountRepository;
 import com.jovx.api.membership.repository.MembershipRepository;
 import com.jovx.api.security.api.*;
 import java.security.MessageDigest;
@@ -27,6 +28,7 @@ public class MemberSelfService {
   static final String CLAIM_REJECTED = "CARD_CLAIM_REJECTED";
   private static final SecureRandom RANDOM = new SecureRandom();
   private final MembershipRepository repository;
+  private final FamilyAccountRepository families;
   private final MemberAccounts accounts;
   private final AccountDirectory directory;
   private final ActorAccess actors;
@@ -35,9 +37,10 @@ public class MemberSelfService {
   private final Clock clock;
 
   public MemberSelfService(
-      MembershipRepository repository, MemberAccounts accounts, AccountDirectory directory, ActorAccess actors,
-      ImageStore images, @Qualifier("membershipTransactions") TransactionTemplate tx, Clock clock) {
-    this.repository = repository; this.accounts = accounts; this.directory = directory;
+      MembershipRepository repository, FamilyAccountRepository families, MemberAccounts accounts,
+      AccountDirectory directory, ActorAccess actors, ImageStore images,
+      @Qualifier("membershipTransactions") TransactionTemplate tx, Clock clock) {
+    this.repository = repository; this.families = families; this.accounts = accounts; this.directory = directory;
     this.actors = actors; this.images = images; this.tx = tx; this.clock = clock;
   }
 
@@ -72,6 +75,8 @@ public class MemberSelfService {
       var state = Terms.state(now, m.expiresAt());
       boolean qr = state == MembershipState.ACTIVE && card.map(c -> c.status() == CardStatus.ASSIGNED).orElse(false);
       String avatar = repository.avatarKey(actor);
+      // Newest first: what the member paid for the term that runs now (owner decision 2026-11-30).
+      var paid = repository.payments(actor).stream().findFirst();
       return new MemberProfile(actor, m.memberNumber(), who == null ? "" : who.name(),
           plan.map(Plan::name).orElse(""), m.startsAt(), m.expiresAt(), state,
           card.map(c -> new MemberCardView(Terms.maskedCode(c.code()), c.status(), c.id(), c.assignedAt())).orElse(null),
@@ -79,7 +84,8 @@ public class MemberSelfService {
           avatar == null ? null : images.publicUrl(avatar),
           who == null ? "" : who.status(), who == null ? null : who.createdAt(),
           repository.claimedAt(actor).orElse(null), Terms.daysRemaining(now, m.expiresAt()), m.planId(),
-          plan.map(Plan::familySlots).orElse(0));
+          plan.map(Plan::familySlots).orElse(0),
+          paid.map(Payment::amount).orElse(null), paid.map(Payment::currency).orElse(null));
     });
   }
 
@@ -107,20 +113,41 @@ public class MemberSelfService {
     }
   }
 
-  /** A fresh 60-second QR token; any earlier unused token of the member stops working. */
-  public ScanToken scanToken(UUID actor, UUID sid) {
+  /**
+   * A fresh 60-second QR token; any earlier unused token of the same person stops working. A family
+   * account's token belongs to the holder's membership and card (owner decision 2026-11-30): it is refused
+   * while the holder's term has ended or the card is suspended, and the sale it starts is recorded for the
+   * family account while the points go to the holder.
+   */
+  public ScanToken scanToken(UUID actor, UUID sid, String role) {
+    boolean family = FamilyAccessPolicy.ROLE.equals(role);
+    if (!family && !"MEMBER".equals(role)) throw fail(Kind.FORBIDDEN, "FORBIDDEN");
     return tx.execute(s -> {
-      actors.requireRole(actor, sid, "MEMBER");
-      Member m = repository.memberForUpdate(actor).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"));
+      final UUID holder;
+      final Member m;
+      if (family) {
+        // The holder's membership before the family account's own row: the order in which the holder removes
+        // the account, resets its PIN and is deleted. The other way round the two could wait on each other.
+        holder = families.currentHolder(actor).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"));
+        m = repository.memberForUpdate(holder).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"));
+        actors.requireRole(actor, sid, role);
+        // Read again under the lock: a removal that held the membership first has committed by now.
+        if (!families.currentHolder(actor).filter(holder::equals).isPresent())
+          throw fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND");
+      } else {
+        actors.requireRole(actor, sid, role);
+        holder = actor;
+        m = repository.memberForUpdate(holder).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"));
+      }
       Instant now = clock.instant();
       if (Terms.state(now, m.expiresAt()) != MembershipState.ACTIVE) throw fail(Kind.CONFLICT, "MEMBERSHIP_EXPIRED");
-      Card card = repository.cardOf(actor).filter(c -> c.status() == CardStatus.ASSIGNED)
+      Card card = repository.cardOf(holder).filter(c -> c.status() == CardStatus.ASSIGNED)
           .orElseThrow(() -> fail(Kind.CONFLICT, "CARD_NOT_ACTIVE"));
       byte[] secret = new byte[32];
       RANDOM.nextBytes(secret);
       String token = "JX2." + Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
       Instant expires = now.plus(com.jovx.api.membership.model.MembershipModels.SCAN_TOKEN_LIFETIME);
-      repository.replaceScanToken(digest(token), actor, card.id(), now, expires);
+      repository.replaceScanToken(digest(token), holder, card.id(), now, expires, family ? actor : null);
       return new ScanToken(token, expires);
     });
   }

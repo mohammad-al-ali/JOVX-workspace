@@ -4,6 +4,7 @@ import com.jovx.api.sales.dto.SalesDtos.*;
 import com.jovx.api.sales.service.SaleCancellationService;
 import com.jovx.api.sales.service.SaleService;
 import com.jovx.api.sales.service.SalesReadService;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import java.util.*;
 import org.springframework.context.annotation.Profile;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 @Profile("local-postgres")
 public class SalesController {
   private static final String PARTNER_SIDE = "hasRole('PARTNER') or hasRole('PARTNER_EMPLOYEE')";
+  private static final String HOUSEHOLD = "hasRole('MEMBER') or hasRole('FAMILY_MEMBER')";
   private final SaleService sales;
   private final SalesReadService reads;
   private final SaleCancellationService cancellations;
@@ -80,22 +82,32 @@ public class SalesController {
     return cancellations.request(id(a), sid(a), role(a), saleId, body);
   }
 
+  /** The card holder for every sale of the card, a family account for the sales it bought. */
   @GetMapping("/api/v1/member/cancellations")
-  @PreAuthorize("hasRole('MEMBER')")
+  @PreAuthorize(HOUSEHOLD)
+  @Operation(summary = "Sales with a cancellation request waiting for an answer",
+      description = "The card holder reads every sale of the card, a family account the sales it bought.")
   public List<SaleView> awaitingCancellations(JwtAuthenticationToken a) {
-    return cancellations.awaiting(id(a), sid(a));
+    return cancellations.awaiting(id(a), sid(a), role(a));
   }
 
   @PostMapping("/api/v1/member/cancellations/{cancellationId}/accept")
-  @PreAuthorize("hasRole('MEMBER')")
+  @PreAuthorize(HOUSEHOLD)
+  @Operation(summary = "Accept a cancellation request",
+      description = "By the card holder, or by the family account that bought; the first answer stands and the"
+          + " points leave the card holder. 404 CANCEL_REQUEST_NOT_FOUND, also for a sale that is not the"
+          + " caller's to answer; 409 CANCEL_REQUEST_CLOSED, CANCEL_REQUEST_EXPIRED or INSUFFICIENT_MEMBER_POINTS.")
   public SaleView acceptCancellation(JwtAuthenticationToken a, @PathVariable UUID cancellationId) {
-    return cancellations.decide(id(a), sid(a), cancellationId, true);
+    return cancellations.decide(id(a), sid(a), role(a), cancellationId, true);
   }
 
   @PostMapping("/api/v1/member/cancellations/{cancellationId}/reject")
-  @PreAuthorize("hasRole('MEMBER')")
+  @PreAuthorize(HOUSEHOLD)
+  @Operation(summary = "Reject a cancellation request",
+      description = "By the card holder, or by the family account that bought; the first answer stands."
+          + " 404 CANCEL_REQUEST_NOT_FOUND; 409 CANCEL_REQUEST_CLOSED or CANCEL_REQUEST_EXPIRED.")
   public SaleView rejectCancellation(JwtAuthenticationToken a, @PathVariable UUID cancellationId) {
-    return cancellations.decide(id(a), sid(a), cancellationId, false);
+    return cancellations.decide(id(a), sid(a), role(a), cancellationId, false);
   }
 
   @GetMapping("/api/v1/member/purchases")
@@ -103,6 +115,20 @@ public class SalesController {
   public MemberPurchases purchases(
       JwtAuthenticationToken a, @RequestParam(defaultValue = "0") int offset, @RequestParam(defaultValue = "30") int limit) {
     return reads.memberPurchases(id(a), sid(a), offset, limit);
+  }
+
+  @GetMapping("/api/v1/member/savings")
+  @PreAuthorize(HOUSEHOLD)
+  @Operation(summary = "The savings of the reader and of the household that shares the card",
+      description = "Over every completed sale since the start; a cancelled sale is not counted. familySavings is"
+          + " the household's total. personalSavings and purchases are the reader's own: a family account's are"
+          + " the sales started by its own QR code, the card holder's every other sale. items (newest first, limit"
+          + " 1 to 100) are a family account's own purchases, and for the holder every purchase of the card, so the"
+          + " holder's purchases is not the length of items."
+          + " 404 MEMBER_NOT_FOUND.")
+  public MemberSavings savings(
+      JwtAuthenticationToken a, @RequestParam(defaultValue = "0") int offset, @RequestParam(defaultValue = "30") int limit) {
+    return reads.memberSavings(id(a), sid(a), role(a), offset, limit);
   }
 
   private static UUID id(JwtAuthenticationToken a) {

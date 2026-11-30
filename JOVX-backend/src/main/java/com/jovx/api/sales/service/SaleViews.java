@@ -45,10 +45,18 @@ class SaleViews {
     return sales(List.of(sale), Map.of(sale.id(), lines)).getFirst();
   }
 
+  /** A family account removed since has no name any more: empty, not the placeholder of a deleted account. */
+  private static String buyerName(AccountDirectory.AccountSummary buyer) {
+    return buyer == null || "DELETED".equals(buyer.status()) ? "" : buyer.name();
+  }
+
   List<SaleView> sales(List<Sale> sales, Map<UUID, List<SaleLine>> lines) {
     if (sales.isEmpty()) return List.of();
     var people = new HashSet<UUID>();
-    sales.forEach(s -> { people.add(s.memberAccount()); people.add(s.sellerId()); });
+    sales.forEach(s -> {
+      people.add(s.memberAccount()); people.add(s.sellerId());
+      if (s.buyer() != null) people.add(s.buyer());
+    });
     var names = accounts.summaries(people);
     var storeNames = new HashMap<UUID, String>();
     var partnerNames = new HashMap<UUID, String>();
@@ -69,7 +77,8 @@ class SaleViews {
               card.map(ScannedMember::maskedCard).orElse("")),
           seller == null ? "" : seller.name(),
           lines.getOrDefault(s.id(), List.of()).stream().map(LineView::of).toList(), s.status(), s.cancelledAt(),
-          cancellation(requests.get(s.id()))));
+          cancellation(requests.get(s.id())),
+          s.buyer() == null ? null : buyerName(names.get(s.buyer()))));
     }
     return result;
   }

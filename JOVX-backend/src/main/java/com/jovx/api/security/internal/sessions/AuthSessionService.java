@@ -43,6 +43,7 @@ public final class AuthSessionService implements com.jovx.api.security.api.Admin
     private final List<LoginEligibility> eligibility;
     private final List<LoginIdentifier> identifiers;
     private final PasswordEncoder pins;
+    private static final Set<String> OWN_PIN_ROLES = Set.of("PARTNER", "FAMILY_MEMBER");
 
     public AuthSessionService(DataSource source, AuthenticationManager authentication, JwtEncoder signer,
         String issuer, String audience, Clock clock, AuthSettings settings, List<LoginEligibility> eligibility,
@@ -180,14 +181,17 @@ public final class AuthSessionService implements com.jovx.api.security.api.Admin
             throw new AuthFailure(403,"FORBIDDEN");
     }
 
-    /** Approved for PARTNER only: verify the current PIN, store the new one and end every session. */
+    /**
+     * Approved for PARTNER, and for FAMILY_MEMBER whose first PIN the card holder chose (owner decision
+     * 2026-11-30): verify the current PIN, store the new one and end every session.
+     */
     public void changeOwnPin(UUID accountId, UUID sessionId, String currentPin, String newPin) {
         if (newPin == null || !newPin.matches("[0-9]{6}")) throw new AuthFailure(400, "INVALID_PIN");
         Outcome outcome = tx.execute(status -> {
             Account account = byId(accountId);
             Instant now = clock.instant();
             if (!usable(account, session(sessionId, false), now) || !eligible(account)) return Outcome.fail(AuthFailure.invalid());
-            if (!"PARTNER".equals(account.role())) return Outcome.fail(new AuthFailure(403, "FORBIDDEN"));
+            if (!OWN_PIN_ROLES.contains(account.role())) return Outcome.fail(new AuthFailure(403, "FORBIDDEN"));
             if (account.lockedUntil() != null && account.lockedUntil().isAfter(now)) return Outcome.fail(locked(now, account.lockedUntil()));
             if (!pins.matches(currentPin, account.hash())) {
                 // Same counter as login so the change form cannot be used to guess PINs; the session stays valid.
