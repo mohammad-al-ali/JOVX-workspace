@@ -120,6 +120,9 @@ public class SaleService {
       seller.sellingStore(scan.storeId());
       // Held to the end of the sale, so an account deletion cannot run between this check and the points.
       requireCanBuy(scans.holdForSale(scan.cardId()).orElseThrow(() -> fail(Kind.CONFLICT, "CARD_NOT_ACTIVE")));
+      // The holder may have removed the family account since the scan: a removed account buys nothing.
+      if (scan.buyer() != null && !scans.holdPresenter(scan.buyer(), scan.memberAccount()))
+        throw fail(Kind.CONFLICT, "FAMILY_ACCOUNT_REMOVED");
 
       UUID saleId = UUID.randomUUID();
       var lines = new ArrayList<SaleLine>();

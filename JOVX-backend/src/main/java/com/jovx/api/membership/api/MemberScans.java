@@ -31,6 +31,12 @@ public interface MemberScans {
   Optional<ScannedMember> holdForSale(UUID cardId);
 
   /**
+   * True while the family account still belongs to the holder's household; its removal then waits until the
+   * caller's transaction ends. Call it before a sale is stored for a scan that names a family account.
+   */
+  boolean holdPresenter(UUID familyAccount, UUID holder);
+
+  /**
    * termActive: membership not ended. cardActive: the card is assigned, not suspended.
    * A sale needs both (decisions 50, 55). memberAccount is always the card holder; presentedBy is the family
    * account whose QR code was scanned, or null for the holder's own QR code and for the printed card.

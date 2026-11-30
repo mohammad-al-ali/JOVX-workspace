@@ -123,10 +123,22 @@ public class MemberSelfService {
     boolean family = FamilyAccessPolicy.ROLE.equals(role);
     if (!family && !"MEMBER".equals(role)) throw fail(Kind.FORBIDDEN, "FORBIDDEN");
     return tx.execute(s -> {
-      actors.requireRole(actor, sid, role);
-      UUID holder = family
-          ? families.currentHolder(actor).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND")) : actor;
-      Member m = repository.memberForUpdate(holder).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"));
+      final UUID holder;
+      final Member m;
+      if (family) {
+        // The holder's membership before the family account's own row: the order in which the holder removes
+        // the account, resets its PIN and is deleted. The other way round the two could wait on each other.
+        holder = families.currentHolder(actor).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"));
+        m = repository.memberForUpdate(holder).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"));
+        actors.requireRole(actor, sid, role);
+        // Read again under the lock: a removal that held the membership first has committed by now.
+        if (!families.currentHolder(actor).filter(holder::equals).isPresent())
+          throw fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND");
+      } else {
+        actors.requireRole(actor, sid, role);
+        holder = actor;
+        m = repository.memberForUpdate(holder).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"));
+      }
       Instant now = clock.instant();
       if (Terms.state(now, m.expiresAt()) != MembershipState.ACTIVE) throw fail(Kind.CONFLICT, "MEMBERSHIP_EXPIRED");
       Card card = repository.cardOf(holder).filter(c -> c.status() == CardStatus.ASSIGNED)

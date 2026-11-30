@@ -114,6 +114,7 @@ class FamilyBuyerTest {
         NOW.plusSeconds(300), null, sara);
     when(repository.lockScan(scan.id())).thenReturn(Optional.of(scan));
     when(scans.holdForSale(cardId)).thenReturn(Optional.of(scanned(null)));
+    when(scans.holdPresenter(sara, holder)).thenReturn(true);
 
     sales.sell(seller, session, "PARTNER",
         new SaleRequest(UUID.randomUUID(), scan.id(), SaleKind.FREE, null, 100_000L, null, null));
@@ -130,6 +131,21 @@ class FamilyBuyerTest {
     verify(notifier).notify(eq(sara), eq(Notifier.SALE_RECEIPT), anyString(), body.capture(), any(), any());
     assertFalse(body.getValue().contains("نقطة"), "a family account earns no points: " + body.getValue());
     verify(notifier, never()).notify(eq(holder), any(), any(), any(), any(), any());
+  }
+
+  @Test
+  void aFamilyAccountRemovedBetweenTheScanAndTheInvoiceBuysNothing() {
+    var scan = new Scan(UUID.randomUUID(), partnerId, storeId, holder, cardId, ScanMethod.QR, seller, NOW,
+        NOW.plusSeconds(300), null, sara);
+    when(repository.lockScan(scan.id())).thenReturn(Optional.of(scan));
+    when(scans.holdForSale(cardId)).thenReturn(Optional.of(scanned(null)));
+
+    var failure = assertThrows(DomainException.class, () -> sales.sell(seller, session, "PARTNER",
+        new SaleRequest(UUID.randomUUID(), scan.id(), SaleKind.FREE, null, 100_000L, null, null)));
+
+    assertEquals("FAMILY_ACCOUNT_REMOVED", failure.code());
+    verify(repository, never()).insertSale(any(), any());
+    verifyNoInteractions(credits, wallets, notifier);
   }
 
   @Test

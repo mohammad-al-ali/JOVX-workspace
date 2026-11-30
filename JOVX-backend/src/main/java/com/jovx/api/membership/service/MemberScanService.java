@@ -30,11 +30,15 @@ public class MemberScanService implements MemberScans {
     repository.scanTokenMember(digest).ifPresent(repository::holdMember);
     return repository.consumeScanToken(digest, now).flatMap(ids -> {
       UUID shownBy = ids[2];
-      // A family account removed after its code was issued buys nothing; the code is used up all the same.
+      // A family account removed after its code was issued buys nothing.
       if (shownBy != null && !families.currentHolder(shownBy).filter(ids[0]::equals).isPresent())
         return Optional.empty();
       return repository.card(ids[1]).flatMap(this::scanned).map(m -> m.presentedBy(shownBy));
     });
+  }
+
+  public boolean holdPresenter(UUID familyAccount, UUID holder) {
+    return families.holdCurrent(familyAccount, holder);
   }
 
   public Optional<ScannedMember> byCard(String cardCode) {

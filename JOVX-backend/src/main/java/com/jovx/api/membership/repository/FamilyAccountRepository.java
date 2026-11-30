@@ -50,6 +50,15 @@ public class FamilyAccountRepository {
         (r, i) -> uuid(r, 1), account.toString()));
   }
 
+  /**
+   * True while the account is a family account of this holder, and then its removal waits until the
+   * caller's transaction ends.
+   */
+  public boolean holdCurrent(UUID account, UUID holder) {
+    return !jdbc.queryForList("SELECT account_id FROM family_accounts WHERE account_id=? AND holder_account_id=?"
+        + " AND removed_at IS NULL FOR SHARE", String.class, account.toString(), holder.toString()).isEmpty();
+  }
+
   public void insert(FamilyAccount account) {
     jdbc.update("INSERT INTO family_accounts(account_id,holder_account_id,request_id,created_at) VALUES (?,?,?,?)",
         account.accountId().toString(), account.holder().toString(), account.requestId().toString(),

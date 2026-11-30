@@ -70,7 +70,8 @@ public final class SalesDtos {
 
   /**
    * Receipt (decision 15): amount, saving and points; lines for a product invoice. member is always the
-   * card holder; buyerName is the family account that bought, null when the holder did.
+   * card holder; buyerName is the family account that bought, null when the holder did and empty once that
+   * family account has been removed.
    */
   public record SaleView(
       UUID id, Instant createdAt, UUID storeId, String storeName, String partnerName, SaleKind kind, String currency,
@@ -97,7 +98,8 @@ public final class SalesDtos {
    * familySavings: what the whole household saved with the card. personalSavings and purchases: the
    * completed purchases the reader made (a family account: those started by its own QR code; the holder:
    * every other one, the printed card included). items: a family account's own purchases, and for the holder
-   * every purchase of the card, each naming a family buyer in buyerName.
+   * every purchase of the card, each naming a family buyer in buyerName: for the holder purchases is not the
+   * length of items. What a family account removed since had bought stays in familySavings only.
    */
   public record MemberSavings(
       boolean holder, int householdSize, long familySavings, long personalSavings, long purchases,

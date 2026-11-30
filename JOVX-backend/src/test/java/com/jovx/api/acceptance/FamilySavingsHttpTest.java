@@ -205,7 +205,11 @@ class FamilySavingsHttpTest {
       assertError(403, "FORBIDDEN", send("GET", SAVINGS, null, access));
       assertError(403, "FORBIDDEN", send("GET", POINTS, null, access));
     }
-    assertError(403, "FORBIDDEN", send("GET", POINTS + "/history", null, token("FAMILY_MEMBER")));
+    String family = token("FAMILY_MEMBER");
+    assertError(403, "FORBIDDEN", send("GET", POINTS + "/history", null, family));
+    assertError(403, "FORBIDDEN", send("GET", "/api/v1/member/purchases", null, family));
+    assertError(403, "FORBIDDEN", send("GET", "/api/v1/member/me", null, family));
+    assertError(403, "FORBIDDEN", send("GET", "/api/v1/notifications/settings", null, family));
     verifyNoInteractions(sales, points, families);
   }
 

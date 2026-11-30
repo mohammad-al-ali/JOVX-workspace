@@ -121,9 +121,21 @@ class MemberSelfServiceTest {
     var token = service.scanToken(sara, session, "FAMILY_MEMBER");
 
     assertTrue(token.token().startsWith("JX2."));
-    verify(actors).requireRole(sara, session, "FAMILY_MEMBER");
-    verify(repository).memberForUpdate(member);
-    verify(repository).replaceScanToken(any(), eq(member), any(), eq(NOW), any(), eq(sara));
+    // The holder's membership is locked before the family account's own row (the order of a removal).
+    var order = inOrder(repository, actors);
+    order.verify(repository).memberForUpdate(member);
+    order.verify(actors).requireRole(sara, session, "FAMILY_MEMBER");
+    order.verify(repository).replaceScanToken(any(), eq(member), any(), eq(NOW), any(), eq(sara));
+  }
+
+  @Test
+  void aFamilyAccountRemovedWhileItWaitedForTheLockGetsNoCode() {
+    UUID sara = UUID.randomUUID();
+    anAssignedCard();
+    when(families.currentHolder(sara)).thenReturn(Optional.of(member), Optional.empty());
+    assertEquals("MEMBER_NOT_FOUND",
+        assertThrows(DomainException.class, () -> service.scanToken(sara, session, "FAMILY_MEMBER")).code());
+    verify(repository, never()).replaceScanToken(any(), any(), any(), any(), any(), any());
   }
 
   @Test

@@ -130,7 +130,8 @@ public final class MembershipDtos {
   public record FamilyOverview(int slots, int used, List<FamilyAccountView> accounts) {}
 
   /**
-   * The signed-in family account and the membership it uses. The holder is named, without phone or card;
+   * The signed-in family account and the membership it uses. The holder is shown by name and member number
+   * (which the holder can also sign in with), without phone or card code;
    * {@code state}, {@code expiresAt} and {@code daysRemaining} are the holder's term, and {@code canShowQr}
    * tells whether a QR code would be issued now (term running, card assigned and not suspended).
    */
