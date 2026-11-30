@@ -52,6 +52,10 @@ class MemberSelfServiceTest {
     when(repository.plan(planId)).thenReturn(Optional.of(new Plan(planId, "Gold", 1900, "SYP", 6, 5, true)));
     when(repository.birthDate(member)).thenReturn(LocalDate.of(1990, 5, 17));
     when(repository.claimedAt(member)).thenReturn(Optional.of(claimed));
+    // Newest first, as the repository answers: the renewal at a discount, then the first sale.
+    when(repository.payments(member)).thenReturn(List.of(
+        payment(PaymentKind.RENEWAL, 1500, NOW.minus(Duration.ofDays(30))),
+        payment(PaymentKind.SALE, 1900, NOW.minus(Duration.ofDays(400)))));
 
     var me = service.profile(member, session);
 
@@ -64,6 +68,8 @@ class MemberSelfServiceTest {
     assertEquals(10, me.daysRemaining());
     assertEquals(planId, me.planId());
     assertEquals(5, me.familySlots());
+    assertEquals(1500L, me.paidAmount(), "what was really paid, not the plan's price of 1900");
+    assertEquals("SYP", me.paidCurrency());
     assertEquals(card.id(), me.card().id());
     assertEquals(card.assignedAt(), me.card().assignedAt());
     assertFalse(me.card().maskedCode().contains("SECRET"));
@@ -71,6 +77,20 @@ class MemberSelfServiceTest {
     assertFalse(me.toString().contains("1990"));
     assertFalse(me.toString().contains("Member name"));
     verify(actors).requireRole(member, session, "MEMBER");
+  }
+
+  private Payment payment(PaymentKind kind, long amount, Instant at) {
+    return new Payment(UUID.randomUUID(), UUID.randomUUID(), member, planId, kind, amount, "SYP", PaymentMethod.CASH,
+        null, null, NOW.plus(Duration.ofDays(10)), UUID.randomUUID(), at);
+  }
+
+  @Test
+  void aFreeMembershipReadsAPaidAmountOfZeroAndNoPaymentReadsNull() {
+    assertNull(service.profile(member, session).paidAmount());
+    assertNull(service.profile(member, session).paidCurrency());
+
+    when(repository.payments(member)).thenReturn(List.of(payment(PaymentKind.SALE, 0, NOW)));
+    assertEquals(0L, service.profile(member, session).paidAmount());
   }
 
   @Test

@@ -72,6 +72,8 @@ public class MemberSelfService {
       var state = Terms.state(now, m.expiresAt());
       boolean qr = state == MembershipState.ACTIVE && card.map(c -> c.status() == CardStatus.ASSIGNED).orElse(false);
       String avatar = repository.avatarKey(actor);
+      // Newest first: what the member paid for the term that runs now (owner decision 2026-11-30).
+      var paid = repository.payments(actor).stream().findFirst();
       return new MemberProfile(actor, m.memberNumber(), who == null ? "" : who.name(),
           plan.map(Plan::name).orElse(""), m.startsAt(), m.expiresAt(), state,
           card.map(c -> new MemberCardView(Terms.maskedCode(c.code()), c.status(), c.id(), c.assignedAt())).orElse(null),
@@ -79,7 +81,8 @@ public class MemberSelfService {
           avatar == null ? null : images.publicUrl(avatar),
           who == null ? "" : who.status(), who == null ? null : who.createdAt(),
           repository.claimedAt(actor).orElse(null), Terms.daysRemaining(now, m.expiresAt()), m.planId(),
-          plan.map(Plan::familySlots).orElse(0));
+          plan.map(Plan::familySlots).orElse(0),
+          paid.map(Payment::amount).orElse(null), paid.map(Payment::currency).orElse(null));
     });
   }
 

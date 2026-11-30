@@ -16574,6 +16574,13 @@
           "familySlots" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "paidAmount" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "paidCurrency" : {
+            "type" : [ "string", "null" ]
           }
         }
       },
