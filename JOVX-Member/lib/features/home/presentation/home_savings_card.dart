@@ -62,6 +62,9 @@ class _HomeSavingsCardState extends State<HomeSavingsCard>
     with TickerProviderStateMixin {
   static const _countDuration = Duration(milliseconds: 1200);
 
+  /// Text and icons on the gold points bar.
+  static const _onGold = Color(0xFF063E2D);
+
   late final AnimationController _count = AnimationController(
     vsync: this,
     duration: _countDuration,
@@ -107,8 +110,11 @@ class _HomeSavingsCardState extends State<HomeSavingsCard>
   /// The light only sweeps while there is a filled part to sweep along, so a
   /// loading or empty card costs no frames. At rest it sits outside the bar.
   void _syncShimmer() {
+    // The same light also crosses the points bar, which is always on screen.
     final run =
-        !_reduceMotion && _hasValue && homeSavingsPayback(_target, _price) > 0;
+        !_reduceMotion &&
+        ((_hasValue && homeSavingsPayback(_target, _price) > 0) ||
+            widget.pointsBalance > 0);
     if (!run) {
       _shimmer.reset();
     } else if (!_shimmer.isAnimating) {
@@ -356,93 +362,129 @@ class _HomeSavingsCardState extends State<HomeSavingsCard>
                   ),
                 ),
               ),
-            const SizedBox(height: 8),
-            Divider(color: homeCardCream.withValues(alpha: .14), height: 1),
-            InkWell(
-              onTap: widget.onPointsTap,
-              borderRadius: BorderRadius.circular(12),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Row(
+            const SizedBox(height: 10),
+            // The points balance is a solid gold bar so it stands out from the
+            // forest panel; a band of light crosses it to show it is tappable.
+            Material(
+              key: const Key('home-savings-points-bar'),
+              color: homeCardGold,
+              borderRadius: BorderRadius.circular(999),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: widget.onPointsTap,
+                child: Stack(
                   children: [
-                    Container(
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        color: homeCardGold.withValues(alpha: .18),
-                        shape: BoxShape.circle,
+                    Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        8,
+                        8,
+                        10,
+                        8,
                       ),
-                      child: const Icon(
-                        Icons.stars_rounded,
-                        color: homeCardGold,
-                        size: 18,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'رصيد نقاطي',
-                        style: JovxTypography.label.copyWith(
-                          color: homeCardCream.withValues(alpha: .85),
-                          fontSize: 14,
-                          fontWeight: FontWeight.w400,
-                        ),
-                      ),
-                    ),
-                    // Scales down instead of overflowing at large text sizes.
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 150),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            TweenAnimationBuilder<double>(
-                              tween: Tween(
-                                begin: 0,
-                                end: math
-                                    .max(0, widget.pointsBalance)
-                                    .toDouble(),
-                              ),
-                              duration: _reduceMotion
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 900),
-                              curve: Curves.easeOutCubic,
-                              builder: (context, value, _) => Text(
-                                JovxCurrency.formatNumber(value.round()),
-                                key: const Key('home-savings-points'),
-                                textDirection: TextDirection.ltr,
-                                style: JovxTypography.numericDisplay.copyWith(
-                                  color: homeCardCream,
-                                  fontSize: 17,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 32,
+                            height: 32,
+                            decoration: const BoxDecoration(
+                              color: homeCardForest,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.stars_rounded,
+                              color: homeCardGold,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'رصيد نقاطي',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: JovxTypography.label.copyWith(
+                                color: _onGold,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                            const SizedBox(width: 4),
-                            Text(
-                              'نقطة',
-                              style: JovxTypography.caption.copyWith(
-                                color: homeCardCream.withValues(alpha: .8),
-                                fontSize: 13,
+                          ),
+                          // Scales down instead of overflowing at large text
+                          // sizes.
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 160),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.baseline,
+                                textBaseline: TextBaseline.alphabetic,
+                                children: [
+                                  TweenAnimationBuilder<double>(
+                                    tween: Tween(
+                                      begin: 0,
+                                      end: math
+                                          .max(0, widget.pointsBalance)
+                                          .toDouble(),
+                                    ),
+                                    duration: _reduceMotion
+                                        ? Duration.zero
+                                        : const Duration(milliseconds: 900),
+                                    curve: Curves.easeOutCubic,
+                                    builder: (context, value, _) => Text(
+                                      JovxCurrency.formatNumber(value.round()),
+                                      key: const Key('home-savings-points'),
+                                      textDirection: TextDirection.ltr,
+                                      style: JovxTypography.numericDisplay
+                                          .copyWith(
+                                            color: _onGold,
+                                            fontSize: 22,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'نقطة',
+                                    style: JovxTypography.caption.copyWith(
+                                      color: _onGold,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(
+                            Icons.chevron_left,
+                            color: _onGold,
+                            size: 20,
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      Icons.chevron_left,
-                      color: homeCardCream.withValues(alpha: .55),
-                      size: 18,
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: RepaintBoundary(
+                          child: CustomPaint(
+                            painter: _SheenPainter(
+                              shimmer: _shimmer,
+                              rtl:
+                                  Directionality.of(context) ==
+                                  TextDirection.rtl,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
+            const SizedBox(height: 4),
           ],
         ),
       ),
@@ -529,6 +571,38 @@ class _ScopeSwitch extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A soft band of light crossing its whole area in the reading direction, then
+/// resting out of sight until the next pass.
+class _SheenPainter extends CustomPainter {
+  final Animation<double> shimmer;
+  final bool rtl;
+
+  _SheenPainter({required this.shimmer, required this.rtl})
+    : super(repaint: shimmer);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (shimmer.value == 0) return;
+    final t = Curves.easeInOut.transform(shimmer.value);
+    final band = size.width * .28;
+    final centre = -band + (size.width + 2 * band) * t;
+    double x(double distance) => rtl ? size.width - distance : distance;
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset(x(centre - band), 0),
+          Offset(x(centre + band), size.height),
+          const [Color(0x00FFFFFF), Color(0x73FFFFFF), Color(0x00FFFFFF)],
+          const [0, .5, 1],
+        ),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SheenPainter oldDelegate) => oldDelegate.rtl != rtl;
 }
 
 /// A rounded progress bar filling from the reading-direction start, with a soft

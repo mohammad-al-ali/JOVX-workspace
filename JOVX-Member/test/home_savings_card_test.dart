@@ -21,6 +21,7 @@ Widget _host({
   double textScale = 1,
   bool reduceMotion = false,
   int? cardPrice = _price,
+  int points = 1850,
   VoidCallback? onSavingsTap,
   VoidCallback? onPointsTap,
 }) {
@@ -42,7 +43,7 @@ Widget _host({
                 personalSavings: personal,
                 familySavings: family,
                 cardPrice: cardPrice,
-                pointsBalance: 1850,
+                pointsBalance: points,
                 hasActivity: hasActivity,
                 loading: loading,
                 unavailable: unavailable,
@@ -189,12 +190,28 @@ void main() {
     await t.pumpWidget(
       _host(personal: 0, family: 0, hasActivity: false, unavailable: true),
     );
-    await t.pumpAndSettle();
+    await t.pump(const Duration(seconds: 2));
     expect(_amount(t), '—');
     expect(find.text('تعذر تحديث التوفير'), findsOneWidget);
     expect(find.textContaining('%'), findsNothing);
     expect(find.byIcon(Icons.swap_vert_rounded), findsNothing);
-    // Nothing to sweep along, so nothing animates.
+    // The light still crosses the gold points bar.
+    expect(t.binding.hasScheduledFrame, isTrue);
+  });
+
+  testWidgets('with no progress and no points nothing animates', (t) async {
+    await t.pumpWidget(
+      _host(
+        personal: 0,
+        family: 0,
+        hasActivity: false,
+        unavailable: true,
+        points: 0,
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(_points(t), '0');
+    expect(find.byKey(const Key('home-savings-points-bar')), findsOneWidget);
     expect(t.binding.hasScheduledFrame, isFalse);
   });
 
@@ -207,8 +224,6 @@ void main() {
       expect(find.byKey(const Key('home-savings-progress')), findsNothing);
       expect(find.byKey(const Key('home-savings-hint')), findsNothing);
       expect(find.textContaining('%'), findsNothing);
-      // Nothing to sweep along, so nothing animates.
-      expect(t.binding.hasScheduledFrame, isFalse);
       expect(t.takeException(), isNull);
     });
   }
@@ -217,7 +232,7 @@ void main() {
     await t.pumpWidget(
       _host(cardPrice: null, unavailable: true, hasActivity: false),
     );
-    await t.pumpAndSettle();
+    await t.pump(const Duration(seconds: 2));
     expect(find.text('تعذر تحديث التوفير'), findsOneWidget);
     expect(find.byKey(const Key('home-savings-progress')), findsNothing);
   });
