@@ -31,7 +31,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Profile("local-postgres")
 public class NotificationService implements Notifier, NotificationErasure, SupportReplyReads {
   /** Only these roles receive notifications: partner employees and administration do not (decision 31). */
-  private static final Set<String> RECEIVERS = Set.of("MEMBER", "PARTNER");
+  private static final Set<String> RECEIVERS = Set.of("MEMBER", "PARTNER", "FAMILY_MEMBER");
   private static final int MAX_PAGE = 100;
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private final NotificationRepository repository;
@@ -156,7 +156,7 @@ public class NotificationService implements Notifier, NotificationErasure, Suppo
       requireReceiver(actor, sid, role);
       var muted = repository.mutedKinds(actor);
       return repository.settings().stream()
-          .filter(st -> st.enabled() && st.audience().name().equals(role))
+          .filter(st -> st.enabled() && st.audience().name().equals(audience(role)))
           .map(st -> new PreferenceView(st.kind(), muted.contains(st.kind())))
           .toList();
     });
@@ -166,7 +166,7 @@ public class NotificationService implements Notifier, NotificationErasure, Suppo
     tx.executeWithoutResult(s -> {
       requireReceiver(actor, sid, role);
       var setting = repository.setting(change.kind())
-          .filter(st -> st.audience().name().equals(role))
+          .filter(st -> st.audience().name().equals(audience(role)))
           .orElseThrow(() -> new DomainException(Kind.INVALID, "UNKNOWN_NOTIFICATION_KIND"));
       repository.setMuted(actor, setting.kind(), change.muted(), clock.instant());
     });
@@ -205,6 +205,11 @@ public class NotificationService implements Notifier, NotificationErasure, Suppo
       if (json.getBytes(StandardCharsets.UTF_8).length <= MAX_METADATA_BYTES) return json;
     }
     throw new DomainException(Kind.INVALID, "INVALID_EVENT_METADATA");
+  }
+
+  /** A family account receives member notifications (receipts, cancellation requests) and has their switches. */
+  private static String audience(String role) {
+    return "FAMILY_MEMBER".equals(role) ? "MEMBER" : role;
   }
 
   private void requireReceiver(UUID actor, UUID sid, String role) {

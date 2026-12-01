@@ -19,6 +19,12 @@ public final class CatalogRepository {
   private static final String PRODUCT_COLUMNS =
       "id,request_id,store_id,partner_id,category_id,name,description,price_amount,currency,member_price_amount,"
           + "points,stock_tracked,stock,review_status,review_reason,published,version,created_at,updated_at";
+  /**
+   * The discount percent as an exact sort key: saving x 10^30 / price, whole part. Prices are at most
+   * 10^12, so two different percents never share a key (plain numeric division keeps about 16 digits).
+   */
+  private static final String PERCENT_KEY =
+      "div((price_amount-member_price)::numeric*1000000000000000000000000000000,price_amount::numeric)";
   private final JdbcTemplate jdbc;
 
   public CatalogRepository(DataSource source) {
@@ -105,6 +111,7 @@ public final class CatalogRepository {
       case PRICE_ASC -> "member_price ASC";
       case PRICE_DESC -> "member_price DESC";
       case SAVING_DESC -> "price_amount-member_price DESC";
+      case DISCOUNT_PERCENT_DESC -> PERCENT_KEY + " DESC,price_amount-member_price DESC";
       case POINTS_DESC -> "points DESC";
       case NAME -> "name ASC";
     };
@@ -120,6 +127,27 @@ public final class CatalogRepository {
       return new SearchHit(PRODUCT.mapRow(r, i), r.getLong(20));
     }, args.toArray());
     return new SearchPage(total[0], hits);
+  }
+
+  /**
+   * Candidates of the Home "Biggest discounts" list: among the visible, in-stock products of the listed
+   * stores whose exact discount percent reaches the floor, the best one per partner, category and city
+   * (higher percent, then larger saving, then id). A product without stock tracking counts as in stock.
+   */
+  public List<TopOffer> topOffers(List<UUID> stores, List<java.math.BigDecimal> minimums, List<UUID> cities,
+      java.math.BigDecimal floorPercent) {
+    String sql = "WITH s(store_id,minimum,city_id) AS (SELECT * FROM unnest(?::text[],?::numeric[],?::text[]))"
+        + " SELECT DISTINCT ON (partner_id,category_id,city_id) " + PRODUCT_COLUMNS + ",member_price,city_id"
+        + " FROM (SELECT p.*,s.city_id,"
+        + " COALESCE(p.member_price_amount,round(p.price_amount*(100-s.minimum)/100)::bigint) AS member_price"
+        + " FROM products p JOIN s ON s.store_id=p.store_id::text"
+        + " WHERE p.deleted_at IS NULL AND p.review_status='APPROVED' AND p.published"
+        + " AND NOT (p.stock_tracked AND COALESCE(p.stock,0)=0)) x"
+        + " WHERE (price_amount-member_price)*100>=?::numeric*price_amount"
+        + " ORDER BY partner_id,category_id,city_id," + PERCENT_KEY + " DESC,price_amount-member_price DESC,id";
+    return jdbc.query(sql, (r, i) -> new TopOffer(PRODUCT.mapRow(r, i), r.getLong(20), uuid(r, 21)),
+        stores.stream().map(UUID::toString).toArray(String[]::new), minimums.toArray(java.math.BigDecimal[]::new),
+        cities.stream().map(UUID::toString).toArray(String[]::new), floorPercent);
   }
 
   public List<Product> reviewQueue(ReviewStatus status, int limit) {

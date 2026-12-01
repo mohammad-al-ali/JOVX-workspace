@@ -18,19 +18,30 @@ class SaleEvents {
     this.notifier = notifier; this.partners = partners;
   }
 
-  /** Decision 15: the member gets the receipt as a push. */
+  /**
+   * Decision 15: the receipt as a push, to the one who bought only (owner decision 2026-11-30). A family
+   * account earns no points, so its text names none.
+   */
   void saleCompleted(Sale sale) {
-    notifier.notify(sale.memberAccount(), Notifier.SALE_RECEIPT, "شراء من " + store(sale),
-        "دفعت " + money(sale.netAmount()) + " ووفّرت " + money(sale.discountAmount()) + "، وأُضيفت "
-            + number(sale.points()) + " نقطة إلى رصيدك.",
+    String paid = "دفعت " + money(sale.netAmount()) + " ووفّرت " + money(sale.discountAmount());
+    notifier.notify(sale.boughtBy(), Notifier.SALE_RECEIPT, "شراء من " + store(sale),
+        sale.buyer() == null ? paid + "، وأُضيفت " + number(sale.points()) + " نقطة إلى رصيدك." : paid + ".",
         Map.of("saleId", sale.id().toString()), sale.createdAt());
   }
 
-  void cancellationRequested(Sale sale, Cancellation request) {
-    notifier.notify(sale.memberAccount(), Notifier.SALE_CANCEL_REQUESTED, store(sale) + " يطلب إلغاء فاتورة",
+  /**
+   * To the card holder, whose points are at stake, and to the family account that bought when it is still
+   * in the household: either may answer (owner decision 2026-11-30).
+   */
+  void cancellationRequested(Sale sale, Cancellation request, boolean buyerStillInHousehold) {
+    var data = Map.of("saleId", sale.id().toString(), "cancellationId", request.id().toString());
+    String title = store(sale) + " يطلب إلغاء فاتورة";
+    notifier.notify(sale.memberAccount(), Notifier.SALE_CANCEL_REQUESTED, title,
         "فاتورة " + money(sale.netAmount()) + ". عند موافقتك تُسحب " + number(sale.points())
-            + " نقطة من رصيدك. أمامك 24 ساعة للرد.",
-        Map.of("saleId", sale.id().toString(), "cancellationId", request.id().toString()), request.requestedAt());
+            + " نقطة من رصيدك. أمامك 24 ساعة للرد.", data, request.requestedAt());
+    if (sale.buyer() != null && buyerStillInHousehold)
+      notifier.notify(sale.buyer(), Notifier.SALE_CANCEL_REQUESTED, title,
+          "فاتورة " + money(sale.netAmount()) + ". أمامك 24 ساعة للرد.", data, request.requestedAt());
   }
 
   /** Decision 31: the owning partner, not the employee who sold. */

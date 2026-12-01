@@ -4,6 +4,7 @@ import static com.jovx.api.sales.service.Sellers.*;
 
 import com.jovx.api.common.DomainException;
 import com.jovx.api.common.DomainException.Kind;
+import com.jovx.api.membership.api.Households;
 import com.jovx.api.sales.dto.SalesDtos.*;
 import com.jovx.api.sales.model.SalesModels.*;
 import com.jovx.api.sales.repository.SalesRepository;
@@ -23,18 +24,21 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Profile("local-postgres")
 public class SalesReadService {
   private static final Set<Integer> PERIODS = Set.of(1, 7, 30);
+  /** The roles that share a membership card. */
+  private static final Set<String> SAVERS = Set.of("MEMBER", "FAMILY_MEMBER");
   private final SalesRepository repository;
   private final Sellers sellers;
   private final SaleViews views;
   private final ActorAccess actors;
+  private final Households households;
   private final TransactionTemplate tx;
   private final Clock clock;
 
   public SalesReadService(
-      SalesRepository repository, Sellers sellers, SaleViews views, ActorAccess actors,
+      SalesRepository repository, Sellers sellers, SaleViews views, ActorAccess actors, Households households,
       @Qualifier("salesTransactions") TransactionTemplate tx, Clock clock) {
     this.repository = repository; this.sellers = sellers; this.views = views; this.actors = actors;
-    this.tx = tx; this.clock = clock;
+    this.households = households; this.tx = tx; this.clock = clock;
   }
 
   public List<SaleView> history(UUID actor, UUID sid, String role, UUID storeId, int offset, int limit) {
@@ -78,6 +82,26 @@ public class SalesReadService {
       var sales = repository.memberSales(actor, offset, limit);
       long[] totals = repository.memberTotals(actor);
       return new MemberPurchases(totals[0], totals[1], totals[2],
+          views.sales(sales, repository.lines(sales.stream().map(Sale::id).toList())));
+    });
+  }
+
+  /**
+   * What the household saved with the holder's card (owner decisions 2026-11-29). A sale started by a
+   * family account's QR code is that account's own; every other sale, the printed card included, is the
+   * holder's. The holder lists every purchase of the card, a family account only its own.
+   */
+  public MemberSavings memberSavings(UUID actor, UUID sid, String role, int offset, int limit) {
+    if (!SAVERS.contains(role)) throw fail(Kind.FORBIDDEN, "FORBIDDEN");
+    return tx.execute(s -> {
+      actors.requireRole(actor, sid, role);
+      var household = households.of(actor).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"));
+      boolean holder = household.holder().equals(actor);
+      long family = repository.memberTotals(household.holder())[1];
+      long[] own = repository.buyerTotals(household.holder(), holder ? null : actor);
+      var sales = holder ? repository.memberCompletedSales(actor, offset, limit)
+          : repository.buyerCompletedSales(household.holder(), actor, offset, limit);
+      return new MemberSavings(holder, household.size(), family, own[1], own[0],
           views.sales(sales, repository.lines(sales.stream().map(Sale::id).toList())));
     });
   }

@@ -35,3 +35,10 @@ services:
         value: https://github.com/mohammad-al-ali/jovx-releases/releases/download/
       - key: FIREBASE_SERVICE_ACCOUNT_BASE64
         sync: false
+      # Offline card codes: 32 random bytes in base64 that encrypt each phone's secret. Empty = feature off.
+      # Set once and keep: changing it makes every enrolled phone enrol again.
+      - key: OFFLINE_CODE_SECRET_KEY
+        sync: false
+      # Shared cache (Redis). Optional: without it everything is computed from the database.
+      - key: REDIS_URL
+        sync: false

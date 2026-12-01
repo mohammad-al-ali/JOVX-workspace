@@ -37,17 +37,26 @@ public final class SalesModels {
 
   public enum ScanMethod { QR, CARD }
 
+  /** buyer: the family account whose QR code was scanned; null when the card holder buys (V28). */
   public record Scan(
       UUID id, UUID partnerId, UUID storeId, UUID memberAccount, UUID cardId, ScanMethod method,
-      UUID scannedBy, Instant createdAt, Instant expiresAt, Instant consumedAt) {}
+      UUID scannedBy, Instant createdAt, Instant expiresAt, Instant consumedAt, UUID buyer) {}
 
   public record Sale(
       UUID id, UUID requestId, String requestDigest, UUID partnerId, UUID storeId, UUID memberAccount, UUID cardId,
       UUID scanId, SaleKind kind, String currency, long grossAmount, long discountAmount, long netAmount,
       BigDecimal discountPercent, long points, UUID sellerId, Instant createdAt, SaleStatus status,
-      Instant cancelledAt) {
+      Instant cancelledAt, UUID buyer) {
     public boolean cancelled() {
       return status == SaleStatus.CANCELLED;
+    }
+
+    /**
+     * memberAccount is always the card holder, who owns the points. buyer is the family account that
+     * showed its QR code, or null when the holder bought; this is the account that bought.
+     */
+    public UUID boughtBy() {
+      return buyer == null ? memberAccount : buyer;
     }
   }
 

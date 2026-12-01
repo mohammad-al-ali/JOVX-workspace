@@ -28,10 +28,15 @@ public interface Notifier {
   String MEMBERSHIP_RENEWED = "MEMBERSHIP_RENEWED";
   /** Member: the term ends in 7 days or today (10:00 Damascus). */
   String MEMBERSHIP_EXPIRING = "MEMBERSHIP_EXPIRING";
+  /** Member (card holder): administration removed one of the family accounts. */
+  String FAMILY_ACCOUNT_REMOVED = "FAMILY_ACCOUNT_REMOVED";
   /** Member: a message from administration. data: messageId. */
   String MEMBER_MESSAGE = "MEMBER_MESSAGE";
   /** Member: support answered a ticket; carries none of its text. data: ticketId. */
   String SUPPORT_REPLY = "SUPPORT_REPLY";
+
+  /** Member or family account: a phone was enrolled for offline card codes. */
+  String OFFLINE_DEVICE_ENROLLED = "OFFLINE_DEVICE_ENROLLED";
 
   void notify(UUID account, String kind, String title, String body, Map<String, String> data, Instant now);
 }

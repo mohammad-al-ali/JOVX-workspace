@@ -274,6 +274,18 @@ public final class MembershipRepository {
         UUID.randomUUID().toString(), member.toString(), actor.toString(), action, ts(now));
   }
 
+  /** The reason is what staff typed for the action (V29); null when none was given. */
+  public void event(UUID member, UUID actor, String action, String reason, Instant now) {
+    jdbc.update("INSERT INTO membership_events(id,member_account_id,actor_id,action,reason,created_at) VALUES (?,?,?,?,?,?)",
+        UUID.randomUUID().toString(), member.toString(), actor.toString(), action, reason, ts(now));
+  }
+
+  /** Part of deleting the member: the free text staff wrote may name people. */
+  public void eraseEventReasons(UUID member) {
+    jdbc.update("UPDATE membership_events SET reason=NULL WHERE member_account_id=? AND reason IS NOT NULL",
+        member.toString());
+  }
+
   /** When the member set the first PIN with the card; empty while unclaimed. */
   public Optional<Instant> claimedAt(UUID member) {
     return first(jdbc.query("SELECT created_at FROM membership_events WHERE member_account_id=? AND action='ACCOUNT_CLAIMED'"
@@ -289,10 +301,25 @@ public final class MembershipRepository {
 
   // ---- scan tokens ----
 
-  public void replaceScanToken(String digest, UUID member, UUID card, Instant now, Instant expires) {
-    jdbc.update("DELETE FROM member_scan_tokens WHERE member_account_id=? AND consumed_at IS NULL", member.toString());
-    jdbc.update("INSERT INTO member_scan_tokens(token_digest,member_account_id,card_id,issued_at,expires_at) VALUES (?,?,?,?,?)",
-        digest, member.toString(), card.toString(), ts(now), ts(expires));
+  /**
+   * shownBy: the family account the token is issued to, or null for the card holder. A new token ends the
+   * earlier unused token of the same person only, so the household's phones do not end each other's codes.
+   */
+  public void replaceScanToken(String digest, UUID member, UUID card, Instant now, Instant expires, UUID shownBy) {
+    if (shownBy == null)
+      jdbc.update("DELETE FROM member_scan_tokens WHERE member_account_id=? AND consumed_at IS NULL"
+          + " AND shown_by_account_id IS NULL", member.toString());
+    else
+      jdbc.update("DELETE FROM member_scan_tokens WHERE member_account_id=? AND consumed_at IS NULL"
+          + " AND shown_by_account_id=?", member.toString(), shownBy.toString());
+    jdbc.update("INSERT INTO member_scan_tokens(token_digest,member_account_id,card_id,issued_at,expires_at,"
+            + "shown_by_account_id) VALUES (?,?,?,?,?,?)",
+        digest, member.toString(), card.toString(), ts(now), ts(expires), shownBy == null ? null : shownBy.toString());
+  }
+
+  /** Used or not: a removed family account leaves no token behind. */
+  public void dropScanTokensShownBy(UUID familyAccount) {
+    jdbc.update("DELETE FROM member_scan_tokens WHERE shown_by_account_id=?", familyAccount.toString());
   }
 
   /** Whose QR token this is, without locking it. */
@@ -303,13 +330,13 @@ public final class MembershipRepository {
 
   /**
    * Marks an unused, unexpired QR token as used in one statement, so two scanners racing on the
-   * same token cannot both succeed. Returns {member, card} or empty.
+   * same token cannot both succeed. Returns {member, card, family account it was issued to or null} or empty.
    */
   public Optional<UUID[]> consumeScanToken(String digest, Instant now) {
     var rows = jdbc.query(
         "UPDATE member_scan_tokens SET consumed_at=? WHERE token_digest=? AND consumed_at IS NULL AND expires_at>?"
-            + " RETURNING member_account_id,card_id",
-        (r, i) -> new UUID[] {uuid(r, 1), uuid(r, 2)}, ts(now), digest, ts(now));
+            + " RETURNING member_account_id,card_id,shown_by_account_id",
+        (r, i) -> new UUID[] {uuid(r, 1), uuid(r, 2), uuid(r, 3)}, ts(now), digest, ts(now));
     return rows.isEmpty() ? Optional.empty() : Optional.of(rows.getFirst());
   }
 
@@ -323,6 +350,18 @@ public final class MembershipRepository {
 
   public void dropScanTokens(UUID member) {
     jdbc.update("DELETE FROM member_scan_tokens WHERE member_account_id=? AND consumed_at IS NULL", member.toString());
+  }
+
+  // ---- offline card codes: the rest of this table is OfflineDeviceRepository's ----
+
+  /** Card suspension and account deletion: the holder's phone and every family phone of the card. */
+  public void dropOfflineDevices(UUID holder) {
+    jdbc.update("DELETE FROM member_offline_devices WHERE holder_account_id=?", holder.toString());
+  }
+
+  /** A removed family account. */
+  public void dropOfflineDevice(UUID account) {
+    jdbc.update("DELETE FROM member_offline_devices WHERE account_id=?", account.toString());
   }
 
   // ---- account deletion ----

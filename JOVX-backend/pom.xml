@@ -104,6 +104,12 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc</artifactId>
 		</dependency>
+		<!-- Redis client for the shared cache (common.cache). Used directly, without Spring Data Redis, so nothing
+		     connects, health-checks or fails at startup when REDIS_URL is not set. Version from the Boot BOM. -->
+		<dependency>
+			<groupId>io.lettuce</groupId>
+			<artifactId>lettuce-core</artifactId>
+		</dependency>
 
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

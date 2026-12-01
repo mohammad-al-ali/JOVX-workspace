@@ -6,6 +6,7 @@ import static com.jovx.api.sales.service.Sellers.*;
 import com.jovx.api.catalog.api.ProductSales;
 import com.jovx.api.common.DomainException;
 import com.jovx.api.common.DomainException.Kind;
+import com.jovx.api.membership.api.Households;
 import com.jovx.api.membership.api.MemberScans;
 import com.jovx.api.points.api.PointsDebits;
 import com.jovx.api.sales.dto.SalesDtos.*;
@@ -44,12 +45,16 @@ public class SaleCancellationService {
   private final TransactionTemplate tx;
   private final Clock clock;
   private final MemberScans members;
+  private final Households households;
+  /** The roles that share a membership card. */
+  private static final Set<String> BUYERS = Set.of("MEMBER", "FAMILY_MEMBER");
 
   public SaleCancellationService(
       SalesRepository repository, Sellers sellers, ActorAccess actors, PointsDebits points, WalletCredits wallets,
       ProductSales products, SaleViews views, SaleEvents events,
-      @Qualifier("salesTransactions") TransactionTemplate tx, Clock clock, MemberScans members) {
-    this.members = members;
+      @Qualifier("salesTransactions") TransactionTemplate tx, Clock clock, MemberScans members,
+      Households households) {
+    this.members = members; this.households = households;
     this.repository = repository; this.sellers = sellers; this.actors = actors; this.points = points;
     this.wallets = wallets; this.products = products; this.views = views; this.events = events; this.tx = tx;
     this.clock = clock;
@@ -77,30 +82,39 @@ public class SaleCancellationService {
       var request = new Cancellation(UUID.randomUUID(), saleId, actor, now, now.plus(CANCEL_DECISION_WINDOW),
           CancellationStatus.PENDING, reason, null);
       repository.insertCancellation(request);
-      events.cancellationRequested(sale, request);
+      events.cancellationRequested(sale, request, inHouseholdOf(sale.buyer(), sale.memberAccount()));
       return views.sale(sale, repository.lines(saleId));
     });
   }
 
-  /** Member side: sales waiting for this member's answer. */
-  public List<SaleView> awaiting(UUID actor, UUID sid) {
+  /**
+   * Member side: sales waiting for an answer. The card holder reads every sale of the card, a family
+   * account the sales it bought (owner decision 2026-11-30).
+   */
+  public List<SaleView> awaiting(UUID actor, UUID sid, String role) {
+    if (!BUYERS.contains(role)) throw fail(Kind.FORBIDDEN, "FORBIDDEN");
     return tx.execute(s -> {
-      actors.requireRole(actor, sid, "MEMBER");
-      var sales = repository.salesAwaitingMember(actor, clock.instant());
+      actors.requireRole(actor, sid, role);
+      var sales = "MEMBER".equals(role) ? repository.salesAwaitingMember(actor, clock.instant())
+          : repository.salesAwaitingBuyer(actor, clock.instant());
       return views.sales(sales, repository.lines(sales.stream().map(Sale::id).toList()));
     });
   }
 
   /**
    * Accept or reject. Repeating the same answer returns the sale unchanged (safe retry); answering a
-   * request that was already decided otherwise, or that expired, is refused.
+   * request that was already decided otherwise, or that expired, is refused. The card holder answers for
+   * every sale of the card and a family account for the sales it bought; the first answer stands. The
+   * points always leave the card holder.
    */
-  public SaleView decide(UUID actor, UUID sid, UUID cancellationId, boolean accept) {
+  public SaleView decide(UUID actor, UUID sid, String role, UUID cancellationId, boolean accept) {
+    if (!BUYERS.contains(role)) throw fail(Kind.FORBIDDEN, "FORBIDDEN");
     return tx.execute(s -> {
-      actors.requireRole(actor, sid, "MEMBER");
+      actors.requireRole(actor, sid, role);
       var found = repository.cancellation(cancellationId)
           .orElseThrow(() -> fail(Kind.NOT_FOUND, "CANCEL_REQUEST_NOT_FOUND"));
-      var sale = repository.lockSale(found.saleId()).filter(x -> x.memberAccount().equals(actor))
+      var sale = repository.lockSale(found.saleId())
+          .filter(x -> x.memberAccount().equals(actor) || actor.equals(x.buyer()))
           .orElseThrow(() -> fail(Kind.NOT_FOUND, "CANCEL_REQUEST_NOT_FOUND"));
       var request = repository.lockCancellation(cancellationId).orElseThrow();
       var wanted = accept ? CancellationStatus.ACCEPTED : CancellationStatus.REJECTED;
@@ -110,7 +124,7 @@ public class SaleCancellationService {
       if (!request.open(now)) throw fail(Kind.CONFLICT, "CANCEL_REQUEST_EXPIRED");
       var lines = repository.lines(sale.id());
       if (accept) {
-        if (!points.debit(actor, sale.points(), POINTS_KIND, sale.id(), now))
+        if (!points.debit(sale.memberAccount(), sale.points(), POINTS_KIND, sale.id(), now))
           throw fail(Kind.CONFLICT, "INSUFFICIENT_MEMBER_POINTS");
         wallets.returnSalePoints(sale.partnerId(), sale.points(), sale.id(), actor, now);
         for (var line : lines) products.returnStock(line.productId(), line.quantity(), now);
@@ -121,6 +135,11 @@ public class SaleCancellationService {
       events.cancellationDecided(after, request, accept, now);
       return views.sale(after, lines);
     });
+  }
+
+  /** False for a sale the holder bought, and once the family account that bought has been removed. */
+  private boolean inHouseholdOf(UUID buyer, UUID holder) {
+    return buyer != null && households.of(buyer).map(h -> h.holder().equals(holder)).orElse(false);
   }
 
   private static DomainException fail(Kind kind, String code) {

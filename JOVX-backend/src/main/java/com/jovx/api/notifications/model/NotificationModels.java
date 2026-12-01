@@ -50,12 +50,15 @@ public final class NotificationModels {
     /** An unknown kind is general, opens nothing and is of normal priority. */
     public static Presentation of(String kind, Map<String, String> data) {
       return switch (kind) {
-        case Notifier.MEMBERSHIP_RENEWED, Notifier.MEMBERSHIP_EXPIRING -> normal(Category.MEMBERSHIP, "membership");
+        case Notifier.MEMBERSHIP_RENEWED, Notifier.MEMBERSHIP_EXPIRING, Notifier.FAMILY_ACCOUNT_REMOVED ->
+            normal(Category.MEMBERSHIP, "membership");
         case Notifier.SUPPORT_REPLY -> new Presentation(Category.SUPPORT, "support",
             data.getOrDefault("ticketId", ""), Priority.NORMAL);
         case Notifier.SALE_RECEIPT -> normal(Category.SAVINGS, "savings");
         // The app has no cancellation screen; data.cancellationId stays available to it.
         case Notifier.SALE_CANCEL_REQUESTED -> new Presentation(Category.ACCOUNT, "savings", "", Priority.HIGH);
+        // A security notice: it opens nothing.
+        case Notifier.OFFLINE_DEVICE_ENROLLED -> new Presentation(Category.ACCOUNT, NONE, "", Priority.HIGH);
         // Partner kinds: only destinations the partner app already knows.
         case Notifier.LOW_BALANCE, Notifier.WALLET_REQUEST_RESULT -> normal(Category.ACCOUNT, "partner_wallet");
         case Notifier.SALE_CANCEL_RESULT -> normal(Category.ACCOUNT, NONE);

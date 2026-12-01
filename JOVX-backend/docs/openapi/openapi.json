@@ -1199,6 +1199,96 @@
         }
       }
     },
+    "/api/v1/member/offline-code/device" : {
+      "put" : {
+        "tags" : [ "offline-code-controller" ],
+        "summary" : "Enrol this phone for card codes that work without a connection",
+        "description" : "One phone per account: every call replaces the account's phone and answers a new secret, this once; the earlier secret stops working. Send one call at a time, and after storing an answer call the contact route with its deviceId: 409 OFFLINE_DEVICE_NOT_ENROLLED means a slower retry replaced it, so enrol once more. A family account enrols for the card holder's card. The enrolment ends when this sign-in is signed out or replaced by a new sign-in, when the PIN changes, when the card is suspended and when the family account is removed: enrol again after signing in. The account is notified (OFFLINE_DEVICE_ENROLLED) unless installationId is the one it enrolled last. The phone then shows, for every time step, the 42 characters \"JX3.\" + unpadded base64url of 28 bytes: deviceId (8 bytes) + step (4 bytes, big-endian) + the first 16 bytes of HMAC-SHA256(secret, ASCII \"JX3.\" + deviceId + step), where step = floor(Unix seconds / stepSeconds) on the server's clock. A partner scans it like any other code (POST /partner/sales/scans); each code works once, and after it only a later step is accepted. 404 MEMBER_NOT_FOUND; 409 MEMBERSHIP_EXPIRED or CARD_NOT_ACTIVE, both about the card holder; 429 RATE_LIMITED after 10 enrolments of one sign-in in 24 hours; 503 OFFLINE_CODE_NOT_CONFIGURED.",
+        "operationId" : "enrolOfflineDevice",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EnrolDeviceRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EnrolledDevice"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "OFFLINE_CODE_NOT_CONFIGURED",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/location" : {
       "get" : {
         "tags" : [ "member-location-controller" ],
@@ -1361,6 +1451,88 @@
         "summary" : "Remove the signed-in member's saved location",
         "description" : "Used when the member withdraws consent. A save captured before this moment, or up to 2 minutes after it, is refused from now on. Repeating it succeeds, and it is never rate limited. 404 MEMBER_NOT_FOUND.",
         "operationId" : "deleteMyLocation",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/member/family-accounts/{accountId}/pin" : {
+      "put" : {
+        "tags" : [ "family-account-controller" ],
+        "summary" : "Give a family account a new PIN",
+        "description" : "For a forgotten PIN: the holder chooses six digits and hands them over. The account is signed out everywhere and its lockout ends. A family account that knows its PIN changes it itself with PUT /account/pin. 400 INVALID_REQUEST; 404 FAMILY_ACCOUNT_NOT_FOUND, also for a removed account and for another holder's.",
+        "operationId" : "resetFamilyAccountPin",
+        "parameters" : [ {
+          "name" : "accountId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FamilyPinRequest"
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "204" : {
             "description" : "No Content"
@@ -5300,6 +5472,8 @@
     "/api/v1/member/scan-token" : {
       "post" : {
         "tags" : [ "member-controller" ],
+        "summary" : "A fresh 60-second QR code for the point of sale",
+        "description" : "A family account gets a code for the card holder's membership: the sale is recorded for the family account and the points go to the holder. 404 MEMBER_NOT_FOUND; 409 MEMBERSHIP_EXPIRED or CARD_NOT_ACTIVE, both about the card holder.",
         "operationId" : "scanToken",
         "responses" : {
           "200" : {
@@ -5465,6 +5639,244 @@
         }
       }
     },
+    "/api/v1/member/offline-code/device/contact" : {
+      "post" : {
+        "tags" : [ "offline-code-controller" ],
+        "summary" : "Report that the enrolled phone is online",
+        "description" : "Call it whenever the app reaches the server. The codes then work until the new expiresAt (7 days from now, or the end of the membership when that is earlier), and serverTime lets the app correct its clock. Without a call the server refuses the phone's codes after expiresAt, whatever the phone's clock says. 409 OFFLINE_DEVICE_NOT_ENROLLED when the account's phone is no longer this one, was enrolled by another sign-in or its stored secret can no longer be read: enrol again. 404 MEMBER_NOT_FOUND; 409 MEMBERSHIP_EXPIRED or CARD_NOT_ACTIVE; 429 RATE_LIMITED; 503 OFFLINE_CODE_NOT_CONFIGURED.",
+        "operationId" : "reportOfflineDevice",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DeviceContactRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DeviceStatus"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "OFFLINE_CODE_NOT_CONFIGURED",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/member/family-accounts" : {
+      "get" : {
+        "tags" : [ "family-account-controller" ],
+        "summary" : "List the card holder's family accounts",
+        "description" : "slots is the family size of the holder's current plan and used the accounts that take one, oldest first. 404 MEMBER_NOT_FOUND.",
+        "operationId" : "listFamilyAccounts",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FamilyOverview"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "family-account-controller" ],
+        "summary" : "Create a sign-in account for a family member",
+        "description" : "The holder chooses the name, the phone and a six-digit PIN and hands them over; the account signs in with that phone and uses the holder's card. requestId makes retries safe: the same request returns the same account. 400 INVALID_REQUEST or INVALID_PHONE_NUMBER; 404 MEMBER_NOT_FOUND; 409 MEMBERSHIP_EXPIRED, FAMILY_SLOTS_FULL, PHONE_ALREADY_REGISTERED or REQUEST_ID_REUSED (the request id of an account that was removed since, or sent again with another phone: use a new id whenever the form changes); 429 RATE_LIMITED after 10 calls in 24 hours.",
+        "operationId" : "createFamilyAccount",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateFamilyAccountRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FamilyAccountView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/claim" : {
       "post" : {
         "tags" : [ "member-controller" ],
@@ -5548,6 +5960,8 @@
     "/api/v1/member/cancellations/{cancellationId}/reject" : {
       "post" : {
         "tags" : [ "sales-controller" ],
+        "summary" : "Reject a cancellation request",
+        "description" : "By the card holder, or by the family account that bought; the first answer stands. 404 CANCEL_REQUEST_NOT_FOUND; 409 CANCEL_REQUEST_CLOSED or CANCEL_REQUEST_EXPIRED.",
         "operationId" : "rejectCancellation",
         "parameters" : [ {
           "name" : "cancellationId",
@@ -5625,6 +6039,8 @@
     "/api/v1/member/cancellations/{cancellationId}/accept" : {
       "post" : {
         "tags" : [ "sales-controller" ],
+        "summary" : "Accept a cancellation request",
+        "description" : "By the card holder, or by the family account that bought; the first answer stands and the points leave the card holder. 404 CANCEL_REQUEST_NOT_FOUND, also for a sale that is not the caller's to answer; 409 CANCEL_REQUEST_CLOSED, CANCEL_REQUEST_EXPIRED or INSUFFICIENT_MEMBER_POINTS.",
         "operationId" : "acceptCancellation",
         "parameters" : [ {
           "name" : "cancellationId",
@@ -7951,6 +8367,95 @@
         }
       }
     },
+    "/api/v1/admin/members/{memberId}/family-accounts/{accountId}/removal" : {
+      "post" : {
+        "tags" : [ "family-admin-controller" ],
+        "summary" : "Remove a member's family account for good",
+        "description" : "The same removal the card holder can do: signs the account out, erases its name, phone and PIN and frees its slot, so the phone can be registered again. The body is optional; reason (at most 300 characters) is kept in the audit trail with the staff account and is not shown to the member. The card holder receives a FAMILY_ACCOUNT_REMOVED notification. Removing it again succeeds and records nothing. Needs SUPER_ADMIN or member.manage. 400 INVALID_REQUEST; 404 MEMBER_NOT_FOUND, or FAMILY_ACCOUNT_NOT_FOUND also for another member's account.",
+        "operationId" : "removeMemberFamilyAccount",
+        "parameters" : [ {
+          "name" : "memberId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "accountId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RemoveFamilyAccountRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/members/{memberId}/card/suspension" : {
       "post" : {
         "tags" : [ "membership-admin-controller" ],
@@ -9237,9 +9742,11 @@
         }, {
           "name" : "sort",
           "in" : "query",
+          "description" : "Default NEWEST. Prices compare the member price; SAVING_DESC is the saved amount, DISCOUNT_PERCENT_DESC the saved share of the price.",
           "required" : false,
           "schema" : {
-            "type" : "string"
+            "type" : "string",
+            "enum" : [ "NEWEST", "PRICE_ASC", "PRICE_DESC", "SAVING_DESC", "POINTS_DESC", "NAME", "DISCOUNT_PERCENT_DESC" ]
           }
         }, {
           "name" : "offset",
@@ -9814,6 +10321,95 @@
           },
           "400" : {
             "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/home/top-discounts" : {
+      "get" : {
+        "tags" : [ "top-discount-controller" ],
+        "summary" : "Home: biggest discounts",
+        "description" : "Public. Up to 8 products in display order, already ranked: show them as they are. Ranked by discount percent (ties: the larger saving); only visible, in-stock products at or above the minimum percent (5 by default); at most one product per partner; categories take daily turns, so the order is the same for everyone during one day (Syria time) while the offers do not change. Offers of cityId come first and slots that city cannot fill come from other cities. Changes to products, stores and partners normally show at once; the answer is never older than the cache expiry (one hour by default). 400 INVALID_QUERY when limit is outside 1-8.",
+        "operationId" : "topDiscounts",
+        "parameters" : [ {
+          "name" : "cityId",
+          "in" : "query",
+          "description" : "The member's city; without it, or when it has no offers, every city counts.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "description" : "1 to 8 (default 8): the first slots of the same list.",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TopDiscountList"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "INVALID_QUERY",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10880,6 +11476,95 @@
         }
       }
     },
+    "/api/v1/member/savings" : {
+      "get" : {
+        "tags" : [ "sales-controller" ],
+        "summary" : "The savings of the reader and of the household that shares the card",
+        "description" : "Over every completed sale since the start; a cancelled sale is not counted. familySavings is the household's total. personalSavings and purchases are the reader's own: a family account's are the sales started by its own QR code, the card holder's every other sale. items (newest first, limit 1 to 100) are a family account's own purchases, and for the holder every purchase of the card, so the holder's purchases is not the length of items. 404 MEMBER_NOT_FOUND.",
+        "operationId" : "savings",
+        "parameters" : [ {
+          "name" : "offset",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 30
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberSavings"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/purchases" : {
       "get" : {
         "tags" : [ "sales-controller" ],
@@ -11193,9 +11878,81 @@
         }
       }
     },
+    "/api/v1/member/family-profile" : {
+      "get" : {
+        "tags" : [ "family-account-controller" ],
+        "summary" : "The signed-in family account and the membership it uses",
+        "description" : "The card holder is shown by name and member number, without phone or card code. state, expiresAt and daysRemaining are the holder's term; canShowQr tells whether POST /member/scan-token would answer now. 404 FAMILY_ACCOUNT_NOT_FOUND or MEMBER_NOT_FOUND.",
+        "operationId" : "familyProfile",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FamilyProfile"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/cancellations" : {
       "get" : {
         "tags" : [ "sales-controller" ],
+        "summary" : "Sales with a cancellation request waiting for an answer",
+        "description" : "The card holder reads every sale of the card, a family account the sales it bought.",
         "operationId" : "awaitingCancellations",
         "responses" : {
           "200" : {
@@ -12235,6 +12992,85 @@
         }
       }
     },
+    "/api/v1/admin/members/{memberId}/family-accounts" : {
+      "get" : {
+        "tags" : [ "family-admin-controller" ],
+        "summary" : "List a member's family accounts",
+        "description" : "The accounts that take a slot now, oldest first, with their name and phone; slots is the family size of the member's current plan. Removed accounts are not listed: their name and phone are erased. Needs SUPER_ADMIN or member.manage. 404 MEMBER_NOT_FOUND.",
+        "operationId" : "listMemberFamilyAccounts",
+        "parameters" : [ {
+          "name" : "memberId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FamilyOverview"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/member-cards" : {
       "get" : {
         "tags" : [ "membership-admin-controller" ],
@@ -12972,6 +13808,78 @@
           }
         }
       }
+    },
+    "/api/v1/member/family-accounts/{accountId}" : {
+      "delete" : {
+        "tags" : [ "family-account-controller" ],
+        "summary" : "Remove a family account for good",
+        "description" : "Signs the account out, erases its name, phone and PIN and frees its slot; the phone can be used again. Removing it again succeeds. 404 FAMILY_ACCOUNT_NOT_FOUND, also for another holder's account.",
+        "operationId" : "removeFamilyAccount",
+        "parameters" : [ {
+          "name" : "accountId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components" : {
@@ -13364,6 +14272,45 @@
           }
         }
       },
+      "EnrolDeviceRequest" : {
+        "type" : "object",
+        "properties" : {
+          "installationId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "A random id the app makes once per installation and keeps out of backups. A value the account did not use last time means a new phone: the account is then notified."
+          }
+        },
+        "required" : [ "installationId" ]
+      },
+      "EnrolledDevice" : {
+        "type" : "object",
+        "properties" : {
+          "deviceId" : {
+            "type" : "string",
+            "description" : "16 lowercase hex characters: the 8 bytes that start every code of this phone."
+          },
+          "secret" : {
+            "type" : "string",
+            "description" : "32 random bytes in unpadded base64url. Answered once; keep it in Keystore-backed storage and out of backups."
+          },
+          "stepSeconds" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Length of one time step in seconds: step = floor(Unix seconds / stepSeconds)."
+          },
+          "serverTime" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "The server's clock now; the app corrects its own clock by the difference."
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Codes stop working at this moment unless the phone reports again before it: 7 days from now, or the end of the membership when that is earlier."
+          }
+        }
+      },
       "SaveLocationRequest" : {
         "type" : "object",
         "properties" : {
@@ -13424,6 +14371,16 @@
           }
         },
         "required" : [ "accuracyMeters", "capturedAt", "savedAt" ]
+      },
+      "FamilyPinRequest" : {
+        "type" : "object",
+        "properties" : {
+          "pin" : {
+            "type" : "string",
+            "pattern" : "[0-9]{6}"
+          }
+        },
+        "required" : [ "pin" ]
       },
       "BirthDateRequest" : {
         "type" : "object",
@@ -14230,6 +15187,9 @@
           },
           "cancellation" : {
             "$ref" : "#/components/schemas/CancellationView"
+          },
+          "buyerName" : {
+            "type" : [ "string", "null" ]
           }
         }
       },
@@ -14513,6 +15473,81 @@
           }
         },
         "required" : [ "recoveryCode" ]
+      },
+      "DeviceContactRequest" : {
+        "type" : "object",
+        "properties" : {
+          "deviceId" : {
+            "type" : "string",
+            "description" : "The deviceId the enrolment answered.",
+            "example" : "0011223344556677",
+            "pattern" : "[0-9a-f]{16}"
+          }
+        },
+        "required" : [ "deviceId" ]
+      },
+      "DeviceStatus" : {
+        "type" : "object",
+        "properties" : {
+          "deviceId" : {
+            "type" : "string"
+          },
+          "stepSeconds" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "serverTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "CreateFamilyAccountRequest" : {
+        "type" : "object",
+        "properties" : {
+          "requestId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "phone" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          },
+          "pin" : {
+            "type" : "string",
+            "pattern" : "[0-9]{6}"
+          }
+        },
+        "required" : [ "name", "phone", "pin", "requestId" ]
+      },
+      "FamilyAccountView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
       },
       "ClaimRequest" : {
         "type" : "object",
@@ -15052,6 +16087,16 @@
         },
         "required" : [ "payment", "planId", "requestId" ]
       },
+      "RemoveFamilyAccountRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        }
+      },
       "CardBatchRequest" : {
         "type" : "object",
         "properties" : {
@@ -15277,6 +16322,10 @@
           "description" : {
             "type" : "string"
           },
+          "categoryId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "categoryName" : {
             "type" : "string"
           },
@@ -15287,6 +16336,10 @@
           "memberPriceAmount" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "discountPercent" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "currency" : {
             "type" : "string"
@@ -15433,6 +16486,71 @@
           }
         },
         "required" : [ "body", "key", "locale", "title", "updatedAt", "version" ]
+      },
+      "TopDiscountItem" : {
+        "type" : "object",
+        "properties" : {
+          "productId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "storeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "storeName" : {
+            "type" : "string"
+          },
+          "categoryId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "categoryName" : {
+            "type" : "string"
+          },
+          "priceAmount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "memberPriceAmount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "discountPercent" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "points" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "imageUrls" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "featured" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "TopDiscountList" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TopDiscountItem"
+            }
+          }
+        }
       },
       "StoreRef" : {
         "type" : "object",
@@ -16043,6 +17161,36 @@
         },
         "required" : [ "hasMore", "messages", "ticket" ]
       },
+      "MemberSavings" : {
+        "type" : "object",
+        "properties" : {
+          "holder" : {
+            "type" : "boolean"
+          },
+          "householdSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "familySavings" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "personalSavings" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "purchases" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SaleView"
+            }
+          }
+        }
+      },
       "MemberPurchases" : {
         "type" : "object",
         "properties" : {
@@ -16192,6 +17340,75 @@
           "familySlots" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "paidAmount" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "paidCurrency" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "FamilyProfile" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "holderName" : {
+            "type" : "string"
+          },
+          "holderMemberNumber" : {
+            "type" : "string"
+          },
+          "planName" : {
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "ACTIVE", "EXPIRED" ]
+          },
+          "daysRemaining" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "canShowQr" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "FamilyOverview" : {
+        "type" : "object",
+        "properties" : {
+          "slots" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "used" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "accounts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FamilyAccountView"
+            }
           }
         }
       },

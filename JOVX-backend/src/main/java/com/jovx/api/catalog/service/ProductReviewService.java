@@ -32,12 +32,14 @@ public class ProductReviewService {
   private final AdministrationAccess access;
   private final TransactionTemplate tx;
   private final Clock clock;
+  private final TopDiscountCache topDiscounts;
 
   public ProductReviewService(CatalogRepository repository, CatalogService catalog, PartnerLookup partners,
-      AdministrationAccess access, @Qualifier("catalogTransactions") TransactionTemplate tx, Clock clock, Notifier notifier) {
+      AdministrationAccess access, @Qualifier("catalogTransactions") TransactionTemplate tx, Clock clock, Notifier notifier,
+      TopDiscountCache topDiscounts) {
     this.notifier = notifier;
     this.repository = repository; this.catalog = catalog; this.partners = partners; this.access = access;
-    this.tx = tx; this.clock = clock;
+    this.tx = tx; this.clock = clock; this.topDiscounts = topDiscounts;
   }
 
   public List<ProductView> queue(UUID actor, UUID sid, ReviewStatus status) {
@@ -82,6 +84,7 @@ public class ProductReviewService {
         throw fail(Kind.CONFLICT, "PRODUCT_NOT_APPROVED");
       Instant now = clock.instant();
       repository.review(productId, status, clean, actor, now);
+      topDiscounts.changed();
       repository.event(productId, actor, action, clean, now);
       var store = partners.store(product.storeId()).orElse(null);
       var partner = partners.byId(product.partnerId()).orElseThrow();
@@ -119,6 +122,7 @@ public class ProductReviewService {
       } catch (DuplicateKeyException e) {
         throw fail(Kind.CONFLICT, "CATEGORY_NAME_EXISTS");
       }
+      topDiscounts.changed(); // the list shows category names
       return CategoryView.of(category);
     });
   }

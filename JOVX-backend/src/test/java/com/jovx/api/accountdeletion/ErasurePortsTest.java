@@ -6,8 +6,10 @@ import static org.mockito.Mockito.*;
 
 import com.jovx.api.mediacleanup.api.ObjectDeletions;
 import com.jovx.api.membership.model.MembershipModels.*;
+import com.jovx.api.membership.repository.FamilyAccountRepository;
 import com.jovx.api.membership.repository.MembershipRepository;
 import com.jovx.api.membership.service.MemberAccessPolicy;
+import com.jovx.api.membership.service.FamilyAccountService;
 import com.jovx.api.membership.service.MemberErasureService;
 import com.jovx.api.membership.service.MemberScanService;
 import com.jovx.api.notifications.api.Notifier;
@@ -36,6 +38,7 @@ class ErasurePortsTest {
   private final UUID admin = UUID.randomUUID();
   private final MembershipRepository memberships = mock(MembershipRepository.class);
   private final ObjectDeletions deletions = mock(ObjectDeletions.class);
+  private final FamilyAccountService families = mock(FamilyAccountService.class);
 
   @BeforeEach
   void insideATransaction() {
@@ -56,7 +59,7 @@ class ErasurePortsTest {
     when(memberships.memberForUpdate(member)).thenReturn(Optional.of(row()));
     when(memberships.avatarKey(member)).thenReturn("avatars/a/b.jpg");
 
-    var picture = new MemberErasureService(memberships, deletions).erase(member, admin, NOW);
+    var picture = new MemberErasureService(memberships, deletions, families).erase(member, admin, NOW);
 
     assertEquals(Optional.of("avatars/a/b.jpg"), picture);
     var order = inOrder(memberships, deletions);
@@ -64,6 +67,7 @@ class ErasurePortsTest {
     order.verify(memberships).avatarKey(member);
     order.verify(memberships).retireCard(member, NOW);
     order.verify(memberships).dropAllScanTokens(member);
+    order.verify(memberships).dropOfflineDevices(member);
     order.verify(memberships).event(member, admin, "ACCOUNT_DELETED", NOW);
     order.verify(memberships).eraseMember(member, NOW);
     order.verify(deletions).schedule("avatars/a/b.jpg", NOW);
@@ -72,14 +76,15 @@ class ErasurePortsTest {
 
   @Test
   void afterTheCommitThePictureIsRemovedThroughTheRetriedQueue() {
-    new MemberErasureService(memberships, deletions).discardPicture("avatars/a/b.jpg");
+    new MemberErasureService(memberships, deletions, families).discardPicture("avatars/a/b.jpg");
     verify(deletions).deleteNow("avatars/a/b.jpg");
   }
 
   @Test
   void aQrTokenHoldsItsMemberBeforeTheTokenRowIsTaken() {
     when(memberships.scanTokenMember(anyString())).thenReturn(Optional.of(member));
-    var scans = new MemberScanService(memberships, Clock.fixed(NOW, ZoneOffset.UTC));
+    var scans = new MemberScanService(memberships, mock(FamilyAccountRepository.class),
+        mock(com.jovx.api.membership.service.OfflineCodeService.class), Clock.fixed(NOW, ZoneOffset.UTC));
     assertTrue(scans.consumeQr("JX2.token", NOW).isEmpty());
     var order = inOrder(memberships);
     order.verify(memberships).scanTokenMember(anyString());
@@ -95,7 +100,8 @@ class ErasurePortsTest {
   void aSaleHoldsTheMemberBeforeReadingWhetherTheyStillExist() {
     var card = new Card(UUID.randomUUID(), "CODE-1234", "batch", CardStatus.ASSIGNED, member, NOW, NOW, null);
     when(memberships.card(card.id())).thenReturn(Optional.of(card));
-    var scans = new MemberScanService(memberships, Clock.fixed(NOW, ZoneOffset.UTC));
+    var scans = new MemberScanService(memberships, mock(FamilyAccountRepository.class),
+        mock(com.jovx.api.membership.service.OfflineCodeService.class), Clock.fixed(NOW, ZoneOffset.UTC));
 
     assertTrue(scans.holdForSale(card.id()).isEmpty(), "a deleted membership is not found");
     var order = inOrder(memberships);
@@ -164,7 +170,7 @@ class ErasurePortsTest {
   @Test
   void noPortActsOutsideTheCallersTransaction() {
     TransactionSynchronizationManager.setActualTransactionActive(false);
-    var membership = new MemberErasureService(memberships, deletions);
+    var membership = new MemberErasureService(memberships, deletions, families);
     var sales = mock(SalesRepository.class);
     assertThrows(IllegalStateException.class, () -> membership.lockForErasure(member));
     assertThrows(IllegalStateException.class, () -> membership.erase(member, admin, NOW));
