@@ -126,6 +126,14 @@ public final class MembershipDtos {
     }
   }
 
+  /** What staff may write when removing a family account; kept in the audit trail, never shown to the member. */
+  public record RemoveFamilyAccountRequest(@Size(max = 300) String reason) {
+    @Override
+    public String toString() {
+      return "RemoveFamilyAccountRequest[redacted]";
+    }
+  }
+
   /** slots: the family size of the holder's current plan. used: the accounts that take one now. */
   public record FamilyOverview(int slots, int used, List<FamilyAccountView> accounts) {}
 

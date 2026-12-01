@@ -39,6 +39,7 @@ public class MemberErasureService implements MembershipErasure {
     repository.dropOfflineDevices(member);
     // The family accounts go with their holder (owner decision 2026-11-29).
     families.closeAll(member, now);
+    repository.eraseEventReasons(member);
     repository.event(member, actor, DELETED, now);
     // Last: a deleted membership row accepts no further change.
     repository.eraseMember(member, now);

@@ -31,7 +31,9 @@ class ModularArchitectureTest {
         "ReleaseController#check", "LegalDocumentController#readLegalDocument",
         // Token-protected, not role-protected: the release pipeline has no account (owner decision 2026-11-24).
         "ReleaseCiController#publishLatest",
-        "CatalogController#publicCategories", "CatalogController#publicProducts","CatalogController#publicSearch", "CatalogController#image");
+        "CatalogController#publicCategories", "CatalogController#publicProducts","CatalogController#publicSearch", "CatalogController#image",
+        // Home "Biggest discounts": public like the catalog (owner decision 2026-11-30).
+        "TopDiscountController#topDiscounts");
 
     @Test void everyModuleKeepsSqlInRepositoriesAndTransportOutOfModels() {
         for (String m : MODULES) {

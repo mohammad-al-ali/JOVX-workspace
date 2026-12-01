@@ -39,3 +39,6 @@ services:
       # Set once and keep: changing it makes every enrolled phone enrol again.
       - key: OFFLINE_CODE_SECRET_KEY
         sync: false
+      # Shared cache (Redis). Optional: without it everything is computed from the database.
+      - key: REDIS_URL
+        sync: false

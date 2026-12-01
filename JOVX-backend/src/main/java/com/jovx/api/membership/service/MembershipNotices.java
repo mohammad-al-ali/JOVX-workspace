@@ -43,6 +43,12 @@ class MembershipNotices {
         Map.of(), now);
   }
 
+  /** Neither the removed person nor the staff reason is named: the first is erased, the second is internal. */
+  void familyAccountRemovedByStaff(UUID holder, Instant now) {
+    notifier.notify(holder, Notifier.FAMILY_ACCOUNT_REMOVED, "أُزيل حساب عائلي من عضويتك",
+        "أزالت إدارة JOVX حسابًا عائليًا من عضويتك، وأصبحت خانته متاحة من جديد.", Map.of(), now);
+  }
+
   void expiring(UUID member, Instant expires, boolean today, Instant now) {
     notifier.notify(member, Notifier.MEMBERSHIP_EXPIRING,
         today ? "تنتهي عضويتك اليوم" : "تنتهي عضويتك بعد 7 أيام",

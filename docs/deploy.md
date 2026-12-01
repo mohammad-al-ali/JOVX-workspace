@@ -26,6 +26,17 @@ typed only into the Render dashboard before the deploy. Set it once and keep it:
 enrol again. Empty means the feature is off.
 `render.yaml` at the repository root records the same configuration.
 
+### Shared cache (Redis, optional)
+
+Set `REDIS_URL` (`redis://...` or `rediss://...` for TLS; it holds the password, so dashboard only) to keep the
+Home "Biggest discounts" candidates in Redis. Without it, or while Redis does not answer, the server computes
+them from the database on every request; an invalid URL switches the cache off and is logged at start.
+`TOP_DISCOUNTS_CACHE` (default `1h`) is the entry's expiry; `TOP_DISCOUNTS_MINIMUM_PERCENT` (default `5`) the
+lowest discount that enters the list.
+Not yet proven: the Redis commands have only run against a stand-in, never a real Redis server, so check the
+Home list after the first deploy with `REDIS_URL` (change a product, see it change). With more than one instance,
+or across a restart, a change whose invalidation could not reach Redis shows only after the entry expires.
+
 ### Database migrations
 
 Flyway does **not** run when the server starts. A deploy that needs a new `V<n>__*.sql` fails or misbehaves until it is applied.

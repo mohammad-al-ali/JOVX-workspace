@@ -8367,6 +8367,95 @@
         }
       }
     },
+    "/api/v1/admin/members/{memberId}/family-accounts/{accountId}/removal" : {
+      "post" : {
+        "tags" : [ "family-admin-controller" ],
+        "summary" : "Remove a member's family account for good",
+        "description" : "The same removal the card holder can do: signs the account out, erases its name, phone and PIN and frees its slot, so the phone can be registered again. The body is optional; reason (at most 300 characters) is kept in the audit trail with the staff account and is not shown to the member. The card holder receives a FAMILY_ACCOUNT_REMOVED notification. Removing it again succeeds and records nothing. Needs SUPER_ADMIN or member.manage. 400 INVALID_REQUEST; 404 MEMBER_NOT_FOUND, or FAMILY_ACCOUNT_NOT_FOUND also for another member's account.",
+        "operationId" : "removeMemberFamilyAccount",
+        "parameters" : [ {
+          "name" : "memberId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "accountId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RemoveFamilyAccountRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/members/{memberId}/card/suspension" : {
       "post" : {
         "tags" : [ "membership-admin-controller" ],
@@ -9653,9 +9742,11 @@
         }, {
           "name" : "sort",
           "in" : "query",
+          "description" : "Default NEWEST. Prices compare the member price; SAVING_DESC is the saved amount, DISCOUNT_PERCENT_DESC the saved share of the price.",
           "required" : false,
           "schema" : {
-            "type" : "string"
+            "type" : "string",
+            "enum" : [ "NEWEST", "PRICE_ASC", "PRICE_DESC", "SAVING_DESC", "POINTS_DESC", "NAME", "DISCOUNT_PERCENT_DESC" ]
           }
         }, {
           "name" : "offset",
@@ -10230,6 +10321,95 @@
           },
           "400" : {
             "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/home/top-discounts" : {
+      "get" : {
+        "tags" : [ "top-discount-controller" ],
+        "summary" : "Home: biggest discounts",
+        "description" : "Public. Up to 8 products in display order, already ranked: show them as they are. Ranked by discount percent (ties: the larger saving); only visible, in-stock products at or above the minimum percent (5 by default); at most one product per partner; categories take daily turns, so the order is the same for everyone during one day (Syria time) while the offers do not change. Offers of cityId come first and slots that city cannot fill come from other cities. Changes to products, stores and partners normally show at once; the answer is never older than the cache expiry (one hour by default). 400 INVALID_QUERY when limit is outside 1-8.",
+        "operationId" : "topDiscounts",
+        "parameters" : [ {
+          "name" : "cityId",
+          "in" : "query",
+          "description" : "The member's city; without it, or when it has no offers, every city counts.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "description" : "1 to 8 (default 8): the first slots of the same list.",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TopDiscountList"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "INVALID_QUERY",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -12755,6 +12935,85 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/MemberDetail"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/members/{memberId}/family-accounts" : {
+      "get" : {
+        "tags" : [ "family-admin-controller" ],
+        "summary" : "List a member's family accounts",
+        "description" : "The accounts that take a slot now, oldest first, with their name and phone; slots is the family size of the member's current plan. Removed accounts are not listed: their name and phone are erased. Needs SUPER_ADMIN or member.manage. 404 MEMBER_NOT_FOUND.",
+        "operationId" : "listMemberFamilyAccounts",
+        "parameters" : [ {
+          "name" : "memberId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FamilyOverview"
                 }
               }
             }
@@ -15828,6 +16087,16 @@
         },
         "required" : [ "payment", "planId", "requestId" ]
       },
+      "RemoveFamilyAccountRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        }
+      },
       "CardBatchRequest" : {
         "type" : "object",
         "properties" : {
@@ -16053,6 +16322,10 @@
           "description" : {
             "type" : "string"
           },
+          "categoryId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "categoryName" : {
             "type" : "string"
           },
@@ -16063,6 +16336,10 @@
           "memberPriceAmount" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "discountPercent" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "currency" : {
             "type" : "string"
@@ -16209,6 +16486,71 @@
           }
         },
         "required" : [ "body", "key", "locale", "title", "updatedAt", "version" ]
+      },
+      "TopDiscountItem" : {
+        "type" : "object",
+        "properties" : {
+          "productId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "storeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "storeName" : {
+            "type" : "string"
+          },
+          "categoryId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "categoryName" : {
+            "type" : "string"
+          },
+          "priceAmount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "memberPriceAmount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "discountPercent" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "points" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "imageUrls" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "featured" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "TopDiscountList" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TopDiscountItem"
+            }
+          }
+        }
       },
       "StoreRef" : {
         "type" : "object",
