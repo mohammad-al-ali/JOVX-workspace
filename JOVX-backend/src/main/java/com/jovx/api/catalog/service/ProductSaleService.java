@@ -26,17 +26,17 @@ public class ProductSaleService implements ProductSales {
     this.repository = repository; this.partners = partners; this.images = images; this.topDiscounts = topDiscounts;
   }
 
-  public List<SellableProduct> sellableIn(UUID storeId) {
+  public List<SellableProduct> sellableIn(UUID storeId, PartnerTier tier) {
     var products = repository.storeProducts(storeId);
     if (products.isEmpty()) return List.of();
-    var partner = partner(products.getFirst().partnerId());
+    var discount = minimumDiscount(products.getFirst().partnerId());
     var stored = repository.images(products.stream().map(Product::id).toList());
-    return products.stream().map(p -> sellable(p, partner, stored.getOrDefault(p.id(), List.of())))
+    return products.stream().map(p -> sellable(p, discount, tier, stored.getOrDefault(p.id(), List.of())))
         .filter(SellableProduct::sellable).toList();
   }
 
-  public Optional<SellableProduct> lockForSale(UUID productId) {
-    return repository.lock(productId).map(p -> sellable(p, partner(p.partnerId()), List.of()));
+  public Optional<SellableProduct> lockForSale(UUID productId, PartnerTier tier) {
+    return repository.lock(productId).map(p -> sellable(p, minimumDiscount(p.partnerId()), tier, List.of()));
   }
 
   public void takeStock(UUID productId, int quantity, Instant now) {
@@ -56,19 +56,15 @@ public class ProductSaleService implements ProductSales {
         });
   }
 
-  /** The partner's minimum discount and the tier in force today; a partner that cannot be found sells at the base. */
-  private record Terms(BigDecimal discount, PartnerTier tier) {}
-
-  private Terms partner(UUID partnerId) {
-    return partners.byId(partnerId).map(p -> new Terms(p.minimumDiscountPercent(), p.tier()))
-        .orElse(new Terms(BigDecimal.ZERO, PartnerTier.REGULAR));
+  private BigDecimal minimumDiscount(UUID partnerId) {
+    return partners.byId(partnerId).map(PartnerLookup.PartnerRef::minimumDiscountPercent).orElse(BigDecimal.ZERO);
   }
 
   /** The points are what the member earns now (the partner's or the tier minimum); the stored points never change. */
-  private SellableProduct sellable(Product p, Terms terms, List<ProductImage> stored) {
+  private SellableProduct sellable(Product p, BigDecimal discount, PartnerTier tier, List<ProductImage> stored) {
     return new SellableProduct(p.id(), p.storeId(), p.partnerId(), p.name(), p.priceAmount(),
-        Rules.effectiveMemberPrice(p, terms.discount()), p.currency(),
-        terms.tier().earnedPoints(p.points(), p.priceAmount()), p.stockTracked() ? p.stock() : null,
+        Rules.effectiveMemberPrice(p, discount), p.currency(),
+        tier.earnedPoints(p.points(), p.priceAmount()), p.stockTracked() ? p.stock() : null,
         p.reviewStatus() == ReviewStatus.APPROVED && p.published(),
         stored.isEmpty() ? null : images.publicUrl(stored.getFirst().objectKey()));
   }

@@ -142,14 +142,19 @@ public class PartnerManagementService {
           var today = PartnerTiers.today(clock);
           String failure = PartnerTiers.validateGrant(tier, expiresOn, today);
           if (failure != null) throw error(Kind.INVALID, failure);
+          var inForce = owner.tierOn(today);
+          var untilInForce = owner.expiresOn(today);
+          String oldTier = inForce.featured() ? inForce.name() : null;
+          // Asking for what already holds changes nothing: no history row, no audit, no listing change.
+          if (tier == inForce && Objects.equals(expiresOn, untilInForce)) return;
           if (tier == PartnerTier.REGULAR) {
             repository.setTier(owner.id(), null, null, null);
-            repository.insertTierChange(owner.id(), null, null, actor, now);
+            repository.insertTierChange(owner.id(), null, null, oldTier, untilInForce, actor, now);
           } else {
             // The same tier still in force keeps its start; anything else starts now.
-            var since = owner.tierOn(today) == tier && owner.tierSince() != null ? owner.tierSince() : now;
+            var since = inForce == tier && owner.tierSince() != null ? owner.tierSince() : now;
             repository.setTier(owner.id(), tier.name(), expiresOn, since);
-            repository.insertTierChange(owner.id(), tier.name(), expiresOn, actor, now);
+            repository.insertTierChange(owner.id(), tier.name(), expiresOn, oldTier, untilInForce, actor, now);
           }
           events.publishEvent(new PartnerListingChanged());
           repository.audit(owner.id(), actor, "TIER_CHANGED", now);

@@ -38,7 +38,7 @@ import org.springframework.stereotype.Service;
 @Service
 @Profile("local-postgres")
 public class TopDiscountService {
-  static final ZoneId SYRIA = ZoneId.of("Asia/Damascus");
+  static final ZoneId SYRIA = com.jovx.api.partners.api.PartnerTime.ZONE;
   /** How long a request waits for another one that is already loading before it loads by itself. */
   static final long WAIT_FOR_LOAD_MILLIS = 2000;
 

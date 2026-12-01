@@ -3504,6 +3504,12 @@ class PartnerJourneyTest {
         assertEquals(204,setTier(admin.access(),owner,"REGULAR",null).status());
         assertNull(jdbc.queryForObject("SELECT tier FROM partner_owners WHERE id=?",String.class,id));
         assertEquals(4,jdbc.queryForObject("SELECT COUNT(*) FROM partner_tier_changes WHERE partner_id=?",Integer.class,id));
+        var history=jdbc.queryForList("SELECT tier,old_tier FROM partner_tier_changes WHERE partner_id=? ORDER BY created_at,id",id);
+        assertEquals(List.of("GOLD","GOLD","SILVER"),history.stream().limit(3).map(r->r.get("tier")).toList());
+        assertEquals(Arrays.asList(null,"GOLD","GOLD","SILVER"),history.stream().map(r->r.get("old_tier")).toList(),"each row keeps what was in force before");
+        assertNull(history.get(3).get("tier"),"the last row records regular");
+        assertEquals(204,setTier(root,owner,"REGULAR",null).status(),"already regular: nothing to do");
+        assertEquals(4,jdbc.queryForObject("SELECT COUNT(*) FROM partner_tier_changes WHERE partner_id=?",Integer.class,id),"a no-op writes no history");
         assertEquals("REGULAR",call("GET","/api/v1/admin/partners/"+id,null,root).text("tier"));
         clearTiers();
     }
@@ -3628,6 +3634,11 @@ class PartnerJourneyTest {
         assertEquals(200,found.status(),found.json().toString());
         assertEquals(List.of(gold.created().text("storeId"),regular.created().text("storeId")),storeIds(found),"gold first; hamza-insensitive");
         assertEquals(0,call("GET","/api/v1/public/stores?q="+enc("افطار "+token+"99"),null,null).json().path("total").asLong());
+        for(String wild:List.of("%","_","\\","%25"))
+            assertEquals(0,call("GET","/api/v1/public/stores?q="+enc(wild),null,null).json().path("total").asLong(),"a wildcard typed by a guest is text, not a pattern: "+wild);
+        long everything=call("GET","/api/v1/public/stores?limit=1",null,null).json().path("total").asLong();
+        assertEquals(everything,call("GET","/api/v1/public/stores?limit=1&q="+enc("\u0640\u0640"),null,null).json().path("total").asLong(),"only tatweel filters nothing");
+        assertEquals(400,call("GET","/api/v1/public/stores?q=%00",null,null).status(),"a control character is a bad query, not a server error");
         var byName=call("GET","/api/v1/public/stores?sort=NAME&limit=50&q="+enc("افطار "+token),null,null);
         assertEquals(2,byName.json().path("total").asLong(),"an explicit sort keeps no tier priority");
         var products=call("GET","/api/v1/public/products?sort=POINTS_DESC&q="+enc("افطار "+token),null,null);

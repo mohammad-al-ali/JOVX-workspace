@@ -66,7 +66,7 @@ public final class PartnerRepository {
                     r.getString(3),
                     r.getBigDecimal(4),
                     r.getString(5),
-                    r.getDate(6) == null ? null : r.getDate(6).toLocalDate(),
+                    r.getObject(6, java.time.LocalDate.class),
                     r.getTimestamp(7) == null ? null : r.getTimestamp(7).toInstant()),
             id.toString())
         .stream()
@@ -107,21 +107,27 @@ public final class PartnerRepository {
     jdbc.update(
         "UPDATE partner_owners SET tier=?,tier_until=?,tier_since=? WHERE id=?",
         tier,
-        until == null ? null : java.sql.Date.valueOf(until),
+        until,
         since == null ? null : Timestamp.from(since),
         partner.toString());
   }
 
-  /** One row of the tier history; a null tier records "made regular". */
+  /**
+   * One row of the tier history. A null tier records "made regular"; oldTier and oldUntil are what was in force
+   * just before (null: regular).
+   */
   public void insertTierChange(
-      UUID partner, String tier, java.time.LocalDate until, UUID actor, Instant now) {
+      UUID partner, String tier, java.time.LocalDate until, String oldTier, java.time.LocalDate oldUntil,
+      UUID actor, Instant now) {
     jdbc.update(
-        "INSERT INTO partner_tier_changes(id,partner_id,tier,tier_until,actor_id,created_at)"
-            + " VALUES (?,?,?,?,?,?)",
+        "INSERT INTO partner_tier_changes(id,partner_id,tier,tier_until,old_tier,old_until,actor_id,created_at)"
+            + " VALUES (?,?,?,?,?,?,?,?)",
         UUID.randomUUID().toString(),
         partner.toString(),
         tier,
-        until == null ? null : java.sql.Date.valueOf(until),
+        until,
+        oldTier,
+        oldUntil,
         actor.toString(),
         Timestamp.from(now));
   }
@@ -175,7 +181,7 @@ public final class PartnerRepository {
               names == null ? List.of() : List.of((String[]) names.getArray()),
               r.getInt(6),
               r.getString(8),
-              r.getDate(9) == null ? null : r.getDate(9).toLocalDate(),
+              r.getObject(9, java.time.LocalDate.class),
               r.getTimestamp(10) == null ? null : r.getTimestamp(10).toInstant());
         },
         args.toArray());
@@ -326,9 +332,11 @@ public final class PartnerRepository {
     if (text != null && !text.isEmpty()) {
       // The text is escaped here and normalized by the database, with the same function the catalog search uses.
       String escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+      // A text that normalizes to nothing (only tatweel or diacritics) filters nothing, like the catalog search.
       sql.append(
-          " AND (jovx_ar_norm(s.name) LIKE '%' || jovx_ar_norm(?) || '%'"
+          " AND (jovx_ar_norm(?) = '' OR jovx_ar_norm(s.name) LIKE '%' || jovx_ar_norm(?) || '%'"
               + " OR jovx_ar_norm(k.name) LIKE '%' || jovx_ar_norm(?) || '%'");
+      args.add(escaped);
       args.add(escaped);
       args.add(escaped);
       if (!sellingText.isEmpty()) {
@@ -348,7 +356,7 @@ public final class PartnerRepository {
                 r.getString(5),
                 r.getBigDecimal(6),
                 r.getString(7),
-                r.getDate(8) == null ? null : r.getDate(8).toLocalDate(),
+                r.getObject(8, java.time.LocalDate.class),
                 r.getTimestamp(9) == null ? null : r.getTimestamp(9).toInstant(),
                 r.getString(10),
                 UUID.fromString(r.getString(11).strip()),

@@ -47,7 +47,7 @@ public class PartnerDirectoryService {
       String text, UUID cityId, UUID categoryId, String tier, String sort, Double lat, Double lng,
       Integer offset, Integer limit) {
     String q = text == null || text.isBlank() ? null : text.strip();
-    if (q != null && q.length() > MAX_TEXT) throw invalid();
+    if (q != null && (q.length() > MAX_TEXT || q.chars().anyMatch(c -> c < 0x20 || c == 0x7F))) throw invalid();
     String filter = tier == null || tier.isBlank() ? null : tier;
     if (filter != null && !Set.of("FEATURED", "GOLD", "SILVER", "BRONZE", "REGULAR").contains(filter)) throw invalid();
     String order = sort == null || sort.isBlank() ? "DEFAULT" : sort;
@@ -70,7 +70,7 @@ public class PartnerDirectoryService {
       case "NEAREST" -> sorted(rows, Comparator.comparing((DirectoryStore r) -> distance(r, lat, lng),
           Comparator.nullsLast(Comparator.naturalOrder())));
       case "DISCOUNT_DESC" -> sorted(rows, Comparator.comparing(DirectoryStore::discountPercent).reversed());
-      case "NAME" -> sorted(rows, (a, b) -> 0);
+      case "NAME" -> sorted(rows, PartnerTiers.nameOrder());
       default -> PartnerTiers.order(rows, today.toEpochDay());
     };
     var page = ordered.stream().skip(from).limit(size).toList();
@@ -105,10 +105,10 @@ public class PartnerDirectoryService {
     }).toList();
   }
 
-  /** Explicit sorts: the given order first, then store name and id; no tier priority. */
+  /** Explicit sorts: the given order first, then store name (Arabic collation) and id; no tier priority. */
   private static List<DirectoryStore> sorted(List<DirectoryStore> rows, Comparator<DirectoryStore> first) {
     var copy = new ArrayList<>(rows);
-    copy.sort(first.thenComparing(DirectoryStore::name).thenComparing(DirectoryStore::id));
+    copy.sort(first.thenComparing(PartnerTiers.nameOrder()));
     return copy;
   }
 

@@ -179,8 +179,10 @@ class PartnerTierHttpTest {
     for (String bad : List.of("?sort=CHEAPEST", "?tier=PLATINUM", "?limit=0", "?limit=51", "?offset=-1", "?offset=10001",
         "?sort=NEAREST", "?lat=33.5", "?lng=36.3", "?sort=NEAREST&lat=33.5", "?q=" + "x".repeat(101)))
       assertError(400, "INVALID_QUERY", send("GET", STORES + bad));
-    assertEquals(400, send("GET", STORES + "?limit=many").statusCode());
-    assertEquals(400, send("GET", STORES + "?cityId=damascus").statusCode());
+    for (String bad : List.of("?limit=many", "?cityId=damascus", "?categoryId=x", "?lat=north&lng=36", "?offset=1.5"))
+      assertError(400, "INVALID_QUERY", send("GET", STORES + bad));
+    assertError(400, "INVALID_QUERY", send("GET", STORES + "?q=%00"));
+    assertError(400, "INVALID_QUERY", send("GET", STORES + "?q=a%09b"));
     verify(partnerRepository, never()).directoryRows(any(), any(), any(), any());
   }
 
@@ -203,7 +205,8 @@ class PartnerTierHttpTest {
     assertEquals(1, JSON.readTree(send("GET", HOME + "?limit=1").body()).get("items").size());
     for (String bad : List.of("?limit=0", "?limit=7"))
       assertError(400, "INVALID_QUERY", send("GET", HOME + bad));
-    assertEquals(400, send("GET", HOME + "?limit=six").statusCode());
+    assertError(400, "INVALID_QUERY", send("GET", HOME + "?limit=six"));
+    assertError(400, "INVALID_QUERY", send("GET", HOME + "?cityId=x"));
   }
 
   @Test

@@ -31,51 +31,54 @@ class ProductSaleTierPointsTest {
         price, "SYP", null, points, false, null, ReviewStatus.APPROVED, null, true, 1, NOW, NOW);
   }
 
-  void partner(PartnerTier tier) {
+  /** The partner the sale already read: its minimum discount comes from the lookup, its tier from the caller. */
+  void partner() {
     when(partners.byId(partnerId)).thenReturn(Optional.of(
-        new PartnerRef(partnerId, "ACTIVE", "متجر", new BigDecimal("10"), tier, tier.featured() ? java.time.LocalDate.of(2027, 1, 1) : null)));
+        new PartnerRef(partnerId, "ACTIVE", "متجر", new BigDecimal("10"), PartnerTier.REGULAR, null)));
   }
 
   @Test
   void lockedForSaleAGoldPartnerEarnsEightPercentWhenItSetLess() {
-    partner(PartnerTier.GOLD);
+    partner();
     var p = product(10_000, 200);
     when(repository.lock(p.id())).thenReturn(Optional.of(p));
-    assertEquals(800, sales.lockForSale(p.id()).orElseThrow().points());
+    assertEquals(800, sales.lockForSale(p.id(), PartnerTier.GOLD).orElseThrow().points());
   }
 
   @Test
   void aHigherPartnerSettingIsKeptAndTheStoredProductIsNotTouched() {
-    partner(PartnerTier.SILVER);
+    partner();
     var p = product(10_000, 900);
     when(repository.lock(p.id())).thenReturn(Optional.of(p));
-    assertEquals(900, sales.lockForSale(p.id()).orElseThrow().points());
+    assertEquals(900, sales.lockForSale(p.id(), PartnerTier.SILVER).orElseThrow().points());
     verify(repository, never()).updateStock(any(), anyInt(), any());
     assertEquals(900, p.points());
   }
 
   @Test
   void aRegularPartnerKeepsWhatItSet() {
-    partner(PartnerTier.REGULAR);
+    partner();
     var p = product(10_000, 200);
     when(repository.lock(p.id())).thenReturn(Optional.of(p));
-    assertEquals(200, sales.lockForSale(p.id()).orElseThrow().points());
+    assertEquals(200, sales.lockForSale(p.id(), PartnerTier.REGULAR).orElseThrow().points());
   }
 
   @Test
   void theInvoicePickerListsTheSameEffectivePoints() {
-    partner(PartnerTier.BRONZE);
+    partner();
     var p = product(12_345, 247);
     when(repository.storeProducts(storeId)).thenReturn(List.of(p));
     when(repository.images(anyCollection())).thenReturn(java.util.Map.of());
-    assertEquals(494, sales.sellableIn(storeId).getFirst().points());
+    assertEquals(494, sales.sellableIn(storeId, PartnerTier.BRONZE).getFirst().points());
   }
 
   @Test
-  void aPartnerThatCannotBeFoundSellsAtTheBaseRate() {
+  void theTierIsTheCallersAndThePartnerIsNotAskedForIt() {
     when(partners.byId(partnerId)).thenReturn(Optional.empty());
     var p = product(10_000, 100);
     when(repository.lock(p.id())).thenReturn(Optional.of(p));
-    assertEquals(200, sales.lockForSale(p.id()).orElseThrow().points());
+    assertEquals(800, sales.lockForSale(p.id(), PartnerTier.GOLD).orElseThrow().points(),
+        "the sale read the tier once; the lookup cannot change it half way");
+    assertEquals(200, sales.lockForSale(p.id(), PartnerTier.REGULAR).orElseThrow().points());
   }
 }

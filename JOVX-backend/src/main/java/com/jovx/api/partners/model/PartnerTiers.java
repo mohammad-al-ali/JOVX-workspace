@@ -1,10 +1,10 @@
 package com.jovx.api.partners.model;
 
 import com.jovx.api.partners.api.PartnerTier;
+import com.jovx.api.partners.api.PartnerTime;
 import com.jovx.api.partners.model.PartnerModels.DirectoryStore;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.*;
 
 /**
@@ -14,7 +14,6 @@ import java.util.*;
 public final class PartnerTiers {
   private PartnerTiers() {}
 
-  public static final ZoneId DAMASCUS = ZoneId.of("Asia/Damascus");
   /** The furthest expiry an administrator may set, counted from today. */
   public static final int MAX_YEARS = 5;
   /** Tiers that are shown first, best first. */
@@ -22,7 +21,7 @@ public final class PartnerTiers {
 
   /** Today's date in Damascus; a tier lasts through the whole of its last day. */
   public static LocalDate today(Clock clock) {
-    return LocalDate.ofInstant(clock.instant(), DAMASCUS);
+    return PartnerTime.today(clock);
   }
 
   /** The Damascus day number the daily rotation is keyed by (same as the home top discounts). */
@@ -75,8 +74,17 @@ public final class PartnerTiers {
     var sorted = new ArrayList<>(rows);
     sorted.sort(Comparator.<DirectoryStore>comparingInt(r -> rank(r.tier()))
         .thenComparingInt(r -> r.tier().featured() ? position.get(r.partnerId()) : 0)
-        .thenComparing(DirectoryStore::name).thenComparing(DirectoryStore::id));
+        .thenComparing(nameOrder()));
     return sorted;
+  }
+
+  /**
+   * Store name in Arabic collation (diacritics and hamza forms do not split neighbours), then id. A fresh collator
+   * per call because collators are not thread safe.
+   */
+  public static Comparator<DirectoryStore> nameOrder() {
+    var collator = java.text.Collator.getInstance(Locale.forLanguageTag("ar"));
+    return Comparator.comparing(DirectoryStore::name, collator).thenComparing(DirectoryStore::id);
   }
 
   /** Stores of featured partners only, in {@link #order(List, long)} order ("view all" of the home section). */

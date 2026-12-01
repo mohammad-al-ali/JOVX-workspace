@@ -226,4 +226,28 @@ class PartnerDirectoryServiceTest {
     var all = names(service.stores(null, null, null, "FEATURED", null, null, null, null, null));
     assertEquals(all, cards);
   }
+
+  @Test
+  void aControlCharacterInTheTextIsRefusedBeforeAnyQuery() {
+    for (String bad : List.of("a\u0000b", "\u0000", "tab\there", "line\nbreak", "del\u007F"))
+      invalid(() -> service.stores(bad, null, null, null, null, null, null, null, null));
+    verifyNoInteractions(repository, products);
+  }
+
+  @Test
+  void theNameSortFollowsArabicCollationNotCodePoints() {
+    store("بب", 1, null, null, "5", 0.1);
+    store("بَ", 2, null, null, "5", 0.2); // ب with a fatha: sorts before «بب» in Arabic, after it by code point
+    store("ت", 3, null, null, "5", 0.3);
+    store("أ", 4, null, null, "5", 0.4);
+    assertEquals(List.of("أ", "بَ", "بب", "ت"),
+        names(service.stores(null, null, null, null, "NAME", null, null, null, null)));
+  }
+
+  @Test
+  void regularPartnersInTheDefaultOrderAreByCollatedName() {
+    store("بب", 1, null, null, "5", 0.1);
+    store("بَ", 2, null, null, "5", 0.2);
+    assertEquals(List.of("بَ", "بب"), names(service.stores(null, null, null, null, null, null, null, null, null)));
+  }
 }

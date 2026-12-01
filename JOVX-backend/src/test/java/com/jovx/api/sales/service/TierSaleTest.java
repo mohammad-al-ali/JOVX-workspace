@@ -121,7 +121,7 @@ class TierSaleTest {
   void aProductSaleCreditsTheEffectivePointsTheCatalogReportsAndKeepsTheTier() {
     sellerOfTier(PartnerTier.SILVER);
     var product = new SellableProduct(UUID.randomUUID(), storeId, partnerId, "شاورما", 10_000, 9_000, "SYP", 600, null, true, null);
-    when(products.lockForSale(product.id())).thenReturn(Optional.of(product));
+    when(products.lockForSale(product.id(), PartnerTier.SILVER)).thenReturn(Optional.of(product));
     sales.sell(seller, session, "PARTNER", new SaleRequest(UUID.randomUUID(), scan.id(), SaleKind.PRODUCTS,
         List.of(new LineRequest(product.id(), 2)), null, null, null));
     var stored = ArgumentCaptor.forClass(Sale.class);

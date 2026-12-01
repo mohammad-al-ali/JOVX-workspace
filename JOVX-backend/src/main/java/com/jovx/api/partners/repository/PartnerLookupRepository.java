@@ -82,13 +82,12 @@ public final class PartnerLookupRepository {
   private static PartnerRef ref(ResultSet r, LocalDate today) throws SQLException {
     var tier = tier(r, 5, today);
     return new PartnerRef(UUID.fromString(r.getString(1).strip()), r.getString(2), r.getString(3), r.getBigDecimal(4),
-        tier, tier.featured() ? r.getDate(6).toLocalDate() : null);
+        tier, tier.featured() ? r.getObject(6, LocalDate.class) : null);
   }
 
   /** The tier columns at {@code column} (tier) and the next (last day), with the expiry applied. */
   private static PartnerTier tier(ResultSet r, int column, LocalDate today) throws SQLException {
-    var until = r.getDate(column + 1);
-    return PartnerTiers.effective(r.getString(column), until == null ? null : until.toLocalDate(), today);
+    return PartnerTiers.effective(r.getString(column), r.getObject(column + 1, LocalDate.class), today);
   }
 
   private static StoreRef storeRef(ResultSet r) throws SQLException {

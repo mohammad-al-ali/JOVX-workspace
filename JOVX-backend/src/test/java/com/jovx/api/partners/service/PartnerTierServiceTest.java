@@ -49,7 +49,7 @@ class PartnerTierServiceTest {
     order.verify(admin).require(actor, session, "partner.tier.manage");
     order.verify(repository).lockOwner(partner);
     order.verify(repository).setTier(partner, "GOLD", LocalDate.of(2027, 1, 31), NOW);
-    order.verify(repository).insertTierChange(partner, "GOLD", LocalDate.of(2027, 1, 31), actor, NOW);
+    order.verify(repository).insertTierChange(partner, "GOLD", LocalDate.of(2027, 1, 31), null, null, actor, NOW);
     order.verify(events).publishEvent(any(PartnerListingChanged.class));
     order.verify(repository).audit(partner, actor, "TIER_CHANGED", NOW);
   }
@@ -86,7 +86,7 @@ class PartnerTierServiceTest {
     owner("ACTIVE", "GOLD", LocalDate.of(2027, 1, 31), Instant.parse("2026-10-01T00:00:00Z"));
     service.tier(actor, session, partner, "REGULAR", null);
     verify(repository).setTier(partner, null, null, null);
-    verify(repository).insertTierChange(partner, null, null, actor, NOW);
+    verify(repository).insertTierChange(partner, null, null, "GOLD", LocalDate.of(2027, 1, 31), actor, NOW);
     verify(events).publishEvent(any(PartnerListingChanged.class));
     verify(repository).audit(partner, actor, "TIER_CHANGED", NOW);
   }
@@ -96,7 +96,7 @@ class PartnerTierServiceTest {
     assertEquals(code, failure.code());
     assertEquals(kind, failure.kind());
     verify(repository, never()).setTier(any(), any(), any(), any());
-    verify(repository, never()).insertTierChange(any(), any(), any(), any(), any());
+    verify(repository, never()).insertTierChange(any(), any(), any(), any(), any(), any(), any());
     verifyNoInteractions(events);
     verify(repository, never()).audit(any(), any(), any(), any());
   }
@@ -146,5 +146,53 @@ class PartnerTierServiceTest {
     owner("PENDING", null, null, null);
     service.tier(actor, session, partner, "GOLD", TODAY.plusDays(10));
     verify(repository).setTier(eq(partner), eq("GOLD"), any(), eq(NOW));
+  }
+
+  @Test
+  void theHistoryRecordsWhatWasInForceBeforeTheChange() {
+    owner("ACTIVE", "GOLD", LocalDate.of(2026, 12, 20), Instant.parse("2026-10-01T00:00:00Z"));
+    service.tier(actor, session, partner, "SILVER", LocalDate.of(2027, 1, 1));
+    verify(repository).insertTierChange(partner, "SILVER", LocalDate.of(2027, 1, 1), "GOLD", LocalDate.of(2026, 12, 20), actor, NOW);
+  }
+
+  @Test
+  void anExpiredTierIsRecordedAsRegularBefore() {
+    owner("ACTIVE", "GOLD", LocalDate.of(2026, 11, 30), Instant.parse("2026-10-01T00:00:00Z"));
+    service.tier(actor, session, partner, "BRONZE", LocalDate.of(2027, 1, 1));
+    verify(repository).insertTierChange(partner, "BRONZE", LocalDate.of(2027, 1, 1), null, null, actor, NOW);
+  }
+
+  private void changesNothing(String tier, LocalDate until) {
+    service.tier(actor, session, partner, tier, until);
+    verify(repository, never()).setTier(any(), any(), any(), any());
+    verify(repository, never()).insertTierChange(any(), any(), any(), any(), any(), any(), any());
+    verify(repository, never()).audit(any(), any(), any(), any());
+    verifyNoInteractions(events);
+  }
+
+  @Test
+  void repeatingTheSameTierAndDateWritesNothingAtAll() {
+    owner("ACTIVE", "GOLD", LocalDate.of(2027, 1, 31), Instant.parse("2026-10-01T00:00:00Z"));
+    changesNothing("GOLD", LocalDate.of(2027, 1, 31));
+  }
+
+  @Test
+  void makingARegularPartnerRegularAgainWritesNothing() {
+    owner("ACTIVE", null, null, null);
+    changesNothing("REGULAR", null);
+  }
+
+  @Test
+  void anExpiredTierMadeRegularWritesNothingEither() {
+    owner("ACTIVE", "GOLD", LocalDate.of(2026, 11, 30), Instant.parse("2026-10-01T00:00:00Z"));
+    changesNothing("REGULAR", null);
+  }
+
+  @Test
+  void aNewExpiryOfTheSameTierIsAChange() {
+    owner("ACTIVE", "GOLD", LocalDate.of(2027, 1, 31), Instant.parse("2026-10-01T00:00:00Z"));
+    service.tier(actor, session, partner, "GOLD", LocalDate.of(2027, 2, 28));
+    verify(repository).setTier(partner, "GOLD", LocalDate.of(2027, 2, 28), Instant.parse("2026-10-01T00:00:00Z"));
+    verify(repository).insertTierChange(partner, "GOLD", LocalDate.of(2027, 2, 28), "GOLD", LocalDate.of(2027, 1, 31), actor, NOW);
   }
 }
