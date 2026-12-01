@@ -352,6 +352,18 @@ public final class MembershipRepository {
     jdbc.update("DELETE FROM member_scan_tokens WHERE member_account_id=? AND consumed_at IS NULL", member.toString());
   }
 
+  // ---- offline card codes: the rest of this table is OfflineDeviceRepository's ----
+
+  /** Card suspension and account deletion: the holder's phone and every family phone of the card. */
+  public void dropOfflineDevices(UUID holder) {
+    jdbc.update("DELETE FROM member_offline_devices WHERE holder_account_id=?", holder.toString());
+  }
+
+  /** A removed family account. */
+  public void dropOfflineDevice(UUID account) {
+    jdbc.update("DELETE FROM member_offline_devices WHERE account_id=?", account.toString());
+  }
+
   // ---- account deletion ----
 
   /** Shared by work that must not overlap a deletion of the member; held until the transaction ends. */

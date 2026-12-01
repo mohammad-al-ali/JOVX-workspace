@@ -109,6 +109,21 @@ class FamilyBuyerTest {
   }
 
   @Test
+  void aCodeThePhoneMadeOfflineIsScannedLikeTheOnlineOneAndNeverReadAsAPrintedCard() {
+    String offline = "JX3.ABEiM0RVZncDi-Xg8BVl_iiJ0MSqr-DbdJrXxg";
+    when(scans.consumeQr(offline, NOW)).thenReturn(Optional.of(scanned(sara)));
+    sales.scan(seller, session, "PARTNER", new ScanRequest(storeId, " " + offline + " "));
+    verify(repository).insertScan(argThat(s -> sara.equals(s.buyer()) && s.memberAccount().equals(holder)
+        && s.method() == ScanMethod.QR));
+
+    when(scans.consumeQr("JX3.forged", NOW)).thenReturn(Optional.empty());
+    var refused = assertThrows(com.jovx.api.common.DomainException.class,
+        () -> sales.scan(seller, session, "PARTNER", new ScanRequest(storeId, "JX3.forged")));
+    assertEquals("MEMBER_SCAN_INVALID", refused.code());
+    verify(scans, never()).byCard("JX3.forged");
+  }
+
+  @Test
   void theSaleNamesTheBuyerThePointsGoToTheHolderAndTheReceiptToTheBuyerOnly() {
     var scan = new Scan(UUID.randomUUID(), partnerId, storeId, holder, cardId, ScanMethod.QR, seller, NOW,
         NOW.plusSeconds(300), null, sara);

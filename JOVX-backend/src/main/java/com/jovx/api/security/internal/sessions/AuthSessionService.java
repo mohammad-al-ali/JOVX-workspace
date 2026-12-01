@@ -30,7 +30,7 @@ import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.transaction.support.TransactionTemplate;
 
 public final class AuthSessionService implements com.jovx.api.security.api.AdministrationAccess, com.jovx.api.security.api.ActorAccess,
-    com.jovx.api.security.api.OwnPinVerification {
+    com.jovx.api.security.api.OwnPinVerification, com.jovx.api.security.api.SessionStanding {
     private final com.jovx.api.security.internal.roles.RoleStore roles;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
@@ -233,6 +233,16 @@ public final class AuthSessionService implements com.jovx.api.security.api.Admin
             return Outcome.ok(null);
         });
         outcome.unwrap(); // Failure counters must commit before throwing.
+    }
+
+    /** {@link #usable} without the end date and without locking: a session nobody withdrew still stands. */
+    @Override public boolean ended(UUID accountId, UUID sessionId) {
+        if (accountId == null || sessionId == null) return true;
+        Account account = account("a.id=?", accountId.toString(), false);
+        Session session = session(sessionId, false);
+        return account == null || session == null || !loginRole(account.role()) || !"ACTIVE".equals(account.status())
+            || !session.accountId().equals(account.id()) || session.revoked() != null
+            || !session.credentialTag().equals(TokenSupport.digest(account.hash())) || !eligible(account);
     }
 
     private LoginResult issue(Account account, UUID sid, Instant absoluteExpiry, Instant now) {

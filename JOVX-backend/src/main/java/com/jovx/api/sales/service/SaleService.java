@@ -84,7 +84,7 @@ public class SaleService {
       var store = seller.sellingStore(r.storeId());
       Instant now = clock.instant();
       String code = r.code().strip();
-      boolean qr = code.startsWith(MemberScans.QR_PREFIX);
+      boolean qr = code.startsWith(MemberScans.QR_PREFIX) || code.startsWith(MemberScans.OFFLINE_PREFIX);
       // Either way the member is held until the scan is stored.
       ScannedMember member = (qr ? scans.consumeQr(code, now)
               : scans.byCard(code).flatMap(found -> scans.holdForSale(found.cardId())))

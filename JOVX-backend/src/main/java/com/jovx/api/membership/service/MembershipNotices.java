@@ -35,6 +35,14 @@ class MembershipNotices {
         "عضويتك «" + plan + "» فعّالة الآن حتى " + day(expires) + ".", Map.of(), now);
   }
 
+  /** Says nothing about the phone: the server knows nothing about it. */
+  void offlineDeviceEnrolled(UUID account, Instant now) {
+    notifier.notify(account, Notifier.OFFLINE_DEVICE_ENROLLED, "فُعّل رمز بطاقتك على هاتف جديد",
+        "صار هذا الهاتف يعرض رمز بطاقتك دون اتصال. إن لم تكن أنت من فعل ذلك فسجّل الدخول من هاتفك من جديد ليتوقف"
+            + " ذلك الهاتف فورًا، ثم تواصل مع JOVX لتغيير رقمك السري.",
+        Map.of(), now);
+  }
+
   /** Neither the removed person nor the staff reason is named: the first is erased, the second is internal. */
   void familyAccountRemovedByStaff(UUID holder, Instant now) {
     notifier.notify(holder, Notifier.FAMILY_ACCOUNT_REMOVED, "أُزيل حساب عائلي من عضويتك",

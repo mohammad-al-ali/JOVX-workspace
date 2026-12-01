@@ -99,6 +99,7 @@ class NotificationFeedRulesTest {
     expected.put(Notifier.WALLET_REQUEST_RESULT, new Presentation(Category.ACCOUNT, "partner_wallet", "", normal));
     expected.put(Notifier.PRODUCT_REVIEWED, new Presentation(Category.STORE, "none", "", normal));
     expected.put(Notifier.ADMIN_MESSAGE, new Presentation(Category.GENERAL, "partner_notifications", "", normal));
+    expected.put(Notifier.OFFLINE_DEVICE_ENROLLED, new Presentation(Category.ACCOUNT, "none", "", Priority.HIGH));
     expected.put("SOMETHING_NEW", new Presentation(Category.GENERAL, "none", "", normal));
     expected.forEach((kind, shown) -> assertEquals(shown, Presentation.of(kind, data), kind));
     assertEquals("", Presentation.of(Notifier.SUPPORT_REPLY, Map.of()).actionValue());

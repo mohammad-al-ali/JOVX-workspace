@@ -201,6 +201,7 @@ public class MembershipAdminService {
       Instant now = clock.instant();
       if (!repository.suspendCard(memberId, now)) throw fail(Kind.CONFLICT, "CARD_NOT_ACTIVE");
       repository.dropScanTokens(memberId);
+      repository.dropOfflineDevices(memberId);
       repository.event(memberId, actor, "CARD_SUSPENDED", now);
     });
   }

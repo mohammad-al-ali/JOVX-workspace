@@ -6,15 +6,20 @@ import java.util.UUID;
 
 /**
  * Identifies the member a partner scanned (decisions 16, 17). The caller owns the transaction.
- * A QR token works once and only for 60 seconds; a physical card works without a scan limit.
+ * A QR token works once and only for 60 seconds; a code the phone made offline works once and only around
+ * its time step; a physical card works without a scan limit.
  */
 public interface MemberScans {
   /** Prefix of the member app's QR text; anything else is read as a printed card code. */
   String QR_PREFIX = "JX2.";
 
+  /** Prefix of a code the member's phone made by itself, without a connection. */
+  String OFFLINE_PREFIX = "JX3.";
+
   /**
-   * Uses up the QR token, holding its member as {@link #holdForSale} does. Empty when unknown, already used
-   * or expired, and when the family account it was issued to has been removed since.
+   * Uses up the QR token or the offline code, holding its member as {@link #holdForSale} does. Empty when
+   * unknown, already used or expired, and when the family account it belongs to has been removed since. An
+   * offline code is also empty once its phone was replaced, signed out or has not reported for too long.
    */
   Optional<ScannedMember> consumeQr(String token, Instant now);
 

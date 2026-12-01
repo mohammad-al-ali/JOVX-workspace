@@ -13,7 +13,7 @@ public final class SalesDtos {
 
   // ---- requests ----
 
-  /** code: the member app's QR text (JX2.…) or the printed card's barcode text. */
+  /** code: the member app's QR text (JX2.… online, JX3.… made offline) or the printed card's barcode text. */
   public record ScanRequest(@NotNull UUID storeId, @NotBlank @Size(max = 200) String code) {}
 
   public record LineRequest(@NotNull UUID productId, @NotNull @Min(1) @Max(MAX_QUANTITY_VALUE) Integer quantity) {}
