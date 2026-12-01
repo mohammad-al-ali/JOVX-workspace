@@ -11,6 +11,7 @@ import com.jovx.api.catalog.repository.CatalogRepository;
 import com.jovx.api.common.cache.InMemorySharedCache;
 import com.jovx.api.common.cache.SharedCache;
 import com.jovx.api.partners.api.PartnerListingChanged;
+import com.jovx.api.partners.api.PartnerTier;
 import com.jovx.api.partners.service.PartnerLookupService;
 import com.jovx.api.partners.api.PartnerLookup.ListedStore;
 import com.jovx.api.security.internal.sessions.AuthSessionService;
@@ -59,8 +60,8 @@ class TopDiscountHttpTest {
   @MockitoBean CatalogRepository repository;
   @MockitoBean PartnerLookupService partners;
   final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-  final ListedStore near = new ListedStore(UUID.randomUUID(), UUID.randomUUID(), "حلويات الشام", CITY, "دمشق", new BigDecimal("10"));
-  final ListedStore far = new ListedStore(UUID.randomUUID(), UUID.randomUUID(), "عصائر حلب", OTHER_CITY, "حلب", new BigDecimal("10"));
+  final ListedStore near = new ListedStore(UUID.randomUUID(), UUID.randomUUID(), "حلويات الشام", CITY, "دمشق", new BigDecimal("10"), PartnerTier.REGULAR);
+  final ListedStore far = new ListedStore(UUID.randomUUID(), UUID.randomUUID(), "عصائر حلب", OTHER_CITY, "حلب", new BigDecimal("10"), PartnerTier.REGULAR);
   final Product kunafa = product(near, SWEETS, "كنافة", 30_000);
   final Product juice = product(far, DRINKS, "عصير", 10_000);
 
@@ -191,7 +192,7 @@ class TopDiscountHttpTest {
 
   @Test
   void thePublicSearchSortsByDiscountPercentAndShowsCategoryAndPercent() throws Exception {
-    when(repository.search(any(), any(), any(), any()))
+    when(repository.search(any(), any(), any(), any(), any()))
         .thenReturn(new SearchPage(1, List.of(new SearchHit(kunafa, 24_750))));
 
     var page = send("GET", "/api/v1/public/products?sort=DISCOUNT_PERCENT_DESC");
@@ -200,7 +201,7 @@ class TopDiscountHttpTest {
     assertTrue(page.body().contains("\"categoryId\":\"" + SWEETS + "\",\"categoryName\":\"حلويات\""), page.body());
     assertTrue(page.body().contains("\"memberPriceAmount\":24750,\"discountPercent\":17,"), page.body());
     var query = ArgumentCaptor.forClass(ProductSearch.class);
-    verify(repository).search(any(), any(), query.capture(), any());
+    verify(repository).search(any(), any(), any(), query.capture(), any());
     assertEquals(ProductSort.DISCOUNT_PERCENT_DESC, query.getValue().sort());
     assertFalse(query.getValue().inStockOnly(), "an order only: no floor, no stock rule of the Home list");
   }

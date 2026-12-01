@@ -5,6 +5,7 @@ import com.jovx.api.catalog.model.CatalogModels.*;
 import com.jovx.api.catalog.repository.CatalogRepository;
 import com.jovx.api.common.storage.ImageStore;
 import com.jovx.api.partners.api.PartnerLookup;
+import com.jovx.api.partners.api.PartnerTier;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.*;
@@ -28,14 +29,14 @@ public class ProductSaleService implements ProductSales {
   public List<SellableProduct> sellableIn(UUID storeId) {
     var products = repository.storeProducts(storeId);
     if (products.isEmpty()) return List.of();
-    var discount = minimumDiscount(products.getFirst().partnerId());
+    var partner = partner(products.getFirst().partnerId());
     var stored = repository.images(products.stream().map(Product::id).toList());
-    return products.stream().map(p -> sellable(p, discount, stored.getOrDefault(p.id(), List.of())))
+    return products.stream().map(p -> sellable(p, partner, stored.getOrDefault(p.id(), List.of())))
         .filter(SellableProduct::sellable).toList();
   }
 
   public Optional<SellableProduct> lockForSale(UUID productId) {
-    return repository.lock(productId).map(p -> sellable(p, minimumDiscount(p.partnerId()), List.of()));
+    return repository.lock(productId).map(p -> sellable(p, partner(p.partnerId()), List.of()));
   }
 
   public void takeStock(UUID productId, int quantity, Instant now) {
@@ -55,13 +56,19 @@ public class ProductSaleService implements ProductSales {
         });
   }
 
-  private BigDecimal minimumDiscount(UUID partnerId) {
-    return partners.byId(partnerId).map(PartnerLookup.PartnerRef::minimumDiscountPercent).orElse(BigDecimal.ZERO);
+  /** The partner's minimum discount and the tier in force today; a partner that cannot be found sells at the base. */
+  private record Terms(BigDecimal discount, PartnerTier tier) {}
+
+  private Terms partner(UUID partnerId) {
+    return partners.byId(partnerId).map(p -> new Terms(p.minimumDiscountPercent(), p.tier()))
+        .orElse(new Terms(BigDecimal.ZERO, PartnerTier.REGULAR));
   }
 
-  private SellableProduct sellable(Product p, BigDecimal discount, List<ProductImage> stored) {
+  /** The points are what the member earns now (the partner's or the tier minimum); the stored points never change. */
+  private SellableProduct sellable(Product p, Terms terms, List<ProductImage> stored) {
     return new SellableProduct(p.id(), p.storeId(), p.partnerId(), p.name(), p.priceAmount(),
-        Rules.effectiveMemberPrice(p, discount), p.currency(), p.points(), p.stockTracked() ? p.stock() : null,
+        Rules.effectiveMemberPrice(p, terms.discount()), p.currency(),
+        terms.tier().earnedPoints(p.points(), p.priceAmount()), p.stockTracked() ? p.stock() : null,
         p.reviewStatus() == ReviewStatus.APPROVED && p.published(),
         stored.isEmpty() ? null : images.publicUrl(stored.getFirst().objectKey()));
   }

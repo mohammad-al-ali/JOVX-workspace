@@ -117,7 +117,7 @@ public class TopDiscountService {
       var p = o.product();
       return new Candidate(p.id(), p.partnerId(), p.categoryId(), o.cityId(), p.name(), p.storeId(),
           stores.get(p.storeId()).name(), categories.getOrDefault(p.categoryId(), ""), p.priceAmount(), o.memberPrice(),
-          p.currency(), p.points(),
+          p.currency(), stores.get(p.storeId()).tier().earnedPoints(p.points(), p.priceAmount()),
           stored.getOrDefault(p.id(), List.of()).stream().map(i -> i.objectKey()).toList());
     }).toList();
   }

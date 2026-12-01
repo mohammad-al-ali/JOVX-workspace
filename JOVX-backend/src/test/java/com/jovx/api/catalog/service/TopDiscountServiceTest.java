@@ -13,6 +13,7 @@ import com.jovx.api.common.cache.InMemorySharedCache;
 import com.jovx.api.common.cache.SharedCache;
 import com.jovx.api.common.storage.ImageStore;
 import com.jovx.api.partners.api.PartnerLookup;
+import com.jovx.api.partners.api.PartnerTier;
 import com.jovx.api.partners.api.PartnerLookup.ListedStore;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -57,7 +58,7 @@ class TopDiscountServiceTest {
 
   /** One partner with one store in the city and one approved product there. */
   TopOffer offer(String name, UUID city, UUID category, long price, long memberPrice) {
-    var store = new ListedStore(UUID.randomUUID(), UUID.randomUUID(), "متجر " + name, city, "مدينة", new BigDecimal("10"));
+    var store = new ListedStore(UUID.randomUUID(), UUID.randomUUID(), "متجر " + name, city, "مدينة", new BigDecimal("10"), PartnerTier.REGULAR);
     stores.add(store);
     var product = new Product(UUID.randomUUID(), UUID.randomUUID(), store.id(), store.partnerId(), category, name, null,
         price, "SYP", null, 200, false, null, ReviewStatus.APPROVED, null, true, 1, clock.now, clock.now);
@@ -80,8 +81,9 @@ class TopDiscountServiceTest {
     var item = service.topDiscounts(null, null).items().getFirst();
 
     assertEquals(new TopDiscountItem(id, "كنافة", kunafa.product().storeId(), "متجر كنافة", SWEETS, "حلويات", 30_000,
-        24_750, "SYP", 17, 200, List.of("https://img.test/products/" + id + "/a.jpg"), false), item,
-        "17.5% shows as 17; nobody is featured yet");
+        24_750, "SYP", 17, 600, List.of("https://img.test/products/" + id + "/a.jpg"), false), item,
+        "17.5% shows as 17; nobody is featured yet; the 200 points the test partner set are below the 2% base"
+            + " minimum of 30,000 (600), which is what a member earns");
   }
 
   @Test
@@ -239,5 +241,41 @@ class TopDiscountServiceTest {
     for (String bad : List.of("-1", "100.5"))
       assertThrows(IllegalStateException.class, () -> new TopDiscountService(repository, partners, images, cache, clock,
           new BigDecimal(bad)));
+  }
+
+  /** Like {@link #offer} but the partner has a tier: the points shown become what the member earns there. */
+  TopOffer offerOfTier(String name, UUID city, UUID category, long price, long memberPrice, PartnerTier tier, long points) {
+    var offer = offer(name, city, category, price, memberPrice);
+    var plain = stores.removeLast();
+    stores.add(new ListedStore(plain.id(), plain.partnerId(), plain.name(), plain.cityId(), plain.cityName(),
+        plain.minimumDiscountPercent(), tier));
+    var p = offer.product();
+    offers.removeLast();
+    var withPoints = new Product(p.id(), p.requestId(), p.storeId(), p.partnerId(), p.categoryId(), p.name(), null,
+        p.priceAmount(), "SYP", null, points, false, null, ReviewStatus.APPROVED, null, true, 1, clock.now, clock.now);
+    var result = new TopOffer(withPoints, memberPrice, city);
+    offers.add(result);
+    return result;
+  }
+
+  @Test
+  void aTierRaisesTheDisplayedPointsToItsMinimumAndANormalPartnerKeepsItsOwn() {
+    offerOfTier("ذهبي", DAMASCUS, SWEETS, 10_000, 5_000, PartnerTier.GOLD, 200);
+    offerOfTier("سخي", DAMASCUS, DRINKS, 10_000, 6_000, PartnerTier.GOLD, 1_500);
+    offerOfTier("عادي", DAMASCUS, SWEETS, 10_000, 7_000, PartnerTier.REGULAR, 200);
+    var points = new HashMap<String, Long>();
+    service.topDiscounts(null, null).items().forEach(i -> points.put(i.name(), i.points()));
+    assertEquals(800L, points.get("ذهبي"), "8% of 10,000 beats the 200 the partner set");
+    assertEquals(1_500L, points.get("سخي"), "a higher setting is kept");
+    assertEquals(200L, points.get("عادي"));
+  }
+
+  @Test
+  void aTierDoesNotChangeTheRankingOnlyTheBiggestDiscountDecides() {
+    offerOfTier("خصم صغير لذهبي", DAMASCUS, SWEETS, 10_000, 9_000, PartnerTier.GOLD, 200);
+    offerOfTier("خصم كبير لعادي", DAMASCUS, DRINKS, 10_000, 5_000, PartnerTier.REGULAR, 200);
+    assertEquals(List.of("خصم كبير لعادي", "خصم صغير لذهبي"), names(null, null));
+    assertTrue(service.topDiscounts(null, null).items().stream().noneMatch(TopDiscountItem::featured),
+        "tiers are not wired into the featured slots of this list");
   }
 }

@@ -1,0 +1,234 @@
+package com.jovx.api.acceptance;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+import com.jovx.api.catalog.repository.CatalogRepository;
+import com.jovx.api.partners.model.PartnerModels.DirectoryRow;
+import com.jovx.api.partners.repository.PartnerRepository;
+import com.jovx.api.partners.service.PartnerLookupService;
+import com.jovx.api.security.internal.sessions.AuthSessionService;
+import java.math.BigDecimal;
+import java.net.URI;
+import java.net.http.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.security.*;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.*;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Bean;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.test.context.*;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * The public stores list, the Home featured partners and the administration tier route over real HTTP: security
+ * filter chain, parameter binding, the real services and error mapping. Without a database: the partner and catalog
+ * repositories are stand-ins, so the SQL itself is covered only by PartnerJourneyTest (needs PostgreSQL).
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = "spring.main.allow-bean-definition-overriding=true")
+@ActiveProfiles("local-postgres")
+class PartnerTierHttpTest {
+  static final String STORES = "/api/v1/public/stores", HOME = "/api/v1/public/home/featured-partners";
+  static final JsonMapper JSON = JsonMapper.builder().build();
+  static final UUID CITY = UUID.fromString("11111111-1111-4111-8111-111111111111");
+  static final UUID CATEGORY = UUID.fromString("33333333-3333-4333-8333-333333333333");
+  /** Far enough ahead that today's real date never expires these tiers. */
+  static final LocalDate UNTIL = LocalDate.now(ZoneId.of("Asia/Damascus")).plusYears(1);
+  @LocalServerPort int port;
+  @Autowired com.jovx.api.partners.service.PartnerDirectoryService directory;
+  @MockitoBean AuthSessionService sessions;
+  @MockitoBean PartnerRepository partnerRepository;
+  @MockitoBean CatalogRepository catalogRepository;
+  @MockitoBean PartnerLookupService lookup;
+  final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+  final List<DirectoryRow> rows = new ArrayList<>();
+
+  @TestConfiguration
+  static class Stub {
+    @Bean DataSource identityDataSource() {
+      return new DriverManagerDataSource("jdbc:postgresql://127.0.0.1:1/partner_tier_http_only", "unused", "unused");
+    }
+  }
+
+  static Path pem(String label, byte[] der) throws Exception {
+    Path file = Files.createTempFile("jovx-partner-tier-", ".pem");
+    String body = Base64.getMimeEncoder(64, new byte[] {'\n'}).encodeToString(der);
+    Files.writeString(file, "-----BEGIN " + label + "-----\n" + body + "\n-----END " + label + "-----\n");
+    file.toFile().deleteOnExit();
+    return file;
+  }
+
+  @DynamicPropertySource
+  static void properties(DynamicPropertyRegistry r) throws Exception {
+    var generator = KeyPairGenerator.getInstance("RSA");
+    generator.initialize(2048);
+    KeyPair keys = generator.generateKeyPair();
+    Path publicKey = pem("PUBLIC KEY", keys.getPublic().getEncoded());
+    Path privateKey = pem("PRIVATE KEY", keys.getPrivate().getEncoded());
+    r.add("jovx.security.jwt.public-key", () -> publicKey.toUri().toString());
+    r.add("jovx.security.jwt.private-key", () -> privateKey.toUri().toString());
+    r.add("jovx.database.url", () -> "jdbc:postgresql://127.0.0.1:1/partner_tier_http_only");
+    r.add("jovx.database.username", () -> "unused");
+    r.add("jovx.database.password", () -> "unused");
+    r.add("jovx.notifications.dispatch-enabled", () -> "false");
+    r.add("jovx.wallets.low-balance-alerts-enabled", () -> "false");
+    r.add("jovx.membership.expiry-reminders-enabled", () -> "false");
+    r.add("jovx.storage.cleanup-enabled", () -> "false");
+    r.add("jovx.cache.redis-url", () -> "");
+  }
+
+  DirectoryRow store(String name, int partner, String tier, LocalDate until, String discount) {
+    var row = new DirectoryRow(UUID.randomUUID(), new UUID(1, partner), name, CATEGORY, "مطاعم", new BigDecimal(discount),
+        tier, until, tier == null ? null : Instant.parse("2026-01-01T00:00:00Z").plusSeconds(partner * 86_400L),
+        "+963944000000", CITY, "دمشق", "المزة", "شارع 1", new BigDecimal("33.51"), new BigDecimal("36.29"), "وصف");
+    rows.add(row);
+    return row;
+  }
+
+  @BeforeEach
+  void aGoldPartnerWithTwoStoresASilverOneAndARegularOne() {
+    rows.clear();
+    store("ذهبي أ", 1, "GOLD", UNTIL, "10");
+    store("ذهبي ب", 1, "GOLD", UNTIL, "10");
+    store("فضي", 2, "SILVER", UNTIL, "12");
+    store("عادي", 3, null, null, "30");
+    when(partnerRepository.directoryRows(any(), any(), any(), any())).thenReturn(rows);
+    when(partnerRepository.hoursOf(any())).thenReturn(Map.of());
+  }
+
+  HttpResponse<String> send(String method, String path) throws Exception {
+    var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path)).timeout(Duration.ofSeconds(20))
+        .header("Content-Type", "application/json")
+        .method(method, HttpRequest.BodyPublishers.ofString("PUT".equals(method) ? "{\"tier\":\"GOLD\",\"expiresOn\":\"2099-01-01\"}" : ""))
+        .build();
+    return client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+  }
+
+  static void assertError(int status, String code, HttpResponse<String> response) {
+    assertEquals(status, response.statusCode(), response.body());
+    assertEquals("{\"code\":\"" + code + "\",\"status\":" + status + "}", response.body());
+  }
+
+  @Test
+  void aGuestReadsTheListWithTheTierFieldsAndNoPartnerId() throws Exception {
+    var response = send("GET", STORES);
+    assertEquals(200, response.statusCode(), response.body());
+    JsonNode body = JSON.readTree(response.body());
+    assertEquals(4, body.get("total").asInt());
+    assertEquals(0, body.get("offset").asInt());
+    assertEquals(20, body.get("limit").asInt());
+    assertEquals(LocalDate.now(ZoneId.of("Asia/Damascus")).toString(), body.get("day").asText());
+    var items = body.get("items");
+    assertEquals(4, items.size());
+    var tiers = new ArrayList<String>();
+    items.forEach(i -> tiers.add(i.get("tier").asText()));
+    assertEquals(List.of("GOLD", "GOLD", "SILVER", "REGULAR"), tiers);
+    var first = items.get(0);
+    assertEquals(8, first.get("pointsPercent").asInt());
+    assertTrue(first.has("logoUrl") && first.get("logoUrl").isNull());
+    assertTrue(first.has("distanceMeters") && first.get("distanceMeters").isNull());
+    assertEquals("مطاعم", first.get("category").asText());
+    assertEquals("المزة", first.get("addressName").asText());
+    assertTrue(first.get("hours").isArray());
+    assertFalse(response.body().contains("partnerId"), "the partner id is not public");
+    verifyNoInteractions(sessions);
+  }
+
+  @Test
+  void anExplicitSortIsHonouredWithoutTierPriority() throws Exception {
+    var body = JSON.readTree(send("GET", STORES + "?sort=DISCOUNT_DESC&lat=33.5&lng=36.3").body());
+    assertEquals("عادي", body.get("items").get(0).get("name").asText());
+    assertTrue(body.get("items").get(0).get("distanceMeters").isInt());
+  }
+
+  @Test
+  void theTierFilterAndPagingReachTheService() throws Exception {
+    var featured = JSON.readTree(send("GET", STORES + "?tier=FEATURED&limit=2&offset=1").body());
+    assertEquals(3, featured.get("total").asInt());
+    assertEquals(2, featured.get("items").size());
+    assertEquals(2, featured.get("limit").asInt());
+    assertEquals(1, featured.get("offset").asInt());
+  }
+
+  @Test
+  void textGoesToTheCatalogAndTheStoreRepository() throws Exception {
+    var selling = Set.of(UUID.randomUUID());
+    when(catalogRepository.storesSellingName("شاورما")).thenReturn(selling);
+    assertEquals(200, send("GET", STORES + "?q=" + java.net.URLEncoder.encode("شاورما", StandardCharsets.UTF_8)).statusCode());
+    verify(partnerRepository).directoryRows(eq("شاورما"), any(), any(), eq(selling));
+  }
+
+  @Test
+  void badQueriesAnswerInvalidQuery() throws Exception {
+    for (String bad : List.of("?sort=CHEAPEST", "?tier=PLATINUM", "?limit=0", "?limit=51", "?offset=-1", "?offset=10001",
+        "?sort=NEAREST", "?lat=33.5", "?lng=36.3", "?sort=NEAREST&lat=33.5", "?q=" + "x".repeat(101)))
+      assertError(400, "INVALID_QUERY", send("GET", STORES + bad));
+    assertEquals(400, send("GET", STORES + "?limit=many").statusCode());
+    assertEquals(400, send("GET", STORES + "?cityId=damascus").statusCode());
+    verify(partnerRepository, never()).directoryRows(any(), any(), any(), any());
+  }
+
+  @Test
+  void theHomeSectionHasOneCardPerPartnerInTierOrder() throws Exception {
+    var response = send("GET", HOME);
+    assertEquals(200, response.statusCode(), response.body());
+    var items = JSON.readTree(response.body()).get("items");
+    assertEquals(2, items.size());
+    assertEquals("GOLD", items.get(0).get("tier").asText());
+    assertEquals(2, items.get(0).get("storeCount").asInt());
+    assertEquals("SILVER", items.get(1).get("tier").asText());
+    assertEquals(6, items.get(1).get("pointsPercent").asInt());
+    assertTrue(items.get(0).has("storeId") && !items.get(0).has("partnerId"));
+    assertFalse(response.body().contains("partnerId"));
+  }
+
+  @Test
+  void theHomeLimitMustBeOneToSix() throws Exception {
+    assertEquals(1, JSON.readTree(send("GET", HOME + "?limit=1").body()).get("items").size());
+    for (String bad : List.of("?limit=0", "?limit=7"))
+      assertError(400, "INVALID_QUERY", send("GET", HOME + bad));
+    assertEquals(400, send("GET", HOME + "?limit=six").statusCode());
+  }
+
+  @Test
+  void anExpiredTierIsRegularWithNoWrite() throws Exception {
+    rows.clear();
+    store("منتهي", 7, "GOLD", LocalDate.now(ZoneId.of("Asia/Damascus")).minusDays(1), "10");
+    var items = JSON.readTree(send("GET", STORES).body()).get("items");
+    assertEquals("REGULAR", items.get(0).get("tier").asText());
+    assertEquals(2, items.get(0).get("pointsPercent").asInt());
+    assertEquals(0, JSON.readTree(send("GET", HOME).body()).get("items").size());
+    verify(partnerRepository, never()).setTier(any(), any(), any(), any());
+  }
+
+  @Test
+  void theOldFlatListStillAnswersAndNothingBesidesReadingIsPublic() throws Exception {
+    assertEquals(200, send("GET", "/api/v1/public/partners").statusCode());
+    for (String path : List.of(STORES, HOME))
+      for (String method : List.of("POST", "PUT", "DELETE"))
+        assertEquals(401, send(method, path).statusCode(), method + " " + path);
+    assertEquals(401, send("GET", "/api/v1/public/home").statusCode());
+  }
+
+  @Test
+  void theAdministrationTierRouteNeedsASession() throws Exception {
+    assertEquals(401, send("PUT", "/api/v1/admin/partners/" + UUID.randomUUID() + "/tier").statusCode());
+    verify(partnerRepository, never()).setTier(any(), any(), any(), any());
+  }
+}

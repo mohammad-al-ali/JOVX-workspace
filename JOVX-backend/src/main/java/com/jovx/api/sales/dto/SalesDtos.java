@@ -46,9 +46,13 @@ public final class SalesDtos {
       boolean scan, boolean sellProducts, boolean freeSale, boolean readOwnSales, boolean readStoreSales,
       boolean reports) {}
 
+  /**
+   * tier: GOLD, SILVER, BRONZE or REGULAR in force today; tierExpiresOn its last day (null when regular);
+   * pointsPercent the least percent of the price a member earns on this partner's sales.
+   */
   public record SalesContext(
       String partnerName, boolean partnerActive, BigDecimal minimumDiscountPercent, boolean owner,
-      List<StoreOption> stores, Abilities can) {}
+      List<StoreOption> stores, Abilities can, String tier, java.time.LocalDate tierExpiresOn, int pointsPercent) {}
 
   public record SellableProductView(
       UUID id, String name, long priceAmount, long memberPrice, String currency, long points, Integer stock,

@@ -5,7 +5,10 @@ import com.jovx.api.partners.model.PartnerModels.*;
 import com.jovx.api.partners.repository.PartnerRepository;
 import com.jovx.api.security.api.*;
 import java.math.BigDecimal;
+import com.jovx.api.partners.api.PartnerTier;
+import com.jovx.api.partners.model.PartnerTiers;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -27,9 +30,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Profile("local-postgres")
 public class PartnerManagementService {
   static final String CREATE = "partner.create", STORES = "partner.store.manage", PIN_RESET = "partner.pin.reset",
-      SUSPEND = "partner.suspend";
+      SUSPEND = "partner.suspend", TIER = "partner.tier.manage";
   /** Who may open the administration partner list and detail. */
-  static final Set<String> READERS = Set.of(CREATE, STORES, SUSPEND);
+  static final Set<String> READERS = Set.of(CREATE, STORES, SUSPEND, TIER);
   private final PartnerRepository repository;
   private final TransactionTemplate tx;
   private final AdministrationAccess admin;
@@ -71,6 +74,7 @@ public class PartnerManagementService {
           String search = query == null || query.isBlank() ? null : query.strip();
           List<UUID> owners =
               search == null ? List.of() : directory.search("PARTNER", search, 100);
+          var today = PartnerTiers.today(clock);
           var page = repository.ownerPage(search, owners, offset, limit);
           var accounts = directory.summaries(page.stream().map(OwnerListing::accountId).toList());
           return page.stream()
@@ -85,7 +89,10 @@ public class PartnerManagementService {
                         o.status(),
                         o.minimum(),
                         o.storeNames(),
-                        o.storeCount());
+                        o.storeCount(),
+                        o.tierOn(today).name(),
+                        o.expiresOn(today),
+                        o.tierOn(today).pointsPercent());
                   })
               .toList();
         });
@@ -110,6 +117,42 @@ public class PartnerManagementService {
           repository.updateDiscount(owner.id(), value);
           events.publishEvent(new PartnerListingChanged());
           repository.audit(owner.id(), actor, "DISCOUNT_CHANGED", clock.instant());
+        });
+  }
+
+  /**
+   * Gives a partner (all its stores) a tier until the end of {@code expiresOn} in Damascus time, or makes it regular
+   * at once ({@code tier} REGULAR, no date). Only SUPER_ADMIN or partner.tier.manage. The tier is not rewritten when
+   * it expires: reads compare the date with today's. Extending the same tier keeps its start, which fixes the
+   * partner's place in the daily rotation.
+   */
+  public void tier(UUID actor, UUID sid, UUID partner, String tierName, LocalDate expiresOn) {
+    tx.executeWithoutResult(
+        s -> {
+          admin.require(actor, sid, TIER);
+          var owner = owner(partner, true);
+          if ("TERMINATED".equals(owner.status())) throw error(Kind.CONFLICT, "PARTNER_TERMINATED");
+          final PartnerTier tier;
+          try {
+            tier = PartnerTier.valueOf(tierName);
+          } catch (IllegalArgumentException | NullPointerException e) {
+            throw error(Kind.INVALID, "INVALID_TIER");
+          }
+          var now = clock.instant();
+          var today = PartnerTiers.today(clock);
+          String failure = PartnerTiers.validateGrant(tier, expiresOn, today);
+          if (failure != null) throw error(Kind.INVALID, failure);
+          if (tier == PartnerTier.REGULAR) {
+            repository.setTier(owner.id(), null, null, null);
+            repository.insertTierChange(owner.id(), null, null, actor, now);
+          } else {
+            // The same tier still in force keeps its start; anything else starts now.
+            var since = owner.tierOn(today) == tier && owner.tierSince() != null ? owner.tierSince() : now;
+            repository.setTier(owner.id(), tier.name(), expiresOn, since);
+            repository.insertTierChange(owner.id(), tier.name(), expiresOn, actor, now);
+          }
+          events.publishEvent(new PartnerListingChanged());
+          repository.audit(owner.id(), actor, "TIER_CHANGED", now);
         });
   }
 
@@ -186,6 +229,7 @@ public class PartnerManagementService {
   // ---- shared rules ----
 
   private PartnerDetail detail(Owner owner) {
+    var today = PartnerTiers.today(clock);
     var account = directory.summaries(List.of(owner.accountId())).get(owner.accountId());
     return new PartnerDetail(
         owner.id(),
@@ -196,7 +240,10 @@ public class PartnerManagementService {
         owner.minimum(),
         repository.storeDetails(owner.id()),
         repository.statusNote(owner.id()).map(Map.Entry::getKey).orElse(null),
-        repository.statusNote(owner.id()).map(Map.Entry::getValue).orElse(null));
+        repository.statusNote(owner.id()).map(Map.Entry::getValue).orElse(null),
+        owner.tierOn(today).name(),
+        owner.expiresOn(today),
+        owner.tierOn(today).pointsPercent());
   }
 
   private StoreCreatedResponse addStore(UUID actor, Owner owner, StoreRequest request) {

@@ -267,7 +267,8 @@ public class CatalogService {
     var matching = normalized.isEmpty() ? List.<UUID>of() : stores.values().stream()
         .filter(st -> ArabicText.normalize(st.name()).contains(normalized)).map(PartnerLookup.ListedStore::id).toList();
     var ids = List.copyOf(stores.keySet());
-    var page = repository.search(ids, ids.stream().map(id -> stores.get(id).minimumDiscountPercent()).toList(), q, matching);
+    var page = repository.search(ids, ids.stream().map(id -> stores.get(id).minimumDiscountPercent()).toList(),
+        ids.stream().map(id -> stores.get(id).tier().pointsPercent()).toList(), q, matching);
     return new PublicProductPage(page.total(), from, size, publicViews(page.hits(), stores));
   }
 
@@ -279,7 +280,8 @@ public class CatalogService {
       var store = stores.get(p.storeId());
       return new PublicProductView(p.id(), p.name(), p.description(), p.categoryId(),
           categories.getOrDefault(p.categoryId(), ""), p.priceAmount(), h.memberPrice(),
-          com.jovx.api.catalog.model.TopDiscounts.percent(p.priceAmount(), h.memberPrice()), p.currency(), p.points(),
+          com.jovx.api.catalog.model.TopDiscounts.percent(p.priceAmount(), h.memberPrice()), p.currency(),
+          store.tier().earnedPoints(p.points(), p.priceAmount()),
           p.stockTracked() && p.stock() != null && p.stock() == 0,
           stored.getOrDefault(p.id(), List.of()).stream().map(i -> images.publicUrl(i.objectKey())).toList(),
           p.storeId(), store.name(), store.cityName());
@@ -324,8 +326,8 @@ public class CatalogService {
     return new ProductView(p.id(), p.storeId(), store == null ? "" : store.name(), p.categoryId(),
         categories.getOrDefault(p.categoryId(), ""), p.name(), p.description(), p.priceAmount(), p.currency(),
         p.memberPriceAmount() != null, Rules.effectiveMemberPrice(p, min), Rules.minimumPoints(p.priceAmount()),
-        p.points(), p.stockTracked(), p.stock(), p.reviewStatus(), p.reviewReason(), p.published(),
-        Rules.visibleToMembers(p, store != null && store.active(), partner.active()), p.version(),
+        p.points(), partner.tier().earnedPoints(p.points(), p.priceAmount()), p.stockTracked(), p.stock(),
+        p.reviewStatus(), p.reviewReason(), p.published(), Rules.visibleToMembers(p, store != null && store.active(), partner.active()), p.version(),
         stored.stream().map(i -> new ImageView(i.id(), i.position(), images.publicUrl(i.objectKey()))).toList(),
         p.updatedAt());
   }

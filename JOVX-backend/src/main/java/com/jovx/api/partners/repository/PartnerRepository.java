@@ -55,7 +55,8 @@ public final class PartnerRepository {
   private Optional<Owner> owner(String predicate, UUID id, boolean lock) {
     return jdbc
         .query(
-            "SELECT id,account_id,status,minimum_discount_percent FROM partner_owners WHERE "
+            "SELECT id,account_id,status,minimum_discount_percent,tier,tier_until,tier_since"
+                + " FROM partner_owners WHERE "
                 + predicate
                 + (lock ? " FOR UPDATE" : ""),
             (r, i) ->
@@ -63,7 +64,10 @@ public final class PartnerRepository {
                     UUID.fromString(r.getString(1)),
                     UUID.fromString(r.getString(2)),
                     r.getString(3),
-                    r.getBigDecimal(4)),
+                    r.getBigDecimal(4),
+                    r.getString(5),
+                    r.getDate(6) == null ? null : r.getDate(6).toLocalDate(),
+                    r.getTimestamp(7) == null ? null : r.getTimestamp(7).toInstant()),
             id.toString())
         .stream()
         .findFirst();
@@ -97,6 +101,32 @@ public final class PartnerRepository {
   }
 
   /**
+   * Sets the tier, or clears it (all three null). The caller holds the row lock ({@link #lockOwner}).
+   */
+  public void setTier(UUID partner, String tier, java.time.LocalDate until, Instant since) {
+    jdbc.update(
+        "UPDATE partner_owners SET tier=?,tier_until=?,tier_since=? WHERE id=?",
+        tier,
+        until == null ? null : java.sql.Date.valueOf(until),
+        since == null ? null : Timestamp.from(since),
+        partner.toString());
+  }
+
+  /** One row of the tier history; a null tier records "made regular". */
+  public void insertTierChange(
+      UUID partner, String tier, java.time.LocalDate until, UUID actor, Instant now) {
+    jdbc.update(
+        "INSERT INTO partner_tier_changes(id,partner_id,tier,tier_until,actor_id,created_at)"
+            + " VALUES (?,?,?,?,?,?)",
+        UUID.randomUUID().toString(),
+        partner.toString(),
+        tier,
+        until == null ? null : java.sql.Date.valueOf(until),
+        actor.toString(),
+        Timestamp.from(now));
+  }
+
+  /**
    * One page of partners with store names and store count in a single query. With a search text,
    * matches a store name or one of the given owner accounts.
    */
@@ -109,7 +139,7 @@ public final class PartnerRepository {
                 + " WHERE s.partner_id=p.id),"
                 + " (SELECT COUNT(*) FROM partner_stores s WHERE s.partner_id=p.id),"
                 + " (SELECT min(s.name) FROM partner_stores s WHERE s.partner_id=p.id) AS"
-                + " sort_name FROM partner_owners p");
+                + " sort_name,p.tier,p.tier_until,p.tier_since FROM partner_owners p");
     var args = new ArrayList<Object>();
     if (search != null) {
       sql.append(
@@ -143,7 +173,10 @@ public final class PartnerRepository {
               r.getString(3),
               r.getBigDecimal(4),
               names == null ? List.of() : List.of((String[]) names.getArray()),
-              r.getInt(6));
+              r.getInt(6),
+              r.getString(8),
+              r.getDate(9) == null ? null : r.getDate(9).toLocalDate(),
+              r.getTimestamp(10) == null ? null : r.getTimestamp(10).toInstant());
         },
         args.toArray());
   }
@@ -263,6 +296,78 @@ public final class PartnerRepository {
               hours.getOrDefault(id, List.of()));
         },
         args);
+  }
+
+  /**
+   * Active stores of active partners for the public stores list, unordered and unpaged: the order depends on the
+   * tier in force today and on the day, which are rules, not SQL. Text matches the store name or its category
+   * name (Arabic normalized, {@code jovx_ar_norm}), or any store in {@code sellingText} (stores selling a product
+   * that matches the same text); pass the text as typed. Every row carries the stored tier columns; the caller applies the expiry.
+   */
+  public List<DirectoryRow> directoryRows(
+      String text, UUID city, UUID category, Collection<UUID> sellingText) {
+    var sql =
+        new StringBuilder(
+            "SELECT s.id,s.partner_id,s.name,s.category_id,k.name,p.minimum_discount_percent,"
+                + "p.tier,p.tier_until,p.tier_since,s.contact_phone,s.city_id,c.name,a.name,"
+                + "s.address_details,s.latitude,s.longitude,s.description FROM partner_stores s"
+                + " JOIN partner_owners p ON p.id=s.partner_id JOIN categories k ON k.id=s.category_id"
+                + " JOIN cities c ON c.id=s.city_id JOIN addresses a ON a.id=s.address_id"
+                + " WHERE s.status='ACTIVE' AND p.status='ACTIVE'");
+    var args = new ArrayList<Object>();
+    if (city != null) {
+      sql.append(" AND s.city_id=?");
+      args.add(city.toString());
+    }
+    if (category != null) {
+      sql.append(" AND s.category_id=?");
+      args.add(category.toString());
+    }
+    if (text != null && !text.isEmpty()) {
+      // The text is escaped here and normalized by the database, with the same function the catalog search uses.
+      String escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+      sql.append(
+          " AND (jovx_ar_norm(s.name) LIKE '%' || jovx_ar_norm(?) || '%'"
+              + " OR jovx_ar_norm(k.name) LIKE '%' || jovx_ar_norm(?) || '%'");
+      args.add(escaped);
+      args.add(escaped);
+      if (!sellingText.isEmpty()) {
+        sql.append(" OR s.id::text = ANY(?::text[])");
+        args.add(sellingText.stream().map(UUID::toString).toArray(String[]::new));
+      }
+      sql.append(")");
+    }
+    return jdbc.query(
+        sql.toString(),
+        (r, i) ->
+            new DirectoryRow(
+                UUID.fromString(r.getString(1).strip()),
+                UUID.fromString(r.getString(2).strip()),
+                r.getString(3),
+                UUID.fromString(r.getString(4).strip()),
+                r.getString(5),
+                r.getBigDecimal(6),
+                r.getString(7),
+                r.getDate(8) == null ? null : r.getDate(8).toLocalDate(),
+                r.getTimestamp(9) == null ? null : r.getTimestamp(9).toInstant(),
+                r.getString(10),
+                UUID.fromString(r.getString(11).strip()),
+                r.getString(12),
+                r.getString(13),
+                r.getString(14),
+                r.getBigDecimal(15),
+                r.getBigDecimal(16),
+                r.getString(17)),
+        args.toArray());
+  }
+
+  /** Weekly hours of the given stores, in one query. */
+  public Map<UUID, List<StoreHours>> hoursOf(Collection<UUID> stores) {
+    if (stores.isEmpty()) return Map.of();
+    return hoursOf(
+        "SELECT h.store_id,h.weekday,h.closed,h.opens_at,h.closes_at FROM partner_store_hours h"
+            + " WHERE h.store_id::text = ANY(?::text[])",
+        (Object) stores.stream().map(UUID::toString).toArray(String[]::new));
   }
 
   private Map<UUID, List<StoreHours>> hoursOf(String sql, Object... args) {

@@ -61,7 +61,8 @@ public class SaleService {
       var can = new Abilities(seller.may(SCAN), seller.may(SELL), seller.may(FREE), seller.may(READ_OWN),
           seller.may(READ_STORES), seller.may(REPORT_STORES) || seller.may(REPORT_PARTNER));
       return new SalesContext(seller.partner().name(), seller.partner().active(),
-          seller.partner().minimumDiscountPercent(), seller.owner(), stores, can);
+          seller.partner().minimumDiscountPercent(), seller.owner(), stores, can, seller.partner().tier().name(),
+          seller.partner().tierExpiresOn(), seller.partner().tier().pointsPercent());
     });
   }
 
@@ -141,7 +142,8 @@ public class SaleService {
         if (percent.scale() < 0) percent = percent.setScale(0);
         if (!Rules.validDiscount(percent, minimum)) throw fail(Kind.INVALID, "DISCOUNT_BELOW_MINIMUM");
         net = gross - Rules.discount(gross, percent);
-        long minimumPoints = Rules.minimumPoints(gross);
+        // The tier raises the minimum; null means exactly that minimum (owner decision 2026-12-01).
+        long minimumPoints = seller.partner().tier().minimumPoints(gross);
         total = r.points() == null ? minimumPoints : r.points();
         if (total < minimumPoints) throw fail(Kind.INVALID, "POINTS_BELOW_MINIMUM");
       }
@@ -152,7 +154,7 @@ public class SaleService {
       points.credit(scan.memberAccount(), total, POINTS_KIND, saleId, now);
       var sale = new Sale(saleId, r.requestId(), digest, seller.partner().id(), scan.storeId(), scan.memberAccount(),
           scan.cardId(), scan.id(), r.kind(), "SYP", gross, gross - net, net, percent, total, actor, now,
-          SaleStatus.COMPLETED, null, scan.buyer());
+          SaleStatus.COMPLETED, null, scan.buyer(), seller.partner().tier().featured() ? seller.partner().tier().name() : null);
       repository.insertSale(sale, lines);
       repository.consumeScan(scan.id(), now);
       events.saleCompleted(sale);

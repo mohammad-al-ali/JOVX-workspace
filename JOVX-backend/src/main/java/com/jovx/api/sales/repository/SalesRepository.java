@@ -20,7 +20,7 @@ public final class SalesRepository {
           + "buyer_account_id";
   private static final String INSERT_COLUMNS =
       "id,request_id,request_digest,partner_id,store_id,member_account_id,card_id,scan_id,kind,currency,"
-          + "gross_amount,discount_amount,net_amount,discount_percent,points,seller_id,created_at,buyer_account_id";
+          + "gross_amount,discount_amount,net_amount,discount_percent,points,seller_id,created_at,buyer_account_id,partner_tier";
   private static final String SALE_COLUMNS = INSERT_COLUMNS + ",status,cancelled_at";
   private static final String CANCEL_COLUMNS =
       "id,sale_id,requested_by,requested_at,expires_at,status,reason,decided_at";
@@ -65,11 +65,11 @@ public final class SalesRepository {
   }
 
   public void insertSale(Sale s, List<SaleLine> lines) {
-    jdbc.update("INSERT INTO sales(" + INSERT_COLUMNS + ") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    jdbc.update("INSERT INTO sales(" + INSERT_COLUMNS + ") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         s.id().toString(), s.requestId().toString(), s.requestDigest(), s.partnerId().toString(), s.storeId().toString(),
         s.memberAccount().toString(), s.cardId().toString(), s.scanId().toString(), s.kind().name(), s.currency(),
         s.grossAmount(), s.discountAmount(), s.netAmount(), s.discountPercent(), s.points(), s.sellerId().toString(),
-        ts(s.createdAt()), text(s.buyer()));
+        ts(s.createdAt()), text(s.buyer()), s.partnerTier());
     for (var l : lines)
       jdbc.update("INSERT INTO sale_lines(sale_id,line_no,product_id,name,unit_price,unit_member_price,unit_points,quantity)"
               + " VALUES (?,?,?,?,?,?,?,?)",
@@ -267,7 +267,7 @@ public final class SalesRepository {
   private static final RowMapper<Sale> SALE = (r, i) -> new Sale(uuid(r, 1), uuid(r, 2), r.getString(3), uuid(r, 4),
       uuid(r, 5), uuid(r, 6), uuid(r, 7), uuid(r, 8), SaleKind.valueOf(r.getString(9)), r.getString(10), r.getLong(11),
       r.getLong(12), r.getLong(13), r.getBigDecimal(14), r.getLong(15), uuid(r, 16), instant(r, 17),
-      SaleStatus.valueOf(r.getString(19)), instant(r, 20), uuid(r, 18));
+      SaleStatus.valueOf(r.getString(20)), instant(r, 21), uuid(r, 18), r.getString(19));
   private static final RowMapper<Cancellation> CANCEL = (r, i) -> new Cancellation(uuid(r, 1), uuid(r, 2), uuid(r, 3),
       instant(r, 4), instant(r, 5), CancellationStatus.valueOf(r.getString(6)), r.getString(7), instant(r, 8));
   private static final RowMapper<SaleLine> LINE = (r, i) -> new SaleLine(r.getInt(1), uuid(r, 2), r.getString(3),

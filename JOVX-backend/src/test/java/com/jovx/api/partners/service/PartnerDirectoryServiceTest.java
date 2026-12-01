@@ -1,0 +1,229 @@
+package com.jovx.api.partners.service;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+import com.jovx.api.common.DomainException;
+import com.jovx.api.partners.api.StoreProductSearch;
+import com.jovx.api.partners.dto.PartnerDtos.PublicStoreItem;
+import com.jovx.api.partners.model.PartnerModels.DirectoryRow;
+import com.jovx.api.partners.repository.PartnerRepository;
+import java.math.BigDecimal;
+import java.time.*;
+import java.util.*;
+import org.junit.jupiter.api.Test;
+
+/** The public stores list and the Home featured section: validation, tier order, explicit sorts. */
+class PartnerDirectoryServiceTest {
+  // 2026-12-01 09:00 UTC is midday in Damascus.
+  private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-01T09:00:00Z"), ZoneOffset.UTC);
+  private static final LocalDate TODAY = LocalDate.of(2026, 12, 1);
+  private static final Instant SINCE = Instant.parse("2026-01-01T00:00:00Z");
+  private final PartnerRepository repository = mock(PartnerRepository.class);
+  private final StoreProductSearch products = mock(StoreProductSearch.class);
+  private final PartnerDirectoryService service = new PartnerDirectoryService(repository, products, CLOCK);
+  private final List<DirectoryRow> rows = new ArrayList<>();
+  private int next = 1;
+
+  PartnerDirectoryServiceTest() {
+    when(repository.directoryRows(any(), any(), any(), any())).thenReturn(rows);
+    when(repository.hoursOf(any())).thenReturn(Map.of());
+  }
+
+  /** A store; partner n entered the tier n days after 1 January. latitude = 33 + lat. */
+  DirectoryRow store(String name, int partner, String tier, LocalDate until, String discount, double lat) {
+    return add(name, partner, tier, until, discount, new BigDecimal(33 + lat));
+  }
+
+  DirectoryRow add(String name, int partner, String tier, LocalDate until, String discount, BigDecimal latitude) {
+    var row = new DirectoryRow(new UUID(0, next++), new UUID(1, partner), name, new UUID(2, 1), "مطاعم",
+        new BigDecimal(discount), tier, until, tier == null ? null : SINCE.plusSeconds(partner * 86_400L), null,
+        new UUID(3, 1), "دمشق", "المزة", null, latitude, latitude == null ? null : new BigDecimal("36.3"), null);
+    rows.add(row);
+    return row;
+  }
+
+  List<String> names(com.jovx.api.partners.dto.PartnerDtos.PublicStorePage page) {
+    return page.items().stream().map(PublicStoreItem::name).toList();
+  }
+
+  void sample() {
+    store("عادي أ", 9, null, null, "30", 0.9);
+    store("فضي", 2, "SILVER", TODAY, "12", 0.5);
+    store("ذهبي 1", 1, "GOLD", TODAY.plusDays(40), "5", 0.4);
+    store("ذهبي 2", 3, "GOLD", TODAY.plusDays(40), "7", 0.1);
+    store("برونزي", 4, "BRONZE", TODAY.plusDays(1), "9", 0.3);
+    store("منتهي", 5, "GOLD", TODAY.minusDays(1), "20", 0.2);
+  }
+
+  @Test
+  void theDefaultOrderIsGoldSilverBronzeThenRegularAndAnExpiredTierIsRegular() {
+    sample();
+    var page = service.stores(null, null, null, null, null, null, null, null, null);
+    assertEquals(6, page.total());
+    assertEquals(TODAY, page.day());
+    // Two gold partners take daily turns; the expired gold is regular, ordered by name after the other regular one.
+    var tiers = page.items().stream().map(PublicStoreItem::tier).toList();
+    assertEquals(List.of("GOLD", "GOLD", "SILVER", "BRONZE", "REGULAR", "REGULAR"), tiers);
+    assertEquals(List.of(8, 8, 6, 4, 2, 2), page.items().stream().map(PublicStoreItem::pointsPercent).toList());
+    assertEquals(List.of("عادي أ", "منتهي"), names(page).subList(4, 6));
+  }
+
+  @Test
+  void theSameDayGivesTheSameOrderToEveryone() {
+    sample();
+    assertEquals(names(service.stores(null, null, null, null, null, null, null, null, null)),
+        names(service.stores(null, null, null, null, null, null, null, null, null)));
+  }
+
+  @Test
+  void anExplicitSortIsKeptWithNoTierPriority() {
+    sample();
+    var byDiscount = service.stores(null, null, null, null, "DISCOUNT_DESC", null, null, null, null);
+    assertEquals(List.of("عادي أ", "منتهي", "فضي", "برونزي", "ذهبي 2", "ذهبي 1"), names(byDiscount));
+    var byName = service.stores(null, null, null, null, "NAME", null, null, null, null);
+    assertEquals(names(byName).stream().sorted().toList(), names(byName));
+  }
+
+  @Test
+  void nearestOrdersByDistanceAndFillsDistanceMeters() {
+    sample();
+    var page = service.stores(null, null, null, null, "NEAREST", 33.0, 36.3, null, null);
+    assertEquals(List.of("ذهبي 2", "منتهي", "برونزي", "ذهبي 1", "فضي", "عادي أ"), names(page));
+    var distances = page.items().stream().map(PublicStoreItem::distanceMeters).toList();
+    assertTrue(distances.stream().allMatch(Objects::nonNull));
+    assertEquals(distances.stream().sorted().toList(), distances);
+  }
+
+  @Test
+  void aStoreWithoutAMapPointComesLastWhenNearest() {
+    sample();
+    add("بلا موقع", 8, null, null, "10", null);
+    var page = service.stores(null, null, null, null, "NEAREST", 33.0, 36.3, null, null);
+    assertEquals("بلا موقع", names(page).getLast());
+    assertNull(page.items().getLast().distanceMeters());
+  }
+
+  @Test
+  void distanceIsGivenWithLatAndLngEvenForTheDefaultOrder() {
+    sample();
+    var withPoint = service.stores(null, null, null, null, null, 33.0, 36.3, null, null);
+    assertTrue(withPoint.items().stream().allMatch(i -> i.distanceMeters() != null));
+    var without = service.stores(null, null, null, null, null, null, null, null, null);
+    assertTrue(without.items().stream().allMatch(i -> i.distanceMeters() == null));
+  }
+
+  @Test
+  void theTierFilterKeepsFeaturedOrOneTier() {
+    sample();
+    assertEquals(4, service.stores(null, null, null, "FEATURED", null, null, null, null, null).total());
+    assertEquals(List.of("فضي"), names(service.stores(null, null, null, "SILVER", null, null, null, null, null)));
+    assertEquals(List.of("عادي أ", "منتهي"),
+        names(service.stores(null, null, null, "REGULAR", null, null, null, null, null)));
+  }
+
+  @Test
+  void aPageIsACutOfTheSameOrderAndReportsTheTotal() {
+    sample();
+    var all = names(service.stores(null, null, null, null, null, null, null, null, null));
+    var page = service.stores(null, null, null, null, null, null, null, 2, 3);
+    assertEquals(all.subList(2, 5), names(page));
+    assertEquals(6, page.total());
+    assertEquals(2, page.offset());
+    assertEquals(3, page.limit());
+    assertTrue(service.stores(null, null, null, null, null, null, null, 9_000, 50).items().isEmpty());
+  }
+
+  @Test
+  void textSearchAsksTheCatalogForStoresSellingItAndKeepsTierOrder() {
+    sample();
+    var selling = Set.of(new UUID(0, 1));
+    when(products.storesSelling("شاورما")).thenReturn(selling);
+    service.stores("  شاورما ", null, null, null, null, null, null, null, null);
+    verify(repository).directoryRows("شاورما", null, null, selling);
+  }
+
+  @Test
+  void withoutTextTheCatalogIsNotAsked() {
+    sample();
+    service.stores(" ", null, null, null, null, null, null, null, null);
+    verifyNoInteractions(products);
+  }
+
+  @Test
+  void hoursAreLoadedOnlyForThePage() {
+    sample();
+    service.stores(null, null, null, null, null, null, null, 0, 2);
+    verify(repository).hoursOf(argThatSize(2));
+  }
+
+  private static Collection<UUID> argThatSize(int size) {
+    return org.mockito.ArgumentMatchers.argThat(c -> c != null && c.size() == size);
+  }
+
+  private void invalid(Runnable call) {
+    var failure = assertThrows(DomainException.class, call::run);
+    assertEquals("INVALID_QUERY", failure.code());
+    assertEquals(DomainException.Kind.INVALID, failure.kind());
+  }
+
+  @Test
+  void badInputAnswersInvalidQuery() {
+    invalid(() -> service.stores(null, null, null, "PLATINUM", null, null, null, null, null));
+    invalid(() -> service.stores(null, null, null, null, "CHEAPEST", null, null, null, null));
+    invalid(() -> service.stores("x".repeat(101), null, null, null, null, null, null, null, null));
+    invalid(() -> service.stores(null, null, null, null, null, 33.0, null, null, null));
+    invalid(() -> service.stores(null, null, null, null, null, null, 36.0, null, null));
+    invalid(() -> service.stores(null, null, null, null, "NEAREST", null, null, null, null));
+    invalid(() -> service.stores(null, null, null, null, "NEAREST", 33.0, null, null, null));
+    invalid(() -> service.stores(null, null, null, null, null, 91.0, 36.0, null, null));
+    invalid(() -> service.stores(null, null, null, null, null, 33.0, 181.0, null, null));
+    invalid(() -> service.stores(null, null, null, null, null, null, null, -1, null));
+    invalid(() -> service.stores(null, null, null, null, null, null, null, 10_001, null));
+    invalid(() -> service.stores(null, null, null, null, null, null, null, null, 0));
+    invalid(() -> service.stores(null, null, null, null, null, null, null, null, 51));
+    verifyNoInteractions(repository);
+  }
+
+  @Test
+  void aHundredCharactersOfTextAreAllowed() {
+    service.stores("x".repeat(100), null, null, null, null, null, null, null, null);
+    verify(repository).directoryRows(eq("x".repeat(100)), any(), any(), any());
+  }
+
+  // ---- Home featured partners ----
+
+  @Test
+  void oneCardPerFeaturedPartnerInTierOrderWithItsStoreCount() {
+    store("ذهبي أ", 1, "GOLD", TODAY.plusDays(9), "5", 0.1);
+    store("ذهبي ب", 1, "GOLD", TODAY.plusDays(9), "5", 0.2);
+    store("فضي", 2, "SILVER", TODAY.plusDays(9), "5", 0.3);
+    store("عادي", 3, null, null, "5", 0.4);
+    store("منتهي", 4, "GOLD", TODAY.minusDays(1), "5", 0.5);
+    var cards = service.featuredPartners(null, null).items();
+    assertEquals(List.of("ذهبي أ", "فضي"), cards.stream().map(c -> c.name()).toList());
+    assertEquals(List.of(2, 1), cards.stream().map(c -> c.storeCount()).toList());
+    assertEquals(List.of("GOLD", "SILVER"), cards.stream().map(c -> c.tier()).toList());
+    assertEquals(List.of(8, 6), cards.stream().map(c -> c.pointsPercent()).toList());
+    assertNull(cards.getFirst().logoUrl());
+  }
+
+  @Test
+  void theHomeSectionTakesAtMostSixAndLimitMustBeOneToSix() {
+    for (int i = 1; i <= 9; i++) store("ذهبي " + i, i, "GOLD", TODAY.plusDays(9), "5", 0.1);
+    assertEquals(6, service.featuredPartners(null, null).items().size());
+    assertEquals(3, service.featuredPartners(null, 3).items().size());
+    invalid(() -> service.featuredPartners(null, 0));
+    invalid(() -> service.featuredPartners(null, 7));
+  }
+
+  @Test
+  void theHomeSectionIsTheFirstPartnersOfTheViewAllList() {
+    for (int i = 1; i <= 4; i++) store("ذهبي " + i, i, "GOLD", TODAY.plusDays(9), "5", 0.1 * i);
+    var cards = service.featuredPartners(null, null).items().stream().map(c -> c.name()).toList();
+    var all = names(service.stores(null, null, null, "FEATURED", null, null, null, null, null));
+    assertEquals(all, cards);
+  }
+}
