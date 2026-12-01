@@ -98,6 +98,20 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
   late final ValueNotifier<int> activeIndex;
   late final List<Widget?> pages;
 
+  /// The navigator inside the shell. Every page opened from a tab lands here, so
+  /// the bottom bar below it stays on screen.
+  final GlobalKey<NavigatorState> _nav = GlobalKey<NavigatorState>();
+  final ValueNotifier<bool> _pagePushed = ValueNotifier<bool>(false);
+  late final _ShellNavObserver _navObserver = _ShellNavObserver(_syncPushed);
+
+  void _syncPushed() {
+    // Navigator callbacks can arrive during a build, so settle after it.
+    scheduleMicrotask(() {
+      if (!mounted) return;
+      _pagePushed.value = _nav.currentState?.canPop() ?? false;
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -125,6 +139,7 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     activeIndex.dispose();
+    _pagePushed.dispose();
     super.dispose();
   }
 
@@ -239,7 +254,7 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
   }
 
   Future<void> _openProfile() async {
-    await Navigator.of(context).push<void>(
+    await (_nav.currentState ?? Navigator.of(context)).push<void>(
       MaterialPageRoute(
         builder: (_) => ProfileScreen(controller: widget.controller),
       ),
@@ -247,6 +262,10 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
   }
 
   void _select(int next) {
+    // A tab button always brings the member back to that tab's own page, even
+    // from a page opened on top of it.
+    final nav = _nav.currentState;
+    if (nav != null && nav.canPop()) nav.popUntil((route) => route.isFirst);
     if (next == index) return;
     final previous = index;
     final stopwatch = Stopwatch()..start();
@@ -269,10 +288,16 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
+        final nav = _nav.currentState;
+        if (nav != null && nav.canPop()) {
+          await nav.maybePop();
+          return;
+        }
         if (index != 0) {
           _select(0);
           return;
@@ -290,26 +315,27 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
               MediaQuery.paddingOf(context).bottom -
                   JovxPremiumBottomNav.overhang,
             );
-            return Padding(
-              padding: EdgeInsets.only(bottom: covered),
-              child: MediaQuery.removePadding(
-                context: context,
-                removeBottom: true,
-                child: ColoredBox(
-                  color: JovxColors.softWhite,
-                  child: SafeArea(
-                    child: IndexedStack(
-                      index: index,
-                      children: List<Widget>.generate(
-                        pages.length,
-                        (i) => TickerMode(
-                          enabled: i == index,
-                          child: RepaintBoundary(
-                            child: pages[i] ?? const SizedBox.shrink(),
-                          ),
-                        ),
-                        growable: false,
-                      ),
+            return ValueListenableBuilder<bool>(
+              valueListenable: _pagePushed,
+              builder: (context, pushed, _) => Padding(
+                // A page opened on top of a tab also stops above the card
+                // button's rise, so nothing of it hides behind the button.
+                padding: EdgeInsets.only(
+                  bottom:
+                      covered +
+                      (pushed && !keyboardOpen
+                          ? JovxPremiumBottomNav.overhang
+                          : 0),
+                ),
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeBottom: true,
+                  child: Navigator(
+                    key: _nav,
+                    observers: [_navObserver],
+                    onGenerateRoute: (settings) => MaterialPageRoute<void>(
+                      settings: settings,
+                      builder: (_) => _tabsBody(),
                     ),
                   ),
                 ),
@@ -317,15 +343,63 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
             );
           },
         ),
-        bottomNavigationBar: JovxPremiumBottomNav(
-          selectedIndex: index,
-          onSelected: _select,
-          onCardTap: _openCardSheet,
-          onCardHold: () => _select(JovxPremiumBottomNav.cardIndex),
+        // The bar gives way to the keyboard instead of riding above it.
+        bottomNavigationBar: keyboardOpen
+            ? null
+            : JovxPremiumBottomNav(
+                selectedIndex: index,
+                onSelected: _select,
+                onCardTap: _openCardSheet,
+                onCardHold: () => _select(JovxPremiumBottomNav.cardIndex),
+              ),
+      ),
+    );
+  }
+
+  /// The five tab pages, kept alive side by side; the page of the selected tab
+  /// shows.
+  Widget _tabsBody() {
+    return ValueListenableBuilder<int>(
+      valueListenable: activeIndex,
+      builder: (context, selected, _) => ColoredBox(
+        color: JovxColors.softWhite,
+        child: SafeArea(
+          child: IndexedStack(
+            index: selected,
+            children: List<Widget>.generate(
+              pages.length,
+              (i) => TickerMode(
+                enabled: i == selected,
+                child: RepaintBoundary(
+                  child: pages[i] ?? const SizedBox.shrink(),
+                ),
+              ),
+              growable: false,
+            ),
+          ),
         ),
       ),
     );
   }
+}
+
+/// Tells the shell when a page was opened on or removed from its navigator.
+class _ShellNavObserver extends NavigatorObserver {
+  final VoidCallback onChanged;
+  _ShellNavObserver(this.onChanged);
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      onChanged();
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      onChanged();
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      onChanged();
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
+      onChanged();
 }
 
 class _ActiveControllerPage extends StatefulWidget {
