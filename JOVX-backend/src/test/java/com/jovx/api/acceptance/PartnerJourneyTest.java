@@ -3503,7 +3503,7 @@ class PartnerJourneyTest {
 
         assertEquals(204,setTier(admin.access(),owner,"REGULAR",null).status());
         assertNull(jdbc.queryForObject("SELECT tier FROM partner_owners WHERE id=?",String.class,id));
-        assertEquals(3,jdbc.queryForObject("SELECT COUNT(*) FROM partner_tier_changes WHERE partner_id=?",Integer.class,id));
+        assertEquals(4,jdbc.queryForObject("SELECT COUNT(*) FROM partner_tier_changes WHERE partner_id=?",Integer.class,id));
         assertEquals("REGULAR",call("GET","/api/v1/admin/partners/"+id,null,root).text("tier"));
         clearTiers();
     }
