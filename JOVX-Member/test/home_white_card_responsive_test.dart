@@ -35,8 +35,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('15,000 ل.س'), findsOneWidget);
-    await tester.tap(find.text('15,000 ل.س'));
+    expect(find.text('1,500,000 ل.س'), findsOneWidget);
+    await tester.tap(find.text('1,500,000 ل.س'));
     await tester.tap(find.text('النقاط'));
     await tester.tap(find.text('أيام العضوية'));
     expect(openedSavings, isTrue);
@@ -71,7 +71,7 @@ void main() {
     );
     addTearDown(controller.dispose);
     await tester.pumpWidget(MaterialApp(home: Scaffold(
-      body: DailyRewardHomeCard(controller: controller),
+      body: DailyRewardHomeCard(controller: controller, released: true),
     )));
     expect(find.text('امسح واربح'), findsOneWidget);
     expect(find.text('المكافآت اليومية غير متاحة حالياً'), findsOneWidget);

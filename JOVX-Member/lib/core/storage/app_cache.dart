@@ -78,6 +78,7 @@ class AppCache {
         avatarUrl: (map['avatar_url'] ?? '').toString(),
         membershipKind: (map['membership_kind'] ?? 'primary').toString(),
         primaryMembershipId: (map['primary_membership_id'] ?? '').toString(),
+        paidAmount: (map['paid_amount'] as num?)?.toInt(),
         recentTransactions: (map['recent_transactions'] as List? ?? const [])
             .whereType<Map>()
             .map((e) => Map<String, dynamic>.from(e))
@@ -119,6 +120,7 @@ class AppCache {
         'avatar_url': member.avatarUrl,
         'membership_kind': member.membershipKind,
         'primary_membership_id': member.primaryMembershipId,
+        'paid_amount': member.paidAmount,
         'recent_transactions': member.recentTransactions,
       }),
     );

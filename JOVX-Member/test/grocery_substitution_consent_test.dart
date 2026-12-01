@@ -31,7 +31,7 @@ void main(){
     await tester.pumpWidget(MaterialApp(home:GroceryOrdersScreen(repository:repository)));
     await tester.pumpAndSettle();
     expect(find.textContaining('بديل معلوم'),findsOneWidget);
-    expect(find.textContaining('250'),findsOneWidget);
+    expect(find.textContaining('25,000'),findsOneWidget);
     expect(repository.accepts,0);
     final accept=find.byTooltip('قبول البديل بالسعر المعروض');
     await tester.ensureVisible(accept);await tester.tap(accept);await tester.pumpAndSettle();

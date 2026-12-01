@@ -214,6 +214,9 @@ abstract class MemberControllerClient {
     return ScanToken.fromJson(response.data as Map<String, Object?>);
   }
 
+  /// A fresh 60-second QR code for the point of sale
+  ///
+  /// A family account gets a code for the card holder's membership: the sale is recorded for the family account and the points go to the holder. 404 MEMBER_NOT_FOUND; 409 MEMBERSHIP_EXPIRED or CARD_NOT_ACTIVE, both about the card holder.
   @POST('/api/v1/member/scan-token')
   Future<ScanToken> scanToken({
     @Extras()

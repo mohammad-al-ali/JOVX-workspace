@@ -16,7 +16,9 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.Matrix
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.MediaStore
+import android.provider.Settings
 import android.util.Base64
 import androidx.exifinterface.media.ExifInterface
 import io.flutter.embedding.android.FlutterActivity
@@ -78,6 +80,26 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         AppUpdateVerifier.register(flutterEngine.dartExecutor.binaryMessenger, this)
+
+        // Offline card codes follow the clock that keeps running during sleep
+        // and ignores changes to the wall clock.
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "jovx/clock"
+        ).setMethodCallHandler { call, result ->
+            if (call.method != "read") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            val boot = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1)
+            } else {
+                -1
+            }
+            result.success(
+                mapOf("elapsed" to SystemClock.elapsedRealtime(), "boot" to boot)
+            )
+        }
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,

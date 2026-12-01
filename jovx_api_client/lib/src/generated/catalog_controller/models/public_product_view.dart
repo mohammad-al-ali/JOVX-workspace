@@ -20,6 +20,9 @@ class const PublicProductView({
   final String? description,
 
   @JsonKey(disallowNullValue: true, includeIfNull: false)
+  final String? categoryId,
+
+  @JsonKey(disallowNullValue: true, includeIfNull: false)
   final String? categoryName,
 
   @JsonKey(
@@ -37,6 +40,14 @@ class const PublicProductView({
     toJson: PublicProductView._write_memberPriceAmount,
   )
   final int? memberPriceAmount,
+
+  @JsonKey(
+    disallowNullValue: true,
+    includeIfNull: false,
+    fromJson: PublicProductView._read_discountPercent,
+    toJson: PublicProductView._write_discountPercent,
+  )
+  final int? discountPercent,
 
   @JsonKey(disallowNullValue: true, includeIfNull: false)
   final String? currency,
@@ -74,9 +85,11 @@ class const PublicProductView({
     "id",
     "name",
     "description",
+    "categoryId",
     "categoryName",
     "priceAmount",
     "memberPriceAmount",
+    "discountPercent",
     "currency",
     "points",
     "outOfStock",
@@ -95,6 +108,9 @@ class const PublicProductView({
   static int? _read_memberPriceAmount(Object? value) =>
       value == null ? null : value as int;
   static Object? _write_memberPriceAmount(int? value) => value;
+  static int? _read_discountPercent(Object? value) =>
+      value == null ? null : value as int;
+  static Object? _write_discountPercent(int? value) => value;
   static int? _read_points(Object? value) =>
       value == null ? null : value as int;
   static Object? _write_points(int? value) => value;

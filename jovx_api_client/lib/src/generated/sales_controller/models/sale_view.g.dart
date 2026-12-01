@@ -57,6 +57,7 @@ SaleView _$SaleViewFromJson(Map<String, dynamic> json) {
         : CancellationView.fromJson(
             json['cancellation'] as Map<String, dynamic>,
           ),
+    buyerName: json['buyerName'] as String?,
     additionalProperties: SaleView._extras(json, 'additionalProperties') == null
         ? const {}
         : SaleView._readExtras(SaleView._extras(json, 'additionalProperties')),
@@ -82,4 +83,5 @@ Map<String, dynamic> _$SaleViewToJson(SaleView instance) => <String, dynamic>{
   'status': ?SaleView._write_status(instance.status),
   'cancelledAt': ?SaleView._write_cancelledAt(instance.cancelledAt),
   'cancellation': ?instance.cancellation?.toJson(),
+  'buyerName': ?instance.buyerName,
 };

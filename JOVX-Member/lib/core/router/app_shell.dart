@@ -1,5 +1,9 @@
+import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
+import '../../features/card/presentation/card_qr_sheet.dart';
+import '../design/jovx_colors.dart';
 
 import '../../features/card/presentation/card_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
@@ -89,7 +93,7 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => JovxAppShellState();
 }
 
-class JovxAppShellState extends State<AppShell> {
+class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
   late int index;
   late final ValueNotifier<int> activeIndex;
   late final List<Widget?> pages;
@@ -105,10 +109,21 @@ class JovxAppShellState extends State<AppShell> {
     activeIndex = ValueNotifier<int>(index);
     pages = List<Widget?>.filled(5, null, growable: false);
     pages[index] = _createPage(index);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  /// Back in the foreground and possibly online again: renew the offline card
+  /// enrolment.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && widget.controller.loggedIn) {
+      unawaited(widget.controller.offlineCard?.sync());
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     activeIndex.dispose();
     super.dispose();
   }
@@ -198,6 +213,23 @@ class JovxAppShellState extends State<AppShell> {
     _select(next);
   }
 
+  bool _cardSheetOpen = false;
+
+  /// A tap on the card button: the code, without leaving the current page.
+  Future<void> _openCardSheet() async {
+    if (_cardSheetOpen) return;
+    _cardSheetOpen = true;
+    try {
+      await showCardQrSheet(
+        context,
+        controller: widget.controller,
+        onDetails: () => _select(JovxPremiumBottomNav.cardIndex),
+      );
+    } finally {
+      _cardSheetOpen = false;
+    }
+  }
+
   void _selectOrOpenProfile(int next) {
     if (next == 4) {
       _openProfile();
@@ -248,24 +280,48 @@ class JovxAppShellState extends State<AppShell> {
         await SystemNavigator.pop();
       },
       child: Scaffold(
-        body: SafeArea(
-          child: IndexedStack(
-            index: index,
-            children: List<Widget>.generate(
-              pages.length,
-              (i) => TickerMode(
-                enabled: i == index,
-                child: RepaintBoundary(
-                  child: pages[i] ?? const SizedBox.shrink(),
+        // The strip above the white bar, where the card button rises, is
+        // transparent: the page stops at the bar and shows through around it.
+        extendBody: true,
+        body: Builder(
+          builder: (context) {
+            final covered = math.max(
+              0.0,
+              MediaQuery.paddingOf(context).bottom -
+                  JovxPremiumBottomNav.overhang,
+            );
+            return Padding(
+              padding: EdgeInsets.only(bottom: covered),
+              child: MediaQuery.removePadding(
+                context: context,
+                removeBottom: true,
+                child: ColoredBox(
+                  color: JovxColors.softWhite,
+                  child: SafeArea(
+                    child: IndexedStack(
+                      index: index,
+                      children: List<Widget>.generate(
+                        pages.length,
+                        (i) => TickerMode(
+                          enabled: i == index,
+                          child: RepaintBoundary(
+                            child: pages[i] ?? const SizedBox.shrink(),
+                          ),
+                        ),
+                        growable: false,
+                      ),
+                    ),
+                  ),
                 ),
               ),
-              growable: false,
-            ),
-          ),
+            );
+          },
         ),
         bottomNavigationBar: JovxPremiumBottomNav(
           selectedIndex: index,
           onSelected: _select,
+          onCardTap: _openCardSheet,
+          onCardHold: () => _select(JovxPremiumBottomNav.cardIndex),
         ),
       ),
     );

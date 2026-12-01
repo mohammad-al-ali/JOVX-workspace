@@ -26,6 +26,10 @@ class MemberSnapshot {
   final String primaryMembershipId;
   final List<Map<String, dynamic>> recentTransactions;
 
+  /// What the member really paid for the card, as the latest payment records
+  /// it. Null or zero when nothing is recorded.
+  final int? paidAmount;
+
   const MemberSnapshot({
     required this.name,
     required this.phone,
@@ -41,7 +45,11 @@ class MemberSnapshot {
     required this.membershipKind,
     required this.primaryMembershipId,
     required this.recentTransactions,
+    this.paidAmount,
   }) : _serverDaysRemaining = daysRemaining;
+
+  /// The price savings are measured against; null when there is none to use.
+  int? get cardPrice => (paidAmount ?? 0) > 0 ? paidAmount : null;
 
   bool get isFamily => membershipKind == 'family';
   bool get isPrimary => !isFamily;
@@ -80,6 +88,7 @@ class MemberSnapshot {
       avatarUrl: (p['avatar_url'] ?? '').toString(),
       membershipKind: (m['membership_kind'] ?? 'primary').toString(),
       primaryMembershipId: (m['primary_membership_id'] ?? '').toString(),
+      paidAmount: (m['paid_amount'] as num?)?.toInt(),
       recentTransactions: (data['recent_transactions'] as List? ?? const [])
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
@@ -108,6 +117,7 @@ MemberSnapshot memberSnapshotFromProfile(spring.MemberProfile profile) {
     membershipKind: 'primary',
     primaryMembershipId: '',
     recentTransactions: const [],
+    paidAmount: profile.paidAmount,
   );
 }
 

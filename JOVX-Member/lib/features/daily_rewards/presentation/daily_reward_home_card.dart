@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/app/jovx_controller.dart';
+import '../../../core/config/jovx_config.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_typography.dart';
 import '../data/daily_rewards_repository.dart';
@@ -16,11 +17,19 @@ class DailyRewardHomeCard extends StatefulWidget {
   final DailyRewardsRepository? repository;
   final bool compact;
 
+  /// False while the feature is unreleased: the card makes no reward requests
+  /// and a tap only says that it is coming soon.
+  final bool released;
+
+  static const comingSoonMessage =
+      'امسح واربح قريباً. خلّيك قريب لتكون أول الرابحين';
+
   const DailyRewardHomeCard({
     super.key,
     required this.controller,
     this.repository,
     this.compact = false,
+    this.released = JovxConfig.dailyScratchReleased,
   });
 
   @override
@@ -52,7 +61,8 @@ class _DailyRewardHomeCardState extends State<DailyRewardHomeCard> {
         widget.repository ??
         DailyRewardsRepository(sessions: widget.controller.sessions);
     observedStatus = widget.controller.dailyRewardStatus;
-    if (widget.controller.loggedIn &&
+    if (widget.released &&
+        widget.controller.loggedIn &&
         widget.controller.dailyRewardStatus == null) {
       // Bootstrap already fetches this status. Give it time to complete
       // before issuing the standalone fallback request.
@@ -111,6 +121,11 @@ class _DailyRewardHomeCardState extends State<DailyRewardHomeCard> {
   }
 
   Future<void> _open() async {
+    if (!widget.released) {
+      HapticFeedback.selectionClick();
+      _showMessage(DailyRewardHomeCard.comingSoonMessage);
+      return;
+    }
     if (opening || checking) return;
     if (!widget.controller.loggedIn) {
       _showMessage('سجّل الدخول أولاً لفتح المكافأة اليومية.');
@@ -213,7 +228,8 @@ class _DailyRewardHomeCardState extends State<DailyRewardHomeCard> {
         !continuing &&
         (status?.alreadyPlayed == true || pendingClaim?.revealed == true);
     final available = status?.available == true && !completed;
-    final canTap = !opening && !checking;
+    final comingSoon = !widget.released;
+    final canTap = comingSoon || (!opening && !checking);
     final uiState = disabled
         ? _DailyRewardUiState.disabled
         : failed
@@ -225,7 +241,9 @@ class _DailyRewardHomeCardState extends State<DailyRewardHomeCard> {
         : available || continuing
         ? _DailyRewardUiState.available
         : _DailyRewardUiState.nextAttempt;
-    final subtitle = switch (uiState) {
+    final subtitle = comingSoon
+        ? 'شي حلو عم يتحضّر…'
+        : switch (uiState) {
       _DailyRewardUiState.disabled =>
         !widget.controller.loggedIn
             ? 'سجّل الدخول لمعرفة مكافأتك'
@@ -239,7 +257,9 @@ class _DailyRewardHomeCardState extends State<DailyRewardHomeCard> {
       _DailyRewardUiState.available =>
         continuing ? 'ارجع للمسح واكشف جائزتك' : 'محاولتك اليومية جاهزة',
     };
-    final actionLabel = failed
+    final actionLabel = comingSoon
+        ? 'امسح'
+        : failed
         ? 'إعادة المحاولة'
         : continuing && !disabled
         ? 'كمّل'
@@ -306,16 +326,20 @@ class _DailyRewardHomeCardState extends State<DailyRewardHomeCard> {
               color: const Color(0xFF635335),
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            completed
-                ? 'تمت المحاولة اليوم'
-                : disabled
-                ? 'تحقق من حالة المكافأة'
-                : 'امسح البطاقة واكتشف هديتك',
-            textAlign: TextAlign.center,
-            style: JovxTypography.caption.copyWith(color: JovxColors.evergreen),
-          ),
+          if (!comingSoon) ...[
+            const SizedBox(height: 8),
+            Text(
+              completed
+                  ? 'تمت المحاولة اليوم'
+                  : disabled
+                  ? 'تحقق من حالة المكافأة'
+                  : 'امسح البطاقة واكتشف هديتك',
+              textAlign: TextAlign.center,
+              style: JovxTypography.caption.copyWith(
+                color: JovxColors.evergreen,
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           Container(
             constraints: const BoxConstraints(minHeight: 48, minWidth: 160),

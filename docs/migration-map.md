@@ -45,7 +45,7 @@ registered on Supabase.
 | `member-rotate-recovery` | Member | `security` `POST /member/recovery-code/rotation` (`currentPin`) | done (V23, apply before deploying; its SQL and the PostgreSQL tests have not run yet): PIN check shares the login lockout, 5 calls per member and hour (`RATE_LIMITED`); also how existing members get their first code. Legacy function source is not in the repository, so no rules were ported | **api** (`AuthRepository.rotateRecoveryCode`). The code returned by `/member/claim` is not shown yet (card activation section) |
 | `member-account-deletion` | Member | `accountdeletion` `GET`/`POST /member/account-deletion` (`currentPin`), `POST /member/account-deletion/cancellation` | done (V21, apply before deploying; a deleted account's picture is removed by a retried queue): response is `{request}` with camelCase fields and UPPER_CASE status. Legacy function source is not in the repository, so no rules were ported; an external (signed-out) deletion page is not covered | **api** (`AccountRepository`; the screen asks for the PIN) |
 | `admin-account-deletions` | Admin | `accountdeletion` `GET /admin/account-deletions`, `POST /admin/account-deletions/{id}/processing`, `/completion`, `/failure` (`account.deletion.manage`) | done (V21): manual processing; completion erases the identity, releases the phone and forfeits points and membership. Legacy function source is not in the repository, so no rules were ported | supabase: the records screen only lists |
-| `member-me`, `member-avatar` | Member | `membership` `/member/me`, `PUT /member/birth-date`, `PUT`/`DELETE /member/avatar` | partial: `/member/me` returns phone, birth date, account status/created/claimed times, days remaining, plan id, family slots, card id, assignment time and `avatarUrl`; points and savings stay on `/member/points` and `/member/purchases`; no family members. `member-avatar` backend done (V19, public route for local storage); apply V19 before deploying. Legacy function source is not in the repository, so no rules were ported | `member-me`: **api**, including phone, birth date, picture, days remaining and family slots; `/member/birth-date` has no screen yet. `member-avatar`: **api** (upload and removal) |
+| `member-me`, `member-avatar` | Member | `membership` `/member/me`, `PUT /member/birth-date`, `PUT`/`DELETE /member/avatar` | partial: `/member/me` returns the amount really paid (`paidAmount`, used by the Home savings bar and the savings screen), phone, birth date, account status/created/claimed times, days remaining, plan id, family slots, card id, assignment time and `avatarUrl`; points and savings stay on `/member/points` and `/member/purchases`; no family members. `member-avatar` backend done (V19, public route for local storage); apply V19 before deploying. Legacy function source is not in the repository, so no rules were ported | `member-me`: **api**, including phone, birth date, picture, days remaining and family slots; `/member/birth-date` has no screen yet. `member-avatar`: **api** (upload and removal) |
 
 ## 2. Membership, cards, codes
 
@@ -53,7 +53,8 @@ registered on Supabase.
 |---|---|---|---|---|
 | `admin-cards`, `admin-create-activation-code`, `membership-renewal`, `admin-membership-review` | Admin | `membership` `/admin/member-cards`, `/admin/members/*`, `/membership-plans` | partial | supabase |
 | `admin-member-details` | Admin | `membership` `/admin/members/{id}` | partial | supabase |
-| `member-scan-token` | Member | `membership` / `sales` | partial | supabase |
+| `member-scan-token` | Member | `membership` / `sales` | partial | member card code: **api** via `POST /member/scan-token` (`CardRepository.scanToken`, card screen and the bottom-bar card sheet) |
+| none (new feature): offline card code | Member | `membership` `PUT /member/offline-code/device`, `POST .../device/contact` | on branch `feat/offline-member-qr`, not merged or deployed | built (Android only): `OfflineCardService` enrols and renews, the phone makes `JX3.` codes; falls back to `POST /member/scan-token` while the server has no support. A till accepts them only after partner mode moves to `/partner/sales/scans` |
 
 ## 3. Partners, stores, wallets, sales (POS)
 
@@ -68,7 +69,7 @@ registered on Supabase.
 
 | Legacy | App | Spring | Backend | Flutter |
 |---|---|---|---|---|
-| `store-catalog`, `public-app-catalog`, `store-events`, `store-member-extras` | Member | `catalog` `/public/*` | partial | supabase |
+| `store-catalog`, `public-app-catalog`, `store-events`, `store-member-extras` | Member | `catalog` `/public/*` | partial | Home "biggest discounts" and its view-all page: **api** (`/public/home/top-discounts`, `/public/products?sort=DISCOUNT_PERCENT_DESC`; no city filter yet, the app knows no city id); store, product page and "most viewed": supabase |
 | `admin-product-review`, `admin-manage`, `admin-inventory` | Admin | `catalog` `/admin/catalog/*` | partial | supabase |
 | `member-store`, `member-checkout`, `member-fulfillment`, `partner-fulfillment`, `admin-orders` | Both | new `orders` module | none | supabase |
 
@@ -83,9 +84,10 @@ registered on Supabase.
 
 | Legacy | App | Spring | Backend | Flutter |
 |---|---|---|---|---|
-| `member-points`, `member-points-missions`, `admin-points`, `admin-points-missions` | Both | `points` `/member/points*` | partial | supabase |
+| `member-points`, `member-points-missions`, `admin-points`, `admin-points-missions` | Both | `points` `/member/points*` | partial | member balance (Home card, `JovxController.refreshPointsBalance`): **api** via `GET /member/points`; points history, missions and redemption: supabase |
 | `member-daily-rewards`, `admin-daily-rewards`, `admin-rewards`, `admin-rewards-package` | Both | new `rewards` module | none | supabase |
-| `member-savings`, `member-experience`, `member-personal-assistant`, `member-home-bootstrap` | Member | aggregate read endpoints per module | none | supabase |
+| `member-savings` | Member | `sales` `GET /member/savings` (`personalSavings`, `familySavings`, `householdSize`), `GET /member/purchases` | partial: personal and household totals and the purchase list exist; no month totals | **api**: `SavingsRepository.load()` reads both: totals from `/member/savings`, history from `/member/purchases`; month totals are summed from the first 100 purchases |
+| `member-experience`, `member-personal-assistant`, `member-home-bootstrap` | Member | aggregate read endpoints per module | none | supabase |
 | `jovx-ads`, `jovx-ad-offer`, `admin-ads`, `admin-ad-image` (+ ad rewarded-views RLS SQL) | Both | new `ads` module | none | supabase |
 
 ## 7. Notifications, support, legal, releases

@@ -12,20 +12,19 @@ import 'package:retrofit/retrofit.dart'
         PUT,
         DELETE,
         POST,
-        GET,
         ParseErrorLogger,
         Body,
         Headers,
-        Path,
-        Query;
+        Path;
 
 import '../product_review_controller/models/category_view.dart'
     as models
     show CategoryView;
 import 'models/create_product_request.dart' show CreateProductRequest;
 import 'models/product_view.dart' show ProductView;
-import 'models/public_product_page.dart' show PublicProductPage;
+import 'models/public_product_page.dart' as models show PublicProductPage;
 import 'models/public_product_view.dart' as models show PublicProductView;
+import 'models/public_search_sort.dart' as models show PublicSearchSort;
 import 'models/published_request.dart' show PublishedRequest;
 import 'models/stock_request.dart' show StockRequest;
 import 'models/update_product_request.dart' show UpdateProductRequest;
@@ -441,7 +440,7 @@ abstract class CatalogControllerClient {
         .toList();
   }
 
-  Future<PublicProductPage> _publicSearchWithOptions({
+  Future<models.PublicProductPage> publicSearch({
     Map<String, Object?> extra = const {
       "openapi.servers": [
         {"url": "/"},
@@ -462,7 +461,9 @@ abstract class CatalogControllerClient {
     int? minPrice,
     int? maxPrice,
     bool? inStock,
-    String? sort,
+
+    /// Default NEWEST. Prices compare the member price; SAVING_DESC is the saved amount, DISCOUNT_PERCENT_DESC the saved share of the price.
+    models.PublicSearchSort? sort,
     int? offset,
     int? limit,
   }) async {
@@ -471,6 +472,7 @@ abstract class CatalogControllerClient {
       responseType: ResponseType.json,
       extra: {...?options?.extra, ...extra},
       headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
     );
     final response = await _transport.request<dynamic>(
       "/api/v1/public/products",
@@ -483,42 +485,17 @@ abstract class CatalogControllerClient {
         if (minPrice != null) "minPrice": minPrice,
         if (maxPrice != null) "maxPrice": maxPrice,
         if (inStock != null) "inStock": inStock,
-        if (sort != null) "sort": sort,
+        if (sort != null) "sort": sort.toJson(),
         if (offset != null) "offset": offset,
         if (limit != null) "limit": limit,
       },
       cancelToken: cancelToken,
     );
-    return PublicProductPage.fromJson(response.data as Map<String, Object?>);
+    return models.PublicProductPage.fromJson(
+      response.data as Map<String, Object?>,
+    );
   }
 
-  @GET('/api/v1/public/products')
-  Future<PublicProductPage> publicSearch({
-    @Extras()
-    Map<String, Object?> extra = const {
-      "openapi.servers": [
-        {"url": "/"},
-      ],
-      "openapi.security": [
-        {"bearer": []},
-      ],
-      "openapi.securitySchemes": {
-        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
-      },
-    },
-    @CancelRequest() CancelToken? cancelToken,
-    Options? options,
-    @Query('q') String? q,
-    @Query('categoryId') String? categoryId,
-    @Query('cityId') String? cityId,
-    @Query('storeId') String? storeId,
-    @Query('minPrice') int? minPrice,
-    @Query('maxPrice') int? maxPrice,
-    @Query('inStock') bool? inStock,
-    @Query('sort') String? sort,
-    @Query('offset') int? offset,
-    @Query('limit') int? limit,
-  });
   Future<List<models.CategoryView>> publicCategories({
     Map<String, Object?> extra = const {
       "openapi.servers": [
@@ -855,65 +832,6 @@ class _CatalogControllerClientWithOptions extends _CatalogControllerClient {
             options: options,
             storeId: storeId,
             body: body,
-          );
-  }
-
-  @override
-  Future<PublicProductPage> publicSearch({
-    Map<String, Object?> extra = const {
-      "openapi.servers": [
-        {"url": "/"},
-      ],
-      "openapi.security": [
-        {"bearer": []},
-      ],
-      "openapi.securitySchemes": {
-        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
-      },
-    },
-    CancelToken? cancelToken,
-    Options? options,
-    String? q,
-    String? categoryId,
-    String? cityId,
-    String? storeId,
-    int? minPrice,
-    int? maxPrice,
-    bool? inStock,
-    String? sort,
-    int? offset,
-    int? limit,
-  }) {
-    return options == null
-        ? super.publicSearch(
-            extra: extra,
-            cancelToken: cancelToken,
-            options: options,
-            q: q,
-            categoryId: categoryId,
-            cityId: cityId,
-            storeId: storeId,
-            minPrice: minPrice,
-            maxPrice: maxPrice,
-            inStock: inStock,
-            sort: sort,
-            offset: offset,
-            limit: limit,
-          )
-        : _publicSearchWithOptions(
-            extra: extra,
-            cancelToken: cancelToken,
-            options: options,
-            q: q,
-            categoryId: categoryId,
-            cityId: cityId,
-            storeId: storeId,
-            minPrice: minPrice,
-            maxPrice: maxPrice,
-            inStock: inStock,
-            sort: sort,
-            offset: offset,
-            limit: limit,
           );
   }
 
