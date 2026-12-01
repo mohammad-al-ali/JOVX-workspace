@@ -77,7 +77,7 @@ what they should see, and what to send back. The owner is not a DevOps specialis
 - Branch `feat/member-ui-ux`: the work was committed on the original machine on 2026-12-01 and **not pushed** at that
   moment. A new device sees it only after the branch is pushed (check with `git log origin/feat/member-ui-ux`).
 - The local preview files (section 6) were left out of the commit on purpose.
-- The branch was about 27 commits behind `origin/main`. Expect conflicts in `docs/migration-map.md` and the generated client.
+- The branch was 37 commits behind `origin/main`. Expect conflicts in `docs/migration-map.md` and the generated client.
 - Done on the branch: Home header and savings card; scratch message; points, savings, paid card amount, family
   savings and discounts read from Spring; discounts strip, sheet and view-all; new bottom bar and QR sheet; offline
   card code (app side); images in the web preview; null-field handling in `jovx_api_client`.
