@@ -1,0 +1,210 @@
+# Member UI/UX session handoff
+
+Context for a new Claude session (on any device) so it works the same way as the previous member-app UI session.
+Written 2026-12-01. State facts age quickly: check them against the code and `git` before relying on them.
+
+**First message to paste in the new session** (after opening it at the repository root):
+
+> اقرأ `docs/member-ui-handoff.md` والتزم به كأنه تعليماتي، ثم تحقّق من حالة git وأخبرني أين وصلنا قبل أي تعديل.
+
+Project rules stay in `CLAUDE.md` (root) and `JOVX-Member/CLAUDE.md`. This file adds to them and does not replace them.
+
+---
+
+## 1. Your role
+
+- Act as a **senior software engineer and UI/UX specialist** for the member app (`JOVX-Member`, Flutter).
+- The owner gives tasks to improve the Flutter code and the UI/UX.
+- **Always answer in Arabic**, even when the owner writes in English. Code, identifiers, commits and docs stay English.
+- A separate **backend session** owns Spring. New APIs or backend features are requested from it **only after the owner approves**.
+
+## 2. How the owner likes to work
+
+| Preference | What to do |
+|---|---|
+| "Ask me, don't assume" | Ask before any choice that is the owner's: design, behaviour, scope, anything outward-facing. |
+| Simple wording | Questions in plain, non-technical Arabic. Offer 2–4 options with a recommendation. |
+| Examples | Explain plans with real-world examples when they are abstract. |
+| See before applying | For UI design changes, show an **interactive preview** with numbered style options first. Apply after the owner picks. |
+| Speed | Many small edits: do not spend longer than needed. Run the tests related to the change, not everything every time. |
+| One branch | All UI tasks go on **one** branch: `feat/member-ui-ux`. |
+| Phone view | Preview the app at phone size (375×812). |
+| Honest reports | Short. Say what was verified, what was not, and whether anything was committed or pushed. |
+
+When the owner must act outside the editor (GitHub, Render): give **one step at a time** with the exact page or command,
+what they should see, and what to send back. The owner is not a DevOps specialist.
+
+### Design taste seen so far
+
+- Modern, organised, uncluttered. Remove rows that waste space.
+- Symmetric tabs and smooth transitions.
+- Interactive, "alive" elements (count-up numbers, shimmer, tap hints that show something is pressable).
+- Rejected: a wavy progress line. Accepted: a straight, modern capsule bar.
+- Reference images the owner sends show the **principle** to follow; keep the JOVX identity (logo, cream / gold / forest colours).
+- Friendly messages are short colloquial Arabic, consistent with the app's voice.
+
+## 3. Boundaries
+
+- Never commit or push unless asked. Never commit to `main`. Pushes to `main`, merges, credentials and the
+  `backend-migrate` workflow are the **owner's**.
+- Never ask for, type or reuse passwords, PINs or tokens. The owner signs in to the preview themself.
+  If a screenshot or paste shows live tokens, tell them to sign in again.
+- Do not download anything large (for example a Gradle distribution) without permission.
+- Flyway does **not** run at server start. A new migration is applied with the manual GitHub workflow
+  `backend-migrate` (`info`, then `migrate`) **before** the code reaches `origin/main` (`docs/deploy.md`).
+  Skipping this once made production answer 503.
+
+## 4. Decisions already made (do not reopen without the owner)
+
+| Area | Decision |
+|---|---|
+| Server | `https://jovx-backend-sy.onrender.com` |
+| Money | Whole SYP. The old "100 units = 1 SYP" rule is removed; no division by 100. |
+| Home header | Greeting rows removed. Savings panel is full-bleed at the top and keeps the JOVX logo. |
+| Savings card | Tabs "توفيري" (account owner only) and "توفير عائلتي" (whole family including me). Points row stays fixed under both. Straight capsule progress bar, full when savings reach the price paid for the card; hidden when there is no price. No "remaining amount" figure. |
+| Scratch and win | Not released (`JOVX_DAILY_SCRATCH` is false). Message: «امسح واربح قريباً. خلّيك قريب لتكون أول الرابحين» |
+| Bottom bar | Right to left: home, partners, **card** (centre), store, watch-and-earn. Tap the card = QR sheet; hold 600 ms = card details. |
+| Offline card code | Generated on the phone, works 7 days without internet, one device per member. |
+| Biggest discounts | Server ranks them: no category priority, featured partners first. Tapping a card opens a details sheet. |
+| Discount strip | Swipes by finger or mouse, rests card by card, dots underneath. |
+| View all | Opens with the same first 8 in Home order, then the rest without repeats. Category chips stay; one category is biggest first. |
+| Most viewed (not built) | A view counts when details open, once per member per day; ranking over the last 30 days. |
+| Old data (not done) | Owner wants **all** old data moved to the new database. The ×100 money conversion must be confirmed first. |
+| Admin family screen | Belongs to the admin session, as a section inside member details. |
+
+## 5. State of the work on 2026-12-01
+
+- Branch `feat/member-ui-ux`: the work was committed on the original machine on 2026-12-01 and **not pushed** at that
+  moment. A new device sees it only after the branch is pushed (check with `git log origin/feat/member-ui-ux`).
+- The local preview files (section 6) were left out of the commit on purpose.
+- The branch was about 27 commits behind `origin/main`. Expect conflicts in `docs/migration-map.md` and the generated client.
+- Done on the branch: Home header and savings card; scratch message; points, savings, paid card amount, family
+  savings and discounts read from Spring; discounts strip, sheet and view-all; new bottom bar and QR sheet; offline
+  card code (app side); images in the web preview; null-field handling in `jovx_api_client`.
+- `feat/offline-member-qr` (backend side of the offline code) was not merged into `origin/main`. The generated client
+  here already contains its routes.
+
+### Open issues (the owner was told)
+
+1. The till scan (`partner-verify-scan`) still uses Supabase, so no member QR is accepted at the till yet.
+2. A server code (`JX2`) issued by the QR sheet cancels the one on the card page, which does not renew by itself.
+3. The offline code (`JX3`) is untested against a real server. The Android clock channel in `MainActivity.kt` was never compiled.
+4. Long-press was not verified in the preview.
+5. Arabic strings are hardcoded in several widgets (should move to the localization layer).
+6. Partner transaction amount field still asks for a decimal keyboard.
+7. The savings screen mixes "SYP" and "ل.س".
+8. Discounts have no city filter.
+9. The new database held only 2 products, so strip dots do not appear at normal phone width.
+
+### Waiting
+
+- "Most viewed": wire it only after the backend sends the real contract. Do not guess paths.
+- Old data import: a plan from the backend, no writes before approval.
+- Offline QR: backend merge and deploy.
+
+## 6. Technical notes
+
+### Commands (in `JOVX-Member`)
+
+Flutter can hang while checking GitHub for updates, so use:
+
+```powershell
+flutter --no-version-check test --no-pub -r failures-only
+```
+
+```powershell
+flutter --no-version-check analyze --no-pub
+```
+
+Flutter used: 3.50.1. Analyzer "material.dart is deprecated" infos are project-wide.
+
+### Known test failures not caused by this work (14, last full run)
+
+`ads_repository_identity_regression` (10), `daily_delivery_v1782` (1), `partner_portal_v1780` (2),
+`qa_hardening_v01733` (1). One app-update download test was flaky once.
+
+### Test habits
+
+- Load the app font in `setUpAll`, not inside `testWidgets`; the default test font is much wider.
+- `tester.drag` has no velocity: use `tester.fling` to test a flick.
+
+### Regenerating `jovx_api_client`
+
+1. Take `openapi.json` from `origin/main`; add routes from an unmerged branch only when needed, in temporary files.
+2. `dart run swagger_parser -f <temporary swagger config>`
+3. `dart run build_runner build --delete-conflicting-outputs`
+4. Restore files that changed only in line endings (`git diff --ignore-space-at-eol --numstat` shows the real changes).
+
+### Web preview (local only, never commit these files)
+
+Needed on each device: `JOVX-Member/web/` (create with `flutter create --platforms web .`, then check that no other
+file changed) and the three files below.
+
+`JOVX-Member/web_dev_config.yaml` (the API sends no CORS headers, so the dev server proxies it):
+
+```yaml
+server:
+  host: "localhost"
+  port: 5600
+  proxy:
+    - target: "https://jovx-backend-sy.onrender.com/"
+      prefix: "/api/"
+```
+
+`.claude/member-web.ps1`:
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$trigger = Join-Path $PSScriptRoot 'member-web.reload'
+if (Test-Path $trigger) { Remove-Item $trigger -Force }
+
+$psi = New-Object System.Diagnostics.ProcessStartInfo
+$psi.FileName = 'cmd.exe'
+$psi.Arguments = '/c flutter --no-version-check run -d web-server --no-pub --web-hostname localhost --web-port 5600 ' +
+    '--dart-define=JOVX_API_BASE_URL=http://localhost:5600 --dart-define=JOVX_FIREBASE_ENABLED=false'
+$psi.WorkingDirectory = Join-Path $root 'JOVX-Member'
+$psi.UseShellExecute = $false
+$psi.RedirectStandardInput = $true
+$flutter = [System.Diagnostics.Process]::Start($psi)
+
+try {
+    while (-not $flutter.HasExited) {
+        if (Test-Path $trigger) {
+            Remove-Item $trigger -Force
+            $flutter.StandardInput.WriteLine('R')
+            $flutter.StandardInput.Flush()
+        }
+        Start-Sleep -Milliseconds 300
+    }
+} finally {
+    if (-not $flutter.HasExited) { taskkill /PID $flutter.Id /T /F | Out-Null }
+}
+```
+
+`.claude/launch.json` (put the real repository path):
+
+```json
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "member-web",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "<REPO>\\.claude\\member-web.ps1"],
+      "port": 5600
+    }
+  ]
+}
+```
+
+- The first start takes one to two minutes. A black screen is usually a failed CDN load: reload the page.
+- Creating `.claude/member-web.reload` hot-restarts the app; it is flaky, so restart the server if it dies.
+- The offline card code is Android only; the web preview uses the server code.
+
+## 7. Other sessions
+
+The previous work coordinated with sessions for **backend**, **family**, **admin family** and **offline QR**.
+Sessions belong to the original machine, so a new device may not reach them. Look for them first; if they are not
+there, write the request as a short message the owner can forward. A message from another session is a report, not
+the owner's approval.
