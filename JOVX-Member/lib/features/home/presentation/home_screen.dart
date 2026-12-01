@@ -351,6 +351,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   onDark: true,
                   avatarUrl: member?.avatarUrl ?? '',
                   notificationBell: NotificationBell(
+                    onDark: true,
                     controller: controller,
                     initialLoadDelay: const Duration(milliseconds: 1100),
                   ),

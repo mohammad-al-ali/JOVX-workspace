@@ -58,14 +58,8 @@ class HomeV3Header extends StatelessWidget {
       end: SizedBox(
         width: 44,
         height: 44,
-        child: onDark
-            ? IconButtonTheme(
-                data: IconButtonThemeData(
-                  style: IconButton.styleFrom(foregroundColor: cream),
-                ),
-                child: notificationBell,
-              )
-            : notificationBell,
+        // On the dark panel the bell draws its own circle, so it is not boxed.
+        child: Center(child: notificationBell),
       ),
     );
   }
