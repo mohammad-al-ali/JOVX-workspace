@@ -73,3 +73,50 @@ class JovxV3PageIntro extends StatelessWidget {
     );
   }
 }
+
+/// A round header button that sits on a light page. Its dark twin is the
+/// account button on the green home panel.
+class JovxV3CircleAction extends StatelessWidget {
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final Widget child;
+
+  const JovxV3CircleAction({
+    super.key,
+    required this.tooltip,
+    required this.onPressed,
+    required this.child,
+  });
+
+  /// Same fill and ring the bell uses on a light page.
+  static const fill = JovxColors.mintSoft;
+  static const ring = JovxColors.lightGray;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: fill,
+        shape: const CircleBorder(side: BorderSide(color: ring)),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Center(
+              child: IconTheme(
+                data: const IconThemeData(
+                  color: JovxColors.evergreen,
+                  size: 23,
+                ),
+                child: child,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

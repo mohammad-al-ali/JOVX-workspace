@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../../../core/app/jovx_controller.dart';
+import '../../../core/design/jovx_colors.dart';
 import '../../../core/network/jovx_api.dart';
+import '../../../core/widgets/jovx_v3_chrome.dart';
 import '../data/notifications_repository.dart';
 import '../services/notification_push_service.dart';
 import 'notifications_screen.dart';
@@ -12,8 +14,8 @@ class NotificationBell extends StatefulWidget {
   final JovxController controller;
   final Duration initialLoadDelay;
 
-  /// A circle matching the account button, with a gold count badge, for use on
-  /// the dark green panel.
+  /// A circle matching the account button, with a red count badge. On the
+  /// dark green panel it is cream on green, elsewhere green on light mint.
   final bool onDark;
 
   const NotificationBell({
@@ -30,7 +32,6 @@ class NotificationBell extends StatefulWidget {
 class _NotificationBellState extends State<NotificationBell>
     with SingleTickerProviderStateMixin {
   static const _cream = Color(0xFFFFF9EE);
-  static const _gold = Color(0xFFE8C66B);
   static const _forest = Color(0xFF07543B);
 
   final NotificationsRepository repository = NotificationsRepository();
@@ -154,7 +155,8 @@ class _NotificationBellState extends State<NotificationBell>
     await _loadCount(force: true);
   }
 
-  Widget _buildOnDark(BuildContext context) {
+  Widget _buildCircle(BuildContext context) {
+    final onDark = widget.onDark;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final ring = unread > 0 && !reduceMotion;
     if (ring && !_ring.isAnimating) {
@@ -171,9 +173,13 @@ class _NotificationBellState extends State<NotificationBell>
         children: [
           // Same circle as the account button next to the logo.
           Material(
-            color: const Color(0x24FFF9EE),
-            shape: const CircleBorder(
-              side: BorderSide(color: Color(0x40FFF9EE)),
+            color: onDark ? const Color(0x24FFF9EE) : JovxV3CircleAction.fill,
+            shape: CircleBorder(
+              side: BorderSide(
+                color: onDark
+                    ? const Color(0x40FFF9EE)
+                    : JovxV3CircleAction.ring,
+              ),
             ),
             child: InkWell(
               customBorder: const CircleBorder(),
@@ -185,10 +191,10 @@ class _NotificationBellState extends State<NotificationBell>
                   child: RotationTransition(
                     turns: _ringTurns,
                     alignment: const Alignment(0, -.8),
-                    child: const Icon(
+                    child: Icon(
                       Icons.notifications_none_rounded,
                       size: 23,
-                      color: _cream,
+                      color: onDark ? _cream : JovxColors.evergreen,
                     ),
                   ),
                 ),
@@ -207,15 +213,19 @@ class _NotificationBellState extends State<NotificationBell>
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: _gold,
+                    // The count stays red so it reads as news (owner, 2026-12-02).
+                    color: JovxColors.error,
                     borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: _forest, width: 2),
+                    border: Border.all(
+                      color: onDark ? _forest : JovxColors.softWhite,
+                      width: 2,
+                    ),
                   ),
                   child: Text(
                     label,
                     textDirection: TextDirection.ltr,
                     style: const TextStyle(
-                      color: Color(0xFF063E2D),
+                      color: Colors.white,
                       fontSize: 10.5,
                       height: 1,
                       fontWeight: FontWeight.w700,
@@ -230,26 +240,5 @@ class _NotificationBellState extends State<NotificationBell>
   }
 
   @override
-  Widget build(BuildContext context) {
-    if (widget.onDark) return _buildOnDark(context);
-    return Badge(
-      isLabelVisible: unread > 0,
-      largeSize: 16,
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      offset: const Offset(-1, 2),
-      label: Text(
-        unread > 99 ? '99+' : '$unread',
-        style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800),
-      ),
-      child: IconButton(
-        tooltip: 'الإشعارات',
-        onPressed: _open,
-        icon: Icon(
-          unread > 0
-              ? Icons.notifications_active_outlined
-              : Icons.notifications_none,
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _buildCircle(context);
 }
