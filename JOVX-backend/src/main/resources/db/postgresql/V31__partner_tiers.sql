@@ -4,6 +4,12 @@
 -- today's Damascus date on every read, so an expired row is simply ignored.
 -- Additive only: the code deployed before this migration neither reads nor writes any of it.
 
+-- ALTER TABLE on partner_owners and sales takes an ACCESS EXCLUSIVE lock. Behind a long transaction it would wait
+-- while every query on those tables queues behind it; give up after 5 s instead. Flyway runs this file in one
+-- transaction, so a timeout rolls everything back and the migration can simply be run again. LOCAL: it ends with
+-- this transaction and does not carry over to later migrations on the same connection.
+SET LOCAL lock_timeout = '5s';
+
 INSERT INTO permissions(id,"key",name_ar,description_ar,level,delegable_to_employee) VALUES
  (45,'partner.tier.manage','إدارة تصنيف الشركاء','منح الشريك تصنيفًا ذهبيًا أو فضيًا أو برونزيًا بتاريخ انتهاء، أو إعادته عاديًا.','ADMIN',FALSE);
 
