@@ -1,0 +1,321 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jovx_api_client/jovx_api_client.dart' as spring;
+import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
+import 'package:jovx_flutter_clean/features/catalog/data/catalog_repository.dart';
+import 'package:jovx_flutter_clean/features/partners/data/partner_directory_repository.dart';
+import 'package:jovx_flutter_clean/features/partners/domain/partner_directory.dart';
+import 'package:jovx_flutter_clean/features/partners/presentation/partner_directory_controller.dart';
+import 'package:jovx_flutter_clean/features/partners/presentation/partners_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _Server implements HttpClientAdapter {
+  _Server(this.answer);
+  final (int, Object) Function(RequestOptions) answer;
+  final requests = <RequestOptions>[];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? request,
+    Future<void>? cancel,
+  ) async {
+    requests.add(options);
+    final (status, body) = answer(options);
+    return ResponseBody.fromString(
+      jsonEncode(body),
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+class _NoTokens implements spring.TokenStore {
+  @override
+  Future<spring.AuthTokens?> read() async => null;
+  @override
+  Future<void> write(spring.AuthTokens tokens) async {}
+  @override
+  Future<void> clear() async {}
+}
+
+(SpringPartnerDirectoryRepository, _Server) _api(
+  (int, Object) Function(RequestOptions) answer,
+) {
+  final server = _Server(answer);
+  final dio = spring.createJovxDio(baseUrl: 'http://test', tokens: _NoTokens())
+    ..httpClientAdapter = server;
+  return (SpringPartnerDirectoryRepository(api: spring.JovxApi(dio)), server);
+}
+
+Map<String, Object?> _item(String id, {String? tier, int? distance}) => {
+  'id': id,
+  'name': 'متجر $id',
+  'category': 'الطعام',
+  'discountPercent': 10,
+  'tier': ?tier,
+  'latitude': 33.5,
+  'longitude': 36.3,
+  'distanceMeters': ?distance,
+};
+
+DirectoryStore _store(String id, {PartnerTier? tier, int? distance}) =>
+    DirectoryStore(
+      id: id,
+      name: 'متجر $id',
+      category: 'الطعام',
+      discountPercent: 10,
+      tier: tier,
+      latitude: 33.5,
+      longitude: 36.3,
+      distanceMeters: distance,
+    );
+
+PartnerSummary _legacy(String id, String name, {List<String> branches = const []}) =>
+    PartnerSummary(
+      id: id,
+      slug: id,
+      name: name,
+      category: 'الطعام',
+      discount: 5,
+      imageUrl: 'https://example.test/$id.jpg',
+      description: '',
+      location: '',
+      featured: false,
+      branches: [
+        for (final branch in branches)
+          PartnerBranch(
+            id: branch,
+            name: name,
+            city: '',
+            address: '',
+            latitude: null,
+            longitude: null,
+          ),
+      ],
+    );
+
+class _Directory implements PartnerDirectoryRepository {
+  _Directory(this.pages, {this.unavailable = false});
+  final List<DirectoryPage> pages;
+  final bool unavailable;
+  final asked = <(double?, double?, int)>[];
+
+  @override
+  Future<DirectoryPage> stores({
+    double? latitude,
+    double? longitude,
+    int offset = 0,
+  }) async {
+    asked.add((latitude, longitude, offset));
+    if (unavailable) throw const PartnerDirectoryUnavailable();
+    return pages[asked.length - 1];
+  }
+}
+
+class _GuestController extends JovxController {
+  @override
+  Future<PublicCatalog?> loadCatalog({bool force = false}) async => null;
+  @override
+  Future<void> loadExperience({bool force = false}) async {}
+  @override
+  Future<void> refreshPointsBalance() async {}
+  @override
+  Future<void> refreshMember() async {}
+}
+
+void main() {
+  group('repository', () {
+    test('reads the stores with the location and maps the tiers', () async {
+      final (repository, server) = _api(
+        (_) => (
+          200,
+          {
+            'total': 2,
+            'offset': 0,
+            'limit': 50,
+            'items': [
+              _item('a', tier: 'GOLD', distance: 1200),
+              _item('b', tier: 'REGULAR'),
+            ],
+          },
+        ),
+      );
+      final page = await repository.stores(latitude: 33.5, longitude: 36.3);
+      final query = server.requests.single.queryParameters;
+      expect(server.requests.single.path, '/api/v1/public/stores');
+      expect(query['lat'], 33.5);
+      expect(query['lng'], 36.3);
+      expect(query['limit'], 50);
+      expect(page.total, 2);
+      expect(page.items.map((s) => s.tier), [PartnerTier.gold, null]);
+      expect(page.items.first.distanceKm, 1.2);
+    });
+
+    test('sends no location when only half of it is known', () async {
+      final (repository, server) = _api(
+        (_) => (200, {'total': 0, 'items': <Object>[]}),
+      );
+      await repository.stores(latitude: 33.5);
+      final query = server.requests.single.queryParameters;
+      expect(query.containsKey('lat'), isFalse);
+      expect(query.containsKey('lng'), isFalse);
+    });
+
+    for (final status in [401, 403, 404, 405]) {
+      test('a server answering $status has no directory', () async {
+        final (repository, _) = _api(
+          (_) => (status, {'code': 'NOT_FOUND', 'message': 'No route'}),
+        );
+        await expectLater(
+          repository.stores(),
+          throwsA(isA<PartnerDirectoryUnavailable>()),
+        );
+      });
+    }
+  });
+
+  group('entries', () {
+    test('keep the server order and use the matching legacy partner', () {
+      final entries = directoryEntries(
+        [
+          _store('s1', tier: PartnerTier.gold),
+          _store('s2', tier: PartnerTier.silver),
+          _store('s3'),
+        ],
+        [
+          _legacy('p1', 'مطعم', branches: ['s1']),
+          _legacy('p3', 'متجر s3'),
+        ],
+      );
+      expect(entries.map((e) => e.partner.id), ['p1', 's2', 'p3']);
+      expect(entries.map((e) => e.tier), [
+        PartnerTier.gold,
+        PartnerTier.silver,
+        null,
+      ]);
+      // Without a legacy partner the card is built from the store itself.
+      expect(entries[1].partner.name, 'متجر s2');
+      expect(entries[1].partner.branches.single.latitude, 33.5);
+    });
+
+    test('stores of one partner become one entry at the nearest distance', () {
+      final entries = directoryEntries(
+        [_store('s1', distance: 4000), _store('s2', distance: 900)],
+        [
+          _legacy('p1', 'مطعم', branches: ['s1', 's2']),
+        ],
+      );
+      expect(entries.single.distanceKm, .9);
+    });
+  });
+
+  group('controller', () {
+    test('loads every page until the total', () async {
+      final repository = _Directory([
+        DirectoryPage([_store('a'), _store('b')], total: 3),
+        DirectoryPage([_store('c')], total: 3),
+      ]);
+      final controller = PartnerDirectoryController(repository);
+      await controller.load(latitude: 1, longitude: 2);
+      expect(controller.ready, isTrue);
+      expect(controller.stores.map((s) => s.id), ['a', 'b', 'c']);
+      expect(repository.asked, [(1.0, 2.0, 0), (1.0, 2.0, 2)]);
+      expect(controller.loadedFor(1, 2), isTrue);
+      expect(controller.loadedFor(null, null), isFalse);
+    });
+
+    test('an older server leaves it unavailable and asks no more', () async {
+      final repository = _Directory(const [], unavailable: true);
+      final controller = PartnerDirectoryController(repository);
+      await controller.load();
+      await controller.load();
+      expect(controller.status, PartnerDirectoryStatus.unavailable);
+      expect(repository.asked, hasLength(1));
+    });
+  });
+
+  group('partners page', () {
+    Future<void> pump(WidgetTester tester, PartnerDirectoryRepository repo) async {
+      SharedPreferences.setMockInitialValues({});
+      const channel = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        (_) async => null,
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          null,
+        ),
+      );
+      tester.view.physicalSize = const Size(390, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final controller = _GuestController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: PartnersScreen(
+                controller: controller,
+                directoryRepository: repo,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets('the featured chip shows gold, then silver, then bronze', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        _Directory([
+          DirectoryPage([
+            _store('g', tier: PartnerTier.gold),
+            _store('s', tier: PartnerTier.silver),
+            _store('b', tier: PartnerTier.bronze),
+            _store('r'),
+          ], total: 4),
+        ]),
+      );
+      expect(find.text('متجر r'), findsOneWidget);
+      expect(find.byKey(const ValueKey('partner-tier-gold')), findsOneWidget);
+      expect(find.textContaining('عملياتك'), findsNothing);
+      expect(find.textContaining('اكتشف شركاء'), findsNothing);
+
+      await tester.tap(find.text('مميزون'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('متجر r'), findsNothing);
+      final names = tester
+          .widgetList<Text>(find.textContaining('متجر '))
+          .map((text) => text.data)
+          .toList();
+      expect(names, ['متجر g', 'متجر s', 'متجر b']);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('without the directory there is no featured chip', (tester) async {
+      await pump(tester, _Directory(const [], unavailable: true));
+      expect(find.text('مميزون'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
+}

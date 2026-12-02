@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../../core/location/jovx_location.dart';
 import '../../notifications/presentation/notification_bell.dart';
 import 'package:flutter/material.dart';
@@ -19,7 +21,10 @@ import '../../../core/widgets/jovx_skeleton.dart';
 import '../../ads/data/ads_repository.dart';
 import '../../ads/presentation/ad_widgets.dart';
 import '../../catalog/data/catalog_repository.dart';
+import '../data/partner_directory_repository.dart';
+import '../domain/partner_directory.dart';
 import '../domain/partner_experience_utils.dart';
+import 'partner_directory_controller.dart';
 import 'partner_details_screen.dart';
 import 'partner_cover_template.dart';
 import '../../../core/widgets/jovx_snack.dart';
@@ -29,10 +34,14 @@ class PartnersScreen extends StatefulWidget {
   final JovxController controller;
   final bool listenToController;
 
+  /// The Spring stores directory; tests pass their own.
+  final PartnerDirectoryRepository? directoryRepository;
+
   const PartnersScreen({
     super.key,
     required this.controller,
     this.listenToController = true,
+    this.directoryRepository,
   });
 
   @override
@@ -46,6 +55,26 @@ class _PartnersScreenState extends State<PartnersScreen> {
 
   PartnerSmartFilter filter = PartnerSmartFilter.all;
   String category = 'الكل';
+
+  /// The "featured" chip: gold, silver and bronze partners only.
+  static const _featuredCategory = '__featured__';
+
+  late final PartnerDirectoryController directory = PartnerDirectoryController(
+    widget.directoryRepository ?? const SpringPartnerDirectoryRepository(),
+  )..addListener(_directoryChanged);
+
+  void _directoryChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _loadDirectory() {
+    unawaited(
+      directory.load(
+        latitude: controller.userLatitude,
+        longitude: controller.userLongitude,
+      ),
+    );
+  }
   bool locating = false;
   bool openNowOnly = false;
 
@@ -74,12 +103,16 @@ class _PartnersScreenState extends State<PartnersScreen> {
         name: 'partners.first_frame',
         durationMs: _screenWatch.elapsedMilliseconds,
       );
-      if (mounted) _loadInitial();
+      if (mounted) {
+        _loadInitial();
+        _loadDirectory();
+      }
     });
   }
 
   @override
   void dispose() {
+    directory.dispose();
     search.dispose();
     super.dispose();
   }
@@ -105,6 +138,10 @@ class _PartnersScreenState extends State<PartnersScreen> {
     await Future.wait([
       controller.loadCatalog(force: true),
       if (controller.loggedIn) controller.loadExperience(force: true),
+      directory.load(
+        latitude: controller.userLatitude,
+        longitude: controller.userLongitude,
+      ),
     ]);
   }
 
@@ -116,6 +153,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
       final position = await locateJovx();
       if (!mounted) return;
       await controller.saveLocalLocation(position.latitude, position.longitude, remember: controller.rememberLocalLocation);
+      if (mounted && directory.ready) _loadDirectory();
     } catch (error) {
       if (mounted) showJovxLocationError(context, error);
     } finally {
@@ -146,31 +184,56 @@ class _PartnersScreenState extends State<PartnersScreen> {
 
   Widget _buildContent(BuildContext context) {
     final catalog = controller.catalog;
-    final source = _dedupePartners(
-      catalog?.partners ?? const <PartnerSummary>[],
-    );
+    final legacy = catalog?.partners ?? const <PartnerSummary>[];
+
+    // A new location asks the directory again, for the distances.
+    if (directory.ready &&
+        !directory.loading &&
+        !directory.loadedFor(controller.userLatitude, controller.userLongitude)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadDirectory();
+      });
+    }
+
+    final entries = directory.ready
+        ? directoryEntries(directory.stores, legacy)
+        : const <DirectoryEntry>[];
+    _entries = {for (final entry in entries) entry.partner.id: entry};
+    final source = directory.ready
+        ? entries.map((entry) => entry.partner).toList()
+        : _dedupePartners(legacy);
     final favorites = controller.experience?.favorites ?? <String>{};
+    final featured = category == _featuredCategory;
 
     var rows = partnerDiscoveryRows(
       source: source,
       filter: filter,
       favorites: favorites,
       query: search.text,
-      category: category,
+      category: featured ? 'الكل' : category,
       latitude: controller.userLatitude,
       longitude: controller.userLongitude,
     );
+    if (directory.ready) rows = _directoryOrder(source, rows, featured);
     if (openNowOnly) {
       rows = rows.where((partner) => partnerOpenStatus(partner).open == true).toList();
     }
     rows = _dedupePartners(rows);
+    final hasFeatured = entries.any((entry) => entry.tier != null);
+    final needsLocation = directory.ready &&
+        !controller.hasLocalLocation &&
+        directory.stores.any((store) => store.latitude != null);
 
     final headerChildren = <Widget>[
-      _topHeader(total: source.length),
+      _topHeader(),
       const SizedBox(height: 10),
       _searchField(),
       const SizedBox(height: 10),
-      _categoryRail(source),
+      _categoryRail(source, showFeatured: hasFeatured),
+      if (needsLocation) ...[
+        const SizedBox(height: 10),
+        _nearbyPermissionCard(),
+      ],
       if (controller.loggedIn && catalog != null) ...[
         const SizedBox(height: 12),
         JovxAdSlot(
@@ -183,7 +246,9 @@ class _PartnersScreenState extends State<PartnersScreen> {
         ),
       ],
       const SizedBox(height: 14),
-      if (catalog == null &&
+      if (directory.ready) ...[
+        if (rows.isEmpty) _emptyState(),
+      ] else if (catalog == null &&
           (controller.catalogLoading || controller.catalogError.isEmpty))
         const _LoadingCard()
       else if (catalog == null)
@@ -209,7 +274,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
                 delegate: SliverChildListDelegate(headerChildren),
               ),
             ),
-            if (catalog != null && rows.isNotEmpty)
+            if ((catalog != null || directory.ready) && rows.isNotEmpty)
               ..._partnerGridSlivers(rows),
             const SliverToBoxAdapter(child: SizedBox(height: 110)),
           ],
@@ -218,22 +283,65 @@ class _PartnersScreenState extends State<PartnersScreen> {
     );
   }
 
-  Widget _topHeader({required int total}) {
+  Map<String, DirectoryEntry> _entries = const {};
+
+  double? _distanceOf(PartnerSummary partner) {
+    if (!directory.ready) {
+      return partnerDistanceKm(
+        partner,
+        latitude: controller.userLatitude,
+        longitude: controller.userLongitude,
+      );
+    }
+    return _entries[partner.id]?.distanceKm;
+  }
+
+  bool _isFeatured(PartnerSummary partner) => _entries[partner.id]?.tier != null;
+
+  /// With the directory, the server's order stands (gold, silver, bronze, then
+  /// regular); "nearest" follows the server's distances and "biggest discount"
+  /// keeps the local sort.
+  List<PartnerSummary> _directoryOrder(
+    List<PartnerSummary> source,
+    List<PartnerSummary> matching,
+    bool featuredOnly,
+  ) {
+    if (filter == PartnerSmartFilter.discount) {
+      return [
+        for (final partner in matching)
+          if (!featuredOnly || _isFeatured(partner)) partner,
+      ];
+    }
+    final keep = {for (final partner in matching) partner.id};
+    final rows = [
+      for (final partner in source)
+        if (keep.contains(partner.id) && (!featuredOnly || _isFeatured(partner)))
+          partner,
+    ];
+    if (filter == PartnerSmartFilter.nearby) {
+      final order = {for (var i = 0; i < rows.length; i++) rows[i].id: i};
+      rows.sort((a, b) {
+        final da = _distanceOf(a), db = _distanceOf(b);
+        if (da != null && db != null) return da.compareTo(db);
+        if (da != null) return -1;
+        if (db != null) return 1;
+        return order[a.id]!.compareTo(order[b.id]!);
+      });
+    }
+    return rows;
+  }
+
+  Widget _topHeader() {
     return Column(
       children: [
         const SizedBox(height: 2),
         JovxV3BrandRow(
-          start: IconButton(
+          start: JovxV3CircleAction(
             tooltip: 'فلترة الشركاء', onPressed: _showFilterSheet,
-            icon: Badge(isLabelVisible: _activeFilterCount > 0,
+            child: Badge(isLabelVisible: _activeFilterCount > 0,
               label: Text('$_activeFilterCount'), child: const Icon(Icons.tune_rounded)),
           ),
           end: NotificationBell(controller: controller),
-        ),
-        JovxV3PageIntro(
-          title: 'الشركاء',
-          subtitle: 'اكتشف شركاء JOVX واختر ما يناسبك من $total شريك',
-          padding: EdgeInsets.zero,
         ),
       ],
     );
@@ -269,17 +377,29 @@ class _PartnersScreenState extends State<PartnersScreen> {
     );
   }
 
-  Widget _categoryRail(List<PartnerSummary> source) {
+  Widget _categoryRail(List<PartnerSummary> source, {required bool showFeatured}) {
+    // "Featured" sits right after "all", only when the server has such partners.
+    final items = [
+      _categories.first,
+      if (showFeatured)
+        const _PartnerCategorySpec(
+          'مميزون',
+          Icons.workspace_premium_rounded,
+          _featuredCategory,
+        ),
+      ..._categories.skip(1),
+    ];
+    if (!showFeatured && category == _featuredCategory) category = 'الكل';
     return SizedBox(
       height: 26 + MediaQuery.textScalerOf(context).scale(12),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        itemCount: _categories.length,
+        itemCount: items.length,
         separatorBuilder: (_, _) => const SizedBox(width: 7),
         itemBuilder: (context, index) {
-          final item = _categories[index];
+          final item = items[index];
           final selected = category == item.value;
-          final count = item.value == 'الكل'
+          final count = item.value == 'الكل' || item.value == _featuredCategory
               ? source.length
               : source.where((p) => normalizePartnerCategory(p.category) == item.value).length;
           final empty = count == 0 && item.value != 'الكل';
@@ -479,8 +599,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
     });
   }
 
-  // Retained for the upcoming inline permission prompt.
-  // ignore: unused_element
+  /// Shown while the directory could show distances but has no location.
   Widget _nearbyPermissionCard() {
     return Container(
       padding: const EdgeInsets.all(13),
@@ -516,20 +635,14 @@ class _PartnersScreenState extends State<PartnersScreen> {
     final scaler = MediaQuery.textScalerOf(context);
     final cardExtent = cardWidth / (4 / 3) +
         scaler.scale(16.2) * 1.15 * 2 + scaler.scale(12.7) * 1.05 +
-        scaler.scale(9.5) + scaler.scale(12) * 1.3 + 57;
+        scaler.scale(9.5) + 45;
 
     Widget partnerCard(PartnerSummary partner) => _PartnerGridCard(
           key: ValueKey<String>('partner-card-${partner.id}'),
           controller: controller,
           partner: partner,
-          operations: controller.loggedIn && controller.experience != null
-              ? (memberPartnerStat(controller.experience, partner.id)?.visits ?? 0)
-              : null,
-          distance: partnerDistanceKm(
-            partner,
-            latitude: controller.userLatitude,
-            longitude: controller.userLongitude,
-          ),
+          distance: _distanceOf(partner),
+          tier: _entries[partner.id]?.tier,
           onTap: () => _openPartner(partner),
         );
 
@@ -722,16 +835,16 @@ class _PartnersScreenState extends State<PartnersScreen> {
 class _PartnerGridCard extends StatelessWidget {
   final JovxController controller;
   final PartnerSummary partner;
-  final int? operations;
   final double? distance;
+  final PartnerTier? tier;
   final VoidCallback onTap;
 
   const _PartnerGridCard({
     super.key,
     required this.controller,
     required this.partner,
-    required this.operations,
     required this.distance,
+    this.tier,
     required this.onTap,
   });
 
@@ -778,6 +891,12 @@ class _PartnerGridCard extends StatelessWidget {
                       right: 9,
                       child: _DiscountBadge(partner: partner),
                     ),
+                    if (tier != null)
+                      Positioned(
+                        bottom: 8,
+                        right: 9,
+                        child: _TierBadge(tier: tier!),
+                      ),
                     Positioned(
                       top: 0,
                       left: 0,
@@ -857,18 +976,6 @@ class _PartnerGridCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(9, 4, 9, 8),
-                      child: Text(
-                        !controller.loggedIn ? 'سجّل الدخول لعرض عملياتك'
-                            : operations == null ? 'عملياتك هنا: —'
-                            : 'عملياتك هنا: ${operations! < 0 ? 0 : operations}',
-                        maxLines: 1, overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: JovxColors.evergreen,
-                          fontSize: 12, height: 1.3, fontWeight: FontWeight.w600),
-                      ),
-                    ),
                     Container(
                       height: 20 + MediaQuery.textScalerOf(context).scale(9.5),
                       padding: const EdgeInsets.symmetric(horizontal: 9),
@@ -911,6 +1018,40 @@ class _PartnerGridCard extends StatelessWidget {
   }
 }
 
+
+/// Gold, silver or bronze ribbon on a featured partner's picture.
+class _TierBadge extends StatelessWidget {
+  final PartnerTier tier;
+  const _TierBadge({required this.tier});
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, fill, ink) = switch (tier) {
+      PartnerTier.gold => ('ذهبي', const Color(0xFFE8C66B), const Color(0xFF4A3510)),
+      PartnerTier.silver => ('فضي', const Color(0xFFDCE1E6), const Color(0xFF33404A)),
+      PartnerTier.bronze => ('برونزي', const Color(0xFFE3B08A), const Color(0xFF4F2A12)),
+    };
+    return Container(
+      key: ValueKey('partner-tier-${tier.name}'),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(JovxRadii.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.workspace_premium_rounded, size: 13, color: ink),
+          const SizedBox(width: 3),
+          Text(
+            label,
+            style: TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _DiscountBadge extends StatelessWidget {
   final PartnerSummary partner;

@@ -60,7 +60,7 @@ registered on Supabase.
 
 | Legacy | App | Spring | Backend | Flutter |
 |---|---|---|---|---|
-| `admin-partners`, `admin-create-partner-with-pin`, `partner-profile`, `partner-me`, `partner-location` | Admin, Member | `partners` | partial | supabase |
+| `admin-partners`, `admin-create-partner-with-pin`, `partner-profile`, `partner-me`, `partner-location` | Admin, Member | `partners` | partial | supabase. Member partners page (2026-12-02): reads `GET /public/stores` (all pages, with the member's location when known) for the order, the "featured" chip (gold, silver, bronze in the server's order), the tier badge and the distances; when the server answers 401, 403, 404 or 405 (production answered 401 on 2026-12-02, before `feat/partner-tiers` and V31 are deployed) or fails, the page keeps the legacy `public-app-catalog` list. Store pictures and the partner page still come from `public-app-catalog` (matched by branch id, partner id or name). The Dart client carries `/public/stores` and `/public/home/featured-partners` from that unmerged branch; regenerate from `main` after the merge |
 | `partner-store`, `admin-store`, `smart-merchant*`, `store-image-upload` | Both | `partners` + `catalog` | partial | supabase |
 | `partner-quote`, `partner-verify-scan`, `partner-transaction`, `partner-reversal`, `partner-stats` | Member (partner mode) | `sales` `/partner/sales/*` | partial | supabase |
 | partner wallets (`partner_wallet_screen`) | Admin | `wallets` `/admin/wallets/*`, `/partner/wallet` | partial | supabase |
