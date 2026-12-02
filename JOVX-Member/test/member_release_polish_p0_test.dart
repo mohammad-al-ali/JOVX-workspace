@@ -5,11 +5,11 @@ import 'package:jovx_flutter_clean/features/member/data/member_repository.dart';
 
 void main() {
   group('member release polish P0', () {
-    test('member savings obey the same redenomination contract everywhere', () {
-      expect(JovxCurrency.formatSyp(1689033), '16,890.33');
-      expect(JovxCurrency.formatSypWithUnit(1689033), '16,890.33 SYP');
-      expect(JovxCurrency.format(1689033), '16,890.33');
-      expect(JovxCurrency.formatSyp(100000), '1,000');
+    test('member savings are shown as stored everywhere', () {
+      expect(JovxCurrency.formatSyp(1689033), '1,689,033');
+      expect(JovxCurrency.formatSypWithUnit(1689033), '1,689,033 SYP');
+      expect(JovxCurrency.format(1689033), '1,689,033');
+      expect(JovxCurrency.formatSyp(100000), '100,000');
     });
 
     test('member number keeps backend convention and LTR-safe value', () {

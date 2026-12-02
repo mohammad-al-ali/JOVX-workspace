@@ -17,6 +17,7 @@ import 'core/storage/jovx_disk_image_cache.dart';
 import 'core/design/jovx_theme.dart';
 import 'features/app_update/presentation/app_update_gate.dart';
 import 'features/auth/presentation/login_screen.dart';
+import 'features/card/data/offline_card_service.dart';
 import 'features/notifications/services/notification_push_service.dart';
 import 'features/onboarding/presentation/onboarding_screen.dart';
 
@@ -46,7 +47,9 @@ void main() {
     systemNavigationBarContrastEnforced: false,
   ));
 
-  final controller = JovxController();
+  final controller = JovxController(
+    offlineCard: OfflineCardService.forThisDevice(),
+  );
 
   // First-frame rule: mount Flutter immediately. Platform chrome, local state
   // restoration, and Firebase then continue independently in the background.

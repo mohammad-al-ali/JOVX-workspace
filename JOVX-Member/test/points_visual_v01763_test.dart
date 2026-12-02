@@ -150,7 +150,7 @@ void main() {
     await tester.tap(find.byKey(const Key('points-history-action')));
     await tester.pumpAndSettle();
     expect(find.text('محمصة فرحان'), findsOneWidget);
-    expect(find.text('قيمة الشراء: \u20665,100\u2069 ل.س'), findsOneWidget);
+    expect(find.text('قيمة الشراء: \u2066510,000\u2069 ل.س'), findsOneWidget);
     expect(tester.widget<Text>(find.text('+51')).textDirection, TextDirection.ltr);
     await tester.tap(find.byTooltip('إغلاق'));
     await tester.pumpAndSettle();

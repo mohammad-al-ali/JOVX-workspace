@@ -31,7 +31,11 @@ class HomeSavingsCategory {
 /// can be cached independently from member-savings and was the cause of Home
 /// showing a large total while operations and breakdown were empty.
 class HomeSavingsSnapshot {
+  /// Whole-household savings (the member included).
   final int totalSavings;
+
+  /// Savings made by the signed-in member alone; never above [totalSavings].
+  final int personalSavings;
   final int operationCount;
   final int monthSavings;
   final int householdSize;
@@ -40,6 +44,7 @@ class HomeSavingsSnapshot {
 
   const HomeSavingsSnapshot({
     required this.totalSavings,
+    required this.personalSavings,
     required this.operationCount,
     required this.monthSavings,
     required this.householdSize,
@@ -59,7 +64,8 @@ class HomeSavingsSnapshot {
         .toList(growable: false);
 
     final summaryCombinedCount =
-        source.summary.partnerConfirmedCount + source.summary.storeCompletedCount;
+        source.summary.partnerConfirmedCount +
+        source.summary.storeCompletedCount;
     var operationCount = source.summary.confirmedCount;
     if (summaryCombinedCount > operationCount) {
       operationCount = summaryCombinedCount;
@@ -90,7 +96,9 @@ class HomeSavingsSnapshot {
       // another contradictory Home state.
       operationCount = 0;
     }
-    final totalSavings = operationCount > 0 && sourceTotal > 0 ? sourceTotal : 0;
+    final totalSavings = operationCount > 0 && sourceTotal > 0
+        ? sourceTotal
+        : 0;
 
     final partnerById = <String, PartnerSummary>{
       for (final partner in catalogPartners)
@@ -108,7 +116,8 @@ class HomeSavingsSnapshot {
     final categoryTotals = <String, int>{};
 
     for (final row in validRows) {
-      final partner = partnerById[row.partnerId.trim()] ??
+      final partner =
+          partnerById[row.partnerId.trim()] ??
           partnerByName[_normalizePartnerName(row.partnerName)];
       final displayName = (partner?.name.trim().isNotEmpty ?? false)
           ? partner!.name.trim()
@@ -157,9 +166,7 @@ class HomeSavingsSnapshot {
         for (final entry in visibleCategories)
           (entry.value / visibleTotal) * 100,
       ];
-      final percentages = <int>[
-        for (final share in exactShares) share.floor(),
-      ];
+      final percentages = <int>[for (final share in exactShares) share.floor()];
       var remaining =
           100 - percentages.fold<int>(0, (sum, value) => sum + value);
       final remainderOrder =
@@ -186,6 +193,7 @@ class HomeSavingsSnapshot {
 
     return HomeSavingsSnapshot(
       totalSavings: totalSavings,
+      personalSavings: source.personalSavings.clamp(0, totalSavings).toInt(),
       operationCount: operationCount,
       monthSavings: operationCount > 0
           ? source.summary.monthSavingsSyp.clamp(0, totalSavings).toInt()

@@ -146,7 +146,9 @@ class _SavingsScreenState extends State<SavingsScreen> {
                     const SizedBox(height: 14),
                     _monthPulse(data),
                     const SizedBox(height: 14),
-                    _membershipRecovery(data),
+                    if (widget.controller?.member?.cardPrice
+                        case final price?)
+                      _membershipRecovery(data, price),
                     if (data.ranking.isNotEmpty) ...[
                       const SizedBox(height: 18),
                       _sectionHeader(
@@ -463,16 +465,9 @@ class _SavingsScreenState extends State<SavingsScreen> {
 
   Widget _membershipRecovery(
     SavingsSnapshot data,
+    int membershipPrice,
   ) {
-    final membershipPrice =
-        widget.controller?.catalog
-                ?.membershipPrice ??
-            190000;
-
-    final ratio = membershipPrice <= 0
-        ? 0.0
-        : data.totalSavings /
-            membershipPrice;
+    final ratio = data.totalSavings / membershipPrice;
 
     final progress =
         ratio.clamp(0.0, 1.0).toDouble();

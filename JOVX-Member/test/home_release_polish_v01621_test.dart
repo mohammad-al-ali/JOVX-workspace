@@ -12,7 +12,7 @@ void main() {
     expect(widgets, contains('class HomeV3DiscoveryStrip'));
     expect(home, contains('DailyRewardHomeCard('));
     expect(home, isNot(contains("placement: 'home_spotlight'")));
-    expect(File('lib/features/home/presentation/home_product_offers.dart').readAsStringSync(), contains("'أكبر الخصومات'"));
+    expect(File('lib/features/home/presentation/home_discounts_section.dart').readAsStringSync(), contains("'أكبر الخصومات'"));
     expect(ads, contains('maxLines: 2'));
   });
 }

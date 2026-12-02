@@ -60,7 +60,7 @@ void main() {
     final controller = TestController()..dailyRewardStatus = cached ?? status();
     addTearDown(controller.dispose);
     await tester.pumpWidget(MaterialApp(home: Scaffold(body:
-      DailyRewardHomeCard(controller: controller, repository: repository))));
+      DailyRewardHomeCard(controller: controller, repository: repository, released: true))));
   }
 
   testWidgets('bootstrap status avoids duplicate startup status request', (tester) async {
@@ -68,7 +68,7 @@ void main() {
     final repo = TestRewards(status());
     addTearDown(controller.dispose);
     Widget host() => MaterialApp(home: Scaffold(body:
-      DailyRewardHomeCard(controller: controller, repository: repo)));
+      DailyRewardHomeCard(controller: controller, repository: repo, released: true)));
     await tester.pumpWidget(host());
     expect(repo.statusCalls, 0);
 
@@ -84,7 +84,7 @@ void main() {
     final repo = TestRewards(status());
     addTearDown(controller.dispose);
     await tester.pumpWidget(MaterialApp(home: Scaffold(body:
-      DailyRewardHomeCard(controller: controller, repository: repo))));
+      DailyRewardHomeCard(controller: controller, repository: repo, released: true))));
     await tester.pump(const Duration(seconds: 2));
     expect(repo.statusCalls, 0);
     await tester.pump(const Duration(seconds: 1));
@@ -98,7 +98,7 @@ void main() {
     final repo = TestRewards(status());
     addTearDown(controller.dispose);
     await tester.pumpWidget(MaterialApp(home: Scaffold(body:
-      DailyRewardHomeCard(controller: controller, repository: repo))));
+      DailyRewardHomeCard(controller: controller, repository: repo, released: true))));
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 4));
     expect(repo.statusCalls, 0);
@@ -169,4 +169,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+
+  testWidgets('unreleased card asks the backend nothing and says coming soon', (tester) async {
+    final controller = TestController();
+    final repo = TestRewards(status());
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body:
+      DailyRewardHomeCard(controller: controller, repository: repo, released: false))));
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('امسح واربح'), findsOneWidget);
+    expect(find.text('شي حلو عم يتحضّر…'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('daily-reward-action')));
+    await tester.pump();
+    expect(find.text(DailyRewardHomeCard.comingSoonMessage), findsOneWidget);
+    expect(repo.statusCalls, 0);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 10));
+  });
 }

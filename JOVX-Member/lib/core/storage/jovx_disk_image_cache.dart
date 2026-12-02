@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
 import '../diagnostics/jovx_performance_telemetry.dart';
@@ -15,6 +16,8 @@ import '../network/jovx_http_clients.dart';
 /// The index is warmed asynchronously after app start. Concurrent downloads
 /// are deduplicated, writes are atomic, and URL/version changes naturally
 /// produce a new cache key.
+///
+/// A browser has no file system, so on the web nothing is cached here.
 class JovxDiskImageCache {
   JovxDiskImageCache._();
 
@@ -122,7 +125,7 @@ class JovxDiskImageCache {
     String sourceUrl, {
     int networkWidth = 0,
   }) {
-    if (!_indexReady) return null;
+    if (kIsWeb || !_indexReady) return null;
     final file = fileFor(sourceUrl, networkWidth: networkWidth);
     return _readyPaths.contains(file.path) ? file : null;
   }
@@ -166,7 +169,7 @@ class JovxDiskImageCache {
     bool optimizeSupabase = true,
   }) async {
     final clean = sourceUrl.trim();
-    if (clean.isEmpty) return null;
+    if (kIsWeb || clean.isEmpty) return null;
     final uri = Uri.tryParse(clean);
     if (uri == null || uri.scheme != 'https') return null;
 
@@ -278,6 +281,7 @@ class JovxDiskImageCache {
     String sourceUrl, {
     int networkWidth = 0,
   }) async {
+    if (kIsWeb) return;
     final file = fileFor(sourceUrl, networkWidth: networkWidth);
     // Remove from memory before the first await so a fire-and-forget eviction
     // cannot serve a known-bad file to a later build in this event loop.

@@ -12,18 +12,41 @@ class NotificationBell extends StatefulWidget {
   final JovxController controller;
   final Duration initialLoadDelay;
 
+  /// A circle matching the account button, with a gold count badge, for use on
+  /// the dark green panel.
+  final bool onDark;
+
   const NotificationBell({
     super.key,
     required this.controller,
     this.initialLoadDelay = Duration.zero,
+    this.onDark = false,
   });
 
   @override
   State<NotificationBell> createState() => _NotificationBellState();
 }
 
-class _NotificationBellState extends State<NotificationBell> {
+class _NotificationBellState extends State<NotificationBell>
+    with SingleTickerProviderStateMixin {
+  static const _cream = Color(0xFFFFF9EE);
+  static const _gold = Color(0xFFE8C66B);
+  static const _forest = Color(0xFF07543B);
+
   final NotificationsRepository repository = NotificationsRepository();
+
+  /// One short swing of the bell every few seconds while there is news.
+  late final AnimationController _ring = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 3200),
+  );
+  late final Animation<double> _ringTurns = TweenSequence<double>([
+    TweenSequenceItem(tween: ConstantTween(0), weight: 86),
+    TweenSequenceItem(tween: Tween(begin: 0, end: .04), weight: 3),
+    TweenSequenceItem(tween: Tween(begin: .04, end: -.033), weight: 4),
+    TweenSequenceItem(tween: Tween(begin: -.033, end: .017), weight: 4),
+    TweenSequenceItem(tween: Tween(begin: .017, end: 0), weight: 3),
+  ]).animate(_ring);
 
   int unread = 0;
   bool loading = false;
@@ -56,6 +79,7 @@ class _NotificationBellState extends State<NotificationBell> {
   @override
   void dispose() {
     JovxNotificationPushService.instance.incomingRevision.removeListener(_onIncomingPush);
+    _ring.dispose();
     super.dispose();
   }
 
@@ -130,8 +154,84 @@ class _NotificationBellState extends State<NotificationBell> {
     await _loadCount(force: true);
   }
 
+  Widget _buildOnDark(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final ring = unread > 0 && !reduceMotion;
+    if (ring && !_ring.isAnimating) {
+      _ring.repeat();
+    } else if (!ring && _ring.isAnimating) {
+      _ring.reset();
+    }
+    final label = unread > 99 ? '99+' : '$unread';
+    return Tooltip(
+      message: 'الإشعارات',
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: [
+          // Same circle as the account button next to the logo.
+          Material(
+            color: const Color(0x24FFF9EE),
+            shape: const CircleBorder(
+              side: BorderSide(color: Color(0x40FFF9EE)),
+            ),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: _open,
+              child: SizedBox(
+                width: 40,
+                height: 40,
+                child: Center(
+                  child: RotationTransition(
+                    turns: _ringTurns,
+                    alignment: const Alignment(0, -.8),
+                    child: const Icon(
+                      Icons.notifications_none_rounded,
+                      size: 23,
+                      color: _cream,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (unread > 0)
+            PositionedDirectional(
+              end: -3,
+              top: -3,
+              child: IgnorePointer(
+                child: Container(
+                  key: const Key('notification-bell-badge'),
+                  constraints: const BoxConstraints(minWidth: 19),
+                  height: 19,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _gold,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: _forest, width: 2),
+                  ),
+                  child: Text(
+                    label,
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(
+                      color: Color(0xFF063E2D),
+                      fontSize: 10.5,
+                      height: 1,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.onDark) return _buildOnDark(context);
     return Badge(
       isLabelVisible: unread > 0,
       largeSize: 16,

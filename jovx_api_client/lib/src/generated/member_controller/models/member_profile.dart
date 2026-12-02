@@ -97,6 +97,15 @@ class const MemberProfile({
   final int? familySlots,
 
   @JsonKey(
+    includeIfNull: false,
+    fromJson: MemberProfile._read_paidAmount,
+    toJson: MemberProfile._write_paidAmount,
+  )
+  final int? paidAmount,
+
+  @JsonKey(includeIfNull: false) final String? paidCurrency,
+
+  @JsonKey(
     readValue: MemberProfile._extras,
     fromJson: MemberProfile._readExtras,
     includeToJson: false,
@@ -122,6 +131,8 @@ class const MemberProfile({
     "daysRemaining",
     "planId",
     "familySlots",
+    "paidAmount",
+    "paidCurrency",
   };
 
   factory MemberProfile.fromJson(Map<String, Object?> json) =>
@@ -152,6 +163,8 @@ class const MemberProfile({
   static int? _read_familySlots(Object? value) =>
       value == null ? null : value as int;
   static Object? _write_familySlots(int? value) => value;
+  static int? _read_paidAmount(Object? value) => value as int?;
+  static Object? _write_paidAmount(int? value) => value;
   static Object? _extras(Map map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,

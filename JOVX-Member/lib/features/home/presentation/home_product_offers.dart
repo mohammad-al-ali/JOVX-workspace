@@ -18,16 +18,7 @@ class HomeProductOffers extends StatelessWidget {
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: store,
     builder: (context, _) {
-      final discounts = homeRankedProducts(
-        store.products,
-        byViews: false,
-        views: store.viewCountFor,
-      );
-      final viewed = homeRankedProducts(
-        store.products,
-        byViews: true,
-        views: store.viewCountFor,
-      );
+      final viewed = homeMostViewed(store.products, views: store.viewCountFor);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -42,44 +33,26 @@ class HomeProductOffers extends StatelessWidget {
               icon: const Icon(Icons.refresh),
               label: const Text('تعذر تحديث المنتجات · إعادة المحاولة'),
             ),
-          _section(
-            context,
-            'أكبر الخصومات',
-            Icons.local_offer_outlined,
-            discounts,
-            false,
-          ),
-          _section(
-            context,
-            'الأكثر مشاهدة',
-            Icons.visibility_outlined,
-            viewed,
-            true,
-          ),
+          _mostViewed(context, 'الأكثر مشاهدة', viewed),
         ],
       );
     },
   );
-  Widget _section(
+
+  Widget _mostViewed(
     BuildContext context,
     String title,
-    IconData icon,
     List<StoreProduct> rows,
-    bool views,
   ) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const SizedBox(height: 22),
-      HomeV3SectionTitle(title: title, icon: icon),
+      HomeV3SectionTitle(title: title, icon: Icons.visibility_outlined),
       const SizedBox(height: 12),
       if (rows.isEmpty && !store.loadingCatalog && store.catalogError.isEmpty)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Text(
-            views
-                ? 'ستظهر هنا المنتجات عند تسجيل مشاهدات لها.'
-                : 'لا توجد خصومات متاحة حالياً.',
-          ),
+        const Padding(
+          padding: EdgeInsets.only(bottom: 8),
+          child: Text('ستظهر هنا المنتجات عند تسجيل مشاهدات لها.'),
         ),
       LayoutBuilder(
         builder: (context, c) {
@@ -92,14 +65,14 @@ class HomeProductOffers extends StatelessWidget {
             runSpacing: 14,
             children: [
               for (final product in rows)
-                SizedBox(width: width, child: _card(context, product, views)),
+                SizedBox(width: width, child: _card(context, product)),
             ],
           );
         },
       ),
     ],
   );
-  Widget _card(BuildContext context, StoreProduct p, bool views) => Material(
+  Widget _card(BuildContext context, StoreProduct p) => Material(
     color: homeCardCream,
     borderRadius: BorderRadius.circular(22),
     clipBehavior: Clip.antiAlias,
@@ -134,28 +107,24 @@ class HomeProductOffers extends StatelessWidget {
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: views ? const Color(0xB9002018) : homeCardGold,
+                    color: const Color(0xB9002018),
                     borderRadius: BorderRadius.circular(JovxRadii.sm),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (views) ...[
-                        const Icon(
-                          Icons.visibility_outlined,
-                          color: Colors.white,
-                          size: 15,
-                        ),
-                        const SizedBox(width: 4),
-                      ],
+                      const Icon(
+                        Icons.visibility_outlined,
+                        color: Colors.white,
+                        size: 15,
+                      ),
+                      const SizedBox(width: 4),
                       Text(
-                        views
-                            ? '${store.viewCountFor(p)}'
-                            : '${p.discountPercent}٪',
-                        style: TextStyle(
-                          color: views ? Colors.white : homeCardForest,
+                        '${store.viewCountFor(p)}',
+                        style: const TextStyle(
+                          color: Colors.white,
                           fontWeight: FontWeight.w700,
-                          fontSize: views ? 12 : 18,
+                          fontSize: 12,
                         ),
                       ),
                     ],
@@ -173,10 +142,7 @@ class HomeProductOffers extends StatelessWidget {
                   p.seller,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: JovxColors.gray,
-                    fontSize: 12,
-                  ),
+                  style: const TextStyle(color: JovxColors.gray, fontSize: 12),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -239,17 +205,6 @@ class HomeProductOffers extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (!views)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                      '${store.viewCountFor(p)} مشاهدة',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: JovxColors.gray,
-                      ),
-                    ),
-                  ),
               ],
             ),
           ),

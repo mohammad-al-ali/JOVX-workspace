@@ -2,13 +2,12 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
 import 'package:jovx_flutter_clean/features/points/data/points_repository.dart';
-import 'package:jovx_flutter_clean/features/points/domain/points_models.dart';
 
 class PendingPoints extends PointsRepository {
-  final pending = <Completer<PointsSnapshot>>[];
+  final pending = <Completer<int>>[];
   @override
-  Future<PointsSnapshot> load() {
-    final request = Completer<PointsSnapshot>();
+  Future<int> balance() {
+    final request = Completer<int>();
     pending.add(request);
     return request.future;
   }
@@ -30,9 +29,9 @@ void main() {
     controller.addListener(() => notifications++);
     final older = controller.refreshPointsBalance();
     final newer = controller.refreshPointsBalance();
-    repo.pending[1].complete(PointsSnapshot.fromJson({'balance': 20}));
+    repo.pending[1].complete(20);
     await newer;
-    repo.pending[0].complete(PointsSnapshot.fromJson({'balance': 10}));
+    repo.pending[0].complete(10);
     await older;
     expect(controller.pointsBalance, 20);
     expect(notifications, 1);
@@ -44,7 +43,7 @@ void main() {
     addTearDown(controller.dispose);
     final request = controller.refreshPointsBalance();
     controller.signedIn = false;
-    repo.pending.single.complete(PointsSnapshot.fromJson({'balance': 99}));
+    repo.pending.single.complete(99);
     await request;
     expect(controller.pointsBalance, 0);
   });

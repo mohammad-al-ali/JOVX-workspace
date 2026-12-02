@@ -2,6 +2,11 @@ import '../../../core/storage/member_snapshot_cache.dart';
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:dio/dio.dart' show DioException;
+import 'package:jovx_api_client/jovx_api_client.dart' as spring;
+
+import '../../../core/network/api_error_bridge.dart';
+import '../../../core/network/api_providers.dart';
 import '../../../core/network/jovx_api.dart';
 import '../../../core/network/jovx_endpoints.dart';
 import '../../../core/storage/home_swr_cache.dart';
@@ -17,16 +22,34 @@ class PointsRepository {
   final SessionStore sessions;
   final HomeSwrCache homeCache;
   final PointsRedemptionKeyStore redemptionKeys;
+  final spring.JovxApi? _springApi;
 
   PointsRepository({
     JovxApi? api,
+    spring.JovxApi? springApi,
     SessionStore? sessions,
     HomeSwrCache? homeCache,
     PointsRedemptionKeyStore? redemptionKeys,
   })  : api = api ?? JovxApi(),
         sessions = sessions ?? SessionStore(),
         homeCache = homeCache ?? HomeSwrCache(),
-        redemptionKeys = redemptionKeys ?? PointsRedemptionKeyStore();
+        redemptionKeys = redemptionKeys ?? PointsRedemptionKeyStore(),
+        _springApi = springApi;
+
+  /// The member's current points balance from the Spring API
+  /// (`GET /member/points`). The history and missions below are not migrated.
+  Future<int> balance() async {
+    if (await sessions.readMember() == null) {
+      throw JovxApiException('AUTH_REQUIRED');
+    }
+    final spring.JovxApi client =
+        _springApi ?? appContainer.read(jovxApiProvider);
+    try {
+      return (await client.pointsController.balance()).balance ?? 0;
+    } on DioException catch (error) {
+      throw legacyApiException(error);
+    }
+  }
 
   Future<PointsSnapshot> load() async {
     if (await sessions.readMember() == null) throw JovxApiException('AUTH_REQUIRED');

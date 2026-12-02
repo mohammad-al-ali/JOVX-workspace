@@ -110,6 +110,8 @@ class const SaleView({
   @JsonKey(disallowNullValue: true, includeIfNull: false)
   final CancellationView? cancellation,
 
+  @JsonKey(includeIfNull: false) final String? buyerName,
+
   @JsonKey(
     readValue: SaleView._extras,
     fromJson: SaleView._readExtras,
@@ -136,6 +138,7 @@ class const SaleView({
     "status",
     "cancelledAt",
     "cancellation",
+    "buyerName",
   };
 
   factory SaleView.fromJson(Map<String, Object?> json) =>

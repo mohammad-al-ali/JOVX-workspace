@@ -8,12 +8,14 @@ class JovxV3BrandRow extends StatelessWidget {
   final Widget? start;
   final Widget? end;
   final double height;
+  final Color wordmarkColor;
 
   const JovxV3BrandRow({
     super.key,
     this.start,
     this.end,
     this.height = 64,
+    this.wordmarkColor = JovxColors.evergreen,
   });
 
   @override
@@ -23,7 +25,7 @@ class JovxV3BrandRow extends StatelessWidget {
       child: Row(
         children: [
           SizedBox(width: 88, child: Align(alignment: AlignmentDirectional.centerStart, child: start)),
-          const Expanded(child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: JovxWordmark(symbolSize: 23)))),
+          Expanded(child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: JovxWordmark(symbolSize: 23, color: wordmarkColor)))),
           SizedBox(width: 88, child: Align(alignment: AlignmentDirectional.centerEnd, child: end)),
         ],
       ),

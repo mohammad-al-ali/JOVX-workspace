@@ -20,6 +20,8 @@ bool _isPublic(String path) =>
 /// * only when the refresh endpoint answers 401 clears the tokens and calls [onSessionExpired]
 ///   (no answer, a server or proxy fault, or an unexpected body keeps the session),
 /// * never follows redirects: an API has none, and a redirect must not carry tokens elsewhere,
+/// * drops JSON keys whose value is `null` from every answer: the API writes absent values as
+///   `null`, while the generated models read "absent" as a missing key and reject an explicit `null`,
 /// * turns every failure into an [ApiFailure] (available as `DioException.error`).
 Dio createJovxDio({
   required String baseUrl,
@@ -37,9 +39,32 @@ Dio createJovxDio({
     headers: const {'Accept': 'application/json'},
   ));
   dio.interceptors
+    ..add(const _AbsentAsMissingInterceptor())
     ..add(_AuthInterceptor(dio, baseUrl, tokens, onSessionExpired))
     ..addAll(extraInterceptors);
   return dio;
+}
+
+/// Removes `null`-valued keys from decoded JSON answers, at any depth.
+final class _AbsentAsMissingInterceptor extends Interceptor {
+  const _AbsentAsMissingInterceptor();
+
+  @override
+  void onResponse(Response<dynamic> response, ResponseInterceptorHandler handler) {
+    response.data = _withoutNulls(response.data);
+    handler.next(response);
+  }
+
+  static Object? _withoutNulls(Object? value) {
+    if (value is Map) {
+      return <String, Object?>{
+        for (final entry in value.entries)
+          if (entry.value != null) entry.key as String: _withoutNulls(entry.value),
+      };
+    }
+    if (value is List) return [for (final item in value) _withoutNulls(item)];
+    return value;
+  }
 }
 
 final class _AuthInterceptor extends Interceptor {

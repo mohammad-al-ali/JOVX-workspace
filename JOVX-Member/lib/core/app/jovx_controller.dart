@@ -1,3 +1,4 @@
+import '../../features/card/data/offline_card_service.dart';
 import '../location/jovx_location.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
@@ -35,6 +36,7 @@ class JovxController extends ChangeNotifier {
     PointsRepository? pointsRepo,
     ExperienceRepository? experienceRepo,
     SavingsRepository? savingsRepo,
+    this.offlineCard,
     MemberAuthRepository? memberAuth,
     MemberPlaceStore? memberPlaces,
   })  : sessions = sessions ?? SessionStore(),
@@ -62,6 +64,9 @@ class JovxController extends ChangeNotifier {
   final ExperienceRepository experienceRepo;
   final StoreRepository storeRepo = StoreRepository();
   final SavingsRepository savingsRepo;
+
+  /// Offline card codes. Null where they are not available (web, tests).
+  final OfflineCardService? offlineCard;
 
   bool initializing = true;
   bool busy = false;
@@ -166,10 +171,10 @@ class JovxController extends ChangeNotifier {
     final generation = sessions.memberGeneration;
     final request = ++_pointsRefreshEpoch;
     try {
-      final snapshot = await pointsRepo.load().timeout(const Duration(seconds: 15));
+      final balance = await pointsRepo.balance().timeout(const Duration(seconds: 15));
       if (_disposed || !loggedIn || request != _pointsRefreshEpoch ||
           sessions.memberIdentity != identity || sessions.memberGeneration != generation) return;
-      acceptAuthoritativePointsBalance(snapshot.balance);
+      acceptAuthoritativePointsBalance(balance);
     } catch (_) {
       // Preserve the last confirmed balance. Pull-to-refresh retries the request.
     }
@@ -515,6 +520,8 @@ class JovxController extends ChangeNotifier {
     notifyListeners();
 
     unawaited(cache.clearMember());
+    // A new sign-in ends the earlier enrolment; the refresh enrols again.
+    await offlineCard?.wipe();
     unawaited(refreshMember());
     if (_signedOutPending) await _forgetSignedOutPending();
   }
@@ -610,6 +617,7 @@ class JovxController extends ChangeNotifier {
     error = JovxEntryStrings(appLanguage).sessionExpired;
     unawaited(cache.clearMember());
     unawaited(_forgetPlace());
+    unawaited(offlineCard?.wipe());
     _notifyAppGate();
     notifyListeners();
   }
@@ -665,6 +673,7 @@ class JovxController extends ChangeNotifier {
           sessions.clearPartner(),
           cache.clearMember(),
           memberPlaces.clear(),
+          if (offlineCard != null) offlineCard!.wipe(),
         ]);
       } catch (_) {}
     } finally {
@@ -791,6 +800,9 @@ class JovxController extends ChangeNotifier {
       return inFlight;
     }
 
+    // The app is talking to the server (start, sign-in, pull to refresh):
+    // renew the offline card enrolment too.
+    unawaited(offlineCard?.sync());
     final future = _refreshMemberNow(epoch);
     _memberRefreshInFlight = future;
     _memberRefreshInFlightEpoch = epoch;
