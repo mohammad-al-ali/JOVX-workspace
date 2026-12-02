@@ -3457,7 +3457,7 @@ class PartnerJourneyTest {
     @Test void migrationV31AddsTheTierColumnsHistoryTablePermissionAndSaleTier() throws Exception {
         assertEquals(3,jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.columns WHERE table_name='partner_owners' AND column_name IN ('tier','tier_until','tier_since')",Integer.class));
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.columns WHERE table_name='sales' AND column_name='partner_tier'",Integer.class));
-        assertEquals(6,jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.columns WHERE table_name='partner_tier_changes'",Integer.class));
+        assertEquals(8,jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.columns WHERE table_name='partner_tier_changes'",Integer.class),"with old_tier and old_until");
         assertEquals("ADMIN",jdbc.queryForObject("SELECT level FROM permissions WHERE id=45 AND \"key\"='partner.tier.manage'",String.class));
         String id=partner().created().text("partnerId");
         assertThrows(Exception.class,()->jdbc.update("UPDATE partner_owners SET tier='PLATINUM',tier_until=current_date,tier_since=now() WHERE id=?",id),"only gold, silver or bronze");
@@ -3498,9 +3498,12 @@ class PartnerJourneyTest {
         TIME.advance(Duration.ofMinutes(5));
         assertEquals(204,setTier(admin.access(),owner,"GOLD",damascusToday().plusDays(60)).status());
         assertEquals(since,jdbc.queryForObject("SELECT tier_since FROM partner_owners WHERE id=?",java.sql.Timestamp.class,id),"extending keeps the start");
+        // The test clock is fixed: move it between changes so ORDER BY created_at gives the order they were made in.
+        TIME.advance(Duration.ofMinutes(1));
         assertEquals(204,setTier(admin.access(),owner,"SILVER",until).status());
         assertTrue(jdbc.queryForObject("SELECT tier_since FROM partner_owners WHERE id=?",java.sql.Timestamp.class,id).after(since),"another tier starts again");
 
+        TIME.advance(Duration.ofMinutes(1));
         assertEquals(204,setTier(admin.access(),owner,"REGULAR",null).status());
         assertNull(jdbc.queryForObject("SELECT tier FROM partner_owners WHERE id=?",String.class,id));
         assertEquals(4,jdbc.queryForObject("SELECT COUNT(*) FROM partner_tier_changes WHERE partner_id=?",Integer.class,id));
