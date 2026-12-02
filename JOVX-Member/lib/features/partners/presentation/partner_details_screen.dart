@@ -13,7 +13,6 @@ import '../../../core/design/jovx_shadows.dart';
 import '../../../core/storage/jovx_disk_image_cache.dart';
 import '../../../core/widgets/jovx_cached_network_image.dart';
 import '../../catalog/data/catalog_repository.dart';
-import '../../card/presentation/card_screen.dart';
 import '../../experience/data/experience_repository.dart';
 import '../../store/domain/store_models.dart';
 import '../../store/presentation/store_controller.dart';
@@ -22,8 +21,8 @@ import '../../store/presentation/store_widgets.dart';
 import '../../store/presentation/store_member_gate.dart';
 import '../domain/partner_experience_utils.dart';
 import 'partner_cover_template.dart';
+import 'partner_offer_card.dart';
 import 'package:jovx_flutter_clean/core/utils/jovx_currency.dart';
-import '../../../core/widgets/jovx_dialogs.dart';
 import '../../../core/design/jovx_spacing.dart';
 import '../../../core/widgets/jovx_snack.dart';
 
@@ -51,7 +50,6 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
   final TextEditingController _storeSearchController = TextEditingController();
   Color? _partnerAccent;
   int _selectedTab = 0;
-  bool _openingCard = false;
   String _storeCategory = 'الكل';
   String _storeSort = 'recommended';
   String _storeQuery = '';
@@ -307,8 +305,6 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
 
         return Scaffold(
           backgroundColor: JovxColors.softWhite,
-          bottomNavigationBar:
-              _hasPrimaryReachActions ? _bottomReachBar(context) : null,
           body: AnimatedContainer(
             duration: const Duration(milliseconds: 320),
             curve: Curves.easeOutCubic,
@@ -332,23 +328,13 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   sliver: SliverToBoxAdapter(child: _hero(context, favorite)),
                 ),
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                  sliver: SliverToBoxAdapter(
-                    child: FilledButton.icon(
-                      onPressed: _openMembershipCard,
-                      icon: const Icon(Icons.qr_code_rounded),
-                      label: const Text('استخدم بطاقتي'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: _accentDeep,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 14,
-                        ),
-                      ),
-                    ),
+                // Call, WhatsApp and directions sit right under the partner,
+                // where "use my card" was; the card is the bottom bar's button.
+                if (_hasPrimaryReachActions)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                    sliver: SliverToBoxAdapter(child: _reachRow(context)),
                   ),
-                ),
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                   sliver: SliverToBoxAdapter(
@@ -370,82 +356,13 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
                   )
                 else
                   ..._storeSlivers(context, partnerProducts),
-                SliverToBoxAdapter(
-                  child: SizedBox(height: _hasPrimaryReachActions ? 18 : 34),
-                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 34)),
                 ],
               ),
             ),
           ),
         );
       },
-    );
-  }
-
-  Future<void> _openMembershipCard() async {
-    if (_openingCard) return;
-    _openingCard = true;
-    try {
-      if (!controller.loggedIn) {
-        final go = await showJovxConfirm(
-          context,
-          title: 'تسجيل الدخول مطلوب',
-          body: 'سجّل دخولك لعرض بطاقتك واستخدامها لدى الشريك.',
-          confirmText: 'تسجيل الدخول',
-        );
-        if (!go || !mounted) return;
-        Navigator.of(context).popUntil((route) => route.isFirst);
-        if (controller.guest) {
-          controller.leaveGuest();
-        } else {
-          await controller.logout();
-        }
-        return;
-      }
-      await Navigator.of(context).push<void>(
-        MaterialPageRoute(
-          builder: (_) => Scaffold(
-            appBar: AppBar(title: const Text('استخدم بطاقتي')),
-            body: AnimatedBuilder(
-              animation: controller,
-              builder: (_, _) => CardScreen(controller: controller),
-            ),
-          ),
-        ),
-      );
-    } finally {
-      _openingCard = false;
-    }
-  }
-
-  Widget _discountTerms(BuildContext context) {
-    final terms = partner.benefitDescription.trim();
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: _accentSoft,
-        borderRadius: BorderRadius.circular(JovxRadii.md),
-        border: Border.all(color: _accentLine),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'تفاصيل وشروط الخصم',
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            terms.isNotEmpty
-                ? terms
-                : 'لم تُضف تفاصيل ما يشمله الخصم واستثناءاته بعد. تأكد من الشريك قبل الشراء.',
-            style: const TextStyle(fontSize: 13, height: 1.6),
-          ),
-        ],
-      ),
     );
   }
 
@@ -577,13 +494,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
         const SizedBox(height: 14),
         _sectionTitle(context, 'خصمك هنا', Icons.local_offer_outlined),
         const SizedBox(height: 8),
-        _offers(context),
-        const SizedBox(height: 8),
-        _discountTerms(context),
-        if (showFirstSavingHint) ...[
-          const SizedBox(height: 4),
-          const _FirstSavingHint(),
-        ],
+        ..._offerCards(showFirstSavingHint: showFirstSavingHint),
       ]);
     }
     if (partnerHasMeaningfulAbout(partner)) {
@@ -1559,7 +1470,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
       partner.whatsapp.trim().isNotEmpty ||
       _preferredBranch() != null;
 
-  Widget _bottomReachBar(BuildContext context) {
+  Widget _reachRow(BuildContext context) {
     final actions = <Widget>[];
     final directionsBranch = _preferredBranch();
 
@@ -1617,34 +1528,14 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
       );
     }
 
-    return SafeArea(
-      top: false,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
-        decoration: BoxDecoration(
-          color: JovxColors.white,
-          border: Border(
-            top: BorderSide(
-              color: JovxColors.lightGray.withValues(alpha: .85),
-            ),
-          ),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x120D1B16),
-              blurRadius: 18,
-              offset: Offset(0, -5),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            for (var index = 0; index < actions.length; index++) ...[
-              if (index > 0) const SizedBox(width: 8),
-              actions[index],
-            ],
-          ],
-        ),
-      ),
+    return Row(
+      key: const Key('partner-reach-row'),
+      children: [
+        for (var index = 0; index < actions.length; index++) ...[
+          if (index > 0) const SizedBox(width: 8),
+          actions[index],
+        ],
+      ],
     );
   }
 
@@ -1728,64 +1619,105 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
     return hasCoordinates || hasAddress;
   }
 
-  Widget _offers(BuildContext context) {
+  /// The discount cards, one per offer. With a single offer what it covers and
+  /// the first-use hint are part of its card; with several they follow on a
+  /// card of their own.
+  List<Widget> _offerCards({required bool showFirstSavingHint}) {
+    final benefit = partner.benefitDescription.trim();
+    final terms = benefit.isNotEmpty
+        ? benefit
+        : 'لم تُضف تفاصيل ما يشمله الخصم واستثناءاته بعد. تأكد من الشريك قبل الشراء.';
+    String subtitle(String value) => value.contains('%')
+        ? 'خصم على الفاتورة لأعضاء JOVX'
+        : 'ميزة لأعضاء JOVX';
+
     if (partner.offers.isEmpty) {
-      final benefit = partner.benefitDescription.trim();
       final discount = partner.defaultDiscount > 0
           ? partner.defaultDiscount
           : partner.discount;
-      return _BenefitCard(
-        value: discount > 0 ? '${_discount(discount)}%' : 'ميزة',
-        title: partnerCleanBenefitTitle(
-          benefit,
-          discount: discount,
-          fallback: 'خصم العضوية',
+      final value = discount > 0 ? '${_discount(discount)}%' : 'ميزة';
+      return [
+        PartnerOfferCard(
+          value: value,
+          title: partnerCleanBenefitTitle(
+            benefit,
+            discount: discount,
+            fallback: 'خصم العضوية',
+          ),
+          subtitle: subtitle(value),
+          terms: terms,
+          showFirstSavingHint: showFirstSavingHint,
         ),
-        details: const [],
-      );
+      ];
     }
 
-    return Column(
-      children: partner.offers.map((offer) {
-        final details = <String>[];
-        final branch = _offerBranch(offer);
-        if (branch.isNotEmpty) {
-          details.add('متاح في $branch');
-        }
-        if (offer.minBillSyp > 0) {
-          details.add('الحد الأدنى للفاتورة ${_money(offer.minBillSyp)} SYP');
-        }
-        if (offer.maxDiscountSyp > 0) {
-          details.add('الحد الأعلى للتوفير ${_money(offer.maxDiscountSyp)} SYP');
-        }
-        if (offer.usageLimitPerMember != null) {
-          details.add('متاح ${offer.usageLimitPerMember} مرة لكل عضو');
-        }
-        if (offer.startsAt != null) {
-          details.add('يبدأ في ${_date(offer.startsAt!)}');
-        }
-        if (offer.endsAt != null) {
-          details.add('متاح حتى ${_date(offer.endsAt!)}');
-        }
+    final single = partner.offers.length == 1;
+    return [
+      for (var i = 0; i < partner.offers.length; i++) ...[
+        if (i > 0) const SizedBox(height: 8),
+        _offerCard(
+          partner.offers[i],
+          subtitle: subtitle(partnerOfferValueLabel(partner.offers[i])),
+          terms: single ? terms : null,
+          showFirstSavingHint: single && showFirstSavingHint,
+        ),
+      ],
+      if (!single) ...[
+        const SizedBox(height: 8),
+        PartnerOfferNotes(
+          terms: terms,
+          showFirstSavingHint: showFirstSavingHint,
+        ),
+      ],
+    ];
+  }
 
-        final fallback = partnerCleanBenefitTitle(
+  Widget _offerCard(
+    PartnerOffer offer, {
+    required String subtitle,
+    required String? terms,
+    required bool showFirstSavingHint,
+  }) {
+    final branch = _offerBranch(offer);
+    final uses = offer.usageLimitPerMember;
+    return PartnerOfferCard(
+      key: ValueKey('partner-offer-${offer.id}'),
+      value: partnerOfferValueLabel(offer),
+      title: partnerOfferDisplayTitle(
+        offer,
+        fallback: partnerCleanBenefitTitle(
           partner.benefitDescription,
           discount: offer.discount,
           fallback: 'خصم العضوية',
-        );
-
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: _BenefitCard(
-            value: partnerOfferValueLabel(offer),
-            title: partnerOfferDisplayTitle(
-              offer,
-              fallback: fallback,
-            ),
-            details: details,
+        ),
+      ),
+      subtitle: subtitle,
+      conditions: [
+        if (offer.minBillSyp > 0)
+          PartnerOfferFact(
+            'الحد الأدنى للفاتورة',
+            '${_money(offer.minBillSyp)} ل.س',
           ),
-        );
-      }).toList(),
+        if (offer.maxDiscountSyp > 0)
+          PartnerOfferFact(
+            'الحد الأعلى للتوفير',
+            '${_money(offer.maxDiscountSyp)} ل.س',
+          ),
+        if (uses != null)
+          PartnerOfferFact(
+            'الاستخدام',
+            uses == 1 ? 'مرة لكل عضو' : '$uses مرات لكل عضو',
+          ),
+        if (branch.isNotEmpty) PartnerOfferFact('متاح في', branch),
+      ],
+      period: [
+        if (offer.startsAt != null)
+          PartnerOfferFact('يبدأ في', _date(offer.startsAt!), ltr: true),
+        if (offer.endsAt != null)
+          PartnerOfferFact('متاح حتى', _date(offer.endsAt!), ltr: true),
+      ],
+      terms: terms,
+      showFirstSavingHint: showFirstSavingHint,
     );
   }
 
@@ -2261,191 +2193,6 @@ class _PremiumDetailTag extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _FirstSavingHint extends StatelessWidget {
-  const _FirstSavingHint();
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(start: 3, end: 3, top: 2),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.auto_awesome_outlined,
-            size: 14,
-            color: JovxColors.warmAccent,
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              'قدّم عضويتك عند الدفع وابدأ أول توفيرك هنا.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: JovxColors.gray,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BenefitCard extends StatelessWidget {
-  final String value;
-  final String title;
-  final List<String> details;
-
-  const _BenefitCard({
-    required this.value,
-    required this.title,
-    required this.details,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isPercent = value.contains('%');
-    final isCash = value.contains(r'$');
-    final isGeneric = !isPercent && !isCash;
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: BoxDecoration(
-        color: JovxColors.white,
-        borderRadius: BorderRadius.circular(JovxRadii.lg),
-        border: Border.all(color: JovxColors.lightGray),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x080D1B16),
-            blurRadius: 14,
-            offset: Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 74,
-            child: isGeneric
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.redeem_outlined,
-                        color: JovxColors.warmAccent,
-                        size: 24,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        value,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: JovxColors.evergreen,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  )
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        isCash ? 'وفّر' : 'خصم',
-                        style: const TextStyle(
-                          color: JovxColors.gray,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 1),
-                      Text(
-                        value,
-                        textAlign: TextAlign.center,
-                        textDirection: TextDirection.ltr,
-                        style: TextStyle(
-                          color: JovxColors.evergreen,
-                          fontSize: isPercent ? 25 : 21,
-                          fontWeight: FontWeight.w700,
-                          height: 1.0,
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
-          Container(
-            width: 2,
-            height: details.isEmpty ? 42 : 58,
-            margin: const EdgeInsetsDirectional.only(start: 4, end: 12),
-            decoration: BoxDecoration(
-              color: JovxColors.warmAccent.withValues(alpha: .72),
-              borderRadius: BorderRadius.circular(JovxRadii.pill),
-            ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: JovxColors.ink,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    height: 1.35,
-                  ),
-                ),
-                if (details.isNotEmpty) ...[
-                  const SizedBox(height: 7),
-                  Wrap(
-                    spacing: 5,
-                    runSpacing: 5,
-                    children: [
-                      for (final detail in details)
-                        _OfferMetaPill(text: detail),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _OfferMetaPill extends StatelessWidget {
-  final String text;
-
-  const _OfferMetaPill({
-    required this.text,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: JovxColors.mintSoft.withValues(alpha: .62),
-        borderRadius: BorderRadius.circular(JovxRadii.pill),
-      ),
-      child: Text(
-        text,
-        style: const TextStyle(
-          color: JovxColors.gray,
-          fontSize: 9.5,
-          fontWeight: FontWeight.w700,
-          height: 1.2,
-        ),
       ),
     );
   }
