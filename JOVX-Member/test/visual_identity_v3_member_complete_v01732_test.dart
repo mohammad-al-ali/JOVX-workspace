@@ -23,6 +23,9 @@ void main() {
     expect(cart, contains('توفير العضوية'));
     expect(points, contains('النقاط والمكافآت'));
     expect(savings, contains('تفاصيل التوفير'));
+    // One currency label across the app's savings views (owner, 2026-12-03).
+    expect(savings, contains("const _currency = 'ل.س';"));
+    expect(savings, isNot(contains(' SYP')));
     expect(profile, contains("'حسابي'"));
     expect(login, contains('JovxWordmark'));
     expect(login, isNot(contains('jovx_logo_gold.png')));
