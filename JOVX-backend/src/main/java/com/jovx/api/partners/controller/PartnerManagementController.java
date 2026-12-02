@@ -17,11 +17,13 @@ import org.springframework.web.bind.annotation.*;
 @Profile("local-postgres")
 public class PartnerManagementController {
   private static final String ADMIN_READ =
-      "hasRole('SUPER_ADMIN') or hasAnyAuthority('partner.create','partner.store.manage','partner.suspend')";
+      "hasRole('SUPER_ADMIN') or hasAnyAuthority('partner.create','partner.store.manage','partner.suspend',"
+          + "'partner.tier.manage')";
   private static final String ADMIN_SUSPEND = "hasRole('SUPER_ADMIN') or hasAuthority('partner.suspend')";
   private static final String ADMIN_CREATE = "hasRole('SUPER_ADMIN') or hasAuthority('partner.create')";
   private static final String ADMIN_STORES =
       "hasRole('SUPER_ADMIN') or hasAuthority('partner.store.manage')";
+  private static final String ADMIN_TIER = "hasRole('SUPER_ADMIN') or hasAuthority('partner.tier.manage')";
   private static final String ADMIN_PIN = "hasRole('SUPER_ADMIN') or hasAuthority('partner.pin.reset')";
   private static final String OWNER = "hasRole('PARTNER')";
   private final PartnerManagementService partners;
@@ -91,6 +93,19 @@ public class PartnerManagementController {
       @PathVariable UUID partnerId,
       @Valid @RequestBody DiscountRequest body) {
     partners.discount(id(actor), sid(actor), partnerId, body.discountPercent());
+  }
+
+  @PutMapping("/api/v1/admin/partners/{partnerId}/tier")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @PreAuthorize(ADMIN_TIER)
+  @io.swagger.v3.oas.annotations.Operation(
+      operationId = "setPartnerTier", summary = "Give a partner a tier until a date, or make it regular",
+      description = "GOLD, SILVER or BRONZE needs expiresOn (YYYY-MM-DD, the last day in Asia/Damascus time); at the end"
+          + " of that day the partner is regular again with no further call. REGULAR takes effect at once and refuses"
+          + " expiresOn. Errors: 400 INVALID_TIER or INVALID_TIER_EXPIRY, 404 PARTNER_NOT_FOUND, 409 PARTNER_TERMINATED.")
+  public void tier(
+      JwtAuthenticationToken actor, @PathVariable UUID partnerId, @Valid @RequestBody TierRequest body) {
+    partners.tier(id(actor), sid(actor), partnerId, body.tier(), body.expiresOn());
   }
 
   @PutMapping("/api/v1/admin/partners/{partnerId}/pin")

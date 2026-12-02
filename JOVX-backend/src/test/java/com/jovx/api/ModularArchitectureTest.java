@@ -28,6 +28,8 @@ class ModularArchitectureTest {
         "SessionController#session",
         "MemberController#claim", "MemberController#publicPlans", "MemberController#avatarImage",
         "PublicPartnerController#partners", "ReferenceDefaultsController#publicDefaults",
+        // Stores directory with tiers and Home featured partners: public like the catalog (owner decision 2026-12-01).
+        "PublicPartnerController#stores", "PublicPartnerController#featuredPartners",
         "ReleaseController#check", "LegalDocumentController#readLegalDocument",
         // Token-protected, not role-protected: the release pipeline has no account (owner decision 2026-11-24).
         "ReleaseCiController#publishLatest",

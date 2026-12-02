@@ -49,14 +49,18 @@ public class PartnerWorkspaceService {
           var stores = repository.activeStores(partner.id());
           if (owner)
             return new WorkspaceResponse(
-                partner.id(), true, partner.minimumDiscountPercent(), stores, Set.of());
+                partner.id(), true, partner.minimumDiscountPercent(), stores, Set.of(),
+                partner.tier().name(), partner.tierExpiresOn(), partner.tier().pointsPercent());
           var assigned = lookup.employeeStores(actor);
           return new WorkspaceResponse(
               partner.id(),
               false,
               partner.minimumDiscountPercent(),
               stores.stream().filter(st -> assigned.contains(st.id())).toList(),
-              new TreeSet<>(employees.effectivePermissions(actor)));
+              new TreeSet<>(employees.effectivePermissions(actor)),
+              partner.tier().name(),
+              partner.tierExpiresOn(),
+              partner.tier().pointsPercent());
         });
   }
 }

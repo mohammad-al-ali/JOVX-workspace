@@ -77,6 +77,7 @@ class FamilyBuyerTest {
     when(partner.id()).thenReturn(partnerId);
     when(partner.active()).thenReturn(true);
     when(partner.minimumDiscountPercent()).thenReturn(java.math.BigDecimal.TEN);
+    when(partner.tier()).thenReturn(com.jovx.api.partners.api.PartnerTier.REGULAR);
     var store = mock(StoreRef.class);
     when(store.id()).thenReturn(storeId);
     when(store.active()).thenReturn(true);
@@ -93,7 +94,7 @@ class FamilyBuyerTest {
   private Sale sale(UUID buyer) {
     return new Sale(UUID.randomUUID(), UUID.randomUUID(), "digest", partnerId, storeId, holder, cardId,
         UUID.randomUUID(), SaleKind.FREE, "SYP", 100_000, 10_000, 90_000, java.math.BigDecimal.TEN, 50, seller, NOW,
-        SaleStatus.COMPLETED, null, buyer);
+        SaleStatus.COMPLETED, null, buyer, null);
   }
 
   @Test

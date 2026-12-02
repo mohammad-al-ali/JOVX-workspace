@@ -83,9 +83,12 @@ public final class CatalogModels {
       return value.setScale(0, RoundingMode.HALF_UP).longValueExact();
     }
 
-    /** Decisions 11, 14: at least 2% of the price before discount (10,000 → 200; 12,345 → 247). */
+    /**
+     * Decisions 11, 14: at least 2% of the price before discount (10,000 → 200; 12,345 → 247). This is the base
+     * minimum a partner may set; a tier raises what members earn, not what a partner may enter.
+     */
     public static long minimumPoints(long priceAmount) {
-      return halfUp(BigDecimal.valueOf(priceAmount).multiply(new BigDecimal("0.02")));
+      return com.jovx.api.partners.api.PartnerTier.REGULAR.minimumPoints(priceAmount);
     }
 
     /** Decision 65: automatic member price = price × (1 − minimum discount%) rounded half-up. */

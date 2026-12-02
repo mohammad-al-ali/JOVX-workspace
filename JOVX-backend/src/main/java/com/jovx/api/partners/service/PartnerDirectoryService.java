@@ -1,22 +1,124 @@
 package com.jovx.api.partners.service;
 
+import com.jovx.api.common.DomainException;
+import com.jovx.api.common.DomainException.Kind;
+import com.jovx.api.partners.api.PartnerTier;
+import com.jovx.api.partners.api.StoreProductSearch;
+import com.jovx.api.partners.dto.PartnerDtos.FeaturedPartnerItem;
+import com.jovx.api.partners.dto.PartnerDtos.FeaturedPartnerList;
+import com.jovx.api.partners.dto.PartnerDtos.PublicStoreItem;
+import com.jovx.api.partners.dto.PartnerDtos.PublicStorePage;
+import com.jovx.api.partners.model.PartnerModels.DirectoryRow;
+import com.jovx.api.partners.model.PartnerModels.DirectoryStore;
 import com.jovx.api.partners.model.PartnerModels.PublicStore;
+import com.jovx.api.partners.model.PartnerTiers;
 import com.jovx.api.partners.repository.PartnerRepository;
-import java.util.List;
+import java.time.Clock;
+import java.util.*;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
+/** Guest and member browsing of stores: the old flat list, the tier-ordered list and the Home featured section. */
 @Service
 @Profile("local-postgres")
 public class PartnerDirectoryService {
+  static final int MAX_TEXT = 100, DEFAULT_LIMIT = 20, MAX_LIMIT = 50, MAX_OFFSET = 10_000, MAX_FEATURED = 6;
   private final PartnerRepository repository;
+  private final StoreProductSearch products;
+  private final Clock clock;
 
-  public PartnerDirectoryService(PartnerRepository repository) {
+  public PartnerDirectoryService(PartnerRepository repository, StoreProductSearch products, Clock clock) {
     this.repository = repository;
+    this.products = products;
+    this.clock = clock;
   }
 
   /** Active stores of active partners; the discount shown is the partner-wide minimum. */
   public List<PublicStore> publicDirectory(java.util.UUID city) {
     return repository.publicDirectory(city);
+  }
+
+  /**
+   * The public stores list. DEFAULT sort, and any search, city or category filter without an explicit sort, show
+   * gold, silver, bronze, then regular, with daily turns inside each tier. An explicit sort (NEAREST,
+   * DISCOUNT_DESC, NAME) is kept exactly, with no tier priority and no turns.
+   */
+  public PublicStorePage stores(
+      String text, UUID cityId, UUID categoryId, String tier, String sort, Double lat, Double lng,
+      Integer offset, Integer limit) {
+    String q = text == null || text.isBlank() ? null : text.strip();
+    if (q != null && (q.length() > MAX_TEXT || q.chars().anyMatch(c -> c < 0x20 || c == 0x7F))) throw invalid();
+    String filter = tier == null || tier.isBlank() ? null : tier;
+    if (filter != null && !Set.of("FEATURED", "GOLD", "SILVER", "BRONZE", "REGULAR").contains(filter)) throw invalid();
+    String order = sort == null || sort.isBlank() ? "DEFAULT" : sort;
+    if (!Set.of("DEFAULT", "NEAREST", "DISCOUNT_DESC", "NAME").contains(order)) throw invalid();
+    if ((lat == null) != (lng == null)) throw invalid();
+    if (lat != null && (lat.isNaN() || lng.isNaN() || Math.abs(lat) > 90 || Math.abs(lng) > 180)) throw invalid();
+    if ("NEAREST".equals(order) && lat == null) throw invalid();
+    int from = offset == null ? 0 : offset, size = limit == null ? DEFAULT_LIMIT : limit;
+    if (from < 0 || from > MAX_OFFSET || size < 1 || size > MAX_LIMIT) throw invalid();
+
+    var today = PartnerTiers.today(clock);
+    var selling = q == null ? Set.<UUID>of() : products.storesSelling(q);
+    var rows = rows(repository.directoryRows(q, cityId, categoryId, selling), today);
+    if (filter != null) {
+      var wanted = rows.stream().filter(r -> "FEATURED".equals(filter) ? r.tier().featured()
+          : r.tier() == PartnerTier.valueOf(filter)).toList();
+      rows = wanted;
+    }
+    List<DirectoryStore> ordered = switch (order) {
+      case "NEAREST" -> sorted(rows, Comparator.comparing((DirectoryStore r) -> distance(r, lat, lng),
+          Comparator.nullsLast(Comparator.naturalOrder())));
+      case "DISCOUNT_DESC" -> sorted(rows, Comparator.comparing(DirectoryStore::discountPercent).reversed());
+      case "NAME" -> sorted(rows, PartnerTiers.nameOrder());
+      default -> PartnerTiers.order(rows, today.toEpochDay());
+    };
+    var page = ordered.stream().skip(from).limit(size).toList();
+    var hours = repository.hoursOf(page.stream().map(DirectoryStore::id).toList());
+    var items = page.stream().map(r -> new PublicStoreItem(r.id(), r.name(), r.categoryId(), r.category(),
+        r.discountPercent(), r.tier().name(), r.tier().pointsPercent(), null, r.contactPhone(), r.cityId(),
+        r.cityName(), r.addressName(), r.addressDetails(), r.latitude(), r.longitude(), r.description(),
+        hours.getOrDefault(r.id(), List.of()), lat == null ? null : distance(r, lat, lng))).toList();
+    return new PublicStorePage(ordered.size(), from, size, today, items);
+  }
+
+  /** Home section: up to six featured partners, one card each, in the same order as the stores list. */
+  public FeaturedPartnerList featuredPartners(UUID cityId, Integer limit) {
+    int size = limit == null ? MAX_FEATURED : limit;
+    if (size < 1 || size > MAX_FEATURED) throw invalid();
+    var today = PartnerTiers.today(clock);
+    var rows = rows(repository.directoryRows(null, cityId, null, Set.of()), today);
+    var cards = PartnerTiers.featuredPartners(rows, today.toEpochDay(), size).stream()
+        .map(c -> new FeaturedPartnerItem(c.store().id(), c.store().name(), c.store().categoryId(),
+            c.store().category(), c.store().discountPercent(), c.store().tier().name(),
+            c.store().tier().pointsPercent(), null, c.store().cityId(), c.store().cityName(), c.storeCount()))
+        .toList();
+    return new FeaturedPartnerList(cards);
+  }
+
+  private static List<DirectoryStore> rows(List<DirectoryRow> stored, java.time.LocalDate today) {
+    return stored.stream().map(r -> {
+      var tier = PartnerTiers.effective(r.tier(), r.tierUntil(), today);
+      return new DirectoryStore(r.id(), r.partnerId(), r.name(), r.categoryId(), r.category(),
+          r.discountPercent(), tier, tier.featured() ? r.tierSince() : null, r.contactPhone(), r.cityId(),
+          r.cityName(), r.addressName(), r.addressDetails(), r.latitude(), r.longitude(), r.description());
+    }).toList();
+  }
+
+  /** Explicit sorts: the given order first, then store name (Arabic collation) and id; no tier priority. */
+  private static List<DirectoryStore> sorted(List<DirectoryStore> rows, Comparator<DirectoryStore> first) {
+    var copy = new ArrayList<>(rows);
+    copy.sort(first.thenComparing(PartnerTiers.nameOrder()));
+    return copy;
+  }
+
+  /** Metres from the given point; null for a store with no map point. */
+  private static Integer distance(DirectoryStore r, Double lat, Double lng) {
+    if (lat == null || r.latitude() == null || r.longitude() == null) return null;
+    return PartnerTiers.haversine(lat, lng, r.latitude().doubleValue(), r.longitude().doubleValue());
+  }
+
+  private static DomainException invalid() {
+    return new DomainException(Kind.INVALID, "INVALID_QUERY");
   }
 }

@@ -50,7 +50,7 @@ class MemberSavingsTest {
   private Sale sale(UUID buyer) {
     return new Sale(UUID.randomUUID(), UUID.randomUUID(), "digest", UUID.randomUUID(), UUID.randomUUID(), holder,
         UUID.randomUUID(), UUID.randomUUID(), SaleKind.FREE, "SYP", 100_000, 10_000, 90_000, null, 50,
-        UUID.randomUUID(), NOW, SaleStatus.COMPLETED, null, buyer);
+        UUID.randomUUID(), NOW, SaleStatus.COMPLETED, null, buyer, null);
   }
 
   @Test

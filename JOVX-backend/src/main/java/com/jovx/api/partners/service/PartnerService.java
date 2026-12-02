@@ -5,6 +5,7 @@ import com.jovx.api.partners.dto.PartnerDtos.*;
 import com.jovx.api.partners.model.PartnerModels.*;
 import com.jovx.api.partners.repository.PartnerRepository;
 import com.jovx.api.partners.repository.ReferenceDefaultsRepository;
+import com.jovx.api.partners.model.PartnerTiers;
 import java.time.Clock;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -100,8 +101,15 @@ public class PartnerService {
         repository
             .activeOwner(account, false)
             .orElseThrow(() -> error(Kind.FORBIDDEN, "FORBIDDEN"));
+    var today = PartnerTiers.today(clock);
+    var tier = owner.tierOn(today);
     return new PartnerContextResponse(
-        owner.id(), owner.minimum(), repository.activeStores(owner.id()));
+        owner.id(),
+        owner.minimum(),
+        repository.activeStores(owner.id()),
+        tier.name(),
+        owner.expiresOn(today),
+        tier.pointsPercent());
   }
 
   public ReferenceDataResponse referenceData() {

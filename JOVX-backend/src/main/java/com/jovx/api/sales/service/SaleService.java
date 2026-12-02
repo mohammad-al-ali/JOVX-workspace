@@ -6,6 +6,7 @@ import static com.jovx.api.sales.service.Sellers.*;
 import com.jovx.api.catalog.api.ProductSales;
 import com.jovx.api.catalog.api.ProductSales.SellableProduct;
 import com.jovx.api.common.DomainException;
+import com.jovx.api.partners.api.PartnerTier;
 import com.jovx.api.common.DomainException.Kind;
 import com.jovx.api.membership.api.MemberScans;
 import com.jovx.api.membership.api.MemberScans.ScannedMember;
@@ -61,7 +62,8 @@ public class SaleService {
       var can = new Abilities(seller.may(SCAN), seller.may(SELL), seller.may(FREE), seller.may(READ_OWN),
           seller.may(READ_STORES), seller.may(REPORT_STORES) || seller.may(REPORT_PARTNER));
       return new SalesContext(seller.partner().name(), seller.partner().active(),
-          seller.partner().minimumDiscountPercent(), seller.owner(), stores, can);
+          seller.partner().minimumDiscountPercent(), seller.owner(), stores, can, seller.partner().tier().name(),
+          seller.partner().tierExpiresOn(), seller.partner().tier().pointsPercent());
     });
   }
 
@@ -71,7 +73,7 @@ public class SaleService {
       var seller = sellers.of(actor, sid, role);
       seller.require(SELL);
       seller.sellingStore(storeId);
-      return products.sellableIn(storeId).stream().map(p -> new SellableProductView(p.id(), p.name(), p.priceAmount(),
+      return products.sellableIn(storeId, seller.partner().tier()).stream().map(p -> new SellableProductView(p.id(), p.name(), p.priceAmount(),
           p.memberPrice(), p.currency(), p.points(), p.stock(), p.outOfStock(), p.coverImageUrl())).toList();
     });
   }
@@ -129,7 +131,7 @@ public class SaleService {
       long gross, net, total;
       BigDecimal percent = null;
       if (r.kind() == SaleKind.PRODUCTS) {
-        lines.addAll(productLines(r.lines(), scan.storeId()));
+        lines.addAll(productLines(r.lines(), scan.storeId(), seller.partner().tier()));
         gross = lines.stream().mapToLong(SaleLine::gross).sum();
         net = lines.stream().mapToLong(SaleLine::net).sum();
         total = lines.stream().mapToLong(SaleLine::points).sum();
@@ -141,7 +143,8 @@ public class SaleService {
         if (percent.scale() < 0) percent = percent.setScale(0);
         if (!Rules.validDiscount(percent, minimum)) throw fail(Kind.INVALID, "DISCOUNT_BELOW_MINIMUM");
         net = gross - Rules.discount(gross, percent);
-        long minimumPoints = Rules.minimumPoints(gross);
+        // The tier raises the minimum; null means exactly that minimum (owner decision 2026-12-01).
+        long minimumPoints = seller.partner().tier().minimumPoints(gross);
         total = r.points() == null ? minimumPoints : r.points();
         if (total < minimumPoints) throw fail(Kind.INVALID, "POINTS_BELOW_MINIMUM");
       }
@@ -152,7 +155,7 @@ public class SaleService {
       points.credit(scan.memberAccount(), total, POINTS_KIND, saleId, now);
       var sale = new Sale(saleId, r.requestId(), digest, seller.partner().id(), scan.storeId(), scan.memberAccount(),
           scan.cardId(), scan.id(), r.kind(), "SYP", gross, gross - net, net, percent, total, actor, now,
-          SaleStatus.COMPLETED, null, scan.buyer());
+          SaleStatus.COMPLETED, null, scan.buyer(), seller.partner().tier().featured() ? seller.partner().tier().name() : null);
       repository.insertSale(sale, lines);
       repository.consumeScan(scan.id(), now);
       events.saleCompleted(sale);
@@ -161,14 +164,14 @@ public class SaleService {
   }
 
   /** Locks products in a fixed order (no deadlock between two invoices) and prices them now. */
-  private List<SaleLine> productLines(List<LineRequest> requested, UUID storeId) {
+  private List<SaleLine> productLines(List<LineRequest> requested, UUID storeId, PartnerTier tier) {
     if (requested == null || requested.isEmpty() || requested.size() > MAX_LINES) throw fail(Kind.INVALID, "INVALID_SALE_LINES");
     var quantities = new LinkedHashMap<UUID, Integer>();
     for (var l : requested)
       if (quantities.putIfAbsent(l.productId(), l.quantity()) != null) throw fail(Kind.INVALID, "INVALID_SALE_LINES");
     var locked = new HashMap<UUID, SellableProduct>();
     for (var id : new TreeSet<>(quantities.keySet())) {
-      var p = products.lockForSale(id).filter(x -> x.storeId().equals(storeId))
+      var p = products.lockForSale(id, tier).filter(x -> x.storeId().equals(storeId))
           .orElseThrow(() -> fail(Kind.NOT_FOUND, "PRODUCT_NOT_FOUND"));
       if (!p.sellable()) throw fail(Kind.CONFLICT, "PRODUCT_NOT_AVAILABLE");
       if (!"SYP".equals(p.currency())) throw fail(Kind.CONFLICT, "PRODUCT_NOT_AVAILABLE");

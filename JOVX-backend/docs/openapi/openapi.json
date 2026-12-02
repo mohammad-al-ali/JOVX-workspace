@@ -2291,6 +2291,88 @@
         }
       }
     },
+    "/api/v1/admin/partners/{partnerId}/tier" : {
+      "put" : {
+        "tags" : [ "partner-management-controller" ],
+        "summary" : "Give a partner a tier until a date, or make it regular",
+        "description" : "GOLD, SILVER or BRONZE needs expiresOn (YYYY-MM-DD, the last day in Asia/Damascus time); at the end of that day the partner is regular again with no further call. REGULAR takes effect at once and refuses expiresOn. Errors: 400 INVALID_TIER or INVALID_TIER_EXPIRY, 404 PARTNER_NOT_FOUND, 409 PARTNER_TERMINATED.",
+        "operationId" : "setPartnerTier",
+        "parameters" : [ {
+          "name" : "partnerId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TierRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/partners/{partnerId}/stores/{storeId}" : {
       "put" : {
         "tags" : [ "partner-management-controller" ],
@@ -9601,6 +9683,151 @@
         }
       }
     },
+    "/api/v1/public/stores" : {
+      "get" : {
+        "tags" : [ "public-partner-controller" ],
+        "summary" : "Stores directory with tiers",
+        "description" : "Public. Active stores of active partners. Without an explicit sort (also with q, cityId or categoryId) the order is gold, silver, bronze, then regular; inside each tier partners take daily turns (the same order for everyone during one Damascus day, shown in 'day') and a partner's stores stay together; regular partners are by name. An explicit sort (NEAREST, DISCOUNT_DESC, NAME) is kept exactly, with no tier priority. q matches the store name, the category name or a product name (Arabic normalization). tier: FEATURED (gold, silver, bronze), GOLD, SILVER, BRONZE or REGULAR. lat and lng come together; NEAREST needs both and distanceMeters is set whenever they are given. 400 INVALID_QUERY for a bad sort, tier, limit, offset, text longer than 100, one of lat/lng alone, or NEAREST without both.",
+        "operationId" : "publicStores",
+        "parameters" : [ {
+          "name" : "q",
+          "in" : "query",
+          "description" : "Search text, at most 100 characters.",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "cityId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "categoryId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "tier",
+          "in" : "query",
+          "description" : "FEATURED, GOLD, SILVER, BRONZE or REGULAR",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "DEFAULT, NEAREST, DISCOUNT_DESC or NAME",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "lat",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }, {
+          "name" : "lng",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "description" : "0 to 10000 (default 0)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "description" : "1 to 50 (default 20)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicStorePage"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "INVALID_QUERY",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/public/stores/{storeId}/products" : {
       "get" : {
         "tags" : [ "catalog-controller" ],
@@ -9903,6 +10130,8 @@
     "/api/v1/public/partners" : {
       "get" : {
         "tags" : [ "public-partner-controller" ],
+        "summary" : "Deprecated: flat list of stores",
+        "description" : "Kept for the released apps. Use GET /api/v1/public/stores (paged, searchable, tier order).",
         "operationId" : "partners",
         "parameters" : [ {
           "name" : "cityId",
@@ -9977,7 +10206,8 @@
               }
             }
           }
-        }
+        },
+        "deprecated" : true
       }
     },
     "/api/v1/public/membership-plans" : {
@@ -10404,6 +10634,94 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/TopDiscountList"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "INVALID_QUERY",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/home/featured-partners" : {
+      "get" : {
+        "tags" : [ "public-partner-controller" ],
+        "summary" : "Home: featured partners",
+        "description" : "Public. Up to 6 featured partners (gold, then silver, then bronze, with the same daily turns as the stores list), already in display order, one card per partner with its first store and how many stores it has in the chosen city (or in all). The 'view all' page is GET /public/stores?tier=FEATURED (same cityId). 400 INVALID_QUERY when limit is outside 1-6.",
+        "operationId" : "publicFeaturedPartners",
+        "parameters" : [ {
+          "name" : "cityId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "description" : "1 to 6 (default 6)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FeaturedPartnerList"
                 }
               }
             }
@@ -14102,6 +14420,10 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "memberPoints" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "stockTracked" : {
             "type" : "boolean"
           },
@@ -14524,6 +14846,20 @@
             "type" : "string"
           }
         }
+      },
+      "TierRequest" : {
+        "type" : "object",
+        "properties" : {
+          "tier" : {
+            "type" : "string",
+            "pattern" : "GOLD|SILVER|BRONZE|REGULAR"
+          },
+          "expiresOn" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "tier" ]
       },
       "PartnerStatusRequest" : {
         "type" : "object",
@@ -16309,6 +16645,120 @@
           }
         }
       },
+      "PublicStoreItem" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "categoryId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "category" : {
+            "type" : "string"
+          },
+          "discountPercent" : {
+            "type" : "number"
+          },
+          "tier" : {
+            "type" : "string"
+          },
+          "pointsPercent" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "logoUrl" : {
+            "type" : "string"
+          },
+          "contactPhone" : {
+            "type" : "string"
+          },
+          "cityId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "cityName" : {
+            "type" : "string"
+          },
+          "addressName" : {
+            "type" : "string"
+          },
+          "addressDetails" : {
+            "type" : "string"
+          },
+          "latitude" : {
+            "type" : "number"
+          },
+          "longitude" : {
+            "type" : "number"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "hours" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StoreHours"
+            }
+          },
+          "distanceMeters" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PublicStorePage" : {
+        "type" : "object",
+        "properties" : {
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "limit" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "day" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PublicStoreItem"
+            }
+          }
+        }
+      },
+      "StoreHours" : {
+        "type" : "object",
+        "properties" : {
+          "weekday" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "closed" : {
+            "type" : "boolean"
+          },
+          "opensAt" : {
+            "type" : "string",
+            "format" : "time-local"
+          },
+          "closesAt" : {
+            "type" : "string",
+            "format" : "time-local"
+          }
+        }
+      },
       "PublicProductView" : {
         "type" : "object",
         "properties" : {
@@ -16441,26 +16891,6 @@
           }
         }
       },
-      "StoreHours" : {
-        "type" : "object",
-        "properties" : {
-          "weekday" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "closed" : {
-            "type" : "boolean"
-          },
-          "opensAt" : {
-            "type" : "string",
-            "format" : "time-local"
-          },
-          "closesAt" : {
-            "type" : "string",
-            "format" : "time-local"
-          }
-        }
-      },
       "LegalDocumentView" : {
         "type" : "object",
         "properties" : {
@@ -16552,6 +16982,60 @@
           }
         }
       },
+      "FeaturedPartnerItem" : {
+        "type" : "object",
+        "properties" : {
+          "storeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "categoryId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "category" : {
+            "type" : "string"
+          },
+          "discountPercent" : {
+            "type" : "number"
+          },
+          "tier" : {
+            "type" : "string"
+          },
+          "pointsPercent" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "logoUrl" : {
+            "type" : "string"
+          },
+          "cityId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "cityName" : {
+            "type" : "string"
+          },
+          "storeCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "FeaturedPartnerList" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FeaturedPartnerItem"
+            }
+          }
+        }
+      },
       "StoreRef" : {
         "type" : "object",
         "properties" : {
@@ -16589,6 +17073,17 @@
               "type" : "string"
             },
             "uniqueItems" : true
+          },
+          "tier" : {
+            "type" : "string"
+          },
+          "tierExpiresOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "pointsPercent" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -16818,6 +17313,17 @@
           },
           "can" : {
             "$ref" : "#/components/schemas/Abilities"
+          },
+          "tier" : {
+            "type" : "string"
+          },
+          "tierExpiresOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "pointsPercent" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -16871,6 +17377,17 @@
           "statusChangedAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "tier" : {
+            "type" : "string"
+          },
+          "tierExpiresOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "pointsPercent" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -16988,6 +17505,17 @@
             "items" : {
               "$ref" : "#/components/schemas/StoreRef"
             }
+          },
+          "tier" : {
+            "type" : "string"
+          },
+          "tierExpiresOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "pointsPercent" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -17710,6 +18238,17 @@
             }
           },
           "storeCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tier" : {
+            "type" : "string"
+          },
+          "tierExpiresOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "pointsPercent" : {
             "type" : "integer",
             "format" : "int32"
           }
