@@ -70,14 +70,14 @@ void main() {
         find.byKey(const Key('unlisted-name')),
         'منتج يدوي',
       );
-      await tester.enterText(find.byKey(const Key('unlisted-price')), '١٢٫٥٠');
+      await tester.enterText(find.byKey(const Key('unlisted-price')), '١٢٥٠');
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
-        find.text('إجمالي السعر: 12.50 SYP'),
+        find.text('إجمالي السعر: 1,250 SYP'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('إجمالي السعر: 12.50 SYP'), findsOneWidget);
+      expect(find.text('إجمالي السعر: 1,250 SYP'), findsOneWidget);
       expect(find.text('إجمالي النقاط: 0'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },

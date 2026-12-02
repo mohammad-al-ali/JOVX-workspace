@@ -50,6 +50,8 @@ MemberProfile _$MemberProfileFromJson(Map<String, dynamic> json) {
     daysRemaining: MemberProfile._read_daysRemaining(json['daysRemaining']),
     planId: json['planId'] as String?,
     familySlots: MemberProfile._read_familySlots(json['familySlots']),
+    paidAmount: MemberProfile._read_paidAmount(json['paidAmount']),
+    paidCurrency: json['paidCurrency'] as String?,
     additionalProperties:
         MemberProfile._extras(json, 'additionalProperties') == null
         ? const {}
@@ -82,4 +84,6 @@ Map<String, dynamic> _$MemberProfileToJson(
   'daysRemaining': ?MemberProfile._write_daysRemaining(instance.daysRemaining),
   'planId': ?instance.planId,
   'familySlots': ?MemberProfile._write_familySlots(instance.familySlots),
+  'paidAmount': ?MemberProfile._write_paidAmount(instance.paidAmount),
+  'paidCurrency': ?instance.paidCurrency,
 };

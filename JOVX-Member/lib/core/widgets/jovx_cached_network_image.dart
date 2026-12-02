@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../diagnostics/jovx_performance_telemetry.dart';
@@ -27,6 +28,9 @@ class JovxCachedNetworkImage extends StatefulWidget {
   final Widget Function()? placeholderBuilder;
   final Widget Function()? errorBuilder;
 
+  /// False in a browser, which has no file system and caches images itself.
+  final bool useDiskCache;
+
   const JovxCachedNetworkImage({
     super.key,
     required this.url,
@@ -43,6 +47,7 @@ class JovxCachedNetworkImage extends StatefulWidget {
     this.optimizeSupabase = true,
     this.placeholderBuilder,
     this.errorBuilder,
+    this.useDiskCache = !kIsWeb,
   });
 
   @override
@@ -98,6 +103,7 @@ class _JovxCachedNetworkImageState extends State<JovxCachedNetworkImage> {
     _recoveringCorruptFile = false;
     _retriedCorruptFile = false;
     _usingFallback = useFallback;
+    if (!widget.useDiskCache) return;
     final clean = _sourceUrl;
 
     if (clean.isEmpty) {
@@ -151,11 +157,46 @@ class _JovxCachedNetworkImageState extends State<JovxCachedNetworkImage> {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.useDiskCache) return _fromNetwork();
     final file = _file;
     if (file != null) return _fromFile(file, _sourceUrl);
     if (_loading) return _placeholder();
     if (_failed) return _fallback();
     return _placeholder();
+  }
+
+  Widget _fromNetwork() {
+    final primary = widget.url.trim();
+    final backup = widget.fallbackUrl?.trim() ?? '';
+    final first = primary.isNotEmpty ? primary : backup;
+    if (first.isEmpty) return _fallback();
+    return _networkImage(
+      first,
+      onError: backup.isEmpty || backup == first
+          ? _fallback
+          : () => _networkImage(backup, onError: _fallback),
+    );
+  }
+
+  Widget _networkImage(String url, {required Widget Function() onError}) {
+    final headers = widget.headers;
+    return Image.network(
+      url,
+      key: ValueKey(url),
+      // Empty headers would still rule out the plain <img> fallback below.
+      headers: headers == null || headers.isEmpty ? null : headers,
+      width: widget.width,
+      height: widget.height,
+      fit: widget.fit,
+      alignment: widget.alignment,
+      filterQuality: widget.filterQuality,
+      gaplessPlayback: true,
+      // Hosts that send no CORS headers can still be shown as an <img>.
+      webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+      frameBuilder: (_, child, frame, synchronous) =>
+          synchronous || frame != null ? child : _placeholder(),
+      errorBuilder: (_, _, _) => onError(),
+    );
   }
 
   Widget _fromFile(File file, String sourceUrl) {

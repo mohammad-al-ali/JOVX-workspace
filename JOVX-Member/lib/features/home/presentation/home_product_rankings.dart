@@ -1,8 +1,9 @@
 import '../../store/domain/store_models.dart';
 
-List<StoreProduct> homeRankedProducts(
+/// Published partner products with the most views, within their offer window.
+/// Discounts are ranked by the server, not here.
+List<StoreProduct> homeMostViewed(
   Iterable<StoreProduct> products, {
-  required bool byViews,
   required int Function(StoreProduct) views,
   DateTime? now,
   int limit = 4,
@@ -18,14 +19,12 @@ List<StoreProduct> homeRankedProducts(
             p.stock > 0 &&
             (p.offerStart == null || !time.isBefore(p.offerStart!)) &&
             (p.offerEnd == null || time.isBefore(p.offerEnd!)) &&
-            (byViews ? views(p) > 0 : p.discountPercent > 0) &&
+            views(p) > 0 &&
             seen.add(p.id),
       )
       .toList();
   rows.sort((a, b) {
-    final score = byViews
-        ? views(b).compareTo(views(a))
-        : b.discountPercent.compareTo(a.discountPercent);
+    final score = views(b).compareTo(views(a));
     return score != 0 ? score : a.id.compareTo(b.id);
   });
   return rows.take(limit < 0 ? 0 : limit).toList(growable: false);

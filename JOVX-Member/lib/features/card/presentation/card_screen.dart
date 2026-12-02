@@ -57,7 +57,10 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    repository = CardRepository(sessions: widget.controller.sessions);
+    repository = CardRepository(
+      sessions: widget.controller.sessions,
+      offlineCard: widget.controller.offlineCard,
+    );
     familyRepository = FamilyRepository(sessions: widget.controller.sessions);
     SessionManager.instance.addMemberIdentityListener(_accountChanged);
     WidgetsBinding.instance.addObserver(this);
@@ -132,7 +135,7 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
     } on JovxApiException catch (e) {
       if (!_isCurrent(epoch, owner)) return;
       credential = null;
-      error = _cardError(e.code);
+      error = memberCardError(e.code);
     } catch (_) {
       if (!_isCurrent(epoch, owner)) return;
       credential = null;
@@ -174,10 +177,40 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
     await widget.controller.refreshSavings(force: true);
   }
 
+  /// Replaces a code made on the phone as soon as it runs out. Only the code
+  /// is renewed; the rest of the page is left alone.
+  Future<void> _renewOfflineCode() async {
+    if (!mounted || busy || !widget.controller.loggedIn) return;
+    final epoch = _accountEpoch;
+    final owner = widget.controller.sessions.memberIdentity;
+    busy = true;
+    MemberScanToken? token;
+    var failure = '';
+    try {
+      token = await repository.scanToken().timeout(const Duration(seconds: 15));
+    } on JovxApiException catch (e) {
+      failure = memberCardError(e.code);
+    } catch (_) {
+      failure = memberCardError('');
+    }
+    if (!_isCurrent(epoch, owner)) return;
+    setState(() {
+      busy = false;
+      credential = token;
+      error = failure;
+    });
+    _startExpiryTicker();
+  }
+
   void _startExpiryTicker() {
     expiryTicker?.cancel();
-    if (!_tickerEnabled || !_appResumed || credential == null ||
-        credential!.remainingSeconds() <= 0) return;
+    if (!_tickerEnabled || !_appResumed || credential == null) return;
+    if (credential!.remainingSeconds() <= 0) {
+      if (credential!.offline) {
+        Future<void>.microtask(_renewOfflineCode);
+      }
+      return;
+    }
     expiryTicker = Timer.periodic(
       const Duration(seconds: 1),
       (timer) {
@@ -186,7 +219,10 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
           timer.cancel();
           return;
         }
-        if (current.remainingSeconds() <= 0) timer.cancel();
+        if (current.remainingSeconds() <= 0) {
+          timer.cancel();
+          if (current.offline) unawaited(_renewOfflineCode());
+        }
         if (mounted) setState(() {});
       },
     );
@@ -1151,7 +1187,7 @@ String _firstName(String value) {
   return clean.split(RegExp(r'\s+')).first;
 }
 
-String _cardError(String code) {
+String memberCardError(String code) {
   return switch (code) {
     'AUTH_REQUIRED' || 'INVALID_SESSION' =>
       'انتهت جلسة العضو. سجّل الدخول من جديد.',
@@ -1159,6 +1195,7 @@ String _cardError(String code) {
     'MEMBERSHIP_NOT_STARTED' => 'العضوية لم تبدأ بعد.',
     'MEMBERSHIP_EXPIRED' => 'انتهت صلاحية العضوية.',
     'CARD_NOT_ACTIVE' => 'لا توجد بطاقة رقمية فعالة لهذا الحساب.',
+    'OFFLINE_CODE_EXPIRED' => 'اتصل بالإنترنت لتجديد رمز بطاقتك.',
     'SCAN_TOKEN_RATE_LIMIT' =>
       'تم تحديث الرمز مرات كثيرة. انتظر قليلًا ثم حاول مجددًا.',
     'NETWORK_TIMEOUT' => 'الاتصال بطيء. حاول مرة أخرى.',

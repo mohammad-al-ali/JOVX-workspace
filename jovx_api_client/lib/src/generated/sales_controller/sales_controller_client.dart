@@ -19,6 +19,7 @@ import 'package:retrofit/retrofit.dart'
 
 import 'models/cancel_request2.dart' as models show CancelRequest2;
 import 'models/member_purchases.dart' show MemberPurchases;
+import 'models/member_savings.dart' show MemberSavings;
 import 'models/sale_request.dart' show SaleRequest;
 import 'models/sale_view.dart' show SaleView;
 import 'models/sales_context.dart' show SalesContext;
@@ -262,6 +263,9 @@ abstract class SalesControllerClient {
     return SaleView.fromJson(response.data as Map<String, Object?>);
   }
 
+  /// Reject a cancellation request
+  ///
+  /// By the card holder, or by the family account that bought; the first answer stands. 404 CANCEL_REQUEST_NOT_FOUND; 409 CANCEL_REQUEST_CLOSED or CANCEL_REQUEST_EXPIRED.
   @POST('/api/v1/member/cancellations/{cancellationId}/reject')
   Future<SaleView> rejectCancellation({
     @Extras()
@@ -310,6 +314,9 @@ abstract class SalesControllerClient {
     return SaleView.fromJson(response.data as Map<String, Object?>);
   }
 
+  /// Accept a cancellation request
+  ///
+  /// By the card holder, or by the family account that bought; the first answer stands and the points leave the card holder. 404 CANCEL_REQUEST_NOT_FOUND, also for a sale that is not the caller's to answer; 409 CANCEL_REQUEST_CLOSED, CANCEL_REQUEST_EXPIRED or INSUFFICIENT_MEMBER_POINTS.
   @POST('/api/v1/member/cancellations/{cancellationId}/accept')
   Future<SaleView> acceptCancellation({
     @Extras()
@@ -517,6 +524,63 @@ abstract class SalesControllerClient {
     @CancelRequest() CancelToken? cancelToken,
     Options? options,
   });
+  Future<MemberSavings> _savingsWithOptions({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    int? offset,
+    int? limit,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/v1/member/savings",
+      options: _options,
+      queryParameters: <String, Object?>{
+        if (offset != null) "offset": offset,
+        if (limit != null) "limit": limit,
+      },
+      cancelToken: cancelToken,
+    );
+    return MemberSavings.fromJson(response.data as Map<String, Object?>);
+  }
+
+  /// The savings of the reader and of the household that shares the card
+  ///
+  /// Over every completed sale since the start; a cancelled sale is not counted. familySavings is the household's total. personalSavings and purchases are the reader's own: a family account's are the sales started by its own QR code, the card holder's every other sale. items (newest first, limit 1 to 100) are a family account's own purchases, and for the holder every purchase of the card, so the holder's purchases is not the length of items. 404 MEMBER_NOT_FOUND.
+  @GET('/api/v1/member/savings')
+  Future<MemberSavings> savings({
+    @Extras()
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    @CancelRequest() CancelToken? cancelToken,
+    Options? options,
+    @Query('offset') int? offset,
+    @Query('limit') int? limit,
+  });
   Future<MemberPurchases> _purchasesWithOptions({
     Map<String, Object?> extra = const {
       "openapi.servers": [
@@ -571,6 +635,10 @@ abstract class SalesControllerClient {
     @Query('offset') int? offset,
     @Query('limit') int? limit,
   });
+
+  /// Sales with a cancellation request waiting for an answer
+  ///
+  /// The card holder reads every sale of the card, a family account the sales it bought.
   Future<List<SaleView>> awaitingCancellations({
     Map<String, Object?> extra = const {
       "openapi.servers": [
@@ -828,6 +896,41 @@ class _SalesControllerClientWithOptions extends _SalesControllerClient {
             extra: extra,
             cancelToken: cancelToken,
             options: options,
+          );
+  }
+
+  @override
+  Future<MemberSavings> savings({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    int? offset,
+    int? limit,
+  }) {
+    return options == null
+        ? super.savings(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            offset: offset,
+            limit: limit,
+          )
+        : _savingsWithOptions(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            offset: offset,
+            limit: limit,
           );
   }
 

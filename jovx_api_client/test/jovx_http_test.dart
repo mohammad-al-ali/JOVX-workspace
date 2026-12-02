@@ -45,6 +45,27 @@ ResponseBody _json(int status, Object body, {Map<String, List<String>>? headers}
     );
 
 void main() {
+  test('answers reach the generated models without null-valued keys', () async {
+    final tokens = _MemoryTokens(const AuthTokens(accessToken: 'a', refreshToken: 'r'));
+    final server = _FakeServer((o) => _json(200, {
+          'purchases': 1,
+          'totalSavings': 400,
+          'items': [
+            {'id': 's1', 'grossAmount': 4000, 'discountAmount': 400, 'status': 'COMPLETED', 'cancelledAt': null, 'cancellation': null},
+          ],
+        }));
+    final dio = createJovxDio(baseUrl: 'http://test', tokens: tokens)..httpClientAdapter = server;
+    final purchases = await JovxApi(dio).salesController.purchases();
+    expect(purchases.totalSavings, 400);
+    expect(purchases.items!.single.cancelledAt, isNull);
+    expect(purchases.items!.single.discountAmount, 400);
+
+    final raw = await dio.get<dynamic>('/api/v1/anything');
+    expect((raw.data as Map)['items'], [
+      {'id': 's1', 'grossAmount': 4000, 'discountAmount': 400, 'status': 'COMPLETED'},
+    ]);
+  });
+
   test('refreshes once on 401 and retries with the new token', () async {
     final tokens = _MemoryTokens(const AuthTokens(accessToken: 'old', refreshToken: 'r1'));
     final server = _FakeServer((o) {

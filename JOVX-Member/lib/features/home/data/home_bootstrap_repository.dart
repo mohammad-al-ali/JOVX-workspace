@@ -8,7 +8,10 @@ class HomeBootstrapSnapshot {
   final MemberSnapshot member;
   final DailyRewardStatus dailyReward;
 
-  const HomeBootstrapSnapshot({required this.member, required this.dailyReward});
+  const HomeBootstrapSnapshot({
+    required this.member,
+    required this.dailyReward,
+  });
 }
 
 class HomeBootstrapRepository {
@@ -16,8 +19,8 @@ class HomeBootstrapRepository {
   final SessionStore sessions;
 
   HomeBootstrapRepository({JovxApi? api, SessionStore? sessions})
-      : api = api ?? JovxApi(),
-        sessions = sessions ?? SessionStore();
+    : api = api ?? JovxApi(),
+      sessions = sessions ?? SessionStore();
 
   Future<HomeBootstrapSnapshot> load() async {
     final session = await sessions.readMember();
@@ -29,8 +32,12 @@ class HomeBootstrapRepository {
       query: const {'lite': '1'},
     );
     return HomeBootstrapSnapshot(
-      member: MemberSnapshot.fromJson(Map<String, dynamic>.from(data['member'] as Map? ?? const {})),
-      dailyReward: DailyRewardStatus.fromJson(Map<String, dynamic>.from(data['daily_reward'] as Map? ?? const {})),
+      member: MemberSnapshot.fromJson(
+        Map<String, dynamic>.from(data['member'] as Map? ?? const {}),
+      ),
+      dailyReward: DailyRewardStatus.fromJson(
+        Map<String, dynamic>.from(data['daily_reward'] as Map? ?? const {}),
+      ),
     );
   }
 }
