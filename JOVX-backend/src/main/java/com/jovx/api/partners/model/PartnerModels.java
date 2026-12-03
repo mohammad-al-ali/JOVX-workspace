@@ -2,6 +2,7 @@ package com.jovx.api.partners.model;
 
 import java.math.BigDecimal;
 import com.jovx.api.partners.api.PartnerTier;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -92,9 +93,11 @@ public final class PartnerModels {
 
   /**
    * Opening hours of one weekday (ISO: 1 = Monday ... 7 = Sunday), Damascus local time.
-   * A closing time earlier than the opening time means the store closes after midnight.
+   * A closing time earlier than the opening time means the store closes after midnight. opensAt and closesAt are
+   * null on a closed day.
    */
-  public record StoreHours(int weekday, boolean closed, LocalTime opensAt, LocalTime closesAt) {
+  public record StoreHours(int weekday, boolean closed, @Schema(types = {"string", "null"}) LocalTime opensAt,
+      @Schema(types = {"string", "null"}) LocalTime closesAt) {
     /** @return the failure code for a full week, or null when all seven days are valid. */
     public static String validateWeek(List<StoreHours> week) {
       if (week == null || week.size() != 7) return "INVALID_STORE_HOURS";
