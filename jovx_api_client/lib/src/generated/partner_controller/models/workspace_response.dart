@@ -28,6 +28,19 @@ class const WorkspaceResponse({
   @JsonKey(disallowNullValue: true, includeIfNull: false)
   final List<String>? permissions,
 
+  @JsonKey(disallowNullValue: true, includeIfNull: false) final String? tier,
+
+  @JsonKey(disallowNullValue: true, includeIfNull: false)
+  final String? tierExpiresOn,
+
+  @JsonKey(
+    disallowNullValue: true,
+    includeIfNull: false,
+    fromJson: WorkspaceResponse._read_pointsPercent,
+    toJson: WorkspaceResponse._write_pointsPercent,
+  )
+  final int? pointsPercent,
+
   @JsonKey(
     readValue: WorkspaceResponse._extras,
     fromJson: WorkspaceResponse._readExtras,
@@ -41,11 +54,17 @@ class const WorkspaceResponse({
     "minimumDiscountPercent",
     "stores",
     "permissions",
+    "tier",
+    "tierExpiresOn",
+    "pointsPercent",
   };
 
   factory WorkspaceResponse.fromJson(Map<String, Object?> json) =>
       _$WorkspaceResponseFromJson(json);
 
+  static int? _read_pointsPercent(Object? value) =>
+      value == null ? null : value as int;
+  static Object? _write_pointsPercent(int? value) => value;
   static Object? _extras(Map map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,

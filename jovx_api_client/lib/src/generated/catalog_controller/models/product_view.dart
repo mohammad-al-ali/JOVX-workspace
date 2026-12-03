@@ -71,6 +71,14 @@ class const ProductView({
   )
   final int? points,
 
+  @JsonKey(
+    disallowNullValue: true,
+    includeIfNull: false,
+    fromJson: ProductView._read_memberPoints,
+    toJson: ProductView._write_memberPoints,
+  )
+  final int? memberPoints,
+
   @JsonKey(disallowNullValue: true, includeIfNull: false)
   final bool? stockTracked,
 
@@ -138,6 +146,7 @@ class const ProductView({
     "memberPriceAmount",
     "minimumPoints",
     "points",
+    "memberPoints",
     "stockTracked",
     "stock",
     "reviewStatus",
@@ -164,6 +173,9 @@ class const ProductView({
   static int? _read_points(Object? value) =>
       value == null ? null : value as int;
   static Object? _write_points(int? value) => value;
+  static int? _read_memberPoints(Object? value) =>
+      value == null ? null : value as int;
+  static Object? _write_memberPoints(int? value) => value;
   static int? _read_stock(Object? value) => value == null ? null : value as int;
   static Object? _write_stock(int? value) => value;
   static ProductViewReviewStatus? _read_reviewStatus(Object? value) =>

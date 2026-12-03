@@ -11,7 +11,14 @@ PartnerContextResponse _$PartnerContextResponseFromJson(
 ) {
   $checkKeys(
     json,
-    disallowNullValues: const ['partnerId', 'minimumDiscountPercent', 'stores'],
+    disallowNullValues: const [
+      'partnerId',
+      'minimumDiscountPercent',
+      'stores',
+      'tier',
+      'tierExpiresOn',
+      'pointsPercent',
+    ],
   );
   return PartnerContextResponse(
     partnerId: json['partnerId'] as String?,
@@ -19,6 +26,11 @@ PartnerContextResponse _$PartnerContextResponseFromJson(
     stores: (json['stores'] as List<dynamic>?)
         ?.map((e) => StoreRef.fromJson(e as Map<String, dynamic>))
         .toList(),
+    tier: json['tier'] as String?,
+    tierExpiresOn: json['tierExpiresOn'] as String?,
+    pointsPercent: PartnerContextResponse._read_pointsPercent(
+      json['pointsPercent'],
+    ),
     additionalProperties:
         PartnerContextResponse._extras(json, 'additionalProperties') == null
         ? const {}
@@ -34,4 +46,9 @@ Map<String, dynamic> _$PartnerContextResponseToJson(
   'partnerId': ?instance.partnerId,
   'minimumDiscountPercent': ?instance.minimumDiscountPercent,
   'stores': ?instance.stores?.map((e) => e.toJson()).toList(),
+  'tier': ?instance.tier,
+  'tierExpiresOn': ?instance.tierExpiresOn,
+  'pointsPercent': ?PartnerContextResponse._write_pointsPercent(
+    instance.pointsPercent,
+  ),
 };

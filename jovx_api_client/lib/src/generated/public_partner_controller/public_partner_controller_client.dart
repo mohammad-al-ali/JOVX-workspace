@@ -20,42 +20,6 @@ abstract class PublicPartnerControllerClient {
 
   final Dio _transport;
 
-  Future<List<models.PublicStore>> partners({
-    Map<String, Object?> extra = const {
-      "openapi.servers": [
-        {"url": "/"},
-      ],
-      "openapi.security": [
-        {"bearer": []},
-      ],
-      "openapi.securitySchemes": {
-        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
-      },
-    },
-    CancelToken? cancelToken,
-    Options? options,
-    String? cityId,
-  }) async {
-    final _options = (options ?? Options()).copyWith(
-      method: "GET",
-      responseType: ResponseType.json,
-      extra: {...?options?.extra, ...extra},
-      headers: {...?options?.headers, 'Accept': "application/json"},
-      validateStatus: (status) => status != null && (status == 200),
-    );
-    final response = await _transport.request<dynamic>(
-      "/api/v1/public/partners",
-      options: _options,
-      queryParameters: <String, Object?>{if (cityId != null) "cityId": cityId},
-      cancelToken: cancelToken,
-    );
-    return (response.data as List<Object?>)
-        .map(
-          (item) => models.PublicStore.fromJson(item as Map<String, Object?>),
-        )
-        .toList();
-  }
-
   Future<PublicStorePage> _publicStoresWithOptions({
     Map<String, Object?> extra = const {
       "openapi.servers": [
@@ -144,6 +108,47 @@ abstract class PublicPartnerControllerClient {
     /// 1 to 50 (default 20)
     @Query('limit') int? limit,
   });
+
+  /// Deprecated: flat list of stores
+  ///
+  /// Kept for the released apps. Use GET /api/v1/public/stores (paged, searchable, tier order).
+  @Deprecated('Deprecated in the API specification.')
+  Future<List<models.PublicStore>> partners({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    String? cityId,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/v1/public/partners",
+      options: _options,
+      queryParameters: <String, Object?>{if (cityId != null) "cityId": cityId},
+      cancelToken: cancelToken,
+    );
+    return (response.data as List<Object?>)
+        .map(
+          (item) => models.PublicStore.fromJson(item as Map<String, Object?>),
+        )
+        .toList();
+  }
+
   Future<FeaturedPartnerList> _publicFeaturedPartnersWithOptions({
     Map<String, Object?> extra = const {
       "openapi.servers": [

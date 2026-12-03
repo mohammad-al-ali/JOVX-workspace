@@ -19,6 +19,9 @@ PartnerDetail _$PartnerDetailFromJson(Map<String, dynamic> json) {
       'stores',
       'statusReason',
       'statusChangedAt',
+      'tier',
+      'tierExpiresOn',
+      'pointsPercent',
     ],
   );
   return PartnerDetail(
@@ -35,6 +38,9 @@ PartnerDetail _$PartnerDetailFromJson(Map<String, dynamic> json) {
     statusChangedAt: PartnerDetail._read_statusChangedAt(
       json['statusChangedAt'],
     ),
+    tier: json['tier'] as String?,
+    tierExpiresOn: json['tierExpiresOn'] as String?,
+    pointsPercent: PartnerDetail._read_pointsPercent(json['pointsPercent']),
     additionalProperties:
         PartnerDetail._extras(json, 'additionalProperties') == null
         ? const {}
@@ -44,17 +50,21 @@ PartnerDetail _$PartnerDetailFromJson(Map<String, dynamic> json) {
   );
 }
 
-Map<String, dynamic> _$PartnerDetailToJson(PartnerDetail instance) =>
-    <String, dynamic>{
-      'partnerId': ?instance.partnerId,
-      'accountId': ?instance.accountId,
-      'ownerName': ?instance.ownerName,
-      'phone': ?instance.phone,
-      'status': ?instance.status,
-      'minimumDiscountPercent': ?instance.minimumDiscountPercent,
-      'stores': ?instance.stores?.map((e) => e.toJson()).toList(),
-      'statusReason': ?instance.statusReason,
-      'statusChangedAt': ?PartnerDetail._write_statusChangedAt(
-        instance.statusChangedAt,
-      ),
-    };
+Map<String, dynamic> _$PartnerDetailToJson(
+  PartnerDetail instance,
+) => <String, dynamic>{
+  'partnerId': ?instance.partnerId,
+  'accountId': ?instance.accountId,
+  'ownerName': ?instance.ownerName,
+  'phone': ?instance.phone,
+  'status': ?instance.status,
+  'minimumDiscountPercent': ?instance.minimumDiscountPercent,
+  'stores': ?instance.stores?.map((e) => e.toJson()).toList(),
+  'statusReason': ?instance.statusReason,
+  'statusChangedAt': ?PartnerDetail._write_statusChangedAt(
+    instance.statusChangedAt,
+  ),
+  'tier': ?instance.tier,
+  'tierExpiresOn': ?instance.tierExpiresOn,
+  'pointsPercent': ?PartnerDetail._write_pointsPercent(instance.pointsPercent),
+};

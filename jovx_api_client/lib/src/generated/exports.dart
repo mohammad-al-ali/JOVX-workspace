@@ -165,6 +165,7 @@ export 'partner_management_controller/models/store_detail.dart';
 export 'partner_management_controller/models/store_hours_request.dart';
 export 'partner_management_controller/models/store_request.dart';
 export 'partner_management_controller/models/termination_request.dart';
+export 'partner_management_controller/models/tier_request.dart';
 export 'partner_management_controller/partner_management_controller_client.dart';
 export 'points_controller/models/balance.dart';
 export 'points_controller/models/history_entry.dart';
