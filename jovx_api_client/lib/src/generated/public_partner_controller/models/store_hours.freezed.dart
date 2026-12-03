@@ -51,7 +51,7 @@ abstract mixin class $StoreHoursCopyWith<$Res>  {
   factory $StoreHoursCopyWith(StoreHours value, $Res Function(StoreHours) _then) = _$StoreHoursCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: StoreHours._read_weekday, toJson: StoreHours._write_weekday) int? weekday,@JsonKey(disallowNullValue: true, includeIfNull: false) bool? closed,@JsonKey(disallowNullValue: true, includeIfNull: false) String? opensAt,@JsonKey(disallowNullValue: true, includeIfNull: false) String? closesAt,@JsonKey(readValue: StoreHours._extras, fromJson: StoreHours._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
+@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: StoreHours._read_weekday, toJson: StoreHours._write_weekday) int? weekday,@JsonKey(disallowNullValue: true, includeIfNull: false) bool? closed,@JsonKey(includeIfNull: false) String? opensAt,@JsonKey(includeIfNull: false) String? closesAt,@JsonKey(readValue: StoreHours._extras, fromJson: StoreHours._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
 });
 
 

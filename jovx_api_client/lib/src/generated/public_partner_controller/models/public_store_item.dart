@@ -37,10 +37,9 @@ class const PublicStoreItem({
   )
   final int? pointsPercent,
 
-  @JsonKey(disallowNullValue: true, includeIfNull: false) final String? logoUrl,
+  @JsonKey(includeIfNull: false) final String? logoUrl,
 
-  @JsonKey(disallowNullValue: true, includeIfNull: false)
-  final String? contactPhone,
+  @JsonKey(includeIfNull: false) final String? contactPhone,
 
   @JsonKey(disallowNullValue: true, includeIfNull: false) final String? cityId,
 
@@ -50,21 +49,18 @@ class const PublicStoreItem({
   @JsonKey(disallowNullValue: true, includeIfNull: false)
   final String? addressName,
 
-  @JsonKey(disallowNullValue: true, includeIfNull: false)
-  final String? addressDetails,
+  @JsonKey(includeIfNull: false) final String? addressDetails,
 
-  @JsonKey(disallowNullValue: true, includeIfNull: false) final num? latitude,
+  @JsonKey(includeIfNull: false) final num? latitude,
 
-  @JsonKey(disallowNullValue: true, includeIfNull: false) final num? longitude,
+  @JsonKey(includeIfNull: false) final num? longitude,
 
-  @JsonKey(disallowNullValue: true, includeIfNull: false)
-  final String? description,
+  @JsonKey(includeIfNull: false) final String? description,
 
   @JsonKey(disallowNullValue: true, includeIfNull: false)
   final List<StoreHours>? hours,
 
   @JsonKey(
-    disallowNullValue: true,
     includeIfNull: false,
     fromJson: PublicStoreItem._read_distanceMeters,
     toJson: PublicStoreItem._write_distanceMeters,
@@ -105,8 +101,7 @@ class const PublicStoreItem({
   static int? _read_pointsPercent(Object? value) =>
       value == null ? null : value as int;
   static Object? _write_pointsPercent(int? value) => value;
-  static int? _read_distanceMeters(Object? value) =>
-      value == null ? null : value as int;
+  static int? _read_distanceMeters(Object? value) => value as int?;
   static Object? _write_distanceMeters(int? value) => value;
   static Object? _extras(Map map, String _) => {
     for (final entry in map.entries)

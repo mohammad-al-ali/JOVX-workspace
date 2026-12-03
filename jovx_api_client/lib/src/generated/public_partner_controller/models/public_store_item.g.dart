@@ -17,17 +17,10 @@ PublicStoreItem _$PublicStoreItemFromJson(Map<String, dynamic> json) {
       'discountPercent',
       'tier',
       'pointsPercent',
-      'logoUrl',
-      'contactPhone',
       'cityId',
       'cityName',
       'addressName',
-      'addressDetails',
-      'latitude',
-      'longitude',
-      'description',
       'hours',
-      'distanceMeters',
     ],
   );
   return PublicStoreItem(

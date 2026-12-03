@@ -17,7 +17,6 @@ FeaturedPartnerItem _$FeaturedPartnerItemFromJson(Map<String, dynamic> json) {
       'discountPercent',
       'tier',
       'pointsPercent',
-      'logoUrl',
       'cityId',
       'cityName',
       'storeCount',

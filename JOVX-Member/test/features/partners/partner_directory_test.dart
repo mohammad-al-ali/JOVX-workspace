@@ -80,29 +80,32 @@ DirectoryStore _store(String id, {PartnerTier? tier, int? distance}) =>
       distanceMeters: distance,
     );
 
-PartnerSummary _legacy(String id, String name, {List<String> branches = const []}) =>
-    PartnerSummary(
-      id: id,
-      slug: id,
-      name: name,
-      category: 'الطعام',
-      discount: 5,
-      imageUrl: 'https://example.test/$id.jpg',
-      description: '',
-      location: '',
-      featured: false,
-      branches: [
-        for (final branch in branches)
-          PartnerBranch(
-            id: branch,
-            name: name,
-            city: '',
-            address: '',
-            latitude: null,
-            longitude: null,
-          ),
-      ],
-    );
+PartnerSummary _legacy(
+  String id,
+  String name, {
+  List<String> branches = const [],
+}) => PartnerSummary(
+  id: id,
+  slug: id,
+  name: name,
+  category: 'الطعام',
+  discount: 5,
+  imageUrl: 'https://example.test/$id.jpg',
+  description: '',
+  location: '',
+  featured: false,
+  branches: [
+    for (final branch in branches)
+      PartnerBranch(
+        id: branch,
+        name: name,
+        city: '',
+        address: '',
+        latitude: null,
+        longitude: null,
+      ),
+  ],
+);
 
 class _Directory implements PartnerDirectoryRepository {
   _Directory(this.pages, {this.unavailable = false});
@@ -159,6 +162,58 @@ void main() {
       expect(page.total, 2);
       expect(page.items.map((s) => s.tier), [PartnerTier.gold, null]);
       expect(page.items.first.distanceKm, 1.2);
+    });
+
+    // The production answer of 2026-12-03, empty fields sent as null. The
+    // client refused it until the contract marked those fields nullable.
+    test('reads a live answer whose empty fields are null', () async {
+      final (repository, _) = _api(
+        (_) => (
+          200,
+          {
+            'total': 1,
+            'offset': 0,
+            'limit': 50,
+            'day': '2026-12-03',
+            'items': [
+              {
+                'id': 'e14cbbcf-6daa-415e-9691-cf9479ef3379',
+                'name': 'JOVX Test Store',
+                'categoryId': '3b1bd836-326f-47ef-bf1e-dde3c3d2e52f',
+                'category': 'aaaa',
+                'discountPercent': 10.00,
+                'tier': 'REGULAR',
+                'pointsPercent': 2,
+                'logoUrl': null,
+                'contactPhone': null,
+                'cityId': '9a02d867-c67a-4d6d-9a04-0f25fc93b0e4',
+                'cityName': 'الحسكة',
+                'addressName': 'تل حجر',
+                'addressDetails': null,
+                'latitude': null,
+                'longitude': null,
+                'description': null,
+                'hours': [
+                  {
+                    'weekday': 5,
+                    'closed': true,
+                    'opensAt': null,
+                    'closesAt': null,
+                  },
+                ],
+                'distanceMeters': null,
+              },
+            ],
+          },
+        ),
+      );
+      final page = await repository.stores();
+      expect(page.total, 1);
+      final store = page.items.single;
+      expect(store.name, 'JOVX Test Store');
+      expect(store.tier, isNull);
+      expect(store.latitude, isNull);
+      expect(store.distanceKm, isNull);
     });
 
     test('sends no location when only half of it is known', () async {
@@ -245,9 +300,14 @@ void main() {
   });
 
   group('partners page', () {
-    Future<void> pump(WidgetTester tester, PartnerDirectoryRepository repo) async {
+    Future<void> pump(
+      WidgetTester tester,
+      PartnerDirectoryRepository repo,
+    ) async {
       SharedPreferences.setMockInitialValues({});
-      const channel = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+      const channel = MethodChannel(
+        'plugins.it_nomads.com/flutter_secure_storage',
+      );
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         channel,
         (_) async => null,
@@ -311,7 +371,9 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('without the directory there is no featured chip', (tester) async {
+    testWidgets('without the directory there is no featured chip', (
+      tester,
+    ) async {
       await pump(tester, _Directory(const [], unavailable: true));
       expect(find.text('مميزون'), findsNothing);
       expect(tester.takeException(), isNull);

@@ -35,7 +35,7 @@ class const FeaturedPartnerItem({
   )
   final int? pointsPercent,
 
-  @JsonKey(disallowNullValue: true, includeIfNull: false) final String? logoUrl,
+  @JsonKey(includeIfNull: false) final String? logoUrl,
 
   @JsonKey(disallowNullValue: true, includeIfNull: false) final String? cityId,
 
