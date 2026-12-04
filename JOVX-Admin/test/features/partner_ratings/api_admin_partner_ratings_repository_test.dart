@@ -365,9 +365,6 @@ void main() {
         final page = await throughAppClient(session: session).listRatings(offset: 0, limit: 30);
         expect(page.items.single.status, PartnerRatingStatus.visible);
       },
-      skip: 'Fails today: createJovxDio drops null-valued keys from answers, and the generated AdminRatingView '
-          'requires its nullable keys to be present (MissingRequiredKeysException). To fix in jovx_api_client '
-          'or the OpenAPI contract, then remove this skip.',
     );
   });
 }
