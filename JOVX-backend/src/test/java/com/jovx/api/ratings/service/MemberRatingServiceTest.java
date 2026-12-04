@@ -2,6 +2,7 @@ package com.jovx.api.ratings.service;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -14,6 +15,7 @@ import com.jovx.api.partners.api.PartnerTier;
 import com.jovx.api.ratings.dto.RatingDtos.RateRequest;
 import com.jovx.api.ratings.model.RatingModels.*;
 import com.jovx.api.ratings.repository.RatingRepository;
+import com.jovx.api.security.api.ActionLimits;
 import com.jovx.api.security.api.ActorAccess;
 import java.math.BigDecimal;
 import java.time.*;
@@ -30,7 +32,8 @@ class MemberRatingServiceTest {
   private final ActorAccess actors = mock(ActorAccess.class);
   private final PartnerLookup partners = mock(PartnerLookup.class);
   private final Notifier notifier = mock(Notifier.class);
-  private final MemberRatingService service = new MemberRatingService(repository, actors, partners, notifier,
+  private final ActionLimits limits = mock(ActionLimits.class);
+  private final MemberRatingService service = new MemberRatingService(repository, actors, partners, notifier, limits,
       new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.fixed(NOW, ZoneOffset.UTC));
   private final UUID member = UUID.randomUUID();
   private final UUID session = UUID.randomUUID();
@@ -49,6 +52,7 @@ class MemberRatingServiceTest {
     when(partners.ownerAccount(partner)).thenReturn(Optional.of(owner));
     when(repository.reasonForShare(service_)).thenReturn(Optional.of(badService));
     when(repository.lockOwn(partner, member)).thenReturn(Optional.empty());
+    when(repository.insert(any())).thenReturn(true);
   }
 
   private static String code(org.junit.jupiter.api.function.Executable call) {
@@ -65,10 +69,11 @@ class MemberRatingServiceTest {
   void aFirstRatingIsStoredVisibleAndTheOwnerIsNotifiedWithoutTheRatersName() {
     var view = service.rate(member, session, "MEMBER", partner, new RateRequest(2, service_));
 
-    var order = inOrder(actors, repository, notifier);
+    var order = inOrder(actors, repository, limits, notifier);
     order.verify(actors).requireRole(member, session, "MEMBER");
-    order.verify(repository).reasonForShare(service_);
     order.verify(repository).lockOwn(partner, member);
+    order.verify(repository).reasonForShare(service_);
+    order.verify(limits).reserve("partner-rating:" + member, 20, Duration.ofHours(1));
     order.verify(repository).insert(argThat(r -> r.stars() == 2 && r.visible() && r.account().equals(member)
         && service_.equals(r.reasonId()) && r.createdAt().equals(NOW)));
     order.verify(notifier).notify(eq(owner), eq(Notifier.PARTNER_RATED), eq("تقييم جديد"),
@@ -127,11 +132,54 @@ class MemberRatingServiceTest {
     var unknown = UUID.randomUUID();
     when(partners.byId(unknown)).thenReturn(Optional.empty());
     assertEquals("PARTNER_NOT_FOUND", code(() -> service.rate(member, session, "MEMBER", unknown, new RateRequest(5, null))));
-    for (String status : List.of("PENDING", "SUSPENDED")) {
+    for (String status : List.of("PENDING", "SUSPENDED", "TERMINATED")) {
       when(partners.byId(partner)).thenReturn(Optional.of(partner(partner, status)));
+      assertEquals("PARTNER_NOT_FOUND", code(() -> service.rate(member, session, "MEMBER", partner, new RateRequest(5, null))),
+          "never rated: like the public route");
+      var stored = new Rating(UUID.randomUUID(), partner, member, 4, null, Status.VISIBLE, null, null, null, EARLIER, EARLIER);
+      when(repository.lockOwn(partner, member)).thenReturn(Optional.of(stored));
       assertEquals("PARTNER_NOT_ACTIVE", code(() -> service.rate(member, session, "MEMBER", partner, new RateRequest(5, null))));
+      when(repository.lockOwn(partner, member)).thenReturn(Optional.empty());
     }
     nothingWritten();
+    verifyNoInteractions(limits);
+  }
+
+  @Test
+  void theOwnRatingOfAnInactivePartnerIsStillReadableButWithoutOneItIsNotFound() {
+    when(partners.byId(partner)).thenReturn(Optional.of(partner(partner, "SUSPENDED")));
+    when(repository.own(partner, member)).thenReturn(Optional.empty());
+    assertEquals("PARTNER_NOT_FOUND", code(() -> service.mine(member, session, "MEMBER", partner)));
+    var stored = new Rating(UUID.randomUUID(), partner, member, 4, null, Status.VISIBLE, null, null, null, EARLIER, NOW);
+    when(repository.own(partner, member)).thenReturn(Optional.of(new Listed(stored, null)));
+    assertEquals(4, service.mine(member, session, "MEMBER", partner).stars());
+  }
+
+  @Test
+  void aFloodOfChangesIsRefusedWithTheWaitAndWritesNothing() {
+    when(limits.reserve(any(), anyInt(), any())).thenReturn(1200L);
+    var refused = assertThrows(DomainException.class,
+        () -> service.rate(member, session, "MEMBER", partner, new RateRequest(5, null)));
+    assertEquals("RATE_LIMITED", refused.code());
+    assertEquals(1200, refused.retryAfterSeconds());
+    nothingWritten();
+  }
+
+  @Test
+  void aConcurrentFirstRatingIsReadBackAndTreatedAsAChange() {
+    var other = new Rating(UUID.randomUUID(), partner, member, 5, null, Status.VISIBLE, null, null, null, NOW, NOW);
+    when(repository.insert(any())).thenReturn(false);
+    when(repository.lockOwn(partner, member)).thenReturn(Optional.empty(), Optional.of(other));
+
+    var view = service.rate(member, session, "MEMBER", partner, new RateRequest(5, null));
+    assertEquals(5, view.stars());
+    verify(repository, never()).update(any());
+    verifyNoInteractions(notifier);
+
+    when(repository.lockOwn(partner, member)).thenReturn(Optional.empty(), Optional.of(other));
+    service.rate(member, session, "MEMBER", partner, new RateRequest(2, service_));
+    verify(repository).update(other.edited(2, service_, NOW));
+    verify(notifier).notify(eq(owner), eq(Notifier.PARTNER_RATED), eq("تعديل تقييم"), anyString(), any(), eq(NOW));
   }
 
   @Test
@@ -167,6 +215,7 @@ class MemberRatingServiceTest {
     var view = service.rate(member, session, "MEMBER", partner, new RateRequest(2, service_));
 
     nothingWritten();
+    verifyNoInteractions(limits);
     assertEquals(EARLIER, view.updatedAt());
   }
 

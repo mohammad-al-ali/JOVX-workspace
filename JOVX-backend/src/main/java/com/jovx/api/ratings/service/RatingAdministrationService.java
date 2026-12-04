@@ -168,8 +168,9 @@ public class RatingAdministrationService {
   /** Partner and member names are read live, once per page. */
   private List<AdminRatingView> views(List<Listed> rows) {
     var partnerNames = new HashMap<UUID, String>();
-    rows.stream().map(r -> r.rating().partnerId()).distinct()
-        .forEach(p -> partners.byId(p).ifPresent(ref -> partnerNames.put(p, ref.name())));
+    var refs = rows.isEmpty() ? Map.<UUID, com.jovx.api.partners.api.PartnerLookup.PartnerRef>of()
+        : partners.byIds(rows.stream().map(r -> r.rating().partnerId()).distinct().toList());
+    refs.forEach((id, ref) -> partnerNames.put(id, ref.name()));
     var names = names(rows.stream().map(r -> r.rating().account()).distinct().toList(), directory);
     return rows.stream().map(listed -> {
       var r = listed.rating();

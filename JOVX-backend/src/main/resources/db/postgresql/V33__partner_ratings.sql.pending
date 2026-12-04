@@ -80,7 +80,8 @@ CREATE INDEX "partner_ratings_ix_updated" ON "partner_ratings" ("updated_at" DES
 -- Erasure of one account's ratings.
 CREATE INDEX "partner_ratings_ix_account" ON "partner_ratings" ("account_id");
 
--- Every hide and restore: who, when and why (a restore has no reason). Removed with the rating.
+-- Every hide and restore: who, when and why (a restore has no reason). Removed with the rating by the cascade, so an
+-- erasure deletes only the ratings and cannot miss a history row written by a hide running at the same moment.
 CREATE TABLE "partner_rating_moderations" (
     "id" char(36) NOT NULL,
     "rating_id" char(36) NOT NULL,
@@ -91,7 +92,7 @@ CREATE TABLE "partner_rating_moderations" (
     PRIMARY KEY ("id"),
     CONSTRAINT "partner_rating_moderations_chk_action" CHECK ("action" IN ('HIDE','RESTORE')),
     CONSTRAINT "partner_rating_moderations_chk_reason" CHECK (("action" = 'HIDE') = ("reason" IS NOT NULL)),
-    CONSTRAINT "partner_rating_moderations_fk_rating" FOREIGN KEY ("rating_id") REFERENCES "partner_ratings" ("id"),
+    CONSTRAINT "partner_rating_moderations_fk_rating" FOREIGN KEY ("rating_id") REFERENCES "partner_ratings" ("id") ON DELETE CASCADE,
     CONSTRAINT "partner_rating_moderations_fk_actor" FOREIGN KEY ("actor_id") REFERENCES "users" ("id")
 );
 CREATE INDEX "partner_rating_moderations_ix_rating" ON "partner_rating_moderations" ("rating_id","created_at");

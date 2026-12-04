@@ -3796,10 +3796,42 @@ class PartnerJourneyTest {
         var m=claimedMember(root,plan(root,"حذف تقييم "+UUID.randomUUID(),6,true));
         assertEquals(200,rate(login(m.phone(),"048291").access(),partnerId,1,BAD_SERVICE).status());
         String ratingId=jdbc.queryForObject("SELECT id FROM partner_ratings WHERE account_id=?",String.class,m.id()).strip();
-        assertEquals(200,call("POST","/api/v1/admin/partner-ratings/"+ratingId+"/hide",Map.of("reason","سبب"),root).status());
+        // A hide history of three rows: the cascade removes it with the rating.
+        String base="/api/v1/admin/partner-ratings/"+ratingId;
+        assertEquals(200,call("POST",base+"/hide",Map.of("reason","سبب"),root).status());
+        TIME.advance(Duration.ofSeconds(1));
+        assertEquals(200,call("POST",base+"/restore",null,root).status());
+        TIME.advance(Duration.ofSeconds(1));
+        assertEquals(200,call("POST",base+"/hide",Map.of("reason","سبب ثان"),root).status());
+        assertEquals(3,rows("SELECT COUNT(*) FROM partner_rating_moderations WHERE rating_id=?",ratingId));
         var done=deletionStep(root,processingDeletion(root,m),"completion");
         assertEquals(200,done.status(),done.json().toString());
         assertEquals(0,rows("SELECT COUNT(*) FROM partner_ratings WHERE account_id=?",m.id()));
         assertEquals(0,rows("SELECT COUNT(*) FROM partner_rating_moderations WHERE rating_id=?",ratingId));
+    }
+    @Test void twoSimultaneousFirstRatingsOfOneAccountStoreOneRowAndNotifyOnce() throws Exception {
+        String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
+        var m=claimedMember(root,plan(root,"تزامن تقييم "+UUID.randomUUID(),6,true));String access=login(m.phone(),"048291").access();
+        var gate=new CountDownLatch(1);
+        try(var pool=Executors.newFixedThreadPool(2)){
+            var a=pool.submit(()->{gate.await();return rate(access,partnerId,5,null);});
+            var b=pool.submit(()->{gate.await();return rate(access,partnerId,5,null);});gate.countDown();
+            var ra=a.get(15,TimeUnit.SECONDS);var rb=b.get(15,TimeUnit.SECONDS);
+            assertEquals(200,ra.status(),ra.json().toString());assertEquals(200,rb.status(),rb.json().toString());
+            assertEquals(ra.json(),rb.json(),"both answer the one stored rating");
+        }
+        assertEquals(1,rows("SELECT COUNT(*) FROM partner_ratings WHERE partner_id=?",partnerId));
+        assertEquals(1,rated(partnerId),"one notification");
+    }
+    @Test void aFloodOfRatingChangesIsRefusedAfterTwentyAnHour() throws Exception {
+        String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
+        var m=claimedMember(root,plan(root,"حد تقييم "+UUID.randomUUID(),6,true));String access=login(m.phone(),"048291").access();
+        for(int i=0;i<20;i++){TIME.advance(Duration.ofSeconds(1));assertEquals(200,rate(access,partnerId,i%2==0?5:4,null).status(),"change "+i);}
+        assertEquals(200,rate(access,partnerId,4,null).status(),"the stored rating again uses no place");
+        var refused=rate(access,partnerId,5,null);
+        assertEquals(429,refused.status());assertEquals("RATE_LIMITED",refused.text("code"));
+        assertTrue(refused.headers().firstValue("Retry-After").isPresent());
+        assertEquals(4,jdbc.queryForObject("SELECT stars FROM partner_ratings WHERE partner_id=?",Integer.class,partnerId),"a refused change writes nothing");
+        assertEquals(20,rated(partnerId),"the new rating and nineteen changes of stars, nothing after the refusal");
     }
 }

@@ -66,6 +66,8 @@ class PartnerRatingHttpTest {
   static final JsonMapper JSON = JsonMapper.builder().build();
   @LocalServerPort int port;
   @MockitoBean AuthSessionService sessions;
+  /** The shared limiter needs its table; here it only answers whether a place is free. */
+  @MockitoBean com.jovx.api.security.internal.sessions.AttemptLimiter limiter;
   @MockitoBean RatingRepository repository;
   @MockitoBean PartnerLookupService partners;
   @MockitoBean NotificationRepository notifications;
@@ -149,6 +151,9 @@ class PartnerRatingHttpTest {
     when(partners.byId(partner)).thenReturn(Optional.of(
         new PartnerRef(partner, "ACTIVE", "مطعم أحمد", BigDecimal.TEN, PartnerTier.REGULAR, null)));
     when(partners.ownerAccount(partner)).thenReturn(Optional.of(owner));
+    when(partners.byIds(any())).thenReturn(Map.of(partner,
+        new PartnerRef(partner, "ACTIVE", "مطعم أحمد", BigDecimal.TEN, PartnerTier.REGULAR, null)));
+    when(repository.insert(any())).thenReturn(true);
     when(repository.reasonForShare(reason)).thenReturn(Optional.of(badService));
     when(repository.summary(partner)).thenReturn(new Summary(Map.of(2, 1)));
     when(repository.visible(eq(partner), anyInt(), anyInt())).thenReturn(List.of(new Listed(stored, "سوء الخدمة")));
@@ -317,9 +322,20 @@ class PartnerRatingHttpTest {
         rate(5, null), access));
     when(partners.byId(partner)).thenReturn(Optional.of(
         new PartnerRef(partner, "SUSPENDED", "مطعم أحمد", BigDecimal.TEN, PartnerTier.REGULAR, null)));
+    assertError(404, "PARTNER_NOT_FOUND", send("PUT", mine, rate(5, null), access));
+    when(repository.lockOwn(partner, actor)).thenReturn(Optional.of(stored));
     assertError(409, "PARTNER_NOT_ACTIVE", send("PUT", mine, rate(5, null), access));
     verify(repository, never()).insert(any());
     verify(repository, never()).update(any());
+  }
+
+  @Test
+  void aFloodOfChangesAnswersRateLimitedWithRetryAfter() throws Exception {
+    when(limiter.reserve(eq("partner-rating:" + actor), eq(20), eq(Duration.ofHours(1)))).thenReturn(600L);
+    var refused = send("PUT", mine, rate(5, null), token("MEMBER"));
+    assertError(429, "RATE_LIMITED", refused);
+    assertEquals("600", refused.headers().firstValue("Retry-After").orElse(""));
+    verify(repository, never()).insert(any());
   }
 
   @Test

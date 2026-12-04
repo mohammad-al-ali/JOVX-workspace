@@ -13,6 +13,9 @@ public interface PartnerLookup {
 
   Optional<PartnerRef> byId(UUID partnerId);
 
+  /** One read for many partners; an unknown id has no entry. */
+  Map<UUID, PartnerRef> byIds(Collection<UUID> partnerIds);
+
   /** The PARTNER account that owns the partner (notifications go to the owner only, decision 31). */
   Optional<UUID> ownerAccount(UUID partnerId);
 

@@ -42,7 +42,7 @@ class RatingAdministrationServiceTest {
 
   @BeforeEach
   void namesExist() {
-    when(partners.byId(partner)).thenReturn(Optional.of(
+    when(partners.byIds(any())).thenReturn(Map.of(partner,
         new PartnerRef(partner, "ACTIVE", "مطعم أحمد", BigDecimal.TEN, PartnerTier.REGULAR, null)));
     when(directory.summaries(any())).thenReturn(Map.of(member,
         new AccountSummary(member, "سارة أحمد", "+963900000000", "ACTIVE", EARLIER)));
@@ -114,6 +114,8 @@ class RatingAdministrationServiceTest {
     var page = service.list(admin, session, partner, "HIDDEN", null, 30);
 
     assertEquals(31, page.total());
+    verify(partners, times(1)).byIds(List.of(partner));
+    verify(partners, never()).byId(any());
     assertEquals(30, page.limit());
     assertEquals(1, page.items().size());
     for (String bad : List.of("VISIBLE ", "hidden", "ALL"))

@@ -57,12 +57,17 @@ public class RatingRepository {
         account.toString()));
   }
 
-  public void insert(Rating r) {
-    jdbc.update("INSERT INTO partner_ratings(id,partner_id,account_id,stars,reason_id,status,hidden_reason,hidden_by,"
-            + "hidden_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+  /**
+   * Stores a first rating unless the account already rated the partner meanwhile (then it waits for that
+   * transaction and returns false, and the caller reads the stored one).
+   */
+  public boolean insert(Rating r) {
+    return jdbc.update("INSERT INTO partner_ratings(id,partner_id,account_id,stars,reason_id,status,hidden_reason,"
+            + "hidden_by,hidden_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)"
+            + " ON CONFLICT (\"partner_id\",\"account_id\") DO NOTHING",
         r.id().toString(), r.partnerId().toString(), r.account().toString(), r.stars(), str(r.reasonId()),
         r.status().name(), r.hiddenReason(), str(r.hiddenBy()), ts(r.hiddenAt()), ts(r.createdAt()),
-        ts(r.updatedAt()));
+        ts(r.updatedAt())) == 1;
   }
 
   /** Stores a new state; the caller holds the row lock. */
@@ -145,10 +150,8 @@ public class RatingRepository {
 
   // ---- account deletion ----
 
-  /** History first: it refers to the ratings. */
+  /** The moderation history goes with each rating (ON DELETE CASCADE). */
   public void eraseAccount(UUID account) {
-    jdbc.update("DELETE FROM partner_rating_moderations WHERE rating_id IN"
-        + " (SELECT id FROM partner_ratings WHERE account_id=?)", account.toString());
     jdbc.update("DELETE FROM partner_ratings WHERE account_id=?", account.toString());
   }
 
