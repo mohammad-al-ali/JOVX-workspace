@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_api_client/jovx_api_client.dart' as spring;
 import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
 import 'package:jovx_flutter_clean/features/catalog/data/catalog_repository.dart';
+import 'package:jovx_flutter_clean/features/partner_ratings/presentation/partner_rating_badge.dart';
 import 'package:jovx_flutter_clean/features/partners/data/partner_directory_repository.dart';
 import 'package:jovx_flutter_clean/features/partners/domain/partner_directory.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/partner_directory_controller.dart';
@@ -68,7 +69,14 @@ Map<String, Object?> _item(String id, {String? tier, int? distance}) => {
   'distanceMeters': ?distance,
 };
 
-DirectoryStore _store(String id, {PartnerTier? tier, int? distance}) =>
+DirectoryStore _store(
+  String id, {
+  PartnerTier? tier,
+  int? distance,
+  String? partnerId,
+  double? average,
+  int ratings = 0,
+}) =>
     DirectoryStore(
       id: id,
       name: 'متجر $id',
@@ -78,6 +86,9 @@ DirectoryStore _store(String id, {PartnerTier? tier, int? distance}) =>
       latitude: 33.5,
       longitude: 36.3,
       distanceMeters: distance,
+      partnerId: partnerId,
+      ratingAverage: average,
+      ratingCount: ratings,
     );
 
 PartnerSummary _legacy(
@@ -251,6 +262,54 @@ void main() {
       expect(featured.single.storeCount, 3);
     });
 
+    test('reads the partner id and the rating of stores and featured '
+        'partners', () async {
+      final (repository, _) = _api(
+        (request) => (
+          200,
+          {
+            'total': 2,
+            'items': [
+              request.path.endsWith('/stores')
+                  ? {
+                      ..._item('a'),
+                      'partnerId': 'p-a',
+                      'ratingAverage': 4.5,
+                      'ratingCount': 12,
+                    }
+                  : {
+                      'storeId': 'a',
+                      'name': 'مطعم',
+                      'tier': 'GOLD',
+                      'partnerId': 'p-a',
+                      'ratingAverage': 4,
+                      'ratingCount': 3,
+                    },
+              // An unrated partner, and a server from before the ratings.
+              if (request.path.endsWith('/stores')) ...[
+                {
+                  ..._item('b'),
+                  'partnerId': 'p-b',
+                  'ratingAverage': null,
+                  'ratingCount': 0,
+                },
+                _item('c'),
+              ],
+            ],
+          },
+        ),
+      );
+      final stores = (await repository.stores()).items;
+      expect(stores.map((s) => s.partnerId), ['p-a', 'p-b', null]);
+      expect(stores.map((s) => s.ratingAverage), [4.5, null, null]);
+      expect(stores.map((s) => s.ratingCount), [12, 0, 0]);
+
+      final featured = (await repository.featured()).single.store;
+      expect(featured.partnerId, 'p-a');
+      expect(featured.ratingAverage, 4.0);
+      expect(featured.ratingCount, 3);
+    });
+
     test('an older server has no featured partners', () async {
       final (repository, _) = _api((_) => (404, {'code': 'NOT_FOUND'}));
       expect(await repository.featured(), isEmpty);
@@ -312,6 +371,47 @@ void main() {
       );
       expect(entries.single.distanceKm, .9);
     });
+
+    test('stores of two Spring partners on one card name no partner and '
+        'show no rating', () {
+      final entries = directoryEntries(
+        [
+          _store('s1', partnerId: 'spA', average: 4.5, ratings: 12),
+          _store('s2', partnerId: 'spB', average: 2, ratings: 3),
+          // A later store of the first partner does not bring it back.
+          _store('s3', partnerId: 'spA', average: 4.5, ratings: 12),
+          _store('s4', partnerId: 'spC', average: 5, ratings: 1),
+        ],
+        [
+          _legacy('p1', 'مطعم', branches: ['s1', 's2', 's3']),
+        ],
+      );
+      expect(entries.map((e) => e.partner.id), ['p1', 's4']);
+      expect(entries.first.partnerId, isNull);
+      expect(entries.first.ratingAverage, isNull);
+      expect(entries.first.ratingCount, 0);
+      expect(entries.last.partnerId, 'spC');
+      expect(entries.last.ratingCount, 1);
+    });
+
+    test('carry the Spring partner id and the rating, once per partner', () {
+      final entries = directoryEntries(
+        [
+          _store('s1'),
+          _store('s2', partnerId: 'sp1', average: 4.5, ratings: 12),
+          _store('s3', partnerId: 'sp1', average: 4.5, ratings: 12),
+          _store('s4', partnerId: 'sp4'),
+          _store('s5'),
+        ],
+        [
+          _legacy('p1', 'مطعم', branches: ['s1', 's2', 's3']),
+        ],
+      );
+      expect(entries.map((e) => e.partner.id), ['p1', 's4', 's5']);
+      expect(entries.map((e) => e.partnerId), ['sp1', 'sp4', null]);
+      expect(entries.map((e) => e.ratingAverage), [4.5, null, null]);
+      expect(entries.map((e) => e.ratingCount), [12, 0, 0]);
+    });
   });
 
   group('controller', () {
@@ -342,8 +442,12 @@ void main() {
   group('partners page', () {
     Future<void> pump(
       WidgetTester tester,
-      PartnerDirectoryRepository repo,
-    ) async {
+      PartnerDirectoryRepository repo, {
+      double width = 390,
+      double textScale = 1,
+    }) async {
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       SharedPreferences.setMockInitialValues({});
       const channel = MethodChannel(
         'plugins.it_nomads.com/flutter_secure_storage',
@@ -358,7 +462,7 @@ void main() {
           null,
         ),
       );
-      tester.view.physicalSize = const Size(390, 1400);
+      tester.view.physicalSize = Size(width, 1400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -410,6 +514,137 @@ void main() {
       expect(names, ['متجر g', 'متجر s', 'متجر b']);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('a rated partner shows its average and count under the name', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        _Directory([
+          DirectoryPage([
+            _store('a', partnerId: 'p-a', average: 4.26, ratings: 27),
+            _store('b', partnerId: 'p-b'),
+          ], total: 2),
+        ]),
+      );
+      final card = find.byKey(const ValueKey<String>('partner-card-a'));
+      final badge = find.descendant(
+        of: card,
+        matching: find.byType(PartnerRatingBadge),
+      );
+      expect(
+        find.descendant(of: badge, matching: find.text('4.3')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: badge, matching: find.text('(27)')),
+        findsOneWidget,
+      );
+      // Under the name, so below the picture and not on it.
+      final name = tester.getRect(
+        find.descendant(of: card, matching: find.text('متجر a')),
+      );
+      expect(tester.getRect(badge).top, greaterThanOrEqualTo(name.bottom));
+      // Nobody rated the other partner: its line is kept, empty, so both
+      // cards have one height.
+      final other = find.byKey(const ValueKey<String>('partner-card-b'));
+      expect(
+        find.descendant(
+          of: other,
+          matching: find.byKey(const Key('partner-rating-line')),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.star_rounded), findsOneWidget);
+      expect(tester.getSize(other).height, tester.getSize(card).height);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a grid without ratings keeps the card as it was', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        _Directory([
+          DirectoryPage([_store('a'), _store('b')], total: 2),
+        ]),
+      );
+      expect(find.byKey(const Key('partner-rating-line')), findsNothing);
+      final unrated = tester.getSize(
+        find.byKey(const ValueKey<String>('partner-card-a')),
+      );
+
+      // A new page, not the first one rebuilt.
+      await tester.pumpWidget(const SizedBox());
+      await pump(
+        tester,
+        _Directory([
+          DirectoryPage([
+            _store('a', partnerId: 'p-a', average: 5, ratings: 1),
+            _store('b'),
+          ], total: 2),
+        ]),
+      );
+      final rated = tester.getSize(
+        find.byKey(const ValueKey<String>('partner-card-a')),
+      );
+      expect(rated.height, greaterThan(unrated.height));
+      expect(rated.height - unrated.height, lessThan(24));
+    });
+
+    for (final (width, scale) in const [(338.0, 1.0), (390.0, 1.3), (338.0, 1.3)]) {
+      for (final rated in const [true, false]) {
+        testWidgets('the card does not overflow at $width px, text scale '
+            '$scale, ${rated ? 'with' : 'without'} a rating', (tester) async {
+          const long = 'مطعم الشام الكبير للمأكولات الشرقية والغربية والحلويات';
+          await pump(
+            tester,
+            _Directory([
+              DirectoryPage([
+                DirectoryStore(
+                  id: 'a',
+                  name: long,
+                  category: 'الطعام',
+                  discountPercent: 12.5,
+                  tier: PartnerTier.bronze,
+                  partnerId: 'p-a',
+                  ratingAverage: rated ? 4.26 : null,
+                  ratingCount: rated ? 12345 : 0,
+                ),
+                _store('b', tier: PartnerTier.gold),
+              ], total: 2),
+            ]),
+            width: width,
+            textScale: scale,
+          );
+          final card = find.byKey(const ValueKey<String>('partner-card-a'));
+          expect(card, findsOneWidget);
+          // No overflow error, and everything stays inside the card.
+          expect(tester.takeException(), isNull);
+          final box = tester.getRect(card);
+          final name = find.descendant(of: card, matching: find.text(long));
+          expect(tester.widget<Text>(name).overflow, TextOverflow.ellipsis);
+          expect(box.contains(tester.getRect(name).bottomLeft), isTrue);
+          final badge = find.descendant(
+            of: card,
+            matching: find.byType(PartnerRatingBadge),
+          );
+          if (rated) {
+            final rect = tester.getRect(badge);
+            expect(rect.width, greaterThan(0));
+            expect(rect.left, greaterThanOrEqualTo(box.left));
+            expect(rect.right, lessThanOrEqualTo(box.right));
+            expect(rect.top, greaterThanOrEqualTo(tester.getRect(name).bottom));
+            expect(
+              find.descendant(of: badge, matching: find.text('(12345)')),
+              findsOneWidget,
+            );
+          } else {
+            expect(badge, findsNothing);
+          }
+        });
+      }
+    }
 
     testWidgets('a request from Home opens the page on the featured chip', (
       tester,
