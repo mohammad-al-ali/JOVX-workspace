@@ -27,7 +27,6 @@ abstract final class JovxEndpoints {
   static const memberDailyRewards = 'member-daily-rewards';
   static const memberSavings = 'member-savings';
   static const jovxAds = 'jovx-ads';
-  static const jovxAdOffer = 'jovx-ad-offer';
   static const partnerMe = 'partner-me';
   static const partnerStats = 'partner-stats';
   static const partnerProfile = 'partner-profile';

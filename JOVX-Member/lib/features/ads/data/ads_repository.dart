@@ -10,6 +10,9 @@ import 'ads_cache_state.dart';
 
 typedef _AdsContext = ({StoredSession session, AdsCacheScope scope});
 
+/// The legacy "Watch and earn" rewarded videos (Supabase `jovx-ads`), kept by
+/// owner decision until they move. Sponsored ads come from Spring
+/// (`ApiSponsoredAdsRepository`).
 class AdsRepository {
   static final AdsCacheState _cache = AdsCacheState();
   static const Duration _decisionCacheTtl = Duration(minutes: 10);
@@ -57,9 +60,6 @@ class AdsRepository {
     }
   }
 
-  String _eventId(String decisionId, String eventType) =>
-      '$decisionId:$eventType:${DateTime.now().microsecondsSinceEpoch}:${_random.nextInt(1 << 31)}';
-
   Future<Map<String, dynamic>> _memberFunction(
     String endpoint, {
     Map<String, dynamic>? body,
@@ -72,43 +72,6 @@ class AdsRepository {
     );
     _ensureCurrent(context.scope);
     return data;
-  }
-
-  Future<JovxAd?> decide({
-    required String placement,
-    String city = '',
-    String category = '',
-    bool force = false,
-  }) async {
-    final context = await _context();
-    if (context == null) return null;
-    final cacheKey = _cacheKey(placement, city, category);
-    final cached = _cache.decisions[cacheKey];
-    if (!force &&
-        cached != null &&
-        DateTime.now().difference(cached.cachedAt) < _decisionCacheTtl) {
-      return cached.ad;
-    }
-    final data = await api.function(
-      JovxEndpoints.jovxAds,
-      method: 'GET',
-      session: context.session,
-      query: {
-        'placement': placement,
-        'session_id': '${DateTime.now().millisecondsSinceEpoch}-${_random.nextInt(1 << 31)}',
-        if (city.trim().isNotEmpty) 'city': city.trim(),
-        if (category.trim().isNotEmpty) 'category': category.trim(),
-      },
-    );
-    if (!_cache.isCurrent(context.scope)) return null;
-    final raw = data['ad'];
-    if (raw is! Map) {
-      _cache.decisions.remove(cacheKey);
-      return null;
-    }
-    final ad = JovxAd.fromJson(Map<String, dynamic>.from(raw));
-    _cache.putDecision(cacheKey, ad, context.scope);
-    return ad;
   }
 
   void invalidate({
@@ -127,75 +90,6 @@ class AdsRepository {
     final cacheKey = _cacheKey(placement, city, category);
     _cache.decisions.remove(cacheKey);
     _cache.carousels.remove(cacheKey);
-  }
-
-  Future<void> track(JovxAd ad, String eventType) async {
-    final context = await _context();
-    if (context == null || ad.decisionId.isEmpty) return;
-    if (eventType != 'impression') {
-      await api.function(
-        JovxEndpoints.jovxAds,
-        session: context.session,
-        body: {
-          'decision_id': ad.decisionId,
-          'event_id': _eventId(ad.decisionId, eventType),
-          'event_type': eventType,
-        },
-      );
-      _ensureCurrent(context.scope);
-      return;
-    }
-
-    final key = ad.decisionId;
-    if (_cache.acknowledgedImpressions.contains(key)) return;
-    final running = _cache.inFlightImpressions[key];
-    if (running != null) return running;
-    final eventId = _cache.pendingImpressions[key] ??
-        _eventId(ad.decisionId, eventType);
-    _cache.rememberPending(key, eventId);
-
-    final future = _sendImpression(context, ad.decisionId, eventId);
-    _cache.inFlightImpressions[key] = future;
-    return future;
-  }
-
-  Future<void> _sendImpression(
-    _AdsContext context,
-    String decisionId,
-    String eventId,
-  ) async {
-    try {
-      await api.function(
-        JovxEndpoints.jovxAds,
-        session: context.session,
-        body: {
-          'decision_id': decisionId,
-          'event_id': eventId,
-          'event_type': 'impression',
-        },
-      );
-      _ensureCurrent(context.scope);
-      _cache.acknowledgeImpression(decisionId, context.scope);
-    } finally {
-      if (_cache.isCurrent(context.scope)) {
-        _cache.inFlightImpressions.remove(decisionId);
-      }
-    }
-  }
-
-  Future<AdOfferRequest> requestOffer(JovxAd ad) async {
-    if (ad.decisionId.isEmpty) {
-      throw JovxApiException('MEMBER_SESSION_REQUIRED');
-    }
-    final data = await _memberFunction(
-      JovxEndpoints.jovxAdOffer,
-      body: {'decision_id': ad.decisionId},
-    );
-    final raw = data['request'];
-    if (raw is! Map) {
-      throw JovxApiException('OFFER_REQUEST_INVALID_RESPONSE');
-    }
-    return AdOfferRequest.fromJson(Map<String, dynamic>.from(raw));
   }
 
   Future<List<JovxAd>> decideMany({

@@ -103,11 +103,3 @@ class RewardedAdCompletion {
   );
 }
 
-class AdOfferRequest {
-  final String id;
-  final String requestCode;
-  final String status;
-  final DateTime? createdAt;
-  const AdOfferRequest({required this.id,required this.requestCode,required this.status,this.createdAt});
-  factory AdOfferRequest.fromJson(Map<String,dynamic> json)=>AdOfferRequest(id:(json['id']??'').toString(),requestCode:(json['request_code']??'').toString(),status:(json['status']??'').toString(),createdAt:DateTime.tryParse((json['created_at']??'').toString()));
-}

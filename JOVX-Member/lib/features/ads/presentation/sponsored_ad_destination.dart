@@ -1,13 +1,8 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../../../core/app/jovx_controller.dart';
 import '../../catalog/data/catalog_repository.dart';
 import '../../partners/presentation/partner_details_screen.dart';
-import '../../store/presentation/store_controller.dart';
-import '../../store/presentation/store_member_gate.dart';
-import '../../store/presentation/store_product_screen.dart';
 import '../domain/sponsored_ads.dart';
 
 /// The legacy catalog partner that owns [storeId] (the partner page still
@@ -21,8 +16,15 @@ PartnerSummary? partnerForStore(String storeId, List<PartnerSummary> partners) {
   return null;
 }
 
-/// Opens what an ad points to: the partner page or the store product.
-void openSponsoredAd(
+/// Opens what an ad points to and says whether a page was opened (a click is
+/// counted only then, or for an ad without a destination).
+///
+/// The partner page still comes from the legacy catalog, so a partner ad opens
+/// only when its Spring store matches a legacy partner or branch. A product
+/// ad opens nothing until the store is on Spring (owner decision 2026-12-04):
+/// the legacy store does not know Spring product ids and would show "not
+/// found".
+bool openSponsoredAd(
   BuildContext context,
   JovxController controller,
   SponsoredAd ad,
@@ -33,7 +35,7 @@ void openSponsoredAd(
         ad.storeId.isNotEmpty ? ad.storeId : ad.destinationId,
         controller.catalog?.partners ?? const [],
       );
-      if (partner == null) return;
+      if (partner == null) return false;
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -45,21 +47,9 @@ void openSponsoredAd(
           ),
         ),
       );
+      return true;
     case AdDestination.product:
-      if (ad.destinationId.isEmpty) return;
-      final store = JovxStoreController.shared(app: controller);
-      unawaited(store.initialize());
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => StoreProductScreen(
-            store: store,
-            productCode: ad.destinationId,
-            onRequireLogin: () => requireStoreMemberLogin(context, controller),
-          ),
-        ),
-      );
     case AdDestination.none:
-      return;
+      return false;
   }
 }
