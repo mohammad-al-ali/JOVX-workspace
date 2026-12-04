@@ -20,7 +20,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 /**
- * The ads SQL (V33 and {@link AdsRepository}) on the isolated local PostgreSQL used by PartnerJourneyTest: a fresh
+ * The ads SQL (V34 and {@link AdsRepository}) on the isolated local PostgreSQL used by PartnerJourneyTest: a fresh
  * database migrated from V1, dropped afterwards. Skipped without JOVX_POSTGRES_TEST_ADMIN_PASSWORD_FILE (CI, cloud).
  */
 @EnabledIfEnvironmentVariable(named = "JOVX_POSTGRES_TEST_ADMIN_PASSWORD_FILE", matches = ".+")
@@ -75,7 +75,7 @@ class AdsPostgresTest {
 
   @Test
   void theMigrationSeedsThePlacesAndThePermission() {
-    assertEquals("ADMIN", jdbc.queryForObject("SELECT level FROM permissions WHERE id=46 AND \"key\"='ads.manage'",
+    assertEquals("ADMIN", jdbc.queryForObject("SELECT level FROM permissions WHERE id=47 AND \"key\"='ads.manage'",
         String.class));
     var places = repository.placements(NOW);
     assertEquals(List.of(Placement.HOME_TOP, Placement.PARTNERS_LIST, Placement.STORE_TOP),

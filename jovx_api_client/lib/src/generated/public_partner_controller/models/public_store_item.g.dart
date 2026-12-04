@@ -46,6 +46,9 @@ PublicStoreItem _$PublicStoreItemFromJson(Map<String, dynamic> json) {
     distanceMeters: PublicStoreItem._read_distanceMeters(
       json['distanceMeters'],
     ),
+    partnerId: json['partnerId'] as String?,
+    ratingAverage: json['ratingAverage'] as num?,
+    ratingCount: PublicStoreItem._read_ratingCount(json['ratingCount']),
     additionalProperties:
         PublicStoreItem._extras(json, 'additionalProperties') == null
         ? const {}
@@ -79,4 +82,7 @@ Map<String, dynamic> _$PublicStoreItemToJson(PublicStoreItem instance) =>
       'distanceMeters': ?PublicStoreItem._write_distanceMeters(
         instance.distanceMeters,
       ),
+      'partnerId': ?instance.partnerId,
+      'ratingAverage': ?instance.ratingAverage,
+      'ratingCount': ?PublicStoreItem._write_ratingCount(instance.ratingCount),
     };

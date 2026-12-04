@@ -11,7 +11,7 @@
 SET LOCAL lock_timeout = '5s';
 
 INSERT INTO permissions(id,"key",name_ar,description_ar,level,delegable_to_employee) VALUES
- (46,'ads.manage','إدارة الإعلانات','تشغيل أماكن الإعلانات وإيقافها، وإنشاء الحملات الإعلانية وتعديلها وإيقافها مؤقتًا وأرشفتها، ورفع صورها وقراءة أعداد المشاهدات والنقرات.','ADMIN',FALSE);
+ (47,'ads.manage','إدارة الإعلانات','تشغيل أماكن الإعلانات وإيقافها، وإنشاء الحملات الإعلانية وتعديلها وإيقافها مؤقتًا وأرشفتها، ورفع صورها وقراءة أعداد المشاهدات والنقرات.','ADMIN',FALSE);
 
 -- The fixed places. "enabled" FALSE: the place answers an empty list whatever campaigns it has.
 CREATE TABLE "ad_placements" (

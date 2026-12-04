@@ -18,11 +18,7 @@ AdminSupportTicketView _$AdminSupportTicketViewFromJson(
       'createdAt',
       'updatedAt',
       'lastMessageAt',
-      'closedAt',
       'memberId',
-      'memberNumber',
-      'memberName',
-      'memberPhone',
     ],
     disallowNullValues: const [
       'id',
@@ -68,9 +64,9 @@ Map<String, dynamic> _$AdminSupportTicketViewToJson(
   'lastMessageAt': ?AdminSupportTicketView._write_lastMessageAt(
     instance.lastMessageAt,
   ),
-  'closedAt': AdminSupportTicketView._write_closedAt(instance.closedAt),
+  'closedAt': ?AdminSupportTicketView._write_closedAt(instance.closedAt),
   'memberId': instance.memberId,
-  'memberNumber': instance.memberNumber,
-  'memberName': instance.memberName,
-  'memberPhone': instance.memberPhone,
+  'memberNumber': ?instance.memberNumber,
+  'memberName': ?instance.memberName,
+  'memberPhone': ?instance.memberPhone,
 };

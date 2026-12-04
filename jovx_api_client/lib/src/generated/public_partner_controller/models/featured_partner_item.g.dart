@@ -36,6 +36,9 @@ FeaturedPartnerItem _$FeaturedPartnerItemFromJson(Map<String, dynamic> json) {
     cityId: json['cityId'] as String?,
     cityName: json['cityName'] as String?,
     storeCount: FeaturedPartnerItem._read_storeCount(json['storeCount']),
+    partnerId: json['partnerId'] as String?,
+    ratingAverage: json['ratingAverage'] as num?,
+    ratingCount: FeaturedPartnerItem._read_ratingCount(json['ratingCount']),
     additionalProperties:
         FeaturedPartnerItem._extras(json, 'additionalProperties') == null
         ? const {}
@@ -61,4 +64,7 @@ Map<String, dynamic> _$FeaturedPartnerItemToJson(
   'cityId': ?instance.cityId,
   'cityName': ?instance.cityName,
   'storeCount': ?FeaturedPartnerItem._write_storeCount(instance.storeCount),
+  'partnerId': ?instance.partnerId,
+  'ratingAverage': ?instance.ratingAverage,
+  'ratingCount': ?FeaturedPartnerItem._write_ratingCount(instance.ratingCount),
 };

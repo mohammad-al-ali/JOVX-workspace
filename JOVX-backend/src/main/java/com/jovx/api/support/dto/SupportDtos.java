@@ -33,7 +33,7 @@ public final class SupportDtos {
   }
 
   /** A read mark is null until the receiving side marks the ticket read, and always null on the sender's side. */
-  @Schema(requiredProperties = {"id", "senderType", "body", "createdAt", "readByMemberAt", "readByAdminAt"})
+  @Schema(requiredProperties = {"id", "senderType", "body", "createdAt"})
   public record SupportMessageView(
       UUID id,
       SenderType senderType,
@@ -72,7 +72,7 @@ public final class SupportDtos {
     }
   }
 
-  @Schema(requiredProperties = {"id", "subject", "status", "createdAt", "updatedAt", "lastMessageAt", "closedAt"})
+  @Schema(requiredProperties = {"id", "subject", "status", "createdAt", "updatedAt", "lastMessageAt"})
   public record SupportTicketView(
       UUID id,
       String subject,
@@ -104,8 +104,8 @@ public final class SupportDtos {
   // ---- administration ----
 
   /** {@code unreadCount}: member messages no administrator has marked read. */
-  @Schema(requiredProperties = {"id", "subject", "status", "createdAt", "lastMessageAt", "unreadCount", "memberId",
-      "memberNumber", "memberName", "memberPhone"})
+  @Schema(requiredProperties = {"id", "subject", "status", "createdAt", "lastMessageAt", "unreadCount",
+      "memberId"})
   public record AdminSupportTicketSummaryView(
       UUID id,
       String subject,
@@ -123,8 +123,8 @@ public final class SupportDtos {
     }
   }
 
-  @Schema(requiredProperties = {"id", "subject", "status", "createdAt", "updatedAt", "lastMessageAt", "closedAt",
-      "memberId", "memberNumber", "memberName", "memberPhone"})
+  @Schema(requiredProperties = {"id", "subject", "status", "createdAt", "updatedAt", "lastMessageAt",
+      "memberId"})
   public record AdminSupportTicketView(
       UUID id,
       String subject,
