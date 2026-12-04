@@ -7,6 +7,7 @@ import '../../core/navigation/admin_destination.dart';
 import '../../data/admin_repository.dart';
 import '../account_deletion/account_deletions_screen.dart';
 import '../ads/ads_admin_screen.dart';
+import '../sponsored_ads/presentation/sponsored_ads_admin_screen.dart';
 import '../audit/audit_screen.dart';
 import '../daily_rewards/daily_rewards_admin_screen.dart';
 import '../grocery/grocery_admin_screen.dart';
@@ -173,8 +174,12 @@ class AdminDestinationPageFactory {
         return NotificationsAdminScreen(repository: repository);
       case AdminDestinationId.ads:
         final rewardedOnly = intent.payload['rewarded_only'] == true;
-        final screen = AdsAdminScreen(repository: repository, role: role, rewardedOnly: rewardedOnly);
-        return rewardedOnly ? AdminRewardsFocus(child: screen) : screen;
+        // Member app ads run on the Spring server; "watch and earn" videos
+        // stay on the legacy screen until they migrate.
+        if (!rewardedOnly) return const SponsoredAdsAdminScreen();
+        return AdminRewardsFocus(
+          child: AdsAdminScreen(repository: repository, role: role, rewardedOnly: true),
+        );
       case AdminDestinationId.transactions:
         return TransactionsScreen(repository: repository);
       case AdminDestinationId.audit:
