@@ -66,14 +66,6 @@ Map<String, Object?> _view({int stars = 2, String? reasonId = 'r1', String? reas
       'updatedAt': '2026-12-04T10:30:00Z',
     };
 
-/// The shared client drops null-valued keys from every answer, while the
-/// generated rating models still list their nullable fields (`average`,
-/// `reasonLabel`, `reasonId`) as required keys. Such an answer is refused with
-/// MissingRequiredKeysException until the contract stops requiring them and
-/// the client is regenerated; these tests wait for that.
-const _nullableFieldsRefused =
-    'generated client refuses null average / reasonLabel / reasonId (contract marks them required)';
-
 Matcher _fails(String code) => throwsA(isA<JovxApiException>().having((error) => error.code, 'code', code));
 
 void main() {
@@ -141,7 +133,7 @@ void main() {
 
       average = 4;
       expect((await repository.loadRatings('p1')).summary.average, 4.0);
-    }, skip: _nullableFieldsRefused);
+    });
 
     test('a rating without a reason has no reason label', () async {
       final (repository, _) = _api(
@@ -166,7 +158,7 @@ void main() {
       final page = await repository.loadRatings('p1');
       expect(page.summary.average, 5.0);
       expect(page.items.single.reasonLabel, isNull);
-    }, skip: _nullableFieldsRefused);
+    });
 
     test('keeps the page size inside what the server accepts', () async {
       final (repository, server) = _api(
@@ -280,7 +272,7 @@ void main() {
       expect(saved.reasonId, isNull);
       expect(saved.reasonLabel, isNull);
       expect((await repository.loadMine('p1'))?.reasonId, isNull);
-    }, skip: _nullableFieldsRefused);
+    });
 
     for (final (status, code) in const [
       (400, 'INVALID_STARS'),
