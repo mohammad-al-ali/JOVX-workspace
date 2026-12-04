@@ -19,6 +19,7 @@ import '../../ads/data/ads_repository.dart';
 import '../../ads/presentation/ad_widgets.dart';
 import '../../catalog/data/catalog_repository.dart';
 import '../data/partner_directory_repository.dart';
+import '../../partner_ratings/presentation/partner_rating_badge.dart';
 import '../domain/partner_directory.dart';
 import '../domain/partner_experience_utils.dart';
 import 'partner_directory_controller.dart';
@@ -656,9 +657,14 @@ class _PartnersScreenState extends State<PartnersScreen> {
     final gridCount = hasCenteredLastCard ? rows.length - 1 : rows.length;
     final cardWidth = columns == 1 ? contentWidth : (contentWidth - 10) / 2;
     final scaler = MediaQuery.textScalerOf(context);
+    // The grid has one height for all its cards. The rating line is added to
+    // it only when some partner shown is rated; unrated cards then keep the
+    // line empty, and a grid without ratings stays as it was.
+    final ratingLine = rows.any((partner) => (_entries[partner.id]?.ratingCount ?? 0) > 0);
     final cardExtent = cardWidth / (4 / 3) +
         scaler.scale(16.2) * 1.15 * 2 + scaler.scale(12.7) * 1.05 +
-        scaler.scale(9.5) + 45;
+        scaler.scale(9.5) + 45 +
+        (ratingLine ? PartnerRatingLine.heightFor(scaler) : 0);
 
     Widget partnerCard(PartnerSummary partner) => _PartnerGridCard(
           key: ValueKey<String>('partner-card-${partner.id}'),
@@ -666,6 +672,9 @@ class _PartnersScreenState extends State<PartnersScreen> {
           partner: partner,
           distance: _distanceOf(partner),
           tier: _entries[partner.id]?.tier,
+          ratingAverage: _entries[partner.id]?.ratingAverage,
+          ratingCount: _entries[partner.id]?.ratingCount ?? 0,
+          ratingLine: ratingLine,
           onTap: () => _openPartner(partner),
         );
 
@@ -714,6 +723,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
         builder: (_) => PartnerDetailsScreen(
           controller: controller,
           partner: partner,
+          springPartnerId: _entries[partner.id]?.partnerId,
           userLatitude: controller.userLatitude,
           userLongitude: controller.userLongitude,
         ),
@@ -860,6 +870,11 @@ class _PartnerGridCard extends StatelessWidget {
   final PartnerSummary partner;
   final double? distance;
   final PartnerTier? tier;
+  final double? ratingAverage;
+  final int ratingCount;
+
+  /// Whether the card has the rating line under the name.
+  final bool ratingLine;
   final VoidCallback onTap;
 
   const _PartnerGridCard({
@@ -868,6 +883,9 @@ class _PartnerGridCard extends StatelessWidget {
     required this.partner,
     required this.distance,
     this.tier,
+    this.ratingAverage,
+    this.ratingCount = 0,
+    this.ratingLine = false,
     required this.onTap,
   });
 
@@ -995,6 +1013,11 @@ class _PartnerGridCard extends StatelessWidget {
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
+                            if (ratingLine)
+                              PartnerRatingLine(
+                                average: ratingAverage,
+                                count: ratingCount,
+                              ),
                           ],
                         ),
                       ),

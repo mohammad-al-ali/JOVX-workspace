@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../catalog/data/catalog_repository.dart';
+import '../../partner_ratings/presentation/partner_rating_badge.dart';
 import '../../partners/domain/featured_partners.dart';
 import '../../partners/domain/partner_directory.dart';
 import '../../partners/presentation/partner_card_parts.dart';
@@ -19,7 +20,11 @@ class HomeFeaturedPartnersSection extends StatelessWidget {
   /// The legacy catalog partners: they still hold the pictures and the
   /// partner page.
   final List<PartnerSummary> catalogPartners;
-  final ValueChanged<PartnerSummary> onPartnerTap;
+
+  /// Called with the partner to open and its Spring partner id, when the
+  /// server sent one.
+  final void Function(PartnerSummary partner, String? springPartnerId)
+  onPartnerTap;
   final VoidCallback onSeeAll;
 
   const HomeFeaturedPartnersSection({
@@ -36,6 +41,9 @@ class HomeFeaturedPartnersSection extends StatelessWidget {
     builder: (context, _) {
       final featured = controller.partners;
       if (featured.isEmpty) return const SizedBox.shrink();
+      // The cards of the strip keep one height: once any partner is rated,
+      // every card has the rating line, empty for the unrated ones.
+      final ratingLine = featured.any((item) => item.store.ratingCount > 0);
       return Column(
         key: const Key('home-featured-partners'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -75,6 +83,7 @@ class HomeFeaturedPartnersSection extends StatelessWidget {
                     _card(
                       item,
                       directoryEntries([item.store], catalogPartners).single,
+                      ratingLine,
                     ),
                 ],
               );
@@ -85,7 +94,7 @@ class HomeFeaturedPartnersSection extends StatelessWidget {
     },
   );
 
-  Widget _card(FeaturedPartner item, DirectoryEntry entry) =>
+  Widget _card(FeaturedPartner item, DirectoryEntry entry, bool ratingLine) =>
       _FeaturedPartnerCard(
         key: ValueKey('home-featured-${item.store.id}'),
         partner: entry.partner,
@@ -93,7 +102,10 @@ class HomeFeaturedPartnersSection extends StatelessWidget {
         discountPercent: item.store.discountPercent,
         category: item.store.category,
         storeCount: item.storeCount,
-        onTap: () => onPartnerTap(entry.partner),
+        ratingAverage: item.store.ratingAverage,
+        ratingCount: item.store.ratingCount,
+        ratingLine: ratingLine,
+        onTap: () => onPartnerTap(entry.partner, item.store.partnerId),
       );
 }
 
@@ -103,6 +115,11 @@ class _FeaturedPartnerCard extends StatelessWidget {
   final double discountPercent;
   final String category;
   final int storeCount;
+  final double? ratingAverage;
+  final int ratingCount;
+
+  /// Whether the card has the rating line under the name.
+  final bool ratingLine;
   final VoidCallback onTap;
 
   const _FeaturedPartnerCard({
@@ -112,6 +129,9 @@ class _FeaturedPartnerCard extends StatelessWidget {
     required this.discountPercent,
     required this.category,
     required this.storeCount,
+    required this.ratingAverage,
+    required this.ratingCount,
+    required this.ratingLine,
     required this.onTap,
   });
 
@@ -199,6 +219,12 @@ class _FeaturedPartnerCard extends StatelessWidget {
                         fontSize: 12,
                       ),
                     ),
+                    if (ratingLine)
+                      PartnerRatingLine(
+                        average: ratingAverage,
+                        count: ratingCount,
+                        alignment: AlignmentDirectional.centerStart,
+                      ),
                   ],
                 ),
               ),

@@ -305,6 +305,12 @@ void main() {
     expect(find.text('قديم'), findsNothing);
     await tester.pump(const Duration(milliseconds: 360));
     await tester.pumpAndSettle();
+    // The first row sits below the entry buttons, outside the built part of the list on the test surface.
+    await tester.scrollUntilVisible(
+      find.text('محمصة الحارة'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('محمصة الحارة'), findsOneWidget);
     expect(repo.calls.last, 'partners:new::1');
   });

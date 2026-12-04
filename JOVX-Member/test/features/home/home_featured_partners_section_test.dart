@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_flutter_clean/features/catalog/data/catalog_repository.dart';
 import 'package:jovx_flutter_clean/features/home/presentation/home_featured_partners_controller.dart';
 import 'package:jovx_flutter_clean/features/home/presentation/home_featured_partners_section.dart';
+import 'package:jovx_flutter_clean/features/partner_ratings/presentation/partner_rating_badge.dart';
 import 'package:jovx_flutter_clean/features/partners/domain/featured_partners.dart';
 import 'package:jovx_flutter_clean/features/partners/domain/partner_directory.dart';
 
@@ -18,7 +19,14 @@ class _Featured implements FeaturedPartnersRepository {
   }
 }
 
-FeaturedPartner _partner(String id, PartnerTier tier, {int stores = 1}) =>
+FeaturedPartner _partner(
+  String id,
+  PartnerTier tier, {
+  int stores = 1,
+  String? partnerId,
+  double? average,
+  int ratings = 0,
+}) =>
     FeaturedPartner(
       store: DirectoryStore(
         id: id,
@@ -26,6 +34,9 @@ FeaturedPartner _partner(String id, PartnerTier tier, {int stores = 1}) =>
         category: 'الطعام',
         discountPercent: 20,
         tier: tier,
+        partnerId: partnerId,
+        ratingAverage: average,
+        ratingCount: ratings,
       ),
       storeCount: stores,
     );
@@ -46,13 +57,17 @@ Future<HomeFeaturedPartnersController> _pump(
   WidgetTester tester,
   FeaturedPartnersRepository repository, {
   List<PartnerSummary> legacy = const [],
-  ValueChanged<PartnerSummary>? onTap,
+  void Function(PartnerSummary partner, String? springPartnerId)? onTap,
   VoidCallback? onSeeAll,
+  double width = 390,
+  double textScale = 1,
 }) async {
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   final controller = HomeFeaturedPartnersController(repository: repository);
   addTearDown(controller.dispose);
   await controller.load();
-  tester.view.physicalSize = const Size(390, 800);
+  tester.view.physicalSize = Size(width, 800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -66,7 +81,7 @@ Future<HomeFeaturedPartnersController> _pump(
               HomeFeaturedPartnersSection(
                 controller: controller,
                 catalogPartners: legacy,
-                onPartnerTap: onTap ?? (_) {},
+                onPartnerTap: onTap ?? (_, _) {},
                 onSeeAll: onSeeAll ?? () {},
               ),
             ],
@@ -105,6 +120,106 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a rated partner shows its average and count under the name', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _Featured([
+        _partner('g', PartnerTier.gold, average: 4.26, ratings: 27),
+        _partner('s', PartnerTier.silver),
+      ]),
+    );
+    final rated = find.byKey(const ValueKey('home-featured-g'));
+    final badge = find.descendant(
+      of: rated,
+      matching: find.byType(PartnerRatingBadge),
+    );
+    expect(
+      find.descendant(of: badge, matching: find.text('4.3')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: badge, matching: find.text('(27)')),
+      findsOneWidget,
+    );
+    // Under the name, so below the picture and not on it.
+    expect(
+      tester.getRect(badge).top,
+      greaterThanOrEqualTo(tester.getRect(find.text('شريك g')).bottom),
+    );
+    // The unrated partner keeps the line, empty: one height for the strip.
+    expect(find.byIcon(Icons.star_rounded), findsOneWidget);
+    expect(find.byKey(const Key('partner-rating-line')), findsNWidgets(2));
+    expect(
+      tester.getSize(find.byKey(const ValueKey('home-featured-s'))).height,
+      tester.getSize(rated).height,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a strip without ratings has no rating line', (tester) async {
+    await _pump(
+      tester,
+      _Featured([
+        _partner('g', PartnerTier.gold),
+        _partner('s', PartnerTier.silver),
+      ]),
+    );
+    expect(find.byKey(const Key('partner-rating-line')), findsNothing);
+    expect(find.byType(PartnerRatingBadge), findsNothing);
+  });
+
+  for (final (width, scale) in const [(338.0, 1.0), (390.0, 1.3), (338.0, 1.3)]) {
+    for (final rated in const [true, false]) {
+      testWidgets('the card does not overflow at $width px, text scale $scale, '
+          '${rated ? 'with' : 'without'} a rating', (tester) async {
+        const long = 'مطعم الشام الكبير للمأكولات الشرقية والغربية والحلويات';
+        await _pump(
+          tester,
+          _Featured([
+            FeaturedPartner(
+              store: DirectoryStore(
+                id: 'g',
+                name: long,
+                category: 'الطعام',
+                discountPercent: 12.5,
+                tier: PartnerTier.bronze,
+                ratingAverage: rated ? 4.26 : null,
+                ratingCount: rated ? 12345 : 0,
+              ),
+              storeCount: 11,
+            ),
+          ]),
+          width: width,
+          textScale: scale,
+        );
+        expect(tester.takeException(), isNull);
+        final card = find.byKey(const ValueKey('home-featured-g'));
+        final box = tester.getRect(card);
+        final name = find.text(long);
+        expect(tester.widget<Text>(name).overflow, TextOverflow.ellipsis);
+        final badge = find.byType(PartnerRatingBadge);
+        if (rated) {
+          final rect = tester.getRect(badge);
+          expect(rect.width, greaterThan(0));
+          expect(rect.left, greaterThanOrEqualTo(box.left));
+          expect(rect.right, lessThanOrEqualTo(box.right));
+          expect(rect.bottom, lessThanOrEqualTo(box.bottom));
+          expect(rect.top, greaterThanOrEqualTo(tester.getRect(name).bottom));
+          // From the start of the line: the right side in Arabic.
+          expect(
+            box.right - rect.right,
+            lessThanOrEqualTo(rect.left - box.left),
+          );
+          expect(find.text('(12345)'), findsOneWidget);
+        } else {
+          expect(badge, findsNothing);
+        }
+      });
+    }
+  }
+
   testWidgets('hidden while there is no featured partner', (tester) async {
     await _pump(tester, _Featured(const []));
     expect(find.byKey(const Key('home-featured-partners')), findsNothing);
@@ -120,16 +235,22 @@ void main() {
   testWidgets('a card opens the matching catalog partner; view all asks for '
       'the featured list', (tester) async {
     PartnerSummary? opened;
+    String? openedPartnerId;
     var seeAll = 0;
     await _pump(
       tester,
-      _Featured([_partner('g', PartnerTier.gold)]),
+      _Featured([_partner('g', PartnerTier.gold, partnerId: 'spring-g')]),
       legacy: [_legacy('g', 'شريك g')],
-      onTap: (partner) => opened = partner,
+      onTap: (partner, springPartnerId) {
+        opened = partner;
+        openedPartnerId = springPartnerId;
+      },
       onSeeAll: () => seeAll++,
     );
     await tester.tap(find.text('شريك g'));
     expect(opened?.id, 'legacy-g');
+    // The ratings need the Spring partner, not the legacy one.
+    expect(openedPartnerId, 'spring-g');
     await tester.tap(find.byKey(const Key('home-featured-all')));
     expect(seeAll, 1);
   });
