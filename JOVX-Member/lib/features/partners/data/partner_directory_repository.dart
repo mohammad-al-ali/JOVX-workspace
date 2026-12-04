@@ -25,10 +25,13 @@ class SpringPartnerDirectoryRepository
     double? latitude,
     double? longitude,
     int offset = 0,
+    String? query,
   }) async {
     final located = latitude != null && longitude != null;
+    final text = query?.trim() ?? '';
     try {
       final answer = await _client.publicPartnerController.publicStores(
+        q: text.isEmpty ? null : text,
         lat: located ? latitude : null,
         lng: located ? longitude : null,
         offset: offset,

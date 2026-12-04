@@ -70,6 +70,68 @@ class PartnerDirectoryController extends ChangeNotifier {
     }
   }
 
+  /// The text of the search shown, trimmed; empty when there is none.
+  String searchQuery = '';
+
+  /// The server's matches for [searchQuery], in its order; null while the
+  /// first answer for it is awaited or when there is no search.
+  List<DirectoryStore>? searchResults;
+  bool searching = false;
+
+  /// The last search failed; [searchResults] is null.
+  bool searchFailed = false;
+
+  int _searchTurn = 0;
+
+  /// Asks the server for the stores matching [text] (store name, category or
+  /// product name). Only the answer to the latest call is kept. An empty
+  /// text ends the search.
+  Future<void> search(String text) async {
+    var query = text.trim();
+    if (query.length > PartnerDirectoryRepository.maxQueryLength) {
+      query = query.substring(0, PartnerDirectoryRepository.maxQueryLength);
+    }
+    final turn = ++_searchTurn;
+    searchQuery = query;
+    searchFailed = false;
+    if (query.isEmpty) {
+      searchResults = null;
+      searching = false;
+      _notify();
+      return;
+    }
+    searching = true;
+    if (searchResults != null && query != _resultsQuery) searchResults = null;
+    _notify();
+    try {
+      final found = <DirectoryStore>[];
+      for (var page = 0; page < maxPages; page++) {
+        final answer = await repository.stores(
+          latitude: _latitude,
+          longitude: _longitude,
+          offset: found.length,
+          query: query,
+        );
+        if (turn != _searchTurn) return;
+        found.addAll(answer.items);
+        if (answer.items.isEmpty || found.length >= answer.total) break;
+      }
+      searchResults = List.unmodifiable(found);
+      _resultsQuery = query;
+    } catch (_) {
+      if (turn != _searchTurn) return;
+      searchResults = null;
+      searchFailed = true;
+    } finally {
+      if (turn == _searchTurn) {
+        searching = false;
+        _notify();
+      }
+    }
+  }
+
+  String _resultsQuery = '';
+
   void _notify() {
     if (!_disposed) notifyListeners();
   }

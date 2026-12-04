@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -119,17 +120,38 @@ PartnerSummary _legacy(
 );
 
 class _Directory implements PartnerDirectoryRepository {
-  _Directory(this.pages, {this.unavailable = false});
+  _Directory(
+    this.pages, {
+    this.unavailable = false,
+    this.searches = const {},
+    this.searchFails = false,
+  });
   final List<DirectoryPage> pages;
   final bool unavailable;
+
+  /// The server's answer to each search text; others find nothing.
+  final Map<String, List<DirectoryStore>> searches;
+  final bool searchFails;
+
+  /// When set, a search waits for the completer of its text.
+  Map<String, Completer<void>>? holds;
   final asked = <(double?, double?, int)>[];
+  final searched = <String>[];
 
   @override
   Future<DirectoryPage> stores({
     double? latitude,
     double? longitude,
     int offset = 0,
+    String? query,
   }) async {
+    if (query != null) {
+      searched.add(query);
+      await holds?[query]?.future;
+      if (searchFails) throw StateError('offline');
+      final found = searches[query] ?? const <DirectoryStore>[];
+      return DirectoryPage(found, total: found.length);
+    }
     asked.add((latitude, longitude, offset));
     if (unavailable) throw const PartnerDirectoryUnavailable();
     return pages[asked.length - 1];
@@ -173,6 +195,17 @@ void main() {
       expect(page.total, 2);
       expect(page.items.map((s) => s.tier), [PartnerTier.gold, null]);
       expect(page.items.first.distanceKm, 1.2);
+      expect(query.containsKey('q'), isFalse);
+    });
+
+    test('sends the search text, trimmed, as q', () async {
+      final (repository, server) = _api(
+        (_) => (200, {'total': 0, 'offset': 0, 'limit': 50, 'items': []}),
+      );
+      await repository.stores(query: '  غسالة ');
+      await repository.stores(query: '   ');
+      expect(server.requests.first.queryParameters['q'], 'غسالة');
+      expect(server.requests.last.queryParameters.containsKey('q'), isFalse);
     });
 
     // The production answer of 2026-12-03, empty fields sent as null. The
@@ -437,6 +470,59 @@ void main() {
       expect(controller.status, PartnerDirectoryStatus.unavailable);
       expect(repository.asked, hasLength(1));
     });
+
+    test('a search keeps the server matches and leaves the list alone', () async {
+      final repository = _Directory(
+        [DirectoryPage([_store('a'), _store('b')], total: 2)],
+        searches: {'غسالة': [_store('b')]},
+      );
+      final controller = PartnerDirectoryController(repository);
+      await controller.load(latitude: 1, longitude: 2);
+      await controller.search('  غسالة ');
+      expect(repository.searched, ['غسالة']);
+      expect(controller.searchQuery, 'غسالة');
+      expect(controller.searchResults!.map((s) => s.id), ['b']);
+      expect(controller.stores.map((s) => s.id), ['a', 'b']);
+
+      await controller.search('');
+      expect(controller.searchResults, isNull);
+      expect(controller.searchQuery, isEmpty);
+      expect(repository.searched, hasLength(1));
+    });
+
+    test('only the answer to the latest search is kept', () async {
+      final repository = _Directory(
+        const [],
+        searches: {'غس': [_store('a')], 'غسالة': [_store('b')]},
+      )..holds = {'غس': Completer<void>()};
+      final controller = PartnerDirectoryController(repository);
+      final first = controller.search('غس');
+      await controller.search('غسالة');
+      repository.holds!['غس']!.complete();
+      await first;
+      expect(controller.searchQuery, 'غسالة');
+      expect(controller.searchResults!.map((s) => s.id), ['b']);
+      expect(controller.searching, isFalse);
+    });
+
+    test('a failed search says so and keeps no results', () async {
+      final repository = _Directory(const [], searchFails: true);
+      final controller = PartnerDirectoryController(repository);
+      await controller.search('غسالة');
+      expect(controller.searchFailed, isTrue);
+      expect(controller.searchResults, isNull);
+      expect(controller.searching, isFalse);
+    });
+
+    test('a text longer than the server accepts is cut', () async {
+      final repository = _Directory(const []);
+      final controller = PartnerDirectoryController(repository);
+      await controller.search('ب' * 150);
+      expect(
+        repository.searched.single.length,
+        PartnerDirectoryRepository.maxQueryLength,
+      );
+    });
   });
 
   group('partners page', () {
@@ -513,6 +599,52 @@ void main() {
           .toList();
       expect(names, ['متجر g', 'متجر s', 'متجر b']);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the search shows what the server matched, then the list again', (
+      tester,
+    ) async {
+      final repo = _Directory(
+        [
+          DirectoryPage([_store('a'), _store('b'), _store('c')], total: 3),
+        ],
+        // "غسالة" is a product of store b only: nothing on the card says so.
+        searches: {'غسالة': [_store('b')]},
+      );
+      await pump(tester, repo);
+      expect(find.text('متجر a'), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('partners-search')), 'غسالة');
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(repo.searched, isEmpty, reason: 'waits for the typing to pause');
+      await tester.pump(PartnersScreen.searchPause);
+      await tester.pump();
+      expect(repo.searched, ['غسالة']);
+      expect(find.text('متجر b'), findsOneWidget);
+      expect(find.text('متجر a'), findsNothing);
+      expect(find.text('متجر c'), findsNothing);
+
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.pump();
+      expect(find.text('متجر a'), findsOneWidget);
+      expect(find.text('متجر c'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a failed search offers to try again', (tester) async {
+      final repo = _Directory(
+        [DirectoryPage([_store('a')], total: 1)],
+        searchFails: true,
+      );
+      await pump(tester, repo);
+      await tester.enterText(find.byKey(const Key('partners-search')), 'غسالة');
+      await tester.pump(PartnersScreen.searchPause);
+      await tester.pump();
+      expect(find.byKey(const Key('partners-search-failed')), findsOneWidget);
+      expect(find.text('متجر a'), findsNothing);
+      await tester.tap(find.text('إعادة المحاولة'));
+      await tester.pump();
+      expect(repo.searched, ['غسالة', 'غسالة']);
     });
 
     testWidgets('a rated partner shows its average and count under the name', (

@@ -30,6 +30,7 @@ import 'partner_card_parts.dart';
 import 'partner_cover_template.dart';
 import '../../../core/widgets/jovx_snack.dart';
 import '../../../core/widgets/jovx_empty_state.dart';
+import '../../../core/localization/jovx_partner_search_strings.dart';
 
 class PartnersScreen extends StatefulWidget {
   final JovxController controller;
@@ -41,6 +42,9 @@ class PartnersScreen extends StatefulWidget {
   /// Set to true to open the page on its "featured" chip (Home's "view all"
   /// of the featured partners). The page turns it back to false once done.
   static final showFeaturedRequest = ValueNotifier<bool>(false);
+
+  /// How long the typing must pause before the server is asked.
+  static const searchPause = Duration(milliseconds: 350);
 
   const PartnersScreen({
     super.key,
@@ -85,17 +89,51 @@ class _PartnersScreenState extends State<PartnersScreen> {
     if (!request.value || !answered) return;
     if (hasFeatured) {
       category = _featuredCategory;
+      // Called while building: the search ends after this frame.
+      _searchTimer?.cancel();
       search.clear();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(directory.search(''));
+      });
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => request.value = false);
   }
 
+  Timer? _searchTimer;
+
+  void _searchChanged(String _) {
+    setState(() {});
+    _searchTimer?.cancel();
+    _searchTimer = Timer(PartnersScreen.searchPause, _runSearch);
+  }
+
+  void _runSearch() {
+    _searchTimer?.cancel();
+    if (!mounted || !directory.ready) return;
+    unawaited(directory.search(search.text));
+  }
+
+  void _clearSearch() {
+    _searchTimer?.cancel();
+    search.clear();
+    unawaited(directory.search(''));
+  }
+
+  /// Whether the grid shows the server's search results.
+  bool get _serverSearch => directory.ready && search.text.trim().isNotEmpty;
+
   void _loadDirectory() {
     unawaited(
-      directory.load(
-        latitude: controller.userLatitude,
-        longitude: controller.userLongitude,
-      ),
+      directory
+          .load(
+            latitude: controller.userLatitude,
+            longitude: controller.userLongitude,
+          )
+          // A search typed before the list came, or made for another
+          // location, is asked again.
+          .then((_) {
+            if (mounted && search.text.trim().isNotEmpty) _runSearch();
+          }),
     );
   }
   bool locating = false;
@@ -137,6 +175,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
   @override
   void dispose() {
     PartnersScreen.showFeaturedRequest.removeListener(_featuredRequested);
+    _searchTimer?.cancel();
     directory.dispose();
     ads.dispose();
     search.dispose();
@@ -170,6 +209,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
       ),
       ads.load(),
     ]);
+    if (mounted && search.text.trim().isNotEmpty) _runSearch();
   }
 
   Future<void> locate() async {
@@ -225,25 +265,40 @@ class _PartnersScreenState extends State<PartnersScreen> {
     final entries = directory.ready
         ? directoryEntries(directory.stores, legacy)
         : const <DirectoryEntry>[];
-    _entries = {for (final entry in entries) entry.partner.id: entry};
+    // With a search the grid shows the server's matches (store name,
+    // category or product name); the chips keep counting the whole list.
+    final serverSearch = _serverSearch;
+    final matches = serverSearch
+        ? directoryEntries(directory.searchResults ?? const [], legacy)
+        : entries;
+    _entries = {
+      for (final entry in entries) entry.partner.id: entry,
+      for (final entry in matches) entry.partner.id: entry,
+    };
     final source = directory.ready
         ? entries.map((entry) => entry.partner).toList()
         : _dedupePartners(legacy);
+    final shown = directory.ready
+        ? matches.map((entry) => entry.partner).toList()
+        : source;
     final favorites = controller.experience?.favorites ?? <String>{};
     final hasFeatured = entries.any((entry) => entry.tier != null);
     _applyFeaturedRequest(hasFeatured);
     final featured = category == _featuredCategory;
 
     var rows = partnerDiscoveryRows(
-      source: source,
+      source: shown,
       filter: filter,
       favorites: favorites,
-      query: search.text,
+      // The server already searched; only the legacy fallback list (no
+      // directory on the server) is searched here.
+      query: directory.ready ? '' : search.text,
       category: featured ? 'الكل' : category,
       latitude: controller.userLatitude,
       longitude: controller.userLongitude,
     );
-    if (directory.ready) rows = _directoryOrder(source, rows, featured);
+    if (directory.ready) rows = _directoryOrder(shown, rows, featured);
+    final searchPending = serverSearch && directory.searchResults == null;
     if (openNowOnly) {
       rows = rows.where((partner) => partnerOpenStatus(partner).open == true).toList();
     }
@@ -268,7 +323,17 @@ class _PartnersScreenState extends State<PartnersScreen> {
         onOpen: (ad) => openSponsoredAd(context, controller, ad),
       ),
       const SizedBox(height: 14),
-      if (directory.ready) ...[
+      if (searchPending && directory.searchFailed)
+        _CatalogErrorCard(
+          key: const Key('partners-search-failed'),
+          title: JovxPartnerSearchStrings.failedTitle,
+          message: JovxPartnerSearchStrings.failedMessage,
+          loading: directory.searching,
+          onRetry: _runSearch,
+        )
+      else if (searchPending)
+        const _LoadingCard(key: Key('partners-search-loading'))
+      else if (directory.ready) ...[
         if (rows.isEmpty) _emptyState(),
       ] else if (catalog == null &&
           (controller.catalogLoading || controller.catalogError.isEmpty))
@@ -371,16 +436,22 @@ class _PartnersScreenState extends State<PartnersScreen> {
 
   Widget _searchField() {
     return TextField(
+      key: const Key('partners-search'),
       controller: search,
-      onChanged: (_) => setState(() {}),
+      onChanged: _searchChanged,
+      onSubmitted: (_) => _runSearch(),
+      textInputAction: TextInputAction.search,
+      maxLength: PartnerDirectoryRepository.maxQueryLength,
       decoration: InputDecoration(
-        hintText: 'ابحث عن شريك أو خدمة...',
+        hintText: JovxPartnerSearchStrings.hint,
+        counterText: '',
         prefixIcon: const Icon(Icons.search_rounded),
         suffixIcon: search.text.isEmpty
             ? null
             : IconButton(
+                tooltip: JovxPartnerSearchStrings.clear,
                 onPressed: () {
-                  search.clear();
+                  _clearSearch();
                   setState(() {});
                 },
                 icon: const Icon(Icons.close_rounded),
@@ -1204,7 +1275,7 @@ class _LocationPill extends StatelessWidget {
 }
 
 class _LoadingCard extends StatelessWidget {
-  const _LoadingCard();
+  const _LoadingCard({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -1231,11 +1302,14 @@ class _LoadingCard extends StatelessWidget {
 }
 
 class _CatalogErrorCard extends StatelessWidget {
+  final String title;
   final String message;
   final bool loading;
   final VoidCallback onRetry;
 
   const _CatalogErrorCard({
+    super.key,
+    this.title = 'تعذر تحميل الشركاء',
     required this.message,
     required this.loading,
     required this.onRetry,
@@ -1250,7 +1324,7 @@ class _CatalogErrorCard extends StatelessWidget {
           children: [
             const Icon(Icons.cloud_off_outlined, size: 36),
             const SizedBox(height: 10),
-            const Text('تعذر تحميل الشركاء', style: TextStyle(fontWeight: FontWeight.w700)),
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 10),

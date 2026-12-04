@@ -78,12 +78,17 @@ class PartnerDirectoryUnavailable implements Exception {
 }
 
 abstract interface class PartnerDirectoryRepository {
+  /// The longest search text the server accepts.
+  static const maxQueryLength = 100;
+
   /// One page of stores in the server's own order: gold, silver, bronze, then
-  /// regular, with the daily turns inside each tier.
+  /// regular, with the daily turns inside each tier. With [query], only the
+  /// stores the server matches: by store name, category or product name.
   Future<DirectoryPage> stores({
     double? latitude,
     double? longitude,
     int offset = 0,
+    String? query,
   });
 }
 
