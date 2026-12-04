@@ -23,7 +23,7 @@ class const PublicRatingItem({
   )
   required final int stars,
 
-  @JsonKey(required: true) required final String? reasonLabel,
+  @JsonKey(includeIfNull: false) final String? reasonLabel,
 
   @JsonKey(
     required: true,

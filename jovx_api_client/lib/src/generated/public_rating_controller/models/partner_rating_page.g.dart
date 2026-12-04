@@ -11,7 +11,6 @@ PartnerRatingPage _$PartnerRatingPageFromJson(Map<String, dynamic> json) {
     json,
     requiredKeys: const [
       'partnerId',
-      'average',
       'count',
       'distribution',
       'offset',
@@ -51,7 +50,7 @@ PartnerRatingPage _$PartnerRatingPageFromJson(Map<String, dynamic> json) {
 Map<String, dynamic> _$PartnerRatingPageToJson(PartnerRatingPage instance) =>
     <String, dynamic>{
       'partnerId': instance.partnerId,
-      'average': instance.average,
+      'average': ?instance.average,
       'count': ?PartnerRatingPage._write_count(instance.count),
       'distribution': instance.distribution.map((e) => e.toJson()).toList(),
       'offset': ?PartnerRatingPage._write_offset(instance.offset),
