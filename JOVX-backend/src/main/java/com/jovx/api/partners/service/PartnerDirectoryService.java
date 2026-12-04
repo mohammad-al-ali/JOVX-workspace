@@ -2,6 +2,8 @@ package com.jovx.api.partners.service;
 
 import com.jovx.api.common.DomainException;
 import com.jovx.api.common.DomainException.Kind;
+import com.jovx.api.partners.api.PartnerRatingSummaries;
+import com.jovx.api.partners.api.PartnerRatingSummaries.RatingSummary;
 import com.jovx.api.partners.api.PartnerTier;
 import com.jovx.api.partners.api.StoreProductSearch;
 import com.jovx.api.partners.dto.PartnerDtos.FeaturedPartnerItem;
@@ -25,11 +27,14 @@ public class PartnerDirectoryService {
   static final int MAX_TEXT = 100, DEFAULT_LIMIT = 20, MAX_LIMIT = 50, MAX_OFFSET = 10_000, MAX_FEATURED = 6;
   private final PartnerRepository repository;
   private final StoreProductSearch products;
+  private final PartnerRatingSummaries ratings;
   private final Clock clock;
 
-  public PartnerDirectoryService(PartnerRepository repository, StoreProductSearch products, Clock clock) {
+  public PartnerDirectoryService(
+      PartnerRepository repository, StoreProductSearch products, PartnerRatingSummaries ratings, Clock clock) {
     this.repository = repository;
     this.products = products;
+    this.ratings = ratings;
     this.clock = clock;
   }
 
@@ -75,10 +80,15 @@ public class PartnerDirectoryService {
     };
     var page = ordered.stream().skip(from).limit(size).toList();
     var hours = repository.hoursOf(page.stream().map(DirectoryStore::id).toList());
-    var items = page.stream().map(r -> new PublicStoreItem(r.id(), r.name(), r.categoryId(), r.category(),
-        r.discountPercent(), r.tier().name(), r.tier().pointsPercent(), null, r.contactPhone(), r.cityId(),
-        r.cityName(), r.addressName(), r.addressDetails(), r.latitude(), r.longitude(), r.description(),
-        hours.getOrDefault(r.id(), List.of()), lat == null ? null : distance(r, lat, lng))).toList();
+    var rated = ratingsOf(page.stream().map(DirectoryStore::partnerId).toList());
+    var items = page.stream().map(r -> {
+      var rating = rated.get(r.partnerId());
+      return new PublicStoreItem(r.id(), r.name(), r.categoryId(), r.category(),
+          r.discountPercent(), r.tier().name(), r.tier().pointsPercent(), null, r.contactPhone(), r.cityId(),
+          r.cityName(), r.addressName(), r.addressDetails(), r.latitude(), r.longitude(), r.description(),
+          hours.getOrDefault(r.id(), List.of()), lat == null ? null : distance(r, lat, lng), r.partnerId(),
+          rating == null ? null : rating.average(), rating == null ? 0 : rating.count());
+    }).toList();
     return new PublicStorePage(ordered.size(), from, size, today, items);
   }
 
@@ -88,12 +98,22 @@ public class PartnerDirectoryService {
     if (size < 1 || size > MAX_FEATURED) throw invalid();
     var today = PartnerTiers.today(clock);
     var rows = rows(repository.directoryRows(null, cityId, null, Set.of()), today);
-    var cards = PartnerTiers.featuredPartners(rows, today.toEpochDay(), size).stream()
-        .map(c -> new FeaturedPartnerItem(c.store().id(), c.store().name(), c.store().categoryId(),
-            c.store().category(), c.store().discountPercent(), c.store().tier().name(),
-            c.store().tier().pointsPercent(), null, c.store().cityId(), c.store().cityName(), c.storeCount()))
-        .toList();
+    var featured = PartnerTiers.featuredPartners(rows, today.toEpochDay(), size);
+    var rated = ratingsOf(featured.stream().map(c -> c.store().partnerId()).toList());
+    var cards = featured.stream().map(c -> {
+      var rating = rated.get(c.store().partnerId());
+      return new FeaturedPartnerItem(c.store().id(), c.store().name(), c.store().categoryId(),
+          c.store().category(), c.store().discountPercent(), c.store().tier().name(),
+          c.store().tier().pointsPercent(), null, c.store().cityId(), c.store().cityName(), c.storeCount(),
+          c.store().partnerId(), rating == null ? null : rating.average(), rating == null ? 0 : rating.count());
+    }).toList();
     return new FeaturedPartnerList(cards);
+  }
+
+  /** One read for the page; nothing to read for an empty page. */
+  private Map<UUID, RatingSummary> ratingsOf(List<UUID> partners) {
+    var distinct = new LinkedHashSet<>(partners);
+    return distinct.isEmpty() ? Map.of() : ratings.summaries(distinct);
   }
 
   private static List<DirectoryStore> rows(List<DirectoryRow> stored, java.time.LocalDate today) {

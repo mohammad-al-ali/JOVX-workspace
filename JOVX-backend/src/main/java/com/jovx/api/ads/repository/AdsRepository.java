@@ -12,7 +12,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-/** Ad tables only (V33). Every time is UTC; days are Damascus calendar days computed by the caller. */
+/** Ad tables only (V34). Every time is UTC; days are Damascus calendar days computed by the caller. */
 @Repository
 @Profile("local-postgres")
 public class AdsRepository {

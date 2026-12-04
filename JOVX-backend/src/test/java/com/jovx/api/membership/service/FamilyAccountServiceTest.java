@@ -31,8 +31,9 @@ class FamilyAccountServiceTest {
   private final ActorAccess actors = mock(ActorAccess.class);
   private final ActionLimits limits = mock(ActionLimits.class);
   private final NotificationErasure notifications = mock(NotificationErasure.class);
+  private final com.jovx.api.ratings.api.RatingErasure ratings = mock(com.jovx.api.ratings.api.RatingErasure.class);
   private final FamilyAccountService service = new FamilyAccountService(repository, families, accounts, directory,
-      actors, limits, notifications, new TransactionTemplate(mock(PlatformTransactionManager.class)),
+      actors, limits, notifications, ratings, new TransactionTemplate(mock(PlatformTransactionManager.class)),
       Clock.fixed(NOW, ZoneOffset.UTC));
   private final UUID holder = UUID.randomUUID();
   private final UUID session = UUID.randomUUID();
@@ -179,7 +180,7 @@ class FamilyAccountServiceTest {
 
     service.remove(holder, session, created);
 
-    var order = inOrder(actors, repository, families, accounts, notifications);
+    var order = inOrder(actors, repository, families, accounts, notifications, ratings);
     order.verify(actors).requireRole(holder, session, "MEMBER");
     order.verify(repository).memberForUpdate(holder);
     order.verify(families).markRemoved(created, NOW);
@@ -187,6 +188,7 @@ class FamilyAccountServiceTest {
     order.verify(repository).dropOfflineDevice(created);
     order.verify(accounts).close(created, NOW);
     order.verify(notifications).eraseAccount(created);
+    order.verify(ratings).eraseAccount(created);
     order.verify(repository).event(holder, holder, "FAMILY_ACCOUNT_REMOVED", NOW);
   }
 
@@ -284,6 +286,7 @@ class FamilyAccountServiceTest {
       verify(families).markRemoved(f.accountId(), NOW);
       verify(accounts).close(f.accountId(), NOW);
       verify(notifications).eraseAccount(f.accountId());
+      verify(ratings).eraseAccount(f.accountId());
     }
   }
 }

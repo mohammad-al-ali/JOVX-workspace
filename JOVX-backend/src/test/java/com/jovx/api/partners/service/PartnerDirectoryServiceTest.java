@@ -23,7 +23,9 @@ class PartnerDirectoryServiceTest {
   private static final Instant SINCE = Instant.parse("2026-01-01T00:00:00Z");
   private final PartnerRepository repository = mock(PartnerRepository.class);
   private final StoreProductSearch products = mock(StoreProductSearch.class);
-  private final PartnerDirectoryService service = new PartnerDirectoryService(repository, products, CLOCK);
+  private final com.jovx.api.partners.api.PartnerRatingSummaries ratings =
+      mock(com.jovx.api.partners.api.PartnerRatingSummaries.class);
+  private final PartnerDirectoryService service = new PartnerDirectoryService(repository, products, ratings, CLOCK);
   private final List<DirectoryRow> rows = new ArrayList<>();
   private int next = 1;
 
@@ -249,5 +251,38 @@ class PartnerDirectoryServiceTest {
     store("بب", 1, null, null, "5", 0.1);
     store("بَ", 2, null, null, "5", 0.2);
     assertEquals(List.of("بَ", "بب"), names(service.stores(null, null, null, null, null, null, null, null, null)));
+  }
+
+  @Test
+  void eachStoreCarriesItsPartnersRatingReadOnceForThePage() {
+    sample();
+    store("ذهبي 1 فرع", 1, "GOLD", TODAY.plusDays(40), "5", 0.6);
+    var gold = new UUID(1, 1);
+    when(ratings.summaries(any())).thenReturn(Map.of(gold,
+        new com.jovx.api.partners.api.PartnerRatingSummaries.RatingSummary(new BigDecimal("4.3"), 7)));
+
+    var page = service.stores(null, null, null, null, null, null, null, null, null);
+
+    verify(ratings, times(1)).summaries(any());
+    for (var item : page.items()) {
+      assertNotNull(item.partnerId());
+      if (item.partnerId().equals(gold)) {
+        assertEquals(new BigDecimal("4.3"), item.ratingAverage());
+        assertEquals(7, item.ratingCount());
+      } else {
+        assertNull(item.ratingAverage(), "no visible rating");
+        assertEquals(0, item.ratingCount());
+      }
+    }
+    var home = service.featuredPartners(null, null);
+    var card = home.items().stream().filter(c -> gold.equals(c.partnerId())).findFirst().orElseThrow();
+    assertEquals(7, card.ratingCount());
+    verify(ratings, times(2)).summaries(any());
+  }
+
+  @Test
+  void anEmptyPageAsksNothingAboutRatings() {
+    assertEquals(0, service.stores(null, null, null, null, null, null, null, null, null).items().size());
+    verifyNoInteractions(ratings);
   }
 }

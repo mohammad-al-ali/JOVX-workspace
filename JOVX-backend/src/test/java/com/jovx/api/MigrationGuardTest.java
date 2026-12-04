@@ -47,19 +47,38 @@ class MigrationGuardTest {
       assertTrue(sql.contains(needed), "V31 does not contain: " + needed);
   }
 
-  /** The ads module reads and writes only V33 tables: without them every ad route fails. */
+  /** The ads module reads and writes only V34 tables: without them every ad route fails. */
   @Test
-  void theAdsMigrationV33IsPresentAndCarriesWhatTheCodeReads() throws Exception {
-    var found = migrations().stream().filter(r -> Objects.requireNonNull(r.getFilename()).startsWith("V33__")).toList();
+  void theAdsMigrationV34IsPresentAndCarriesWhatTheCodeReads() throws Exception {
+    var found = migrations().stream().filter(r -> Objects.requireNonNull(r.getFilename()).startsWith("V34__")).toList();
     assertEquals(1, found.size(),
-        "V33__ads.sql is missing from src/main/resources/db/postgresql: the ads module needs it,"
+        "V34__ads.sql is missing from src/main/resources/db/postgresql: the ads module needs it,"
             + " and `backend-migrate` must apply it before this code reaches main");
     var sql = new String(found.getFirst().getInputStream().readAllBytes(), StandardCharsets.UTF_8);
     for (String needed : List.of(
-        "SET LOCAL lock_timeout", "(46,'ads.manage'", "CREATE TABLE \"ad_placements\"", "'HOME_TOP'", "'PARTNERS_LIST'",
+        "SET LOCAL lock_timeout", "(47,'ads.manage'", "CREATE TABLE \"ad_placements\"", "'HOME_TOP'", "'PARTNERS_LIST'",
         "'STORE_TOP'", "CREATE TABLE \"ad_campaigns\"", "\"request_id\"", "\"image_key\"",
         "CREATE TABLE \"ad_campaign_placements\"", "CREATE TABLE \"ad_daily_counts\"",
         "CREATE TABLE \"ad_event_receipts\"", "CREATE TABLE \"ad_admin_events\""))
+      assertTrue(sql.contains(needed), "V34 does not contain: " + needed);
+  }
+
+  /**
+   * The partner ratings code reads and writes {@code partner_ratings}, {@code partner_rating_reasons} and
+   * {@code partner_rating_moderations}; account deletion and family account removal delete from them, and the stores
+   * list reads them. Without V33 those fail.
+   */
+  @Test
+  void theRatingsMigrationV33IsPresentAndCarriesWhatTheCodeReads() throws Exception {
+    var found = migrations().stream().filter(r -> Objects.requireNonNull(r.getFilename()).startsWith("V33__")).toList();
+    assertEquals(1, found.size(),
+        "V33__partner_ratings.sql is missing from src/main/resources/db/postgresql (rename the .pending file): the"
+            + " partner ratings code needs it, and `backend-migrate` must apply it before this code reaches main");
+    var sql = new String(found.getFirst().getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+    for (String needed : List.of(
+        "'partner.rating.manage'", "('PARTNER_RATED','PARTNER')", "CREATE TABLE \"partner_rating_reasons\"",
+        "CREATE TABLE \"partner_ratings\"", "CREATE TABLE \"partner_rating_moderations\"",
+        "UNIQUE (\"partner_id\",\"account_id\")", "\"hidden_reason\"", "SET LOCAL lock_timeout"))
       assertTrue(sql.contains(needed), "V33 does not contain: " + needed);
   }
 }

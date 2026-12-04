@@ -114,6 +114,8 @@ public class LocalSessionSecurity {
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/home/top-discounts").permitAll()
                 // Stores directory with partner tiers and the Home featured partners, public like the catalog (owner decision 2026-12-01).
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/stores","/api/v1/public/home/featured-partners").permitAll()
+                // Partner ratings with the raters' names and the reasons list, public like the stores list (owner decision 2026-12-04).
+                .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/partners/*/ratings","/api/v1/public/rating-reasons").permitAll()
                 // Terms and privacy policy, readable before signing in (owner approval, legal documents plan).
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/legal-documents/*").permitAll()
                 // Ad places of the member app, shown to guests, and their view/click counts (owner decisions 2026-12-04).
