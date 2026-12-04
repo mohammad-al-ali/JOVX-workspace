@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
 
+import 'package:flutter/services.dart';
+
 import '../../core/brand/admin_brand_mark.dart';
-import '../../core/network/admin_api.dart';
 import '../../core/theme/admin_tokens.dart';
 import '../../widgets/admin_widgets.dart';
 import '../../data/admin_repository.dart';
+import 'data/admin_auth_repository.dart';
 
 class AdminLoginScreen extends StatefulWidget {
-  final AdminRepository repository;
+  final AdminAuthRepository auth;
   final ValueChanged<AdminLoginResult> onLoggedIn;
   const AdminLoginScreen({
     super.key,
-    required this.repository,
+    required this.auth,
     required this.onLoggedIn,
   });
 
@@ -38,11 +40,9 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     final normalizedIdentifier = identifier.text.trim();
     final normalizedPin = pin.text.trim();
     if (normalizedIdentifier.isEmpty ||
-        !(RegExp(r'^[A-Za-z][A-Za-z0-9_]{2,19}$').hasMatch(normalizedIdentifier)
-            ? normalizedPin.length >= 12 && normalizedPin.length <= 128
-            : RegExp(r'^\d{6}$').hasMatch(normalizedPin))) {
+        !RegExp(r'^\d{6}$').hasMatch(normalizedPin)) {
       setState(
-        () => error = 'أدخل اسم المستخدم وكلمة المرور (12 حرفًا على الأقل).',
+        () => error = 'أدخل اسم المستخدم والرمز السري (6 أرقام).',
       );
       return;
     }
@@ -51,20 +51,37 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       error = '';
     });
     try {
-      final result = await widget.repository.login(
-        identifier: normalizedIdentifier,
+      final identity = await widget.auth.signIn(
+        username: normalizedIdentifier,
         pin: normalizedPin,
       );
       if (!mounted) return;
-      widget.onLoggedIn(result);
-    } on AdminApiException catch (e) {
-      if (mounted) setState(() => error = adminErrorText(e));
+      // The dashboard overview still comes from the legacy console: empty.
+      widget.onLoggedIn(
+        AdminLoginResult(identity: identity, overview: const {}),
+      );
+    } on AdminSignInFailure catch (e) {
+      if (mounted) setState(() => error = signInErrorText(e.reason));
     } catch (_) {
       if (mounted) setState(() => error = 'تعذر تسجيل الدخول.');
     } finally {
       if (mounted) setState(() => busy = false);
     }
   }
+
+  static String signInErrorText(AdminSignInFailureReason reason) =>
+      switch (reason) {
+        AdminSignInFailureReason.invalidCredentials =>
+          'بيانات الدخول غير صحيحة.',
+        AdminSignInFailureReason.notStaff =>
+          'هذا الحساب ليس حساب إدارة.',
+        AdminSignInFailureReason.locked =>
+          'الحساب مقفل مؤقتًا بسبب محاولات دخول متكررة.',
+        AdminSignInFailureReason.rateLimited =>
+          'محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى.',
+        AdminSignInFailureReason.network => 'تعذر الاتصال بالشبكة.',
+        AdminSignInFailureReason.unknown => 'تعذر تسجيل الدخول.',
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -119,14 +136,15 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                   TextField(
                     controller: pin,
                     textDirection: TextDirection.ltr,
-                    keyboardType: TextInputType.visiblePassword,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     obscureText: obscure,
-                    maxLength: 128,
+                    maxLength: 6,
                     autocorrect: false,
                     enableSuggestions: false,
                     onSubmitted: (_) => login(),
                     decoration: InputDecoration(
-                      labelText: 'كلمة المرور',
+                      labelText: 'الرمز السري',
                       prefixIcon: const Icon(Icons.lock_outline),
                       counterText: '',
                       suffixIcon: IconButton(

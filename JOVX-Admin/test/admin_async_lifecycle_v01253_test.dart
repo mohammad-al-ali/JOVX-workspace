@@ -12,7 +12,7 @@ void main() {
     expect(source, contains('if (!mounted) return;'));
     expect(
       source,
-      contains('if (mounted) setState(() => error = adminErrorText(e));'),
+      contains('if (mounted) setState(() => error = signInErrorText(e.reason));'),
     );
   });
 

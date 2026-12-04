@@ -345,8 +345,10 @@ String adminErrorText(AdminApiException error) {
       'أضف منتج مكافأة منشورًا ومتوفر المخزون قبل تفعيل الاستبدال.',
     'POINTS_PROMOTIONS_DEFERRED' =>
       'الحملات والمهمات مؤجلة حتى ترحيلها إلى وحدة V2.',
-    'INVALID_SESSION' ||
-    'AUTH_REQUIRED' => 'انتهت جلسة الإدارة. سجّل الدخول من جديد.',
+    'INVALID_SESSION' => 'انتهت جلسة الإدارة. سجّل الدخول من جديد.',
+    // Sign-in moved to the Spring server (2026-12-04): a legacy function has
+    // no session any more until its screen migrates.
+    'AUTH_REQUIRED' => 'هذه الشاشة لم تُنقل إلى الخادم الجديد بعد.',
     'NETWORK_TIMEOUT' => 'انتهت مهلة الاتصال. حاول مرة أخرى.',
     'NETWORK_ERROR' => 'تعذر الاتصال بالشبكة.',
     'JOVX_HANDOFF_CODE_REQUIRED' || 'JOVX_HANDOFF_PROOF_REQUIRED' =>

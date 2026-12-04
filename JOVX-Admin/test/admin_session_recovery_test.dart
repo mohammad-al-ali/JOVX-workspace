@@ -6,7 +6,6 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:jovx_admin_flutter/core/network/admin_api.dart';
 import 'package:jovx_admin_flutter/core/storage/admin_session_store.dart';
-import 'package:jovx_admin_flutter/data/admin_repository.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -34,12 +33,6 @@ void main() {
     await assertion;
     expect(await store.read(), isNull);
     expect(await store.storage.read(key: 'jovx.admin.session.v1'), isNull);
-  });
-  test('temporary bootstrap failure retains the stored session', () async {
-    await store.write(fresh);
-    final repo = AdminRepository(api: AdminApi(sessions: store, client: MockClient((_) async => http.Response('{"error":"SERVER_UNAVAILABLE"}', 503))));
-    await expectLater(repo.bootstrap(), throwsA(isA<AdminApiException>()));
-    expect(await store.read(), same(fresh));
   });
   test('definitive refresh rejection clears the invalid session', () async {
     await store.write(old);

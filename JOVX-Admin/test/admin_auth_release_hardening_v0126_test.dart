@@ -3,12 +3,15 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('admin uses dedicated auth and clears partial sessions', () {
-    final source = File('lib/data/admin_repository.dart').readAsStringSync();
-    expect(source, contains("'internal-admin-login'"));
-    expect(source, isNot(contains("'internal-member-login'")));
-    expect(source, contains('ADMIN_IDENTITY_MISMATCH'));
-    expect(source, contains('await sessions.clearIfCurrent(session);'));
+  test('admin signs in on the Spring server only', () {
+    // Behaviour is covered by test/features/auth/admin_auth_repository_test.dart.
+    final legacy = File('lib/data/admin_repository.dart').readAsStringSync();
+    expect(legacy, isNot(contains("'internal-admin-login'")));
+    expect(legacy, isNot(contains("'internal-member-login'")));
+    final auth = File(
+      'lib/features/auth/data/admin_auth_repository.dart',
+    ).readAsStringSync();
+    expect(auth, contains("const _staffRoles = {'SUPER_ADMIN', 'ADMIN'};"));
   });
 
   test('admin Android release envelope is hardened', () {

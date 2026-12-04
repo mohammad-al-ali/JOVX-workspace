@@ -29,20 +29,6 @@ class AdminIdentity {
     );
   }
 
-  factory AdminIdentity.fromLogin(Map<String, dynamic> data) {
-    final admin = mapOf(data['admin']);
-    final identity = AdminIdentity(
-      role: s(admin['role']),
-      userId: s(admin['user_id']),
-      username: s(admin['login_username']),
-      focus: AdminFocus.parse(s(admin['focus_area'])),
-    );
-    if (!identity.isAllowed) {
-      throw const AdminApiException('ADMIN_IDENTITY_INVALID');
-    }
-    return identity;
-  }
-
   bool get isAllowed =>
       userId.isNotEmpty &&
       const {'super_admin', 'admin', 'support'}.contains(role);
@@ -71,59 +57,6 @@ class AdminRepository {
   }
 
   AdminRepository._(this.api, this.sessions);
-
-  Future<AdminLoginResult?> bootstrap() async {
-    final existing = await sessions.read();
-    if (existing == null) return null;
-    try {
-      final overview = await loadSection('overview');
-      final identity = AdminIdentity.fromOverview(overview);
-      if (!identity.isAllowed) throw const AdminApiException('ADMIN_ACCESS_DENIED', status: 403);
-      return AdminLoginResult(
-        identity: identity,
-        overview: overview,
-      );
-    } on AdminApiException catch (error) {
-      if (isDefinitiveSessionFailure(error)) {
-        await sessions.clearIfCurrent(existing);
-        return null;
-      }
-      rethrow;
-    }
-  }
-
-  Future<AdminLoginResult> login({
-    required String identifier,
-    required String pin,
-  }) async {
-    final data = await api.function(
-      'internal-admin-login',
-      method: 'POST',
-      auth: false,
-      body: {'identifier': identifier.trim(), 'pin': pin.trim()},
-    );
-    final loginIdentity = AdminIdentity.fromLogin(data);
-    final rawSession = mapOf(data['session']);
-    final session = AdminSession.fromJson(rawSession);
-    if (!session.isValid)
-      throw const AdminApiException('LOGIN_SESSION_INVALID');
-
-    // The session is needed for admin-console verification, but every failure
-    // after this point clears it so a partially verified Admin login never persists.
-    await sessions.write(session);
-    try {
-      final overview = await loadSection('overview');
-      final verifiedIdentity = AdminIdentity.fromOverview(overview);
-      if (!verifiedIdentity.isAllowed ||
-          !loginIdentity.matches(verifiedIdentity)) {
-        throw const AdminApiException('ADMIN_IDENTITY_MISMATCH', status: 403);
-      }
-      return AdminLoginResult(identity: verifiedIdentity, overview: overview);
-    } catch (_) {
-      await sessions.clearIfCurrent(session);
-      rethrow;
-    }
-  }
 
   // Shared Admin push registration is hosted by this legacy endpoint.
   // Keep it for grocery, support, membership, and store notifications.
@@ -158,8 +91,6 @@ class AdminRepository {
       body: {'action': 'unregister_push_device', 'token': token},
     );
   }
-
-  Future<void> logout() => sessions.clear();
 
   Future<Map<String, dynamic>> loadSection(
     String section, {

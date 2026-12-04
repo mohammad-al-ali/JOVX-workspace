@@ -5,13 +5,13 @@ import 'package:jovx_admin_flutter/core/focus/admin_focus.dart';
 import 'package:jovx_admin_flutter/core/navigation/admin_destination.dart';
 import 'package:jovx_admin_flutter/data/admin_repository.dart';
 import 'package:jovx_admin_flutter/features/auth/admin_login_screen.dart';
+import 'package:jovx_admin_flutter/features/auth/data/admin_auth_repository.dart';
 import 'package:jovx_admin_flutter/features/dashboard/dashboard_screen.dart';
 import 'package:jovx_admin_flutter/features/dashboard/home_work_controller.dart';
 import 'package:jovx_admin_flutter/features/commerce/commerce_hub_screen.dart';
 import 'admin_commerce_phase3_test.dart';
 
 class FocusLoginFixture extends CommerceWorkspaceFixture {
-  String? receivedUsername, receivedPassword;
   @override
   Future<Map<String, dynamic>> orders({String section = 'all'}) async => {
     "orders": [],
@@ -20,23 +20,26 @@ class FocusLoginFixture extends CommerceWorkspaceFixture {
   Future<Map<String, dynamic>> support({String status = ""}) async => {
     "rows": [],
   };
+}
+
+class _Auth implements AdminAuthRepository {
+  String? receivedUsername, receivedPin;
+  AdminSignInFailureReason? failure;
   @override
-  Future<AdminLoginResult> login({
-    required String identifier,
+  Future<AdminIdentity?> restore() async => null;
+  @override
+  Future<AdminIdentity> signIn({
+    required String username,
     required String pin,
   }) async {
-    receivedUsername = identifier;
-    receivedPassword = pin;
-    return const AdminLoginResult(
-      identity: AdminIdentity(
-        role: 'super_admin',
-        userId: 'fixture',
-        username: 'DH1',
-        focus: AdminFocus.grocery,
-      ),
-      overview: {},
-    );
+    receivedUsername = username;
+    receivedPin = pin;
+    if (failure != null) throw AdminSignInFailure(failure!);
+    return const AdminIdentity(role: 'super_admin', userId: 'fixture');
   }
+
+  @override
+  Future<void> signOut() async {}
 }
 
 void main() {
@@ -73,40 +76,49 @@ void main() {
       expect(AdminFocus.parse('unexpected'), isNull);
     },
   );
-  testWidgets(
-    'username login accepts a long password without six-digit truncation',
-    (tester) async {
-      final repo = FocusLoginFixture();
-      AdminLoginResult? result;
-      await showWorkspace(
-        tester,
-        AdminLoginScreen(repository: repo, onLoggedIn: (v) => result = v),
-      );
-      await tester.enterText(find.byType(TextField).first, 'dh1');
-      await tester.enterText(
-        find.byType(TextField).last,
-        'Long-test-password-24',
-      );
-      await tester.tap(find.text('دخول الإدارة'));
-      await tester.pumpAndSettle();
-      expect(repo.receivedUsername, 'dh1');
-      expect(repo.receivedPassword, 'Long-test-password-24');
-      expect(result?.identity.username, 'DH1');
-    },
-  );
-  testWidgets('weak username password is rejected before a network call', (
+  testWidgets('login sends the username and the six-digit PIN to the server', (
     tester,
   ) async {
-    final repo = FocusLoginFixture();
+    final auth = _Auth();
+    AdminLoginResult? result;
     await showWorkspace(
       tester,
-      AdminLoginScreen(repository: repo, onLoggedIn: (_) {}),
+      AdminLoginScreen(auth: auth, onLoggedIn: (v) => result = v),
     );
-    await tester.enterText(find.byType(TextField).first, 'SC4');
+    await tester.enterText(find.byType(TextField).first, 'dh1');
     await tester.enterText(find.byType(TextField).last, '123456');
     await tester.tap(find.text('دخول الإدارة'));
     await tester.pumpAndSettle();
-    expect(repo.receivedUsername, isNull);
+    expect(auth.receivedUsername, 'dh1');
+    expect(auth.receivedPin, '123456');
+    expect(result?.identity.role, 'super_admin');
+  });
+  testWidgets('a PIN that is not six digits is refused before a network call', (
+    tester,
+  ) async {
+    final auth = _Auth();
+    await showWorkspace(
+      tester,
+      AdminLoginScreen(auth: auth, onLoggedIn: (_) {}),
+    );
+    await tester.enterText(find.byType(TextField).first, 'SC4');
+    await tester.enterText(find.byType(TextField).last, '1234');
+    await tester.tap(find.text('دخول الإدارة'));
+    await tester.pumpAndSettle();
+    expect(auth.receivedUsername, isNull);
+    expect(find.text('أدخل اسم المستخدم والرمز السري (6 أرقام).'), findsOneWidget);
+  });
+  testWidgets('a refused sign-in says why', (tester) async {
+    final auth = _Auth()..failure = AdminSignInFailureReason.notStaff;
+    await showWorkspace(
+      tester,
+      AdminLoginScreen(auth: auth, onLoggedIn: (_) {}),
+    );
+    await tester.enterText(find.byType(TextField).first, 'member');
+    await tester.enterText(find.byType(TextField).last, '123456');
+    await tester.tap(find.text('دخول الإدارة'));
+    await tester.pumpAndSettle();
+    expect(find.text('هذا الحساب ليس حساب إدارة.'), findsOneWidget);
   });
   testWidgets(
     'focus opens the assigned queue without selectors and retains capabilities',
