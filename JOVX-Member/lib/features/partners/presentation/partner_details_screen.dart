@@ -14,6 +14,10 @@ import '../../../core/storage/jovx_disk_image_cache.dart';
 import '../../../core/widgets/jovx_cached_network_image.dart';
 import '../../catalog/data/catalog_repository.dart';
 import '../../experience/data/experience_repository.dart';
+import '../../partner_ratings/data/api_partner_ratings_repository.dart';
+import '../../partner_ratings/domain/partner_ratings_repository.dart';
+import '../../partner_ratings/presentation/partner_ratings_controller.dart';
+import '../../partner_ratings/presentation/partner_ratings_section.dart';
 import '../../store/domain/store_models.dart';
 import '../../store/presentation/store_controller.dart';
 import '../../store/presentation/store_product_screen.dart';
@@ -32,12 +36,21 @@ class PartnerDetailsScreen extends StatefulWidget {
   final double? userLatitude;
   final double? userLongitude;
 
+  /// The partner's id on the Spring API, when the caller knows it (the
+  /// directory and the featured strip do). Without it the ratings are not shown.
+  final String? springPartnerId;
+
+  /// Replaces the API-backed ratings repository in tests.
+  final PartnerRatingsRepository? ratingsRepository;
+
   const PartnerDetailsScreen({
     super.key,
     required this.controller,
     required this.partner,
     this.userLatitude,
     this.userLongitude,
+    this.springPartnerId,
+    this.ratingsRepository,
   });
 
   @override
@@ -53,6 +66,9 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
   String _storeCategory = 'الكل';
   String _storeSort = 'recommended';
   String _storeQuery = '';
+
+  /// Kept here so the ratings survive scrolling and tab changes.
+  PartnerRatingsController? _ratings;
 
   JovxController get controller => widget.controller;
   PartnerSummary get partner => widget.partner;
@@ -90,6 +106,13 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
   @override
   void initState() {
     super.initState();
+    final springPartnerId = widget.springPartnerId;
+    if (springPartnerId != null && springPartnerId.isNotEmpty) {
+      _ratings = PartnerRatingsController(
+        repository: widget.ratingsRepository ?? ApiPartnerRatingsRepository(),
+        partnerId: springPartnerId,
+      )..load();
+    }
     unawaited(_loadPartnerAccent());
     _scheduleInitialData();
   }
@@ -120,6 +143,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
   @override
   void dispose() {
     _storeSearchController.dispose();
+    _ratings?.dispose();
     super.dispose();
   }
 
@@ -531,6 +555,17 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
         _sectionTitle(context, 'روابط الشريك', Icons.link_rounded),
         const SizedBox(height: 6),
         _secondaryLinks(context),
+      ]);
+    }
+    final ratings = _ratings;
+    if (ratings != null) {
+      children.addAll([
+        const SizedBox(height: 18),
+        PartnerRatingsSection(
+          partnerId: ratings.partnerId,
+          controller: ratings,
+          signedIn: controller.loggedIn,
+        ),
       ]);
     }
 

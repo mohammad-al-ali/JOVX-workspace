@@ -33,6 +33,14 @@ class DirectoryStore {
   /// Set by the server only when the member's location was sent.
   final int? distanceMeters;
 
+  /// The partner the store belongs to, as the Spring API knows it. Null from
+  /// a server older than the partner ratings release.
+  final String? partnerId;
+
+  /// The partner's public rating; no average while nobody has rated it.
+  final double? ratingAverage;
+  final int ratingCount;
+
   const DirectoryStore({
     required this.id,
     required this.name,
@@ -47,6 +55,9 @@ class DirectoryStore {
     this.latitude,
     this.longitude,
     this.distanceMeters,
+    this.partnerId,
+    this.ratingAverage,
+    this.ratingCount = 0,
   });
 
   double? get distanceKm =>
@@ -83,10 +94,18 @@ class DirectoryEntry {
   final PartnerTier? tier;
   final double? distanceKm;
 
+  /// The Spring partner behind the card; [partner] may carry a legacy id.
+  final String? partnerId;
+  final double? ratingAverage;
+  final int ratingCount;
+
   const DirectoryEntry({
     required this.partner,
     required this.tier,
     required this.distanceKm,
+    this.partnerId,
+    this.ratingAverage,
+    this.ratingCount = 0,
   });
 }
 
@@ -112,6 +131,8 @@ List<DirectoryEntry> directoryEntries(
   }
 
   final entries = <String, DirectoryEntry>{};
+  // Cards whose stores belong to more than one Spring partner.
+  final mixed = <String>{};
   for (final store in stores) {
     final partner =
         byBranch[store.id] ??
@@ -124,9 +145,23 @@ List<DirectoryEntry> directoryEntries(
         partner: partner,
         tier: store.tier,
         distanceKm: store.distanceKm,
+        partnerId: store.partnerId,
+        ratingAverage: store.ratingAverage,
+        ratingCount: store.ratingCount,
       );
       continue;
     }
+    // The rating belongs to the partner, so its first store that has it speaks
+    // for all of them. Stores of two different partners can still meet on one
+    // card (matched by name): such a card names no partner and shows no
+    // rating, rather than the rating of the wrong one.
+    if (store.partnerId != null &&
+        earlier.partnerId != null &&
+        store.partnerId != earlier.partnerId) {
+      mixed.add(partner.id);
+    }
+    final ambiguous = mixed.contains(partner.id);
+    final kept = earlier.partnerId != null;
     final distances = [?earlier.distanceKm, ?store.distanceKm];
     entries[partner.id] = DirectoryEntry(
       partner: partner,
@@ -134,6 +169,15 @@ List<DirectoryEntry> directoryEntries(
       distanceKm: distances.isEmpty
           ? null
           : distances.reduce((a, b) => a < b ? a : b),
+      partnerId: ambiguous
+          ? null
+          : (kept ? earlier.partnerId : store.partnerId),
+      ratingAverage: ambiguous
+          ? null
+          : (kept ? earlier.ratingAverage : store.ratingAverage),
+      ratingCount: ambiguous
+          ? 0
+          : (kept ? earlier.ratingCount : store.ratingCount),
     );
   }
   return entries.values.toList(growable: false);
