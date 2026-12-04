@@ -13,7 +13,9 @@ import com.jovx.api.partners.dto.PartnerDtos.PublicStorePage;
 import com.jovx.api.partners.model.PartnerModels.DirectoryRow;
 import com.jovx.api.partners.model.PartnerModels.DirectoryStore;
 import com.jovx.api.partners.model.PartnerModels.PublicStore;
+import com.jovx.api.partners.model.PartnerModels.StoreHours;
 import com.jovx.api.partners.model.PartnerTiers;
+import com.jovx.api.partners.model.StoreOpening;
 import com.jovx.api.partners.repository.PartnerRepository;
 import java.time.Clock;
 import java.util.*;
@@ -51,6 +53,18 @@ public class PartnerDirectoryService {
   public PublicStorePage stores(
       String text, UUID cityId, UUID categoryId, String tier, String sort, Double lat, Double lng,
       Integer offset, Integer limit) {
+    return stores(text, cityId, categoryId, tier, sort, lat, lng, offset, limit, null);
+  }
+
+  /**
+   * As above, and {@code openNow} "true" keeps only the stores open at this moment on the Damascus clock
+   * ({@link StoreOpening}); a store with no hours is left out. Null, blank or "false" filters nothing; any other text
+   * is INVALID_QUERY. The filter applies before ordering and paging, so total counts the open stores.
+   */
+  public PublicStorePage stores(
+      String text, UUID cityId, UUID categoryId, String tier, String sort, Double lat, Double lng,
+      Integer offset, Integer limit, String openNow) {
+    boolean onlyOpen = openNow(openNow);
     String q = text == null || text.isBlank() ? null : text.strip();
     if (q != null && (q.length() > MAX_TEXT || q.chars().anyMatch(c -> c < 0x20 || c == 0x7F))) throw invalid();
     String filter = tier == null || tier.isBlank() ? null : tier;
@@ -71,6 +85,12 @@ public class PartnerDirectoryService {
           : r.tier() == PartnerTier.valueOf(filter)).toList();
       rows = wanted;
     }
+    Map<UUID, List<StoreHours>> allHours = null;
+    if (onlyOpen) {
+      var weeks = repository.hoursOf(rows.stream().map(DirectoryStore::id).toList());
+      rows = rows.stream().filter(r -> StoreOpening.openNow(weeks.getOrDefault(r.id(), List.of()), clock)).toList();
+      allHours = weeks;
+    }
     List<DirectoryStore> ordered = switch (order) {
       case "NEAREST" -> sorted(rows, Comparator.comparing((DirectoryStore r) -> distance(r, lat, lng),
           Comparator.nullsLast(Comparator.naturalOrder())));
@@ -79,7 +99,7 @@ public class PartnerDirectoryService {
       default -> PartnerTiers.order(rows, today.toEpochDay());
     };
     var page = ordered.stream().skip(from).limit(size).toList();
-    var hours = repository.hoursOf(page.stream().map(DirectoryStore::id).toList());
+    var hours = allHours != null ? allHours : repository.hoursOf(page.stream().map(DirectoryStore::id).toList());
     var rated = ratingsOf(page.stream().map(DirectoryStore::partnerId).toList());
     var items = page.stream().map(r -> {
       var rating = rated.get(r.partnerId());
@@ -139,6 +159,13 @@ public class PartnerDirectoryService {
   private static Integer distance(DirectoryStore r, Double lat, Double lng) {
     if (lat == null || r.latitude() == null || r.longitude() == null) return null;
     return PartnerTiers.haversine(lat, lng, r.latitude().doubleValue(), r.longitude().doubleValue());
+  }
+
+  /** "true" or "false" exactly (or nothing); anything else is INVALID_QUERY. */
+  private static boolean openNow(String value) {
+    if (value == null || value.isBlank() || "false".equals(value)) return false;
+    if ("true".equals(value)) return true;
+    throw invalid();
   }
 
   private static DomainException invalid() {

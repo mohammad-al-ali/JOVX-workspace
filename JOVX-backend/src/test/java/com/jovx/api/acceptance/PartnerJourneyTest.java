@@ -3835,4 +3835,204 @@ class PartnerJourneyTest {
         assertEquals(4,jdbc.queryForObject("SELECT stars FROM partner_ratings WHERE partner_id=?",Integer.class,partnerId),"a refused change writes nothing");
         assertEquals(20,rated(partnerId),"the new rating and nineteen changes of stars, nothing after the refusal");
     }
+
+    // ---- store categories and open now (V35, owner decisions 2026-12-04) ----
+    static final String STORE_CATEGORIES="/api/v1/admin/store-categories";
+    Response newCategory(String access,String name) throws Exception {return newCategory(access,UUID.randomUUID(),name);}
+    Response newCategory(String access,UUID requestId,String name) throws Exception {
+        return call("POST",STORE_CATEGORIES,Map.of("requestId",requestId.toString(),"name",name),access);
+    }
+    Response categoryIcon(String access,String categoryId,byte[] bytes) throws Exception {
+        String boundary="jovx"+UUID.randomUUID();
+        var out=new java.io.ByteArrayOutputStream();
+        out.write(("--"+boundary+"\r\nContent-Disposition: form-data; name=\"file\"; filename=\"i.bin\"\r\nContent-Type: application/octet-stream\r\n\r\n").getBytes());
+        out.write(bytes);out.write(("\r\n--"+boundary+"--\r\n").getBytes());
+        var request=HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+STORE_CATEGORIES+"/"+categoryId+"/icon"))
+            .timeout(Duration.ofSeconds(20)).header("Authorization","Bearer "+access).header("Content-Type","multipart/form-data; boundary="+boundary)
+            .PUT(HttpRequest.BodyPublishers.ofByteArray(out.toByteArray())).build();
+        var r=client.send(request,HttpResponse.BodyHandlers.ofString());
+        return new Response(r.statusCode(),r.body().isBlank()?JSON.nullNode():JSON.readTree(r.body()),r.headers());
+    }
+    JsonNode publicCategory(String id) throws Exception {
+        var list=call("GET","/api/v1/public/store-categories",null,null);assertEquals(200,list.status(),list.json().toString());
+        for(var n:list.json().path("items"))if(n.path("id").asString().equals(id))return n;
+        return null;
+    }
+    JsonNode adminCategory(String access,String id) throws Exception {
+        for(var n:call("GET",STORE_CATEGORIES,null,access).json())if(n.path("id").asString().equals(id))return n;
+        return null;
+    }
+    void moveStore(String storeId,String categoryId){jdbc.update("UPDATE partner_stores SET category_id=? WHERE id=?",categoryId,storeId);}
+    int categoryEvents(String id,String action){return rows("SELECT COUNT(*) FROM category_admin_events WHERE category_id=? AND action=?",id,action);}
+    long storesIn(String categoryId,String extra) throws Exception {
+        var page=call("GET","/api/v1/public/stores?limit=50&categoryId="+categoryId+extra,null,null);
+        assertEquals(200,page.status(),page.json().toString());return page.json().path("total").asLong();
+    }
+
+    @Test void migrationV35AddsOrderVisibilityIconAndTheAuditTable() throws Exception {
+        assertEquals(4,rows("SELECT COUNT(*) FROM information_schema.columns WHERE table_name='categories' AND column_name IN ('sort_order','hidden','icon_key','request_id')"));
+        assertEquals(7,rows("SELECT COUNT(*) FROM information_schema.columns WHERE table_name='category_admin_events'"));
+        assertFalse(jdbc.queryForObject("SELECT hidden FROM categories WHERE id=?",Boolean.class,CATEGORY.toString()));
+        assertTrue(rows("SELECT sort_order FROM categories WHERE id=?",CATEGORY.toString())>0);
+        // An insert of the older code (id and name only) lands visible, without icon, after the last category.
+        String raw=UUID.randomUUID().toString();
+        int before=rows("SELECT MAX(sort_order) FROM categories");
+        jdbc.update("INSERT INTO categories(id,name) VALUES (?,?)",raw,"تصنيف خام "+raw);
+        assertTrue(rows("SELECT sort_order FROM categories WHERE id=?",raw)>before,"after the last one");
+        assertNull(jdbc.queryForObject("SELECT icon_key FROM categories WHERE id=?",String.class,raw));
+        String actorId=account(AccountRole.ADMIN).id().toString();
+        String event="INSERT INTO category_admin_events(id,category_id,name,previous_name,actor_id,action,created_at) VALUES (?,?,?,?,?,?,now())";
+        assertThrows(Exception.class,()->jdbc.update(event,UUID.randomUUID().toString(),raw,"x",null,actorId,"CATEGORY_MERGED"),"known actions only");
+        assertThrows(Exception.class,()->jdbc.update(event,UUID.randomUUID().toString(),raw,"x",null,actorId,"CATEGORY_RENAMED"),"a rename keeps the previous name");
+        assertThrows(Exception.class,()->jdbc.update(event,UUID.randomUUID().toString(),raw,"x",null,actorId,"CATEGORIES_REORDERED"),"a reorder names no category");
+        jdbc.update(event,UUID.randomUUID().toString(),null,null,null,actorId,"CATEGORIES_REORDERED");
+        jdbc.update("DELETE FROM categories WHERE id=?",raw);
+    }
+
+    @Test void administrationCreatesRenamesGivesAnIconReordersHidesAndDeletesOnlyAnEmptyCategory() throws Exception {
+        String root=superAccess(),suffix=UUID.randomUUID().toString().substring(0,8);
+        var admin=login(account(AccountRole.ADMIN));
+        assertEquals(403,call("GET",STORE_CATEGORIES,null,admin.access()).status(),"an ADMIN needs partner.create");
+        assertEquals(401,call("GET",STORE_CATEGORIES,null,null).status());
+
+        UUID requestId=UUID.randomUUID();
+        var made=newCategory(root,requestId,"  مكتبة "+suffix+" ");
+        assertEquals(201,made.status(),made.json().toString());
+        String id=made.text("id");
+        assertEquals("مكتبة "+suffix,made.text("name"));assertFalse(made.json().path("hidden").asBoolean());
+        assertTrue(made.json().path("iconUrl").isNull());
+        assertEquals(rows("SELECT MAX(sort_order) FROM categories"),made.json().path("sortOrder").asInt(),"after the last one");
+        assertEquals(id,newCategory(root,requestId,"اسم آخر").text("id"),"a retried creation returns the same category");
+        assertEquals(1,categoryEvents(id,"CATEGORY_CREATED"));
+        var taken=newCategory(root,"مكتبه "+suffix);
+        assertEquals(409,taken.status());assertEquals("CATEGORY_NAME_TAKEN",taken.text("code"),"same name once Arabic normalized");
+        assertEquals("INVALID_CATEGORY_NAME",newCategory(root,"x".repeat(61)).text("code"));
+
+        var renamed=call("PUT",STORE_CATEGORIES+"/"+id,Map.of("name","كتب "+suffix),root);
+        assertEquals(200,renamed.status(),renamed.json().toString());assertEquals("كتب "+suffix,renamed.text("name"));
+        assertEquals("مكتبة "+suffix,jdbc.queryForObject("SELECT previous_name FROM category_admin_events WHERE category_id=? AND action='CATEGORY_RENAMED'",String.class,id));
+        assertEquals(404,call("PUT",STORE_CATEGORIES+"/"+UUID.randomUUID(),Map.of("name","س"),root).status());
+
+        var icon=categoryIcon(root,id,png(300,300));
+        assertEquals(200,icon.status(),icon.json().toString());
+        String firstKey=jdbc.queryForObject("SELECT icon_key FROM categories WHERE id=?",String.class,id);
+        assertTrue(Files.isRegularFile(IMAGES.resolve(firstKey)));
+        assertEquals(200,client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+icon.text("iconUrl"))).build(),HttpResponse.BodyHandlers.ofByteArray()).statusCode(),"the icon is public");
+        assertEquals(200,categoryIcon(root,id,png(64,64)).status());
+        assertFalse(Files.exists(IMAGES.resolve(firstKey)),"the replaced icon is removed");
+        assertEquals(2,categoryEvents(id,"CATEGORY_ICON_CHANGED"));
+        assertEquals("IMAGE_TYPE_NOT_ALLOWED",categoryIcon(root,id,"not an image".getBytes()).text("code"));
+
+        var all=new ArrayList<String>();for(var n:call("GET",STORE_CATEGORIES,null,root).json())all.add(n.path("id").asString());
+        Collections.reverse(all);
+        String reorders="SELECT COUNT(*) FROM category_admin_events WHERE action='CATEGORIES_REORDERED' AND category_id IS NULL";
+        int before=rows(reorders);
+        var reordered=call("PUT",STORE_CATEGORIES+"/order",Map.of("ids",all),root);
+        assertEquals(200,reordered.status(),reordered.json().toString());
+        for(int i=0;i<all.size();i++){assertEquals(all.get(i),reordered.json().get(i).path("id").asString());assertEquals((i+1)*10,reordered.json().get(i).path("sortOrder").asInt());}
+        assertEquals(before+1,rows(reorders));
+        assertEquals(200,call("PUT",STORE_CATEGORIES+"/order",Map.of("ids",all),root).status());
+        assertEquals(before+1,rows(reorders),"the same order again changes and records nothing");
+        assertEquals("INVALID_ORDER",call("PUT",STORE_CATEGORIES+"/order",Map.of("ids",all.subList(1,all.size())),root).text("code"));
+
+        assertTrue(call("PUT",STORE_CATEGORIES+"/"+id+"/visibility",Map.of("hidden",true),root).json().path("hidden").asBoolean());
+        assertFalse(call("PUT",STORE_CATEGORIES+"/"+id+"/visibility",Map.of("hidden",false),root).json().path("hidden").asBoolean());
+        assertEquals(1,categoryEvents(id,"CATEGORY_HIDDEN"));assertEquals(1,categoryEvents(id,"CATEGORY_SHOWN"));
+
+        // A category with a store, even a suspended one, is never deleted.
+        var owner=partner();String store=owner.created().text("storeId");
+        moveStore(store,id);
+        jdbc.update("UPDATE partner_stores SET status='SUSPENDED' WHERE id=?",store);
+        assertEquals(1,adminCategory(root,id).path("storeCount").asInt());assertEquals(0,adminCategory(root,id).path("listedStoreCount").asInt());
+        var refused=call("DELETE",STORE_CATEGORIES+"/"+id,null,root);
+        assertEquals(409,refused.status());assertEquals("CATEGORY_HAS_STORES",refused.text("code"));
+        assertEquals(1,rows("SELECT COUNT(*) FROM categories WHERE id=?",id));
+        jdbc.update("UPDATE partner_stores SET status='ACTIVE' WHERE id=?",store);moveStore(store,CATEGORY.toString());
+
+        String key=jdbc.queryForObject("SELECT icon_key FROM categories WHERE id=?",String.class,id);
+        assertEquals(204,call("DELETE",STORE_CATEGORIES+"/"+id,null,root).status());
+        assertEquals(0,rows("SELECT COUNT(*) FROM categories WHERE id=?",id));
+        assertFalse(Files.exists(IMAGES.resolve(key)),"its icon is removed");
+        assertEquals(1,categoryEvents(id,"CATEGORY_DELETED"),"the history stays");
+        assertEquals(404,call("DELETE",STORE_CATEGORIES+"/"+id,null,root).status());
+
+        // The older route still creates a category, visible, at the end, and audited.
+        var older=reference("categories","تصنيف قديم "+suffix,root);
+        assertEquals(200,older.status());
+        assertEquals(1,categoryEvents(older.text("id"),"CATEGORY_CREATED"));
+        assertEquals(older.text("id"),reference("categories","تصنيف قديم "+suffix,root).text("id"),"the same name returns it");
+    }
+
+    @Test void thePublicListCountsListedStoresAndLeavesOutHiddenAndEmptyCategoriesWhoseStoresStayListed() throws Exception {
+        String root=superAccess(),suffix=UUID.randomUUID().toString().substring(0,8);
+        String shown=newCategory(root,"عرض "+suffix).text("id"),empty=newCategory(root,"فارغ "+suffix).text("id");
+        var owner=partner();var other=partner();
+        String a=owner.created().text("storeId"),b=other.created().text("storeId");
+        var second=call("POST","/api/v1/partner/stores",storeBody("فرع موقوف "+suffix),owner.access());assertEquals(201,second.status(),second.json().toString());
+        String suspended=second.text("storeId");
+        String secondStatus=jdbc.queryForObject("SELECT status FROM partner_stores WHERE id=?",String.class,suspended);
+        moveStore(a,shown);moveStore(b,shown);moveStore(suspended,shown);
+        jdbc.update("UPDATE partner_stores SET status='SUSPENDED' WHERE id=?",suspended);
+
+        var item=publicCategory(shown);
+        assertNotNull(item);assertEquals(2,item.path("storeCount").asInt(),"the suspended store is not counted");
+        assertEquals("عرض "+suffix,item.path("name").asString());assertTrue(item.path("iconUrl").isNull());
+        assertNull(publicCategory(empty),"a category without a listed store is left out");
+        assertEquals(storesIn(shown,""),item.path("storeCount").asLong(),"the same count as the stores list");
+
+        assertEquals(200,call("PUT",STORE_CATEGORIES+"/"+shown+"/visibility",Map.of("hidden",true),root).status());
+        assertNull(publicCategory(shown),"hidden");
+        assertEquals(2,storesIn(shown,""),"its stores stay listed and the filter still works");
+        String storeName=jdbc.queryForObject("SELECT name FROM partner_stores WHERE id=?",String.class,a);
+        var search=call("GET","/api/v1/public/stores?limit=50&q="+java.net.URLEncoder.encode(storeName,java.nio.charset.StandardCharsets.UTF_8),null,null);
+        assertTrue(storeIds(search).contains(a),"and search finds them");
+
+        assertEquals(200,call("PUT",STORE_CATEGORIES+"/"+shown+"/visibility",Map.of("hidden",false),root).status());
+        jdbc.update("UPDATE partner_owners SET status='SUSPENDED' WHERE id=?",other.created().text("partnerId"));
+        assertEquals(1,publicCategory(shown).path("storeCount").asInt(),"a suspended partner's store is not counted");
+        jdbc.update("UPDATE partner_owners SET status='ACTIVE' WHERE id=?",other.created().text("partnerId"));
+
+        // The public list follows the administration order.
+        var ids=new ArrayList<String>();for(var n:call("GET",STORE_CATEGORIES,null,root).json())ids.add(n.path("id").asString());
+        ids.remove(shown);ids.addFirst(shown);
+        assertEquals(200,call("PUT",STORE_CATEGORIES+"/order",Map.of("ids",ids),root).status());
+        assertEquals(shown,call("GET","/api/v1/public/store-categories",null,null).json().path("items").get(0).path("id").asString());
+
+        for(String s:List.of(a,b,suspended))moveStore(s,CATEGORY.toString());
+        jdbc.update("UPDATE partner_stores SET status=? WHERE id=?",secondStatus,suspended);
+    }
+
+    @Test void openNowFollowsTheDamascusClockOvernightHoursAndClosedDays() throws Exception {
+        String root=superAccess(),category=newCategory(root,"ساعات "+UUID.randomUUID().toString().substring(0,8)).text("id");
+        var night=partner();var unknown=partner();
+        String evening=night.created().text("storeId"),noHours=unknown.created().text("storeId");
+        // Every day 18:00-02:00 except Friday, which is closed (week()).
+        assertEquals(204,call("PUT","/api/v1/partner/stores/"+evening+"/hours",Map.of("days",week()),night.access()).status());
+        moveStore(evening,category);moveStore(noHours,category);
+        LocalDate thursday=damascusToday();while(thursday.getDayOfWeek()!=DayOfWeek.THURSDAY)thursday=thursday.plusDays(1);
+        try{
+            assertEquals(2,storesIn(category,""));assertEquals(2,storesIn(category,"&openNow=false"));
+            Map<LocalDateTime,Integer> expected=new LinkedHashMap<>();
+            expected.put(thursday.atTime(12,0),0);
+            expected.put(thursday.atTime(18,0),1);
+            expected.put(thursday.atTime(23,59),1);
+            expected.put(thursday.plusDays(1).atTime(0,0),1);   // Thursday's late hours run into Friday
+            expected.put(thursday.plusDays(1).atTime(1,59),1);
+            expected.put(thursday.plusDays(1).atTime(2,0),0);
+            expected.put(thursday.plusDays(1).atTime(19,0),0);  // Friday is closed
+            expected.put(thursday.plusDays(2).atTime(1,0),0);   // nothing carries over from a closed Friday
+            expected.put(thursday.plusDays(2).atTime(18,30),1);
+            for(var e:expected.entrySet()){
+                TIME.instant=e.getKey().atZone(DAMASCUS).toInstant();
+                var page=call("GET","/api/v1/public/stores?limit=50&openNow=true&categoryId="+category+"&sort=NAME",null,null);
+                assertEquals(200,page.status(),page.json().toString());
+                assertEquals((long)e.getValue(),page.json().path("total").asLong(),e.getKey().toString());
+                if(e.getValue()==1)assertEquals(List.of(evening),storeIds(page),"the store without hours is never open");
+            }
+            assertEquals("INVALID_QUERY",call("GET","/api/v1/public/stores?openNow=yes",null,null).text("code"));
+        }finally{
+            TIME.instant=START;
+            moveStore(evening,CATEGORY.toString());moveStore(noHours,CATEGORY.toString());
+        }
+    }
 }

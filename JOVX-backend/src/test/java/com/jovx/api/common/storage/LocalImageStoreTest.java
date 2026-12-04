@@ -18,7 +18,7 @@ class LocalImageStoreTest {
   @Test
   void productAndAvatarKeysAreStoredReadAndRemoved() {
     var store = new LocalImageStore(temp);
-    for (String folder : List.of("products", "avatars")) {
+    for (String folder : List.of("products", "avatars", "ads", "store-categories")) {
       String key = folder + "/" + ID + "/" + FILE;
       store.put(key, new byte[] {1, 2, 3}, "image/jpeg");
       assertArrayEquals(new byte[] {1, 2, 3}, store.read(key).orElseThrow());
@@ -51,6 +51,8 @@ class LocalImageStoreTest {
         "/avatars/" + ID + "/" + FILE,
         "receipts/" + ID + "/" + FILE,
         "avatarsx/" + ID + "/" + FILE,
+        "store-categories/../" + ID + "/" + FILE,
+        "store-category/" + ID + "/" + FILE,
         outside.toString())) {
       assertTrue(store.read(key).isEmpty(), key);
       assertThrows(IllegalArgumentException.class, () -> store.put(key, new byte[] {1}, "image/jpeg"), key);

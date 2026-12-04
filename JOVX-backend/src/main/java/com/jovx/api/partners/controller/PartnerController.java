@@ -17,10 +17,13 @@ import org.springframework.web.bind.annotation.*;
 public class PartnerController {
   private final PartnerService registration;
   private final PartnerWorkspaceService workspace;
+  private final StoreCategoryService categories;
 
-  public PartnerController(PartnerService registration, PartnerWorkspaceService workspace) {
+  public PartnerController(
+      PartnerService registration, PartnerWorkspaceService workspace, StoreCategoryService categories) {
     this.registration = registration;
     this.workspace = workspace;
+    this.categories = categories;
   }
 
   @PostMapping("/api/v1/admin/partners")
@@ -68,7 +71,7 @@ public class PartnerController {
   @PreAuthorize("hasRole('SUPER_ADMIN') or hasAuthority('partner.create')")
   public Reference category(
       JwtAuthenticationToken actor, @Valid @RequestBody ReferenceRequest command) {
-    return registration.category(UUID.fromString(actor.getName()), sid(actor), command.name());
+    return categories.createFromReferenceData(UUID.fromString(actor.getName()), sid(actor), command.name());
   }
 
   @PostMapping("/api/v1/reference-data/addresses")

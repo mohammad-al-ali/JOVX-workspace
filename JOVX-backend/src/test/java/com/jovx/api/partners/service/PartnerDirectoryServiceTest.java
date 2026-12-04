@@ -288,4 +288,42 @@ class PartnerDirectoryServiceTest {
     assertEquals(0, service.stores(null, null, null, null, null, null, null, null, null).items().size());
     verifyNoInteractions(ratings);
   }
+
+  // ---- open now (owner decisions 2026-12-04); the clock reads Tuesday 12:00 in Damascus ----
+
+  static List<com.jovx.api.partners.model.PartnerModels.StoreHours> week(String opens, String closes) {
+    var days = new ArrayList<com.jovx.api.partners.model.PartnerModels.StoreHours>();
+    for (int d = 1; d <= 7; d++)
+      days.add(new com.jovx.api.partners.model.PartnerModels.StoreHours(d, false, LocalTime.parse(opens),
+          LocalTime.parse(closes)));
+    return days;
+  }
+
+  @Test
+  void openNowKeepsOnlyOpenStoresCountsThemAndLeavesOutStoresWithoutHours() {
+    var open = store("مفتوح", 1, null, null, "5", 0.1);
+    var gold = store("ذهبي مفتوح", 2, "GOLD", TODAY.plusDays(10), "5", 0.2);
+    var shut = store("مغلق", 3, null, null, "5", 0.3);
+    store("بلا ساعات", 4, null, null, "5", 0.4);
+    var night = store("ليلي", 5, null, null, "5", 0.5);
+    when(repository.hoursOf(any())).thenReturn(Map.of(open.id(), week("09:00", "17:00"), gold.id(),
+        week("11:59", "12:01"), shut.id(), week("13:00", "23:00"), night.id(), week("20:00", "04:00")));
+
+    var page = service.stores(null, null, null, null, null, null, null, null, null, "true");
+    assertEquals(2, page.total());
+    assertEquals(List.of("ذهبي مفتوح", "مفتوح"), names(page), "the tier order still applies");
+    assertEquals(7, page.items().getFirst().hours().size());
+    verify(repository, times(1)).hoursOf(any());
+
+    var byName = service.stores(null, null, null, null, "NAME", null, null, 0, 1, "true");
+    assertEquals(2, byName.total(), "total counts after the filter, not the page");
+    assertEquals(1, byName.items().size());
+    assertEquals(1, service.stores(null, null, null, "GOLD", null, null, null, null, null, "true").total());
+
+    for (String none : new String[] {null, "", "false"})
+      assertEquals(5, service.stores(null, null, null, null, null, null, null, null, null, none).total(), none);
+    for (String bad : List.of("TRUE", "1", "yes", "on", "x"))
+      assertEquals("INVALID_QUERY", assertThrows(DomainException.class,
+          () -> service.stores(null, null, null, null, null, null, null, null, null, bad)).code(), bad);
+  }
 }

@@ -30,6 +30,8 @@ class ModularArchitectureTest {
         "PublicPartnerController#partners", "ReferenceDefaultsController#publicDefaults",
         // Stores directory with tiers and Home featured partners: public like the catalog (owner decision 2026-12-01).
         "PublicPartnerController#stores", "PublicPartnerController#featuredPartners",
+        // Store categories of the member app and their icons: public like the stores list (owner decision 2026-12-04).
+        "PublicPartnerController#publicStoreCategories", "PublicPartnerController#storeCategoryIcon",
         // A partner's ratings (with the raters' names) and the reasons list: public like the stores list (owner decision 2026-12-04).
         "PublicRatingController#publicPartnerRatings", "PublicRatingController#publicRatingReasons",
         "ReleaseController#check", "LegalDocumentController#readLegalDocument",
