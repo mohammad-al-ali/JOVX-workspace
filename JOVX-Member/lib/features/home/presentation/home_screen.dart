@@ -10,6 +10,10 @@ import '../../../core/design/jovx_colors.dart';
 import '../../catalog/data/catalog_repository.dart';
 import '../../daily_rewards/presentation/daily_reward_home_card.dart';
 import '../../notifications/presentation/notification_bell.dart';
+import '../../ads/domain/sponsored_ads.dart';
+import '../../ads/presentation/sponsored_ad_banner.dart';
+import '../../ads/presentation/sponsored_ad_destination.dart';
+import '../../ads/presentation/sponsored_ads_controller.dart';
 import '../../partners/domain/partner_experience_utils.dart';
 import '../../partners/presentation/partner_details_screen.dart';
 import '../../points/presentation/points_screen.dart';
@@ -40,6 +44,7 @@ class _HomeScreenState extends State<HomeScreen> {
   late JovxStoreController offersStore;
   final discounts = HomeDiscountsController();
   final featuredPartners = HomeFeaturedPartnersController();
+  final homeAds = SponsoredAdsController(AdSlot.homeTop);
   String _lastAvatarUrl = '';
   HomeSavingsSnapshot? homeSavingsSnapshot;
   bool savingsLoading = false;
@@ -56,6 +61,7 @@ class _HomeScreenState extends State<HomeScreen> {
     offersStore = JovxStoreController.shared(app: widget.controller);
     unawaited(discounts.load());
     unawaited(featuredPartners.load());
+    unawaited(homeAds.load());
     _lastAvatarUrl = widget.controller.member?.avatarUrl ?? '';
     _lastSavingsIdentity = widget.controller.sessions.memberIdentity;
     widget.controller.addListener(_onControllerChanged);
@@ -140,6 +146,7 @@ class _HomeScreenState extends State<HomeScreen> {
     widget.controller.removeListener(_onControllerChanged);
     discounts.dispose();
     featuredPartners.dispose();
+    homeAds.dispose();
     super.dispose();
   }
 
@@ -148,6 +155,7 @@ class _HomeScreenState extends State<HomeScreen> {
       offersStore.loadCatalog(force: true),
       discounts.load(),
       featuredPartners.load(),
+      homeAds.load(),
       widget.controller.refreshMember(),
       widget.controller.refreshPointsBalance(),
       widget.controller.loadExperience(force: true),
@@ -397,6 +405,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 sliver: SliverList(
                   delegate: SliverChildListDelegate.fixed([
                     const SizedBox(height: 16),
+                    SponsoredAdBanner(
+                      controller: homeAds,
+                      carousel: true,
+                      padding: const EdgeInsets.only(bottom: 16),
+                      onOpen: (ad) => openSponsoredAd(context, controller, ad),
+                    ),
                     DailyRewardHomeCard(
                       key: ValueKey(
                         'daily-reward-${controller.sessions.memberIdentity}',

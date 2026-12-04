@@ -7,6 +7,7 @@ import 'exports.dart'
     show
         AccountControllerClient,
         AccountDeletionControllerClient,
+        AdAdministrationControllerClient,
         AdminLocationReportControllerClient,
         AdminSupportControllerClient,
         AuthControllerClient,
@@ -25,6 +26,7 @@ import 'exports.dart'
         PartnerManagementControllerClient,
         PointsControllerClient,
         ProductReviewControllerClient,
+        PublicAdsControllerClient,
         PublicPartnerControllerClient,
         RecoveryCodeControllerClient,
         ReferenceDefaultsControllerClient,
@@ -54,6 +56,10 @@ final class JovxApi {
       clients.AccountControllerClient(_client);
   late final clients.AccountDeletionControllerClient accountDeletionController =
       clients.AccountDeletionControllerClient(_client);
+  late final clients.AdAdministrationControllerClient
+  adAdministrationController = clients.AdAdministrationControllerClient(
+    _client,
+  );
   late final clients.AdminLocationReportControllerClient
   adminLocationReportController = clients.AdminLocationReportControllerClient(
     _client,
@@ -94,6 +100,8 @@ final class JovxApi {
       clients.PointsControllerClient(_client);
   late final clients.ProductReviewControllerClient productReviewController =
       clients.ProductReviewControllerClient(_client);
+  late final clients.PublicAdsControllerClient publicAdsController =
+      clients.PublicAdsControllerClient(_client);
   late final clients.PublicPartnerControllerClient publicPartnerController =
       clients.PublicPartnerControllerClient(_client);
   late final clients.RecoveryCodeControllerClient recoveryCodeController =

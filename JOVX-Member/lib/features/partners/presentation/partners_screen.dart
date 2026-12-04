@@ -15,8 +15,10 @@ import '../../../core/design/jovx_component_metrics.dart';
 import '../../../core/widgets/jovx_media_frame.dart';
 import '../../../core/widgets/jovx_v3_chrome.dart';
 import '../../../core/widgets/jovx_skeleton.dart';
-import '../../ads/data/ads_repository.dart';
-import '../../ads/presentation/ad_widgets.dart';
+import '../../ads/domain/sponsored_ads.dart';
+import '../../ads/presentation/sponsored_ad_banner.dart';
+import '../../ads/presentation/sponsored_ad_destination.dart';
+import '../../ads/presentation/sponsored_ads_controller.dart';
 import '../../catalog/data/catalog_repository.dart';
 import '../data/partner_directory_repository.dart';
 import '../domain/partner_directory.dart';
@@ -53,7 +55,7 @@ class PartnersScreen extends StatefulWidget {
 class _PartnersScreenState extends State<PartnersScreen> {
   final Stopwatch _screenWatch = Stopwatch();
   final search = TextEditingController();
-  late final AdsRepository adsRepository;
+  final ads = SponsoredAdsController(AdSlot.partnersList);
 
   PartnerSmartFilter filter = PartnerSmartFilter.all;
   String category = 'الكل';
@@ -117,7 +119,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
     super.initState();
     PartnersScreen.showFeaturedRequest.addListener(_featuredRequested);
     _screenWatch.start();
-    adsRepository = AdsRepository(sessions: widget.controller.sessions);
+    unawaited(ads.load());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       JovxPerformanceTelemetry.recordDuration(
         category: 'screen',
@@ -135,6 +137,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
   void dispose() {
     PartnersScreen.showFeaturedRequest.removeListener(_featuredRequested);
     directory.dispose();
+    ads.dispose();
     search.dispose();
     super.dispose();
   }
@@ -164,6 +167,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
         latitude: controller.userLatitude,
         longitude: controller.userLongitude,
       ),
+      ads.load(),
     ]);
   }
 
@@ -257,17 +261,11 @@ class _PartnersScreenState extends State<PartnersScreen> {
         const SizedBox(height: 10),
         _nearbyPermissionCard(),
       ],
-      if (controller.loggedIn && catalog != null) ...[
-        const SizedBox(height: 12),
-        JovxAdSlot(
-          repository: adsRepository,
-          placement: 'partners_sponsored',
-          category: category == 'الكل' ? '' : category,
-          partners: catalog.partners,
-          compact: true,
-          onPartnerTap: _openPartner,
-        ),
-      ],
+      SponsoredAdBanner(
+        controller: ads,
+        padding: const EdgeInsets.only(top: 12),
+        onOpen: (ad) => openSponsoredAd(context, controller, ad),
+      ),
       const SizedBox(height: 14),
       if (directory.ready) ...[
         if (rows.isEmpty) _emptyState(),
