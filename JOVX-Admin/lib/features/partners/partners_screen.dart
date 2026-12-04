@@ -671,8 +671,11 @@ class PartnersScreenState extends State<PartnersScreen> {
           if (!widget.recordsOnly) OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PartnerTopupRequestsScreen(repository: widget.repository))), icon: const Icon(Icons.account_balance_wallet_outlined), label: const Text('طلبات شحن محافظ الشركاء')),
           if (!widget.recordsOnly) OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>PartnerTopupRequestsScreen(repository:widget.repository,returnsMode:true))),icon:const Icon(Icons.assignment_return_outlined),label:const Text('طلبات استرجاع النقاط')),
           if (!widget.recordsOnly) OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>FrozenPointsScreen(repository:widget.repository))),icon:const Icon(Icons.lock_clock_outlined),label:const Text('أرصدة الحسابات المتوقفة')),
-          if (!widget.recordsOnly) OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PartnerRatingsModerationScreen())), icon: const Icon(Icons.star_outline_rounded), label: Text(_ratingsStrings.entryRatings)),
-          if (!widget.recordsOnly) OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RatingReasonsScreen())), icon: const Icon(Icons.list_alt_outlined), label: Text(_ratingsStrings.entryReasons)),
+          if (!widget.recordsOnly) Row(children: [
+            Expanded(child: OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PartnerRatingsModerationScreen())), icon: const Icon(Icons.star_outline_rounded), label: Text(_ratingsStrings.entryRatings))),
+            const SizedBox(width: 8),
+            Expanded(child: OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RatingReasonsScreen())), icon: const Icon(Icons.list_alt_outlined), label: Text(_ratingsStrings.entryReasons))),
+          ]),
           if (!widget.recordsOnly && canCreatePartner)
             FilledButton.icon(
               onPressed: loading || loadError.isNotEmpty ? null : create,
