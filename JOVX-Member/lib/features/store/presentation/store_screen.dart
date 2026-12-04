@@ -20,6 +20,10 @@ import 'store_member_gate.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_spacing.dart';
 import '../../../core/widgets/jovx_snack.dart';
+import '../../ads/domain/sponsored_ads.dart';
+import '../../ads/presentation/sponsored_ad_banner.dart';
+import '../../ads/presentation/sponsored_ad_destination.dart';
+import '../../ads/presentation/sponsored_ads_controller.dart';
 
 class StoreScreen extends StatefulWidget {
   final JovxController controller;
@@ -33,6 +37,7 @@ class _StoreScreenState extends State<StoreScreen> {
   final Stopwatch _screenWatch = Stopwatch();
   late final JovxStoreController store;
   final search = TextEditingController();
+  final ads = SponsoredAdsController(AdSlot.storeTop);
   String category = 'الكل';
   bool favoritesOnly = false;
   StoreFilterState filters = const StoreFilterState();
@@ -56,6 +61,7 @@ class _StoreScreenState extends State<StoreScreen> {
     super.initState();
     _screenWatch.start();
     store = JovxStoreController.shared(app: widget.controller);
+    unawaited(ads.load());
     Future.microtask(() async {
       await store.openCatalog();
     });
@@ -71,6 +77,7 @@ class _StoreScreenState extends State<StoreScreen> {
   @override
   void dispose() {
     searchDebounce?.cancel();
+    ads.dispose();
     search.dispose();
     super.dispose();
   }
@@ -199,6 +206,11 @@ class _StoreScreenState extends State<StoreScreen> {
           const JovxV3PageIntro(
             title: 'المتجر',
             subtitle: 'تسوق من متاجر شركائنا بأسعار أعضاء JOVX',
+          ),
+          SponsoredAdBanner(
+            controller: ads,
+            padding: const EdgeInsets.only(top: 12),
+            onOpen: (ad) => openSponsoredAd(context, widget.controller, ad),
           ),
           if (store.products.isNotEmpty) ...[
             const SizedBox(height: 10),
@@ -337,7 +349,7 @@ class _StoreScreenState extends State<StoreScreen> {
         ];
 
         return RefreshIndicator(
-          onRefresh: store.refreshAll,
+          onRefresh: () => Future.wait([store.refreshAll(), ads.load()]),
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [

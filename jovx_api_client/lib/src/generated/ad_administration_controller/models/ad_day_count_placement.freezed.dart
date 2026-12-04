@@ -1,0 +1,395 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// coverage:ignore-file
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
+// ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
+
+part of 'ad_day_count_placement.dart';
+
+// **************************************************************************
+// FreezedGenerator
+// **************************************************************************
+
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// dart format off
+T _$identity<T>(T value) => value;
+/// @nodoc
+mixin _$AdDayCountPlacementKnown {
+
+
+/// Create a copy of AdDayCountPlacementKnown
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$AdDayCountPlacementKnownCopyWith<AdDayCountPlacementKnown> get copyWith => _$AdDayCountPlacementKnownCopyWithImpl<AdDayCountPlacementKnown>(this as AdDayCountPlacementKnown, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as AdDayCountPlacementKnown;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdDayCountPlacementKnown&&(identical(other.value, _this.value) || other.value == _this.value));
+}
+
+
+@override
+int get hashCode {
+  final _this = this as AdDayCountPlacementKnown;
+  return Object.hash(runtimeType,_this.value);
+}
+
+@override
+String toString() {
+  final _this = this as AdDayCountPlacementKnown;
+  return 'AdDayCountPlacementKnown(value: ${_this.value})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $AdDayCountPlacementKnownCopyWith<$Res>  {
+  factory $AdDayCountPlacementKnownCopyWith(AdDayCountPlacementKnown value, $Res Function(AdDayCountPlacementKnown) _then) = _$AdDayCountPlacementKnownCopyWithImpl;
+@useResult
+$Res call({
+ AdDayCountPlacementValue value
+});
+
+
+
+
+}
+/// @nodoc
+class _$AdDayCountPlacementKnownCopyWithImpl<$Res>
+    implements $AdDayCountPlacementKnownCopyWith<$Res> {
+  _$AdDayCountPlacementKnownCopyWithImpl(this._self, this._then);
+
+  final AdDayCountPlacementKnown _self;
+  final $Res Function(AdDayCountPlacementKnown) _then;
+
+/// Create a copy of AdDayCountPlacementKnown
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? value = null,}) {
+  return _then(AdDayCountPlacementKnown(
+null == value ? _self.value : value // ignore: cast_nullable_to_non_nullable
+as AdDayCountPlacementValue,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [AdDayCountPlacementKnown].
+extension AdDayCountPlacementKnownPatterns on AdDayCountPlacementKnown {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(){
+final _that = this;
+switch (_that) {
+case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(){
+final _that = this;
+switch (_that) {
+case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>() {final _that = this;
+switch (_that) {
+case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>() {final _that = this;
+switch (_that) {
+case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+mixin _$AdDayCountPlacementUnknown {
+
+
+/// Create a copy of AdDayCountPlacementUnknown
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$AdDayCountPlacementUnknownCopyWith<AdDayCountPlacementUnknown> get copyWith => _$AdDayCountPlacementUnknownCopyWithImpl<AdDayCountPlacementUnknown>(this as AdDayCountPlacementUnknown, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as AdDayCountPlacementUnknown;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdDayCountPlacementUnknown&&(identical(other.rawValue, _this.rawValue) || other.rawValue == _this.rawValue));
+}
+
+
+@override
+int get hashCode {
+  final _this = this as AdDayCountPlacementUnknown;
+  return Object.hash(runtimeType,_this.rawValue);
+}
+
+@override
+String toString() {
+  final _this = this as AdDayCountPlacementUnknown;
+  return 'AdDayCountPlacementUnknown(rawValue: ${_this.rawValue})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $AdDayCountPlacementUnknownCopyWith<$Res>  {
+  factory $AdDayCountPlacementUnknownCopyWith(AdDayCountPlacementUnknown value, $Res Function(AdDayCountPlacementUnknown) _then) = _$AdDayCountPlacementUnknownCopyWithImpl;
+@useResult
+$Res call({
+ String rawValue
+});
+
+
+
+
+}
+/// @nodoc
+class _$AdDayCountPlacementUnknownCopyWithImpl<$Res>
+    implements $AdDayCountPlacementUnknownCopyWith<$Res> {
+  _$AdDayCountPlacementUnknownCopyWithImpl(this._self, this._then);
+
+  final AdDayCountPlacementUnknown _self;
+  final $Res Function(AdDayCountPlacementUnknown) _then;
+
+/// Create a copy of AdDayCountPlacementUnknown
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? rawValue = null,}) {
+  return _then(AdDayCountPlacementUnknown(
+null == rawValue ? _self.rawValue : rawValue // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [AdDayCountPlacementUnknown].
+extension AdDayCountPlacementUnknownPatterns on AdDayCountPlacementUnknown {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(){
+final _that = this;
+switch (_that) {
+case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(){
+final _that = this;
+switch (_that) {
+case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>() {final _that = this;
+switch (_that) {
+case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>() {final _that = this;
+switch (_that) {
+case _:
+  return null;
+
+}
+}
+
+}
+
+// dart format on
