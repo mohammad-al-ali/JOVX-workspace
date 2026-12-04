@@ -9,15 +9,7 @@ part of 'weekly_inbox_view.dart';
 WeeklyInboxView _$WeeklyInboxViewFromJson(Map<String, dynamic> json) {
   $checkKeys(
     json,
-    requiredKeys: const [
-      'weekStart',
-      'weekEnd',
-      'items',
-      'hasMore',
-      'nextBeforeCreatedAt',
-      'nextBeforeId',
-      'unread',
-    ],
+    requiredKeys: const ['weekStart', 'weekEnd', 'items', 'hasMore', 'unread'],
     disallowNullValues: const [
       'weekStart',
       'weekEnd',
@@ -51,7 +43,7 @@ Map<String, dynamic> _$WeeklyInboxViewToJson(WeeklyInboxView instance) =>
       'weekEnd': ?WeeklyInboxView._write_weekEnd(instance.weekEnd),
       'items': instance.items.map((e) => e.toJson()).toList(),
       'hasMore': instance.hasMore,
-      'nextBeforeCreatedAt': instance.nextBeforeCreatedAt,
-      'nextBeforeId': instance.nextBeforeId,
+      'nextBeforeCreatedAt': ?instance.nextBeforeCreatedAt,
+      'nextBeforeId': ?instance.nextBeforeId,
       'unread': instance.unread.toJson(),
     };

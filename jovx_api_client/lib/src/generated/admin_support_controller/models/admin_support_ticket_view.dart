@@ -52,20 +52,20 @@ class const AdminSupportTicketView({
   required final DateTime lastMessageAt,
 
   @JsonKey(
-    required: true,
+    includeIfNull: false,
     fromJson: AdminSupportTicketView._read_closedAt,
     toJson: AdminSupportTicketView._write_closedAt,
   )
-  required final DateTime? closedAt,
+  final DateTime? closedAt,
 
   @JsonKey(required: true, disallowNullValue: true)
   required final String memberId,
 
-  @JsonKey(required: true) required final String? memberNumber,
+  @JsonKey(includeIfNull: false) final String? memberNumber,
 
-  @JsonKey(required: true) required final String? memberName,
+  @JsonKey(includeIfNull: false) final String? memberName,
 
-  @JsonKey(required: true) required final String? memberPhone,
+  @JsonKey(includeIfNull: false) final String? memberPhone,
 
   @JsonKey(
     readValue: AdminSupportTicketView._extras,

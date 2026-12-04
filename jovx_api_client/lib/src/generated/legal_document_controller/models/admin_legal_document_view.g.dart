@@ -18,7 +18,6 @@ AdminLegalDocumentView _$AdminLegalDocumentViewFromJson(
       'body',
       'version',
       'updatedAt',
-      'publishedBy',
     ],
     disallowNullValues: const [
       'key',
@@ -55,5 +54,5 @@ Map<String, dynamic> _$AdminLegalDocumentViewToJson(
   'body': instance.body,
   'version': ?AdminLegalDocumentView._write_version(instance.version),
   'updatedAt': ?AdminLegalDocumentView._write_updatedAt(instance.updatedAt),
-  'publishedBy': instance.publishedBy,
+  'publishedBy': ?instance.publishedBy,
 };

@@ -16180,7 +16180,7 @@
             "format" : "uuid"
           }
         },
-        "required" : [ "body", "key", "locale", "publishedBy", "title", "updatedAt", "version" ]
+        "required" : [ "body", "key", "locale", "title", "updatedAt", "version" ]
       },
       "CategoryRequest" : {
         "type" : "object",
@@ -16849,7 +16849,7 @@
             "format" : "date-time"
           }
         },
-        "required" : [ "body", "createdAt", "id", "readByAdminAt", "readByMemberAt", "senderType" ]
+        "required" : [ "body", "createdAt", "id", "senderType" ]
       },
       "SupportPostView" : {
         "type" : "object",
@@ -16894,7 +16894,7 @@
             "format" : "date-time"
           }
         },
-        "required" : [ "closedAt", "createdAt", "id", "lastMessageAt", "status", "subject", "updatedAt" ]
+        "required" : [ "createdAt", "id", "lastMessageAt", "status", "subject", "updatedAt" ]
       },
       "ReplyRequest" : {
         "type" : "object",
@@ -17087,7 +17087,7 @@
             "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "completedAt", "errorCode", "id", "requestRef", "requestedAt", "source", "status", "updatedAt" ]
+        "required" : [ "id", "requestRef", "requestedAt", "source", "status", "updatedAt" ]
       },
       "DeviceRemoval" : {
         "type" : "object",
@@ -17267,7 +17267,7 @@
             "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "closedAt", "createdAt", "id", "lastMessageAt", "memberId", "memberName", "memberNumber", "memberPhone", "status", "subject", "updatedAt" ]
+        "required" : [ "createdAt", "id", "lastMessageAt", "memberId", "status", "subject", "updatedAt" ]
       },
       "AdminSupportPostView" : {
         "type" : "object",
@@ -17813,7 +17813,7 @@
             "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "completedAt", "errorCode", "id", "memberId", "memberName", "memberNumber", "memberPhone", "requestRef", "requestedAt", "source", "status", "updatedAt" ]
+        "required" : [ "id", "requestRef", "requestedAt", "source", "status", "updatedAt" ]
       },
       "FailDeletionRequest" : {
         "type" : "object",
@@ -18966,7 +18966,7 @@
             "$ref" : "#/components/schemas/UnreadSummaryView"
           }
         },
-        "required" : [ "hasMore", "items", "nextBeforeCreatedAt", "nextBeforeId", "unread", "weekEnd", "weekStart" ]
+        "required" : [ "hasMore", "items", "unread", "weekEnd", "weekStart" ]
       },
       "SupportTicketSummaryView" : {
         "type" : "object",
@@ -19464,7 +19464,7 @@
             "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "createdAt", "id", "lastMessageAt", "memberId", "memberName", "memberNumber", "memberPhone", "status", "subject", "unreadCount" ]
+        "required" : [ "createdAt", "id", "lastMessageAt", "memberId", "status", "subject", "unreadCount" ]
       },
       "AdminSupportTicketDetailView" : {
         "type" : "object",
