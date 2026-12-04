@@ -111,12 +111,12 @@ void main() {
     expect(labels(), ['Price', 'Late', 'Rude']);
   });
 
-  test('moving swaps two neighbours and sends only those two', () async {
+  test('moving sends the whole new order once', () async {
     await open();
 
     expect(await controller().move(reason('b'), up: true), isNull);
     expect(labels(), ['Late', 'Price', 'Rude']);
-    expect(repository.writes, ['update b "Late" active=true order=1', 'update a "Price" active=true order=2']);
+    expect(repository.writes, ['reorder b,a,c']);
 
     expect(await controller().move(reason('b'), up: false), isNull);
     expect(await controller().move(reason('b'), up: false), isNull);
@@ -143,7 +143,15 @@ void main() {
     expect({for (final item in state().reasons) item.sortOrder}.length, 3);
   });
 
-  test('a move that fails half way shows the order the server ended with', () async {
+  test('a refused rename to a label another reason has says so', () async {
+    await open();
+
+    repository.reasonWriteFailure = const PartnerRatingsFailure(PartnerRatingsFailureKind.reasonLabelTaken);
+    expect(await controller().rename(reason('b'), 'Price'), PartnerRatingsFailureKind.reasonLabelTaken);
+    expect(labels(), ['Price', 'Late', 'Rude']);
+  });
+
+  test('a failed move keeps the order the server has', () async {
     await open();
 
     repository.reasonWriteFailure = const PartnerRatingsFailure(PartnerRatingsFailureKind.network);

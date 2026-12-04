@@ -14,7 +14,10 @@ Future<String?> showHideRatingDialog(
       context: context,
       builder: (context) => RatingTextDialog(
         title: strings.hideTitle,
-        body: strings.hideBody(rating.memberName, rating.partnerName),
+        body: strings.hideBody(
+          rating.memberName ?? strings.unknownMember,
+          rating.partnerName ?? strings.unknownPartner,
+        ),
         fieldLabel: strings.hideReasonLabel,
         requiredMessage: strings.hideReasonRequired,
         confirmLabel: strings.hide,

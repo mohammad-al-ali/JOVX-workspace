@@ -38,7 +38,10 @@ class PartnerRatingsModerationScreen extends ConsumerWidget {
           context: context,
           builder: (context) => AlertDialog(
             title: Text(strings.restoreTitle),
-            content: Text(strings.restoreBody(rating.memberName, rating.partnerName)),
+            content: Text(strings.restoreBody(
+              rating.memberName ?? strings.unknownMember,
+              rating.partnerName ?? strings.unknownPartner,
+            )),
             actions: [
               TextButton(onPressed: () => Navigator.pop(context, false), child: Text(strings.cancel)),
               FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(strings.restore)),

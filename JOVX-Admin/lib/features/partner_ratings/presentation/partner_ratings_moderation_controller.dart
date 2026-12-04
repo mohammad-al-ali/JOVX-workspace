@@ -9,7 +9,7 @@ final class PartnerRatingsModerationState {
     this.filter,
     this.loading = true,
     this.loadingMore = false,
-    this.hasMore = false,
+    this.total = 0,
     this.loadFailure,
     this.busyIds = const {},
   });
@@ -23,8 +23,11 @@ final class PartnerRatingsModerationState {
   final bool loading;
   final bool loadingMore;
 
-  /// The last page came back full, so there may be another one.
-  final bool hasMore;
+  /// How many ratings match the filter on the server.
+  final int total;
+
+  /// The server has ratings that are not shown yet.
+  bool get hasMore => ratings.length < total;
 
   /// Why the last page could not be fetched. Ratings already shown stay on screen.
   final PartnerRatingsFailureKind? loadFailure;
@@ -38,7 +41,7 @@ final class PartnerRatingsModerationState {
     List<PartnerRating>? ratings,
     bool? loading,
     bool? loadingMore,
-    bool? hasMore,
+    int? total,
     PartnerRatingsFailureKind? loadFailure,
     Set<String>? busyIds,
   }) =>
@@ -47,7 +50,7 @@ final class PartnerRatingsModerationState {
         filter: filter,
         loading: loading ?? this.loading,
         loadingMore: loadingMore ?? this.loadingMore,
-        hasMore: hasMore ?? this.hasMore,
+        total: total ?? this.total,
         loadFailure: loadFailure,
         busyIds: busyIds ?? this.busyIds,
       );
@@ -94,16 +97,17 @@ class PartnerRatingsModerationController extends Notifier<PartnerRatingsModerati
     state = PartnerRatingsModerationState(
       ratings: filter == state.filter ? state.ratings : const [],
       filter: filter,
+      total: filter == state.filter ? state.total : 0,
       busyIds: state.busyIds,
     );
     try {
       final page = await _repository.listRatings(partnerId: partnerId, status: filter, offset: 0, limit: pageSize);
       if (!ref.mounted || generation != _generation) return;
       state = PartnerRatingsModerationState(
-        ratings: page,
+        ratings: page.items,
         filter: filter,
         loading: false,
-        hasMore: page.length >= pageSize,
+        total: page.total,
         busyIds: state.busyIds,
       );
     } on Object catch (error) {
@@ -127,10 +131,12 @@ class PartnerRatingsModerationController extends Notifier<PartnerRatingsModerati
       if (!ref.mounted || generation != _generation) return;
       // The list may have shifted on the server between pages: never show a rating twice.
       final known = {for (final rating in state.ratings) rating.id};
+      final ratings = [...state.ratings, ...page.items.where((rating) => !known.contains(rating.id))];
       state = state._copy(
-        ratings: [...state.ratings, ...page.where((rating) => !known.contains(rating.id))],
+        ratings: ratings,
         loadingMore: false,
-        hasMore: page.length >= pageSize,
+        // A page with nothing new is the end, whatever the count says.
+        total: ratings.length == state.ratings.length ? ratings.length : page.total,
       );
     } on Object catch (error) {
       if (!ref.mounted || generation != _generation) return;
@@ -143,50 +149,47 @@ class PartnerRatingsModerationController extends Notifier<PartnerRatingsModerati
   Future<PartnerRatingsFailureKind?> hide(String id, String reason) {
     final text = reason.trim();
     if (text.isEmpty) return Future.value(PartnerRatingsFailureKind.reasonRequired);
-    return _moderate(
-      id,
-      (repository) => repository.hideRating(id, reason: text),
-      (rating, now) => rating.hiddenWith(text, now),
-    );
+    return _moderate(id, (repository) => repository.hideRating(id, reason: text));
   }
 
   /// Makes a hidden rating public again. Returns `null` on success.
-  Future<PartnerRatingsFailureKind?> restore(String id) => _moderate(
-        id,
-        (repository) => repository.restoreRating(id),
-        (rating, now) => rating.restored(now),
-      );
+  Future<PartnerRatingsFailureKind?> restore(String id) =>
+      _moderate(id, (repository) => repository.restoreRating(id));
 
+  /// Sends one change and puts the rating the server answered in place of the old row.
   Future<PartnerRatingsFailureKind?> _moderate(
     String id,
-    Future<void> Function(AdminPartnerRatingsRepository repository) send,
-    PartnerRating Function(PartnerRating rating, DateTime now) apply,
+    Future<PartnerRating> Function(AdminPartnerRatingsRepository repository) send,
   ) async {
     if (state.isBusy(id)) return null;
     state = state._copy(busyIds: {...state.busyIds, id}, loadFailure: state.loadFailure);
+    PartnerRating? updated;
     PartnerRatingsFailureKind? failure;
     try {
-      await send(_repository);
+      updated = await send(_repository);
     } on Object catch (error) {
       failure = _kind(error);
     }
     if (!ref.mounted) return failure;
+    final busyIds = {...state.busyIds}..remove(id);
+    if (updated == null) {
+      state = state._copy(busyIds: busyIds, loadFailure: state.loadFailure);
+      return failure;
+    }
     final filter = state.filter;
+    final stays = filter == null || updated.status == filter;
+    final shown = state.ratings.any((rating) => rating.id == id);
     state = state._copy(
-      busyIds: {...state.busyIds}..remove(id),
+      busyIds: busyIds,
       loadFailure: state.loadFailure,
-      ratings: failure != null
-          ? null
-          : [
-              for (final rating in state.ratings)
-                if (rating.id != id)
-                  rating
-                else if (filter == null || apply(rating, DateTime.now()).status == filter)
-                  apply(rating, DateTime.now()),
-              // Otherwise it no longer belongs to the filtered list.
-            ],
+      // A rating that left the filtered status no longer belongs to this list.
+      total: stays || !shown ? state.total : state.total - 1,
+      ratings: [
+        for (final rating in state.ratings)
+          if (rating.id != id) rating else if (stays) updated,
+      ],
     );
-    return failure;
+    return null;
   }
 
   static PartnerRatingsFailureKind _kind(Object error) =>

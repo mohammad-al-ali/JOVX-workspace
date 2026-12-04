@@ -87,7 +87,7 @@ void main() {
     expect(ids(), ['rating-1']);
   });
 
-  test('pages are appended by offset until a short page', () async {
+  test('pages are appended by offset until the total is shown', () async {
     repository.ratings = [for (var number = 1; number <= pageSize * 2 + 5; number++) fakeRating(number)];
     await open();
     expect(ids().length, pageSize);
@@ -127,6 +127,16 @@ void main() {
     repository.ratings.insert(0, fakeRating(-1));
     await controller().loadMore();
     expect(ids().toSet().length, ids().length);
+  });
+
+  test('the total decides whether more is offered, also when the last page is exactly full', () async {
+    repository.ratings = [for (var number = 1; number <= pageSize; number++) fakeRating(number)];
+    await open();
+    expect(state().total, pageSize);
+    expect(state().hasMore, isFalse);
+
+    await controller().loadMore();
+    expect(repository.calls.length, 1);
   });
 
   test('a failed first page shows the reason and refresh recovers', () async {
@@ -177,7 +187,8 @@ void main() {
     final hidden = state().ratings.last;
     expect(hidden.status, PartnerRatingStatus.hidden);
     expect(hidden.hiddenReason, 'offensive');
-    expect(hidden.hiddenAt, isNotNull);
+    expect(hidden.hiddenAt, FakePartnerRatingsRepository.serverNow, reason: 'the server answer replaces the row');
+    expect(hidden.updatedAt, FakePartnerRatingsRepository.serverNow);
     expect(state().busyIds, isEmpty);
   });
 
@@ -188,6 +199,8 @@ void main() {
 
     await controller().hide('rating-1', 'spam');
     expect(ids(), ['rating-2']);
+    expect(state().total, 1);
+    expect(state().hasMore, isFalse);
 
     await controller().setFilter(PartnerRatingStatus.hidden);
     expect(ids(), ['rating-1', 'rating-3']);
@@ -237,7 +250,10 @@ void main() {
     expect(kind('RATING_NOT_FOUND', 404), PartnerRatingsFailureKind.ratingNotFound);
     expect(kind('REASON_REQUIRED'), PartnerRatingsFailureKind.reasonRequired);
     expect(kind('UNKNOWN_REASON', 404), PartnerRatingsFailureKind.unknownReason);
-    expect(kind('INVALID'), PartnerRatingsFailureKind.invalid);
+    expect(kind('INVALID_REQUEST'), PartnerRatingsFailureKind.invalid);
+    expect(kind('INVALID_QUERY'), PartnerRatingsFailureKind.invalid);
+    expect(kind('REASON_NOT_FOUND', 404), PartnerRatingsFailureKind.reasonNotFound);
+    expect(kind('REASON_LABEL_TAKEN', 409), PartnerRatingsFailureKind.reasonLabelTaken);
     expect(kind('FORBIDDEN', 403), PartnerRatingsFailureKind.forbidden);
     expect(kind('CONFLICT', 409), PartnerRatingsFailureKind.conflict);
     expect(kind('NETWORK_TIMEOUT', 0), PartnerRatingsFailureKind.network);

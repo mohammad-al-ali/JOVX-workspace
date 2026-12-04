@@ -73,13 +73,7 @@ class RatingReasonsController extends Notifier<RatingReasonsState> {
     if (from < 0 || to < 0 || to >= state.reasons.length) return Future.value();
     final reordered = [...state.reasons];
     reordered.insert(to, reordered.removeAt(from));
-    return _save((repository) async {
-      // Positions are renumbered 1..n; only the reasons whose number changes are sent.
-      for (var index = 0; index < reordered.length; index++) {
-        final item = reordered[index];
-        if (item.sortOrder != index + 1) await _put(repository, item, sortOrder: index + 1);
-      }
-    });
+    return _save((repository) => repository.reorderReasons([for (final item in reordered) item.id]));
   }
 
   static Future<void> _put(

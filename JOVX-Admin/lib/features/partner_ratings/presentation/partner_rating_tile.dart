@@ -33,6 +33,8 @@ class PartnerRatingTile extends StatelessWidget {
   Widget build(BuildContext context) {
     const mutedStyle = TextStyle(color: AdminPalette.muted, fontSize: 13);
     final reason = rating.reasonLabel;
+    final partnerName = rating.partnerName ?? strings.unknownPartner;
+    final memberName = rating.memberName ?? strings.unknownMember;
     final hiddenReason = rating.hiddenReason;
     return Card(
       child: Padding(
@@ -44,7 +46,7 @@ class PartnerRatingTile extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    showPartner ? rating.partnerName : rating.memberName,
+                    showPartner ? partnerName : memberName,
                     style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
                   ),
                 ),
@@ -79,7 +81,7 @@ class PartnerRatingTile extends StatelessWidget {
             ),
             if (showPartner) ...[
               const SizedBox(height: 6),
-              Text(strings.memberLine(rating.memberName)),
+              Text(strings.memberLine(memberName)),
             ],
             if (reason != null && reason.isNotEmpty) ...[
               const SizedBox(height: 4),

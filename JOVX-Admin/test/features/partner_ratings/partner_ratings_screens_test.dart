@@ -101,6 +101,14 @@ void main() {
       expect(find.text('01/12/2026'), findsNWidgets(2));
     });
 
+    testWidgets('a rating without names shows placeholders', (tester) async {
+      repository.ratings = [fakeRating(1, named: false)];
+      await mount(tester, const PartnerRatingsModerationScreen());
+
+      expect(find.text(_strings.unknownPartner), findsOneWidget);
+      expect(find.text(_strings.memberLine(_strings.unknownMember)), findsOneWidget);
+    });
+
     testWidgets('hiding asks for the reason, sends it and confirms', (tester) async {
       repository.ratings = [fakeRating(1)];
       await mount(tester, const PartnerRatingsModerationScreen(partnerId: 'p1', partnerName: 'Bakery'));
@@ -253,6 +261,19 @@ void main() {
       await tester.tap(find.widgetWithIcon(IconButton, Icons.arrow_downward_rounded).first);
       await tester.pumpAndSettle();
       expect(shownLabels(tester), ['Late', 'Price', 'Rude']);
+    });
+
+    testWidgets('editing to a label another reason has says so', (tester) async {
+      await mount(tester, const RatingReasonsScreen());
+
+      repository.reasonWriteFailure = const PartnerRatingsFailure(PartnerRatingsFailureKind.reasonLabelTaken);
+      await tester.tap(find.widgetWithIcon(IconButton, Icons.edit_outlined).at(1));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Price');
+      await tester.tap(find.widgetWithText(FilledButton, _strings.save));
+      await tester.pumpAndSettle();
+      expect(find.text(_strings.failure(PartnerRatingsFailureKind.reasonLabelTaken)), findsOneWidget);
+      expect(shownLabels(tester), ['Price', 'Late', 'Rude']);
     });
 
     testWidgets('a refused change shows the server reason and the list stays', (tester) async {

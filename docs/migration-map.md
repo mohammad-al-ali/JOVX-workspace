@@ -65,6 +65,7 @@ registered on Supabase.
 | `partner-store`, `admin-store`, `smart-merchant*`, `store-image-upload` | Both | `partners` + `catalog` | partial | supabase |
 | `partner-quote`, `partner-verify-scan`, `partner-transaction`, `partner-reversal`, `partner-stats` | Member (partner mode) | `sales` `/partner/sales/*` | partial | supabase |
 | partner wallets (`partner_wallet_screen`) | Admin | `wallets` `/admin/wallets/*`, `/partner/wallet` | partial | supabase |
+| none (new feature): partner ratings, staff side | Admin | `GET /admin/partner-ratings`, `POST /admin/partner-ratings/{id}/hide`, `/restore`; `GET`/`POST /admin/rating-reasons`, `PUT /admin/rating-reasons/{id}`, `PUT /admin/rating-reasons/order` (`partner.rating.manage`) | see the backend change (built in parallel, not checked from the Admin side) | **api in code, not usable yet** (`features/partner_ratings`, `ApiAdminPartnerRatingsRepository`): moderation list (status filter, hide with a written reason, restore) and reasons management (add, rename, switch on/off, reorder), opened from two buttons on the partners screen. Two blockers: the Admin app has no Spring sign-in yet, so every call answers 401 and the screens show "session ended"; and `createJovxDio` drops null-valued keys while the generated `AdminRatingView` requires them, so a rating with any empty field (every visible one) cannot be read (skipped test in `api_admin_partner_ratings_repository_test.dart`). Not done: the ratings button in a partner's details, because that screen only has the Supabase partner id |
 
 ## 4. Catalog, store, orders
 

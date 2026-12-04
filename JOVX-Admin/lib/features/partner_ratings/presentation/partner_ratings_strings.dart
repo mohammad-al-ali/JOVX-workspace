@@ -5,7 +5,13 @@ import '../domain/partner_ratings.dart';
 final class PartnerRatingsStrings {
   const PartnerRatingsStrings();
 
+  // Entries on the partners screen.
+  String get entryRatings => 'تقييمات الشركاء';
+  String get entryReasons => 'أسباب التقييم';
+
   // Moderation list.
+  String get unknownPartner => 'شريك غير معروف';
+  String get unknownMember => 'عضو غير معروف';
   String get moderationTitle => 'تقييمات الشركاء';
   String moderationTitleFor(String partnerName) => 'تقييمات $partnerName';
   String get filterAll => 'الكل';
@@ -62,6 +68,8 @@ final class PartnerRatingsStrings {
         PartnerRatingsFailureKind.ratingNotFound => 'التقييم غير موجود. حدّث القائمة.',
         PartnerRatingsFailureKind.reasonRequired => hideReasonRequired,
         PartnerRatingsFailureKind.unknownReason => 'السبب غير موجود. حدّث القائمة.',
+        PartnerRatingsFailureKind.reasonNotFound => 'السبب غير موجود. حدّث القائمة.',
+        PartnerRatingsFailureKind.reasonLabelTaken => 'يوجد سبب آخر بهذا النص. اختر نصاً مختلفاً.',
         PartnerRatingsFailureKind.invalid => 'البيانات المدخلة غير صالحة. راجعها وحاول مجدداً.',
         PartnerRatingsFailureKind.conflict => 'تغيّرت البيانات في هذه الأثناء. حدّث القائمة وحاول مجدداً.',
         PartnerRatingsFailureKind.unknown => 'تعذر إتمام العملية. حدّث القائمة للتحقق.',

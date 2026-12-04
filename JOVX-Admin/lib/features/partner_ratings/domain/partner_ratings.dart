@@ -19,8 +19,10 @@ final class PartnerRating {
 
   final String id;
   final String partnerId;
-  final String partnerName;
-  final String memberName;
+
+  /// Missing when the server no longer knows the name; the UI shows a placeholder.
+  final String? partnerName;
+  final String? memberName;
 
   /// 1..5.
   final int stars;
@@ -36,34 +38,16 @@ final class PartnerRating {
   final DateTime updatedAt;
 
   bool get isHidden => status == PartnerRatingStatus.hidden;
+}
 
-  /// The same rating after staff hid it with [reason].
-  PartnerRating hiddenWith(String reason, DateTime at) => PartnerRating(
-        id: id,
-        partnerId: partnerId,
-        partnerName: partnerName,
-        memberName: memberName,
-        stars: stars,
-        reasonLabel: reasonLabel,
-        status: PartnerRatingStatus.hidden,
-        hiddenReason: reason,
-        hiddenAt: at,
-        createdAt: createdAt,
-        updatedAt: at,
-      );
+/// One page of the moderation list.
+final class PartnerRatingsPage {
+  const PartnerRatingsPage({required this.items, required this.total});
 
-  /// The same rating after staff made it public again.
-  PartnerRating restored(DateTime at) => PartnerRating(
-        id: id,
-        partnerId: partnerId,
-        partnerName: partnerName,
-        memberName: memberName,
-        stars: stars,
-        reasonLabel: reasonLabel,
-        status: PartnerRatingStatus.visible,
-        createdAt: createdAt,
-        updatedAt: at,
-      );
+  final List<PartnerRating> items;
+
+  /// How many ratings match the filter on the server, over all pages.
+  final int total;
 }
 
 /// A preset reason members choose from when they rate three stars or fewer.
@@ -95,10 +79,16 @@ enum PartnerRatingsFailureKind {
   reasonRequired,
   unknownReason,
 
+  /// The preset reason being changed does not exist.
+  reasonNotFound,
+
+  /// Another preset reason already has this label.
+  reasonLabelTaken,
+
   /// The server rejected the input.
   invalid,
 
-  /// The record changed meanwhile (already hidden, already restored, duplicate label).
+  /// The record changed meanwhile.
   conflict,
   unknown,
 }
@@ -112,7 +102,9 @@ final class PartnerRatingsFailure implements Exception {
         'RATING_NOT_FOUND' => PartnerRatingsFailureKind.ratingNotFound,
         'REASON_REQUIRED' => PartnerRatingsFailureKind.reasonRequired,
         'UNKNOWN_REASON' => PartnerRatingsFailureKind.unknownReason,
-        'INVALID' => PartnerRatingsFailureKind.invalid,
+        'REASON_NOT_FOUND' => PartnerRatingsFailureKind.reasonNotFound,
+        'REASON_LABEL_TAKEN' => PartnerRatingsFailureKind.reasonLabelTaken,
+        'INVALID' || 'INVALID_REQUEST' || 'INVALID_QUERY' => PartnerRatingsFailureKind.invalid,
         'FORBIDDEN' => PartnerRatingsFailureKind.forbidden,
         'CONFLICT' => PartnerRatingsFailureKind.conflict,
         'NETWORK_UNAVAILABLE' || 'NETWORK_TIMEOUT' || 'REQUEST_CANCELLED' => PartnerRatingsFailureKind.network,
@@ -134,26 +126,31 @@ final class PartnerRatingsFailure implements Exception {
 /// Staff moderation of partner ratings and management of the preset reasons.
 /// Every method throws [PartnerRatingsFailure].
 abstract interface class AdminPartnerRatingsRepository {
-  /// One page of ratings in the server's order.
-  /// [partnerId] narrows to one partner; [status] `null` means all.
-  Future<List<PartnerRating>> listRatings({
+  /// One page of ratings in the server's order (newest change first), with the total.
+  /// [partnerId] narrows to one partner; [status] `null` means all. [limit] is at most 50.
+  Future<PartnerRatingsPage> listRatings({
     String? partnerId,
     PartnerRatingStatus? status,
     required int offset,
     required int limit,
   });
 
-  /// Hides a rating from members. [reason] is required by the server.
-  Future<void> hideRating(String id, {required String reason});
+  /// Hides a rating from members and returns it as the server has it now.
+  /// [reason] is required by the server.
+  Future<PartnerRating> hideRating(String id, {required String reason});
 
-  /// Makes a hidden rating public again.
-  Future<void> restoreRating(String id);
+  /// Makes a hidden rating public again and returns it as the server has it now.
+  Future<PartnerRating> restoreRating(String id);
 
   /// Every reason, active or not.
   Future<List<RatingReason>> listReasons();
 
+  /// Adds a reason at the end. A label that already exists adds nothing.
   Future<void> createReason({required String label});
 
   /// Replaces the reason's label, active flag and position.
   Future<void> updateReason(String id, {required String label, required bool active, required int sortOrder});
+
+  /// Puts the reasons in the order of [ids], in one step. [ids] holds every reason id exactly once.
+  Future<void> reorderReasons(List<String> ids);
 }

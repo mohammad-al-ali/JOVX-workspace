@@ -25,7 +25,7 @@ class FakePartnerRatingsRepository implements AdminPartnerRatingsRepository {
   }
 
   @override
-  Future<List<PartnerRating>> listRatings({
+  Future<PartnerRatingsPage> listRatings({
     String? partnerId,
     PartnerRatingStatus? status,
     required int offset,
@@ -41,27 +41,27 @@ class FakePartnerRatingsRepository implements AdminPartnerRatingsRepository {
         .toList();
     await hold?.future;
     if (failure != null) throw failure;
-    return matching.skip(offset).take(limit).toList();
+    return PartnerRatingsPage(items: matching.skip(offset).take(limit).toList(), total: matching.length);
   }
 
   @override
-  Future<void> hideRating(String id, {required String reason}) async {
+  Future<PartnerRating> hideRating(String id, {required String reason}) async {
     calls.add('hide $id "$reason"');
     final failure = _take(hideFailure, () => hideFailure = null);
     if (failure != null) throw failure;
     final index = ratings.indexWhere((rating) => rating.id == id);
     if (index < 0) throw const PartnerRatingsFailure(PartnerRatingsFailureKind.ratingNotFound);
-    ratings[index] = ratings[index].hiddenWith(reason, DateTime.utc(2026, 12, 4));
+    return ratings[index] = _changed(ratings[index], hiddenReason: reason);
   }
 
   @override
-  Future<void> restoreRating(String id) async {
+  Future<PartnerRating> restoreRating(String id) async {
     calls.add('restore $id');
     final failure = _take(restoreFailure, () => restoreFailure = null);
     if (failure != null) throw failure;
     final index = ratings.indexWhere((rating) => rating.id == id);
     if (index < 0) throw const PartnerRatingsFailure(PartnerRatingsFailureKind.ratingNotFound);
-    ratings[index] = ratings[index].restored(DateTime.utc(2026, 12, 4));
+    return ratings[index] = _changed(ratings[index]);
   }
 
   @override
@@ -91,6 +91,44 @@ class FakePartnerRatingsRepository implements AdminPartnerRatingsRepository {
     reasons[index] = RatingReason(id: id, label: label, active: active, sortOrder: sortOrder);
   }
 
+  @override
+  Future<void> reorderReasons(List<String> ids) async {
+    calls.add('reorder ${ids.join(',')}');
+    final failure = _take(reasonWriteFailure, () => reasonWriteFailure = null);
+    if (failure != null) throw failure;
+    if (ids.length != reasons.length || ids.toSet().length != ids.length) {
+      throw const PartnerRatingsFailure(PartnerRatingsFailureKind.invalid);
+    }
+    final byId = {for (final reason in reasons) reason.id: reason};
+    reasons = [
+      for (var index = 0; index < ids.length; index++)
+        RatingReason(
+          id: ids[index],
+          label: byId[ids[index]]!.label,
+          active: byId[ids[index]]!.active,
+          sortOrder: (index + 1) * 10,
+        ),
+    ];
+  }
+
+  /// The rating as the server answers it after a hide ([hiddenReason] given) or a restore.
+  static PartnerRating _changed(PartnerRating rating, {String? hiddenReason}) => PartnerRating(
+        id: rating.id,
+        partnerId: rating.partnerId,
+        partnerName: rating.partnerName,
+        memberName: rating.memberName,
+        stars: rating.stars,
+        reasonLabel: rating.reasonLabel,
+        status: hiddenReason == null ? PartnerRatingStatus.visible : PartnerRatingStatus.hidden,
+        hiddenReason: hiddenReason,
+        hiddenAt: hiddenReason == null ? null : serverNow,
+        createdAt: rating.createdAt,
+        updatedAt: serverNow,
+      );
+
+  /// The server's clock in these tests.
+  static final serverNow = DateTime.utc(2026, 12, 4, 9);
+
   /// Calls that changed something on the server.
   List<String> get writes => calls.where((call) => !call.startsWith('list') && call != 'reasons').toList();
 }
@@ -101,12 +139,13 @@ PartnerRating fakeRating(
   int stars = 5,
   String? reasonLabel,
   bool hidden = false,
+  bool named = true,
 }) =>
     PartnerRating(
       id: 'rating-$number',
       partnerId: partnerId,
-      partnerName: 'Partner $partnerId',
-      memberName: 'Member $number',
+      partnerName: named ? 'Partner $partnerId' : null,
+      memberName: named ? 'Member $number' : null,
       stars: stars,
       reasonLabel: reasonLabel,
       status: hidden ? PartnerRatingStatus.hidden : PartnerRatingStatus.visible,
