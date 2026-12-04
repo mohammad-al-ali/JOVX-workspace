@@ -19,12 +19,12 @@ class const AdminRatingView({
   @JsonKey(required: true, disallowNullValue: true)
   required final String partnerId,
 
-  @JsonKey(required: true) required final String? partnerName,
+  @JsonKey(includeIfNull: false) final String? partnerName,
 
   @JsonKey(required: true, disallowNullValue: true)
   required final String accountId,
 
-  @JsonKey(required: true) required final String? memberName,
+  @JsonKey(includeIfNull: false) final String? memberName,
 
   @JsonKey(
     required: true,
@@ -34,9 +34,9 @@ class const AdminRatingView({
   )
   required final int stars,
 
-  @JsonKey(required: true) required final String? reasonId,
+  @JsonKey(includeIfNull: false) final String? reasonId,
 
-  @JsonKey(required: true) required final String? reasonLabel,
+  @JsonKey(includeIfNull: false) final String? reasonLabel,
 
   @JsonKey(
     required: true,
@@ -46,16 +46,16 @@ class const AdminRatingView({
   )
   required final AdminRatingViewStatus status,
 
-  @JsonKey(required: true) required final String? hiddenReason,
+  @JsonKey(includeIfNull: false) final String? hiddenReason,
 
-  @JsonKey(required: true) required final String? hiddenBy,
+  @JsonKey(includeIfNull: false) final String? hiddenBy,
 
   @JsonKey(
-    required: true,
+    includeIfNull: false,
     fromJson: AdminRatingView._read_hiddenAt,
     toJson: AdminRatingView._write_hiddenAt,
   )
-  required final DateTime? hiddenAt,
+  final DateTime? hiddenAt,
 
   @JsonKey(
     required: true,

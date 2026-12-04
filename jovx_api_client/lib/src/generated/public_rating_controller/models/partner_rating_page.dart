@@ -18,7 +18,7 @@ class const PartnerRatingPage({
   @JsonKey(required: true, disallowNullValue: true)
   required final String partnerId,
 
-  @JsonKey(required: true) required final num? average,
+  @JsonKey(includeIfNull: false) final num? average,
 
   @JsonKey(
     required: true,
