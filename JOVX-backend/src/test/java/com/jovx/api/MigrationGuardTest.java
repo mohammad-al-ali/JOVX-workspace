@@ -46,4 +46,23 @@ class MigrationGuardTest {
         "CREATE TABLE \"partner_tier_changes\"", "\"old_tier\"", "\"sales\" ADD COLUMN \"partner_tier\""))
       assertTrue(sql.contains(needed), "V31 does not contain: " + needed);
   }
+
+  /**
+   * The partner ratings code reads and writes {@code partner_ratings}, {@code partner_rating_reasons} and
+   * {@code partner_rating_moderations}; account deletion and family account removal delete from them, and the stores
+   * list reads them. Without V33 those fail.
+   */
+  @Test
+  void theRatingsMigrationV33IsPresentAndCarriesWhatTheCodeReads() throws Exception {
+    var found = migrations().stream().filter(r -> Objects.requireNonNull(r.getFilename()).startsWith("V33__")).toList();
+    assertEquals(1, found.size(),
+        "V33__partner_ratings.sql is missing from src/main/resources/db/postgresql (rename the .pending file): the"
+            + " partner ratings code needs it, and `backend-migrate` must apply it before this code reaches main");
+    var sql = new String(found.getFirst().getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+    for (String needed : List.of(
+        "'partner.rating.manage'", "('PARTNER_RATED','PARTNER')", "CREATE TABLE \"partner_rating_reasons\"",
+        "CREATE TABLE \"partner_ratings\"", "CREATE TABLE \"partner_rating_moderations\"",
+        "UNIQUE (\"partner_id\",\"account_id\")", "\"hidden_reason\"", "SET LOCAL lock_timeout"))
+      assertTrue(sql.contains(needed), "V33 does not contain: " + needed);
+  }
 }
