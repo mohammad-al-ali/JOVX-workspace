@@ -47,6 +47,26 @@ class MigrationGuardTest {
       assertTrue(sql.contains(needed), "V31 does not contain: " + needed);
   }
 
+  /**
+   * The store categories code reads {@code categories.sort_order}, {@code hidden}, {@code icon_key} and
+   * {@code request_id} and writes {@code category_admin_events}: without V35 the public categories list, every
+   * category administration route and the older reference-data category route fail.
+   */
+  @Test
+  void theStoreCategoriesMigrationV35IsPresentAndCarriesWhatTheCodeReads() throws Exception {
+    var found = migrations().stream().filter(r -> Objects.requireNonNull(r.getFilename()).startsWith("V35__")).toList();
+    assertEquals(1, found.size(),
+        "V35__store_categories.sql is missing from src/main/resources/db/postgresql (rename the .pending file): the"
+            + " store categories code needs it, and `backend-migrate` must apply it before this code reaches main");
+    var sql = new String(found.getFirst().getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+    for (String needed : List.of(
+        "SET LOCAL lock_timeout", "CREATE SEQUENCE \"categories_sort_seq\"", "ADD COLUMN \"sort_order\"",
+        "ADD COLUMN \"hidden\"", "ADD COLUMN \"icon_key\"", "ADD COLUMN \"request_id\"",
+        "SET DEFAULT (nextval('categories_sort_seq') * 10)", "\"categories_uq_request\"",
+        "CREATE TABLE \"category_admin_events\"", "'CATEGORIES_REORDERED'", "'CATEGORY_DELETED'"))
+      assertTrue(sql.contains(needed), "V35 does not contain: " + needed);
+  }
+
   /** The ads module reads and writes only V34 tables: without them every ad route fails. */
   @Test
   void theAdsMigrationV34IsPresentAndCarriesWhatTheCodeReads() throws Exception {

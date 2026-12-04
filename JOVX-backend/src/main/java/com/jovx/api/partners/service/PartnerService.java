@@ -128,14 +128,6 @@ public class PartnerService {
         });
   }
 
-  public Reference category(UUID actor, UUID session, String name) {
-    return tx.execute(
-        s -> {
-          access.require(actor, session, "partner.create");
-          return repository.saveCategory(referenceName(name));
-        });
-  }
-
   public Address address(UUID actor, UUID session, UUID city, String name) {
     return tx.execute(
         s -> {

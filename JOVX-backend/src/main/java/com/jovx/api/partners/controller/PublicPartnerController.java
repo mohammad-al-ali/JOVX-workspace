@@ -2,8 +2,10 @@ package com.jovx.api.partners.controller;
 
 import com.jovx.api.partners.dto.PartnerDtos.FeaturedPartnerList;
 import com.jovx.api.partners.dto.PartnerDtos.PublicStorePage;
+import com.jovx.api.partners.dto.StoreCategoryDtos.PublicStoreCategoryList;
 import com.jovx.api.partners.model.PartnerModels.PublicStore;
 import com.jovx.api.partners.service.PartnerDirectoryService;
+import com.jovx.api.partners.service.StoreCategoryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -12,6 +14,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.context.annotation.Profile;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 /** Public guest browsing (plan decision 44): no accounts, phones of logins or internal ids of owners. */
@@ -19,9 +24,11 @@ import org.springframework.web.bind.annotation.*;
 @Profile("local-postgres")
 public class PublicPartnerController {
   private final PartnerDirectoryService directory;
+  private final StoreCategoryService categories;
 
-  public PublicPartnerController(PartnerDirectoryService directory) {
+  public PublicPartnerController(PartnerDirectoryService directory, StoreCategoryService categories) {
     this.directory = directory;
+    this.categories = categories;
   }
 
   /**
@@ -48,7 +55,14 @@ public class PublicPartnerController {
           + " (Arabic normalization). tier: FEATURED (gold, silver, bronze), GOLD, SILVER, BRONZE or REGULAR."
           + " lat and lng come together; NEAREST needs both and distanceMeters is set whenever they are given."
           + " 400 INVALID_QUERY for a bad sort, tier, limit, offset, text longer than 100, one of lat/lng alone,"
-          + " or NEAREST without both. Each store carries its partner's id and rating (ratingAverage null and"
+          + " or NEAREST without both. openNow=true keeps only the stores open at this moment in Asia/Damascus time,"
+          + " from their weekly hours: the opening time is included and the closing time is not; a closing time"
+          + " before the opening time passes midnight (open from opensAt until closesAt the next day, so just after"
+          + " midnight the previous day's late hours count); a closed day has no hours; a store with no hours entered"
+          + " is left out. opensAt equal to closesAt cannot be saved (INVALID_STORE_HOURS), so it never occurs."
+          + " openNow combines with every other filter and sort, and total counts after it; absent or false filters"
+          + " nothing; any other value is 400 INVALID_QUERY. Stores of a hidden category are listed like any other."
+          + " Each store carries its partner's id and rating (ratingAverage null and"
           + " ratingCount 0 while the partner has no visible rating).")
   @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
   @ApiResponse(responseCode = "400", description = "INVALID_QUERY",
@@ -62,8 +76,28 @@ public class PublicPartnerController {
       @RequestParam(required = false) Double lat,
       @RequestParam(required = false) Double lng,
       @Parameter(description = "0 to 10000 (default 0)") @RequestParam(required = false) Integer offset,
-      @Parameter(description = "1 to 50 (default 20)") @RequestParam(required = false) Integer limit) {
-    return directory.stores(q, cityId, categoryId, tier, sort, lat, lng, offset, limit);
+      @Parameter(description = "1 to 50 (default 20)") @RequestParam(required = false) Integer limit,
+      @Parameter(description = "true: only stores open now (Asia/Damascus); false or absent: no filter",
+          schema = @Schema(type = "boolean")) @RequestParam(required = false) String openNow) {
+    return directory.stores(q, cityId, categoryId, tier, sort, lat, lng, offset, limit, openNow);
+  }
+
+  @GetMapping("/api/v1/public/store-categories")
+  @Operation(operationId = "publicStoreCategories", summary = "Store categories of the member app",
+      description = "Public. Visible categories in the order administration set, each with how many stores"
+          + " GET /api/v1/public/stores lists in it (active store of an active partner). Hidden categories and"
+          + " categories without such a store are left out. iconUrl is null for a category without an icon.")
+  public PublicStoreCategoryList publicStoreCategories() {
+    return categories.publicList();
+  }
+
+  /** Development storage only; online icons are served by the storage provider. */
+  @GetMapping("/api/v1/public/images/store-categories/{categoryId}/{file}")
+  public ResponseEntity<byte[]> storeCategoryIcon(@PathVariable String categoryId, @PathVariable String file) {
+    return categories.localImage("store-categories/" + categoryId + "/" + file)
+        .map(bytes -> ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG)
+            .cacheControl(CacheControl.maxAge(java.time.Duration.ofDays(365)).cachePublic()).body(bytes))
+        .orElseGet(() -> ResponseEntity.notFound().build());
   }
 
   @GetMapping("/api/v1/public/home/featured-partners")
