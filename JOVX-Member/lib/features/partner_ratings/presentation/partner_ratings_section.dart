@@ -17,12 +17,22 @@ import 'rating_stars.dart';
 /// caller owns (and has loaded or will load). It is a plain column, so it goes
 /// inside any scrolling page.
 class PartnerRatingsSection extends StatefulWidget {
-  const PartnerRatingsSection({super.key, required this.partnerId, this.repository, this.controller})
-      : assert((repository == null) != (controller == null), 'Give a repository or a controller, not both.');
+  const PartnerRatingsSection({
+    super.key,
+    required this.partnerId,
+    this.repository,
+    this.controller,
+    this.signedIn,
+  }) : assert((repository == null) != (controller == null), 'Give a repository or a controller, not both.');
 
   final String partnerId;
   final PartnerRatingsRepository? repository;
   final PartnerRatingsController? controller;
+
+  /// Whether somebody is signed in, as the caller knows it. False makes the
+  /// rate button ask for a sign-in instead of opening the form; null (unknown)
+  /// opens the form and leaves the answer to the server.
+  final bool? signedIn;
 
   @override
   State<PartnerRatingsSection> createState() => _PartnerRatingsSectionState();
@@ -30,6 +40,7 @@ class PartnerRatingsSection extends StatefulWidget {
 
 class _PartnerRatingsSectionState extends State<PartnerRatingsSection> {
   PartnerRatingsController? _own;
+  bool _opening = false;
 
   PartnerRatingsController get controller => widget.controller ?? _own!;
 
@@ -64,6 +75,18 @@ class _PartnerRatingsSectionState extends State<PartnerRatingsSection> {
   }
 
   Future<void> _rate() async {
+    if (widget.signedIn == false) {
+      showJovxSnack(context, JovxPartnerRatingStrings.errorAuthRequired);
+      return;
+    }
+    // An own rating that could not be read is asked for again, so the form
+    // does not open empty for a member who has already rated.
+    if (controller.mineLoadFailed) {
+      setState(() => _opening = true);
+      await controller.retryMine();
+      if (!mounted) return;
+      setState(() => _opening = false);
+    }
     final saved = await showPartnerRatingSheet(context, controller: controller);
     if (saved && mounted) showJovxSnack(context, JovxPartnerRatingStrings.saved);
   }
@@ -87,7 +110,16 @@ class _PartnerRatingsSectionState extends State<PartnerRatingsSection> {
 
   List<Widget> _body() {
     if (!controller.loaded) {
-      if (controller.loadFailed) return [_LoadFailed(onRetry: controller.load)];
+      if (!controller.loading && controller.partnerUnavailable) {
+        return const [
+          Text(
+            JovxPartnerRatingStrings.unavailable,
+            key: Key('partner-ratings-unavailable'),
+            style: TextStyle(color: JovxColors.gray, fontSize: 13),
+          ),
+        ];
+      }
+      if (!controller.loading && controller.loadFailed) return [_LoadFailed(onRetry: controller.load)];
       return const [
         Padding(
           key: Key('partner-ratings-loading'),
@@ -115,7 +147,7 @@ class _PartnerRatingsSectionState extends State<PartnerRatingsSection> {
       const SizedBox(height: 10),
       FilledButton.icon(
         key: const Key('partner-rating-open'),
-        onPressed: _rate,
+        onPressed: _opening ? null : _rate,
         icon: Icon(mine == null ? Icons.star_outline_rounded : Icons.edit_outlined),
         label: Text(mine == null ? JovxPartnerRatingStrings.rate : JovxPartnerRatingStrings.editRating),
       ),

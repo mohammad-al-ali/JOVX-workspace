@@ -131,6 +131,8 @@ List<DirectoryEntry> directoryEntries(
   }
 
   final entries = <String, DirectoryEntry>{};
+  // Cards whose stores belong to more than one Spring partner.
+  final mixed = <String>{};
   for (final store in stores) {
     final partner =
         byBranch[store.id] ??
@@ -150,8 +152,16 @@ List<DirectoryEntry> directoryEntries(
       continue;
     }
     // The rating belongs to the partner, so its first store that has it speaks
-    // for all of them.
-    final rated = earlier.partnerId != null ? null : store;
+    // for all of them. Stores of two different partners can still meet on one
+    // card (matched by name): such a card names no partner and shows no
+    // rating, rather than the rating of the wrong one.
+    if (store.partnerId != null &&
+        earlier.partnerId != null &&
+        store.partnerId != earlier.partnerId) {
+      mixed.add(partner.id);
+    }
+    final ambiguous = mixed.contains(partner.id);
+    final kept = earlier.partnerId != null;
     final distances = [?earlier.distanceKm, ?store.distanceKm];
     entries[partner.id] = DirectoryEntry(
       partner: partner,
@@ -159,11 +169,15 @@ List<DirectoryEntry> directoryEntries(
       distanceKm: distances.isEmpty
           ? null
           : distances.reduce((a, b) => a < b ? a : b),
-      partnerId: rated?.partnerId ?? earlier.partnerId,
-      ratingAverage: rated == null
-          ? earlier.ratingAverage
-          : rated.ratingAverage,
-      ratingCount: rated?.ratingCount ?? earlier.ratingCount,
+      partnerId: ambiguous
+          ? null
+          : (kept ? earlier.partnerId : store.partnerId),
+      ratingAverage: ambiguous
+          ? null
+          : (kept ? earlier.ratingAverage : store.ratingAverage),
+      ratingCount: ambiguous
+          ? 0
+          : (kept ? earlier.ratingCount : store.ratingCount),
     );
   }
   return entries.values.toList(growable: false);

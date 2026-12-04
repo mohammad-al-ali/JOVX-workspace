@@ -128,9 +128,28 @@ void main() {
     );
     expect(find.byType(PartnerRatingBadge), findsNWidgets(2));
     expect(find.text('4.3'), findsOneWidget);
-    expect(find.text('(27)'), findsOneWidget);
+    // The card is narrow: the count stays out of the badge.
+    expect(find.text('(27)'), findsNothing);
     // The unrated partner's badge draws nothing.
     expect(find.byIcon(Icons.star_rounded), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the rating does not cover the discount on the card', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _Featured([
+        _partner('g', PartnerTier.gold, average: 4.26, ratings: 12345),
+      ]),
+    );
+    final rating = tester.getRect(find.byType(PartnerRatingBadge));
+    final discount = tester.getRect(
+      find.byKey(const Key('home-featured-discount')),
+    );
+    expect(rating.width, greaterThan(0));
+    expect(rating.overlaps(discount), isFalse);
     expect(tester.takeException(), isNull);
   });
 

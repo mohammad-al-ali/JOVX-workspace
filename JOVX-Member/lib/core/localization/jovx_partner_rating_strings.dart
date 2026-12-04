@@ -25,6 +25,7 @@ abstract final class JovxPartnerRatingStrings {
   static const emptySubtitle = 'كن أول من يقيّم هذا الشريك.';
 
   static const loadFailed = 'تعذر تحميل التقييمات.';
+  static const unavailable = 'تقييمات هذا الشريك غير متاحة حالياً.';
   static const retry = 'إعادة المحاولة';
   static const loadMore = 'عرض المزيد';
   static const loadMoreFailed = 'تعذر تحميل المزيد. حاول مرة أخرى.';
@@ -39,6 +40,7 @@ abstract final class JovxPartnerRatingStrings {
   static const reasonTitle = 'ما سبب تقييمك؟';
   static const reasonTitleOptional = 'سبب تقييمك (اختياري)';
   static const reasonsLoadFailed = 'تعذر تحميل قائمة الأسباب.';
+  static const noReasonsAvailable = 'لا توجد أسباب متاحة حالياً، لذلك لا يمكن إرسال تقييم من ثلاث نجوم أو أقل.';
   static const submit = 'إرسال التقييم';
   static const saveEdit = 'حفظ التعديل';
   static const saved = 'تم حفظ تقييمك.';
@@ -50,6 +52,7 @@ abstract final class JovxPartnerRatingStrings {
   static const errorPartnerNotActive = 'هذا الشريك غير متاح للتقييم حالياً.';
   static const errorRatingNotFound = 'لم نجد تقييمك. حاول مرة أخرى.';
   static const errorAuthRequired = 'سجّل الدخول لتتمكن من التقييم.';
+  static const errorForbidden = 'لا يمكن التقييم من هذا الحساب.';
   static const errorNetwork = 'تحقق من اتصالك بالإنترنت ثم حاول مرة أخرى.';
   static const errorRateLimited = 'محاولات كثيرة جداً. حاول لاحقاً.';
   static const errorGeneric = 'تعذر حفظ تقييمك. حاول مرة أخرى.';

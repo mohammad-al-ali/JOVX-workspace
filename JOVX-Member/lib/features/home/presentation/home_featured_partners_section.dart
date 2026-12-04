@@ -158,39 +158,54 @@ class _FeaturedPartnerCard extends StatelessWidget {
                         start: 8,
                         child: PartnerTierBadge(tier: tier!),
                       ),
+                    // One row, so the rating and the discount cannot cover
+                    // each other on a narrow card: the rating shrinks instead.
                     PositionedDirectional(
                       bottom: 8,
                       start: 8,
-                      child: PartnerRatingBadge(
-                        average: ratingAverage,
-                        count: ratingCount,
-                        onImage: true,
-                      ),
-                    ),
-                    if (discountPercent > 0)
-                      PositionedDirectional(
-                        bottom: 8,
-                        end: 8,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: homeCardForest,
-                            borderRadius: BorderRadius.circular(JovxRadii.pill),
-                          ),
-                          child: Text(
-                            '${_percent(discountPercent)}%',
-                            textDirection: TextDirection.ltr,
-                            style: const TextStyle(
-                              color: Color(0xFFFFF9EE),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                      end: 8,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerStart,
+                              child: PartnerRatingBadge(
+                                average: ratingAverage,
+                                count: ratingCount,
+                                compact: true,
+                                onImage: true,
+                              ),
                             ),
                           ),
-                        ),
+                          const SizedBox(width: 6),
+                          if (discountPercent > 0)
+                            Container(
+                              key: const Key('home-featured-discount'),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: homeCardForest,
+                                borderRadius: BorderRadius.circular(
+                                  JovxRadii.pill,
+                                ),
+                              ),
+                              child: Text(
+                                '${_percent(discountPercent)}%',
+                                textDirection: TextDirection.ltr,
+                                style: const TextStyle(
+                                  color: Color(0xFFFFF9EE),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
+                    ),
                   ],
                 ),
               ),

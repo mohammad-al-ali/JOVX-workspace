@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../core/network/jovx_api.dart' show JovxApiException;
@@ -18,6 +20,9 @@ class PartnerRatingsController extends ChangeNotifier {
   /// The first page could not be read and nothing is shown.
   bool loadFailed = false;
 
+  /// The server does not offer this partner's ratings; asking again will not help.
+  bool partnerUnavailable = false;
+
   /// The server answered at least once.
   bool loaded = false;
 
@@ -30,10 +35,17 @@ class PartnerRatingsController extends ChangeNotifier {
   /// The member's own rating; null when there is none or nobody is signed in.
   MyPartnerRating? mine;
 
+  /// The own rating could not be read (not: nobody is signed in), so [mine]
+  /// being null does not mean there is none. [retryMine] asks again.
+  bool mineLoadFailed = false;
+
   List<RatingReason> reasons = const [];
   bool reasonsLoading = false;
   bool reasonsFailed = false;
   bool _reasonsLoaded = false;
+
+  /// The server's list of reasons is known (it may be empty).
+  bool get reasonsLoaded => _reasonsLoaded;
 
   bool submitting = false;
 
@@ -42,29 +54,35 @@ class PartnerRatingsController extends ChangeNotifier {
 
   bool _exhausted = false;
   bool _disposed = false;
+  Future<void>? _mineRead;
 
   /// Grows whenever the list restarts, so an older answer is not shown over it.
   int _epoch = 0;
 
   bool get hasMore => !_exhausted && items.length < summary.count;
 
-  /// Reads the totals, the first page and the member's own rating.
+  /// Reads the totals and the first page, and the member's own rating beside
+  /// them: the public part is shown as soon as it arrives.
   Future<void> load() async {
     if (loading) return;
     loading = true;
+    loadFailed = false;
     _notify();
     final epoch = ++_epoch;
-    final own = _loadMine();
+    final own = retryMine(force: true);
     try {
       final page = await repository.loadRatings(partnerId, offset: 0, limit: pageSize);
       if (epoch == _epoch) _showFirst(page);
-    } catch (_) {
-      if (epoch == _epoch) loadFailed = !loaded;
+    } catch (error) {
+      if (epoch == _epoch) {
+        partnerUnavailable = error is JovxApiException && error.code == 'PARTNER_NOT_FOUND';
+        loadFailed = !loaded;
+      }
     } finally {
-      await own;
       loading = false;
       _notify();
     }
+    await own;
   }
 
   /// Appends the next page. A failure keeps what is shown.
@@ -89,12 +107,19 @@ class PartnerRatingsController extends ChangeNotifier {
     }
   }
 
-  /// Reads the reasons once. Tells listeners only when the answer arrives, so
-  /// a form may call it while it is being built.
+  /// Reads the own rating again when the last read failed ([force]: in any
+  /// case). Never throws; calls made while one is running share it.
+  Future<void> retryMine({bool force = false}) {
+    if (!force && !mineLoadFailed) return Future<void>.value();
+    return _mineRead ??= _loadMine().whenComplete(() => _mineRead = null);
+  }
+
+  /// Reads the reasons once; a failed read can be repeated.
   Future<void> loadReasons() async {
     if (_reasonsLoaded || reasonsLoading) return;
     reasonsLoading = true;
     reasonsFailed = false;
+    _notify();
     try {
       reasons = await repository.loadReasons();
       _reasonsLoaded = true;
@@ -106,8 +131,9 @@ class PartnerRatingsController extends ChangeNotifier {
     }
   }
 
-  /// Sends the member's rating and, once saved, reads the totals again.
-  /// Returns whether it was saved; [submitErrorCode] says why not.
+  /// Sends the member's rating. Returns whether it was saved; [submitErrorCode]
+  /// says why not. The totals are read again afterwards without being waited
+  /// for, and a failure there is not a failure of the save.
   Future<bool> submit({required int stars, String? reasonId}) async {
     if (submitting) return false;
     submitting = true;
@@ -119,15 +145,17 @@ class PartnerRatingsController extends ChangeNotifier {
         stars: stars,
         reasonId: reasonId == null || reasonId.isEmpty ? null : reasonId,
       );
+      mineLoadFailed = false;
     } on JovxApiException catch (error) {
       submitErrorCode = error.code;
     } catch (_) {
       submitErrorCode = 'REQUEST_FAILED';
     }
-    if (submitErrorCode == null) await _refreshAfterSave();
     submitting = false;
     _notify();
-    return submitErrorCode == null;
+    if (submitErrorCode != null) return false;
+    unawaited(_refreshAfterSave());
+    return true;
   }
 
   void clearSubmitError() {
@@ -140,7 +168,9 @@ class PartnerRatingsController extends ChangeNotifier {
     final epoch = ++_epoch;
     try {
       final page = await repository.loadRatings(partnerId, offset: 0, limit: pageSize);
-      if (epoch == _epoch) _showFirst(page);
+      if (epoch != _epoch) return;
+      _showFirst(page);
+      _notify();
     } catch (_) {
       // The rating is saved; the list shows it on the next load.
     }
@@ -152,16 +182,21 @@ class PartnerRatingsController extends ChangeNotifier {
     _exhausted = false;
     loaded = true;
     loadFailed = false;
+    partnerUnavailable = false;
     loadMoreFailed = false;
   }
 
-  /// A guest, or a failure here, leaves the section without an own rating.
   Future<void> _loadMine() async {
     try {
       mine = await repository.loadMine(partnerId);
+      mineLoadFailed = false;
+    } on JovxApiException catch (error) {
+      // A guest has no own rating; that is not a failed read.
+      mineLoadFailed = error.code != 'AUTH_REQUIRED';
     } catch (_) {
-      // Keeps what is known.
+      mineLoadFailed = true;
     }
+    _notify();
   }
 
   void _notify() {

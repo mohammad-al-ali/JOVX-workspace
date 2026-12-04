@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_flutter_clean/core/localization/jovx_partner_rating_strings.dart';
@@ -167,6 +169,93 @@ void main() {
       expect(find.byKey(const Key('rating-reason-r-service')), findsOneWidget);
     });
 
+    testWidgets('a screen reader can pick a reason', (tester) async {
+      final handle = tester.ensureSemantics();
+      final repository = FakePartnerRatingsRepository();
+      await _pumpForm(tester, repository);
+      await _tap(tester, 'rating-star-2');
+      expect(_canSubmit(tester), isFalse);
+
+      tester.semantics.tap(find.semantics.byLabel('الأسعار مرتفعة'));
+      await tester.pump();
+
+      expect(_icons(tester, find.byKey(const Key('rating-reason-r-price'))), [Icons.radio_button_checked]);
+      expect(_canSubmit(tester), isTrue);
+      handle.dispose();
+    });
+
+    testWidgets('an edit saved before the reasons arrive keeps the stored reason', (tester) async {
+      final gate = Completer<void>();
+      final repository = FakePartnerRatingsRepository(
+        mine: MyPartnerRating(stars: 5, reasonId: 'r-price', reasonLabel: 'الأسعار مرتفعة', updatedAt: ratedAt),
+      )..reasonsGate = gate.future;
+      await _pumpForm(tester, repository);
+      expect(find.byKey(const Key('rating-reasons-loading')), findsOneWidget);
+
+      await _tap(tester, 'rating-star-4');
+      await _tap(tester, 'partner-rating-submit');
+
+      expect(repository.saveCalls.single, (stars: 4, reasonId: 'r-price'));
+      gate.complete();
+      await tester.pump();
+    });
+
+    testWidgets('a stored reason the server no longer offers is dropped once the list is known', (tester) async {
+      final repository = FakePartnerRatingsRepository(
+        mine: MyPartnerRating(stars: 2, reasonId: 'r-gone', reasonLabel: 'قديم', updatedAt: ratedAt),
+      );
+      await _pumpForm(tester, repository);
+
+      expect(find.byKey(const Key('rating-reason-r-price')), findsOneWidget);
+      expect(_canSubmit(tester), isFalse);
+
+      await _tap(tester, 'rating-star-5');
+      await _tap(tester, 'partner-rating-submit');
+      expect(repository.saveCalls.single, (stars: 5, reasonId: null));
+    });
+
+    testWidgets('retrying the reasons shows progress', (tester) async {
+      final repository = FakePartnerRatingsRepository()..reasonsFailure = StateError('offline');
+      await _pumpForm(tester, repository);
+      await _tap(tester, 'rating-star-1');
+      expect(find.byKey(const Key('rating-reasons-retry')), findsOneWidget);
+
+      final gate = Completer<void>();
+      repository
+        ..reasonsFailure = null
+        ..reasonsGate = gate.future;
+      await _tap(tester, 'rating-reasons-retry');
+      expect(find.byKey(const Key('rating-reasons-loading')), findsOneWidget);
+      expect(find.byKey(const Key('rating-reasons-retry')), findsNothing);
+
+      gate.complete();
+      await tester.pump();
+      expect(find.byKey(const Key('rating-reason-r-service')), findsOneWidget);
+    });
+
+    testWidgets('without any reason on the server a low rating is explained and a high one needs none',
+        (tester) async {
+      final repository = FakePartnerRatingsRepository()..offered = const [];
+      await _pumpForm(tester, repository);
+
+      await _tap(tester, 'rating-star-3');
+      expect(find.text(JovxPartnerRatingStrings.noReasonsAvailable), findsOneWidget);
+      expect(_canSubmit(tester), isFalse);
+
+      await _tap(tester, 'rating-star-4');
+      expect(find.byKey(const Key('rating-reasons')), findsNothing);
+      expect(_canSubmit(tester), isTrue);
+    });
+
+    test('a timeout reads as a network problem and a refusal does not ask to try again', () {
+      expect(partnerRatingErrorText('NETWORK_TIMEOUT'), JovxPartnerRatingStrings.errorNetwork);
+      expect(partnerRatingErrorText('NETWORK_ERROR'), JovxPartnerRatingStrings.errorNetwork);
+      for (final code in const ['FORBIDDEN', 'HTTP_403']) {
+        expect(partnerRatingErrorText(code), JovxPartnerRatingStrings.errorForbidden);
+      }
+      expect(JovxPartnerRatingStrings.errorForbidden, isNot(contains('حاول')));
+    });
+
     test('every failure code has its own message', () {
       const codes = [
         'INVALID_STARS',
@@ -277,6 +366,94 @@ void main() {
       repository.ratingsFailure = null;
       await _tap(tester, 'partner-ratings-retry');
       expect(find.byKey(const Key('partner-ratings-summary')), findsOneWidget);
+    });
+
+    testWidgets('a retry after a failed load shows progress, then the ratings', (tester) async {
+      final repository = FakePartnerRatingsRepository(all: [ratingItem(1)])..ratingsFailure = StateError('offline');
+      await tester.pumpWidget(_app(PartnerRatingsSection(partnerId: 'p1', repository: repository)));
+      await tester.pump();
+
+      final gate = Completer<void>();
+      repository
+        ..ratingsFailure = null
+        ..ratingsGate = gate.future;
+      await _tap(tester, 'partner-ratings-retry');
+      expect(find.byKey(const Key('partner-ratings-loading')), findsOneWidget);
+      expect(find.byKey(const Key('partner-ratings-failed')), findsNothing);
+
+      gate.complete();
+      await tester.pump();
+      expect(find.byKey(const Key('partner-ratings-summary')), findsOneWidget);
+    });
+
+    testWidgets('an unknown partner is shown as unavailable, without a retry', (tester) async {
+      final repository = FakePartnerRatingsRepository()..ratingsFailure = JovxApiException('PARTNER_NOT_FOUND');
+      await tester.pumpWidget(_app(PartnerRatingsSection(partnerId: 'p1', repository: repository)));
+      await tester.pump();
+
+      expect(find.text(JovxPartnerRatingStrings.unavailable), findsOneWidget);
+      expect(find.byKey(const Key('partner-ratings-retry')), findsNothing);
+      expect(find.byKey(const Key('partner-rating-open')), findsNothing);
+    });
+
+    testWidgets('the ratings show while the own rating is still being read', (tester) async {
+      final gate = Completer<void>();
+      final repository = FakePartnerRatingsRepository(
+        all: [ratingItem(1)],
+        mine: MyPartnerRating(stars: 5, updatedAt: ratedAt),
+      )..mineGate = gate.future;
+      await tester.pumpWidget(_app(PartnerRatingsSection(partnerId: 'p1', repository: repository)));
+      await tester.pump();
+
+      expect(find.text('عضو 1'), findsOneWidget);
+      expect(find.text(JovxPartnerRatingStrings.rate), findsOneWidget);
+
+      gate.complete();
+      await tester.pump();
+      expect(find.text(JovxPartnerRatingStrings.editRating), findsOneWidget);
+    });
+
+    testWidgets('an own rating that failed to load is read again before the form opens', (tester) async {
+      final repository = FakePartnerRatingsRepository(
+        all: [ratingItem(1)],
+        mine: MyPartnerRating(stars: 2, reasonId: 'r-price', updatedAt: ratedAt),
+      )..mineFailure = JovxApiException('NETWORK_ERROR');
+      await tester.pumpWidget(_app(PartnerRatingsSection(partnerId: 'p1', repository: repository)));
+      await tester.pump();
+      expect(find.text(JovxPartnerRatingStrings.rate), findsOneWidget);
+
+      repository.mineFailure = null;
+      await tester.tap(find.byKey(const Key('partner-rating-open')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(PartnerRatingForm),
+          matching: find.text(JovxPartnerRatingStrings.formTitleEdit),
+        ),
+        findsOneWidget,
+      );
+      expect(_icons(tester, find.byKey(const Key('rating-star-2'))), [Icons.star_rounded]);
+      expect(_icons(tester, find.byKey(const Key('rating-reason-r-price'))), [Icons.radio_button_checked]);
+    });
+
+    testWidgets('a guest known to the caller is asked to sign in instead of getting the form', (tester) async {
+      final repository = FakePartnerRatingsRepository(all: [ratingItem(1)], signedIn: false);
+      await tester.pumpWidget(
+        _app(PartnerRatingsSection(partnerId: 'p1', repository: repository, signedIn: false)),
+      );
+      await tester.pump();
+
+      await tester.tap(find.byKey(const Key('partner-rating-open')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.byType(PartnerRatingForm), findsNothing);
+      expect(find.text(JovxPartnerRatingStrings.errorAuthRequired), findsOneWidget);
+
+      // Lets the message leave before the test ends.
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
     });
 
     testWidgets('uses a controller the caller owns', (tester) async {

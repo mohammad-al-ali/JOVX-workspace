@@ -564,6 +564,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
         PartnerRatingsSection(
           partnerId: ratings.partnerId,
           controller: ratings,
+          signedIn: controller.loggedIn,
         ),
       ]);
     }

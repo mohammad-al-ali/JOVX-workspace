@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/design/jovx_colors.dart';
@@ -16,7 +18,8 @@ String partnerRatingErrorText(String code) => switch (code) {
       'PARTNER_NOT_ACTIVE' => JovxPartnerRatingStrings.errorPartnerNotActive,
       'RATING_NOT_FOUND' => JovxPartnerRatingStrings.errorRatingNotFound,
       'AUTH_REQUIRED' => JovxPartnerRatingStrings.errorAuthRequired,
-      'NETWORK_ERROR' => JovxPartnerRatingStrings.errorNetwork,
+      'NETWORK_ERROR' || 'NETWORK_TIMEOUT' => JovxPartnerRatingStrings.errorNetwork,
+      'FORBIDDEN' || 'HTTP_403' => JovxPartnerRatingStrings.errorForbidden,
       'RATE_LIMITED' => JovxPartnerRatingStrings.errorRateLimited,
       _ => JovxPartnerRatingStrings.errorGeneric,
     };
@@ -68,11 +71,19 @@ class _PartnerRatingFormState extends State<PartnerRatingForm> {
     // An error of an earlier visit does not belong to this one. Set directly:
     // listeners must not be told while the form is being built.
     controller.submitErrorCode = null;
-    controller.loadReasons();
+    // After this build: reading the reasons tells the listeners at once.
+    scheduleMicrotask(() {
+      if (mounted) controller.loadReasons();
+    });
   }
 
-  /// The chosen reason, as long as the server still offers it.
-  String? get _reason => controller.reasons.any((reason) => reason.id == _reasonId) ? _reasonId : null;
+  /// The chosen reason, as long as the server still offers it. Until the
+  /// server's list is known the stored reason stands, so saving an edit made
+  /// meanwhile does not wipe it.
+  String? get _reason {
+    if (!controller.reasonsLoaded) return _reasonId;
+    return controller.reasons.any((reason) => reason.id == _reasonId) ? _reasonId : null;
+  }
 
   void _pickStars(int stars) {
     setState(() => _stars = stars);
@@ -114,7 +125,9 @@ class _PartnerRatingFormState extends State<PartnerRatingForm> {
               ),
               const SizedBox(height: 8),
               Center(child: RatingStarPicker(value: _stars, onChanged: _pickStars, enabled: !busy)),
-              if (_stars >= 1) ...[
+              // With nothing to choose from, an optional reason is not offered at all.
+              if (_stars >= 1 &&
+                  (ratingNeedsReason(_stars) || !controller.reasonsLoaded || controller.reasons.isNotEmpty)) ...[
                 const SizedBox(height: 12),
                 _reasons(busy),
               ],
@@ -142,12 +155,7 @@ class _PartnerRatingFormState extends State<PartnerRatingForm> {
 
   Widget _reasons(bool busy) {
     final Widget body;
-    if (controller.reasonsLoading) {
-      body = const Padding(
-        padding: EdgeInsets.symmetric(vertical: 12),
-        child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))),
-      );
-    } else if (controller.reasonsFailed) {
+    if (controller.reasonsFailed && !controller.reasonsLoading) {
       body = Row(
         children: [
           const Expanded(
@@ -162,6 +170,18 @@ class _PartnerRatingFormState extends State<PartnerRatingForm> {
             child: const Text(JovxPartnerRatingStrings.retry),
           ),
         ],
+      );
+    } else if (!controller.reasonsLoaded) {
+      body = const Padding(
+        key: Key('rating-reasons-loading'),
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))),
+      );
+    } else if (controller.reasons.isEmpty) {
+      body = const Text(
+        JovxPartnerRatingStrings.noReasonsAvailable,
+        key: Key('rating-reasons-none'),
+        style: TextStyle(color: JovxColors.gray, fontSize: 13),
       );
     } else {
       body = Column(
@@ -211,6 +231,9 @@ class _ReasonTile extends StatelessWidget {
         button: true,
         enabled: onTap != null,
         label: label,
+        // The ink well below is hidden from assistive technology, so the tap
+        // is offered here.
+        onTap: onTap,
         child: ExcludeSemantics(
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 3),

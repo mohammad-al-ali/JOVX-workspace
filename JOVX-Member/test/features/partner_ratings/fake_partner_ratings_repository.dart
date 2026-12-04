@@ -38,9 +38,19 @@ class FakePartnerRatingsRepository implements PartnerRatingsRepository {
   /// When set, [saveMine] waits for it.
   Future<void>? saveGate;
 
+  /// When set, the matching read waits for it.
+  Future<void>? ratingsGate;
+  Future<void>? mineGate;
+  Future<void>? reasonsGate;
+
+  Object? mineFailure;
+  List<RatingReason> offered = reasons;
+  int mineCalls = 0;
+
   @override
   Future<PartnerRatingsPage> loadRatings(String partnerId, {int offset = 0, int limit = 20}) async {
     ratingCalls.add((offset: offset, limit: limit));
+    if (ratingsGate != null) await ratingsGate;
     if (ratingsFailure != null) throw ratingsFailure!;
     final distribution = <int, int>{};
     for (final item in all) {
@@ -59,13 +69,17 @@ class FakePartnerRatingsRepository implements PartnerRatingsRepository {
   @override
   Future<List<RatingReason>> loadReasons() async {
     reasonCalls++;
+    if (reasonsGate != null) await reasonsGate;
     if (reasonsFailure != null) throw reasonsFailure!;
-    return reasons;
+    return offered;
   }
 
   @override
   Future<MyPartnerRating?> loadMine(String partnerId) async {
+    mineCalls++;
+    if (mineGate != null) await mineGate;
     if (!signedIn) throw JovxApiException('AUTH_REQUIRED');
+    if (mineFailure != null) throw mineFailure!;
     return mine;
   }
 

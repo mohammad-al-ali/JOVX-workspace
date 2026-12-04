@@ -922,19 +922,34 @@ class _PartnerGridCard extends StatelessWidget {
                       right: 9,
                       child: _DiscountBadge(partner: partner),
                     ),
-                    if (tier != null)
-                      Positioned(
-                        bottom: 8,
-                        right: 9,
-                        child: PartnerTierBadge(tier: tier!),
-                      ),
+                    // One row, so the tier and the rating cannot cover each
+                    // other on a narrow card: the rating shrinks instead.
                     Positioned(
                       bottom: 8,
+                      right: 9,
                       left: 9,
-                      child: PartnerRatingBadge(
-                        average: ratingAverage,
-                        count: ratingCount,
-                        onImage: true,
+                      child: Row(
+                        textDirection: TextDirection.rtl,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          if (tier != null)
+                            PartnerTierBadge(tier: tier!)
+                          else
+                            const SizedBox.shrink(),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: PartnerRatingBadge(
+                                average: ratingAverage,
+                                count: ratingCount,
+                                compact: true,
+                                onImage: true,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     Positioned(

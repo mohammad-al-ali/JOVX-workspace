@@ -372,6 +372,28 @@ void main() {
       expect(entries.single.distanceKm, .9);
     });
 
+    test('stores of two Spring partners on one card name no partner and '
+        'show no rating', () {
+      final entries = directoryEntries(
+        [
+          _store('s1', partnerId: 'spA', average: 4.5, ratings: 12),
+          _store('s2', partnerId: 'spB', average: 2, ratings: 3),
+          // A later store of the first partner does not bring it back.
+          _store('s3', partnerId: 'spA', average: 4.5, ratings: 12),
+          _store('s4', partnerId: 'spC', average: 5, ratings: 1),
+        ],
+        [
+          _legacy('p1', 'مطعم', branches: ['s1', 's2', 's3']),
+        ],
+      );
+      expect(entries.map((e) => e.partner.id), ['p1', 's4']);
+      expect(entries.first.partnerId, isNull);
+      expect(entries.first.ratingAverage, isNull);
+      expect(entries.first.ratingCount, 0);
+      expect(entries.last.partnerId, 'spC');
+      expect(entries.last.ratingCount, 1);
+    });
+
     test('carry the Spring partner id and the rating, once per partner', () {
       final entries = directoryEntries(
         [
@@ -420,8 +442,9 @@ void main() {
   group('partners page', () {
     Future<void> pump(
       WidgetTester tester,
-      PartnerDirectoryRepository repo,
-    ) async {
+      PartnerDirectoryRepository repo, {
+      double width = 390,
+    }) async {
       SharedPreferences.setMockInitialValues({});
       const channel = MethodChannel(
         'plugins.it_nomads.com/flutter_secure_storage',
@@ -436,7 +459,7 @@ void main() {
           null,
         ),
       );
-      tester.view.physicalSize = const Size(390, 1400);
+      tester.view.physicalSize = Size(width, 1400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -509,12 +532,44 @@ void main() {
         find.descendant(of: rated, matching: find.text('4.3')),
         findsOneWidget,
       );
-      expect(
-        find.descendant(of: rated, matching: find.text('(27)')),
-        findsOneWidget,
-      );
+      // The card is narrow: the count stays out of the badge.
+      expect(find.text('(27)'), findsNothing);
       // Nobody rated the other partner: its badge draws nothing.
       expect(find.byIcon(Icons.star_rounded), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('on the narrowest two-column card the rating does not cover '
+        'the tier', (tester) async {
+      await pump(
+        tester,
+        _Directory([
+          DirectoryPage([
+            _store(
+              'a',
+              tier: PartnerTier.bronze,
+              partnerId: 'p-a',
+              average: 4.26,
+              ratings: 12345,
+            ),
+            _store('b'),
+          ], total: 2),
+        ]),
+        width: 338,
+      );
+      final card = find.byKey(const ValueKey<String>('partner-card-a'));
+      expect(tester.getSize(card).width, lessThan(150));
+      final tier = tester.getRect(
+        find.descendant(
+          of: card,
+          matching: find.byKey(const ValueKey('partner-tier-bronze')),
+        ),
+      );
+      final rating = tester.getRect(
+        find.descendant(of: card, matching: find.byType(PartnerRatingBadge)),
+      );
+      expect(rating.width, greaterThan(0));
+      expect(tier.overlaps(rating), isFalse);
       expect(tester.takeException(), isNull);
     });
 
