@@ -7,6 +7,7 @@ import com.jovx.api.membership.model.MembershipModels.*;
 import com.jovx.api.membership.repository.FamilyAccountRepository;
 import com.jovx.api.membership.repository.MembershipRepository;
 import com.jovx.api.notifications.api.NotificationErasure;
+import com.jovx.api.ratings.api.RatingErasure;
 import com.jovx.api.security.api.*;
 import java.time.Clock;
 import java.time.Duration;
@@ -41,15 +42,17 @@ public class FamilyAccountService {
   private final ActorAccess actors;
   private final ActionLimits limits;
   private final NotificationErasure notifications;
+  private final RatingErasure ratings;
   private final TransactionTemplate tx;
   private final Clock clock;
 
   public FamilyAccountService(
       MembershipRepository repository, FamilyAccountRepository families, FamilyAccounts accounts,
       AccountDirectory directory, ActorAccess actors, ActionLimits limits, NotificationErasure notifications,
-      @Qualifier("membershipTransactions") TransactionTemplate tx, Clock clock) {
+      RatingErasure ratings, @Qualifier("membershipTransactions") TransactionTemplate tx, Clock clock) {
     this.repository = repository; this.families = families; this.accounts = accounts; this.directory = directory;
-    this.actors = actors; this.limits = limits; this.notifications = notifications; this.tx = tx; this.clock = clock;
+    this.actors = actors; this.limits = limits; this.notifications = notifications; this.ratings = ratings;
+    this.tx = tx; this.clock = clock;
   }
 
   public FamilyOverview list(UUID actor, UUID sid) {
@@ -177,6 +180,8 @@ public class FamilyAccountService {
     repository.dropOfflineDevice(account);
     accounts.close(account, now);
     notifications.eraseAccount(account);
+    // Its ratings carry its name, which is gone now (owner default 2026-12-04: erased with the account).
+    ratings.eraseAccount(account);
   }
 
   /** Always the current plan: after a renewal with fewer slots nothing is removed, but nothing can be added. */

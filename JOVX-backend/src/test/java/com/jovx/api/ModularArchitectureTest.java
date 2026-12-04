@@ -18,7 +18,7 @@ class ModularArchitectureTest {
         new ClassFileImporter().importPackages("com.jovx.api");
 
     /** Business modules that follow controller/service/repository/model/dto layering. */
-    private static final List<String> MODULES = List.of("partners", "membership", "points", "releases", "wallets", "catalog", "sales", "notifications", "legal", "accountdeletion", "mediacleanup", "support");
+    private static final List<String> MODULES = List.of("partners", "membership", "points", "releases", "wallets", "catalog", "sales", "notifications", "legal", "accountdeletion", "mediacleanup", "support", "ratings");
 
     /** The only endpoints reachable without a role/permission check (decided by the product owner). */
     private static final Set<String> PUBLIC_OR_SESSION_ONLY = Set.of(
@@ -30,6 +30,8 @@ class ModularArchitectureTest {
         "PublicPartnerController#partners", "ReferenceDefaultsController#publicDefaults",
         // Stores directory with tiers and Home featured partners: public like the catalog (owner decision 2026-12-01).
         "PublicPartnerController#stores", "PublicPartnerController#featuredPartners",
+        // A partner's ratings (with the raters' names) and the reasons list: public like the stores list (owner decision 2026-12-04).
+        "PublicRatingController#publicPartnerRatings", "PublicRatingController#publicRatingReasons",
         "ReleaseController#check", "LegalDocumentController#readLegalDocument",
         // Token-protected, not role-protected: the release pipeline has no account (owner decision 2026-11-24).
         "ReleaseCiController#publishLatest",
