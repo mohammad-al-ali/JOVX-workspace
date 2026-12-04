@@ -68,17 +68,18 @@ public class PublicPartnerController {
 
   @GetMapping("/api/v1/public/home/featured-partners")
   @Operation(operationId = "publicFeaturedPartners", summary = "Home: featured partners",
-      description = "Public. Up to 6 featured partners (gold, then silver, then bronze, with the same daily turns as"
-          + " the stores list), already in display order, one card per partner with its first store and how many"
-          + " stores it has in the chosen city (or in all). The 'view all' page is GET /public/stores?tier=FEATURED"
-          + " (same cityId). Each card carries its partner's id and rating like the stores list. 400 INVALID_QUERY"
-          + " when limit is outside 1-6.")
+      description = "Public. Up to 3 gold partners only (never silver or bronze), with the same daily turns as the"
+          + " gold partners of the stores list, already in display order: on the same day and cityId they are the first"
+          + " gold partners of GET /public/stores in its default order. One card per partner with its first store and"
+          + " how many stores it has in the chosen city (or in all). Fewer gold partners give fewer cards; none gives an"
+          + " empty list. Each card carries its partner's id and rating like the stores list. limit is accepted from 1"
+          + " to 6 for older apps, but at most 3 cards come back. 400 INVALID_QUERY when limit is outside 1-6.")
   @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
   @ApiResponse(responseCode = "400", description = "INVALID_QUERY",
       content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ApiError")))
   public FeaturedPartnerList featuredPartners(
       @RequestParam(required = false) UUID cityId,
-      @Parameter(description = "1 to 6 (default 6)") @RequestParam(required = false) Integer limit) {
+      @Parameter(description = "1 to 6 (default 3); at most 3 cards come back") @RequestParam(required = false) Integer limit) {
     return directory.featuredPartners(cityId, limit);
   }
 }

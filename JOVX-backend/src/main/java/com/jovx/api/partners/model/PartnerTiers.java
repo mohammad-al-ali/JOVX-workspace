@@ -92,12 +92,18 @@ public final class PartnerTiers {
     return order(rows.stream().filter(r -> r.tier().featured()).toList(), day);
   }
 
+  /** The most cards the home section shows (owner decision 2026-12-04). */
+  public static final int HOME_SECTION = 3;
+
   /**
-   * The home section: one card per featured partner, up to {@code limit}, in the same order as the list. The card
-   * is the partner's first store; {@code storeCount} counts the partner's stores among the rows given.
+   * The home section: one card per gold partner only (owner decision 2026-12-04), up to {@code limit} and never
+   * more than {@link #HOME_SECTION}, in the gold rotation of {@link #order(List, long)}: the cards are the first
+   * gold partners of the default stores list for the same rows and day. The card is the partner's first store;
+   * {@code storeCount} counts the partner's stores among the rows given. No gold partner means no card.
    */
   public static List<FeaturedCard> featuredPartners(List<DirectoryStore> rows, long day, int limit) {
-    var ordered = featuredStores(rows, day);
+    var ordered = order(rows.stream().filter(r -> r.tier() == PartnerTier.GOLD).toList(), day);
+    limit = Math.min(limit, HOME_SECTION);
     var counts = new HashMap<UUID, Integer>();
     for (var r : ordered) counts.merge(r.partnerId(), 1, Integer::sum);
     var seen = new HashSet<UUID>();

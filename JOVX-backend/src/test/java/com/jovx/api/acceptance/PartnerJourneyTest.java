@@ -3548,9 +3548,9 @@ class PartnerJourneyTest {
 
         var home=call("GET","/api/v1/public/home/featured-partners",null,null);
         assertEquals(200,home.status(),home.json().toString());
-        assertEquals(2,home.json().path("items").size(),"one card per partner");
+        assertEquals(1,home.json().path("items").size(),"gold partners only, one card each: the silver partner is left out");
         assertEquals(2,home.json().path("items").get(0).path("storeCount").asInt());assertEquals("GOLD",home.json().path("items").get(0).path("tier").asString());
-        assertEquals(1,home.json().path("items").get(1).path("storeCount").asInt());assertEquals(6,home.json().path("items").get(1).path("pointsPercent").asInt());
+        assertEquals(1,call("GET","/api/v1/public/home/featured-partners?limit=6",null,null).json().path("items").size(),"older apps may still ask for six");
         assertEquals(gold.created().text("partnerId"),home.json().path("items").get(0).path("partnerId").asString());
         assertEquals(400,call("GET","/api/v1/public/home/featured-partners?limit=7",null,null).status());
         assertEquals(400,call("GET","/api/v1/public/stores?sort=NEAREST",null,null).status());
