@@ -50,6 +50,17 @@ class const FeaturedPartnerItem({
   )
   final int? storeCount,
 
+  @JsonKey(includeIfNull: false) final String? partnerId,
+
+  @JsonKey(includeIfNull: false) final num? ratingAverage,
+
+  @JsonKey(
+    includeIfNull: false,
+    fromJson: FeaturedPartnerItem._read_ratingCount,
+    toJson: FeaturedPartnerItem._write_ratingCount,
+  )
+  final int? ratingCount,
+
   @JsonKey(
     readValue: FeaturedPartnerItem._extras,
     fromJson: FeaturedPartnerItem._readExtras,
@@ -69,6 +80,9 @@ class const FeaturedPartnerItem({
     "cityId",
     "cityName",
     "storeCount",
+    "partnerId",
+    "ratingAverage",
+    "ratingCount",
   };
 
   factory FeaturedPartnerItem.fromJson(Map<String, Object?> json) =>
@@ -80,6 +94,8 @@ class const FeaturedPartnerItem({
   static int? _read_storeCount(Object? value) =>
       value == null ? null : value as int;
   static Object? _write_storeCount(int? value) => value;
+  static int? _read_ratingCount(Object? value) => value as int?;
+  static Object? _write_ratingCount(int? value) => value;
   static Object? _extras(Map map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,
