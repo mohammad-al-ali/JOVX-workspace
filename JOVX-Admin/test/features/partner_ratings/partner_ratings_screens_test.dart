@@ -79,6 +79,36 @@ void main() {
       await tester.pumpAndSettle();
       expect(results, [null]);
     });
+
+    testWidgets('the reason is one line of at most 200 characters, like the server stores it', (tester) async {
+      await openDialog(tester);
+      expect(tester.widget<TextField>(find.byType(TextField)).maxLength, 200);
+      expect(hideReasonMaxLength, 200);
+
+      await tester.enterText(find.byType(TextField), 'two\nlines');
+      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'twolines');
+
+      await tester.enterText(find.byType(TextField), 'x' * 250);
+      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text.length, 200);
+    });
+  });
+
+  testWidgets('a reason label is one line of at most 60 characters', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(onPressed: () => showRatingReasonLabelDialog(context), child: const Text('open')),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(find.byType(TextField)).maxLength, 60);
+    await tester.enterText(find.byType(TextField), 'a\nb${'x' * 100}');
+    final text = tester.widget<TextField>(find.byType(TextField)).controller!.text;
+    expect(text.length, 60);
+    expect(text.contains('\n'), isFalse);
   });
 
   group('moderation screen', () {
@@ -139,6 +169,34 @@ void main() {
 
       expect(find.text(_strings.failure(PartnerRatingsFailureKind.forbidden)), findsOneWidget);
       expect(find.text(_strings.statusVisible), findsOneWidget);
+
+      // The dialog is still open with the reason as typed; a second try goes through.
+      expect(find.text(_strings.hideTitle), findsOneWidget);
+      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'spam');
+      expect(find.text(_strings.hideDone), findsNothing);
+      await tester.tap(find.widgetWithText(FilledButton, _strings.hide));
+      await tester.pumpAndSettle();
+      expect(find.text(_strings.hideTitle), findsNothing);
+      expect(find.text(_strings.hideDone), findsOneWidget);
+      expect(repository.writes, ['hide rating-1 "spam"', 'hide rating-1 "spam"']);
+    });
+
+    testWidgets('a failed refresh with rows on screen is retried as a refresh', (tester) async {
+      repository.ratings = [fakeRating(1)];
+      await mount(tester, const PartnerRatingsModerationScreen());
+
+      repository.listFailure = const PartnerRatingsFailure(PartnerRatingsFailureKind.network);
+      await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+      await tester.pumpAndSettle();
+      expect(find.text(_strings.failure(PartnerRatingsFailureKind.network)), findsOneWidget);
+      expect(find.text(_strings.memberLine('Member 1')), findsOneWidget);
+
+      final before = repository.calls.length;
+      await tester.tap(find.text(_strings.retry));
+      await tester.pumpAndSettle();
+      expect(repository.calls.length, before + 1, reason: 'the retry asks the server');
+      expect(repository.calls.last, contains('offset=0'));
+      expect(find.text(_strings.failure(PartnerRatingsFailureKind.network)), findsNothing);
     });
 
     testWidgets('restoring asks to confirm first', (tester) async {
@@ -274,6 +332,49 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(_strings.failure(PartnerRatingsFailureKind.reasonLabelTaken)), findsOneWidget);
       expect(shownLabels(tester), ['Price', 'Late', 'Rude']);
+
+      // The dialog is still open with the label as typed, to be corrected and sent again.
+      expect(find.text(_strings.editReason), findsOneWidget);
+      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'Price');
+      expect(find.text(_strings.reasonSaved), findsNothing);
+      await tester.enterText(find.byType(TextField), 'Slow');
+      await tester.tap(find.widgetWithText(FilledButton, _strings.save));
+      await tester.pumpAndSettle();
+      expect(find.text(_strings.editReason), findsNothing);
+      expect(find.text(_strings.reasonSaved), findsOneWidget);
+    });
+
+    testWidgets('adding a label that already exists says so, and that it is switched off', (tester) async {
+      await mount(tester, const RatingReasonsScreen());
+
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Rude');
+      await tester.tap(find.widgetWithText(FilledButton, _strings.save));
+      await tester.pumpAndSettle();
+      expect(find.text(_strings.reasonExistsInactive), findsOneWidget);
+      expect(find.text(_strings.reasonAdded), findsNothing);
+      expect(shownLabels(tester), ['Price', 'Late', 'Rude']);
+
+      ScaffoldMessenger.of(tester.element(find.byType(RatingReasonsScreen))).clearSnackBars();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Late');
+      await tester.tap(find.widgetWithText(FilledButton, _strings.save));
+      await tester.pumpAndSettle();
+      expect(find.text(_strings.reasonExists), findsOneWidget);
+      expect(find.text(_strings.reasonAdded), findsNothing);
+    });
+
+    testWidgets('a reorder refused because the list changed shows the fresh list and says so', (tester) async {
+      await mount(tester, const RatingReasonsScreen());
+      repository.reasons.add(fakeReason('d', 'Dirty', 4));
+
+      await tester.tap(find.widgetWithIcon(IconButton, Icons.arrow_downward_rounded).first);
+      await tester.pumpAndSettle();
+      expect(find.text(_strings.failure(PartnerRatingsFailureKind.reasonsChanged)), findsOneWidget);
+      expect(shownLabels(tester), ['Price', 'Late', 'Rude', 'Dirty']);
     });
 
     testWidgets('a refused change shows the server reason and the list stays', (tester) async {

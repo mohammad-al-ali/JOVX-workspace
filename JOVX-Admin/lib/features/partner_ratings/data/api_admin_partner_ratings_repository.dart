@@ -44,21 +44,33 @@ final class ApiAdminPartnerRatingsRepository implements AdminPartnerRatingsRepos
       _call(() async => [for (final view in await _client.adminRatingReasons()) _reason(view)]);
 
   @override
-  Future<void> createReason({required String label}) =>
-      _call(() => _client.createRatingReason(body: CreateRatingReasonRequest(label: label)));
+  Future<RatingReason> createReason({required String label}) => _call(
+        () async => _reason(await _client.createRatingReason(body: CreateRatingReasonRequest(label: label))),
+      );
 
   @override
-  Future<void> updateReason(String id, {required String label, required bool active, required int sortOrder}) =>
+  Future<RatingReason> updateReason(
+    String id, {
+    required String label,
+    required bool active,
+    required int sortOrder,
+  }) =>
       _call(
-        () => _client.updateRatingReason(
-          id: id,
-          body: UpdateRatingReasonRequest(label: label, active: active, sortOrder: sortOrder),
+        () async => _reason(
+          await _client.updateRatingReason(
+            id: id,
+            body: UpdateRatingReasonRequest(label: label, active: active, sortOrder: sortOrder),
+          ),
         ),
       );
 
   @override
-  Future<void> reorderReasons(List<String> ids) =>
-      _call(() => _client.reorderRatingReasons(body: ReorderRatingReasonsRequest(ids: ids)));
+  Future<List<RatingReason>> reorderReasons(List<String> ids) => _call(
+        () async => [
+          for (final view in await _client.reorderRatingReasons(body: ReorderRatingReasonsRequest(ids: ids)))
+            _reason(view),
+        ],
+      );
 
   /// Runs one API call; whatever goes wrong leaves as a [PartnerRatingsFailure].
   static Future<T> _call<T>(Future<T> Function() request) async {

@@ -7,6 +7,7 @@ import '../domain/partner_ratings.dart';
 import 'partner_ratings_strings.dart';
 import 'rating_reasons_controller.dart';
 import 'rating_text_dialog.dart';
+import 'ratings_action_result.dart';
 
 /// Staff management of the preset rating reasons: add, edit the label, activate or
 /// deactivate, and reorder. Reasons are never deleted.
@@ -15,31 +16,60 @@ class RatingReasonsScreen extends ConsumerWidget {
 
   final PartnerRatingsStrings strings;
 
-  /// Runs one change and tells the user how it went. [done] `null` stays silent on success.
+  /// Runs one change and tells the user how it went. [done] `null` stays silent on success;
+  /// a change that was not sent says nothing.
   Future<void> _run(
     BuildContext context,
-    Future<PartnerRatingsFailureKind?> Function() change, {
+    Future<RatingsActionResult> Function() change, {
     String? done,
   }) async {
-    final failure = await change();
+    final result = await change();
     if (!context.mounted) return;
+    final failure = result.failure;
     if (failure != null) {
       showAdminSnack(context, strings.failure(failure), error: true);
-    } else if (done != null) {
+    } else if (result.succeeded && done != null) {
       showAdminSnack(context, done);
     }
   }
 
+  /// Asks for a label and sends it while the dialog is still open: a refused label stays in the
+  /// field with the reason under it. Returns how the accepted one ended, or `null` when cancelled.
+  Future<RatingsActionResult?> _ask(
+    BuildContext context,
+    Future<RatingsActionResult> Function(String label) send, {
+    RatingReason? reason,
+  }) async {
+    RatingsActionResult? result;
+    final label = await showRatingReasonLabelDialog(
+      context,
+      reason: reason,
+      strings: strings,
+      onSubmit: (text) async {
+        final answer = result = await send(text);
+        final failure = answer.failure;
+        return failure == null ? null : strings.failure(failure);
+      },
+    );
+    return label == null ? null : result;
+  }
+
   Future<void> _add(BuildContext context, RatingReasonsController controller) async {
-    final label = await showRatingReasonLabelDialog(context, strings: strings);
-    if (label == null || !context.mounted) return;
-    await _run(context, () => controller.create(label), done: strings.reasonAdded);
+    final result = await _ask(context, controller.create);
+    if (result == null || !context.mounted) return;
+    final existing = result.existing;
+    if (existing != null) {
+      // The server added nothing: the label is one of the reasons already listed.
+      showAdminSnack(context, existing.active ? strings.reasonExists : strings.reasonExistsInactive);
+    } else if (result.succeeded) {
+      showAdminSnack(context, strings.reasonAdded);
+    }
   }
 
   Future<void> _edit(BuildContext context, RatingReasonsController controller, RatingReason reason) async {
-    final label = await showRatingReasonLabelDialog(context, reason: reason, strings: strings);
-    if (label == null || label == reason.label || !context.mounted) return;
-    await _run(context, () => controller.rename(reason, label), done: strings.reasonSaved);
+    final result = await _ask(context, (label) => controller.rename(reason, label), reason: reason);
+    if (result == null || !context.mounted || !result.succeeded) return;
+    showAdminSnack(context, strings.reasonSaved);
   }
 
   @override

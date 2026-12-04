@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/partner_ratings.dart';
 import '../partner_ratings_providers.dart';
+import 'ratings_action_result.dart';
 
 final class PartnerRatingsModerationState {
   const PartnerRatingsModerationState({
@@ -11,6 +14,7 @@ final class PartnerRatingsModerationState {
     this.loadingMore = false,
     this.total = 0,
     this.loadFailure,
+    this.failedLoadingMore = false,
     this.busyIds = const {},
   });
 
@@ -29,31 +33,40 @@ final class PartnerRatingsModerationState {
   /// The server has ratings that are not shown yet.
   bool get hasMore => ratings.length < total;
 
-  /// Why the last page could not be fetched. Ratings already shown stay on screen.
+  /// Why the last fetch failed. Ratings already shown stay on screen.
   final PartnerRatingsFailureKind? loadFailure;
+
+  /// The fetch that failed was a next page, not the first one: that is what a retry repeats.
+  final bool failedLoadingMore;
 
   /// Ratings with a hide or restore on its way to the server.
   final Set<String> busyIds;
 
   bool isBusy(String id) => busyIds.contains(id);
 
+  /// A copy that keeps the failure on screen unless [clearFailure] or a new [loadFailure] is given.
   PartnerRatingsModerationState _copy({
     List<PartnerRating>? ratings,
     bool? loading,
     bool? loadingMore,
     int? total,
     PartnerRatingsFailureKind? loadFailure,
+    bool failedLoadingMore = false,
+    bool clearFailure = false,
     Set<String>? busyIds,
-  }) =>
-      PartnerRatingsModerationState(
-        ratings: ratings ?? this.ratings,
-        filter: filter,
-        loading: loading ?? this.loading,
-        loadingMore: loadingMore ?? this.loadingMore,
-        total: total ?? this.total,
-        loadFailure: loadFailure,
-        busyIds: busyIds ?? this.busyIds,
-      );
+  }) {
+    final replaceFailure = clearFailure || loadFailure != null;
+    return PartnerRatingsModerationState(
+      ratings: ratings ?? this.ratings,
+      filter: filter,
+      loading: loading ?? this.loading,
+      loadingMore: loadingMore ?? this.loadingMore,
+      total: total ?? this.total,
+      loadFailure: replaceFailure ? loadFailure : this.loadFailure,
+      failedLoadingMore: replaceFailure ? failedLoadingMore : this.failedLoadingMore,
+      busyIds: busyIds ?? this.busyIds,
+    );
+  }
 }
 
 /// One controller per moderation list. The argument is the partner the list is fixed to,
@@ -70,7 +83,7 @@ class PartnerRatingsModerationController extends Notifier<PartnerRatingsModerati
 
   final String? partnerId;
 
-  /// Bumped by every reload, so the answer to an older request is dropped.
+  /// Bumped whenever a fetch on its way no longer fits the list, so its answer is dropped.
   int _generation = 0;
 
   @override
@@ -81,10 +94,11 @@ class PartnerRatingsModerationController extends Notifier<PartnerRatingsModerati
     return const PartnerRatingsModerationState();
   }
 
-  AdminPartnerRatingsRepository get _repository => ref.read(adminPartnerRatingsRepositoryProvider);
-
   /// Fetches the first page again with the current filter.
   Future<void> refresh() => _reload(state.filter);
+
+  /// Repeats the fetch that failed: the next page when that one failed, otherwise the first page.
+  Future<void> retry() => state.failedLoadingMore ? loadMore() : refresh();
 
   /// Shows only [filter] (`null` for all) from the first page.
   Future<void> setFilter(PartnerRatingStatus? filter) async {
@@ -93,6 +107,7 @@ class PartnerRatingsModerationController extends Notifier<PartnerRatingsModerati
   }
 
   Future<void> _reload(PartnerRatingStatus? filter) async {
+    final repository = ref.read(adminPartnerRatingsRepositoryProvider);
     final generation = ++_generation;
     state = PartnerRatingsModerationState(
       ratings: filter == state.filter ? state.ratings : const [],
@@ -101,7 +116,7 @@ class PartnerRatingsModerationController extends Notifier<PartnerRatingsModerati
       busyIds: state.busyIds,
     );
     try {
-      final page = await _repository.listRatings(partnerId: partnerId, status: filter, offset: 0, limit: pageSize);
+      final page = await repository.listRatings(partnerId: partnerId, status: filter, offset: 0, limit: pageSize);
       if (!ref.mounted || generation != _generation) return;
       state = PartnerRatingsModerationState(
         ratings: page.items,
@@ -119,10 +134,11 @@ class PartnerRatingsModerationController extends Notifier<PartnerRatingsModerati
   /// Appends the next page. Ignored while a page is on its way or when there is none.
   Future<void> loadMore() async {
     if (state.loading || state.loadingMore || !state.hasMore) return;
+    final repository = ref.read(adminPartnerRatingsRepositoryProvider);
     final generation = _generation;
-    state = state._copy(loadingMore: true);
+    state = state._copy(loadingMore: true, clearFailure: true);
     try {
-      final page = await _repository.listRatings(
+      final page = await repository.listRatings(
         partnerId: partnerId,
         status: state.filter,
         offset: state.ratings.length,
@@ -140,56 +156,54 @@ class PartnerRatingsModerationController extends Notifier<PartnerRatingsModerati
       );
     } on Object catch (error) {
       if (!ref.mounted || generation != _generation) return;
-      state = state._copy(loadingMore: false, loadFailure: _kind(error));
+      state = state._copy(loadingMore: false, loadFailure: _kind(error), failedLoadingMore: true);
     }
   }
 
-  /// Hides a rating. Returns `null` on success, otherwise why it was not hidden.
-  /// An empty [reason] is refused here without asking the server, which requires it too.
-  Future<PartnerRatingsFailureKind?> hide(String id, String reason) {
+  /// Hides a rating. An empty [reason] is refused here without asking the server, which requires it too.
+  Future<RatingsActionResult> hide(String id, String reason) async {
     final text = reason.trim();
-    if (text.isEmpty) return Future.value(PartnerRatingsFailureKind.reasonRequired);
+    if (text.isEmpty) return const RatingsActionResult.failed(PartnerRatingsFailureKind.reasonRequired);
     return _moderate(id, (repository) => repository.hideRating(id, reason: text));
   }
 
-  /// Makes a hidden rating public again. Returns `null` on success.
-  Future<PartnerRatingsFailureKind?> restore(String id) =>
-      _moderate(id, (repository) => repository.restoreRating(id));
+  /// Makes a hidden rating public again.
+  Future<RatingsActionResult> restore(String id) => _moderate(id, (repository) => repository.restoreRating(id));
 
   /// Sends one change and puts the rating the server answered in place of the old row.
-  Future<PartnerRatingsFailureKind?> _moderate(
+  Future<RatingsActionResult> _moderate(
     String id,
     Future<PartnerRating> Function(AdminPartnerRatingsRepository repository) send,
   ) async {
-    if (state.isBusy(id)) return null;
-    state = state._copy(busyIds: {...state.busyIds, id}, loadFailure: state.loadFailure);
-    PartnerRating? updated;
-    PartnerRatingsFailureKind? failure;
+    if (state.isBusy(id)) return RatingsActionResult.notSent;
+    final repository = ref.read(adminPartnerRatingsRepositoryProvider);
+    state = state._copy(busyIds: {...state.busyIds, id});
+    final PartnerRating updated;
     try {
-      updated = await send(_repository);
+      updated = await send(repository);
     } on Object catch (error) {
-      failure = _kind(error);
+      if (ref.mounted) state = state._copy(busyIds: {...state.busyIds}..remove(id));
+      return RatingsActionResult.failed(_kind(error));
     }
-    if (!ref.mounted) return failure;
-    final busyIds = {...state.busyIds}..remove(id);
-    if (updated == null) {
-      state = state._copy(busyIds: busyIds, loadFailure: state.loadFailure);
-      return failure;
-    }
+    if (!ref.mounted) return RatingsActionResult.done;
     final filter = state.filter;
     final stays = filter == null || updated.status == filter;
-    final shown = state.ratings.any((rating) => rating.id == id);
+    final removed = !stays && state.ratings.any((rating) => rating.id == id);
+    // A next page asked for before the row left the list starts one rating too far.
+    final restartPage = removed && state.loadingMore;
+    if (restartPage) _generation++;
     state = state._copy(
-      busyIds: busyIds,
-      loadFailure: state.loadFailure,
+      busyIds: {...state.busyIds}..remove(id),
+      loadingMore: restartPage ? false : null,
       // A rating that left the filtered status no longer belongs to this list.
-      total: stays || !shown ? state.total : state.total - 1,
+      total: removed ? state.total - 1 : null,
       ratings: [
         for (final rating in state.ratings)
           if (rating.id != id) rating else if (stays) updated,
       ],
     );
-    return null;
+    if (restartPage) unawaited(loadMore());
+    return RatingsActionResult.done;
   }
 
   static PartnerRatingsFailureKind _kind(Object error) =>

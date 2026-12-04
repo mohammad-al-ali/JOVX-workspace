@@ -56,6 +56,8 @@ final class PartnerRatingsStrings {
   String get moveUp => 'تحريك للأعلى';
   String get moveDown => 'تحريك للأسفل';
   String get reasonAdded => 'تمت إضافة السبب.';
+  String get reasonExists => 'هذا السبب موجود من قبل.';
+  String get reasonExistsInactive => 'هذا السبب موجود من قبل لكنه موقوف. فعّله من القائمة.';
   String get reasonSaved => 'تم حفظ السبب.';
   String get reasonActivated => 'تم تفعيل السبب.';
   String get reasonDeactivated => 'تم إيقاف السبب.';
@@ -72,6 +74,7 @@ final class PartnerRatingsStrings {
         PartnerRatingsFailureKind.reasonLabelTaken => 'يوجد سبب آخر بهذا النص. اختر نصاً مختلفاً.',
         PartnerRatingsFailureKind.invalid => 'البيانات المدخلة غير صالحة. راجعها وحاول مجدداً.',
         PartnerRatingsFailureKind.conflict => 'تغيّرت البيانات في هذه الأثناء. حدّث القائمة وحاول مجدداً.',
+        PartnerRatingsFailureKind.reasonsChanged => 'تغيّرت قائمة الأسباب وتم تحديثها. حاول مجدداً.',
         PartnerRatingsFailureKind.unknown => 'تعذر إتمام العملية. حدّث القائمة للتحقق.',
       };
 }

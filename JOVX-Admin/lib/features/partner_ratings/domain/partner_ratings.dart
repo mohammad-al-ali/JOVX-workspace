@@ -90,6 +90,10 @@ enum PartnerRatingsFailureKind {
 
   /// The record changed meanwhile.
   conflict,
+
+  /// A reorder was refused because the reasons on screen were no longer the server's.
+  /// Never sent by the server: the reasons controller reports it once it has refreshed the list.
+  reasonsChanged,
   unknown,
 }
 
@@ -145,12 +149,19 @@ abstract interface class AdminPartnerRatingsRepository {
   /// Every reason, active or not.
   Future<List<RatingReason>> listReasons();
 
-  /// Adds a reason at the end. A label that already exists adds nothing.
-  Future<void> createReason({required String label});
+  /// Adds a reason at the end and returns it. A label that already exists adds nothing:
+  /// the existing reason is returned unchanged, switched off or not.
+  Future<RatingReason> createReason({required String label});
 
-  /// Replaces the reason's label, active flag and position.
-  Future<void> updateReason(String id, {required String label, required bool active, required int sortOrder});
+  /// Replaces the reason's label, active flag and position; returns it as the server has it now.
+  Future<RatingReason> updateReason(
+    String id, {
+    required String label,
+    required bool active,
+    required int sortOrder,
+  });
 
-  /// Puts the reasons in the order of [ids], in one step. [ids] holds every reason id exactly once.
-  Future<void> reorderReasons(List<String> ids);
+  /// Puts the reasons in the order of [ids], in one step, and returns them in the new order.
+  /// [ids] holds every reason id exactly once.
+  Future<List<RatingReason>> reorderReasons(List<String> ids);
 }

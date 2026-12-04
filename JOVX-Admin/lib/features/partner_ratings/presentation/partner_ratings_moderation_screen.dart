@@ -7,6 +7,7 @@ import 'partner_rating_tile.dart';
 import 'partner_ratings_moderation_controller.dart';
 import 'partner_ratings_strings.dart';
 import 'rating_text_dialog.dart';
+import 'ratings_action_result.dart';
 
 /// Staff list of partner ratings: filter by status, hide with a reason, restore.
 ///
@@ -25,12 +26,21 @@ class PartnerRatingsModerationScreen extends ConsumerWidget {
   final PartnerRatingsStrings strings;
 
   Future<void> _hide(BuildContext context, WidgetRef ref, PartnerRating rating) async {
-    final reason = await showHideRatingDialog(context, rating: rating, strings: strings);
-    if (reason == null || !context.mounted) return;
     final controller = ref.read(partnerRatingsModerationControllerProvider(partnerId).notifier);
-    final failure = await controller.hide(rating.id, reason);
-    if (!context.mounted) return;
-    showAdminSnack(context, failure == null ? strings.hideDone : strings.failure(failure), error: failure != null);
+    RatingsActionResult? result;
+    // The dialog stays open, reason kept, until the server accepted it.
+    final reason = await showHideRatingDialog(
+      context,
+      rating: rating,
+      strings: strings,
+      onSubmit: (text) async {
+        final answer = result = await controller.hide(rating.id, text);
+        final failure = answer.failure;
+        return failure == null ? null : strings.failure(failure);
+      },
+    );
+    if (reason == null || !context.mounted || result?.succeeded != true) return;
+    showAdminSnack(context, strings.hideDone);
   }
 
   Future<void> _restore(BuildContext context, WidgetRef ref, PartnerRating rating) async {
@@ -51,8 +61,9 @@ class PartnerRatingsModerationScreen extends ConsumerWidget {
         false;
     if (!confirmed || !context.mounted) return;
     final controller = ref.read(partnerRatingsModerationControllerProvider(partnerId).notifier);
-    final failure = await controller.restore(rating.id);
-    if (!context.mounted) return;
+    final result = await controller.restore(rating.id);
+    if (!context.mounted || result.ignored) return;
+    final failure = result.failure;
     showAdminSnack(context, failure == null ? strings.restoreDone : strings.failure(failure), error: failure != null);
   }
 
@@ -109,10 +120,7 @@ class PartnerRatingsModerationScreen extends ConsumerWidget {
                 child: Column(
                   children: [
                     Text(strings.failure(failure), textAlign: TextAlign.center),
-                    TextButton(
-                      onPressed: state.ratings.isEmpty ? controller.refresh : controller.loadMore,
-                      child: Text(strings.retry),
-                    ),
+                    TextButton(onPressed: controller.retry, child: Text(strings.retry)),
                   ],
                 ),
               )

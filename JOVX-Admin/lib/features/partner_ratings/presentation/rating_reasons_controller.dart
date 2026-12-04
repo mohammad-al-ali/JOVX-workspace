@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/partner_ratings.dart';
 import '../partner_ratings_providers.dart';
+import 'ratings_action_result.dart';
 
 final class RatingReasonsState {
   const RatingReasonsState({
@@ -17,6 +18,8 @@ final class RatingReasonsState {
 
   /// A change is on its way to the server; other changes wait.
   final bool saving;
+
+  /// Why the list could not be fetched. The reasons on screen may be out of date until a retry works.
   final PartnerRatingsFailureKind? loadFailure;
 }
 
@@ -32,93 +35,123 @@ class RatingReasonsController extends Notifier<RatingReasonsState> {
     return const RatingReasonsState();
   }
 
-  AdminPartnerRatingsRepository get _repository => ref.read(adminPartnerRatingsRepositoryProvider);
-
   Future<void> refresh() async {
     if (state.saving) return;
+    final repository = ref.read(adminPartnerRatingsRepositoryProvider);
     state = RatingReasonsState(reasons: state.reasons);
     try {
-      final reasons = await _fetch();
+      final reasons = _sorted(await repository.listReasons());
       if (ref.mounted) state = RatingReasonsState(reasons: reasons, loading: false);
     } on Object catch (error) {
       if (ref.mounted) state = RatingReasonsState(reasons: state.reasons, loading: false, loadFailure: _kind(error));
     }
   }
 
-  /// Adds a reason at the end of the list. Returns `null` on success.
-  Future<PartnerRatingsFailureKind?> create(String label) {
+  /// Adds a reason at the end of the list. When the label is already in the list the server
+  /// answers that reason unchanged, and the result says so instead of "done".
+  Future<RatingsActionResult> create(String label) async {
     final text = label.trim();
-    if (text.isEmpty) return Future.value(PartnerRatingsFailureKind.invalid);
-    return _save((repository) => repository.createReason(label: text));
+    if (text.isEmpty) return const RatingsActionResult.failed(PartnerRatingsFailureKind.invalid);
+    RatingReason? existing;
+    final result = await _save((repository, current) async {
+      final created = await repository.createReason(label: text);
+      if (current.any((reason) => reason.id == created.id)) existing = created;
+      return _with(current, created);
+    });
+    final known = existing;
+    return result.succeeded && known != null ? RatingsActionResult.existed(known) : result;
   }
 
-  /// Changes a reason's label. Returns `null` on success.
-  Future<PartnerRatingsFailureKind?> rename(RatingReason reason, String label) {
+  /// Changes a reason's label.
+  Future<RatingsActionResult> rename(RatingReason reason, String label) async {
     final text = label.trim();
-    if (text.isEmpty) return Future.value(PartnerRatingsFailureKind.invalid);
-    if (text == reason.label) return Future.value();
-    return _save((repository) => _put(repository, reason, label: text));
+    if (text.isEmpty) return const RatingsActionResult.failed(PartnerRatingsFailureKind.invalid);
+    if (text == reason.label) return RatingsActionResult.notSent;
+    return _save((repository, current) async => _with(current, await _put(repository, reason, label: text)));
   }
 
-  /// Offers the reason to members or stops offering it. Returns `null` on success.
-  Future<PartnerRatingsFailureKind?> setActive(RatingReason reason, bool active) {
-    if (active == reason.active) return Future.value();
-    return _save((repository) => _put(repository, reason, active: active));
+  /// Offers the reason to members or stops offering it.
+  Future<RatingsActionResult> setActive(RatingReason reason, bool active) async {
+    if (active == reason.active) return RatingsActionResult.notSent;
+    return _save((repository, current) async => _with(current, await _put(repository, reason, active: active)));
   }
 
-  /// Moves a reason one place up or down. Returns `null` on success, also at the edge of the list.
-  Future<PartnerRatingsFailureKind?> move(RatingReason reason, {required bool up}) {
+  /// Moves a reason one place up or down. At the edge of the list nothing happens.
+  ///
+  /// The server refuses an order that does not hold exactly its reasons, which is what happens when
+  /// the list changed elsewhere; the fresh list is then shown and the failure is `reasonsChanged`.
+  Future<RatingsActionResult> move(RatingReason reason, {required bool up}) async {
     final from = state.reasons.indexWhere((item) => item.id == reason.id);
     final to = up ? from - 1 : from + 1;
-    if (from < 0 || to < 0 || to >= state.reasons.length) return Future.value();
+    if (from < 0 || to < 0 || to >= state.reasons.length) return RatingsActionResult.notSent;
     final reordered = [...state.reasons];
     reordered.insert(to, reordered.removeAt(from));
-    return _save((repository) => repository.reorderReasons([for (final item in reordered) item.id]));
+    final result = await _save((repository, _) => repository.reorderReasons([for (final item in reordered) item.id]));
+    final stale = result.failure == PartnerRatingsFailureKind.invalid ||
+        result.failure == PartnerRatingsFailureKind.reasonNotFound;
+    // Only once the fresh list really is on screen.
+    return stale && ref.mounted && state.loadFailure == null
+        ? const RatingsActionResult.failed(PartnerRatingsFailureKind.reasonsChanged)
+        : result;
   }
 
-  static Future<void> _put(
+  static Future<RatingReason> _put(
     AdminPartnerRatingsRepository repository,
     RatingReason reason, {
     String? label,
     bool? active,
-    int? sortOrder,
   }) =>
       repository.updateReason(
         reason.id,
         label: label ?? reason.label,
         active: active ?? reason.active,
-        sortOrder: sortOrder ?? reason.sortOrder,
+        sortOrder: reason.sortOrder,
       );
 
-  /// Sends one change, then shows what the server has now, whether it worked or not.
-  Future<PartnerRatingsFailureKind?> _save(Future<void> Function(AdminPartnerRatingsRepository repository) send) async {
-    if (state.saving || state.loading) return null;
-    state = RatingReasonsState(reasons: state.reasons, loading: false, saving: true);
-    PartnerRatingsFailureKind? failure;
+  /// Sends one change and shows the reasons the server answered.
+  ///
+  /// A refused change fetches the list again, because the refusal may mean the list on screen is
+  /// old; when that fetch fails too, `loadFailure` says the list may be out of date.
+  Future<RatingsActionResult> _save(
+    Future<List<RatingReason>> Function(AdminPartnerRatingsRepository repository, List<RatingReason> current) send,
+  ) async {
+    if (state.saving || state.loading) return RatingsActionResult.notSent;
+    // Read before the first await: the screen may be gone when the server answers.
+    final repository = ref.read(adminPartnerRatingsRepositoryProvider);
+    final current = state.reasons;
+    state = RatingReasonsState(reasons: current, loading: false, saving: true);
     try {
-      await send(_repository);
+      final next = _sorted(await send(repository, current));
+      if (ref.mounted) state = RatingReasonsState(reasons: next, loading: false);
+      return RatingsActionResult.done;
     } on Object catch (error) {
-      failure = _kind(error);
+      final result = RatingsActionResult.failed(_kind(error));
+      if (!ref.mounted) return result;
+      try {
+        final fresh = _sorted(await repository.listReasons());
+        if (ref.mounted) state = RatingReasonsState(reasons: fresh, loading: false);
+      } on Object catch (refetchError) {
+        if (ref.mounted) {
+          state = RatingReasonsState(reasons: current, loading: false, loadFailure: _kind(refetchError));
+        }
+      }
+      return result;
     }
-    var reasons = state.reasons;
-    try {
-      reasons = await _fetch();
-    } on Object {
-      // The list on screen stays; pull-to-refresh fetches it again.
-    }
-    if (ref.mounted) state = RatingReasonsState(reasons: reasons, loading: false);
-    return failure;
   }
 
-  Future<List<RatingReason>> _fetch() async {
-    final reasons = [...await _repository.listReasons()];
+  /// [current] with [changed] in place of the reason of the same id, or added when it is new.
+  static List<RatingReason> _with(List<RatingReason> current, RatingReason changed) => [
+        for (final reason in current) reason.id == changed.id ? changed : reason,
+        if (!current.any((reason) => reason.id == changed.id)) changed,
+      ];
+
+  /// By `sortOrder`; equal numbers keep the order they came in.
+  static List<RatingReason> _sorted(List<RatingReason> reasons) {
     final position = {for (var index = 0; index < reasons.length; index++) reasons[index].id: index};
-    // Equal numbers keep the server's order.
-    reasons.sort((a, b) {
-      final byOrder = a.sortOrder.compareTo(b.sortOrder);
-      return byOrder != 0 ? byOrder : position[a.id]!.compareTo(position[b.id]!);
-    });
-    return reasons;
+    return [...reasons]..sort((a, b) {
+        final byOrder = a.sortOrder.compareTo(b.sortOrder);
+        return byOrder != 0 ? byOrder : position[a.id]!.compareTo(position[b.id]!);
+      });
   }
 
   static PartnerRatingsFailureKind _kind(Object error) =>

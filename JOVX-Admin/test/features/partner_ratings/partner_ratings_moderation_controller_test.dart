@@ -171,8 +171,8 @@ void main() {
     repository.ratings = [fakeRating(1)];
     await open();
 
-    expect(await controller().hide('rating-1', ''), PartnerRatingsFailureKind.reasonRequired);
-    expect(await controller().hide('rating-1', '   \n'), PartnerRatingsFailureKind.reasonRequired);
+    expect((await controller().hide('rating-1', '')).failure, PartnerRatingsFailureKind.reasonRequired);
+    expect((await controller().hide('rating-1', '   \n')).failure, PartnerRatingsFailureKind.reasonRequired);
     expect(repository.writes, isEmpty);
     expect(state().ratings.single.isHidden, isFalse);
   });
@@ -181,7 +181,7 @@ void main() {
     repository.ratings = [fakeRating(1), fakeRating(2)];
     await open();
 
-    expect(await controller().hide('rating-2', '  offensive  '), isNull);
+    expect((await controller().hide('rating-2', '  offensive  ')).failure, isNull);
     expect(repository.writes, ['hide rating-2 "offensive"']);
     expect(ids(), ['rating-1', 'rating-2']);
     final hidden = state().ratings.last;
@@ -213,19 +213,19 @@ void main() {
     await open();
 
     repository.hideFailure = const PartnerRatingsFailure(PartnerRatingsFailureKind.forbidden);
-    expect(await controller().hide('rating-1', 'spam'), PartnerRatingsFailureKind.forbidden);
+    expect((await controller().hide('rating-1', 'spam')).failure, PartnerRatingsFailureKind.forbidden);
     expect(state().ratings.single.isHidden, isFalse);
     expect(state().busyIds, isEmpty);
 
     repository.hideFailure = const PartnerRatingsFailure(PartnerRatingsFailureKind.ratingNotFound);
-    expect(await controller().hide('rating-1', 'spam'), PartnerRatingsFailureKind.ratingNotFound);
+    expect((await controller().hide('rating-1', 'spam')).failure, PartnerRatingsFailureKind.ratingNotFound);
   });
 
   test('restore makes a hidden rating visible and clears the hide reason', () async {
     repository.ratings = [fakeRating(1, hidden: true)];
     await open();
 
-    expect(await controller().restore('rating-1'), isNull);
+    expect((await controller().restore('rating-1')).failure, isNull);
     expect(repository.writes, ['restore rating-1']);
     final restored = state().ratings.single;
     expect(restored.status, PartnerRatingStatus.visible);
@@ -238,7 +238,7 @@ void main() {
     await open();
 
     repository.restoreFailure = const PartnerRatingsFailure(PartnerRatingsFailureKind.conflict);
-    expect(await controller().restore('rating-1'), PartnerRatingsFailureKind.conflict);
+    expect((await controller().restore('rating-1')).failure, PartnerRatingsFailureKind.conflict);
     expect(state().ratings.single.isHidden, isTrue);
     expect(state().busyIds, isEmpty);
   });
@@ -260,5 +260,84 @@ void main() {
     expect(kind('HTTP_401', 401), PartnerRatingsFailureKind.unauthenticated);
     expect(kind('SOMETHING_NEW', 403), PartnerRatingsFailureKind.forbidden);
     expect(kind('SOMETHING_NEW', 500), PartnerRatingsFailureKind.unknown);
+  });
+
+  test('retry repeats the fetch that failed: the first page after a failed refresh', () async {
+    repository.ratings = [for (var number = 1; number <= pageSize + 5; number++) fakeRating(number)];
+    await open();
+    expect(state().hasMore, isTrue);
+
+    repository.listFailure = const PartnerRatingsFailure(PartnerRatingsFailureKind.network);
+    await controller().refresh();
+    expect(state().loadFailure, PartnerRatingsFailureKind.network);
+    expect(state().failedLoadingMore, isFalse);
+    expect(ids().length, pageSize, reason: 'the rows stay on screen');
+
+    repository.ratings.insert(0, fakeRating(0));
+    await controller().retry();
+    expect(repository.calls.last, 'list partner=null status=null offset=0 limit=$pageSize');
+    expect(state().loadFailure, isNull);
+    expect(ids().first, 'rating-0', reason: 'the first page was fetched again');
+  });
+
+  test('retry after a failed refresh works when everything was already shown', () async {
+    repository.ratings = [fakeRating(1)];
+    await open();
+    expect(state().hasMore, isFalse);
+
+    repository.listFailure = const PartnerRatingsFailure(PartnerRatingsFailureKind.network);
+    await controller().refresh();
+    expect(state().loadFailure, PartnerRatingsFailureKind.network);
+
+    await controller().retry();
+    expect(repository.calls.length, 3, reason: 'the retry really asks the server');
+    expect(state().loadFailure, isNull);
+  });
+
+  test('retry repeats the next page after a failed load more', () async {
+    repository.ratings = [for (var number = 1; number <= pageSize + 5; number++) fakeRating(number)];
+    await open();
+
+    repository.listFailure = const PartnerRatingsFailure(PartnerRatingsFailureKind.network);
+    await controller().loadMore();
+    expect(state().failedLoadingMore, isTrue);
+
+    await controller().retry();
+    expect(repository.calls.last, 'list partner=null status=null offset=$pageSize limit=$pageSize');
+    expect(ids().length, pageSize + 5);
+    expect(state().failedLoadingMore, isFalse);
+  });
+
+  test('a second hide of a rating whose change is on its way is ignored, not a success', () async {
+    repository.ratings = [fakeRating(1)];
+    await open();
+
+    final first = controller().hide('rating-1', 'spam');
+    final second = await controller().hide('rating-1', 'again');
+    expect(second.ignored, isTrue);
+    expect(second.succeeded, isFalse);
+
+    expect((await first).succeeded, isTrue);
+    expect(repository.writes, ['hide rating-1 "spam"']);
+  });
+
+  test('a row that leaves the list while the next page is on its way does not make a rating skipped', () async {
+    repository.ratings = [for (var number = 1; number <= pageSize + 5; number++) fakeRating(number)];
+    await open();
+    await controller().setFilter(PartnerRatingStatus.visible);
+
+    // The next page was asked from offset 30; the server answers after it has hidden rating-1,
+    // when its visible list starts one earlier.
+    final hold = repository.holdList = Completer<void>();
+    final page = controller().loadMore();
+    expect(state().loadingMore, isTrue);
+    expect((await controller().hide('rating-1', 'spam')).succeeded, isTrue);
+    hold.complete();
+    await page;
+    await Future<void>.delayed(Duration.zero);
+
+    expect(ids(), [for (var number = 2; number <= pageSize + 5; number++) 'rating-$number']);
+    expect(state().loadingMore, isFalse);
+    expect(state().hasMore, isFalse);
   });
 }
