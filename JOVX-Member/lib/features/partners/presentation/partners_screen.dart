@@ -27,6 +27,7 @@ import '../domain/partner_experience_utils.dart';
 import 'partner_directory_controller.dart';
 import 'partner_details_screen.dart';
 import 'partner_card_parts.dart';
+import 'partner_tier_frame.dart';
 import 'partner_cover_template.dart';
 import '../../../core/widgets/jovx_snack.dart';
 import '../../../core/widgets/jovx_empty_state.dart';
@@ -38,9 +39,12 @@ class PartnersScreen extends StatefulWidget {
   /// The Spring stores directory; tests pass their own.
   final PartnerDirectoryRepository? directoryRepository;
 
-  /// Set to true to open the page on its "featured" chip (Home's "view all"
-  /// of the featured partners). The page turns it back to false once done.
-  static final showFeaturedRequest = ValueNotifier<bool>(false);
+  /// Set to true to open the page on the whole list in the server's order
+  /// (Home's "view all" of the featured partners: the gold partners shown there
+  /// come first, then the other gold, silver, bronze and regular partners).
+  /// Clears the search, the category, the smart filter and "open now". The
+  /// page turns it back to false once done.
+  static final showAllRequest = ValueNotifier<bool>(false);
 
   const PartnersScreen({
     super.key,
@@ -72,21 +76,18 @@ class _PartnersScreenState extends State<PartnersScreen> {
     if (mounted) setState(() {});
   }
 
-  void _featuredRequested() {
-    if (mounted && PartnersScreen.showFeaturedRequest.value) setState(() {});
+  void _showAllRequested() {
+    if (mounted && PartnersScreen.showAllRequest.value) setState(() {});
   }
 
-  /// Applies a pending "show featured" request once the directory has answered:
-  /// the chip exists only when some partner is gold, silver or bronze.
-  void _applyFeaturedRequest(bool hasFeatured) {
-    final request = PartnersScreen.showFeaturedRequest;
-    final answered =
-        directory.status != PartnerDirectoryStatus.idle && !directory.loading;
-    if (!request.value || !answered) return;
-    if (hasFeatured) {
-      category = _featuredCategory;
-      search.clear();
-    }
+  /// Applies a pending "show all" request: the whole list, nothing filtered.
+  void _applyShowAllRequest() {
+    final request = PartnersScreen.showAllRequest;
+    if (!request.value) return;
+    category = 'الكل';
+    filter = PartnerSmartFilter.all;
+    openNowOnly = false;
+    search.clear();
     WidgetsBinding.instance.addPostFrameCallback((_) => request.value = false);
   }
 
@@ -118,7 +119,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
   @override
   void initState() {
     super.initState();
-    PartnersScreen.showFeaturedRequest.addListener(_featuredRequested);
+    PartnersScreen.showAllRequest.addListener(_showAllRequested);
     _screenWatch.start();
     unawaited(ads.load());
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -136,7 +137,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
 
   @override
   void dispose() {
-    PartnersScreen.showFeaturedRequest.removeListener(_featuredRequested);
+    PartnersScreen.showAllRequest.removeListener(_showAllRequested);
     directory.dispose();
     ads.dispose();
     search.dispose();
@@ -231,7 +232,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
         : _dedupePartners(legacy);
     final favorites = controller.experience?.favorites ?? <String>{};
     final hasFeatured = entries.any((entry) => entry.tier != null);
-    _applyFeaturedRequest(hasFeatured);
+    _applyShowAllRequest();
     final featured = category == _featuredCategory;
 
     var rows = partnerDiscoveryRows(
@@ -722,6 +723,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
           controller: controller,
           partner: partner,
           springPartnerId: _entries[partner.id]?.partnerId,
+          tier: _entries[partner.id]?.tier,
           userLatitude: controller.userLatitude,
           userLongitude: controller.userLongitude,
         ),
@@ -925,17 +927,13 @@ class _PartnerGridCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (tier != null)
+                      Positioned.fill(child: PartnerTierFrame(tier: tier!)),
                     Positioned(
                       top: 9,
                       right: 9,
                       child: _DiscountBadge(partner: partner),
                     ),
-                    if (tier != null)
-                      Positioned(
-                        bottom: 8,
-                        right: 9,
-                        child: PartnerTierBadge(tier: tier!),
-                      ),
                     Positioned(
                       top: 0,
                       left: 0,

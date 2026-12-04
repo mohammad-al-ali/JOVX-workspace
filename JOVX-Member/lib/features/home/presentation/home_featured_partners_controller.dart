@@ -11,6 +11,10 @@ class HomeFeaturedPartnersController extends ChangeNotifier {
     this.repository = const SpringPartnerDirectoryRepository(),
   });
 
+  /// Home shows at most three featured partners (owner decision 2026-12-04).
+  /// Which ones, and in what order, is the server's choice.
+  static const homeLimit = 3;
+
   List<FeaturedPartner> partners = const [];
   bool loading = false;
 
@@ -24,7 +28,7 @@ class HomeFeaturedPartnersController extends ChangeNotifier {
     loading = true;
     _notify();
     try {
-      partners = await repository.featured();
+      partners = await repository.featured(limit: homeLimit);
     } catch (_) {
       // Home stays usable; the strip is extra, not essential.
     } finally {
