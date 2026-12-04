@@ -71,7 +71,7 @@ abstract class PublicPartnerControllerClient {
 
   /// Stores directory with tiers
   ///
-  /// Public. Active stores of active partners. Without an explicit sort (also with q, cityId or categoryId) the order is gold, silver, bronze, then regular; inside each tier partners take daily turns (the same order for everyone during one Damascus day, shown in 'day') and a partner's stores stay together; regular partners are by name. An explicit sort (NEAREST, DISCOUNT_DESC, NAME) is kept exactly, with no tier priority. q matches the store name, the category name or a product name (Arabic normalization). tier: FEATURED (gold, silver, bronze), GOLD, SILVER, BRONZE or REGULAR. lat and lng come together; NEAREST needs both and distanceMeters is set whenever they are given. 400 INVALID_QUERY for a bad sort, tier, limit, offset, text longer than 100, one of lat/lng alone, or NEAREST without both.
+  /// Public. Active stores of active partners. Without an explicit sort (also with q, cityId or categoryId) the order is gold, silver, bronze, then regular; inside each tier partners take daily turns (the same order for everyone during one Damascus day, shown in 'day') and a partner's stores stay together; regular partners are by name. An explicit sort (NEAREST, DISCOUNT_DESC, NAME) is kept exactly, with no tier priority. q matches the store name, the category name or a product name (Arabic normalization). tier: FEATURED (gold, silver, bronze), GOLD, SILVER, BRONZE or REGULAR. lat and lng come together; NEAREST needs both and distanceMeters is set whenever they are given. 400 INVALID_QUERY for a bad sort, tier, limit, offset, text longer than 100, one of lat/lng alone, or NEAREST without both. Each store carries its partner's id and rating (ratingAverage null and ratingCount 0 while the partner has no visible rating).
   @GET('/api/v1/public/stores')
   Future<PublicStorePage> publicStores({
     @Extras()
@@ -186,7 +186,7 @@ abstract class PublicPartnerControllerClient {
 
   /// Home: featured partners
   ///
-  /// Public. Up to 6 featured partners (gold, then silver, then bronze, with the same daily turns as the stores list), already in display order, one card per partner with its first store and how many stores it has in the chosen city (or in all). The 'view all' page is GET /public/stores?tier=FEATURED (same cityId). 400 INVALID_QUERY when limit is outside 1-6.
+  /// Public. Up to 6 featured partners (gold, then silver, then bronze, with the same daily turns as the stores list), already in display order, one card per partner with its first store and how many stores it has in the chosen city (or in all). The 'view all' page is GET /public/stores?tier=FEATURED (same cityId). Each card carries its partner's id and rating like the stores list. 400 INVALID_QUERY when limit is outside 1-6.
   @GET('/api/v1/public/home/featured-partners')
   Future<FeaturedPartnerList> publicFeaturedPartners({
     @Extras()
