@@ -27,7 +27,7 @@ public final class RatingDtos {
    * The signed-in account's own rating of a partner. reasonId and reasonLabel are null without a reason. hidden: true
    * while administration hides the rating (it then counts nowhere); a change keeps it hidden.
    */
-  @Schema(requiredProperties = {"partnerId", "stars", "reasonId", "reasonLabel", "hidden", "createdAt", "updatedAt"})
+  @Schema(requiredProperties = {"partnerId", "stars", "hidden", "createdAt", "updatedAt"})
   public record MemberRatingView(
       UUID partnerId,
       int stars,
@@ -44,7 +44,7 @@ public final class RatingDtos {
   public record StarCount(int stars, int count) {}
 
   /** memberName is the rater's name; reasonLabel is null without a reason; updatedAt is the rater's latest change. */
-  @Schema(requiredProperties = {"memberName", "stars", "reasonLabel", "updatedAt"})
+  @Schema(requiredProperties = {"memberName", "stars", "updatedAt"})
   public record PublicRatingItem(
       String memberName,
       int stars,
@@ -55,7 +55,7 @@ public final class RatingDtos {
    * One partner's visible ratings. average: stars to one decimal place (half up), null while count is 0.
    * distribution: always five entries, stars 1 to 5 in that order. items: newest change first, a page of them.
    */
-  @Schema(requiredProperties = {"partnerId", "average", "count", "distribution", "offset", "limit", "items"})
+  @Schema(requiredProperties = {"partnerId", "count", "distribution", "offset", "limit", "items"})
   public record PartnerRatingPage(
       UUID partnerId,
       @Schema(types = {"number", "null"}) BigDecimal average,
@@ -75,8 +75,7 @@ public final class RatingDtos {
    * Any rating, hidden ones included. partnerName and memberName are null when the partner or the account cannot be
    * read any more. The hidden fields are set only while status is HIDDEN.
    */
-  @Schema(requiredProperties = {"id", "partnerId", "partnerName", "accountId", "memberName", "stars", "reasonId",
-      "reasonLabel", "status", "hiddenReason", "hiddenBy", "hiddenAt", "createdAt", "updatedAt"})
+  @Schema(requiredProperties = {"id", "partnerId", "accountId", "stars", "status", "createdAt", "updatedAt"})
   public record AdminRatingView(
       UUID id,
       UUID partnerId,

@@ -15671,7 +15671,7 @@
             "format" : "date-time"
           }
         },
-        "required" : [ "createdAt", "hidden", "partnerId", "reasonId", "reasonLabel", "stars", "updatedAt" ]
+        "required" : [ "createdAt", "hidden", "partnerId", "stars", "updatedAt" ]
       },
       "EnrolDeviceRequest" : {
         "type" : "object",
@@ -17437,7 +17437,7 @@
             "format" : "date-time"
           }
         },
-        "required" : [ "accountId", "createdAt", "hiddenAt", "hiddenBy", "hiddenReason", "id", "memberName", "partnerId", "partnerName", "reasonId", "reasonLabel", "stars", "status", "updatedAt" ]
+        "required" : [ "accountId", "createdAt", "id", "partnerId", "stars", "status", "updatedAt" ]
       },
       "HideRatingRequest" : {
         "type" : "object",
@@ -18170,7 +18170,7 @@
             }
           }
         },
-        "required" : [ "average", "count", "distribution", "items", "limit", "offset", "partnerId" ]
+        "required" : [ "count", "distribution", "items", "limit", "offset", "partnerId" ]
       },
       "PublicRatingItem" : {
         "type" : "object",
@@ -18190,7 +18190,7 @@
             "format" : "date-time"
           }
         },
-        "required" : [ "memberName", "reasonLabel", "stars", "updatedAt" ]
+        "required" : [ "memberName", "stars", "updatedAt" ]
       },
       "StarCount" : {
         "type" : "object",

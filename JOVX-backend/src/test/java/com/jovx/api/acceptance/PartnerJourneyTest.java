@@ -35,6 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
 class PartnerJourneyTest {
     static final String DATABASE="jovx_partner_test_"+UUID.randomUUID().toString().replace("-","");
     static final String OPTIONS="?connectTimeout=5&socketTimeout=15&options=-c%20TimeZone=UTC";
+    // Four digits after +1202555 (202-555-0120 onwards): a fifth digit is not a valid number and fails the call.
     static final AtomicInteger PHONE=new AtomicInteger(120);
     static final JsonMapper JSON=JsonMapper.builder().build();
     static final Instant START=Instant.now().truncatedTo(ChronoUnit.SECONDS);
@@ -115,7 +116,7 @@ class PartnerJourneyTest {
     }
     record Person(UUID id,String phone){}
     Person account(AccountRole role){
-        var person=new Person(UUID.randomUUID(),"+12025550"+PHONE.getAndIncrement());
+        var person=new Person(UUID.randomUUID(),String.format("+1202555%04d",PHONE.getAndIncrement()));
         accounts.create(person.id(),"Test person",person.phone(),role,"048291");return person;
     }
     record Response(int status,JsonNode json,HttpHeaders headers) {
@@ -142,7 +143,7 @@ class PartnerJourneyTest {
         body.put("discountPercent",10);body.put("cityId",CITY);body.put("addressId",ADDRESS);
         return body;
     }
-    String nextPhone(){return "+12025550"+PHONE.getAndIncrement();}
+    String nextPhone(){return String.format("+1202555%04d",PHONE.getAndIncrement());}
     Response create(String access,String phone) throws Exception {return call("POST","/api/v1/admin/partners",registration(phone),access);}
     void activate(String access,Response created) throws Exception {
         assertEquals(204,call("POST","/api/v1/admin/partners/"+created.text("partnerId")+"/activate",null,access).status());
