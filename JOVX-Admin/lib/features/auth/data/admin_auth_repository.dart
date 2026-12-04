@@ -56,12 +56,15 @@ final class ApiAdminAuthRepository implements AdminAuthRepository {
     try {
       view = await api.sessionController.session();
     } on DioException catch (error) {
-      final failure = ApiFailure.from(error);
-      if (failure.isUnauthenticated || failure.isForbidden) {
-        await tokens.clear();
+      // The shared interceptor already refreshed on 401 and cleared the tokens only if the
+      // server refused the refresh token. Tokens still stored mean the refresh could not
+      // complete (no network, 5xx, 429) or a proxy answered: keep the session, let the
+      // caller offer a retry.
+      if (await tokens.read() == null) {
+        await _dropLegacy();
         return null;
       }
-      throw failure;
+      throw ApiFailure.from(error);
     }
     final role = _role(view.authorities ?? const []);
     final id = view.subject ?? '';
