@@ -3616,6 +3616,474 @@
         }
       }
     },
+    "/api/v1/admin/ads/placements/{code}" : {
+      "put" : {
+        "tags" : [ "ad-administration-controller" ],
+        "summary" : "Switch an ad place on or off",
+        "description" : "Off: the place answers no ads whatever its campaigns. Asking for the current state changes nothing. 400 INVALID_PLACEMENT.",
+        "operationId" : "setAdPlacement",
+        "parameters" : [ {
+          "name" : "code",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdPlacementRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdPlacementView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/ads/campaigns/{campaignId}" : {
+      "get" : {
+        "tags" : [ "ad-administration-controller" ],
+        "summary" : "Read one ad campaign",
+        "description" : "404 AD_CAMPAIGN_NOT_FOUND.",
+        "operationId" : "adminAdCampaign",
+        "parameters" : [ {
+          "name" : "campaignId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdCampaignView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "ad-administration-controller" ],
+        "summary" : "Edit an ad campaign",
+        "description" : "Replaces every field except the image and the status. 404 AD_CAMPAIGN_NOT_FOUND; 409 AD_CAMPAIGN_ARCHIVED. title: 1-80 characters once trimmed, one line (400 INVALID_AD_TITLE); subtitle: optional, up to 160 (400 INVALID_AD_SUBTITLE); destinationType PARTNER or PRODUCT with destinationId, NONE without (400 INVALID_AD_DESTINATION); the partner or store product must exist (400 AD_DESTINATION_NOT_FOUND) and the partner not be terminated (409 AD_PARTNER_TERMINATED); placements: one or more of HOME_TOP, PARTNERS_LIST, STORE_TOP (400 INVALID_PLACEMENT); startsAt and endsAt are instants (UTC), endsAt after startsAt and after now, startsAt at most 366 days ahead (400 INVALID_AD_WINDOW, AD_WINDOW_ENDED), at most 366 days long (400 AD_WINDOW_TOO_LONG); priority 1-100, higher shown first.",
+        "operationId" : "updateAdCampaign",
+        "parameters" : [ {
+          "name" : "campaignId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateAdCampaignRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdCampaignView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/ads/campaigns/{campaignId}/status" : {
+      "put" : {
+        "tags" : [ "ad-administration-controller" ],
+        "summary" : "Pause, resume or archive an ad campaign",
+        "description" : "ACTIVE resumes, PAUSED pauses, ARCHIVED is final. Asking for the current status changes nothing. 400 INVALID_AD_STATUS; 404 AD_CAMPAIGN_NOT_FOUND; 409 AD_CAMPAIGN_ARCHIVED.",
+        "operationId" : "setAdCampaignStatus",
+        "parameters" : [ {
+          "name" : "campaignId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdCampaignStatusRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdCampaignView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/ads/campaigns/{campaignId}/image" : {
+      "put" : {
+        "tags" : [ "ad-administration-controller" ],
+        "summary" : "Upload or replace an ad campaign's image",
+        "description" : "Multipart part 'file': JPEG or PNG up to 2 MB; stored re-encoded as JPEG (at most 1200 px on the long side) without metadata. 400 IMAGE_TOO_LARGE, IMAGE_TYPE_NOT_ALLOWED or IMAGE_UNREADABLE; 404 AD_CAMPAIGN_NOT_FOUND; 409 AD_CAMPAIGN_ARCHIVED, or IMAGE_UPLOAD_IN_PROGRESS while another upload of this administrator runs; 413 IMAGE_TOO_LARGE above the request limit; 502 IMAGE_STORAGE_FAILED; 503 IMAGE_STORAGE_NOT_CONFIGURED or IMAGE_PROCESSING_BUSY. A refused call keeps the previous image.",
+        "operationId" : "uploadAdCampaignImage",
+        "parameters" : [ {
+          "name" : "campaignId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdCampaignView"
+                }
+              }
+            }
+          },
+          "413" : {
+            "description" : "IMAGE_TOO_LARGE: over the request limit",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502" : {
+            "description" : "IMAGE_STORAGE_FAILED",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "IMAGE_STORAGE_NOT_CONFIGURED or IMAGE_PROCESSING_BUSY",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/account/pin" : {
       "put" : {
         "tags" : [ "account-controller" ],
@@ -3899,6 +4367,89 @@
             }
           },
           "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/ads/events" : {
+      "post" : {
+        "tags" : [ "public-ads-controller" ],
+        "summary" : "Count one view or click of an ad",
+        "description" : "Public, no personal data: only daily totals per campaign and place are kept. eventId is made by the app once per event; sending it again (a retry) is accepted and counted once, for two days. Only a campaign in force in that place, with the place switched on, is counted: otherwise 404 AD_NOT_IN_FORCE (the app ignores it). 400 INVALID_PLACEMENT, INVALID_AD_EVENT (type not VIEW or CLICK) or INVALID_REQUEST. 429 AD_EVENTS_RATE_LIMITED with Retry-After when one campaign, place and type passes 600 counted events in a minute (shared by every caller).",
+        "operationId" : "recordAdEvent",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdEventRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Counted, or already counted"
+          },
+          "400" : {
+            "description" : "INVALID_PLACEMENT, INVALID_AD_EVENT or INVALID_REQUEST",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "AD_NOT_IN_FORCE",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "AD_EVENTS_RATE_LIMITED",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
             "description" : "Error",
             "content" : {
               "application/json" : {
@@ -9300,6 +9851,189 @@
         }
       }
     },
+    "/api/v1/admin/ads/campaigns" : {
+      "get" : {
+        "tags" : [ "ad-administration-controller" ],
+        "summary" : "List ad campaigns",
+        "description" : "Newest first. 400 INVALID_AD_STATUS, INVALID_PLACEMENT, or INVALID_QUERY for offset outside 0-10000 or limit outside 1-100.",
+        "operationId" : "adminAdCampaigns",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ACTIVE", "PAUSED", "ARCHIVED" ]
+          }
+        }, {
+          "name" : "placement",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "HOME_TOP", "PARTNERS_LIST", "STORE_TOP" ]
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "description" : "0 to 10000 (default 0)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "description" : "1 to 100 (default 20)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdCampaignPage"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "ad-administration-controller" ],
+        "summary" : "Create an ad campaign",
+        "description" : "Created ACTIVE but shown only once its image is uploaded. Retrying with the same requestId returns the campaign already created. title: 1-80 characters once trimmed, one line (400 INVALID_AD_TITLE); subtitle: optional, up to 160 (400 INVALID_AD_SUBTITLE); destinationType PARTNER or PRODUCT with destinationId, NONE without (400 INVALID_AD_DESTINATION); the partner or store product must exist (400 AD_DESTINATION_NOT_FOUND) and the partner not be terminated (409 AD_PARTNER_TERMINATED); placements: one or more of HOME_TOP, PARTNERS_LIST, STORE_TOP (400 INVALID_PLACEMENT); startsAt and endsAt are instants (UTC), endsAt after startsAt and after now, startsAt at most 366 days ahead (400 INVALID_AD_WINDOW, AD_WINDOW_ENDED), at most 366 days long (400 AD_WINDOW_TOO_LONG); priority 1-100, higher shown first.",
+        "operationId" : "createAdCampaign",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateAdCampaignRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdCampaignView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/account-deletions/{id}/processing" : {
       "post" : {
         "tags" : [ "account-deletion-controller" ],
@@ -10602,6 +11336,90 @@
         }
       }
     },
+    "/api/v1/public/images/ads/{campaignId}/{file}" : {
+      "get" : {
+        "tags" : [ "public-ads-controller" ],
+        "operationId" : "adImage",
+        "parameters" : [ {
+          "name" : "campaignId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "file",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/public/home/top-discounts" : {
       "get" : {
         "tags" : [ "top-discount-controller" ],
@@ -10728,6 +11546,86 @@
           },
           "400" : {
             "description" : "INVALID_QUERY",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/ads" : {
+      "get" : {
+        "tags" : [ "public-ads-controller" ],
+        "summary" : "Ads of one place in the member app",
+        "description" : "Public. Up to 5 ads in display order: higher priority first; equal priorities take daily turns (the same order for everyone during one Asia/Damascus day). HOME_TOP is shown as a carousel, the other places one at a time. items is empty when the place is switched off or has no campaign in force: the app then hides the place. A campaign is in force when it is active (not paused or archived), has its image and now is between startsAt (included) and endsAt (excluded). PARTNER ads give the store to open in destinationId and storeId; PRODUCT ads the product id and its store; an ad whose partner or product is no longer shown to members is left out. 400 INVALID_PLACEMENT for a missing or unknown place.",
+        "operationId" : "publicAds",
+        "parameters" : [ {
+          "name" : "placement",
+          "in" : "query",
+          "description" : "HOME_TOP, PARTNERS_LIST or STORE_TOP",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "HOME_TOP", "PARTNERS_LIST", "STORE_TOP" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicAdList"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "INVALID_PLACEMENT",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -13874,6 +14772,176 @@
         }
       }
     },
+    "/api/v1/admin/ads/placements" : {
+      "get" : {
+        "tags" : [ "ad-administration-controller" ],
+        "summary" : "List the ad places with their switch",
+        "description" : "campaignsInForce counts the campaigns that would show if the place is on.",
+        "operationId" : "adminAdPlacements",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/AdPlacementView"
+                  }
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/ads/campaigns/{campaignId}/stats" : {
+      "get" : {
+        "tags" : [ "ad-administration-controller" ],
+        "summary" : "Views and clicks of an ad campaign",
+        "description" : "Totals, totals per place and the counts of each day and place with at least one event, between from and to (YYYY-MM-DD, Asia/Damascus days, both included, at most 366 days). Defaults: to today, from 29 days before to. 400 INVALID_DATE_RANGE; 404 AD_CAMPAIGN_NOT_FOUND.",
+        "operationId" : "adCampaignStats",
+        "parameters" : [ {
+          "name" : "campaignId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "from",
+          "in" : "query",
+          "description" : "YYYY-MM-DD",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "description" : "YYYY-MM-DD",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdCampaignStats"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/account-deletions" : {
       "get" : {
         "tags" : [ "account-deletion-controller" ],
@@ -15112,6 +16180,162 @@
         },
         "required" : [ "mode" ]
       },
+      "AdPlacementRequest" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "enabled" ]
+      },
+      "AdPlacementView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "enum" : [ "HOME_TOP", "PARTNERS_LIST", "STORE_TOP" ]
+          },
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "campaignsInForce" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "campaignsInForce", "code", "enabled", "updatedAt" ]
+      },
+      "UpdateAdCampaignRequest" : {
+        "type" : "object",
+        "properties" : {
+          "title" : {
+            "type" : "string",
+            "maxLength" : 400,
+            "minLength" : 0
+          },
+          "subtitle" : {
+            "type" : "string",
+            "maxLength" : 400,
+            "minLength" : 0
+          },
+          "destinationType" : {
+            "type" : "string",
+            "enum" : [ "PARTNER", "PRODUCT", "NONE" ],
+            "maxLength" : 16,
+            "minLength" : 0
+          },
+          "destinationId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "placements" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 32,
+              "minLength" : 0
+            },
+            "maxItems" : 3,
+            "minItems" : 1
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "priority" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        },
+        "required" : [ "destinationType", "endsAt", "placements", "priority", "startsAt", "title" ]
+      },
+      "AdCampaignView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "subtitle" : {
+            "type" : [ "string", "null" ]
+          },
+          "imageUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "destinationType" : {
+            "type" : "string",
+            "enum" : [ "PARTNER", "PRODUCT", "NONE" ]
+          },
+          "destinationId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "placements" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "priority" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "ACTIVE", "PAUSED", "ARCHIVED" ]
+          },
+          "inForce" : {
+            "type" : "boolean"
+          },
+          "createdBy" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "createdAt", "createdBy", "destinationId", "destinationType", "endsAt", "id", "imageUrl", "inForce", "placements", "priority", "startsAt", "status", "subtitle", "title", "updatedAt" ]
+      },
+      "AdCampaignStatusRequest" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string",
+            "enum" : [ "ACTIVE", "PAUSED", "ARCHIVED" ],
+            "maxLength" : 16,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "status" ]
+      },
       "PinChange" : {
         "type" : "object",
         "properties" : {
@@ -15179,6 +16403,32 @@
             "type" : "string"
           }
         }
+      },
+      "AdEventRequest" : {
+        "type" : "object",
+        "properties" : {
+          "eventId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "campaignId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "placement" : {
+            "type" : "string",
+            "enum" : [ "HOME_TOP", "PARTNERS_LIST", "STORE_TOP" ],
+            "maxLength" : 32,
+            "minLength" : 0
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "VIEW", "CLICK" ],
+            "maxLength" : 16,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "campaignId", "eventId", "placement", "type" ]
       },
       "TopupRequest" : {
         "type" : "object",
@@ -16546,6 +17796,60 @@
           }
         }
       },
+      "CreateAdCampaignRequest" : {
+        "type" : "object",
+        "properties" : {
+          "requestId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "title" : {
+            "type" : "string",
+            "maxLength" : 400,
+            "minLength" : 0
+          },
+          "subtitle" : {
+            "type" : "string",
+            "maxLength" : 400,
+            "minLength" : 0
+          },
+          "destinationType" : {
+            "type" : "string",
+            "enum" : [ "PARTNER", "PRODUCT", "NONE" ],
+            "maxLength" : 16,
+            "minLength" : 0
+          },
+          "destinationId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "placements" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 32,
+              "minLength" : 0
+            },
+            "maxItems" : 3,
+            "minItems" : 1
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "priority" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        },
+        "required" : [ "destinationType", "endsAt", "placements", "priority", "requestId", "startsAt", "title" ]
+      },
       "AdminDeletionView" : {
         "type" : "object",
         "properties" : {
@@ -17035,6 +18339,53 @@
             }
           }
         }
+      },
+      "PublicAd" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "placement" : {
+            "type" : "string",
+            "enum" : [ "HOME_TOP", "PARTNERS_LIST", "STORE_TOP" ]
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "subtitle" : {
+            "type" : [ "string", "null" ]
+          },
+          "imageUrl" : {
+            "type" : "string"
+          },
+          "destinationType" : {
+            "type" : "string",
+            "enum" : [ "PARTNER", "PRODUCT", "NONE" ]
+          },
+          "destinationId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "storeId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "destinationId", "destinationType", "id", "imageUrl", "placement", "storeId", "subtitle", "title" ]
+      },
+      "PublicAdList" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PublicAd"
+            }
+          }
+        },
+        "required" : [ "items" ]
       },
       "StoreRef" : {
         "type" : "object",
@@ -18513,6 +19864,108 @@
             "type" : "boolean"
           }
         }
+      },
+      "AdCampaignPage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdCampaignView"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "limit" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "limit", "offset", "total" ]
+      },
+      "AdCampaignStats" : {
+        "type" : "object",
+        "properties" : {
+          "campaignId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "from" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "to" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "views" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "clicks" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "placements" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdPlacementCount"
+            }
+          },
+          "days" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdDayCount"
+            }
+          }
+        },
+        "required" : [ "campaignId", "clicks", "days", "from", "placements", "to", "views" ]
+      },
+      "AdDayCount" : {
+        "type" : "object",
+        "properties" : {
+          "day" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "placement" : {
+            "type" : "string",
+            "enum" : [ "HOME_TOP", "PARTNERS_LIST", "STORE_TOP" ]
+          },
+          "views" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "clicks" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "clicks", "day", "placement", "views" ]
+      },
+      "AdPlacementCount" : {
+        "type" : "object",
+        "properties" : {
+          "placement" : {
+            "type" : "string",
+            "enum" : [ "HOME_TOP", "PARTNERS_LIST", "STORE_TOP" ]
+          },
+          "views" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "clicks" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "clicks", "placement", "views" ]
       },
       "ApiError" : {
         "type" : "object",

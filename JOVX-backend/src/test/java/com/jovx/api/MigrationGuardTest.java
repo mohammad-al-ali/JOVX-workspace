@@ -46,4 +46,20 @@ class MigrationGuardTest {
         "CREATE TABLE \"partner_tier_changes\"", "\"old_tier\"", "\"sales\" ADD COLUMN \"partner_tier\""))
       assertTrue(sql.contains(needed), "V31 does not contain: " + needed);
   }
+
+  /** The ads module reads and writes only V33 tables: without them every ad route fails. */
+  @Test
+  void theAdsMigrationV33IsPresentAndCarriesWhatTheCodeReads() throws Exception {
+    var found = migrations().stream().filter(r -> Objects.requireNonNull(r.getFilename()).startsWith("V33__")).toList();
+    assertEquals(1, found.size(),
+        "V33__ads.sql is missing from src/main/resources/db/postgresql: the ads module needs it,"
+            + " and `backend-migrate` must apply it before this code reaches main");
+    var sql = new String(found.getFirst().getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+    for (String needed : List.of(
+        "SET LOCAL lock_timeout", "(46,'ads.manage'", "CREATE TABLE \"ad_placements\"", "'HOME_TOP'", "'PARTNERS_LIST'",
+        "'STORE_TOP'", "CREATE TABLE \"ad_campaigns\"", "\"request_id\"", "\"image_key\"",
+        "CREATE TABLE \"ad_campaign_placements\"", "CREATE TABLE \"ad_daily_counts\"",
+        "CREATE TABLE \"ad_event_receipts\"", "CREATE TABLE \"ad_admin_events\""))
+      assertTrue(sql.contains(needed), "V33 does not contain: " + needed);
+  }
 }
