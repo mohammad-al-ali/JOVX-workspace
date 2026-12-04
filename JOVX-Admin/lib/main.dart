@@ -5,15 +5,18 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:jovx_api_client/jovx_api_client.dart';
 
 import 'core/brand/admin_brand_mark.dart';
 import 'core/diagnostics/admin_performance_telemetry.dart';
-import 'core/network/admin_api.dart';
+import 'core/network/api_providers.dart';
 import 'core/theme/admin_theme.dart';
 import 'data/admin_repository.dart';
 import 'features/app_update/presentation/app_update_gate.dart';
 import 'features/app_update/presentation/app_update_strings.dart';
+import 'features/auth/admin_auth_providers.dart';
 import 'features/auth/admin_login_screen.dart';
+import 'features/auth/data/admin_auth_repository.dart';
 import 'features/notifications/admin_push_service.dart';
 import 'features/shell/admin_shell.dart';
 
@@ -59,16 +62,17 @@ class JovxAdminApp extends StatelessWidget {
   }
 }
 
-class AdminRoot extends StatefulWidget {
+class AdminRoot extends ConsumerStatefulWidget {
   final AdminRepository? repository;
   const AdminRoot({super.key, this.repository});
   @override
-  State<AdminRoot> createState() => _AdminRootState();
+  ConsumerState<AdminRoot> createState() => _AdminRootState();
 }
 
-class _AdminRootState extends State<AdminRoot> {
+class _AdminRootState extends ConsumerState<AdminRoot> {
   late final AdminRepository repository =
       widget.repository ?? AdminRepository();
+  late final AdminAuthRepository auth = ref.read(adminAuthRepositoryProvider);
   AdminLoginResult? login;
   bool loading = true;
   String error = '';
@@ -81,6 +85,18 @@ class _AdminRootState extends State<AdminRoot> {
     bootstrap();
   }
 
+  /// The Spring server could not refresh the session: back to sign-in.
+  void _sessionExpired() {
+    if (!mounted || login == null) return;
+    authEpoch++;
+    Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+    setState(() {
+      login = null;
+      loading = false;
+      error = 'انتهت جلسة الإدارة. سجّل الدخول من جديد.';
+    });
+  }
+
   Future<void> bootstrap() async {
     final epoch = ++authEpoch;
     if (mounted)
@@ -90,13 +106,22 @@ class _AdminRootState extends State<AdminRoot> {
       });
     final stopwatch = Stopwatch()..start();
     try {
-      final restored = await repository.bootstrap();
+      final identity = await auth.restore();
       if (!mounted || epoch != authEpoch) return;
-      login = restored;
-      if (login != null)
+      // The dashboard overview still comes from the legacy console, which no
+      // longer has a session: it starts empty.
+      login = identity == null
+          ? null
+          : AdminLoginResult(identity: identity, overview: const {});
+      if (login != null) {
         unawaited(AdminPushService.instance.register(repository));
-    } on AdminApiException catch (e) {
-      if (epoch == authEpoch) error = adminErrorText(e);
+      }
+    } on ApiFailure catch (e) {
+      if (epoch == authEpoch) {
+        error = e.isNetwork
+            ? 'تعذر الاتصال بالشبكة.'
+            : 'تعذر استعادة جلسة الإدارة.';
+      }
     } catch (_) {
       if (epoch == authEpoch) error = 'تعذر استعادة جلسة الإدارة.';
     } finally {
@@ -117,7 +142,7 @@ class _AdminRootState extends State<AdminRoot> {
     authEpoch++;
     unawaited(AdminPushService.instance.unregister());
     try {
-      final clearing = repository.logout();
+      final clearing = auth.signOut();
       if (mounted) {
         Navigator.of(
           context,
@@ -142,6 +167,7 @@ class _AdminRootState extends State<AdminRoot> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(sessionExpiredProvider, (_, _) => _sessionExpired());
     if (loading) {
       return const Scaffold(
         body: Center(
@@ -212,7 +238,7 @@ class _AdminRootState extends State<AdminRoot> {
             ),
           Expanded(
             child: AdminLoginScreen(
-              repository: repository,
+              auth: auth,
               onLoggedIn: (value) {
                 unawaited(AdminPushService.instance.register(repository));
                 setState(() {
