@@ -444,7 +444,10 @@ void main() {
       WidgetTester tester,
       PartnerDirectoryRepository repo, {
       double width = 390,
+      double textScale = 1,
     }) async {
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       SharedPreferences.setMockInitialValues({});
       const channel = MethodChannel(
         'plugins.it_nomads.com/flutter_secure_storage',
@@ -512,7 +515,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('a rated partner shows its rating on the card', (
+    testWidgets('a rated partner shows its average and count under the name', (
       tester,
     ) async {
       await pump(
@@ -524,54 +527,124 @@ void main() {
           ], total: 2),
         ]),
       );
-      final rated = find.descendant(
-        of: find.byKey(const ValueKey<String>('partner-card-a')),
+      final card = find.byKey(const ValueKey<String>('partner-card-a'));
+      final badge = find.descendant(
+        of: card,
         matching: find.byType(PartnerRatingBadge),
       );
       expect(
-        find.descendant(of: rated, matching: find.text('4.3')),
+        find.descendant(of: badge, matching: find.text('4.3')),
         findsOneWidget,
       );
-      // The card is narrow: the count stays out of the badge.
-      expect(find.text('(27)'), findsNothing);
-      // Nobody rated the other partner: its badge draws nothing.
+      expect(
+        find.descendant(of: badge, matching: find.text('(27)')),
+        findsOneWidget,
+      );
+      // Under the name, so below the picture and not on it.
+      final name = tester.getRect(
+        find.descendant(of: card, matching: find.text('متجر a')),
+      );
+      expect(tester.getRect(badge).top, greaterThanOrEqualTo(name.bottom));
+      // Nobody rated the other partner: its line is kept, empty, so both
+      // cards have one height.
+      final other = find.byKey(const ValueKey<String>('partner-card-b'));
+      expect(
+        find.descendant(
+          of: other,
+          matching: find.byKey(const Key('partner-rating-line')),
+        ),
+        findsOneWidget,
+      );
       expect(find.byIcon(Icons.star_rounded), findsOneWidget);
+      expect(tester.getSize(other).height, tester.getSize(card).height);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('on the narrowest two-column card the rating does not cover '
-        'the tier', (tester) async {
+    testWidgets('a grid without ratings keeps the card as it was', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        _Directory([
+          DirectoryPage([_store('a'), _store('b')], total: 2),
+        ]),
+      );
+      expect(find.byKey(const Key('partner-rating-line')), findsNothing);
+      final unrated = tester.getSize(
+        find.byKey(const ValueKey<String>('partner-card-a')),
+      );
+
+      // A new page, not the first one rebuilt.
+      await tester.pumpWidget(const SizedBox());
       await pump(
         tester,
         _Directory([
           DirectoryPage([
-            _store(
-              'a',
-              tier: PartnerTier.bronze,
-              partnerId: 'p-a',
-              average: 4.26,
-              ratings: 12345,
-            ),
+            _store('a', partnerId: 'p-a', average: 5, ratings: 1),
             _store('b'),
           ], total: 2),
         ]),
-        width: 338,
       );
-      final card = find.byKey(const ValueKey<String>('partner-card-a'));
-      expect(tester.getSize(card).width, lessThan(150));
-      final tier = tester.getRect(
-        find.descendant(
-          of: card,
-          matching: find.byKey(const ValueKey('partner-tier-bronze')),
-        ),
+      final rated = tester.getSize(
+        find.byKey(const ValueKey<String>('partner-card-a')),
       );
-      final rating = tester.getRect(
-        find.descendant(of: card, matching: find.byType(PartnerRatingBadge)),
-      );
-      expect(rating.width, greaterThan(0));
-      expect(tier.overlaps(rating), isFalse);
-      expect(tester.takeException(), isNull);
+      expect(rated.height, greaterThan(unrated.height));
+      expect(rated.height - unrated.height, lessThan(24));
     });
+
+    for (final (width, scale) in const [(338.0, 1.0), (390.0, 1.3), (338.0, 1.3)]) {
+      for (final rated in const [true, false]) {
+        testWidgets('the card does not overflow at $width px, text scale '
+            '$scale, ${rated ? 'with' : 'without'} a rating', (tester) async {
+          const long = 'مطعم الشام الكبير للمأكولات الشرقية والغربية والحلويات';
+          await pump(
+            tester,
+            _Directory([
+              DirectoryPage([
+                DirectoryStore(
+                  id: 'a',
+                  name: long,
+                  category: 'الطعام',
+                  discountPercent: 12.5,
+                  tier: PartnerTier.bronze,
+                  partnerId: 'p-a',
+                  ratingAverage: rated ? 4.26 : null,
+                  ratingCount: rated ? 12345 : 0,
+                ),
+                _store('b', tier: PartnerTier.gold),
+              ], total: 2),
+            ]),
+            width: width,
+            textScale: scale,
+          );
+          final card = find.byKey(const ValueKey<String>('partner-card-a'));
+          expect(card, findsOneWidget);
+          // No overflow error, and everything stays inside the card.
+          expect(tester.takeException(), isNull);
+          final box = tester.getRect(card);
+          final name = find.descendant(of: card, matching: find.text(long));
+          expect(tester.widget<Text>(name).overflow, TextOverflow.ellipsis);
+          expect(box.contains(tester.getRect(name).bottomLeft), isTrue);
+          final badge = find.descendant(
+            of: card,
+            matching: find.byType(PartnerRatingBadge),
+          );
+          if (rated) {
+            final rect = tester.getRect(badge);
+            expect(rect.width, greaterThan(0));
+            expect(rect.left, greaterThanOrEqualTo(box.left));
+            expect(rect.right, lessThanOrEqualTo(box.right));
+            expect(rect.top, greaterThanOrEqualTo(tester.getRect(name).bottom));
+            expect(
+              find.descendant(of: badge, matching: find.text('(12345)')),
+              findsOneWidget,
+            );
+          } else {
+            expect(badge, findsNothing);
+          }
+        });
+      }
+    }
 
     testWidgets('a request from Home opens the page on the featured chip', (
       tester,

@@ -657,9 +657,14 @@ class _PartnersScreenState extends State<PartnersScreen> {
     final gridCount = hasCenteredLastCard ? rows.length - 1 : rows.length;
     final cardWidth = columns == 1 ? contentWidth : (contentWidth - 10) / 2;
     final scaler = MediaQuery.textScalerOf(context);
+    // The grid has one height for all its cards. The rating line is added to
+    // it only when some partner shown is rated; unrated cards then keep the
+    // line empty, and a grid without ratings stays as it was.
+    final ratingLine = rows.any((partner) => (_entries[partner.id]?.ratingCount ?? 0) > 0);
     final cardExtent = cardWidth / (4 / 3) +
         scaler.scale(16.2) * 1.15 * 2 + scaler.scale(12.7) * 1.05 +
-        scaler.scale(9.5) + 45;
+        scaler.scale(9.5) + 45 +
+        (ratingLine ? PartnerRatingLine.heightFor(scaler) : 0);
 
     Widget partnerCard(PartnerSummary partner) => _PartnerGridCard(
           key: ValueKey<String>('partner-card-${partner.id}'),
@@ -669,6 +674,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
           tier: _entries[partner.id]?.tier,
           ratingAverage: _entries[partner.id]?.ratingAverage,
           ratingCount: _entries[partner.id]?.ratingCount ?? 0,
+          ratingLine: ratingLine,
           onTap: () => _openPartner(partner),
         );
 
@@ -866,6 +872,9 @@ class _PartnerGridCard extends StatelessWidget {
   final PartnerTier? tier;
   final double? ratingAverage;
   final int ratingCount;
+
+  /// Whether the card has the rating line under the name.
+  final bool ratingLine;
   final VoidCallback onTap;
 
   const _PartnerGridCard({
@@ -876,6 +885,7 @@ class _PartnerGridCard extends StatelessWidget {
     this.tier,
     this.ratingAverage,
     this.ratingCount = 0,
+    this.ratingLine = false,
     required this.onTap,
   });
 
@@ -922,36 +932,12 @@ class _PartnerGridCard extends StatelessWidget {
                       right: 9,
                       child: _DiscountBadge(partner: partner),
                     ),
-                    // One row, so the tier and the rating cannot cover each
-                    // other on a narrow card: the rating shrinks instead.
-                    Positioned(
-                      bottom: 8,
-                      right: 9,
-                      left: 9,
-                      child: Row(
-                        textDirection: TextDirection.rtl,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          if (tier != null)
-                            PartnerTierBadge(tier: tier!)
-                          else
-                            const SizedBox.shrink(),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: PartnerRatingBadge(
-                                average: ratingAverage,
-                                count: ratingCount,
-                                compact: true,
-                                onImage: true,
-                              ),
-                            ),
-                          ),
-                        ],
+                    if (tier != null)
+                      Positioned(
+                        bottom: 8,
+                        right: 9,
+                        child: PartnerTierBadge(tier: tier!),
                       ),
-                    ),
                     Positioned(
                       top: 0,
                       left: 0,
@@ -1027,6 +1013,11 @@ class _PartnerGridCard extends StatelessWidget {
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
+                            if (ratingLine)
+                              PartnerRatingLine(
+                                average: ratingAverage,
+                                count: ratingCount,
+                              ),
                           ],
                         ),
                       ),

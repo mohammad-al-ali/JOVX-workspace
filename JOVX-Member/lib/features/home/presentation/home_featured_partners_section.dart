@@ -41,6 +41,9 @@ class HomeFeaturedPartnersSection extends StatelessWidget {
     builder: (context, _) {
       final featured = controller.partners;
       if (featured.isEmpty) return const SizedBox.shrink();
+      // The cards of the strip keep one height: once any partner is rated,
+      // every card has the rating line, empty for the unrated ones.
+      final ratingLine = featured.any((item) => item.store.ratingCount > 0);
       return Column(
         key: const Key('home-featured-partners'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -80,6 +83,7 @@ class HomeFeaturedPartnersSection extends StatelessWidget {
                     _card(
                       item,
                       directoryEntries([item.store], catalogPartners).single,
+                      ratingLine,
                     ),
                 ],
               );
@@ -90,7 +94,7 @@ class HomeFeaturedPartnersSection extends StatelessWidget {
     },
   );
 
-  Widget _card(FeaturedPartner item, DirectoryEntry entry) =>
+  Widget _card(FeaturedPartner item, DirectoryEntry entry, bool ratingLine) =>
       _FeaturedPartnerCard(
         key: ValueKey('home-featured-${item.store.id}'),
         partner: entry.partner,
@@ -100,6 +104,7 @@ class HomeFeaturedPartnersSection extends StatelessWidget {
         storeCount: item.storeCount,
         ratingAverage: item.store.ratingAverage,
         ratingCount: item.store.ratingCount,
+        ratingLine: ratingLine,
         onTap: () => onPartnerTap(entry.partner, item.store.partnerId),
       );
 }
@@ -112,6 +117,9 @@ class _FeaturedPartnerCard extends StatelessWidget {
   final int storeCount;
   final double? ratingAverage;
   final int ratingCount;
+
+  /// Whether the card has the rating line under the name.
+  final bool ratingLine;
   final VoidCallback onTap;
 
   const _FeaturedPartnerCard({
@@ -123,6 +131,7 @@ class _FeaturedPartnerCard extends StatelessWidget {
     required this.storeCount,
     required this.ratingAverage,
     required this.ratingCount,
+    required this.ratingLine,
     required this.onTap,
   });
 
@@ -158,54 +167,30 @@ class _FeaturedPartnerCard extends StatelessWidget {
                         start: 8,
                         child: PartnerTierBadge(tier: tier!),
                       ),
-                    // One row, so the rating and the discount cannot cover
-                    // each other on a narrow card: the rating shrinks instead.
-                    PositionedDirectional(
-                      bottom: 8,
-                      start: 8,
-                      end: 8,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: AlignmentDirectional.centerStart,
-                              child: PartnerRatingBadge(
-                                average: ratingAverage,
-                                count: ratingCount,
-                                compact: true,
-                                onImage: true,
-                              ),
+                    if (discountPercent > 0)
+                      PositionedDirectional(
+                        bottom: 8,
+                        end: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: homeCardForest,
+                            borderRadius: BorderRadius.circular(JovxRadii.pill),
+                          ),
+                          child: Text(
+                            '${_percent(discountPercent)}%',
+                            textDirection: TextDirection.ltr,
+                            style: const TextStyle(
+                              color: Color(0xFFFFF9EE),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                          const SizedBox(width: 6),
-                          if (discountPercent > 0)
-                            Container(
-                              key: const Key('home-featured-discount'),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: homeCardForest,
-                                borderRadius: BorderRadius.circular(
-                                  JovxRadii.pill,
-                                ),
-                              ),
-                              child: Text(
-                                '${_percent(discountPercent)}%',
-                                textDirection: TextDirection.ltr,
-                                style: const TextStyle(
-                                  color: Color(0xFFFFF9EE),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                        ],
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -234,6 +219,12 @@ class _FeaturedPartnerCard extends StatelessWidget {
                         fontSize: 12,
                       ),
                     ),
+                    if (ratingLine)
+                      PartnerRatingLine(
+                        average: ratingAverage,
+                        count: ratingCount,
+                        alignment: AlignmentDirectional.centerStart,
+                      ),
                   ],
                 ),
               ),
