@@ -42,11 +42,12 @@ public final class SalesModels {
       UUID id, UUID partnerId, UUID storeId, UUID memberAccount, UUID cardId, ScanMethod method,
       UUID scannedBy, Instant createdAt, Instant expiresAt, Instant consumedAt, UUID buyer) {}
 
+  /** partnerTier: GOLD, SILVER or BRONZE when the partner had that tier at the sale, null when regular (V31). */
   public record Sale(
       UUID id, UUID requestId, String requestDigest, UUID partnerId, UUID storeId, UUID memberAccount, UUID cardId,
       UUID scanId, SaleKind kind, String currency, long grossAmount, long discountAmount, long netAmount,
       BigDecimal discountPercent, long points, UUID sellerId, Instant createdAt, SaleStatus status,
-      Instant cancelledAt, UUID buyer) {
+      Instant cancelledAt, UUID buyer, String partnerTier) {
     public boolean cancelled() {
       return status == SaleStatus.CANCELLED;
     }
@@ -82,9 +83,12 @@ public final class SalesModels {
       return value.setScale(0, RoundingMode.HALF_UP).longValueExact();
     }
 
-    /** 2% of the total before discount, to the nearest point (12,345 → 247). */
+    /**
+     * 2% of the total before discount, to the nearest point (12,345 → 247): the minimum of a regular partner. A
+     * tier raises it ({@link com.jovx.api.partners.api.PartnerTier#minimumPoints}); the one 2% lives there.
+     */
     public static long minimumPoints(long gross) {
-      return halfUp(BigDecimal.valueOf(gross).multiply(new BigDecimal("0.02")));
+      return com.jovx.api.partners.api.PartnerTier.REGULAR.minimumPoints(gross);
     }
 
     /** 100,000 at 10% → 10,000. */

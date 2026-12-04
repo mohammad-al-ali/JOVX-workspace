@@ -1,6 +1,10 @@
 package com.jovx.api.partners.model;
 
 import java.math.BigDecimal;
+import com.jovx.api.partners.api.PartnerTier;
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.*;
 
@@ -12,7 +16,28 @@ import java.util.*;
 public final class PartnerModels {
   private PartnerModels() {}
 
-  public record Owner(UUID id, UUID accountId, String status, BigDecimal minimum) {}
+  /**
+   * "tier", "tierUntil" and "tierSince" are the stored values (all null for a regular partner); use
+   * {@link PartnerTiers#effective} with today's date to learn the tier in force.
+   */
+  public record Owner(
+      UUID id,
+      UUID accountId,
+      String status,
+      BigDecimal minimum,
+      String tier,
+      LocalDate tierUntil,
+      Instant tierSince) {
+    /** The tier in force on {@code today}; the stored one is ignored after its last day. */
+    public PartnerTier tierOn(LocalDate today) {
+      return PartnerTiers.effective(tier, tierUntil, today);
+    }
+
+    /** The last day of the tier in force, or null when the partner is regular. */
+    public LocalDate expiresOn(LocalDate today) {
+      return tierOn(today).featured() ? tierUntil : null;
+    }
+  }
 
   /** One row of the administration partner list, built by a single aggregate query. */
   public record OwnerListing(
@@ -21,7 +46,18 @@ public final class PartnerModels {
       String status,
       BigDecimal minimum,
       List<String> storeNames,
-      int storeCount) {}
+      int storeCount,
+      String tier,
+      LocalDate tierUntil,
+      Instant tierSince) {
+    public PartnerTier tierOn(LocalDate today) {
+      return PartnerTiers.effective(tier, tierUntil, today);
+    }
+
+    public LocalDate expiresOn(LocalDate today) {
+      return tierOn(today).featured() ? tierUntil : null;
+    }
+  }
 
   /** An active store as offered to the owner when assigning employees. */
   public record StoreRef(UUID id, String name) {}
@@ -57,9 +93,11 @@ public final class PartnerModels {
 
   /**
    * Opening hours of one weekday (ISO: 1 = Monday ... 7 = Sunday), Damascus local time.
-   * A closing time earlier than the opening time means the store closes after midnight.
+   * A closing time earlier than the opening time means the store closes after midnight. opensAt and closesAt are
+   * null on a closed day.
    */
-  public record StoreHours(int weekday, boolean closed, LocalTime opensAt, LocalTime closesAt) {
+  public record StoreHours(int weekday, boolean closed, @Schema(types = {"string", "null"}) LocalTime opensAt,
+      @Schema(types = {"string", "null"}) LocalTime closesAt) {
     /** @return the failure code for a full week, or null when all seven days are valid. */
     public static String validateWeek(List<StoreHours> week) {
       if (week == null || week.size() != 7) return "INVALID_STORE_HOURS";
@@ -127,4 +165,46 @@ public final class PartnerModels {
       BigDecimal longitude,
       String description,
       List<StoreHours> hours) {}
+
+  /**
+   * One active store of an active partner as the public directory ranks it. "tier" is the tier in force today;
+   * "tierSince" is when the partner entered it (null for regular partners).
+   */
+  public record DirectoryStore(
+      UUID id,
+      UUID partnerId,
+      String name,
+      UUID categoryId,
+      String category,
+      BigDecimal discountPercent,
+      PartnerTier tier,
+      Instant tierSince,
+      String contactPhone,
+      UUID cityId,
+      String cityName,
+      String addressName,
+      String addressDetails,
+      BigDecimal latitude,
+      BigDecimal longitude,
+      String description) {}
+
+  /** A directory row as stored: the tier columns are raw, the expiry is applied by the service. */
+  public record DirectoryRow(
+      UUID id,
+      UUID partnerId,
+      String name,
+      UUID categoryId,
+      String category,
+      BigDecimal discountPercent,
+      String tier,
+      LocalDate tierUntil,
+      Instant tierSince,
+      String contactPhone,
+      UUID cityId,
+      String cityName,
+      String addressName,
+      String addressDetails,
+      BigDecimal latitude,
+      BigDecimal longitude,
+      String description) {}
 }

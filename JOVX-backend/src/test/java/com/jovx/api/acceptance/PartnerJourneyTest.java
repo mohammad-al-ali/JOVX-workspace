@@ -3441,4 +3441,213 @@ class PartnerJourneyTest {
         assertRefused(offlineScan(shop,offlineCode(back,TIME.instant())),"removed from the household");
         assertEquals(201,offlineScan(shop,offlineCode(holders,TIME.instant())).status(),"the holder's phone is untouched");
     }
+
+    // ---- partner tiers (V31, owner decisions 2026-12-01) ----
+    static final ZoneId DAMASCUS=ZoneId.of("Asia/Damascus");
+    LocalDate damascusToday(){return LocalDate.ofInstant(TIME.instant(),DAMASCUS);}
+    /** Tiers are shared state of the database: every tier test starts and ends with nobody tiered. */
+    void clearTiers(){jdbc.update("UPDATE partner_owners SET tier=NULL,tier_until=NULL,tier_since=NULL");}
+    Response setTier(String access,Partner owner,String tier,Object expiresOn) throws Exception {
+        var body=new LinkedHashMap<String,Object>();body.put("tier",tier);if(expiresOn!=null)body.put("expiresOn",expiresOn.toString());
+        return call("PUT","/api/v1/admin/partners/"+owner.created().text("partnerId")+"/tier",body,access);
+    }
+    List<String> storeIds(Response page){
+        var out=new ArrayList<String>();for(var n:page.json().path("items"))out.add(n.path("id").asString());return out;
+    }
+    @Test void migrationV31AddsTheTierColumnsHistoryTablePermissionAndSaleTier() throws Exception {
+        assertEquals(3,jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.columns WHERE table_name='partner_owners' AND column_name IN ('tier','tier_until','tier_since')",Integer.class));
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.columns WHERE table_name='sales' AND column_name='partner_tier'",Integer.class));
+        assertEquals(8,jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.columns WHERE table_name='partner_tier_changes'",Integer.class),"with old_tier and old_until");
+        assertEquals("ADMIN",jdbc.queryForObject("SELECT level FROM permissions WHERE id=45 AND \"key\"='partner.tier.manage'",String.class));
+        String id=partner().created().text("partnerId");
+        assertThrows(Exception.class,()->jdbc.update("UPDATE partner_owners SET tier='PLATINUM',tier_until=current_date,tier_since=now() WHERE id=?",id),"only gold, silver or bronze");
+        assertThrows(Exception.class,()->jdbc.update("UPDATE partner_owners SET tier='GOLD' WHERE id=?",id),"a tier needs its expiry and start");
+    }
+    @Test void onlyAdministrationWithThePermissionGrantsATierAndTheRulesOnTheDateHold() throws Exception {
+        clearTiers();
+        String root=superAccess();var owner=partner();var admin=login(account(AccountRole.ADMIN));
+        String until=damascusToday().plusDays(30).toString();
+        assertEquals(403,setTier(owner.access(),owner,"GOLD",until).status(),"the partner cannot");
+        assertEquals(204,roleGrants(root,"ADMIN",Set.of("partner.store.manage")).status());
+        assertEquals(403,setTier(admin.access(),owner,"GOLD",until).status(),"another administration permission is not enough");
+        assertEquals(204,roleGrants(root,"ADMIN",Set.of("partner.tier.manage")).status());
+        assertEquals(401,call("PUT","/api/v1/admin/partners/"+owner.created().text("partnerId")+"/tier",Map.of("tier","GOLD","expiresOn",until),null).status());
+
+        for(var bad:List.of(Map.of("tier","GOLD"),
+                Map.of("tier","GOLD","expiresOn",damascusToday().minusDays(1).toString()),
+                Map.of("tier","SILVER","expiresOn",damascusToday().plusYears(5).plusDays(1).toString()),
+                Map.of("tier","REGULAR","expiresOn",until))){
+            var refused=call("PUT","/api/v1/admin/partners/"+owner.created().text("partnerId")+"/tier",bad,admin.access());
+            assertEquals(400,refused.status(),bad.toString());assertEquals("INVALID_TIER_EXPIRY",refused.text("code"),bad.toString());
+        }
+        assertEquals(400,call("PUT","/api/v1/admin/partners/"+owner.created().text("partnerId")+"/tier",Map.of("tier","PLATINUM","expiresOn",until),admin.access()).status());
+        assertEquals(404,call("PUT","/api/v1/admin/partners/"+UUID.randomUUID()+"/tier",Map.of("tier","GOLD","expiresOn",until),admin.access()).status());
+        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM partner_tier_changes WHERE partner_id=?",Integer.class,owner.created().text("partnerId")),"refusals write nothing");
+
+        assertEquals(204,setTier(admin.access(),owner,"GOLD",until).status());
+        String id=owner.created().text("partnerId");
+        assertEquals("GOLD",jdbc.queryForObject("SELECT tier FROM partner_owners WHERE id=?",String.class,id));
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM partner_tier_changes WHERE partner_id=?",Integer.class,id));
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM partner_events WHERE partner_id=? AND action='TIER_CHANGED'",Integer.class,id));
+        var detail=call("GET","/api/v1/admin/partners/"+id,null,admin.access());
+        assertEquals("GOLD",detail.text("tier"));assertEquals(until,detail.text("tierExpiresOn"));assertEquals(8,detail.json().path("pointsPercent").asInt());
+        var workspace=call("GET","/api/v1/partner/workspace",null,owner.access());
+        assertEquals("GOLD",workspace.text("tier"));assertEquals(8,workspace.json().path("pointsPercent").asInt());
+
+        var since=jdbc.queryForObject("SELECT tier_since FROM partner_owners WHERE id=?",java.sql.Timestamp.class,id);
+        TIME.advance(Duration.ofMinutes(5));
+        assertEquals(204,setTier(admin.access(),owner,"GOLD",damascusToday().plusDays(60)).status());
+        assertEquals(since,jdbc.queryForObject("SELECT tier_since FROM partner_owners WHERE id=?",java.sql.Timestamp.class,id),"extending keeps the start");
+        // The test clock is fixed: move it between changes so ORDER BY created_at gives the order they were made in.
+        TIME.advance(Duration.ofMinutes(1));
+        assertEquals(204,setTier(admin.access(),owner,"SILVER",until).status());
+        assertTrue(jdbc.queryForObject("SELECT tier_since FROM partner_owners WHERE id=?",java.sql.Timestamp.class,id).after(since),"another tier starts again");
+
+        TIME.advance(Duration.ofMinutes(1));
+        assertEquals(204,setTier(admin.access(),owner,"REGULAR",null).status());
+        assertNull(jdbc.queryForObject("SELECT tier FROM partner_owners WHERE id=?",String.class,id));
+        assertEquals(4,jdbc.queryForObject("SELECT COUNT(*) FROM partner_tier_changes WHERE partner_id=?",Integer.class,id));
+        var history=jdbc.queryForList("SELECT tier,old_tier FROM partner_tier_changes WHERE partner_id=? ORDER BY created_at,id",id);
+        assertEquals(List.of("GOLD","GOLD","SILVER"),history.stream().limit(3).map(r->r.get("tier")).toList());
+        assertEquals(Arrays.asList(null,"GOLD","GOLD","SILVER"),history.stream().map(r->r.get("old_tier")).toList(),"each row keeps what was in force before");
+        assertNull(history.get(3).get("tier"),"the last row records regular");
+        assertEquals(204,setTier(root,owner,"REGULAR",null).status(),"already regular: nothing to do");
+        assertEquals(4,jdbc.queryForObject("SELECT COUNT(*) FROM partner_tier_changes WHERE partner_id=?",Integer.class,id),"a no-op writes no history");
+        assertEquals("REGULAR",call("GET","/api/v1/admin/partners/"+id,null,root).text("tier"));
+        clearTiers();
+    }
+    @Test void aTerminatedPartnerCannotBeGivenATier() throws Exception {
+        clearTiers();
+        String root=superAccess();var owner=partner();String id=owner.created().text("partnerId");
+        assertEquals(204,call("POST","/api/v1/admin/partners/"+id+"/termination",Map.of("reason","إغلاق نهائي"),root).status());
+        var refused=setTier(root,owner,"GOLD",damascusToday().plusDays(5));
+        assertEquals(409,refused.status());assertEquals("PARTNER_TERMINATED",refused.text("code"));
+    }
+    @Test void thePublicListPutsGoldSilverBronzeFirstAndTheHomeSectionHasOneCardPerPartner() throws Exception {
+        clearTiers();
+        String root=superAccess();var gold=partner();var silver=partner();var regular=partner();
+        String until=damascusToday().plusDays(30).toString();
+        assertEquals(204,setTier(root,gold,"GOLD",until).status());
+        assertEquals(204,setTier(root,silver,"SILVER",until).status());
+        String goldStore=gold.created().text("storeId"),silverStore=silver.created().text("storeId");
+        var second=call("POST","/api/v1/partner/stores",storeBody("فرع ذهبي ثان"),gold.access());assertEquals(201,second.status(),second.json().toString());
+
+        var featured=call("GET","/api/v1/public/stores?tier=FEATURED",null,null);
+        assertEquals(200,featured.status(),featured.json().toString());
+        assertEquals(3,featured.json().path("total").asLong(),"two gold stores and one silver");
+        var ids=storeIds(featured);
+        assertEquals(silverStore,ids.get(2),"silver after gold");assertTrue(ids.contains(goldStore));
+        assertEquals("GOLD",featured.json().path("items").get(0).path("tier").asString());
+        assertEquals(8,featured.json().path("items").get(0).path("pointsPercent").asInt());
+
+        var all=call("GET","/api/v1/public/stores?limit=50",null,null);
+        assertEquals(ids,storeIds(all).subList(0,3),"the default order starts with the featured stores");
+        assertFalse(ids.contains(regular.created().text("storeId")),"a regular partner is not featured");
+        assertEquals(storeIds(all),storeIds(call("GET","/api/v1/public/stores?limit=50",null,null)),"the same order all day");
+
+        var home=call("GET","/api/v1/public/home/featured-partners",null,null);
+        assertEquals(200,home.status(),home.json().toString());
+        assertEquals(2,home.json().path("items").size(),"one card per partner");
+        assertEquals(2,home.json().path("items").get(0).path("storeCount").asInt());assertEquals("GOLD",home.json().path("items").get(0).path("tier").asString());
+        assertEquals(1,home.json().path("items").get(1).path("storeCount").asInt());assertEquals(6,home.json().path("items").get(1).path("pointsPercent").asInt());
+        assertFalse(home.json().toString().contains("partnerId"));
+        assertEquals(400,call("GET","/api/v1/public/home/featured-partners?limit=7",null,null).status());
+        assertEquals(400,call("GET","/api/v1/public/stores?sort=NEAREST",null,null).status());
+
+        var byName=call("GET","/api/v1/public/stores?sort=NAME&limit=50",null,null);
+        assertEquals(200,byName.status());
+        assertEquals(storeIds(byName).size(),storeIds(byName).stream().distinct().count(),"no store twice");
+        clearTiers();
+    }
+    @Test void aTierEndsAtDamascusMidnightWithoutAnyWrite() throws Exception {
+        clearTiers();
+        String root=superAccess();var owner=partner();String id=owner.created().text("partnerId");
+        LocalDate last=damascusToday().plusDays(1);
+        assertEquals(204,setTier(root,owner,"GOLD",last).status());
+        long changes=jdbc.queryForObject("SELECT COUNT(*) FROM partner_tier_changes",Long.class);
+        String list="/api/v1/public/stores?tier=GOLD&limit=50";
+        assertEquals(1,call("GET",list,null,null).json().path("total").asLong());
+
+        Instant midnight=last.plusDays(1).atStartOfDay(DAMASCUS).toInstant();
+        TIME.instant=midnight.minusSeconds(1);
+        assertEquals(1,call("GET",list,null,null).json().path("total").asLong(),"the last second of the last day");
+        TIME.instant=midnight;
+        assertEquals(0,call("GET",list,null,null).json().path("total").asLong(),"regular from midnight");
+        assertEquals(0,call("GET","/api/v1/public/home/featured-partners",null,null).json().path("items").size());
+        assertEquals("GOLD",jdbc.queryForObject("SELECT tier FROM partner_owners WHERE id=?",String.class,id),"nothing was rewritten");
+        assertEquals(changes,jdbc.queryForObject("SELECT COUNT(*) FROM partner_tier_changes",Long.class));
+        TIME.instant=START;clearTiers();
+    }
+    @Test void aGoldPartnersSaleCreditsEightPercentAndTheWalletPaysTheSameAndTheTierIsKept() throws Exception {
+        clearTiers();
+        String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
+        var m=claimedMember(root,plan(root,"ذهبي "+UUID.randomUUID(),6,true));
+        String product=approvedProduct(root,owner,10000,200,5);
+        walletPost("/api/v1/admin/wallets/"+partnerId+"/topups",root,100000,UUID.randomUUID(),"CASH");
+        assertEquals(204,setTier(root,owner,"GOLD",damascusToday().plusDays(30)).status());
+
+        var sale=sellProducts(owner.access(),UUID.randomUUID(),scanMember(owner.access(),owner,m.code()).text("scanId"),product,2);
+        assertEquals(201,sale.status(),sale.json().toString());String saleId=sale.text("id");
+        assertEquals(1600,memberPoints(m.id()),"8% of 20,000, not the 400 the partner set");
+        assertEquals(100000-1600,walletBalance(partnerId),"the wallet pays what the member earns");
+        assertEquals(800,jdbc.queryForObject("SELECT unit_points FROM sale_lines WHERE sale_id=?",Long.class,saleId));
+        assertEquals("GOLD",jdbc.queryForObject("SELECT partner_tier FROM sales WHERE id=?",String.class,saleId));
+        assertEquals(200,jdbc.queryForObject("SELECT points FROM products WHERE id=?",Long.class,product),"the stored product points are never rewritten");
+        var shown=call("GET","/api/v1/public/stores/"+owner.created().text("storeId")+"/products",null,null);
+        assertEquals(800,shown.json().get(0).path("points").asLong(),"members see the effective points");
+        var mine=call("GET","/api/v1/partner/stores/"+owner.created().text("storeId")+"/products",null,owner.access());
+        assertEquals(200,mine.json().get(0).path("points").asLong());assertEquals(800,mine.json().get(0).path("memberPoints").asLong());
+
+        long walletBefore=walletBalance(partnerId),pointsBefore=memberPoints(m.id());
+        var low=sellFree(owner.access(),UUID.randomUUID(),scanMember(owner.access(),owner,m.code()).text("scanId"),50000,null,3999);
+        assertEquals(400,low.status());assertEquals("POINTS_BELOW_MINIMUM",low.text("code"));
+        assertEquals(walletBefore,walletBalance(partnerId));assertEquals(pointsBefore,memberPoints(m.id()));
+        var free=sellFree(owner.access(),UUID.randomUUID(),scanMember(owner.access(),owner,m.code()).text("scanId"),50000,null,null);
+        assertEquals(201,free.status(),free.json().toString());
+        assertEquals(pointsBefore+4000,memberPoints(m.id()),"null means the tier minimum");assertEquals(walletBefore-4000,walletBalance(partnerId));
+        assertEquals("GOLD",jdbc.queryForObject("SELECT partner_tier FROM sales WHERE id=?",String.class,free.text("id")));
+        var typed=sellFree(owner.access(),UUID.randomUUID(),scanMember(owner.access(),owner,m.code()).text("scanId"),50000,null,5000);
+        assertEquals(201,typed.status());assertEquals(pointsBefore+4000+5000,memberPoints(m.id()),"a higher typed value is kept");
+
+        var context=call("GET","/api/v1/partner/sales/context",null,owner.access());
+        assertEquals("GOLD",context.text("tier"));assertEquals(8,context.json().path("pointsPercent").asInt());
+
+        clearTiers();
+    }
+    @Test void aRegularPartnerKeepsTwoPercentAndNoTierOnItsSales() throws Exception {
+        clearTiers();
+        String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
+        var m=claimedMember(root,plan(root,"عادي "+UUID.randomUUID(),6,true));
+        walletPost("/api/v1/admin/wallets/"+partnerId+"/topups",root,100000,UUID.randomUUID(),"CASH");
+        var free=sellFree(owner.access(),UUID.randomUUID(),scanMember(owner.access(),owner,m.code()).text("scanId"),50000,null,null);
+        assertEquals(201,free.status(),free.json().toString());
+        assertEquals(1000,memberPoints(m.id()));assertEquals(100000-1000,walletBalance(partnerId));
+        assertNull(jdbc.queryForObject("SELECT partner_tier FROM sales WHERE id=?",String.class,free.text("id")));
+        assertEquals("REGULAR",call("GET","/api/v1/partner/sales/context",null,owner.access()).text("tier"));
+    }
+    @Test void searchingAProductNameFindsItsStoresOrderedByTierWithArabicNormalization() throws Exception {
+        clearTiers();
+        String root=superAccess();var gold=partner();var regular=partner();
+        String token=String.valueOf(System.nanoTime());
+        named(root,regular,"إفطار "+token,10000,200,null,true);
+        named(root,gold,"إفطار "+token+" مميز",10000,200,null,true);
+        assertEquals(204,setTier(root,gold,"GOLD",damascusToday().plusDays(30)).status());
+
+        var found=call("GET","/api/v1/public/stores?limit=50&q="+enc("افطار "+token),null,null);
+        assertEquals(200,found.status(),found.json().toString());
+        assertEquals(List.of(gold.created().text("storeId"),regular.created().text("storeId")),storeIds(found),"gold first; hamza-insensitive");
+        assertEquals(0,call("GET","/api/v1/public/stores?q="+enc("افطار "+token+"99"),null,null).json().path("total").asLong());
+        for(String wild:List.of("%","_","\\","%25"))
+            assertEquals(0,call("GET","/api/v1/public/stores?q="+enc(wild),null,null).json().path("total").asLong(),"a wildcard typed by a guest is text, not a pattern: "+wild);
+        long everything=call("GET","/api/v1/public/stores?limit=1",null,null).json().path("total").asLong();
+        assertEquals(everything,call("GET","/api/v1/public/stores?limit=1&q="+enc("\u0640\u0640"),null,null).json().path("total").asLong(),"only tatweel filters nothing");
+        assertEquals(400,call("GET","/api/v1/public/stores?q=%00",null,null).status(),"a control character is a bad query, not a server error");
+        var byName=call("GET","/api/v1/public/stores?sort=NAME&limit=50&q="+enc("افطار "+token),null,null);
+        assertEquals(2,byName.json().path("total").asLong(),"an explicit sort keeps no tier priority");
+        var products=call("GET","/api/v1/public/products?sort=POINTS_DESC&q="+enc("افطار "+token),null,null);
+        assertEquals("GOLD",jdbc.queryForObject("SELECT tier FROM partner_owners WHERE id=?",String.class,gold.created().text("partnerId")));
+        assertEquals(800,products.json().path("items").get(0).path("points").asLong(),"POINTS_DESC follows the effective points");
+        assertEquals(200,products.json().path("items").get(1).path("points").asLong());
+        clearTiers();
+    }
 }

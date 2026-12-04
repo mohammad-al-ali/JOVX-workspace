@@ -1,6 +1,7 @@
 package com.jovx.api.partners.dto;
 
 import com.jovx.api.partners.model.PartnerModels.*;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
@@ -54,7 +55,12 @@ public final class PartnerDtos {
 
   /** Active stores only (for employee assignment); empty when every store is suspended. */
   public record PartnerContextResponse(
-      UUID partnerId, BigDecimal minimumDiscountPercent, List<StoreRef> stores) {}
+      UUID partnerId,
+      BigDecimal minimumDiscountPercent,
+      List<StoreRef> stores,
+      String tier,
+      java.time.LocalDate tierExpiresOn,
+      int pointsPercent) {}
 
   /** owner=true holds every partner permission; an employee gets its explicit grants only. */
   public record WorkspaceResponse(
@@ -62,7 +68,10 @@ public final class PartnerDtos {
       boolean owner,
       BigDecimal minimumDiscountPercent,
       List<StoreRef> stores,
-      Set<String> permissions) {}
+      Set<String> permissions,
+      String tier,
+      java.time.LocalDate tierExpiresOn,
+      int pointsPercent) {}
 
   public record PartnerCreatedResponse(UUID partnerId, UUID accountId, UUID storeId, String status) {}
 
@@ -94,7 +103,10 @@ public final class PartnerDtos {
       String status,
       BigDecimal minimumDiscountPercent,
       List<String> storeNames,
-      int storeCount) {}
+      int storeCount,
+      String tier,
+      java.time.LocalDate tierExpiresOn,
+      int pointsPercent) {}
 
   public record PartnerDetail(
       UUID partnerId,
@@ -105,7 +117,10 @@ public final class PartnerDtos {
       BigDecimal minimumDiscountPercent,
       List<StoreDetail> stores,
       String statusReason,
-      java.time.Instant statusChangedAt) {}
+      java.time.Instant statusChangedAt,
+      String tier,
+      java.time.LocalDate tierExpiresOn,
+      int pointsPercent) {}
 
   /** status: ACTIVE or SUSPENDED; a reason is required to suspend. */
   public record PartnerStatusRequest(
@@ -116,6 +131,13 @@ public final class PartnerDtos {
   /** Administration suspends or lifts its own suspension of a partner employee. */
   public record EmployeeAdminStatusRequest(
       @NotNull @Pattern(regexp = "ACTIVE|SUSPENDED") String status, @Size(max = 300) String reason) {}
+
+  /**
+   * tier: GOLD, SILVER, BRONZE or REGULAR. expiresOn (YYYY-MM-DD, the last day in Damascus time) is required for
+   * a tier and refused for REGULAR, which takes effect at once.
+   */
+  public record TierRequest(@NotNull @Pattern(regexp = "GOLD|SILVER|BRONZE|REGULAR") String tier,
+      java.time.LocalDate expiresOn) {}
 
   public record DiscountRequest(
       @NotNull @DecimalMin("0") @DecimalMax("100") @Digits(integer = 3, fraction = 2)
@@ -174,4 +196,53 @@ public final class PartnerDtos {
   }
 
   public record EmployeeStoresRequest(@NotEmpty @Size(max = 200) Set<@NotNull UUID> storeIds) {}
+
+  /**
+   * One store of the public stores list. tier is GOLD, SILVER, BRONZE or REGULAR; pointsPercent is the least
+   * percent of the price a member earns there. logoUrl, contactPhone, addressDetails, latitude, longitude
+   * (both or neither) and description may be null. distanceMeters is set when the request gave lat and lng
+   * and the store has a map point; null otherwise.
+   */
+  public record PublicStoreItem(
+      UUID id,
+      String name,
+      UUID categoryId,
+      String category,
+      BigDecimal discountPercent,
+      String tier,
+      int pointsPercent,
+      @Schema(types = {"string", "null"}) String logoUrl,
+      @Schema(types = {"string", "null"}) String contactPhone,
+      UUID cityId,
+      String cityName,
+      String addressName,
+      @Schema(types = {"string", "null"}) String addressDetails,
+      @Schema(types = {"number", "null"}) BigDecimal latitude,
+      @Schema(types = {"number", "null"}) BigDecimal longitude,
+      @Schema(types = {"string", "null"}) String description,
+      List<StoreHours> hours,
+      @Schema(types = {"integer", "null"}) Integer distanceMeters) {}
+
+  /** day: the Damascus date that decides the daily order of featured partners. */
+  public record PublicStorePage(
+      long total, int offset, int limit, java.time.LocalDate day, List<PublicStoreItem> items) {}
+
+  /**
+   * One card per featured partner: its first store, and how many stores it has among those listed. logoUrl may
+   * be null.
+   */
+  public record FeaturedPartnerItem(
+      UUID storeId,
+      String name,
+      UUID categoryId,
+      String category,
+      BigDecimal discountPercent,
+      String tier,
+      int pointsPercent,
+      @Schema(types = {"string", "null"}) String logoUrl,
+      UUID cityId,
+      String cityName,
+      int storeCount) {}
+
+  public record FeaturedPartnerList(List<FeaturedPartnerItem> items) {}
 }

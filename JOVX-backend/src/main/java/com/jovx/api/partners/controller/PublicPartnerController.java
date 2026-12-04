@@ -1,8 +1,16 @@
 package com.jovx.api.partners.controller;
 
+import com.jovx.api.partners.dto.PartnerDtos.FeaturedPartnerList;
+import com.jovx.api.partners.dto.PartnerDtos.PublicStorePage;
 import com.jovx.api.partners.model.PartnerModels.PublicStore;
 import com.jovx.api.partners.service.PartnerDirectoryService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.*;
 
@@ -16,10 +24,59 @@ public class PublicPartnerController {
     this.directory = directory;
   }
 
-  /** Optional cityId: only stores located in that city (default-city filter). */
+  /**
+   * Optional cityId: only stores located in that city (default-city filter).
+   *
+   * @deprecated flat, unpaged and without tiers; use {@code GET /api/v1/public/stores}
+   */
+  @Deprecated
   @GetMapping("/api/v1/public/partners")
+  @Operation(summary = "Deprecated: flat list of stores", deprecated = true,
+      description = "Kept for the released apps. Use GET /api/v1/public/stores (paged, searchable, tier order).")
   public List<PublicStore> partners(
       @RequestParam(required = false) java.util.UUID cityId) {
     return directory.publicDirectory(cityId);
+  }
+
+  @GetMapping("/api/v1/public/stores")
+  @Operation(operationId = "publicStores", summary = "Stores directory with tiers",
+      description = "Public. Active stores of active partners. Without an explicit sort (also with q, cityId or"
+          + " categoryId) the order is gold, silver, bronze, then regular; inside each tier partners take daily"
+          + " turns (the same order for everyone during one Damascus day, shown in 'day') and a partner's stores"
+          + " stay together; regular partners are by name. An explicit sort (NEAREST, DISCOUNT_DESC, NAME) is kept"
+          + " exactly, with no tier priority. q matches the store name, the category name or a product name"
+          + " (Arabic normalization). tier: FEATURED (gold, silver, bronze), GOLD, SILVER, BRONZE or REGULAR."
+          + " lat and lng come together; NEAREST needs both and distanceMeters is set whenever they are given."
+          + " 400 INVALID_QUERY for a bad sort, tier, limit, offset, text longer than 100, one of lat/lng alone,"
+          + " or NEAREST without both.")
+  @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
+  @ApiResponse(responseCode = "400", description = "INVALID_QUERY",
+      content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ApiError")))
+  public PublicStorePage stores(
+      @Parameter(description = "Search text, at most 100 characters.") @RequestParam(required = false) String q,
+      @RequestParam(required = false) UUID cityId,
+      @RequestParam(required = false) UUID categoryId,
+      @Parameter(description = "FEATURED, GOLD, SILVER, BRONZE or REGULAR") @RequestParam(required = false) String tier,
+      @Parameter(description = "DEFAULT, NEAREST, DISCOUNT_DESC or NAME") @RequestParam(required = false) String sort,
+      @RequestParam(required = false) Double lat,
+      @RequestParam(required = false) Double lng,
+      @Parameter(description = "0 to 10000 (default 0)") @RequestParam(required = false) Integer offset,
+      @Parameter(description = "1 to 50 (default 20)") @RequestParam(required = false) Integer limit) {
+    return directory.stores(q, cityId, categoryId, tier, sort, lat, lng, offset, limit);
+  }
+
+  @GetMapping("/api/v1/public/home/featured-partners")
+  @Operation(operationId = "publicFeaturedPartners", summary = "Home: featured partners",
+      description = "Public. Up to 6 featured partners (gold, then silver, then bronze, with the same daily turns as"
+          + " the stores list), already in display order, one card per partner with its first store and how many"
+          + " stores it has in the chosen city (or in all). The 'view all' page is GET /public/stores?tier=FEATURED"
+          + " (same cityId). 400 INVALID_QUERY when limit is outside 1-6.")
+  @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
+  @ApiResponse(responseCode = "400", description = "INVALID_QUERY",
+      content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ApiError")))
+  public FeaturedPartnerList featuredPartners(
+      @RequestParam(required = false) UUID cityId,
+      @Parameter(description = "1 to 6 (default 6)") @RequestParam(required = false) Integer limit) {
+    return directory.featuredPartners(cityId, limit);
   }
 }

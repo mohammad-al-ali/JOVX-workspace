@@ -31,8 +31,17 @@ public interface PartnerLookup {
   /** Stores a PARTNER_EMPLOYEE is assigned to. */
   Set<UUID> employeeStores(UUID employeeAccount);
 
-  /** status: PENDING, ACTIVE or SUSPENDED. name: the partner's store names joined. */
-  record PartnerRef(UUID id, String status, String name, BigDecimal minimumDiscountPercent) {
+  /**
+   * status: PENDING, ACTIVE or SUSPENDED. name: the partner's store names joined. tier: the tier in force today
+   * ({@link PartnerTier#REGULAR} for none or an expired one); tierExpiresOn: its last day, null when regular.
+   */
+  record PartnerRef(
+      UUID id,
+      String status,
+      String name,
+      BigDecimal minimumDiscountPercent,
+      PartnerTier tier,
+      java.time.LocalDate tierExpiresOn) {
     public boolean active() {
       return "ACTIVE".equals(status);
     }
@@ -45,6 +54,13 @@ public interface PartnerLookup {
     }
   }
 
+  /** tier: the partner's tier in force today. */
   record ListedStore(
-      UUID id, UUID partnerId, String name, UUID cityId, String cityName, BigDecimal minimumDiscountPercent) {}
+      UUID id,
+      UUID partnerId,
+      String name,
+      UUID cityId,
+      String cityName,
+      BigDecimal minimumDiscountPercent,
+      PartnerTier tier) {}
 }

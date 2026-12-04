@@ -45,8 +45,9 @@ public final class CatalogDtos {
   public record ProductView(
       UUID id, UUID storeId, String storeName, UUID categoryId, String categoryName, String name, String description,
       long priceAmount, String currency, boolean customMemberPrice, long memberPriceAmount, long minimumPoints,
-      long points, boolean stockTracked, Integer stock, ReviewStatus reviewStatus, String reviewReason,
-      boolean published, boolean visibleToMembers, int version, List<ImageView> images, Instant updatedAt) {}
+      long points, long memberPoints, boolean stockTracked, Integer stock, ReviewStatus reviewStatus,
+      String reviewReason, boolean published, boolean visibleToMembers, int version, List<ImageView> images,
+      Instant updatedAt) {}
 
   /** For members and guests: only what is shown in the store. discountPercent is whole, rounded down. */
   public record PublicProductView(
