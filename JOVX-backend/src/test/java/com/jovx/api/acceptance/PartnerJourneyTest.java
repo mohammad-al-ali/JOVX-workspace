@@ -3550,7 +3550,7 @@ class PartnerJourneyTest {
         assertEquals(2,home.json().path("items").size(),"one card per partner");
         assertEquals(2,home.json().path("items").get(0).path("storeCount").asInt());assertEquals("GOLD",home.json().path("items").get(0).path("tier").asString());
         assertEquals(1,home.json().path("items").get(1).path("storeCount").asInt());assertEquals(6,home.json().path("items").get(1).path("pointsPercent").asInt());
-        assertFalse(home.json().toString().contains("partnerId"));
+        assertEquals(gold.created().text("partnerId"),home.json().path("items").get(0).path("partnerId").asString());
         assertEquals(400,call("GET","/api/v1/public/home/featured-partners?limit=7",null,null).status());
         assertEquals(400,call("GET","/api/v1/public/stores?sort=NEAREST",null,null).status());
 

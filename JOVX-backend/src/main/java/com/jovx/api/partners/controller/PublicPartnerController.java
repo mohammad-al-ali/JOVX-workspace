@@ -48,7 +48,8 @@ public class PublicPartnerController {
           + " (Arabic normalization). tier: FEATURED (gold, silver, bronze), GOLD, SILVER, BRONZE or REGULAR."
           + " lat and lng come together; NEAREST needs both and distanceMeters is set whenever they are given."
           + " 400 INVALID_QUERY for a bad sort, tier, limit, offset, text longer than 100, one of lat/lng alone,"
-          + " or NEAREST without both.")
+          + " or NEAREST without both. Each store carries its partner's id and rating (ratingAverage null and"
+          + " ratingCount 0 while the partner has no visible rating).")
   @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
   @ApiResponse(responseCode = "400", description = "INVALID_QUERY",
       content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ApiError")))
@@ -70,7 +71,8 @@ public class PublicPartnerController {
       description = "Public. Up to 6 featured partners (gold, then silver, then bronze, with the same daily turns as"
           + " the stores list), already in display order, one card per partner with its first store and how many"
           + " stores it has in the chosen city (or in all). The 'view all' page is GET /public/stores?tier=FEATURED"
-          + " (same cityId). 400 INVALID_QUERY when limit is outside 1-6.")
+          + " (same cityId). Each card carries its partner's id and rating like the stores list. 400 INVALID_QUERY"
+          + " when limit is outside 1-6.")
   @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
   @ApiResponse(responseCode = "400", description = "INVALID_QUERY",
       content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ApiError")))
