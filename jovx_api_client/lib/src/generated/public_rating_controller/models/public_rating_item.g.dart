@@ -9,7 +9,7 @@ part of 'public_rating_item.dart';
 PublicRatingItem _$PublicRatingItemFromJson(Map<String, dynamic> json) {
   $checkKeys(
     json,
-    requiredKeys: const ['memberName', 'stars', 'reasonLabel', 'updatedAt'],
+    requiredKeys: const ['memberName', 'stars', 'updatedAt'],
     disallowNullValues: const ['memberName', 'stars', 'updatedAt'],
   );
   return PublicRatingItem(
@@ -30,6 +30,6 @@ Map<String, dynamic> _$PublicRatingItemToJson(PublicRatingItem instance) =>
     <String, dynamic>{
       'memberName': instance.memberName,
       'stars': ?PublicRatingItem._write_stars(instance.stars),
-      'reasonLabel': instance.reasonLabel,
+      'reasonLabel': ?instance.reasonLabel,
       'updatedAt': ?PublicRatingItem._write_updatedAt(instance.updatedAt),
     };

@@ -51,7 +51,7 @@ abstract mixin class $PublicRatingItemCopyWith<$Res>  {
   factory $PublicRatingItemCopyWith(PublicRatingItem value, $Res Function(PublicRatingItem) _then) = _$PublicRatingItemCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(required: true, disallowNullValue: true) String memberName,@JsonKey(required: true, disallowNullValue: true, fromJson: PublicRatingItem._read_stars, toJson: PublicRatingItem._write_stars) int stars,@JsonKey(required: true) String? reasonLabel,@JsonKey(required: true, disallowNullValue: true, fromJson: PublicRatingItem._read_updatedAt, toJson: PublicRatingItem._write_updatedAt) DateTime updatedAt,@JsonKey(readValue: PublicRatingItem._extras, fromJson: PublicRatingItem._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
+@JsonKey(required: true, disallowNullValue: true) String memberName,@JsonKey(required: true, disallowNullValue: true, fromJson: PublicRatingItem._read_stars, toJson: PublicRatingItem._write_stars) int stars,@JsonKey(includeIfNull: false) String? reasonLabel,@JsonKey(required: true, disallowNullValue: true, fromJson: PublicRatingItem._read_updatedAt, toJson: PublicRatingItem._write_updatedAt) DateTime updatedAt,@JsonKey(readValue: PublicRatingItem._extras, fromJson: PublicRatingItem._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
 });
 
 

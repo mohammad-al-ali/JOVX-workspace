@@ -23,9 +23,9 @@ class const MemberRatingView({
   )
   required final int stars,
 
-  @JsonKey(required: true) required final String? reasonId,
+  @JsonKey(includeIfNull: false) final String? reasonId,
 
-  @JsonKey(required: true) required final String? reasonLabel,
+  @JsonKey(includeIfNull: false) final String? reasonLabel,
 
   @JsonKey(required: true, disallowNullValue: true) required final bool hidden,
 
