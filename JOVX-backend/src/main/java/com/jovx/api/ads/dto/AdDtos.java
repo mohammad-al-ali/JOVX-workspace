@@ -24,8 +24,9 @@ public final class AdDtos {
    * One ad. destinationId: the product id for PRODUCT, the store to open for PARTNER (partner ids are not public),
    * null for NONE. storeId: the store page to open for PARTNER and PRODUCT, null for NONE.
    */
-  @Schema(requiredProperties = {"id", "placement", "title", "subtitle", "imageUrl", "destinationType", "destinationId",
-      "storeId"})
+  // Nullable fields are left out of the required list: the shared Dart client drops null values, so a required
+  // nullable key would be missing and refused.
+  @Schema(requiredProperties = {"id", "placement", "title", "imageUrl", "destinationType"})
   public record PublicAd(
       UUID id,
       @Schema(allowableValues = {"HOME_TOP", "PARTNERS_LIST", "STORE_TOP"}) String placement,
@@ -81,8 +82,7 @@ public final class AdDtos {
       @NotBlank @Size(max = 16) @Schema(allowableValues = {"ACTIVE", "PAUSED", "ARCHIVED"}) String status) {}
 
   /** inForce: shown right now if its places are on (active, image set, inside the window). */
-  @Schema(requiredProperties = {"id", "title", "subtitle", "imageUrl", "destinationType", "destinationId", "placements",
-      "startsAt", "endsAt", "priority", "status", "inForce", "createdBy", "createdAt", "updatedAt"})
+  @Schema(requiredProperties = {"id", "title", "destinationType", "placements", "startsAt", "endsAt", "priority", "status", "inForce", "createdBy", "createdAt", "updatedAt"})
   public record AdCampaignView(
       UUID id,
       String title,

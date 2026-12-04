@@ -16322,7 +16322,7 @@
             "format" : "date-time"
           }
         },
-        "required" : [ "createdAt", "createdBy", "destinationId", "destinationType", "endsAt", "id", "imageUrl", "inForce", "placements", "priority", "startsAt", "status", "subtitle", "title", "updatedAt" ]
+        "required" : [ "createdAt", "createdBy", "destinationType", "endsAt", "id", "inForce", "placements", "priority", "startsAt", "status", "title", "updatedAt" ]
       },
       "AdCampaignStatusRequest" : {
         "type" : "object",
@@ -18373,7 +18373,7 @@
             "format" : "uuid"
           }
         },
-        "required" : [ "destinationId", "destinationType", "id", "imageUrl", "placement", "storeId", "subtitle", "title" ]
+        "required" : [ "destinationType", "id", "imageUrl", "placement", "title" ]
       },
       "PublicAdList" : {
         "type" : "object",
