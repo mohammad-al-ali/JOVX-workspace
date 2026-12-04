@@ -16,7 +16,6 @@ SupportTicketView _$SupportTicketViewFromJson(Map<String, dynamic> json) {
       'createdAt',
       'updatedAt',
       'lastMessageAt',
-      'closedAt',
     ],
     disallowNullValues: const [
       'id',
@@ -54,5 +53,5 @@ Map<String, dynamic> _$SupportTicketViewToJson(SupportTicketView instance) =>
       'lastMessageAt': ?SupportTicketView._write_lastMessageAt(
         instance.lastMessageAt,
       ),
-      'closedAt': SupportTicketView._write_closedAt(instance.closedAt),
+      'closedAt': ?SupportTicketView._write_closedAt(instance.closedAt),
     };

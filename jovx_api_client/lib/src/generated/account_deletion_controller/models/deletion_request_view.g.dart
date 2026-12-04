@@ -16,8 +16,6 @@ DeletionRequestView _$DeletionRequestViewFromJson(Map<String, dynamic> json) {
       'source',
       'requestedAt',
       'updatedAt',
-      'completedAt',
-      'errorCode',
     ],
     disallowNullValues: const [
       'id',
@@ -55,6 +53,6 @@ Map<String, dynamic> _$DeletionRequestViewToJson(
   'source': ?DeletionRequestView._write_source(instance.source),
   'requestedAt': ?DeletionRequestView._write_requestedAt(instance.requestedAt),
   'updatedAt': ?DeletionRequestView._write_updatedAt(instance.updatedAt),
-  'completedAt': DeletionRequestView._write_completedAt(instance.completedAt),
-  'errorCode': instance.errorCode,
+  'completedAt': ?DeletionRequestView._write_completedAt(instance.completedAt),
+  'errorCode': ?instance.errorCode,
 };

@@ -51,7 +51,7 @@ abstract mixin class $WeeklyInboxViewCopyWith<$Res>  {
   factory $WeeklyInboxViewCopyWith(WeeklyInboxView value, $Res Function(WeeklyInboxView) _then) = _$WeeklyInboxViewCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(required: true, disallowNullValue: true, fromJson: WeeklyInboxView._read_weekStart, toJson: WeeklyInboxView._write_weekStart) DateTime weekStart,@JsonKey(required: true, disallowNullValue: true, fromJson: WeeklyInboxView._read_weekEnd, toJson: WeeklyInboxView._write_weekEnd) DateTime weekEnd,@JsonKey(required: true, disallowNullValue: true) List<NotificationView> items,@JsonKey(required: true, disallowNullValue: true) bool hasMore,@JsonKey(required: true) String? nextBeforeCreatedAt,@JsonKey(required: true) String? nextBeforeId,@JsonKey(required: true, disallowNullValue: true) UnreadSummaryView unread,@JsonKey(readValue: WeeklyInboxView._extras, fromJson: WeeklyInboxView._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
+@JsonKey(required: true, disallowNullValue: true, fromJson: WeeklyInboxView._read_weekStart, toJson: WeeklyInboxView._write_weekStart) DateTime weekStart,@JsonKey(required: true, disallowNullValue: true, fromJson: WeeklyInboxView._read_weekEnd, toJson: WeeklyInboxView._write_weekEnd) DateTime weekEnd,@JsonKey(required: true, disallowNullValue: true) List<NotificationView> items,@JsonKey(required: true, disallowNullValue: true) bool hasMore,@JsonKey(includeIfNull: false) String? nextBeforeCreatedAt,@JsonKey(includeIfNull: false) String? nextBeforeId,@JsonKey(required: true, disallowNullValue: true) UnreadSummaryView unread,@JsonKey(readValue: WeeklyInboxView._extras, fromJson: WeeklyInboxView._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
 });
 
 

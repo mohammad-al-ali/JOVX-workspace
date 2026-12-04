@@ -37,9 +37,9 @@ class const WeeklyInboxView({
   @JsonKey(required: true, disallowNullValue: true) required final bool hasMore,
 
   /// UTC time with up to microseconds; send it back unchanged as beforeCreatedAt
-  @JsonKey(required: true) required final String? nextBeforeCreatedAt,
+  @JsonKey(includeIfNull: false) final String? nextBeforeCreatedAt,
 
-  @JsonKey(required: true) required final String? nextBeforeId,
+  @JsonKey(includeIfNull: false) final String? nextBeforeId,
 
   @JsonKey(required: true, disallowNullValue: true)
   required final UnreadSummaryView unread,
