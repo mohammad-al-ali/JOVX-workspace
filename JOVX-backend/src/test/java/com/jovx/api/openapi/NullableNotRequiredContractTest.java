@@ -17,19 +17,6 @@ import tools.jackson.databind.json.JsonMapper;
  */
 class NullableNotRequiredContractTest {
 
-    /** Older schemas with the same mistake, fixed in their own change. Only ever shrink this list. */
-    private static final java.util.Set<String> KNOWN = java.util.Set.of(
-        "AdminLegalDocumentView.publishedBy",
-        "SupportMessageView.readByAdminAt", "SupportMessageView.readByMemberAt", "SupportTicketView.closedAt",
-        "DeletionRequestView.completedAt", "DeletionRequestView.errorCode",
-        "AdminSupportTicketView.closedAt", "AdminSupportTicketView.memberName", "AdminSupportTicketView.memberNumber",
-        "AdminSupportTicketView.memberPhone",
-        "AdminDeletionView.completedAt", "AdminDeletionView.errorCode", "AdminDeletionView.memberId",
-        "AdminDeletionView.memberName", "AdminDeletionView.memberNumber", "AdminDeletionView.memberPhone",
-        "WeeklyInboxView.nextBeforeCreatedAt", "WeeklyInboxView.nextBeforeId",
-        "AdminSupportTicketSummaryView.memberName", "AdminSupportTicketSummaryView.memberNumber",
-        "AdminSupportTicketSummaryView.memberPhone");
-
     @Test
     void noNullablePropertyIsRequired() throws Exception {
         JsonNode contract = JsonMapper.builder().build()
@@ -43,7 +30,7 @@ class NullableNotRequiredContractTest {
                     ? type.valueStream().anyMatch(t -> "null".equals(t.asString()))
                     : "null".equals(type.asString());
                 String name = schema.getKey() + "." + required.asString();
-                if (nullable && !KNOWN.contains(name)) wrong.add(name);
+                if (nullable) wrong.add(name);
             }
         }
         assertEquals(List.of(), wrong, "Nullable properties listed as required; drop them from requiredProperties");

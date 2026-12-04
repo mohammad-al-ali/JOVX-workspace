@@ -52,11 +52,11 @@ class const SupportTicketView({
   required final DateTime lastMessageAt,
 
   @JsonKey(
-    required: true,
+    includeIfNull: false,
     fromJson: SupportTicketView._read_closedAt,
     toJson: SupportTicketView._write_closedAt,
   )
-  required final DateTime? closedAt,
+  final DateTime? closedAt,
 
   @JsonKey(
     readValue: SupportTicketView._extras,

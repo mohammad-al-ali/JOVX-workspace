@@ -8,6 +8,7 @@ import 'exports.dart'
         AccountControllerClient,
         AccountDeletionControllerClient,
         AdminLocationReportControllerClient,
+        AdminRatingControllerClient,
         AdminSupportControllerClient,
         AuthControllerClient,
         CatalogControllerClient,
@@ -17,15 +18,18 @@ import 'exports.dart'
         LegalDocumentControllerClient,
         MemberControllerClient,
         MemberLocationControllerClient,
+        MemberRatingControllerClient,
         MemberSupportControllerClient,
         MembershipAdminControllerClient,
         NotificationControllerClient,
         OfflineCodeControllerClient,
         PartnerControllerClient,
         PartnerManagementControllerClient,
+        PartnerRatingControllerClient,
         PointsControllerClient,
         ProductReviewControllerClient,
         PublicPartnerControllerClient,
+        PublicRatingControllerClient,
         RecoveryCodeControllerClient,
         ReferenceDefaultsControllerClient,
         ReleaseControllerClient,
@@ -58,6 +62,8 @@ final class JovxApi {
   adminLocationReportController = clients.AdminLocationReportControllerClient(
     _client,
   );
+  late final clients.AdminRatingControllerClient adminRatingController =
+      clients.AdminRatingControllerClient(_client);
   late final clients.AdminSupportControllerClient adminSupportController =
       clients.AdminSupportControllerClient(_client);
   late final clients.AuthControllerClient authController =
@@ -76,6 +82,8 @@ final class JovxApi {
       clients.MemberControllerClient(_client);
   late final clients.MemberLocationControllerClient memberLocationController =
       clients.MemberLocationControllerClient(_client);
+  late final clients.MemberRatingControllerClient memberRatingController =
+      clients.MemberRatingControllerClient(_client);
   late final clients.MemberSupportControllerClient memberSupportController =
       clients.MemberSupportControllerClient(_client);
   late final clients.MembershipAdminControllerClient membershipAdminController =
@@ -90,12 +98,16 @@ final class JovxApi {
   partnerManagementController = clients.PartnerManagementControllerClient(
     _client,
   );
+  late final clients.PartnerRatingControllerClient partnerRatingController =
+      clients.PartnerRatingControllerClient(_client);
   late final clients.PointsControllerClient pointsController =
       clients.PointsControllerClient(_client);
   late final clients.ProductReviewControllerClient productReviewController =
       clients.ProductReviewControllerClient(_client);
   late final clients.PublicPartnerControllerClient publicPartnerController =
       clients.PublicPartnerControllerClient(_client);
+  late final clients.PublicRatingControllerClient publicRatingController =
+      clients.PublicRatingControllerClient(_client);
   late final clients.RecoveryCodeControllerClient recoveryCodeController =
       clients.RecoveryCodeControllerClient(_client);
   late final clients.ReferenceDefaultsControllerClient

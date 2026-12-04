@@ -9,14 +9,7 @@ part of 'support_message_view.dart';
 SupportMessageView _$SupportMessageViewFromJson(Map<String, dynamic> json) {
   $checkKeys(
     json,
-    requiredKeys: const [
-      'id',
-      'senderType',
-      'body',
-      'createdAt',
-      'readByMemberAt',
-      'readByAdminAt',
-    ],
+    requiredKeys: const ['id', 'senderType', 'body', 'createdAt'],
     disallowNullValues: const ['id', 'senderType', 'body', 'createdAt'],
   );
   return SupportMessageView(
@@ -45,10 +38,10 @@ Map<String, dynamic> _$SupportMessageViewToJson(SupportMessageView instance) =>
       'senderType': ?SupportMessageView._write_senderType(instance.senderType),
       'body': instance.body,
       'createdAt': ?SupportMessageView._write_createdAt(instance.createdAt),
-      'readByMemberAt': SupportMessageView._write_readByMemberAt(
+      'readByMemberAt': ?SupportMessageView._write_readByMemberAt(
         instance.readByMemberAt,
       ),
-      'readByAdminAt': SupportMessageView._write_readByAdminAt(
+      'readByAdminAt': ?SupportMessageView._write_readByAdminAt(
         instance.readByAdminAt,
       ),
     };
