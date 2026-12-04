@@ -39,7 +39,9 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @Configuration(proxyBeanMethods=false)
 @Profile("local-postgres")
 @EnableMethodSecurity
-@EnableConfigurationProperties({JwtSettings.class,AuthSettings.class})
+@EnableConfigurationProperties({JwtSettings.class,AuthSettings.class,SessionCleanupSettings.class})
+// Repeated on purpose (see KeepAliveConfiguration): SessionCleanup must not depend on another module enabling it.
+@org.springframework.scheduling.annotation.EnableScheduling
 public class LocalSessionSecurity {
     @Bean @ConditionalOnMissingBean(Clock.class) Clock identityClock(){return Clock.systemUTC();}
     @Bean AuthenticationManager authenticationManager(DaoAuthenticationProvider provider){return new ProviderManager(provider);}
@@ -85,6 +87,11 @@ public class LocalSessionSecurity {
         Clock clock,AuthSettings settings,AttemptLimiter limiter,List<LoginEligibility> policies,
         List<com.jovx.api.security.api.LoginIdentifier> identifiers){
         return new PinRecoveryService(source,ownPin,actors,codes,pins,clock,settings,limiter,policies,identifiers);
+    }
+    /** The offline code validity is read as a plain setting, so security does not depend on the membership module. */
+    @Bean SessionCleanup sessionCleanup(DataSource source,Clock clock,SessionCleanupSettings settings,
+        @org.springframework.beans.factory.annotation.Value("${jovx.membership.offline-code.validity:7d}") Duration offlineValidity){
+        return new SessionCleanup(source,clock,settings.retention(),offlineValidity,settings.enabled());
     }
     @Bean AttemptLimiter attemptLimiter(DataSource source,Clock clock,AuthSettings settings){return new AttemptLimiter(source,clock,settings);}
     @Bean SecurityFilterChain localApiSecurity(HttpSecurity http,AuthSessionService sessions,AttemptLimiter limiter) throws Exception {
