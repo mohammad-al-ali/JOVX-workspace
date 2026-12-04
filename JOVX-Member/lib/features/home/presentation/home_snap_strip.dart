@@ -13,10 +13,14 @@ class HomeSnapStrip extends StatefulWidget {
   final double itemWidth;
   final List<Widget> children;
 
+  /// Key of the scrolling row, for tests that drag it.
+  final Key scrollKey;
+
   const HomeSnapStrip({
     super.key,
     required this.itemWidth,
     required this.children,
+    this.scrollKey = const Key('home-discounts-strip'),
   });
 
   @override
@@ -70,7 +74,7 @@ class _HomeSnapStripState extends State<HomeSnapStrip> {
               dragDevices: PointerDeviceKind.values.toSet(),
             ),
             child: SingleChildScrollView(
-              key: const Key('home-discounts-strip'),
+              key: widget.scrollKey,
               controller: _scroll,
               scrollDirection: Axis.horizontal,
               physics: _SnapPhysics(_extent),

@@ -216,6 +216,46 @@ void main() {
       expect(store.distanceKm, isNull);
     });
 
+    test('reads the featured partners and skips regular ones', () async {
+      final (repository, server) = _api(
+        (_) => (
+          200,
+          {
+            'items': [
+              {
+                'storeId': 'g1',
+                'name': 'مطعم الشام',
+                'category': 'الطعام',
+                'discountPercent': 25.00,
+                'tier': 'GOLD',
+                'pointsPercent': 8,
+                'logoUrl': null,
+                'cityName': 'دمشق',
+                'storeCount': 3,
+              },
+              {'storeId': 'r1', 'name': 'عادي', 'tier': 'REGULAR'},
+            ],
+          },
+        ),
+      );
+      final featured = await repository.featured();
+      expect(
+        server.requests.single.path,
+        '/api/v1/public/home/featured-partners',
+      );
+      expect(server.requests.single.queryParameters['limit'], 6);
+      expect(featured, hasLength(1));
+      expect(featured.single.store.name, 'مطعم الشام');
+      expect(featured.single.store.tier, PartnerTier.gold);
+      expect(featured.single.store.discountPercent, 25);
+      expect(featured.single.storeCount, 3);
+    });
+
+    test('an older server has no featured partners', () async {
+      final (repository, _) = _api((_) => (404, {'code': 'NOT_FOUND'}));
+      expect(await repository.featured(), isEmpty);
+    });
+
     test('sends no location when only half of it is known', () async {
       final (repository, server) = _api(
         (_) => (200, {'total': 0, 'items': <Object>[]}),
@@ -368,6 +408,26 @@ void main() {
           .map((text) => text.data)
           .toList();
       expect(names, ['متجر g', 'متجر s', 'متجر b']);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a request from Home opens the page on the featured chip', (
+      tester,
+    ) async {
+      PartnersScreen.showFeaturedRequest.value = true;
+      addTearDown(() => PartnersScreen.showFeaturedRequest.value = false);
+      await pump(
+        tester,
+        _Directory([
+          DirectoryPage([
+            _store('g', tier: PartnerTier.gold),
+            _store('r'),
+          ], total: 2),
+        ]),
+      );
+      expect(find.text('متجر g'), findsOneWidget);
+      expect(find.text('متجر r'), findsNothing);
+      expect(PartnersScreen.showFeaturedRequest.value, isFalse);
       expect(tester.takeException(), isNull);
     });
 

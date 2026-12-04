@@ -8,13 +8,10 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../core/app/jovx_controller.dart';
 import '../../../core/diagnostics/jovx_performance_telemetry.dart';
-import '../../../core/network/jovx_image_headers.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_motion.dart';
 import '../../../core/design/jovx_radius.dart';
-import '../../../core/design/jovx_shadows.dart';
 import '../../../core/design/jovx_component_metrics.dart';
-import '../../../core/widgets/jovx_cached_network_image.dart';
 import '../../../core/widgets/jovx_media_frame.dart';
 import '../../../core/widgets/jovx_v3_chrome.dart';
 import '../../../core/widgets/jovx_skeleton.dart';
@@ -26,6 +23,7 @@ import '../domain/partner_directory.dart';
 import '../domain/partner_experience_utils.dart';
 import 'partner_directory_controller.dart';
 import 'partner_details_screen.dart';
+import 'partner_card_parts.dart';
 import 'partner_cover_template.dart';
 import '../../../core/widgets/jovx_snack.dart';
 import '../../../core/widgets/jovx_empty_state.dart';
@@ -36,6 +34,10 @@ class PartnersScreen extends StatefulWidget {
 
   /// The Spring stores directory; tests pass their own.
   final PartnerDirectoryRepository? directoryRepository;
+
+  /// Set to true to open the page on its "featured" chip (Home's "view all"
+  /// of the featured partners). The page turns it back to false once done.
+  static final showFeaturedRequest = ValueNotifier<bool>(false);
 
   const PartnersScreen({
     super.key,
@@ -67,6 +69,24 @@ class _PartnersScreenState extends State<PartnersScreen> {
     if (mounted) setState(() {});
   }
 
+  void _featuredRequested() {
+    if (mounted && PartnersScreen.showFeaturedRequest.value) setState(() {});
+  }
+
+  /// Applies a pending "show featured" request once the directory has answered:
+  /// the chip exists only when some partner is gold, silver or bronze.
+  void _applyFeaturedRequest(bool hasFeatured) {
+    final request = PartnersScreen.showFeaturedRequest;
+    final answered =
+        directory.status != PartnerDirectoryStatus.idle && !directory.loading;
+    if (!request.value || !answered) return;
+    if (hasFeatured) {
+      category = _featuredCategory;
+      search.clear();
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => request.value = false);
+  }
+
   void _loadDirectory() {
     unawaited(
       directory.load(
@@ -95,6 +115,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
   @override
   void initState() {
     super.initState();
+    PartnersScreen.showFeaturedRequest.addListener(_featuredRequested);
     _screenWatch.start();
     adsRepository = AdsRepository(sessions: widget.controller.sessions);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -112,6 +133,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
 
   @override
   void dispose() {
+    PartnersScreen.showFeaturedRequest.removeListener(_featuredRequested);
     directory.dispose();
     search.dispose();
     super.dispose();
@@ -203,6 +225,8 @@ class _PartnersScreenState extends State<PartnersScreen> {
         ? entries.map((entry) => entry.partner).toList()
         : _dedupePartners(legacy);
     final favorites = controller.experience?.favorites ?? <String>{};
+    final hasFeatured = entries.any((entry) => entry.tier != null);
+    _applyFeaturedRequest(hasFeatured);
     final featured = category == _featuredCategory;
 
     var rows = partnerDiscoveryRows(
@@ -219,7 +243,6 @@ class _PartnersScreenState extends State<PartnersScreen> {
       rows = rows.where((partner) => partnerOpenStatus(partner).open == true).toList();
     }
     rows = _dedupePartners(rows);
-    final hasFeatured = entries.any((entry) => entry.tier != null);
     final needsLocation = directory.ready &&
         !controller.hasLocalLocation &&
         directory.stores.any((store) => store.latitude != null);
@@ -872,7 +895,7 @@ class _PartnerGridCard extends StatelessWidget {
                 builder: (context, fit, alignment) => Stack(
                   fit: StackFit.expand,
                   children: [
-                    _PartnerImage(
+                    PartnerCoverImage(
                       partner: partner,
                       fit: fit,
                       alignment: alignment,
@@ -895,7 +918,7 @@ class _PartnerGridCard extends StatelessWidget {
                       Positioned(
                         bottom: 8,
                         right: 9,
-                        child: _TierBadge(tier: tier!),
+                        child: PartnerTierBadge(tier: tier!),
                       ),
                     Positioned(
                       top: 0,
@@ -1020,39 +1043,6 @@ class _PartnerGridCard extends StatelessWidget {
 
 
 /// Gold, silver or bronze ribbon on a featured partner's picture.
-class _TierBadge extends StatelessWidget {
-  final PartnerTier tier;
-  const _TierBadge({required this.tier});
-
-  @override
-  Widget build(BuildContext context) {
-    final (label, fill, ink) = switch (tier) {
-      PartnerTier.gold => ('ذهبي', const Color(0xFFE8C66B), const Color(0xFF4A3510)),
-      PartnerTier.silver => ('فضي', const Color(0xFFDCE1E6), const Color(0xFF33404A)),
-      PartnerTier.bronze => ('برونزي', const Color(0xFFE3B08A), const Color(0xFF4F2A12)),
-    };
-    return Container(
-      key: ValueKey('partner-tier-${tier.name}'),
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-      decoration: BoxDecoration(
-        color: fill,
-        borderRadius: BorderRadius.circular(JovxRadii.pill),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.workspace_premium_rounded, size: 13, color: ink),
-          const SizedBox(width: 3),
-          Text(
-            label,
-            style: TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w700),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _DiscountBadge extends StatelessWidget {
   final PartnerSummary partner;
 
@@ -1076,80 +1066,6 @@ class _DiscountBadge extends StatelessWidget {
           fontWeight: FontWeight.w800,
           fontSize: 12.5,
         ),
-      ),
-    );
-  }
-}
-
-class _PartnerImage extends StatelessWidget {
-  final PartnerSummary partner;
-  final BoxFit fit;
-  final AlignmentGeometry alignment;
-
-  const _PartnerImage({
-    required this.partner,
-    this.fit = BoxFit.cover,
-    this.alignment = Alignment.center,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    if (partner.imageUrl.trim().isNotEmpty) {
-      return JovxCachedNetworkImage(
-        url: partner.imageUrl,
-        headers: jovxImageHeaders(partner.imageUrl),
-        fit: fit,
-        alignment: alignment,
-        filterQuality: FilterQuality.medium,
-        cacheWidth: 520,
-        networkWidth: 620,
-        placeholderBuilder: _fallback,
-        errorBuilder: _fallback,
-      );
-    }
-    return _fallback();
-  }
-
-  Widget _fallback() {
-    final icon = switch (partner.category) {
-      'الطعام' => Icons.restaurant_rounded,
-      'الهواتف' => Icons.smartphone_rounded,
-      'الصحة' => Icons.health_and_safety_rounded,
-      'الجمال' => Icons.spa_rounded,
-      'التعليم' => Icons.school_rounded,
-      'الترفيه' => Icons.sports_esports_rounded,
-      'التسوق' => Icons.shopping_bag_rounded,
-      'الخدمات' => Icons.handyman_rounded,
-      _ => Icons.storefront_rounded,
-    };
-
-    return DecoratedBox(
-      decoration: const BoxDecoration(color: JovxColors.mintSoft),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned(
-            right: -18,
-            bottom: -24,
-            child: Icon(
-              icon,
-              size: 96,
-              color: JovxColors.evergreen.withValues(alpha: .045),
-            ),
-          ),
-          Center(
-            child: Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: JovxColors.evergreen,
-                borderRadius: BorderRadius.circular(13),
-                boxShadow: JovxShadows.softLift,
-              ),
-              child: Icon(icon, size: 21, color: JovxColors.warmAccent),
-            ),
-          ),
-        ],
       ),
     );
   }

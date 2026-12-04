@@ -3,11 +3,17 @@ import 'package:jovx_api_client/jovx_api_client.dart' as spring;
 
 import '../../../core/network/api_error_bridge.dart';
 import '../../../core/network/api_providers.dart';
+import '../domain/featured_partners.dart';
 import '../domain/partner_directory.dart';
 
-/// The public stores directory from the Spring API (`GET /public/stores`).
-class SpringPartnerDirectoryRepository implements PartnerDirectoryRepository {
+/// The public stores directory from the Spring API (`GET /public/stores`), and
+/// the Home featured partners (`GET /public/home/featured-partners`).
+class SpringPartnerDirectoryRepository
+    implements PartnerDirectoryRepository, FeaturedPartnersRepository {
   static const pageSize = 50;
+
+  /// The server sends at most 6 featured partners.
+  static const featuredLimit = 6;
 
   final spring.JovxApi? _api;
   const SpringPartnerDirectoryRepository({spring.JovxApi? api}) : _api = api;
@@ -45,6 +51,46 @@ class SpringPartnerDirectoryRepository implements PartnerDirectoryRepository {
       }
       throw legacyApiException(error);
     }
+  }
+
+  @override
+  Future<List<FeaturedPartner>> featured({int limit = featuredLimit}) async {
+    try {
+      final answer = await _client.publicPartnerController
+          .publicFeaturedPartners(limit: limit.clamp(1, featuredLimit));
+      return [
+        for (final item
+            in answer.items ?? const <spring.FeaturedPartnerItem>[])
+          ?_featured(item),
+      ];
+    } on DioException catch (error) {
+      // Same as the directory: an older server has no such route.
+      if (const {401, 403, 404, 405}.contains(error.response?.statusCode)) {
+        return const [];
+      }
+      throw legacyApiException(error);
+    }
+  }
+
+  static FeaturedPartner? _featured(spring.FeaturedPartnerItem item) {
+    final id = item.storeId, name = item.name;
+    final tier = PartnerTier.parse(item.tier);
+    // Only gold, silver and bronze partners belong on the strip.
+    if (id == null || name == null || name.trim().isEmpty || tier == null) {
+      return null;
+    }
+    return FeaturedPartner(
+      store: DirectoryStore(
+        id: id,
+        name: name,
+        category: item.category ?? '',
+        discountPercent: item.discountPercent?.toDouble() ?? 0,
+        tier: tier,
+        cityName: item.cityName ?? '',
+        logoUrl: item.logoUrl,
+      ),
+      storeCount: item.storeCount ?? 1,
+    );
   }
 
   static DirectoryStore? _store(spring.PublicStoreItem item) {

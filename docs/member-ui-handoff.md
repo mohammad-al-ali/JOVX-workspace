@@ -68,7 +68,7 @@ what they should see, and what to send back. The owner is not a DevOps specialis
 | Biggest discounts | Server ranks them: no category priority, featured partners first. Tapping a card opens a details sheet. |
 | Discount strip | Swipes by finger or mouse, rests card by card, dots underneath. |
 | View all | Opens with the same first 8 in Home order, then the rest without repeats. Category chips stay; one category is biggest first. |
-| Most viewed (not built) | A view counts when details open, once per member per day; ranking over the last 30 days. |
+| Featured partners | Replace "most viewed" on Home (2026-12-04): a swiped strip of up to 6 gold, silver, bronze partners from the server, hidden while there are none; "view all" opens the partners page on «مميزون». |
 | Old data (not done) | Owner wants **all** old data moved to the new database. The ×100 money conversion must be confirmed first. |
 | Admin family screen | Belongs to the admin session, as a section inside member details. |
 
@@ -98,7 +98,6 @@ what they should see, and what to send back. The owner is not a DevOps specialis
 
 ### Waiting
 
-- "Most viewed": wire it only after the backend sends the real contract. Do not guess paths.
 - Old data import: a plan from the backend, no writes before approval.
 - Offline QR: backend merge and deploy.
 
