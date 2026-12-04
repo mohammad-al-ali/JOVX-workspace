@@ -35,18 +35,18 @@ class const SupportMessageView({
   required final DateTime createdAt,
 
   @JsonKey(
-    required: true,
+    includeIfNull: false,
     fromJson: SupportMessageView._read_readByMemberAt,
     toJson: SupportMessageView._write_readByMemberAt,
   )
-  required final DateTime? readByMemberAt,
+  final DateTime? readByMemberAt,
 
   @JsonKey(
-    required: true,
+    includeIfNull: false,
     fromJson: SupportMessageView._read_readByAdminAt,
     toJson: SupportMessageView._write_readByAdminAt,
   )
-  required final DateTime? readByAdminAt,
+  final DateTime? readByAdminAt,
 
   @JsonKey(
     readValue: SupportMessageView._extras,

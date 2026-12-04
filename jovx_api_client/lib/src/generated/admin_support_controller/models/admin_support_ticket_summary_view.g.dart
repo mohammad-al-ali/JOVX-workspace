@@ -19,9 +19,6 @@ AdminSupportTicketSummaryView _$AdminSupportTicketSummaryViewFromJson(
       'lastMessageAt',
       'unreadCount',
       'memberId',
-      'memberNumber',
-      'memberName',
-      'memberPhone',
     ],
     disallowNullValues: const [
       'id',
@@ -74,7 +71,7 @@ Map<String, dynamic> _$AdminSupportTicketSummaryViewToJson(
     instance.unreadCount,
   ),
   'memberId': instance.memberId,
-  'memberNumber': instance.memberNumber,
-  'memberName': instance.memberName,
-  'memberPhone': instance.memberPhone,
+  'memberNumber': ?instance.memberNumber,
+  'memberName': ?instance.memberName,
+  'memberPhone': ?instance.memberPhone,
 };

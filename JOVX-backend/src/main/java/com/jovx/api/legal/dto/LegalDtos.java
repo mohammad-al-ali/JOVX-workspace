@@ -26,7 +26,7 @@ public final class LegalDtos {
   }
 
   /** A version as administration sees it; {@code publishedBy} is null for the seeded text. */
-  @Schema(requiredProperties = {"key", "locale", "title", "body", "version", "updatedAt", "publishedBy"})
+  @Schema(requiredProperties = {"key", "locale", "title", "body", "version", "updatedAt"})
   public record AdminLegalDocumentView(
       String key,
       String locale,

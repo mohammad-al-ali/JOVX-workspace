@@ -118,6 +118,10 @@ public class LocalSessionSecurity {
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/partners/*/ratings","/api/v1/public/rating-reasons").permitAll()
                 // Terms and privacy policy, readable before signing in (owner approval, legal documents plan).
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/legal-documents/*").permitAll()
+                // Ad places of the member app, shown to guests, and their view/click counts (owner decisions 2026-12-04).
+                // The event route stores no personal data, counts each event id once and has a per-campaign ceiling.
+                .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/ads","/api/v1/public/images/ads/*/*").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/public/ads/events").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/member/claim").permitAll()
                 // Forgotten member PIN, proven by the recovery code (owner-approved plan); rate limited.
                 .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/auth/pin-reset").permitAll()

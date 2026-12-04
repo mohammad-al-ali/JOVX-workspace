@@ -64,8 +64,7 @@ public final class NotificationDtos {
     }
   }
 
-  @Schema(requiredProperties = {"weekStart", "weekEnd", "items", "hasMore", "nextBeforeCreatedAt", "nextBeforeId",
-      "unread"})
+  @Schema(requiredProperties = {"weekStart", "weekEnd", "items", "hasMore", "unread"})
   public record WeeklyInboxView(
       Instant weekStart,
       Instant weekEnd,

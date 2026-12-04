@@ -53,13 +53,13 @@ class const DeletionRequestView({
   required final DateTime updatedAt,
 
   @JsonKey(
-    required: true,
+    includeIfNull: false,
     fromJson: DeletionRequestView._read_completedAt,
     toJson: DeletionRequestView._write_completedAt,
   )
-  required final DateTime? completedAt,
+  final DateTime? completedAt,
 
-  @JsonKey(required: true) required final String? errorCode,
+  @JsonKey(includeIfNull: false) final String? errorCode,
 
   @JsonKey(
     readValue: DeletionRequestView._extras,
