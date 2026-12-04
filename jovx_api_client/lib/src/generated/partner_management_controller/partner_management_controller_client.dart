@@ -33,6 +33,7 @@ import 'models/store_created_response.dart' show StoreCreatedResponse;
 import 'models/store_hours_request.dart' show StoreHoursRequest;
 import 'models/store_request.dart' show StoreRequest;
 import 'models/termination_request.dart' show TerminationRequest;
+import 'models/tier_request.dart' show TierRequest;
 
 part 'partner_management_controller_client.g.dart';
 
@@ -215,6 +216,66 @@ abstract class PartnerManagementControllerClient {
     Options? options,
     @Path('storeId') required String storeId,
     @Body() required StoreHoursRequest body,
+  });
+  Future<void> _setPartnerTierWithOptions({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String partnerId,
+    required TierRequest body,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "PUT",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry
+            in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+    );
+    await _transport.request<dynamic>(
+      "/api/v1/admin/partners/" + partnerId.toString() + "/tier",
+      options: _options,
+      data: convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+  }
+
+  /// Give a partner a tier until a date, or make it regular
+  ///
+  /// GOLD, SILVER or BRONZE needs expiresOn (YYYY-MM-DD, the last day in Asia/Damascus time); at the end of that day the partner is regular again with no further call. REGULAR takes effect at once and refuses expiresOn. Errors: 400 INVALID_TIER or INVALID_TIER_EXPIRY, 404 PARTNER_NOT_FOUND, 409 PARTNER_TERMINATED.
+  @PUT('/api/v1/admin/partners/{partnerId}/tier')
+  @Headers({'Content-Type': 'application/json'})
+  Future<void> setPartnerTier({
+    @Extras()
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    @CancelRequest() CancelToken? cancelToken,
+    Options? options,
+    @Path('partnerId') required String partnerId,
+    @Body() required TierRequest body,
   });
   Future<void> _editStoreWithOptions({
     Map<String, Object?> extra = const {
@@ -1090,6 +1151,41 @@ class _PartnerManagementControllerClientWithOptions
             cancelToken: cancelToken,
             options: options,
             storeId: storeId,
+            body: body,
+          );
+  }
+
+  @override
+  Future<void> setPartnerTier({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String partnerId,
+    required TierRequest body,
+  }) {
+    return options == null
+        ? super.setPartnerTier(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            partnerId: partnerId,
+            body: body,
+          )
+        : _setPartnerTierWithOptions(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            partnerId: partnerId,
             body: body,
           );
   }

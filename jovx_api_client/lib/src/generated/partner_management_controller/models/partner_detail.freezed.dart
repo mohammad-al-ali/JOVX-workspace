@@ -27,20 +27,20 @@ $PartnerDetailCopyWith<PartnerDetail> get copyWith => _$PartnerDetailCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as PartnerDetail;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PartnerDetail&&(identical(other.partnerId, _this.partnerId) || other.partnerId == _this.partnerId)&&(identical(other.accountId, _this.accountId) || other.accountId == _this.accountId)&&(identical(other.ownerName, _this.ownerName) || other.ownerName == _this.ownerName)&&(identical(other.phone, _this.phone) || other.phone == _this.phone)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.minimumDiscountPercent, _this.minimumDiscountPercent) || other.minimumDiscountPercent == _this.minimumDiscountPercent)&&const DeepCollectionEquality().equals(other.stores, _this.stores)&&(identical(other.statusReason, _this.statusReason) || other.statusReason == _this.statusReason)&&(identical(other.statusChangedAt, _this.statusChangedAt) || other.statusChangedAt == _this.statusChangedAt)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PartnerDetail&&(identical(other.partnerId, _this.partnerId) || other.partnerId == _this.partnerId)&&(identical(other.accountId, _this.accountId) || other.accountId == _this.accountId)&&(identical(other.ownerName, _this.ownerName) || other.ownerName == _this.ownerName)&&(identical(other.phone, _this.phone) || other.phone == _this.phone)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.minimumDiscountPercent, _this.minimumDiscountPercent) || other.minimumDiscountPercent == _this.minimumDiscountPercent)&&const DeepCollectionEquality().equals(other.stores, _this.stores)&&(identical(other.statusReason, _this.statusReason) || other.statusReason == _this.statusReason)&&(identical(other.statusChangedAt, _this.statusChangedAt) || other.statusChangedAt == _this.statusChangedAt)&&(identical(other.tier, _this.tier) || other.tier == _this.tier)&&(identical(other.tierExpiresOn, _this.tierExpiresOn) || other.tierExpiresOn == _this.tierExpiresOn)&&(identical(other.pointsPercent, _this.pointsPercent) || other.pointsPercent == _this.pointsPercent)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
 }
 
 
 @override
 int get hashCode {
   final _this = this as PartnerDetail;
-  return Object.hash(runtimeType,_this.partnerId,_this.accountId,_this.ownerName,_this.phone,_this.status,_this.minimumDiscountPercent,const DeepCollectionEquality().hash(_this.stores),_this.statusReason,_this.statusChangedAt,const DeepCollectionEquality().hash(_this.additionalProperties));
+  return Object.hash(runtimeType,_this.partnerId,_this.accountId,_this.ownerName,_this.phone,_this.status,_this.minimumDiscountPercent,const DeepCollectionEquality().hash(_this.stores),_this.statusReason,_this.statusChangedAt,_this.tier,_this.tierExpiresOn,_this.pointsPercent,const DeepCollectionEquality().hash(_this.additionalProperties));
 }
 
 @override
 String toString() {
   final _this = this as PartnerDetail;
-  return 'PartnerDetail(partnerId: ${_this.partnerId}, accountId: ${_this.accountId}, ownerName: ${_this.ownerName}, phone: ${_this.phone}, status: ${_this.status}, minimumDiscountPercent: ${_this.minimumDiscountPercent}, stores: ${_this.stores}, statusReason: ${_this.statusReason}, statusChangedAt: ${_this.statusChangedAt}, additionalProperties: ${_this.additionalProperties})';
+  return 'PartnerDetail(partnerId: ${_this.partnerId}, accountId: ${_this.accountId}, ownerName: ${_this.ownerName}, phone: ${_this.phone}, status: ${_this.status}, minimumDiscountPercent: ${_this.minimumDiscountPercent}, stores: ${_this.stores}, statusReason: ${_this.statusReason}, statusChangedAt: ${_this.statusChangedAt}, tier: ${_this.tier}, tierExpiresOn: ${_this.tierExpiresOn}, pointsPercent: ${_this.pointsPercent}, additionalProperties: ${_this.additionalProperties})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $PartnerDetailCopyWith<$Res>  {
   factory $PartnerDetailCopyWith(PartnerDetail value, $Res Function(PartnerDetail) _then) = _$PartnerDetailCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(disallowNullValue: true, includeIfNull: false) String? partnerId,@JsonKey(disallowNullValue: true, includeIfNull: false) String? accountId,@JsonKey(disallowNullValue: true, includeIfNull: false) String? ownerName,@JsonKey(disallowNullValue: true, includeIfNull: false) String? phone,@JsonKey(disallowNullValue: true, includeIfNull: false) String? status,@JsonKey(disallowNullValue: true, includeIfNull: false) num? minimumDiscountPercent,@JsonKey(disallowNullValue: true, includeIfNull: false) List<StoreDetail>? stores,@JsonKey(disallowNullValue: true, includeIfNull: false) String? statusReason,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: PartnerDetail._read_statusChangedAt, toJson: PartnerDetail._write_statusChangedAt) DateTime? statusChangedAt,@JsonKey(readValue: PartnerDetail._extras, fromJson: PartnerDetail._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
+@JsonKey(disallowNullValue: true, includeIfNull: false) String? partnerId,@JsonKey(disallowNullValue: true, includeIfNull: false) String? accountId,@JsonKey(disallowNullValue: true, includeIfNull: false) String? ownerName,@JsonKey(disallowNullValue: true, includeIfNull: false) String? phone,@JsonKey(disallowNullValue: true, includeIfNull: false) String? status,@JsonKey(disallowNullValue: true, includeIfNull: false) num? minimumDiscountPercent,@JsonKey(disallowNullValue: true, includeIfNull: false) List<StoreDetail>? stores,@JsonKey(disallowNullValue: true, includeIfNull: false) String? statusReason,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: PartnerDetail._read_statusChangedAt, toJson: PartnerDetail._write_statusChangedAt) DateTime? statusChangedAt,@JsonKey(disallowNullValue: true, includeIfNull: false) String? tier,@JsonKey(disallowNullValue: true, includeIfNull: false) String? tierExpiresOn,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: PartnerDetail._read_pointsPercent, toJson: PartnerDetail._write_pointsPercent) int? pointsPercent,@JsonKey(readValue: PartnerDetail._extras, fromJson: PartnerDetail._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
 });
 
 
@@ -68,7 +68,7 @@ class _$PartnerDetailCopyWithImpl<$Res>
 
 /// Create a copy of PartnerDetail
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? partnerId = freezed,Object? accountId = freezed,Object? ownerName = freezed,Object? phone = freezed,Object? status = freezed,Object? minimumDiscountPercent = freezed,Object? stores = freezed,Object? statusReason = freezed,Object? statusChangedAt = freezed,Object? additionalProperties = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? partnerId = freezed,Object? accountId = freezed,Object? ownerName = freezed,Object? phone = freezed,Object? status = freezed,Object? minimumDiscountPercent = freezed,Object? stores = freezed,Object? statusReason = freezed,Object? statusChangedAt = freezed,Object? tier = freezed,Object? tierExpiresOn = freezed,Object? pointsPercent = freezed,Object? additionalProperties = null,}) {
   return _then(PartnerDetail(
 partnerId: freezed == partnerId ? _self.partnerId : partnerId // ignore: cast_nullable_to_non_nullable
 as String?,accountId: freezed == accountId ? _self.accountId : accountId // ignore: cast_nullable_to_non_nullable
@@ -79,7 +79,10 @@ as String?,minimumDiscountPercent: freezed == minimumDiscountPercent ? _self.min
 as num?,stores: freezed == stores ? _self.stores : stores // ignore: cast_nullable_to_non_nullable
 as List<StoreDetail>?,statusReason: freezed == statusReason ? _self.statusReason : statusReason // ignore: cast_nullable_to_non_nullable
 as String?,statusChangedAt: freezed == statusChangedAt ? _self.statusChangedAt : statusChangedAt // ignore: cast_nullable_to_non_nullable
-as DateTime?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
+as DateTime?,tier: freezed == tier ? _self.tier : tier // ignore: cast_nullable_to_non_nullable
+as String?,tierExpiresOn: freezed == tierExpiresOn ? _self.tierExpiresOn : tierExpiresOn // ignore: cast_nullable_to_non_nullable
+as String?,pointsPercent: freezed == pointsPercent ? _self.pointsPercent : pointsPercent // ignore: cast_nullable_to_non_nullable
+as int?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>,
   ));
 }

@@ -27,20 +27,20 @@ $WorkspaceResponseCopyWith<WorkspaceResponse> get copyWith => _$WorkspaceRespons
 @override
 bool operator ==(Object other) {
   final _this = this as WorkspaceResponse;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is WorkspaceResponse&&(identical(other.partnerId, _this.partnerId) || other.partnerId == _this.partnerId)&&(identical(other.owner, _this.owner) || other.owner == _this.owner)&&(identical(other.minimumDiscountPercent, _this.minimumDiscountPercent) || other.minimumDiscountPercent == _this.minimumDiscountPercent)&&const DeepCollectionEquality().equals(other.stores, _this.stores)&&const DeepCollectionEquality().equals(other.permissions, _this.permissions)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is WorkspaceResponse&&(identical(other.partnerId, _this.partnerId) || other.partnerId == _this.partnerId)&&(identical(other.owner, _this.owner) || other.owner == _this.owner)&&(identical(other.minimumDiscountPercent, _this.minimumDiscountPercent) || other.minimumDiscountPercent == _this.minimumDiscountPercent)&&const DeepCollectionEquality().equals(other.stores, _this.stores)&&const DeepCollectionEquality().equals(other.permissions, _this.permissions)&&(identical(other.tier, _this.tier) || other.tier == _this.tier)&&(identical(other.tierExpiresOn, _this.tierExpiresOn) || other.tierExpiresOn == _this.tierExpiresOn)&&(identical(other.pointsPercent, _this.pointsPercent) || other.pointsPercent == _this.pointsPercent)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
 }
 
 
 @override
 int get hashCode {
   final _this = this as WorkspaceResponse;
-  return Object.hash(runtimeType,_this.partnerId,_this.owner,_this.minimumDiscountPercent,const DeepCollectionEquality().hash(_this.stores),const DeepCollectionEquality().hash(_this.permissions),const DeepCollectionEquality().hash(_this.additionalProperties));
+  return Object.hash(runtimeType,_this.partnerId,_this.owner,_this.minimumDiscountPercent,const DeepCollectionEquality().hash(_this.stores),const DeepCollectionEquality().hash(_this.permissions),_this.tier,_this.tierExpiresOn,_this.pointsPercent,const DeepCollectionEquality().hash(_this.additionalProperties));
 }
 
 @override
 String toString() {
   final _this = this as WorkspaceResponse;
-  return 'WorkspaceResponse(partnerId: ${_this.partnerId}, owner: ${_this.owner}, minimumDiscountPercent: ${_this.minimumDiscountPercent}, stores: ${_this.stores}, permissions: ${_this.permissions}, additionalProperties: ${_this.additionalProperties})';
+  return 'WorkspaceResponse(partnerId: ${_this.partnerId}, owner: ${_this.owner}, minimumDiscountPercent: ${_this.minimumDiscountPercent}, stores: ${_this.stores}, permissions: ${_this.permissions}, tier: ${_this.tier}, tierExpiresOn: ${_this.tierExpiresOn}, pointsPercent: ${_this.pointsPercent}, additionalProperties: ${_this.additionalProperties})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $WorkspaceResponseCopyWith<$Res>  {
   factory $WorkspaceResponseCopyWith(WorkspaceResponse value, $Res Function(WorkspaceResponse) _then) = _$WorkspaceResponseCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(disallowNullValue: true, includeIfNull: false) String? partnerId,@JsonKey(disallowNullValue: true, includeIfNull: false) bool? owner,@JsonKey(disallowNullValue: true, includeIfNull: false) num? minimumDiscountPercent,@JsonKey(disallowNullValue: true, includeIfNull: false) List<StoreRef>? stores,@JsonKey(disallowNullValue: true, includeIfNull: false) List<String>? permissions,@JsonKey(readValue: WorkspaceResponse._extras, fromJson: WorkspaceResponse._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
+@JsonKey(disallowNullValue: true, includeIfNull: false) String? partnerId,@JsonKey(disallowNullValue: true, includeIfNull: false) bool? owner,@JsonKey(disallowNullValue: true, includeIfNull: false) num? minimumDiscountPercent,@JsonKey(disallowNullValue: true, includeIfNull: false) List<StoreRef>? stores,@JsonKey(disallowNullValue: true, includeIfNull: false) List<String>? permissions,@JsonKey(disallowNullValue: true, includeIfNull: false) String? tier,@JsonKey(disallowNullValue: true, includeIfNull: false) String? tierExpiresOn,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: WorkspaceResponse._read_pointsPercent, toJson: WorkspaceResponse._write_pointsPercent) int? pointsPercent,@JsonKey(readValue: WorkspaceResponse._extras, fromJson: WorkspaceResponse._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
 });
 
 
@@ -68,14 +68,17 @@ class _$WorkspaceResponseCopyWithImpl<$Res>
 
 /// Create a copy of WorkspaceResponse
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? partnerId = freezed,Object? owner = freezed,Object? minimumDiscountPercent = freezed,Object? stores = freezed,Object? permissions = freezed,Object? additionalProperties = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? partnerId = freezed,Object? owner = freezed,Object? minimumDiscountPercent = freezed,Object? stores = freezed,Object? permissions = freezed,Object? tier = freezed,Object? tierExpiresOn = freezed,Object? pointsPercent = freezed,Object? additionalProperties = null,}) {
   return _then(WorkspaceResponse(
 partnerId: freezed == partnerId ? _self.partnerId : partnerId // ignore: cast_nullable_to_non_nullable
 as String?,owner: freezed == owner ? _self.owner : owner // ignore: cast_nullable_to_non_nullable
 as bool?,minimumDiscountPercent: freezed == minimumDiscountPercent ? _self.minimumDiscountPercent : minimumDiscountPercent // ignore: cast_nullable_to_non_nullable
 as num?,stores: freezed == stores ? _self.stores : stores // ignore: cast_nullable_to_non_nullable
 as List<StoreRef>?,permissions: freezed == permissions ? _self.permissions : permissions // ignore: cast_nullable_to_non_nullable
-as List<String>?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
+as List<String>?,tier: freezed == tier ? _self.tier : tier // ignore: cast_nullable_to_non_nullable
+as String?,tierExpiresOn: freezed == tierExpiresOn ? _self.tierExpiresOn : tierExpiresOn // ignore: cast_nullable_to_non_nullable
+as String?,pointsPercent: freezed == pointsPercent ? _self.pointsPercent : pointsPercent // ignore: cast_nullable_to_non_nullable
+as int?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>,
   ));
 }

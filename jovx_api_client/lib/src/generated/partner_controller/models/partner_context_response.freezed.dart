@@ -27,20 +27,20 @@ $PartnerContextResponseCopyWith<PartnerContextResponse> get copyWith => _$Partne
 @override
 bool operator ==(Object other) {
   final _this = this as PartnerContextResponse;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PartnerContextResponse&&(identical(other.partnerId, _this.partnerId) || other.partnerId == _this.partnerId)&&(identical(other.minimumDiscountPercent, _this.minimumDiscountPercent) || other.minimumDiscountPercent == _this.minimumDiscountPercent)&&const DeepCollectionEquality().equals(other.stores, _this.stores)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PartnerContextResponse&&(identical(other.partnerId, _this.partnerId) || other.partnerId == _this.partnerId)&&(identical(other.minimumDiscountPercent, _this.minimumDiscountPercent) || other.minimumDiscountPercent == _this.minimumDiscountPercent)&&const DeepCollectionEquality().equals(other.stores, _this.stores)&&(identical(other.tier, _this.tier) || other.tier == _this.tier)&&(identical(other.tierExpiresOn, _this.tierExpiresOn) || other.tierExpiresOn == _this.tierExpiresOn)&&(identical(other.pointsPercent, _this.pointsPercent) || other.pointsPercent == _this.pointsPercent)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
 }
 
 
 @override
 int get hashCode {
   final _this = this as PartnerContextResponse;
-  return Object.hash(runtimeType,_this.partnerId,_this.minimumDiscountPercent,const DeepCollectionEquality().hash(_this.stores),const DeepCollectionEquality().hash(_this.additionalProperties));
+  return Object.hash(runtimeType,_this.partnerId,_this.minimumDiscountPercent,const DeepCollectionEquality().hash(_this.stores),_this.tier,_this.tierExpiresOn,_this.pointsPercent,const DeepCollectionEquality().hash(_this.additionalProperties));
 }
 
 @override
 String toString() {
   final _this = this as PartnerContextResponse;
-  return 'PartnerContextResponse(partnerId: ${_this.partnerId}, minimumDiscountPercent: ${_this.minimumDiscountPercent}, stores: ${_this.stores}, additionalProperties: ${_this.additionalProperties})';
+  return 'PartnerContextResponse(partnerId: ${_this.partnerId}, minimumDiscountPercent: ${_this.minimumDiscountPercent}, stores: ${_this.stores}, tier: ${_this.tier}, tierExpiresOn: ${_this.tierExpiresOn}, pointsPercent: ${_this.pointsPercent}, additionalProperties: ${_this.additionalProperties})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $PartnerContextResponseCopyWith<$Res>  {
   factory $PartnerContextResponseCopyWith(PartnerContextResponse value, $Res Function(PartnerContextResponse) _then) = _$PartnerContextResponseCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(disallowNullValue: true, includeIfNull: false) String? partnerId,@JsonKey(disallowNullValue: true, includeIfNull: false) num? minimumDiscountPercent,@JsonKey(disallowNullValue: true, includeIfNull: false) List<StoreRef>? stores,@JsonKey(readValue: PartnerContextResponse._extras, fromJson: PartnerContextResponse._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
+@JsonKey(disallowNullValue: true, includeIfNull: false) String? partnerId,@JsonKey(disallowNullValue: true, includeIfNull: false) num? minimumDiscountPercent,@JsonKey(disallowNullValue: true, includeIfNull: false) List<StoreRef>? stores,@JsonKey(disallowNullValue: true, includeIfNull: false) String? tier,@JsonKey(disallowNullValue: true, includeIfNull: false) String? tierExpiresOn,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: PartnerContextResponse._read_pointsPercent, toJson: PartnerContextResponse._write_pointsPercent) int? pointsPercent,@JsonKey(readValue: PartnerContextResponse._extras, fromJson: PartnerContextResponse._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
 });
 
 
@@ -68,12 +68,15 @@ class _$PartnerContextResponseCopyWithImpl<$Res>
 
 /// Create a copy of PartnerContextResponse
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? partnerId = freezed,Object? minimumDiscountPercent = freezed,Object? stores = freezed,Object? additionalProperties = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? partnerId = freezed,Object? minimumDiscountPercent = freezed,Object? stores = freezed,Object? tier = freezed,Object? tierExpiresOn = freezed,Object? pointsPercent = freezed,Object? additionalProperties = null,}) {
   return _then(PartnerContextResponse(
 partnerId: freezed == partnerId ? _self.partnerId : partnerId // ignore: cast_nullable_to_non_nullable
 as String?,minimumDiscountPercent: freezed == minimumDiscountPercent ? _self.minimumDiscountPercent : minimumDiscountPercent // ignore: cast_nullable_to_non_nullable
 as num?,stores: freezed == stores ? _self.stores : stores // ignore: cast_nullable_to_non_nullable
-as List<StoreRef>?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
+as List<StoreRef>?,tier: freezed == tier ? _self.tier : tier // ignore: cast_nullable_to_non_nullable
+as String?,tierExpiresOn: freezed == tierExpiresOn ? _self.tierExpiresOn : tierExpiresOn // ignore: cast_nullable_to_non_nullable
+as String?,pointsPercent: freezed == pointsPercent ? _self.pointsPercent : pointsPercent // ignore: cast_nullable_to_non_nullable
+as int?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>,
   ));
 }

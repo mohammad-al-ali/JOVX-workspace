@@ -1,6 +1,7 @@
 package com.jovx.api.partners.dto;
 
 import com.jovx.api.partners.model.PartnerModels.*;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
@@ -198,7 +199,9 @@ public final class PartnerDtos {
 
   /**
    * One store of the public stores list. tier is GOLD, SILVER, BRONZE or REGULAR; pointsPercent is the least
-   * percent of the price a member earns there. distanceMeters is set when the request gave lat and lng.
+   * percent of the price a member earns there. logoUrl, contactPhone, addressDetails, latitude, longitude
+   * (both or neither) and description may be null. distanceMeters is set when the request gave lat and lng
+   * and the store has a map point; null otherwise.
    */
   public record PublicStoreItem(
       UUID id,
@@ -208,23 +211,26 @@ public final class PartnerDtos {
       BigDecimal discountPercent,
       String tier,
       int pointsPercent,
-      String logoUrl,
-      String contactPhone,
+      @Schema(types = {"string", "null"}) String logoUrl,
+      @Schema(types = {"string", "null"}) String contactPhone,
       UUID cityId,
       String cityName,
       String addressName,
-      String addressDetails,
-      BigDecimal latitude,
-      BigDecimal longitude,
-      String description,
+      @Schema(types = {"string", "null"}) String addressDetails,
+      @Schema(types = {"number", "null"}) BigDecimal latitude,
+      @Schema(types = {"number", "null"}) BigDecimal longitude,
+      @Schema(types = {"string", "null"}) String description,
       List<StoreHours> hours,
-      Integer distanceMeters) {}
+      @Schema(types = {"integer", "null"}) Integer distanceMeters) {}
 
   /** day: the Damascus date that decides the daily order of featured partners. */
   public record PublicStorePage(
       long total, int offset, int limit, java.time.LocalDate day, List<PublicStoreItem> items) {}
 
-  /** One card per featured partner: its first store, and how many stores it has among those listed. */
+  /**
+   * One card per featured partner: its first store, and how many stores it has among those listed. logoUrl may
+   * be null.
+   */
   public record FeaturedPartnerItem(
       UUID storeId,
       String name,
@@ -233,7 +239,7 @@ public final class PartnerDtos {
       BigDecimal discountPercent,
       String tier,
       int pointsPercent,
-      String logoUrl,
+      @Schema(types = {"string", "null"}) String logoUrl,
       UUID cityId,
       String cityName,
       int storeCount) {}

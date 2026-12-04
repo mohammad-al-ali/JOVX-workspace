@@ -39,6 +39,19 @@ class const PartnerSummary({
   )
   final int? storeCount,
 
+  @JsonKey(disallowNullValue: true, includeIfNull: false) final String? tier,
+
+  @JsonKey(disallowNullValue: true, includeIfNull: false)
+  final String? tierExpiresOn,
+
+  @JsonKey(
+    disallowNullValue: true,
+    includeIfNull: false,
+    fromJson: PartnerSummary._read_pointsPercent,
+    toJson: PartnerSummary._write_pointsPercent,
+  )
+  final int? pointsPercent,
+
   @JsonKey(
     readValue: PartnerSummary._extras,
     fromJson: PartnerSummary._readExtras,
@@ -55,6 +68,9 @@ class const PartnerSummary({
     "minimumDiscountPercent",
     "storeNames",
     "storeCount",
+    "tier",
+    "tierExpiresOn",
+    "pointsPercent",
   };
 
   factory PartnerSummary.fromJson(Map<String, Object?> json) =>
@@ -63,6 +79,9 @@ class const PartnerSummary({
   static int? _read_storeCount(Object? value) =>
       value == null ? null : value as int;
   static Object? _write_storeCount(int? value) => value;
+  static int? _read_pointsPercent(Object? value) =>
+      value == null ? null : value as int;
+  static Object? _write_pointsPercent(int? value) => value;
   static Object? _extras(Map map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,

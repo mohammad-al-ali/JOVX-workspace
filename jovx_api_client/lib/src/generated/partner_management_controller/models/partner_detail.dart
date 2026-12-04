@@ -44,6 +44,19 @@ class const PartnerDetail({
   )
   final DateTime? statusChangedAt,
 
+  @JsonKey(disallowNullValue: true, includeIfNull: false) final String? tier,
+
+  @JsonKey(disallowNullValue: true, includeIfNull: false)
+  final String? tierExpiresOn,
+
+  @JsonKey(
+    disallowNullValue: true,
+    includeIfNull: false,
+    fromJson: PartnerDetail._read_pointsPercent,
+    toJson: PartnerDetail._write_pointsPercent,
+  )
+  final int? pointsPercent,
+
   @JsonKey(
     readValue: PartnerDetail._extras,
     fromJson: PartnerDetail._readExtras,
@@ -61,6 +74,9 @@ class const PartnerDetail({
     "stores",
     "statusReason",
     "statusChangedAt",
+    "tier",
+    "tierExpiresOn",
+    "pointsPercent",
   };
 
   factory PartnerDetail.fromJson(Map<String, Object?> json) =>
@@ -70,6 +86,9 @@ class const PartnerDetail({
       value == null ? null : DateTime.parse(value as String).toUtc();
   static Object? _write_statusChangedAt(DateTime? value) =>
       value?.toUtc().toIso8601String();
+  static int? _read_pointsPercent(Object? value) =>
+      value == null ? null : value as int;
+  static Object? _write_pointsPercent(int? value) => value;
   static Object? _extras(Map map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,

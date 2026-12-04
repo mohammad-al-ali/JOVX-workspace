@@ -15,6 +15,9 @@ WorkspaceResponse _$WorkspaceResponseFromJson(Map<String, dynamic> json) {
       'minimumDiscountPercent',
       'stores',
       'permissions',
+      'tier',
+      'tierExpiresOn',
+      'pointsPercent',
     ],
   );
   return WorkspaceResponse(
@@ -27,6 +30,9 @@ WorkspaceResponse _$WorkspaceResponseFromJson(Map<String, dynamic> json) {
     permissions: (json['permissions'] as List<dynamic>?)
         ?.map((e) => e as String)
         .toList(),
+    tier: json['tier'] as String?,
+    tierExpiresOn: json['tierExpiresOn'] as String?,
+    pointsPercent: WorkspaceResponse._read_pointsPercent(json['pointsPercent']),
     additionalProperties:
         WorkspaceResponse._extras(json, 'additionalProperties') == null
         ? const {}
@@ -43,4 +49,9 @@ Map<String, dynamic> _$WorkspaceResponseToJson(WorkspaceResponse instance) =>
       'minimumDiscountPercent': ?instance.minimumDiscountPercent,
       'stores': ?instance.stores?.map((e) => e.toJson()).toList(),
       'permissions': ?instance.permissions,
+      'tier': ?instance.tier,
+      'tierExpiresOn': ?instance.tierExpiresOn,
+      'pointsPercent': ?WorkspaceResponse._write_pointsPercent(
+        instance.pointsPercent,
+      ),
     };

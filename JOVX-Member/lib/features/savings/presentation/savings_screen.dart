@@ -11,6 +11,9 @@ import '../data/savings_repository.dart';
 import '../domain/savings_models.dart';
 import '../../../core/design/jovx_spacing.dart';
 
+/// Same currency label as Home and the savings card.
+const _currency = 'ل.س';
+
 class SavingsScreen extends StatefulWidget {
   final JovxController? controller;
 
@@ -230,7 +233,7 @@ class _SavingsScreenState extends State<SavingsScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            '${_money(data.totalSavings)} SYP',
+            '${_money(data.totalSavings)} $_currency',
             style: const TextStyle(
               color: Colors.white,
               fontSize: 42,
@@ -266,7 +269,7 @@ class _SavingsScreenState extends State<SavingsScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'إجمالي توفير العائلة: ${_money(data.familyTotalSavings)} SYP',
+                      'إجمالي توفير العائلة: ${_money(data.familyTotalSavings)} $_currency',
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -290,7 +293,7 @@ class _SavingsScreenState extends State<SavingsScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      'الشركاء\n${_money(data.summary.partnerSavingsSyp)} SYP',
+                      'الشركاء\n${_money(data.summary.partnerSavingsSyp)} $_currency',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: JovxColors.mintSoft,
@@ -307,7 +310,7 @@ class _SavingsScreenState extends State<SavingsScreen> {
                   ),
                   Expanded(
                     child: Text(
-                      'المتجر\n${_money(data.summary.storeSavingsSyp)} SYP',
+                      'المتجر\n${_money(data.summary.storeSavingsSyp)} $_currency',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: JovxColors.mintSoft,
@@ -338,7 +341,7 @@ class _SavingsScreenState extends State<SavingsScreen> {
               Expanded(
                 child: _heroMetric(
                   'القيمة قبل الخصم',
-                  '${_money(data.summary.grossTotalSyp)} SYP',
+                  '${_money(data.summary.grossTotalSyp)} $_currency',
                   Icons.payments_outlined,
                 ),
               ),
@@ -447,7 +450,7 @@ class _SavingsScreenState extends State<SavingsScreen> {
                   const SizedBox(height: 4),
                   Text(
                     month > 0
-                        ? 'وفّرت ${_money(month)} SYP عبر $entries عملية.'
+                        ? 'وفّرت ${_money(month)} $_currency عبر $entries عملية.'
                         : 'أول عملية هذا الشهر رح تبدأ قصتك الجديدة بالتوفير.',
                     style: const TextStyle(
                       color: JovxColors.gray,
@@ -556,7 +559,7 @@ class _SavingsScreenState extends State<SavingsScreen> {
             Text(
               recovered
                   ? 'وفّرت ما يعادل ${times.toStringAsFixed(1)} مرات قيمة عضويتك. كل توفير جديد صار مكسبًا إضافيًا.'
-                  : 'باقي ${_money(remaining)} SYP وتكون استرجعت كامل قيمة عضويتك.',
+                  : 'باقي ${_money(remaining)} $_currency وتكون استرجعت كامل قيمة عضويتك.',
               style: const TextStyle(
                 color: JovxColors.ink,
                 fontWeight: FontWeight.w700,
@@ -647,7 +650,7 @@ class _SavingsScreenState extends State<SavingsScreen> {
                       ),
                     ),
                     Text(
-                      '${_money(row.savingsSyp)} SYP',
+                      '${_money(row.savingsSyp)} $_currency',
                       style: const TextStyle(
                         color: JovxColors.emerald,
                         fontWeight:
@@ -823,14 +826,14 @@ class _SavingsScreenState extends State<SavingsScreen> {
                         Expanded(
                           child: _amountBox(
                             row.isStore ? 'قبل الخصم' : 'الفاتورة',
-                            '${_money(row.grossSyp)} SYP',
+                            '${_money(row.grossSyp)} $_currency',
                           ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: _amountBox(
                             reversed ? 'التوفير الملغى' : 'وفّرت',
-                            '${_money(row.discountSyp)} SYP',
+                            '${_money(row.discountSyp)} $_currency',
                             emphasize: !reversed,
                           ),
                         ),
@@ -958,25 +961,25 @@ class _SavingsScreenState extends State<SavingsScreen> {
                 const SizedBox(height: 18),
                 _detailRow(
                   row.isStore ? 'القيمة قبل الخصم' : 'قيمة الفاتورة',
-                  '${_money(row.grossSyp)} SYP',
+                  '${_money(row.grossSyp)} $_currency',
                 ),
                 _detailRow(
                   row.isStore ? 'التوفير' : 'قيمة الخصم',
-                  '${_money(row.discountSyp)} SYP',
+                  '${_money(row.discountSyp)} $_currency',
                 ),
                 _detailRow(
                   row.isStore ? 'سعر العضو للمنتجات' : 'الصافي بعد الخصم',
-                  '${_money(row.netSyp)} SYP',
+                  '${_money(row.netSyp)} $_currency',
                 ),
                 if (row.isStore && row.deliverySyp > 0)
                   _detailRow(
                     'رسوم التوصيل',
-                    '${_money(row.deliverySyp)} SYP',
+                    '${_money(row.deliverySyp)} $_currency',
                   ),
                 if (row.isStore && row.paidTotalSyp > 0)
                   _detailRow(
                     'إجمالي الطلب',
-                    '${_money(row.paidTotalSyp)} SYP',
+                    '${_money(row.paidTotalSyp)} $_currency',
                   ),
                 _detailRow(
                   'المصدر',

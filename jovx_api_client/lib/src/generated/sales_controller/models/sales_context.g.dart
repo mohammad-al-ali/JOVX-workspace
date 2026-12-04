@@ -16,6 +16,9 @@ SalesContext _$SalesContextFromJson(Map<String, dynamic> json) {
       'owner',
       'stores',
       'can',
+      'tier',
+      'tierExpiresOn',
+      'pointsPercent',
     ],
   );
   return SalesContext(
@@ -29,6 +32,9 @@ SalesContext _$SalesContextFromJson(Map<String, dynamic> json) {
     can: json['can'] == null
         ? null
         : Abilities.fromJson(json['can'] as Map<String, dynamic>),
+    tier: json['tier'] as String?,
+    tierExpiresOn: json['tierExpiresOn'] as String?,
+    pointsPercent: SalesContext._read_pointsPercent(json['pointsPercent']),
     additionalProperties:
         SalesContext._extras(json, 'additionalProperties') == null
         ? const {}
@@ -38,12 +44,16 @@ SalesContext _$SalesContextFromJson(Map<String, dynamic> json) {
   );
 }
 
-Map<String, dynamic> _$SalesContextToJson(SalesContext instance) =>
-    <String, dynamic>{
-      'partnerName': ?instance.partnerName,
-      'partnerActive': ?instance.partnerActive,
-      'minimumDiscountPercent': ?instance.minimumDiscountPercent,
-      'owner': ?instance.owner,
-      'stores': ?instance.stores?.map((e) => e.toJson()).toList(),
-      'can': ?instance.can?.toJson(),
-    };
+Map<String, dynamic> _$SalesContextToJson(
+  SalesContext instance,
+) => <String, dynamic>{
+  'partnerName': ?instance.partnerName,
+  'partnerActive': ?instance.partnerActive,
+  'minimumDiscountPercent': ?instance.minimumDiscountPercent,
+  'owner': ?instance.owner,
+  'stores': ?instance.stores?.map((e) => e.toJson()).toList(),
+  'can': ?instance.can?.toJson(),
+  'tier': ?instance.tier,
+  'tierExpiresOn': ?instance.tierExpiresOn,
+  'pointsPercent': ?SalesContext._write_pointsPercent(instance.pointsPercent),
+};

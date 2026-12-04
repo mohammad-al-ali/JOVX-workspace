@@ -18,6 +18,9 @@ PartnerSummary _$PartnerSummaryFromJson(Map<String, dynamic> json) {
       'minimumDiscountPercent',
       'storeNames',
       'storeCount',
+      'tier',
+      'tierExpiresOn',
+      'pointsPercent',
     ],
   );
   return PartnerSummary(
@@ -31,6 +34,9 @@ PartnerSummary _$PartnerSummaryFromJson(Map<String, dynamic> json) {
         ?.map((e) => e as String)
         .toList(),
     storeCount: PartnerSummary._read_storeCount(json['storeCount']),
+    tier: json['tier'] as String?,
+    tierExpiresOn: json['tierExpiresOn'] as String?,
+    pointsPercent: PartnerSummary._read_pointsPercent(json['pointsPercent']),
     additionalProperties:
         PartnerSummary._extras(json, 'additionalProperties') == null
         ? const {}
@@ -40,14 +46,18 @@ PartnerSummary _$PartnerSummaryFromJson(Map<String, dynamic> json) {
   );
 }
 
-Map<String, dynamic> _$PartnerSummaryToJson(PartnerSummary instance) =>
-    <String, dynamic>{
-      'partnerId': ?instance.partnerId,
-      'accountId': ?instance.accountId,
-      'ownerName': ?instance.ownerName,
-      'phone': ?instance.phone,
-      'status': ?instance.status,
-      'minimumDiscountPercent': ?instance.minimumDiscountPercent,
-      'storeNames': ?instance.storeNames,
-      'storeCount': ?PartnerSummary._write_storeCount(instance.storeCount),
-    };
+Map<String, dynamic> _$PartnerSummaryToJson(
+  PartnerSummary instance,
+) => <String, dynamic>{
+  'partnerId': ?instance.partnerId,
+  'accountId': ?instance.accountId,
+  'ownerName': ?instance.ownerName,
+  'phone': ?instance.phone,
+  'status': ?instance.status,
+  'minimumDiscountPercent': ?instance.minimumDiscountPercent,
+  'storeNames': ?instance.storeNames,
+  'storeCount': ?PartnerSummary._write_storeCount(instance.storeCount),
+  'tier': ?instance.tier,
+  'tierExpiresOn': ?instance.tierExpiresOn,
+  'pointsPercent': ?PartnerSummary._write_pointsPercent(instance.pointsPercent),
+};

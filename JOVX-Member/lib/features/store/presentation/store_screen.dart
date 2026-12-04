@@ -396,45 +396,12 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) => JovxV3BrandRow(
     start: Badge(
       isLabelVisible: filterCount > 0, label: Text('$filterCount'),
-      child: _StoreHeaderAction(tooltip: 'فلترة وترتيب', onPressed: onFilter,
-        icon: Icons.tune_rounded),
+      child: JovxV3CircleAction(tooltip: 'فلترة وترتيب', onPressed: onFilter,
+        child: const Icon(Icons.tune_rounded)),
     ),
-    end: SizedBox(width: 44, child: notificationBell),
+    end: notificationBell,
   );
 }
-
-class _StoreHeaderAction extends StatelessWidget {
-  final String tooltip;
-  final VoidCallback onPressed;
-  final IconData icon;
-
-  const _StoreHeaderAction({
-    required this.tooltip,
-    required this.onPressed,
-    required this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 44,
-      height: 44,
-      child: IconButton(
-        tooltip: tooltip,
-        padding: EdgeInsets.zero,
-        constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-        splashRadius: 22,
-        onPressed: onPressed,
-        icon: Icon(
-          icon,
-          size: 24,
-          color: JovxColors.evergreen,
-        ),
-      ),
-    );
-  }
-}
-
 
 class _StoreShortcut extends StatelessWidget {
   final String title;

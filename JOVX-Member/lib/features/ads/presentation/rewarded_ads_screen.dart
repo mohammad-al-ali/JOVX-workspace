@@ -101,9 +101,9 @@ class _RewardedAdsScreenState extends State<RewardedAdsScreen> {
         toolbarHeight: 64,
         titleSpacing: 16,
         title: JovxV3BrandRow(
-          start: widget.onProfileTap == null ? null : IconButton(
+          start: widget.onProfileTap == null ? null : JovxV3CircleAction(
             tooltip: 'حسابي', onPressed: widget.onProfileTap,
-            icon: const Icon(Icons.person_outline_rounded)),
+            child: const Icon(Icons.person_outline_rounded)),
           end: widget.controller == null ? null : NotificationBell(controller: widget.controller!),
         ),
       ),

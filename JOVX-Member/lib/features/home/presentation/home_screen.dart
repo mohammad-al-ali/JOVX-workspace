@@ -18,7 +18,9 @@ import '../domain/home_savings_snapshot.dart';
 import 'home_v3_widgets.dart';
 import 'home_discounts_controller.dart';
 import 'home_discounts_section.dart';
-import 'home_product_offers.dart';
+import 'home_featured_partners_controller.dart';
+import 'home_featured_partners_section.dart';
+import '../../partners/presentation/partners_screen.dart';
 import '../../store/presentation/store_controller.dart';
 import '../../../core/widgets/jovx_snack.dart';
 
@@ -37,6 +39,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool locating = false;
   late JovxStoreController offersStore;
   final discounts = HomeDiscountsController();
+  final featuredPartners = HomeFeaturedPartnersController();
   String _lastAvatarUrl = '';
   HomeSavingsSnapshot? homeSavingsSnapshot;
   bool savingsLoading = false;
@@ -52,6 +55,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _screenWatch.start();
     offersStore = JovxStoreController.shared(app: widget.controller);
     unawaited(discounts.load());
+    unawaited(featuredPartners.load());
     _lastAvatarUrl = widget.controller.member?.avatarUrl ?? '';
     _lastSavingsIdentity = widget.controller.sessions.memberIdentity;
     widget.controller.addListener(_onControllerChanged);
@@ -135,6 +139,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     widget.controller.removeListener(_onControllerChanged);
     discounts.dispose();
+    featuredPartners.dispose();
     super.dispose();
   }
 
@@ -142,6 +147,7 @@ class _HomeScreenState extends State<HomeScreen> {
     await Future.wait<void>([
       offersStore.loadCatalog(force: true),
       discounts.load(),
+      featuredPartners.load(),
       widget.controller.refreshMember(),
       widget.controller.refreshPointsBalance(),
       widget.controller.loadExperience(force: true),
@@ -398,7 +404,15 @@ class _HomeScreenState extends State<HomeScreen> {
                       controller: controller,
                     ),
                     HomeDiscountsSection(controller: discounts),
-                    HomeProductOffers(store: offersStore),
+                    HomeFeaturedPartnersSection(
+                      controller: featuredPartners,
+                      catalogPartners: partnerSource,
+                      onPartnerTap: _openPartner,
+                      onSeeAll: () {
+                        PartnersScreen.showFeaturedRequest.value = true;
+                        widget.onSelectTab?.call(1);
+                      },
+                    ),
                     const SizedBox(height: 22),
                     HomeV3DiscoveryStrip(
                       partners: discoveryRows,

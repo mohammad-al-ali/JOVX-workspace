@@ -355,8 +355,8 @@ class _CardTopHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return JovxV3BrandRow(
-      start: IconButton(tooltip: 'حسابي', onPressed: onProfileTap,
-        icon: const Icon(Icons.person_outline_rounded)),
+      start: JovxV3CircleAction(tooltip: 'حسابي', onPressed: onProfileTap,
+        child: const Icon(Icons.person_outline_rounded)),
       end: NotificationBell(controller: controller,
         initialLoadDelay: const Duration(milliseconds: 900)),
     );

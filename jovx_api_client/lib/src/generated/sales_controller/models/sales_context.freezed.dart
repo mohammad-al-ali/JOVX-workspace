@@ -27,20 +27,20 @@ $SalesContextCopyWith<SalesContext> get copyWith => _$SalesContextCopyWithImpl<S
 @override
 bool operator ==(Object other) {
   final _this = this as SalesContext;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SalesContext&&(identical(other.partnerName, _this.partnerName) || other.partnerName == _this.partnerName)&&(identical(other.partnerActive, _this.partnerActive) || other.partnerActive == _this.partnerActive)&&(identical(other.minimumDiscountPercent, _this.minimumDiscountPercent) || other.minimumDiscountPercent == _this.minimumDiscountPercent)&&(identical(other.owner, _this.owner) || other.owner == _this.owner)&&const DeepCollectionEquality().equals(other.stores, _this.stores)&&(identical(other.can, _this.can) || other.can == _this.can)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SalesContext&&(identical(other.partnerName, _this.partnerName) || other.partnerName == _this.partnerName)&&(identical(other.partnerActive, _this.partnerActive) || other.partnerActive == _this.partnerActive)&&(identical(other.minimumDiscountPercent, _this.minimumDiscountPercent) || other.minimumDiscountPercent == _this.minimumDiscountPercent)&&(identical(other.owner, _this.owner) || other.owner == _this.owner)&&const DeepCollectionEquality().equals(other.stores, _this.stores)&&(identical(other.can, _this.can) || other.can == _this.can)&&(identical(other.tier, _this.tier) || other.tier == _this.tier)&&(identical(other.tierExpiresOn, _this.tierExpiresOn) || other.tierExpiresOn == _this.tierExpiresOn)&&(identical(other.pointsPercent, _this.pointsPercent) || other.pointsPercent == _this.pointsPercent)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
 }
 
 
 @override
 int get hashCode {
   final _this = this as SalesContext;
-  return Object.hash(runtimeType,_this.partnerName,_this.partnerActive,_this.minimumDiscountPercent,_this.owner,const DeepCollectionEquality().hash(_this.stores),_this.can,const DeepCollectionEquality().hash(_this.additionalProperties));
+  return Object.hash(runtimeType,_this.partnerName,_this.partnerActive,_this.minimumDiscountPercent,_this.owner,const DeepCollectionEquality().hash(_this.stores),_this.can,_this.tier,_this.tierExpiresOn,_this.pointsPercent,const DeepCollectionEquality().hash(_this.additionalProperties));
 }
 
 @override
 String toString() {
   final _this = this as SalesContext;
-  return 'SalesContext(partnerName: ${_this.partnerName}, partnerActive: ${_this.partnerActive}, minimumDiscountPercent: ${_this.minimumDiscountPercent}, owner: ${_this.owner}, stores: ${_this.stores}, can: ${_this.can}, additionalProperties: ${_this.additionalProperties})';
+  return 'SalesContext(partnerName: ${_this.partnerName}, partnerActive: ${_this.partnerActive}, minimumDiscountPercent: ${_this.minimumDiscountPercent}, owner: ${_this.owner}, stores: ${_this.stores}, can: ${_this.can}, tier: ${_this.tier}, tierExpiresOn: ${_this.tierExpiresOn}, pointsPercent: ${_this.pointsPercent}, additionalProperties: ${_this.additionalProperties})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $SalesContextCopyWith<$Res>  {
   factory $SalesContextCopyWith(SalesContext value, $Res Function(SalesContext) _then) = _$SalesContextCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(disallowNullValue: true, includeIfNull: false) String? partnerName,@JsonKey(disallowNullValue: true, includeIfNull: false) bool? partnerActive,@JsonKey(disallowNullValue: true, includeIfNull: false) num? minimumDiscountPercent,@JsonKey(disallowNullValue: true, includeIfNull: false) bool? owner,@JsonKey(disallowNullValue: true, includeIfNull: false) List<StoreOption>? stores,@JsonKey(disallowNullValue: true, includeIfNull: false) Abilities? can,@JsonKey(readValue: SalesContext._extras, fromJson: SalesContext._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
+@JsonKey(disallowNullValue: true, includeIfNull: false) String? partnerName,@JsonKey(disallowNullValue: true, includeIfNull: false) bool? partnerActive,@JsonKey(disallowNullValue: true, includeIfNull: false) num? minimumDiscountPercent,@JsonKey(disallowNullValue: true, includeIfNull: false) bool? owner,@JsonKey(disallowNullValue: true, includeIfNull: false) List<StoreOption>? stores,@JsonKey(disallowNullValue: true, includeIfNull: false) Abilities? can,@JsonKey(disallowNullValue: true, includeIfNull: false) String? tier,@JsonKey(disallowNullValue: true, includeIfNull: false) String? tierExpiresOn,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: SalesContext._read_pointsPercent, toJson: SalesContext._write_pointsPercent) int? pointsPercent,@JsonKey(readValue: SalesContext._extras, fromJson: SalesContext._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
 });
 
 
@@ -68,7 +68,7 @@ class _$SalesContextCopyWithImpl<$Res>
 
 /// Create a copy of SalesContext
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? partnerName = freezed,Object? partnerActive = freezed,Object? minimumDiscountPercent = freezed,Object? owner = freezed,Object? stores = freezed,Object? can = freezed,Object? additionalProperties = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? partnerName = freezed,Object? partnerActive = freezed,Object? minimumDiscountPercent = freezed,Object? owner = freezed,Object? stores = freezed,Object? can = freezed,Object? tier = freezed,Object? tierExpiresOn = freezed,Object? pointsPercent = freezed,Object? additionalProperties = null,}) {
   return _then(SalesContext(
 partnerName: freezed == partnerName ? _self.partnerName : partnerName // ignore: cast_nullable_to_non_nullable
 as String?,partnerActive: freezed == partnerActive ? _self.partnerActive : partnerActive // ignore: cast_nullable_to_non_nullable
@@ -76,7 +76,10 @@ as bool?,minimumDiscountPercent: freezed == minimumDiscountPercent ? _self.minim
 as num?,owner: freezed == owner ? _self.owner : owner // ignore: cast_nullable_to_non_nullable
 as bool?,stores: freezed == stores ? _self.stores : stores // ignore: cast_nullable_to_non_nullable
 as List<StoreOption>?,can: freezed == can ? _self.can : can // ignore: cast_nullable_to_non_nullable
-as Abilities?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
+as Abilities?,tier: freezed == tier ? _self.tier : tier // ignore: cast_nullable_to_non_nullable
+as String?,tierExpiresOn: freezed == tierExpiresOn ? _self.tierExpiresOn : tierExpiresOn // ignore: cast_nullable_to_non_nullable
+as String?,pointsPercent: freezed == pointsPercent ? _self.pointsPercent : pointsPercent // ignore: cast_nullable_to_non_nullable
+as int?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>,
   ));
 }

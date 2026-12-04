@@ -7,10 +7,7 @@ part of 'store_hours.dart';
 // **************************************************************************
 
 StoreHours _$StoreHoursFromJson(Map<String, dynamic> json) {
-  $checkKeys(
-    json,
-    disallowNullValues: const ['weekday', 'closed', 'opensAt', 'closesAt'],
-  );
+  $checkKeys(json, disallowNullValues: const ['weekday', 'closed']);
   return StoreHours(
     weekday: StoreHours._read_weekday(json['weekday']),
     closed: json['closed'] as bool?,

@@ -16,12 +16,16 @@ void main() {
     expect(theme, contains('segmentedButtonTheme'));
     expect(theme, contains('tabBarTheme'));
     expect(partners, contains('JovxV3BrandRow'));
-    expect(partners, contains('اكتشف شركاء JOVX واختر ما يناسبك'));
+    // The partners page has no intro line under the brand row (owner, 2026-12-02).
+    expect(partners, isNot(contains('اكتشف شركاء JOVX واختر ما يناسبك')));
     expect(store, contains("title: 'المتجر'"));
     expect(product, contains('JovxColors.mintSoft'));
     expect(cart, contains('توفير العضوية'));
     expect(points, contains('النقاط والمكافآت'));
     expect(savings, contains('تفاصيل التوفير'));
+    // One currency label across the app's savings views (owner, 2026-12-03).
+    expect(savings, contains("const _currency = 'ل.س';"));
+    expect(savings, isNot(contains(' SYP')));
     expect(profile, contains("'حسابي'"));
     expect(login, contains('JovxWordmark'));
     expect(login, isNot(contains('jovx_logo_gold.png')));

@@ -22,10 +22,9 @@ class const StoreHours({
 
   @JsonKey(disallowNullValue: true, includeIfNull: false) final bool? closed,
 
-  @JsonKey(disallowNullValue: true, includeIfNull: false) final String? opensAt,
+  @JsonKey(includeIfNull: false) final String? opensAt,
 
-  @JsonKey(disallowNullValue: true, includeIfNull: false)
-  final String? closesAt,
+  @JsonKey(includeIfNull: false) final String? closesAt,
 
   @JsonKey(
     readValue: StoreHours._extras,

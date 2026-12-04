@@ -31,6 +31,19 @@ class const SalesContext({
 
   @JsonKey(disallowNullValue: true, includeIfNull: false) final Abilities? can,
 
+  @JsonKey(disallowNullValue: true, includeIfNull: false) final String? tier,
+
+  @JsonKey(disallowNullValue: true, includeIfNull: false)
+  final String? tierExpiresOn,
+
+  @JsonKey(
+    disallowNullValue: true,
+    includeIfNull: false,
+    fromJson: SalesContext._read_pointsPercent,
+    toJson: SalesContext._write_pointsPercent,
+  )
+  final int? pointsPercent,
+
   @JsonKey(
     readValue: SalesContext._extras,
     fromJson: SalesContext._readExtras,
@@ -45,11 +58,17 @@ class const SalesContext({
     "owner",
     "stores",
     "can",
+    "tier",
+    "tierExpiresOn",
+    "pointsPercent",
   };
 
   factory SalesContext.fromJson(Map<String, Object?> json) =>
       _$SalesContextFromJson(json);
 
+  static int? _read_pointsPercent(Object? value) =>
+      value == null ? null : value as int;
+  static Object? _write_pointsPercent(int? value) => value;
   static Object? _extras(Map map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,
