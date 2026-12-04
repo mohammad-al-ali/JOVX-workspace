@@ -57,6 +57,8 @@ class FamilyAdminHttpTest {
   static final String ISSUER = "https://identity.jovx.test";
   static final Instant NOW = Instant.now();
   @LocalServerPort int port;
+  /** Its own module and table; the removal only has to call it. */
+  @MockitoBean com.jovx.api.ratings.api.RatingErasure ratings;
   @MockitoBean AuthSessionService sessions;
   @MockitoBean AttemptLimiter limiter;
   @MockitoBean MembershipRepository memberships;
@@ -226,6 +228,7 @@ class FamilyAdminHttpTest {
     verify(families).markRemoved(eq(sara), any());
     verify(accounts).close(eq(sara), any());
     verify(notifications).eraseAccount(sara);
+    verify(ratings).eraseAccount(sara);
     verify(memberships).event(eq(holder), eq(staff), eq("FAMILY_ACCOUNT_REMOVED"), eq("not the family's phone"), any());
     verify(notifications).notify(eq(holder), eq("FAMILY_ACCOUNT_REMOVED"), anyString(), anyString(), eq(Map.of()), any());
 

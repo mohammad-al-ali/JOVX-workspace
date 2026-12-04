@@ -201,7 +201,10 @@ public final class PartnerDtos {
    * One store of the public stores list. tier is GOLD, SILVER, BRONZE or REGULAR; pointsPercent is the least
    * percent of the price a member earns there. logoUrl, contactPhone, addressDetails, latitude, longitude
    * (both or neither) and description may be null. distanceMeters is set when the request gave lat and lng
-   * and the store has a map point; null otherwise.
+   * and the store has a map point; null otherwise. partnerId is the partner that owns the store (its ratings are
+   * at GET /api/v1/public/partners/{partnerId}/ratings); ratingAverage (stars, one decimal) is null while the
+   * partner has no visible rating and ratingCount is then 0. The three are always sent; they are marked nullable
+   * so that a client generated before them keeps working.
    */
   public record PublicStoreItem(
       UUID id,
@@ -221,7 +224,10 @@ public final class PartnerDtos {
       @Schema(types = {"number", "null"}) BigDecimal longitude,
       @Schema(types = {"string", "null"}) String description,
       List<StoreHours> hours,
-      @Schema(types = {"integer", "null"}) Integer distanceMeters) {}
+      @Schema(types = {"integer", "null"}) Integer distanceMeters,
+      @Schema(types = {"string", "null"}, format = "uuid") UUID partnerId,
+      @Schema(types = {"number", "null"}) BigDecimal ratingAverage,
+      @Schema(types = {"integer", "null"}, format = "int32") Integer ratingCount) {}
 
   /** day: the Damascus date that decides the daily order of featured partners. */
   public record PublicStorePage(
@@ -229,7 +235,7 @@ public final class PartnerDtos {
 
   /**
    * One card per featured partner: its first store, and how many stores it has among those listed. logoUrl may
-   * be null.
+   * be null. partnerId, ratingAverage and ratingCount as in {@link PublicStoreItem}.
    */
   public record FeaturedPartnerItem(
       UUID storeId,
@@ -242,7 +248,10 @@ public final class PartnerDtos {
       @Schema(types = {"string", "null"}) String logoUrl,
       UUID cityId,
       String cityName,
-      int storeCount) {}
+      int storeCount,
+      @Schema(types = {"string", "null"}, format = "uuid") UUID partnerId,
+      @Schema(types = {"number", "null"}) BigDecimal ratingAverage,
+      @Schema(types = {"integer", "null"}, format = "int32") Integer ratingCount) {}
 
   public record FeaturedPartnerList(List<FeaturedPartnerItem> items) {}
 }

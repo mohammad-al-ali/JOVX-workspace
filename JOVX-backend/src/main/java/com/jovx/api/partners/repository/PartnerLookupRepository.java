@@ -42,6 +42,15 @@ public final class PartnerLookupRepository {
     return one(SELECT + "WHERE p.id=?", partner, today);
   }
 
+  public Map<UUID, PartnerRef> byIds(Collection<UUID> partners, LocalDate today) {
+    var keys = partners.stream().map(UUID::toString).distinct().toList();
+    String marks = String.join(",", Collections.nCopies(keys.size(), "?"));
+    var result = new HashMap<UUID, PartnerRef>();
+    for (var ref : jdbc.query(SELECT + "WHERE p.id IN (" + marks + ")", (r, i) -> ref(r, today), keys.toArray()))
+      result.put(ref.id(), ref);
+    return result;
+  }
+
   public List<PartnerRef> all(LocalDate today) {
     return jdbc.query(SELECT + "ORDER BY 3", (r, i) -> ref(r, today));
   }

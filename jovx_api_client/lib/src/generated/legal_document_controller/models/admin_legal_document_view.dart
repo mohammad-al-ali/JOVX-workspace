@@ -37,7 +37,7 @@ class const AdminLegalDocumentView({
   )
   required final DateTime updatedAt,
 
-  @JsonKey(required: true) required final String? publishedBy,
+  @JsonKey(includeIfNull: false) final String? publishedBy,
 
   @JsonKey(
     readValue: AdminLegalDocumentView._extras,
