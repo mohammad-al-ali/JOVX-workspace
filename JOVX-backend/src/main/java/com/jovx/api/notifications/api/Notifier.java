@@ -35,6 +35,9 @@ public interface Notifier {
   /** Member: support answered a ticket; carries none of its text. data: ticketId. */
   String SUPPORT_REPLY = "SUPPORT_REPLY";
 
+  /** Partner (owner): a member rated the partner, or changed the stars of a rating. data: partnerId, ratingId, stars. */
+  String PARTNER_RATED = "PARTNER_RATED";
+
   /** Member or family account: a phone was enrolled for offline card codes. */
   String OFFLINE_DEVICE_ENROLLED = "OFFLINE_DEVICE_ENROLLED";
 
