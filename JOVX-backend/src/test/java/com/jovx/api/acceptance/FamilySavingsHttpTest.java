@@ -61,6 +61,8 @@ class FamilySavingsHttpTest {
   static final String POINTS = "/api/v1/member/points";
   static final Instant NOW = Instant.now();
   @LocalServerPort int port;
+  /** Its own module and table; the removal only has to call it. */
+  @MockitoBean com.jovx.api.ratings.api.RatingErasure ratings;
   @MockitoBean AuthSessionService sessions;
   @MockitoBean AttemptLimiter limiter;
   @MockitoBean MembershipRepository memberships;
@@ -242,6 +244,7 @@ class FamilySavingsHttpTest {
     verify(families).markRemoved(eq(created), any());
     verify(accounts).close(eq(created), any());
     verify(notifications).eraseAccount(created);
+    verify(ratings).eraseAccount(created);
   }
 
   @Test

@@ -3650,4 +3650,156 @@ class PartnerJourneyTest {
         assertEquals(200,products.json().path("items").get(1).path("points").asLong());
         clearTiers();
     }
+
+    // ---- partner ratings (V33, owner decisions 2026-12-04) ----
+    static final String CLEANLINESS="278853f2-d981-4407-8fe3-bee33f32f364",BAD_SERVICE="244e4bdd-9c28-43ee-97c9-14dc6a7652e1";
+    Response rate(String access,String partnerId,Object stars,String reasonId) throws Exception {
+        var body=new LinkedHashMap<String,Object>();body.put("stars",stars);body.put("reasonId",reasonId);
+        return call("PUT","/api/v1/member/partners/"+partnerId+"/rating",body,access);
+    }
+    Response publicRatings(String partnerId,String query) throws Exception {return call("GET","/api/v1/public/partners/"+partnerId+"/ratings"+query,null,null);}
+    int rated(String partnerId){return rows("SELECT COUNT(*) FROM notifications n JOIN partner_owners p ON p.account_id=n.account_id WHERE p.id=? AND n.kind='PARTNER_RATED'",partnerId);}
+
+    @Test void migrationV33AddsTheRatingTablesReasonsPermissionAndNotificationKind() throws Exception {
+        assertEquals("ADMIN",jdbc.queryForObject("SELECT level FROM permissions WHERE id=46 AND \"key\"='partner.rating.manage'",String.class));
+        assertEquals("PARTNER",jdbc.queryForObject("SELECT audience FROM notification_event_settings WHERE kind='PARTNER_RATED'",String.class));
+        assertEquals(List.of("سوء الخدمة","لم يُطبَّق الخصم","الأسعار مرتفعة","جودة المنتج","النظافة","طول الانتظار","أخرى"),
+            jdbc.queryForList("SELECT label FROM partner_rating_reasons WHERE id IN ('244e4bdd-9c28-43ee-97c9-14dc6a7652e1','0df7cf41-3f7f-41a9-92a2-9a5c7d55a17e','d96385be-b958-46db-9e86-d06c58724ee8','609b878b-3acd-41f1-a99f-d9e2793dd264','278853f2-d981-4407-8fe3-bee33f32f364','a720e375-8fd7-4433-b490-160d8c5c01c2','2b75d349-0740-4367-8693-af5601a0272f') ORDER BY sort_order,id",String.class));
+        String partnerId=partner().created().text("partnerId");
+        var m=account(AccountRole.MEMBER);
+        String insert="INSERT INTO partner_ratings(id,partner_id,account_id,stars,reason_id,status,created_at,updated_at) VALUES (?,?,?,?,?,'VISIBLE',now(),now())";
+        assertThrows(Exception.class,()->jdbc.update(insert,UUID.randomUUID().toString(),partnerId,m.id().toString(),6,null),"stars 1 to 5");
+        assertThrows(Exception.class,()->jdbc.update(insert,UUID.randomUUID().toString(),partnerId,m.id().toString(),3,null),"3 stars need a reason");
+        jdbc.update(insert,UUID.randomUUID().toString(),partnerId,m.id().toString(),5,null);
+        assertThrows(Exception.class,()->jdbc.update(insert,UUID.randomUUID().toString(),partnerId,m.id().toString(),4,null),"one per account and partner");
+        assertThrows(Exception.class,()->jdbc.update("UPDATE partner_ratings SET status='HIDDEN' WHERE account_id=?",m.id().toString()),"hiding needs reason, actor and time");
+        jdbc.update("DELETE FROM partner_ratings WHERE account_id=?",m.id().toString());
+    }
+    @Test void membersAndFamilyAccountsRateAPartnerThePublicSeesItAndTheOwnerHearsOfNewStars() throws Exception {
+        String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
+        var m=claimedMember(root,plan(root,"تقييم "+UUID.randomUUID(),6,true));var holder=login(m.phone(),"048291");
+        String saraPhone=nextPhone();
+        var made=call("POST","/api/v1/member/family-accounts",Map.of("requestId",UUID.randomUUID(),"name","سارة","phone",saraPhone,"pin","135790"),holder.access());
+        assertEquals(201,made.status(),made.json().toString());String sara=login(saraPhone,"135790").access();
+
+        assertEquals("RATING_NOT_FOUND",call("GET","/api/v1/member/partners/"+partnerId+"/rating",null,holder.access()).text("code"));
+        assertEquals("REASON_REQUIRED",rate(holder.access(),partnerId,2,null).text("code"));
+        assertEquals("INVALID_STARS",rate(holder.access(),partnerId,0,BAD_SERVICE).text("code"));
+        assertEquals("UNKNOWN_REASON",rate(holder.access(),partnerId,2,UUID.randomUUID().toString()).text("code"));
+        assertEquals("PARTNER_NOT_FOUND",rate(holder.access(),UUID.randomUUID().toString(),5,null).text("code"));
+        assertEquals(403,rate(owner.access(),partnerId,5,null).status(),"a partner does not rate");
+        assertEquals(0,rows("SELECT COUNT(*) FROM partner_ratings WHERE partner_id=?",partnerId),"refusals write nothing");
+
+        var first=rate(holder.access(),partnerId,2,BAD_SERVICE);
+        assertEquals(200,first.status(),first.json().toString());
+        assertEquals("سوء الخدمة",first.text("reasonLabel"));assertFalse(first.json().path("hidden").asBoolean());
+        assertEquals(1,rated(partnerId));
+        assertEquals(first.json(),rate(holder.access(),partnerId,2,BAD_SERVICE).json(),"a retry changes nothing");
+        assertEquals(1,rated(partnerId),"and notifies nobody");
+        TIME.advance(Duration.ofSeconds(1));
+        assertEquals(200,rate(holder.access(),partnerId,2,CLEANLINESS).status());
+        assertEquals(1,rated(partnerId),"a changed reason alone is not notified");
+        TIME.advance(Duration.ofSeconds(1));
+        assertEquals(200,rate(sara,partnerId,5,null).status());
+        assertEquals(2,rated(partnerId),"the family account rates on its own");
+        TIME.advance(Duration.ofSeconds(1));
+        var changed=rate(holder.access(),partnerId,4,null);
+        assertEquals(200,changed.status());assertTrue(changed.json().path("reasonId").isNull());
+        assertEquals(3,rated(partnerId),"changed stars are notified");
+        assertEquals(2,rows("SELECT COUNT(*) FROM partner_ratings WHERE partner_id=?",partnerId));
+
+        var page=publicRatings(partnerId,"");
+        assertEquals(200,page.status(),page.json().toString());
+        assertEquals(2,page.json().path("count").asInt());assertEquals("4.5",page.json().path("average").asString());
+        assertEquals(1,page.json().path("distribution").get(3).path("count").asInt());assertEquals(1,page.json().path("distribution").get(4).path("count").asInt());
+        assertEquals("عضو اختبار",page.json().path("items").get(0).path("memberName").asString(),"newest change first, with the name");
+        assertEquals("سارة",page.json().path("items").get(1).path("memberName").asString());
+        assertEquals(1,publicRatings(partnerId,"?offset=1&limit=1").json().path("items").size());
+        assertEquals(400,publicRatings(partnerId,"?limit=51").status());
+
+        String storeId=owner.created().text("storeId");JsonNode card=null;
+        for(var item:call("GET","/api/v1/public/stores?limit=50",null,null).json().path("items"))if(storeId.equals(item.path("id").asString()))card=item;
+        assertNotNull(card);assertEquals(partnerId,card.path("partnerId").asString());
+        assertEquals("4.5",card.path("ratingAverage").asString());assertEquals(2,card.path("ratingCount").asInt());
+
+        var mine=call("GET","/api/v1/partner/ratings",null,owner.access());
+        assertEquals(200,mine.status(),mine.json().toString());assertEquals(2,mine.json().path("count").asInt());
+        assertEquals("PARTNER_RATED",kind(inbox(owner.access()),"PARTNER_RATED").path("kind").asString());
+
+        // Removing the family account takes its rating with it.
+        assertEquals(204,call("DELETE","/api/v1/member/family-accounts/"+made.text("id"),null,holder.access()).status());
+        assertEquals(1,publicRatings(partnerId,"").json().path("count").asInt());
+        assertEquals(0,rows("SELECT COUNT(*) FROM partner_ratings WHERE account_id=?",made.text("id")));
+
+        // An inactive partner cannot be rated and its ratings are not public.
+        assertEquals(204,call("POST","/api/v1/admin/partners/"+partnerId+"/termination",Map.of("reason","إغلاق نهائي"),root).status());
+        assertEquals("PARTNER_NOT_ACTIVE",rate(holder.access(),partnerId,5,null).text("code"));
+        assertEquals("PARTNER_NOT_FOUND",publicRatings(partnerId,"").text("code"));
+        assertEquals(200,call("GET","/api/v1/member/partners/"+partnerId+"/rating",null,holder.access()).status(),"the member still reads its own");
+    }
+    @Test void administrationHidesAndRestoresWithAnAuditAndManagesTheReasons() throws Exception {
+        String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
+        var m=claimedMember(root,plan(root,"إخفاء "+UUID.randomUUID(),6,true));String access=login(m.phone(),"048291").access();
+        assertEquals(200,rate(access,partnerId,1,BAD_SERVICE).status());
+        String ratingId=jdbc.queryForObject("SELECT id FROM partner_ratings WHERE partner_id=?",String.class,partnerId).strip();
+        var admin=login(account(AccountRole.ADMIN));
+        String hide="/api/v1/admin/partner-ratings/"+ratingId+"/hide",restore="/api/v1/admin/partner-ratings/"+ratingId+"/restore";
+        assertEquals(403,call("POST",hide,Map.of("reason","مسيء"),admin.access()).status());
+        assertEquals(204,roleGrants(root,"ADMIN",Set.of("partner.rating.manage")).status());
+
+        var hidden=call("POST",hide,Map.of("reason","  ألفاظ مسيئة  "),admin.access());
+        assertEquals(200,hidden.status(),hidden.json().toString());assertEquals("HIDDEN",hidden.text("status"));
+        assertEquals("ألفاظ مسيئة",hidden.text("hiddenReason"));
+        assertEquals("ألفاظ مسيئة",call("POST",hide,Map.of("reason","سبب آخر"),admin.access()).text("hiddenReason"),"hiding again changes nothing");
+        assertEquals(0,publicRatings(partnerId,"").json().path("count").asInt(),"hidden ratings count nowhere");
+        assertTrue(publicRatings(partnerId,"").json().path("average").isNull());
+        assertEquals(0,call("GET","/api/v1/partner/ratings",null,owner.access()).json().path("items").size());
+        var list=call("GET","/api/v1/admin/partner-ratings?status=HIDDEN&partnerId="+partnerId,null,admin.access());
+        assertEquals(1,list.json().path("total").asLong());assertEquals("عضو اختبار",list.json().path("items").get(0).path("memberName").asString());
+
+        int notices=rated(partnerId);
+        var edited=rate(access,partnerId,5,null);
+        assertTrue(edited.json().path("hidden").asBoolean(),"an edit does not un-hide");
+        assertEquals(notices,rated(partnerId),"no notice about a hidden rating");
+
+        TIME.advance(Duration.ofSeconds(1));
+        assertEquals("VISIBLE",call("POST",restore,null,admin.access()).text("status"));
+        assertEquals(1,publicRatings(partnerId,"").json().path("count").asInt());
+        assertEquals(List.of("HIDE","RESTORE"),jdbc.queryForList("SELECT action FROM partner_rating_moderations WHERE rating_id=? ORDER BY created_at",String.class,ratingId));
+        assertEquals(admin.json().path("account").path("id").asString(),jdbc.queryForObject("SELECT actor_id FROM partner_rating_moderations WHERE rating_id=? AND action='HIDE'",String.class,ratingId).strip());
+
+        // Reasons: a retried creation adds nothing; a switched-off reason cannot be chosen but keeps its label.
+        String label="سبب "+UUID.randomUUID().toString().substring(0,8);
+        var created=call("POST","/api/v1/admin/rating-reasons",Map.of("label",label),admin.access());
+        assertEquals(201,created.status(),created.json().toString());
+        assertEquals(created.text("id"),call("POST","/api/v1/admin/rating-reasons",Map.of("label"," "+label+" "),admin.access()).text("id"));
+        assertEquals(200,rate(access,partnerId,3,created.text("id")).status());
+        var off=call("PUT","/api/v1/admin/rating-reasons/"+created.text("id"),Map.of("label",label,"active",false,"sortOrder",5),admin.access());
+        assertEquals(200,off.status(),off.json().toString());
+        assertEquals("UNKNOWN_REASON",rate(access,partnerId,2,created.text("id")).text("code"));
+        assertEquals(label,call("GET","/api/v1/member/partners/"+partnerId+"/rating",null,access).text("reasonLabel"));
+        var offered=call("GET","/api/v1/public/rating-reasons",null,null).json().toString();
+        assertFalse(offered.contains(created.text("id")));
+        assertEquals("REASON_LABEL_TAKEN",call("PUT","/api/v1/admin/rating-reasons/"+created.text("id"),Map.of("label","أخرى","active",true,"sortOrder",5),admin.access()).text("code"));
+        var all=call("GET","/api/v1/admin/rating-reasons",null,admin.access()).json();
+        var ids=new ArrayList<String>();for(var r:all)ids.add(r.path("id").asString());
+        Collections.reverse(ids);
+        var reordered=call("PUT","/api/v1/admin/rating-reasons/order",Map.of("ids",ids),admin.access());
+        assertEquals(200,reordered.status(),reordered.json().toString());
+        assertEquals(ids.getFirst(),reordered.json().get(0).path("id").asString());
+        Collections.reverse(ids);
+        assertEquals(200,call("PUT","/api/v1/admin/rating-reasons/order",Map.of("ids",ids),admin.access()).status());
+        assertEquals(204,roleGrants(root,"ADMIN",Set.of()).status());
+    }
+    @Test void completingAnAccountDeletionErasesTheMembersRatings() throws Exception {
+        String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
+        var m=claimedMember(root,plan(root,"حذف تقييم "+UUID.randomUUID(),6,true));
+        assertEquals(200,rate(login(m.phone(),"048291").access(),partnerId,1,BAD_SERVICE).status());
+        String ratingId=jdbc.queryForObject("SELECT id FROM partner_ratings WHERE account_id=?",String.class,m.id()).strip();
+        assertEquals(200,call("POST","/api/v1/admin/partner-ratings/"+ratingId+"/hide",Map.of("reason","سبب"),root).status());
+        var done=deletionStep(root,processingDeletion(root,m),"completion");
+        assertEquals(200,done.status(),done.json().toString());
+        assertEquals(0,rows("SELECT COUNT(*) FROM partner_ratings WHERE account_id=?",m.id()));
+        assertEquals(0,rows("SELECT COUNT(*) FROM partner_rating_moderations WHERE rating_id=?",ratingId));
+    }
 }
