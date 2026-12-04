@@ -3917,7 +3917,7 @@ class PartnerJourneyTest {
         assertEquals(200,icon.status(),icon.json().toString());
         String firstKey=jdbc.queryForObject("SELECT icon_key FROM categories WHERE id=?",String.class,id);
         assertTrue(Files.isRegularFile(IMAGES.resolve(firstKey)));
-        assertEquals(200,call("GET",icon.text("iconUrl"),null,null).status(),"the icon is public");
+        assertEquals(200,client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+icon.text("iconUrl"))).build(),HttpResponse.BodyHandlers.ofByteArray()).statusCode(),"the icon is public");
         assertEquals(200,categoryIcon(root,id,png(64,64)).status());
         assertFalse(Files.exists(IMAGES.resolve(firstKey)),"the replaced icon is removed");
         assertEquals(2,categoryEvents(id,"CATEGORY_ICON_CHANGED"));
