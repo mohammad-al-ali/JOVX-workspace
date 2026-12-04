@@ -11,7 +11,7 @@ PartnerRatingsController _controller(FakePartnerRatingsRepository repository, {i
     PartnerRatingsController(repository: repository, partnerId: 'p1', pageSize: pageSize);
 
 void main() {
-  test('the form rule mirrors the server: a reason for three stars or fewer', () {
+  test('the form rule mirrors the server: a reason is required for three stars or fewer', () {
     expect(
       [for (var stars = 0; stars <= 6; stars++) ratingNeedsReason(stars)],
       [false, true, true, true, false, false, false],
@@ -21,6 +21,7 @@ void main() {
     expect(ratingIsComplete(3, ''), isFalse);
     expect(ratingIsComplete(3, 'r-price'), isTrue);
     expect(ratingIsComplete(4, null), isTrue);
+    expect(ratingIsComplete(5, 'r-price'), isTrue);
     expect(ratingIsComplete(6, null), isFalse);
   });
 
@@ -187,13 +188,19 @@ void main() {
     expect(repository.ratingCalls.last, (offset: 0, limit: 20));
   });
 
-  test('no reason is sent with four stars or more', () async {
+  test('a reason is optional with four stars or more and is sent when chosen', () async {
     final repository = FakePartnerRatingsRepository();
     final controller = _controller(repository);
 
     expect(await controller.submit(stars: 4, reasonId: 'r-price'), isTrue);
-    expect(await controller.submit(stars: 5, reasonId: 'r-price'), isTrue);
-    expect(repository.saveCalls, [(stars: 4, reasonId: null), (stars: 5, reasonId: null)]);
+    expect(controller.mine?.reasonLabel, 'الأسعار مرتفعة');
+    expect(await controller.submit(stars: 5), isTrue);
+    expect(await controller.submit(stars: 5, reasonId: ''), isTrue);
+    expect(repository.saveCalls, [
+      (stars: 4, reasonId: 'r-price'),
+      (stars: 5, reasonId: null),
+      (stars: 5, reasonId: null),
+    ]);
   });
 
   test('a save that worked stays saved when the totals cannot be read again', () async {
@@ -226,11 +233,11 @@ void main() {
   for (final code in const [
     'INVALID_STARS',
     'REASON_REQUIRED',
-    'REASON_NOT_ALLOWED',
     'UNKNOWN_REASON',
     'PARTNER_NOT_FOUND',
     'PARTNER_NOT_ACTIVE',
     'RATING_NOT_FOUND',
+    'INVALID_REQUEST',
     'AUTH_REQUIRED',
     'NETWORK_ERROR',
     'RATE_LIMITED',

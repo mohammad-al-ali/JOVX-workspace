@@ -19,6 +19,7 @@ import '../../ads/data/ads_repository.dart';
 import '../../ads/presentation/ad_widgets.dart';
 import '../../catalog/data/catalog_repository.dart';
 import '../data/partner_directory_repository.dart';
+import '../../partner_ratings/presentation/partner_rating_badge.dart';
 import '../domain/partner_directory.dart';
 import '../domain/partner_experience_utils.dart';
 import 'partner_directory_controller.dart';
@@ -666,6 +667,8 @@ class _PartnersScreenState extends State<PartnersScreen> {
           partner: partner,
           distance: _distanceOf(partner),
           tier: _entries[partner.id]?.tier,
+          ratingAverage: _entries[partner.id]?.ratingAverage,
+          ratingCount: _entries[partner.id]?.ratingCount ?? 0,
           onTap: () => _openPartner(partner),
         );
 
@@ -714,6 +717,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
         builder: (_) => PartnerDetailsScreen(
           controller: controller,
           partner: partner,
+          springPartnerId: _entries[partner.id]?.partnerId,
           userLatitude: controller.userLatitude,
           userLongitude: controller.userLongitude,
         ),
@@ -860,6 +864,8 @@ class _PartnerGridCard extends StatelessWidget {
   final PartnerSummary partner;
   final double? distance;
   final PartnerTier? tier;
+  final double? ratingAverage;
+  final int ratingCount;
   final VoidCallback onTap;
 
   const _PartnerGridCard({
@@ -868,6 +874,8 @@ class _PartnerGridCard extends StatelessWidget {
     required this.partner,
     required this.distance,
     this.tier,
+    this.ratingAverage,
+    this.ratingCount = 0,
     required this.onTap,
   });
 
@@ -920,6 +928,15 @@ class _PartnerGridCard extends StatelessWidget {
                         right: 9,
                         child: PartnerTierBadge(tier: tier!),
                       ),
+                    Positioned(
+                      bottom: 8,
+                      left: 9,
+                      child: PartnerRatingBadge(
+                        average: ratingAverage,
+                        count: ratingCount,
+                        onImage: true,
+                      ),
+                    ),
                     Positioned(
                       top: 0,
                       left: 0,

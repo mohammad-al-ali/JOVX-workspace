@@ -37,6 +37,7 @@ abstract final class JovxPartnerRatingStrings {
   static const formTitleEdit = 'تعديل تقييمك';
   static const pickStarsHint = 'اختر عدد النجوم';
   static const reasonTitle = 'ما سبب تقييمك؟';
+  static const reasonTitleOptional = 'سبب تقييمك (اختياري)';
   static const reasonsLoadFailed = 'تعذر تحميل قائمة الأسباب.';
   static const submit = 'إرسال التقييم';
   static const saveEdit = 'حفظ التعديل';
@@ -44,7 +45,6 @@ abstract final class JovxPartnerRatingStrings {
 
   static const errorInvalidStars = 'اختر من نجمة إلى خمس نجوم.';
   static const errorReasonRequired = 'اختر سبباً لتقييمك.';
-  static const errorReasonNotAllowed = 'لا يُطلب سبب مع هذا التقييم. حاول مرة أخرى.';
   static const errorUnknownReason = 'السبب المختار لم يعد متاحاً. اختر سبباً آخر.';
   static const errorPartnerNotFound = 'هذا الشريك غير موجود.';
   static const errorPartnerNotActive = 'هذا الشريك غير متاح للتقييم حالياً.';

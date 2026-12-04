@@ -44,8 +44,7 @@ Future<void> _tap(WidgetTester tester, String key) async {
 
 void main() {
   group('rating form', () {
-    testWidgets('the reason list shows only for three stars or fewer and submit waits for a valid form',
-        (tester) async {
+    testWidgets('a reason is required for three stars or fewer and optional above', (tester) async {
       await _pumpForm(tester, FakePartnerRatingsRepository());
 
       expect(find.text(JovxPartnerRatingStrings.formTitleNew), findsOneWidget);
@@ -54,6 +53,7 @@ void main() {
 
       await _tap(tester, 'rating-star-3');
       expect(find.byKey(const Key('rating-reasons')), findsOneWidget);
+      expect(find.text(JovxPartnerRatingStrings.reasonTitle), findsOneWidget);
       expect(find.text('الخدمة ضعيفة'), findsOneWidget);
       expect(find.text('الأسعار مرتفعة'), findsOneWidget);
       expect(_canSubmit(tester), isFalse);
@@ -61,27 +61,44 @@ void main() {
       await _tap(tester, 'rating-reason-r-price');
       expect(_canSubmit(tester), isTrue);
 
+      // Four and five stars keep the list, marked optional, with the choice.
       await _tap(tester, 'rating-star-5');
-      expect(find.byKey(const Key('rating-reasons')), findsNothing);
+      expect(find.byKey(const Key('rating-reasons')), findsOneWidget);
+      expect(find.text(JovxPartnerRatingStrings.reasonTitleOptional), findsOneWidget);
+      expect(find.text(JovxPartnerRatingStrings.reasonTitle), findsNothing);
+      expect(_icons(tester, find.byKey(const Key('rating-reason-r-price'))), [Icons.radio_button_checked]);
       expect(_canSubmit(tester), isTrue);
     });
 
-    testWidgets('moving to four stars clears the chosen reason', (tester) async {
+    testWidgets('a chosen reason can be taken back, which only four stars or more allow sending',
+        (tester) async {
       final repository = FakePartnerRatingsRepository();
       await _pumpForm(tester, repository);
 
       await _tap(tester, 'rating-star-2');
       await _tap(tester, 'rating-reason-r-service');
-      await _tap(tester, 'rating-star-4');
-      await _tap(tester, 'rating-star-1');
+      expect(_canSubmit(tester), isTrue);
 
-      // Back under four stars: the earlier choice is gone and must be made again.
+      // Tapping the chosen reason again unselects it.
+      await _tap(tester, 'rating-reason-r-service');
       expect(_icons(tester, find.byKey(const Key('rating-reason-r-service'))), [Icons.radio_button_unchecked]);
       expect(_canSubmit(tester), isFalse);
 
       await _tap(tester, 'rating-star-4');
+      expect(_canSubmit(tester), isTrue);
       await _tap(tester, 'partner-rating-submit');
       expect(repository.saveCalls.single, (stars: 4, reasonId: null));
+    });
+
+    testWidgets('four stars with a chosen reason send it', (tester) async {
+      final repository = FakePartnerRatingsRepository();
+      await _pumpForm(tester, repository);
+
+      await _tap(tester, 'rating-star-4');
+      await _tap(tester, 'rating-reason-r-price');
+      await _tap(tester, 'partner-rating-submit');
+
+      expect(repository.saveCalls.single, (stars: 4, reasonId: 'r-price'));
     });
 
     testWidgets('sends the stars with the chosen reason and reports the save', (tester) async {
@@ -154,7 +171,6 @@ void main() {
       const codes = [
         'INVALID_STARS',
         'REASON_REQUIRED',
-        'REASON_NOT_ALLOWED',
         'UNKNOWN_REASON',
         'PARTNER_NOT_FOUND',
         'PARTNER_NOT_ACTIVE',
@@ -167,6 +183,7 @@ void main() {
       expect(texts, hasLength(codes.length));
       expect(texts, isNot(contains(JovxPartnerRatingStrings.errorGeneric)));
       expect(partnerRatingErrorText('SOMETHING_ELSE'), JovxPartnerRatingStrings.errorGeneric);
+      expect(partnerRatingErrorText('INVALID_REQUEST'), JovxPartnerRatingStrings.errorGeneric);
     });
   });
 

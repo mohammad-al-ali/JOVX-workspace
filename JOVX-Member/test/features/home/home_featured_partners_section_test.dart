@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_flutter_clean/features/catalog/data/catalog_repository.dart';
 import 'package:jovx_flutter_clean/features/home/presentation/home_featured_partners_controller.dart';
 import 'package:jovx_flutter_clean/features/home/presentation/home_featured_partners_section.dart';
+import 'package:jovx_flutter_clean/features/partner_ratings/presentation/partner_rating_badge.dart';
 import 'package:jovx_flutter_clean/features/partners/domain/featured_partners.dart';
 import 'package:jovx_flutter_clean/features/partners/domain/partner_directory.dart';
 
@@ -18,7 +19,14 @@ class _Featured implements FeaturedPartnersRepository {
   }
 }
 
-FeaturedPartner _partner(String id, PartnerTier tier, {int stores = 1}) =>
+FeaturedPartner _partner(
+  String id,
+  PartnerTier tier, {
+  int stores = 1,
+  String? partnerId,
+  double? average,
+  int ratings = 0,
+}) =>
     FeaturedPartner(
       store: DirectoryStore(
         id: id,
@@ -26,6 +34,9 @@ FeaturedPartner _partner(String id, PartnerTier tier, {int stores = 1}) =>
         category: 'الطعام',
         discountPercent: 20,
         tier: tier,
+        partnerId: partnerId,
+        ratingAverage: average,
+        ratingCount: ratings,
       ),
       storeCount: stores,
     );
@@ -46,7 +57,7 @@ Future<HomeFeaturedPartnersController> _pump(
   WidgetTester tester,
   FeaturedPartnersRepository repository, {
   List<PartnerSummary> legacy = const [],
-  ValueChanged<PartnerSummary>? onTap,
+  void Function(PartnerSummary partner, String? springPartnerId)? onTap,
   VoidCallback? onSeeAll,
 }) async {
   final controller = HomeFeaturedPartnersController(repository: repository);
@@ -66,7 +77,7 @@ Future<HomeFeaturedPartnersController> _pump(
               HomeFeaturedPartnersSection(
                 controller: controller,
                 catalogPartners: legacy,
-                onPartnerTap: onTap ?? (_) {},
+                onPartnerTap: onTap ?? (_, _) {},
                 onSeeAll: onSeeAll ?? () {},
               ),
             ],
@@ -105,6 +116,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a rated partner shows its average and count on the card', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _Featured([
+        _partner('g', PartnerTier.gold, average: 4.26, ratings: 27),
+        _partner('s', PartnerTier.silver),
+      ]),
+    );
+    expect(find.byType(PartnerRatingBadge), findsNWidgets(2));
+    expect(find.text('4.3'), findsOneWidget);
+    expect(find.text('(27)'), findsOneWidget);
+    // The unrated partner's badge draws nothing.
+    expect(find.byIcon(Icons.star_rounded), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('hidden while there is no featured partner', (tester) async {
     await _pump(tester, _Featured(const []));
     expect(find.byKey(const Key('home-featured-partners')), findsNothing);
@@ -120,16 +149,22 @@ void main() {
   testWidgets('a card opens the matching catalog partner; view all asks for '
       'the featured list', (tester) async {
     PartnerSummary? opened;
+    String? openedPartnerId;
     var seeAll = 0;
     await _pump(
       tester,
-      _Featured([_partner('g', PartnerTier.gold)]),
+      _Featured([_partner('g', PartnerTier.gold, partnerId: 'spring-g')]),
       legacy: [_legacy('g', 'شريك g')],
-      onTap: (partner) => opened = partner,
+      onTap: (partner, springPartnerId) {
+        opened = partner;
+        openedPartnerId = springPartnerId;
+      },
       onSeeAll: () => seeAll++,
     );
     await tester.tap(find.text('شريك g'));
     expect(opened?.id, 'legacy-g');
+    // The ratings need the Spring partner, not the legacy one.
+    expect(openedPartnerId, 'spring-g');
     await tester.tap(find.byKey(const Key('home-featured-all')));
     expect(seeAll, 1);
   });

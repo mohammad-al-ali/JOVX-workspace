@@ -11,7 +11,6 @@ import 'rating_stars.dart';
 String partnerRatingErrorText(String code) => switch (code) {
       'INVALID_STARS' => JovxPartnerRatingStrings.errorInvalidStars,
       'REASON_REQUIRED' => JovxPartnerRatingStrings.errorReasonRequired,
-      'REASON_NOT_ALLOWED' => JovxPartnerRatingStrings.errorReasonNotAllowed,
       'UNKNOWN_REASON' => JovxPartnerRatingStrings.errorUnknownReason,
       'PARTNER_NOT_FOUND' => JovxPartnerRatingStrings.errorPartnerNotFound,
       'PARTNER_NOT_ACTIVE' => JovxPartnerRatingStrings.errorPartnerNotActive,
@@ -42,7 +41,8 @@ Future<bool> showPartnerRatingSheet(BuildContext context, {required PartnerRatin
   return saved ?? false;
 }
 
-/// The stars, the reason for a low rating, and the button that sends them.
+/// The stars, the reason (required for three stars or fewer, optional above)
+/// and the button that sends them.
 /// Starts from the member's own rating when there is one.
 class PartnerRatingForm extends StatefulWidget {
   const PartnerRatingForm({super.key, required this.controller, this.onSaved});
@@ -75,15 +75,13 @@ class _PartnerRatingFormState extends State<PartnerRatingForm> {
   String? get _reason => controller.reasons.any((reason) => reason.id == _reasonId) ? _reasonId : null;
 
   void _pickStars(int stars) {
-    setState(() {
-      _stars = stars;
-      if (!ratingNeedsReason(stars)) _reasonId = null;
-    });
+    setState(() => _stars = stars);
     controller.clearSubmitError();
   }
 
+  /// Tapping the chosen reason again takes it back.
   void _pickReason(String id) {
-    setState(() => _reasonId = id);
+    setState(() => _reasonId = _reasonId == id ? null : id);
     controller.clearSubmitError();
   }
 
@@ -116,7 +114,7 @@ class _PartnerRatingFormState extends State<PartnerRatingForm> {
               ),
               const SizedBox(height: 8),
               Center(child: RatingStarPicker(value: _stars, onChanged: _pickStars, enabled: !busy)),
-              if (ratingNeedsReason(_stars)) ...[
+              if (_stars >= 1) ...[
                 const SizedBox(height: 12),
                 _reasons(busy),
               ],
@@ -184,9 +182,12 @@ class _PartnerRatingFormState extends State<PartnerRatingForm> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          JovxPartnerRatingStrings.reasonTitle,
-          style: TextStyle(color: JovxColors.ink, fontSize: 14, fontWeight: FontWeight.w700),
+        Text(
+          ratingNeedsReason(_stars)
+              ? JovxPartnerRatingStrings.reasonTitle
+              : JovxPartnerRatingStrings.reasonTitleOptional,
+          key: const Key('rating-reasons-title'),
+          style: const TextStyle(color: JovxColors.ink, fontSize: 14, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 6),
         body,

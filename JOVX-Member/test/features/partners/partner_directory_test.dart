@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_api_client/jovx_api_client.dart' as spring;
 import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
 import 'package:jovx_flutter_clean/features/catalog/data/catalog_repository.dart';
+import 'package:jovx_flutter_clean/features/partner_ratings/presentation/partner_rating_badge.dart';
 import 'package:jovx_flutter_clean/features/partners/data/partner_directory_repository.dart';
 import 'package:jovx_flutter_clean/features/partners/domain/partner_directory.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/partner_directory_controller.dart';
@@ -68,7 +69,14 @@ Map<String, Object?> _item(String id, {String? tier, int? distance}) => {
   'distanceMeters': ?distance,
 };
 
-DirectoryStore _store(String id, {PartnerTier? tier, int? distance}) =>
+DirectoryStore _store(
+  String id, {
+  PartnerTier? tier,
+  int? distance,
+  String? partnerId,
+  double? average,
+  int ratings = 0,
+}) =>
     DirectoryStore(
       id: id,
       name: 'متجر $id',
@@ -78,6 +86,9 @@ DirectoryStore _store(String id, {PartnerTier? tier, int? distance}) =>
       latitude: 33.5,
       longitude: 36.3,
       distanceMeters: distance,
+      partnerId: partnerId,
+      ratingAverage: average,
+      ratingCount: ratings,
     );
 
 PartnerSummary _legacy(
@@ -251,6 +262,54 @@ void main() {
       expect(featured.single.storeCount, 3);
     });
 
+    test('reads the partner id and the rating of stores and featured '
+        'partners', () async {
+      final (repository, _) = _api(
+        (request) => (
+          200,
+          {
+            'total': 2,
+            'items': [
+              request.path.endsWith('/stores')
+                  ? {
+                      ..._item('a'),
+                      'partnerId': 'p-a',
+                      'ratingAverage': 4.5,
+                      'ratingCount': 12,
+                    }
+                  : {
+                      'storeId': 'a',
+                      'name': 'مطعم',
+                      'tier': 'GOLD',
+                      'partnerId': 'p-a',
+                      'ratingAverage': 4,
+                      'ratingCount': 3,
+                    },
+              // An unrated partner, and a server from before the ratings.
+              if (request.path.endsWith('/stores')) ...[
+                {
+                  ..._item('b'),
+                  'partnerId': 'p-b',
+                  'ratingAverage': null,
+                  'ratingCount': 0,
+                },
+                _item('c'),
+              ],
+            ],
+          },
+        ),
+      );
+      final stores = (await repository.stores()).items;
+      expect(stores.map((s) => s.partnerId), ['p-a', 'p-b', null]);
+      expect(stores.map((s) => s.ratingAverage), [4.5, null, null]);
+      expect(stores.map((s) => s.ratingCount), [12, 0, 0]);
+
+      final featured = (await repository.featured()).single.store;
+      expect(featured.partnerId, 'p-a');
+      expect(featured.ratingAverage, 4.0);
+      expect(featured.ratingCount, 3);
+    });
+
     test('an older server has no featured partners', () async {
       final (repository, _) = _api((_) => (404, {'code': 'NOT_FOUND'}));
       expect(await repository.featured(), isEmpty);
@@ -311,6 +370,25 @@ void main() {
         ],
       );
       expect(entries.single.distanceKm, .9);
+    });
+
+    test('carry the Spring partner id and the rating, once per partner', () {
+      final entries = directoryEntries(
+        [
+          _store('s1'),
+          _store('s2', partnerId: 'sp1', average: 4.5, ratings: 12),
+          _store('s3', partnerId: 'sp1', average: 4.5, ratings: 12),
+          _store('s4', partnerId: 'sp4'),
+          _store('s5'),
+        ],
+        [
+          _legacy('p1', 'مطعم', branches: ['s1', 's2', 's3']),
+        ],
+      );
+      expect(entries.map((e) => e.partner.id), ['p1', 's4', 's5']);
+      expect(entries.map((e) => e.partnerId), ['sp1', 'sp4', null]);
+      expect(entries.map((e) => e.ratingAverage), [4.5, null, null]);
+      expect(entries.map((e) => e.ratingCount), [12, 0, 0]);
     });
   });
 
@@ -408,6 +486,35 @@ void main() {
           .map((text) => text.data)
           .toList();
       expect(names, ['متجر g', 'متجر s', 'متجر b']);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a rated partner shows its rating on the card', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        _Directory([
+          DirectoryPage([
+            _store('a', partnerId: 'p-a', average: 4.26, ratings: 27),
+            _store('b', partnerId: 'p-b'),
+          ], total: 2),
+        ]),
+      );
+      final rated = find.descendant(
+        of: find.byKey(const ValueKey<String>('partner-card-a')),
+        matching: find.byType(PartnerRatingBadge),
+      );
+      expect(
+        find.descendant(of: rated, matching: find.text('4.3')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: rated, matching: find.text('(27)')),
+        findsOneWidget,
+      );
+      // Nobody rated the other partner: its badge draws nothing.
+      expect(find.byIcon(Icons.star_rounded), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

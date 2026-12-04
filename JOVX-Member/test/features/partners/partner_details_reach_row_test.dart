@@ -3,9 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
 import 'package:jovx_flutter_clean/features/catalog/data/catalog_repository.dart';
+import 'package:jovx_flutter_clean/features/partner_ratings/domain/partner_ratings_repository.dart';
+import 'package:jovx_flutter_clean/features/partner_ratings/presentation/partner_ratings_section.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/partner_details_screen.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/partner_offer_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../partner_ratings/fake_partner_ratings_repository.dart';
 
 class _GuestController extends JovxController {
   @override
@@ -48,7 +52,12 @@ PartnerSummary _partner({
       ],
     );
 
-Future<void> _pump(WidgetTester tester, PartnerSummary partner) async {
+Future<void> _pump(
+  WidgetTester tester,
+  PartnerSummary partner, {
+  String? springPartnerId,
+  PartnerRatingsRepository? ratings,
+}) async {
   SharedPreferences.setMockInitialValues({});
   const channel = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
   tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -71,7 +80,12 @@ Future<void> _pump(WidgetTester tester, PartnerSummary partner) async {
     MaterialApp(
       home: Directionality(
         textDirection: TextDirection.rtl,
-        child: PartnerDetailsScreen(controller: controller, partner: partner),
+        child: PartnerDetailsScreen(
+          controller: controller,
+          partner: partner,
+          springPartnerId: springPartnerId,
+          ratingsRepository: ratings,
+        ),
       ),
     ),
   );
@@ -154,6 +168,39 @@ void main() {
   testWidgets('without a phone or a branch there is no row', (tester) async {
     await _pump(tester, _partner(phone: '', hasBranch: false));
     expect(find.byKey(const Key('partner-reach-row')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the ratings show in the overview when the Spring partner is '
+      'known', (tester) async {
+    final ratings = FakePartnerRatingsRepository(
+      all: [ratingItem(1), ratingItem(2, stars: 4)],
+    );
+    await _pump(tester, _partner(), springPartnerId: 'sp1', ratings: ratings);
+
+    final section = find.byType(PartnerRatingsSection);
+    await tester.scrollUntilVisible(
+      section,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(section, findsOneWidget);
+    expect(find.byKey(const Key('partner-ratings-summary')), findsOneWidget);
+    expect(find.text('عضو 1'), findsOneWidget);
+    expect(ratings.ratingCalls.single, (offset: 0, limit: 20));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('no ratings section without the Spring partner id', (
+    tester,
+  ) async {
+    final ratings = FakePartnerRatingsRepository(all: [ratingItem(1)]);
+    await _pump(tester, _partner(), ratings: ratings);
+
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -2000));
+    await tester.pump();
+    expect(find.byType(PartnerRatingsSection), findsNothing);
+    expect(ratings.ratingCalls, isEmpty);
     expect(tester.takeException(), isNull);
   });
 }

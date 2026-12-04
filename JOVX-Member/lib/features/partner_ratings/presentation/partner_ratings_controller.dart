@@ -117,7 +117,7 @@ class PartnerRatingsController extends ChangeNotifier {
       mine = await repository.saveMine(
         partnerId,
         stars: stars,
-        reasonId: ratingNeedsReason(stars) ? reasonId : null,
+        reasonId: reasonId == null || reasonId.isEmpty ? null : reasonId,
       );
     } on JovxApiException catch (error) {
       submitErrorCode = error.code;

@@ -282,13 +282,14 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _openPartner(PartnerSummary partner) {
+  void _openPartner(PartnerSummary partner, [String? springPartnerId]) {
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => PartnerDetailsScreen(
           controller: widget.controller,
           partner: partner,
+          springPartnerId: springPartnerId,
           userLatitude: widget.controller.userLatitude,
           userLongitude: widget.controller.userLongitude,
         ),

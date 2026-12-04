@@ -18,7 +18,7 @@ final class PartnerRatingItem {
   final String memberName;
   final int stars;
 
-  /// Null when the rating needed no reason.
+  /// Null when the member gave no reason.
   final String? reasonLabel;
   final DateTime updatedAt;
 }
@@ -66,8 +66,9 @@ final class MyPartnerRating {
   final DateTime updatedAt;
 }
 
-/// Whether the server asks for a reason with this many stars. The server
-/// decides; the form only mirrors it to enable its button.
+/// Whether the server asks for a reason with this many stars: required for
+/// three or fewer, optional above. The server decides; the form only mirrors
+/// it to enable its button.
 bool ratingNeedsReason(int stars) => stars >= 1 && stars <= 3;
 
 /// Whether the form is complete enough to send.
@@ -84,6 +85,7 @@ abstract interface class PartnerRatingsRepository {
   /// The signed-in member's rating of the partner, or null when there is none.
   Future<MyPartnerRating?> loadMine(String partnerId);
 
-  /// Creates or replaces the signed-in member's rating. [reasonId] is sent as given.
+  /// Creates or replaces the signed-in member's rating. [reasonId] is sent as
+  /// given: required by the server for three stars or fewer, optional above.
   Future<MyPartnerRating> saveMine(String partnerId, {required int stars, String? reasonId});
 }

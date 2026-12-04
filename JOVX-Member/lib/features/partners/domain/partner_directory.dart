@@ -33,6 +33,14 @@ class DirectoryStore {
   /// Set by the server only when the member's location was sent.
   final int? distanceMeters;
 
+  /// The partner the store belongs to, as the Spring API knows it. Null from
+  /// a server older than the partner ratings release.
+  final String? partnerId;
+
+  /// The partner's public rating; no average while nobody has rated it.
+  final double? ratingAverage;
+  final int ratingCount;
+
   const DirectoryStore({
     required this.id,
     required this.name,
@@ -47,6 +55,9 @@ class DirectoryStore {
     this.latitude,
     this.longitude,
     this.distanceMeters,
+    this.partnerId,
+    this.ratingAverage,
+    this.ratingCount = 0,
   });
 
   double? get distanceKm =>
@@ -83,10 +94,18 @@ class DirectoryEntry {
   final PartnerTier? tier;
   final double? distanceKm;
 
+  /// The Spring partner behind the card; [partner] may carry a legacy id.
+  final String? partnerId;
+  final double? ratingAverage;
+  final int ratingCount;
+
   const DirectoryEntry({
     required this.partner,
     required this.tier,
     required this.distanceKm,
+    this.partnerId,
+    this.ratingAverage,
+    this.ratingCount = 0,
   });
 }
 
@@ -124,9 +143,15 @@ List<DirectoryEntry> directoryEntries(
         partner: partner,
         tier: store.tier,
         distanceKm: store.distanceKm,
+        partnerId: store.partnerId,
+        ratingAverage: store.ratingAverage,
+        ratingCount: store.ratingCount,
       );
       continue;
     }
+    // The rating belongs to the partner, so its first store that has it speaks
+    // for all of them.
+    final rated = earlier.partnerId != null ? null : store;
     final distances = [?earlier.distanceKm, ?store.distanceKm];
     entries[partner.id] = DirectoryEntry(
       partner: partner,
@@ -134,6 +159,11 @@ List<DirectoryEntry> directoryEntries(
       distanceKm: distances.isEmpty
           ? null
           : distances.reduce((a, b) => a < b ? a : b),
+      partnerId: rated?.partnerId ?? earlier.partnerId,
+      ratingAverage: rated == null
+          ? earlier.ratingAverage
+          : rated.ratingAverage,
+      ratingCount: rated?.ratingCount ?? earlier.ratingCount,
     );
   }
   return entries.values.toList(growable: false);
