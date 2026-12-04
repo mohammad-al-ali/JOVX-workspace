@@ -92,9 +92,12 @@ public class PartnerDirectoryService {
     return new PublicStorePage(ordered.size(), from, size, today, items);
   }
 
-  /** Home section: up to six featured partners, one card each, in the same order as the stores list. */
+  /**
+   * Home section: up to three gold partners, one card each, in the same order as the stores list. A limit up to six
+   * is still accepted so app versions that asked for six keep working; never more than three come back.
+   */
   public FeaturedPartnerList featuredPartners(UUID cityId, Integer limit) {
-    int size = limit == null ? MAX_FEATURED : limit;
+    int size = limit == null ? PartnerTiers.HOME_SECTION : limit;
     if (size < 1 || size > MAX_FEATURED) throw invalid();
     var today = PartnerTiers.today(clock);
     var rows = rows(repository.directoryRows(null, cityId, null, Set.of()), today);

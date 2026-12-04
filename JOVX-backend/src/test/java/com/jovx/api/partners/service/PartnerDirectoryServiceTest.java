@@ -198,25 +198,27 @@ class PartnerDirectoryServiceTest {
   // ---- Home featured partners ----
 
   @Test
-  void oneCardPerFeaturedPartnerInTierOrderWithItsStoreCount() {
+  void oneCardPerGoldPartnerWithItsStoreCountAndNoOtherTier() {
     store("ذهبي أ", 1, "GOLD", TODAY.plusDays(9), "5", 0.1);
     store("ذهبي ب", 1, "GOLD", TODAY.plusDays(9), "5", 0.2);
     store("فضي", 2, "SILVER", TODAY.plusDays(9), "5", 0.3);
     store("عادي", 3, null, null, "5", 0.4);
     store("منتهي", 4, "GOLD", TODAY.minusDays(1), "5", 0.5);
     var cards = service.featuredPartners(null, null).items();
-    assertEquals(List.of("ذهبي أ", "فضي"), cards.stream().map(c -> c.name()).toList());
-    assertEquals(List.of(2, 1), cards.stream().map(c -> c.storeCount()).toList());
-    assertEquals(List.of("GOLD", "SILVER"), cards.stream().map(c -> c.tier()).toList());
-    assertEquals(List.of(8, 6), cards.stream().map(c -> c.pointsPercent()).toList());
+    assertEquals(List.of("ذهبي أ"), cards.stream().map(c -> c.name()).toList(), "silver and expired gold are left out");
+    assertEquals(List.of(2), cards.stream().map(c -> c.storeCount()).toList());
+    assertEquals(List.of("GOLD"), cards.stream().map(c -> c.tier()).toList());
+    assertEquals(List.of(8), cards.stream().map(c -> c.pointsPercent()).toList());
     assertNull(cards.getFirst().logoUrl());
   }
 
   @Test
-  void theHomeSectionTakesAtMostSixAndLimitMustBeOneToSix() {
+  void theHomeSectionTakesAtMostThreeAndLimitMayStillBeOneToSix() {
     for (int i = 1; i <= 9; i++) store("ذهبي " + i, i, "GOLD", TODAY.plusDays(9), "5", 0.1);
-    assertEquals(6, service.featuredPartners(null, null).items().size());
+    assertEquals(3, service.featuredPartners(null, null).items().size());
     assertEquals(3, service.featuredPartners(null, 3).items().size());
+    assertEquals(3, service.featuredPartners(null, 6).items().size(), "older apps asking for six get three");
+    assertEquals(2, service.featuredPartners(null, 2).items().size());
     invalid(() -> service.featuredPartners(null, 0));
     invalid(() -> service.featuredPartners(null, 7));
   }
@@ -224,9 +226,10 @@ class PartnerDirectoryServiceTest {
   @Test
   void theHomeSectionIsTheFirstPartnersOfTheViewAllList() {
     for (int i = 1; i <= 4; i++) store("ذهبي " + i, i, "GOLD", TODAY.plusDays(9), "5", 0.1 * i);
+    store("فضي", 5, "SILVER", TODAY.plusDays(9), "5", 0.5);
     var cards = service.featuredPartners(null, null).items().stream().map(c -> c.name()).toList();
-    var all = names(service.stores(null, null, null, "FEATURED", null, null, null, null, null));
-    assertEquals(all, cards);
+    var all = names(service.stores(null, null, null, null, null, null, null, null, null));
+    assertEquals(all.subList(0, 3), cards, "the same three lead the default stores list on the same day");
   }
 
   @Test

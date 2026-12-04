@@ -191,22 +191,20 @@ class PartnerTierHttpTest {
   }
 
   @Test
-  void theHomeSectionHasOneCardPerPartnerInTierOrder() throws Exception {
+  void theHomeSectionHasOneCardPerGoldPartnerOnly() throws Exception {
     var response = send("GET", HOME);
     assertEquals(200, response.statusCode(), response.body());
     var items = JSON.readTree(response.body()).get("items");
-    assertEquals(2, items.size());
+    assertEquals(1, items.size(), "the silver partner is left out");
     assertEquals("GOLD", items.get(0).get("tier").asText());
     assertEquals(2, items.get(0).get("storeCount").asInt());
-    assertEquals("SILVER", items.get(1).get("tier").asText());
-    assertEquals(6, items.get(1).get("pointsPercent").asInt());
     assertTrue(items.get(0).has("storeId"));
     assertEquals(new UUID(1, 1).toString(), items.get(0).get("partnerId").asText());
     assertTrue(items.get(0).get("ratingAverage").isNull());
   }
 
   @Test
-  void theHomeLimitMustBeOneToSix() throws Exception {
+  void theHomeLimitMustStillBeOneToSix() throws Exception {
     assertEquals(1, JSON.readTree(send("GET", HOME + "?limit=1").body()).get("items").size());
     for (String bad : List.of("?limit=0", "?limit=7"))
       assertError(400, "INVALID_QUERY", send("GET", HOME + bad));
