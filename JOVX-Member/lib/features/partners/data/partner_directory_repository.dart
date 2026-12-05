@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart' show DioException;
 import 'package:jovx_api_client/jovx_api_client.dart' as spring;
 
+import '../../../core/config/api_config.dart';
 import '../../../core/network/api_error_bridge.dart';
 import '../../../core/network/api_providers.dart';
 import '../domain/featured_partners.dart';
@@ -16,7 +17,10 @@ class SpringPartnerDirectoryRepository
   static const featuredLimit = 6;
 
   final spring.JovxApi? _api;
-  const SpringPartnerDirectoryRepository({spring.JovxApi? api}) : _api = api;
+  final String? _baseUrl;
+  const SpringPartnerDirectoryRepository({spring.JovxApi? api, String? baseUrl})
+    : _api = api,
+      _baseUrl = baseUrl;
 
   spring.JovxApi get _client => _api ?? appContainer.read(jovxApiProvider);
 
@@ -25,13 +29,31 @@ class SpringPartnerDirectoryRepository
     double? latitude,
     double? longitude,
     int offset = 0,
-    String? query,
+    DirectoryFilters filters = const DirectoryFilters(),
   }) async {
     final located = latitude != null && longitude != null;
-    final text = query?.trim() ?? '';
+    final text = filters.text.trim();
+    // The server refuses NEAREST without a location; the screen asks for one
+    // first, and without it the default order stands.
+    final sort = switch (filters.sort) {
+      DirectorySort.recommended => null,
+      DirectorySort.nearest => located ? 'NEAREST' : null,
+      DirectorySort.discount => 'DISCOUNT_DESC',
+      DirectorySort.name => 'NAME',
+    };
     try {
       final answer = await _client.publicPartnerController.publicStores(
         q: text.isEmpty ? null : text,
+        categoryId: filters.categoryId,
+        tier: switch (filters.tier) {
+          DirectoryTierFilter.any => null,
+          DirectoryTierFilter.featured => 'FEATURED',
+          DirectoryTierFilter.gold => 'GOLD',
+          DirectoryTierFilter.silver => 'SILVER',
+          DirectoryTierFilter.bronze => 'BRONZE',
+        },
+        sort: sort,
+        openNow: filters.openNow ? true : null,
         lat: located ? latitude : null,
         lng: located ? longitude : null,
         offset: offset,
@@ -54,6 +76,41 @@ class SpringPartnerDirectoryRepository
       }
       throw legacyApiException(error);
     }
+  }
+
+  @override
+  Future<List<StoreCategory>> categories() async {
+    try {
+      final answer = await _client.publicPartnerController
+          .publicStoreCategories();
+      return [
+        for (final item in answer.items)
+          if (item.name.trim().isNotEmpty)
+            StoreCategory(
+              id: item.id,
+              name: item.name.trim(),
+              iconUrl: _absolute(item.iconUrl),
+              storeCount: item.storeCount,
+            ),
+      ];
+    } on DioException catch (error) {
+      // An older server has no such route: no category chips.
+      if (const {401, 403, 404, 405}.contains(error.response?.statusCode)) {
+        return const [];
+      }
+      throw legacyApiException(error);
+    }
+  }
+
+  /// Local image storage answers a path on the API server.
+  String? _absolute(String? url) {
+    final value = url?.trim() ?? '';
+    if (value.isEmpty) return null;
+    if (value.startsWith('http://') || value.startsWith('https://')) {
+      return value;
+    }
+    final base = _baseUrl ?? ApiConfig.baseUrl;
+    return value.startsWith('/') ? '$base$value' : '$base/$value';
   }
 
   @override

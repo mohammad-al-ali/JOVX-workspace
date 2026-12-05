@@ -77,19 +77,105 @@ class PartnerDirectoryUnavailable implements Exception {
   const PartnerDirectoryUnavailable();
 }
 
+/// A store category as administration manages it
+/// (`GET /public/store-categories`): only visible categories that have listed
+/// stores, in administration's order.
+class StoreCategory {
+  final String id;
+  final String name;
+  final String? iconUrl;
+  final int storeCount;
+
+  const StoreCategory({
+    required this.id,
+    required this.name,
+    this.iconUrl,
+    this.storeCount = 0,
+  });
+}
+
+/// How the server orders the stores.
+enum DirectorySort {
+  /// Gold, silver, bronze, then regular, with daily turns inside each tier.
+  recommended,
+
+  /// Needs the member's location.
+  nearest,
+  discount,
+  name,
+}
+
+/// Which tiers the list keeps.
+enum DirectoryTierFilter { any, featured, gold, silver, bronze }
+
+/// What the member asked the partners list for. Everything here is applied by
+/// the server.
+class DirectoryFilters {
+  /// Search text: store name, category or product name.
+  final String text;
+  final String? categoryId;
+  final DirectoryTierFilter tier;
+  final bool openNow;
+  final DirectorySort sort;
+
+  const DirectoryFilters({
+    this.text = '',
+    this.categoryId,
+    this.tier = DirectoryTierFilter.any,
+    this.openNow = false,
+    this.sort = DirectorySort.recommended,
+  });
+
+  /// Nothing asked: the whole list in the recommended order.
+  bool get isDefault =>
+      text.trim().isEmpty &&
+      categoryId == null &&
+      tier == DirectoryTierFilter.any &&
+      !openNow &&
+      sort == DirectorySort.recommended;
+
+  DirectoryFilters copyWith({
+    String? text,
+    String? Function()? categoryId,
+    DirectoryTierFilter? tier,
+    bool? openNow,
+    DirectorySort? sort,
+  }) => DirectoryFilters(
+    text: text ?? this.text,
+    categoryId: categoryId == null ? this.categoryId : categoryId(),
+    tier: tier ?? this.tier,
+    openNow: openNow ?? this.openNow,
+    sort: sort ?? this.sort,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is DirectoryFilters &&
+      other.text == text &&
+      other.categoryId == categoryId &&
+      other.tier == tier &&
+      other.openNow == openNow &&
+      other.sort == sort;
+
+  @override
+  int get hashCode => Object.hash(text, categoryId, tier, openNow, sort);
+}
+
 abstract interface class PartnerDirectoryRepository {
   /// The longest search text the server accepts.
   static const maxQueryLength = 100;
 
-  /// One page of stores in the server's own order: gold, silver, bronze, then
-  /// regular, with the daily turns inside each tier. With [query], only the
-  /// stores the server matches: by store name, category or product name.
+  /// One page of stores. Without [filters] the server's own order: gold,
+  /// silver, bronze, then regular, with the daily turns inside each tier.
   Future<DirectoryPage> stores({
     double? latitude,
     double? longitude,
     int offset = 0,
-    String? query,
+    DirectoryFilters filters = const DirectoryFilters(),
   });
+
+  /// The visible store categories, in administration's order.
+  Future<List<StoreCategory>> categories();
 }
 
 /// A grid card fed by the directory: the partner to show and open, plus what
