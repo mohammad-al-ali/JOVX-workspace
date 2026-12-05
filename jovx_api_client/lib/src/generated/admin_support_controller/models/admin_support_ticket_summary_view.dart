@@ -54,11 +54,11 @@ class const AdminSupportTicketSummaryView({
   @JsonKey(required: true, disallowNullValue: true)
   required final String memberId,
 
-  @JsonKey(required: true) required final String? memberNumber,
+  @JsonKey(includeIfNull: false) final String? memberNumber,
 
-  @JsonKey(required: true) required final String? memberName,
+  @JsonKey(includeIfNull: false) final String? memberName,
 
-  @JsonKey(required: true) required final String? memberPhone,
+  @JsonKey(includeIfNull: false) final String? memberPhone,
 
   @JsonKey(
     readValue: AdminSupportTicketSummaryView._extras,

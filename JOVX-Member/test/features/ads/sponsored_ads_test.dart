@@ -155,82 +155,194 @@ void main() {
   });
 
   group('SponsoredAdBanner', () {
-    Future<(_Ads, SponsoredAdsController, List<SponsoredAd>)> pump(
+    late _Ads repository;
+    late SponsoredAdsController controller;
+    late List<SponsoredAd> opened;
+    late bool opens;
+    late ValueNotifier<bool> tabShown;
+
+    Widget picture(SponsoredAd ad, VoidCallback loaded) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => loaded());
+      return const ColoredBox(color: Color(0xFF0F3D32));
+    }
+
+    Widget neverLoads(SponsoredAd ad, VoidCallback loaded) =>
+        const ColoredBox(color: Color(0xFF0F3D32));
+
+    Future<void> pump(
       WidgetTester tester,
       List<SponsoredAd> answer, {
       bool carousel = false,
+      double above = 0,
+      AdImageBuilder? image,
+      bool screenReader = false,
     }) async {
-      final repository = _Ads(answer);
-      final controller = SponsoredAdsController(
-        AdSlot.homeTop,
-        repository: repository,
-      );
+      repository = _Ads(answer);
+      controller = SponsoredAdsController(AdSlot.homeTop, repository: repository);
       addTearDown(controller.dispose);
+      opened = [];
+      opens = true;
+      tabShown = ValueNotifier(true);
       await controller.load();
-      final opened = <SponsoredAd>[];
       await tester.pumpWidget(
         MaterialApp(
-          home: Directionality(
-            textDirection: TextDirection.rtl,
-            child: Scaffold(
-              body: ListView(
-                children: [
-                  SponsoredAdBanner(
-                    controller: controller,
-                    carousel: carousel,
-                    onOpen: opened.add,
+          home: MediaQuery(
+            data: MediaQueryData(
+              size: const Size(400, 800),
+              accessibleNavigation: screenReader,
+            ),
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: ValueListenableBuilder<bool>(
+                valueListenable: tabShown,
+                builder: (_, shown, child) =>
+                    TickerMode(enabled: shown, child: child!),
+                child: Scaffold(
+                  body: ListView(
+                    children: [
+                      SizedBox(height: above),
+                      SponsoredAdBanner(
+                        controller: controller,
+                        carousel: carousel,
+                        imageBuilder: image ?? picture,
+                        onOpen: (ad) {
+                          opened.add(ad);
+                          return opens;
+                        },
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
         ),
       );
       await tester.pump();
-      return (repository, controller, opened);
+      await tester.pump();
     }
+
+    List<(String, AdEventKind)> views() =>
+        repository.events.where((e) => e.$2 == AdEventKind.view).toList();
+    List<(String, AdEventKind)> clicks() =>
+        repository.events.where((e) => e.$2 == AdEventKind.click).toList();
 
     testWidgets('nothing at all while the place has no ad', (tester) async {
       await pump(tester, const []);
       expect(find.byKey(const ValueKey('sponsored-HOME_TOP')), findsNothing);
-      expect(find.text('إعلان'), findsNothing);
+      expect(find.text(adLabel), findsNothing);
     });
 
     testWidgets('one ad shows its title and the ad label; a tap opens it', (
       tester,
     ) async {
-      final (repository, _, opened) = await pump(tester, [_ad('a')]);
+      await pump(tester, [_ad('a')]);
       expect(find.text('إعلان a'), findsOneWidget);
-      expect(find.text('إعلان'), findsOneWidget);
-      expect(repository.events, [('a', AdEventKind.view)]);
+      expect(find.text(adLabel), findsOneWidget);
+      expect(views(), [('a', AdEventKind.view)]);
       await tester.tap(find.text('إعلان a'));
       expect(opened.single.id, 'a');
-      expect(repository.events.last, ('a', AdEventKind.click));
+      expect(clicks(), [('a', AdEventKind.click)]);
+    });
+
+    testWidgets('a view waits for the picture: one that never loads is not seen', (
+      tester,
+    ) async {
+      await pump(tester, [_ad('a')], image: neverLoads);
+      expect(find.text('إعلان a'), findsOneWidget);
+      expect(views(), isEmpty);
+    });
+
+    testWidgets('a banner below the screen is seen only once scrolled to', (
+      tester,
+    ) async {
+      await pump(tester, [_ad('a')], above: 1500);
+      expect(views(), isEmpty);
+      await tester.drag(find.byType(ListView), const Offset(0, -1400));
+      await tester.pump();
+      await tester.pump();
+      expect(views(), [('a', AdEventKind.view)]);
+    });
+
+    testWidgets('rebuilds and a reload count the view once', (tester) async {
+      await pump(tester, [_ad('a')]);
+      await controller.load();
+      await tester.pump();
+      await tester.pump();
+      await tester.drag(find.byType(ListView), const Offset(0, -5));
+      await tester.pump();
+      await tester.pump();
+      expect(views(), [('a', AdEventKind.view)]);
+    });
+
+    testWidgets('showing the tab again is a new visit and counts again', (
+      tester,
+    ) async {
+      await pump(tester, [_ad('a')]);
+      tabShown.value = false;
+      await tester.pump();
+      await tester.pump();
+      expect(views(), hasLength(1), reason: 'a hidden tab counts nothing');
+      tabShown.value = true;
+      await tester.pump();
+      await tester.pump();
+      expect(views(), [('a', AdEventKind.view), ('a', AdEventKind.view)]);
+    });
+
+    testWidgets('a partner page that cannot open is not a click', (tester) async {
+      await pump(tester, [_ad('a')]);
+      opens = false;
+      await tester.tap(find.text('إعلان a'));
+      expect(opened.single.id, 'a');
+      expect(clicks(), isEmpty);
     });
 
     testWidgets('an ad without a destination counts the click only', (
       tester,
     ) async {
-      final (repository, _, opened) = await pump(tester, [
-        _ad('n', destination: AdDestination.none),
-      ]);
+      await pump(tester, [_ad('n', destination: AdDestination.none)]);
       await tester.tap(find.text('إعلان n'));
       expect(opened, isEmpty);
-      expect(repository.events.last, ('n', AdEventKind.click));
+      expect(clicks(), [('n', AdEventKind.click)]);
     });
 
-    testWidgets('the carousel shows dots and turns by itself', (tester) async {
-      final (repository, _, _) = await pump(tester, [
-        _ad('1'),
-        _ad('2'),
-        _ad('3'),
-      ], carousel: true);
+    testWidgets('quick repeated taps count one click', (tester) async {
+      await pump(tester, [_ad('n', destination: AdDestination.none)]);
+      await tester.tap(find.text('إعلان n'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('إعلان n'));
+      expect(clicks(), hasLength(1));
+    });
+
+    testWidgets('the ad reads as a button with its title', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pump(tester, [_ad('a')]);
+      expect(
+        tester.getSemantics(find.byKey(const ValueKey('sponsored-ad-a'))),
+        matchesSemantics(label: '$adLabel: إعلان a', isButton: true, hasTapAction: true),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('the carousel shows dots, turns by itself and counts each ad once', (
+      tester,
+    ) async {
+      await pump(tester, [_ad('1'), _ad('2'), _ad('3')], carousel: true);
       expect(find.byType(AnimatedContainer), findsNWidgets(3));
       expect(find.text('إعلان 1'), findsOneWidget);
       await tester.pump(const Duration(seconds: 6));
       await tester.pumpAndSettle();
       expect(find.text('إعلان 2'), findsOneWidget);
-      expect(repository.events.map((e) => e.$1), containsAll(['1', '2']));
+      expect(views(), [('1', AdEventKind.view), ('2', AdEventKind.view)]);
+    });
+
+    testWidgets('the carousel does not turn by itself for screen readers', (
+      tester,
+    ) async {
+      await pump(tester, [_ad('1'), _ad('2')], carousel: true, screenReader: true);
+      await tester.pump(const Duration(seconds: 13));
+      await tester.pumpAndSettle();
+      expect(find.text('إعلان 1'), findsOneWidget);
     });
 
     testWidgets('outside the carousel only the first ad shows', (tester) async {
@@ -239,6 +351,17 @@ void main() {
       expect(find.text('إعلان 2'), findsNothing);
       expect(find.byType(AnimatedContainer), findsNothing);
     });
+  });
+
+  test('a load answered after the screen closed changes nothing', () async {
+    final controller = SponsoredAdsController(
+      AdSlot.homeTop,
+      repository: _Ads([_ad('a')]),
+    );
+    final load = controller.load();
+    controller.dispose();
+    await load;
+    expect(controller.ads, isEmpty);
   });
 
   test('an ad store is matched to its catalog partner by branch or id', () {

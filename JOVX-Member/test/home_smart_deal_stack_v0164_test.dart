@@ -16,13 +16,5 @@ void main() {
     expect(source, isNot(contains('PremiumExploreBanner(')));
     expect(source, isNot(contains("title: 'قريب منك'")));
   });
-
-  test('ad spotlight keeps compact one-line content constraints', () {
-    final source = File(
-      'lib/features/ads/presentation/ad_widgets.dart',
-    ).readAsStringSync();
-    expect(source, contains('maxLines: 1'));
-    expect(source, contains('TextOverflow.ellipsis'));
-  });
 }
 

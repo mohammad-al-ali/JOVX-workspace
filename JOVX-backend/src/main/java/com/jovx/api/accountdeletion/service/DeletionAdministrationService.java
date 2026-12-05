@@ -10,6 +10,7 @@ import com.jovx.api.memberlocation.api.LocationErasure;
 import com.jovx.api.notifications.api.NotificationErasure;
 import com.jovx.api.points.api.PointsForfeiture;
 import com.jovx.api.sales.api.SalesErasure;
+import com.jovx.api.ratings.api.RatingErasure;
 import com.jovx.api.security.api.AccountDirectory;
 import com.jovx.api.security.api.AdministrationAccess;
 import com.jovx.api.security.api.MemberAccountErasure;
@@ -43,16 +44,17 @@ public class DeletionAdministrationService {
   private final SalesErasure sales;
   private final SupportErasure support;
   private final LocationErasure locations;
+  private final RatingErasure ratings;
   private final TransactionTemplate tx;
   private final Clock clock;
 
   public DeletionAdministrationService(AccountDeletionRepository repository, AdministrationAccess access,
       AccountDirectory directory, MemberAccountErasure accounts, MembershipErasure membership, PointsForfeiture points,
       NotificationErasure notifications, SalesErasure sales, SupportErasure support, LocationErasure locations,
-      @Qualifier("accountDeletionTransactions") TransactionTemplate tx, Clock clock) {
+      RatingErasure ratings, @Qualifier("accountDeletionTransactions") TransactionTemplate tx, Clock clock) {
     this.repository = repository; this.access = access; this.directory = directory; this.accounts = accounts;
     this.membership = membership; this.points = points; this.notifications = notifications; this.sales = sales;
-    this.support = support; this.locations = locations;
+    this.support = support; this.locations = locations; this.ratings = ratings;
     this.tx = tx; this.clock = clock;
   }
 
@@ -121,6 +123,8 @@ public class DeletionAdministrationService {
       sales.eraseMember(member, now);
       support.eraseMember(member);
       locations.eraseMember(member);
+      // The member's own ratings; those of the family accounts went with them in membership's erasure.
+      ratings.eraseAccount(member);
       var completed = request.completed(actor, now);
       repository.update(completed);
       return new Completion(view(completed), picture);

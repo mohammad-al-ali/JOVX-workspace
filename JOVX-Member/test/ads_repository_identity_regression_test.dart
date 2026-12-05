@@ -8,7 +8,6 @@ import 'package:jovx_flutter_clean/core/network/jovx_api.dart';
 import 'package:jovx_flutter_clean/core/storage/member_session_identity.dart';
 import 'package:jovx_flutter_clean/core/storage/session_store.dart';
 import 'package:jovx_flutter_clean/features/ads/data/ads_repository.dart';
-import 'package:jovx_flutter_clean/features/ads/domain/ad_models.dart';
 
 String _token(String user, {int version = 1}) {
   String part(Map<String, Object> value) =>
@@ -37,8 +36,6 @@ Map<String, dynamic> _ad(String id) => {
 http.Response _json(Map<String, dynamic> data, [int status = 200]) =>
     http.Response(jsonEncode(data), status,
         headers: {'content-type': 'application/json'});
-
-JovxAd _model(String id) => JovxAd.fromJson(_ad(id));
 
 AdsRepository _repository(
   Future<http.Response> Function(http.Request) handler, {
@@ -80,24 +77,6 @@ void main() {
     expect(manager.memberGeneration, generation);
   });
 
-  test('single-ad cache never crosses accounts or logout', () async {
-    var requests = 0;
-    final repo = _repository((request) async {
-      requests++;
-      return _json({'ad': _ad('ad-$requests')});
-    });
-    manager.setMember(_session('member-a'));
-    expect((await repo.decide(placement: 'home'))!.decisionId, 'ad-1');
-    expect((await repo.decide(placement: 'home'))!.decisionId, 'ad-1');
-    manager.setMember(_session('member-b'));
-    expect((await repo.decide(placement: 'home'))!.decisionId, 'ad-2');
-    manager.clearMember();
-    expect(await repo.decide(placement: 'home'), isNull);
-    manager.setMember(_session('member-a'));
-    expect((await repo.decide(placement: 'home'))!.decisionId, 'ad-3');
-    expect(requests, 3);
-  });
-
   test('carousel cache respects identity and requested limit', () async {
     final limits = <int>[];
     final repo = _repository((request) async {
@@ -114,110 +93,6 @@ void main() {
     manager.setMember(_session('member-b'));
     expect((await repo.decideMany(placement: 'home', limit: 2)).length, 2);
     expect(limits, [2, 5, 2]);
-  });
-
-  test('late response is discarded after A to B to A switch', () async {
-    final pending = Completer<http.Response>();
-    var requests = 0;
-    final repo = _repository((request) {
-      requests++;
-      if (requests == 1) return pending.future;
-      return Future.value(_json({'ad': _ad('fresh-$requests')}));
-    });
-    manager.setMember(_session('member-a'));
-    final stale = repo.decide(placement: 'home', force: true);
-    await Future<void>.delayed(Duration.zero);
-    manager.setMember(_session('member-b'));
-    manager.setMember(_session('member-a'));
-    pending.complete(_json({'ad': _ad('stale')}));
-    expect(await stale, isNull);
-    expect((await repo.decide(placement: 'home'))!.decisionId, 'fresh-2');
-  });
-
-  test('missing session cannot mark an impression as delivered', () async {
-    var requests = 0;
-    final repo = _repository((request) async {
-      requests++;
-      return _json({'ok': true});
-    });
-    await repo.track(_model('ad-1'), 'impression');
-    expect(requests, 0);
-    manager.setMember(_session('member-a'));
-    await repo.track(_model('ad-1'), 'impression');
-    await repo.track(_model('ad-1'), 'impression');
-    expect(requests, 1);
-  });
-
-  test('concurrent impressions share one request', () async {
-    manager.setMember(_session('member-a'));
-    final pending = Completer<http.Response>();
-    final ids = <String>[];
-    final repo = _repository((request) {
-      ids.add(jsonDecode(request.body)['event_id'] as String);
-      return pending.future;
-    });
-    final first = repo.track(_model('ad-1'), 'impression');
-    final second = repo.track(_model('ad-1'), 'impression');
-    await Future<void>.delayed(Duration.zero);
-    expect(ids.length, 1);
-    pending.complete(_json({'ok': true}));
-    await Future.wait([first, second]);
-    await repo.track(_model('ad-1'), 'impression');
-    expect(ids.length, 1);
-  });
-
-  test('failed impression retries the same idempotency event ID', () async {
-    manager.setMember(_session('member-a'));
-    final ids = <String>[];
-    var requests = 0;
-    final repo = _repository((request) async {
-      requests++;
-      ids.add(jsonDecode(request.body)['event_id'] as String);
-      if (requests == 1) return _json({'error': 'NETWORK_ERROR'}, 500);
-      return _json({'ok': true, 'deduplicated': true});
-    });
-    await expectLater(repo.track(_model('ad-1'), 'impression'),
-        throwsA(isA<JovxApiException>()));
-    await repo.track(_model('ad-1'), 'impression');
-    await repo.track(_model('ad-1'), 'impression');
-    expect(ids.length, 2);
-    expect(ids[0], ids[1]);
-  });
-
-  test('timeout retry preserves the original event ID', () async {
-    manager.setMember(_session('member-a'));
-    final pending = Completer<http.Response>();
-    final ids = <String>[];
-    final repo = _repository((request) {
-      ids.add(jsonDecode(request.body)['event_id'] as String);
-      if (ids.length == 1) return pending.future;
-      return Future.value(_json({'ok': true, 'deduplicated': true}));
-    }, timeout: const Duration(milliseconds: 20));
-    await expectLater(repo.track(_model('ad-1'), 'impression'),
-        throwsA(isA<JovxApiException>()));
-    await repo.track(_model('ad-1'), 'impression');
-    pending.complete(_json({'ok': true}));
-    expect(ids.length, 2);
-    expect(ids[0], ids[1]);
-  });
-  test('pending impression is rejected after identity switch', () async {
-    manager.setMember(_session('member-a'));
-    final pending = Completer<http.Response>();
-    final ids = <String>[];
-    final repo = _repository((request) {
-      ids.add(jsonDecode(request.body)['event_id'] as String);
-      if (ids.length == 1) return pending.future;
-      return Future.value(_json({'ok': true}));
-    });
-    final old = repo.track(_model('ad-1'), 'impression');
-    await Future<void>.delayed(Duration.zero);
-    manager.setMember(_session('member-b'));
-    await repo.track(_model('ad-1'), 'impression');
-    pending.complete(_json({'ok': true}));
-    await expectLater(old, throwsA(isA<JovxApiException>()));
-    await repo.track(_model('ad-1'), 'impression');
-    expect(ids.length, 2);
-    expect(ids[0], isNot(ids[1]));
   });
 
   test('completed reward response is rejected after identity switch',
@@ -237,18 +112,5 @@ void main() {
       isA<JovxApiException>().having((e) => e.code, 'code',
           'MEMBER_SESSION_CHANGED'),
     ));
-  });
-
-  test('non-impression events retain independent identifiers', () async {
-    manager.setMember(_session('member-a'));
-    final ids = <String>[];
-    final repo = _repository((request) async {
-      ids.add(jsonDecode(request.body)['event_id'] as String);
-      return _json({'ok': true});
-    });
-    await repo.track(_model('ad-1'), 'click');
-    await repo.track(_model('ad-1'), 'click');
-    expect(ids.length, 2);
-    expect(ids[0], isNot(ids[1]));
   });
 }

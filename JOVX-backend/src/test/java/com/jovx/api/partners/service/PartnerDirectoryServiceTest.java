@@ -23,7 +23,9 @@ class PartnerDirectoryServiceTest {
   private static final Instant SINCE = Instant.parse("2026-01-01T00:00:00Z");
   private final PartnerRepository repository = mock(PartnerRepository.class);
   private final StoreProductSearch products = mock(StoreProductSearch.class);
-  private final PartnerDirectoryService service = new PartnerDirectoryService(repository, products, CLOCK);
+  private final com.jovx.api.partners.api.PartnerRatingSummaries ratings =
+      mock(com.jovx.api.partners.api.PartnerRatingSummaries.class);
+  private final PartnerDirectoryService service = new PartnerDirectoryService(repository, products, ratings, CLOCK);
   private final List<DirectoryRow> rows = new ArrayList<>();
   private int next = 1;
 
@@ -196,25 +198,27 @@ class PartnerDirectoryServiceTest {
   // ---- Home featured partners ----
 
   @Test
-  void oneCardPerFeaturedPartnerInTierOrderWithItsStoreCount() {
+  void oneCardPerGoldPartnerWithItsStoreCountAndNoOtherTier() {
     store("ذهبي أ", 1, "GOLD", TODAY.plusDays(9), "5", 0.1);
     store("ذهبي ب", 1, "GOLD", TODAY.plusDays(9), "5", 0.2);
     store("فضي", 2, "SILVER", TODAY.plusDays(9), "5", 0.3);
     store("عادي", 3, null, null, "5", 0.4);
     store("منتهي", 4, "GOLD", TODAY.minusDays(1), "5", 0.5);
     var cards = service.featuredPartners(null, null).items();
-    assertEquals(List.of("ذهبي أ", "فضي"), cards.stream().map(c -> c.name()).toList());
-    assertEquals(List.of(2, 1), cards.stream().map(c -> c.storeCount()).toList());
-    assertEquals(List.of("GOLD", "SILVER"), cards.stream().map(c -> c.tier()).toList());
-    assertEquals(List.of(8, 6), cards.stream().map(c -> c.pointsPercent()).toList());
+    assertEquals(List.of("ذهبي أ"), cards.stream().map(c -> c.name()).toList(), "silver and expired gold are left out");
+    assertEquals(List.of(2), cards.stream().map(c -> c.storeCount()).toList());
+    assertEquals(List.of("GOLD"), cards.stream().map(c -> c.tier()).toList());
+    assertEquals(List.of(8), cards.stream().map(c -> c.pointsPercent()).toList());
     assertNull(cards.getFirst().logoUrl());
   }
 
   @Test
-  void theHomeSectionTakesAtMostSixAndLimitMustBeOneToSix() {
+  void theHomeSectionTakesAtMostThreeAndLimitMayStillBeOneToSix() {
     for (int i = 1; i <= 9; i++) store("ذهبي " + i, i, "GOLD", TODAY.plusDays(9), "5", 0.1);
-    assertEquals(6, service.featuredPartners(null, null).items().size());
+    assertEquals(3, service.featuredPartners(null, null).items().size());
     assertEquals(3, service.featuredPartners(null, 3).items().size());
+    assertEquals(3, service.featuredPartners(null, 6).items().size(), "older apps asking for six get three");
+    assertEquals(2, service.featuredPartners(null, 2).items().size());
     invalid(() -> service.featuredPartners(null, 0));
     invalid(() -> service.featuredPartners(null, 7));
   }
@@ -222,9 +226,10 @@ class PartnerDirectoryServiceTest {
   @Test
   void theHomeSectionIsTheFirstPartnersOfTheViewAllList() {
     for (int i = 1; i <= 4; i++) store("ذهبي " + i, i, "GOLD", TODAY.plusDays(9), "5", 0.1 * i);
+    store("فضي", 5, "SILVER", TODAY.plusDays(9), "5", 0.5);
     var cards = service.featuredPartners(null, null).items().stream().map(c -> c.name()).toList();
-    var all = names(service.stores(null, null, null, "FEATURED", null, null, null, null, null));
-    assertEquals(all, cards);
+    var all = names(service.stores(null, null, null, null, null, null, null, null, null));
+    assertEquals(all.subList(0, 3), cards, "the same three lead the default stores list on the same day");
   }
 
   @Test
@@ -249,5 +254,76 @@ class PartnerDirectoryServiceTest {
     store("بب", 1, null, null, "5", 0.1);
     store("بَ", 2, null, null, "5", 0.2);
     assertEquals(List.of("بَ", "بب"), names(service.stores(null, null, null, null, null, null, null, null, null)));
+  }
+
+  @Test
+  void eachStoreCarriesItsPartnersRatingReadOnceForThePage() {
+    sample();
+    store("ذهبي 1 فرع", 1, "GOLD", TODAY.plusDays(40), "5", 0.6);
+    var gold = new UUID(1, 1);
+    when(ratings.summaries(any())).thenReturn(Map.of(gold,
+        new com.jovx.api.partners.api.PartnerRatingSummaries.RatingSummary(new BigDecimal("4.3"), 7)));
+
+    var page = service.stores(null, null, null, null, null, null, null, null, null);
+
+    verify(ratings, times(1)).summaries(any());
+    for (var item : page.items()) {
+      assertNotNull(item.partnerId());
+      if (item.partnerId().equals(gold)) {
+        assertEquals(new BigDecimal("4.3"), item.ratingAverage());
+        assertEquals(7, item.ratingCount());
+      } else {
+        assertNull(item.ratingAverage(), "no visible rating");
+        assertEquals(0, item.ratingCount());
+      }
+    }
+    var home = service.featuredPartners(null, null);
+    var card = home.items().stream().filter(c -> gold.equals(c.partnerId())).findFirst().orElseThrow();
+    assertEquals(7, card.ratingCount());
+    verify(ratings, times(2)).summaries(any());
+  }
+
+  @Test
+  void anEmptyPageAsksNothingAboutRatings() {
+    assertEquals(0, service.stores(null, null, null, null, null, null, null, null, null).items().size());
+    verifyNoInteractions(ratings);
+  }
+
+  // ---- open now (owner decisions 2026-12-04); the clock reads Tuesday 12:00 in Damascus ----
+
+  static List<com.jovx.api.partners.model.PartnerModels.StoreHours> week(String opens, String closes) {
+    var days = new ArrayList<com.jovx.api.partners.model.PartnerModels.StoreHours>();
+    for (int d = 1; d <= 7; d++)
+      days.add(new com.jovx.api.partners.model.PartnerModels.StoreHours(d, false, LocalTime.parse(opens),
+          LocalTime.parse(closes)));
+    return days;
+  }
+
+  @Test
+  void openNowKeepsOnlyOpenStoresCountsThemAndLeavesOutStoresWithoutHours() {
+    var open = store("مفتوح", 1, null, null, "5", 0.1);
+    var gold = store("ذهبي مفتوح", 2, "GOLD", TODAY.plusDays(10), "5", 0.2);
+    var shut = store("مغلق", 3, null, null, "5", 0.3);
+    store("بلا ساعات", 4, null, null, "5", 0.4);
+    var night = store("ليلي", 5, null, null, "5", 0.5);
+    when(repository.hoursOf(any())).thenReturn(Map.of(open.id(), week("09:00", "17:00"), gold.id(),
+        week("11:59", "12:01"), shut.id(), week("13:00", "23:00"), night.id(), week("20:00", "04:00")));
+
+    var page = service.stores(null, null, null, null, null, null, null, null, null, "true");
+    assertEquals(2, page.total());
+    assertEquals(List.of("ذهبي مفتوح", "مفتوح"), names(page), "the tier order still applies");
+    assertEquals(7, page.items().getFirst().hours().size());
+    verify(repository, times(1)).hoursOf(any());
+
+    var byName = service.stores(null, null, null, null, "NAME", null, null, 0, 1, "true");
+    assertEquals(2, byName.total(), "total counts after the filter, not the page");
+    assertEquals(1, byName.items().size());
+    assertEquals(1, service.stores(null, null, null, "GOLD", null, null, null, null, null, "true").total());
+
+    for (String none : new String[] {null, "", "false"})
+      assertEquals(5, service.stores(null, null, null, null, null, null, null, null, null, none).total(), none);
+    for (String bad : List.of("TRUE", "1", "yes", "on", "x"))
+      assertEquals("INVALID_QUERY", assertThrows(DomainException.class,
+          () -> service.stores(null, null, null, null, null, null, null, null, null, bad)).code(), bad);
   }
 }

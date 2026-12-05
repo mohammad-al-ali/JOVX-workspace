@@ -437,12 +437,8 @@ public final class PartnerRepository {
     return saveReference("cities", name);
   }
 
-  public Reference saveCategory(String name) {
-    return saveReference("categories", name);
-  }
-
   private Reference saveReference(String table, String name) {
-    // Table is supplied only by the two fixed methods above, never by a request.
+    // Table is supplied only by the fixed method above, never by a request.
     jdbc.update(
         "INSERT INTO " + table + "(id,name) VALUES (?,?) ON CONFLICT DO NOTHING",
         UUID.randomUUID().toString(),

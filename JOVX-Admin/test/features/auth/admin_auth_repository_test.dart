@@ -194,6 +194,43 @@ void main() {
     expect(tokens.value, isNotNull);
   });
 
+  group('restore through the shared refresh interceptor', () {
+    late List<String> calls;
+    late bool expired;
+
+    ApiAdminAuthRepository real(int refreshStatus) {
+      calls = [];
+      expired = false;
+      final dio = createJovxDio(
+        baseUrl: 'http://test',
+        tokens: tokens,
+        onSessionExpired: () => expired = true,
+      )..httpClientAdapter = _Server((options) {
+          calls.add('${options.method} ${options.path}');
+          return options.path.endsWith('/auth/refresh')
+              ? _json(refreshStatus, {'code': 'X'})
+              : _json(401, {'code': 'INVALID_TOKEN'});
+        });
+      return ApiAdminAuthRepository(api: JovxApi(dio), tokens: tokens, legacy: legacy);
+    }
+
+    test('a refresh that cannot complete keeps the session and asks for a retry', () async {
+      tokens.value = const AuthTokens(accessToken: 'old', refreshToken: 'r');
+      for (final status in [500, 503, 429]) {
+        await expectLater(real(status).restore(), throwsA(isA<ApiFailure>()), reason: '$status');
+        expect(tokens.value?.refreshToken, 'r', reason: '$status');
+        expect(expired, isFalse);
+        expect(calls, contains('POST /api/v1/auth/refresh'));
+      }
+    });
+
+    test('a refused refresh token ends the session', () async {
+      tokens.value = const AuthTokens(accessToken: 'old', refreshToken: 'r');
+      expect(await real(401).restore(), isNull);
+      expect(tokens.value, isNull);
+    });
+  });
+
   test('sign out ends the server session and forgets the tokens', () async {
     tokens.value = const AuthTokens(accessToken: 'a', refreshToken: 'r');
     serve((_) => ResponseBody.fromString('', 204));

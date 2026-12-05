@@ -35,10 +35,11 @@ class DeletionAdministrationServiceTest {
   private final SalesErasure sales = mock(SalesErasure.class);
   private final SupportErasure support = mock(SupportErasure.class);
   private final LocationErasure locations = mock(LocationErasure.class);
+  private final com.jovx.api.ratings.api.RatingErasure ratings = mock(com.jovx.api.ratings.api.RatingErasure.class);
   private final PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
   private final DeletionAdministrationService service = new DeletionAdministrationService(repository, access, directory,
       accounts, membership, points, notifications, sales, support,
-      locations, new TransactionTemplate(transactions),
+      locations, ratings, new TransactionTemplate(transactions),
       Clock.fixed(NOW, ZoneOffset.UTC));
   private final UUID admin = UUID.randomUUID();
   private final UUID session = UUID.randomUUID();
@@ -80,7 +81,7 @@ class DeletionAdministrationServiceTest {
     var view = service.complete(admin, session, processing.id());
 
     var order = inOrder(access, membership, accounts, repository, points, notifications, sales, support,
-        locations, transactions);
+        locations, ratings, transactions);
     order.verify(access).require(admin, session, "account.deletion.manage");
     order.verify(membership).lockForErasure(member);
     order.verify(accounts).lockForErasure(member);
@@ -92,6 +93,7 @@ class DeletionAdministrationServiceTest {
     order.verify(sales).eraseMember(member, NOW);
     order.verify(support).eraseMember(member);
     order.verify(locations).eraseMember(member);
+    order.verify(ratings).eraseAccount(member);
     order.verify(repository).update(processing.completed(admin, NOW));
     order.verify(transactions).commit(any());
     order.verify(membership).discardPicture("avatars/key.jpg");

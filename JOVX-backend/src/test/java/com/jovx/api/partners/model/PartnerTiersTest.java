@@ -155,22 +155,39 @@ class PartnerTiersTest {
   // ---- featured section ----
 
   @Test
-  void theHomeSectionHasOneCardPerPartnerWithItsStoreCountInTierOrder() {
+  void theHomeSectionHasOneCardPerGoldPartnerWithItsStoreCountAndNoOtherTier() {
     var rows = List.of(
         store(1, 1, PartnerTier.GOLD, "ذهبي أ"), store(2, 1, PartnerTier.GOLD, "ذهبي ب"),
         store(3, 2, PartnerTier.SILVER, "فضي"), store(4, 3, PartnerTier.BRONZE, "برونزي"),
         store(5, 4, PartnerTier.REGULAR, "عادي"));
     var cards = PartnerTiers.featuredPartners(rows, 0, 6);
-    assertEquals(List.of("ذهبي أ", "فضي", "برونزي"), cards.stream().map(c -> c.store().name()).toList());
-    assertEquals(List.of(2, 1, 1), cards.stream().map(PartnerTiers.FeaturedCard::storeCount).toList());
+    assertEquals(List.of("ذهبي أ"), cards.stream().map(c -> c.store().name()).toList());
+    assertEquals(List.of(2), cards.stream().map(PartnerTiers.FeaturedCard::storeCount).toList());
+  }
+
+  @Test
+  void theThreeCardsAreTheFirstGoldPartnersOfTheListAndMoveOnePlaceADay() {
+    var rows = new ArrayList<DirectoryStore>();
+    for (int i = 1; i <= 5; i++) rows.add(store(i, i, PartnerTier.GOLD, "G" + i));
+    rows.add(store(6, 1, PartnerTier.GOLD, "G1 فرع")); // a gold partner with two stores is still one card
+    rows.add(store(7, 7, PartnerTier.SILVER, "S"));
+    List<UUID> previous = null;
+    for (long day = 0; day < 6; day++) {
+      var cards = PartnerTiers.featuredPartners(rows, day, 6).stream().map(c -> c.store().partnerId()).toList();
+      var listPartners = PartnerTiers.order(rows, day).stream().map(DirectoryStore::partnerId).distinct().limit(3).toList();
+      assertEquals(listPartners, cards, "day " + day + ": the first three partners of the default list");
+      if (previous != null) assertEquals(previous.subList(1, 3), cards.subList(0, 2), "one place per day");
+      previous = cards;
+    }
   }
 
   @Test
   void theHomeSectionStopsAtTheLimit() {
     var rows = new ArrayList<DirectoryStore>();
     for (int i = 1; i <= 9; i++) rows.add(store(i, i, PartnerTier.GOLD, "G" + i));
-    assertEquals(6, PartnerTiers.featuredPartners(rows, 0, 6).size());
+    assertEquals(3, PartnerTiers.featuredPartners(rows, 0, 6).size(), "never more than three");
     assertEquals(2, PartnerTiers.featuredPartners(rows, 0, 2).size());
+    assertEquals(2, PartnerTiers.featuredPartners(rows.subList(0, 2), 0, 6).size(), "fewer gold partners, fewer cards");
   }
 
   @Test
@@ -185,6 +202,8 @@ class PartnerTiersTest {
   @Test
   void noFeaturedPartnerMeansAnEmptySection() {
     assertTrue(PartnerTiers.featuredPartners(List.of(store(1, 1, PartnerTier.REGULAR, "x")), 0, 6).isEmpty());
+    assertTrue(PartnerTiers.featuredPartners(List.of(store(1, 1, PartnerTier.SILVER, "s"),
+        store(2, 2, PartnerTier.BRONZE, "b")), 0, 6).isEmpty(), "silver and bronze never fill the section");
     assertTrue(PartnerTiers.featuredPartners(List.of(), 0, 6).isEmpty());
   }
 

@@ -4,8 +4,6 @@ import '../../../core/design/jovx_colors.dart';
 import '../../../core/app/jovx_controller.dart';
 import '../../../core/network/jovx_image_headers.dart';
 import '../../../core/widgets/jovx_cached_network_image.dart';
-import '../../ads/data/ads_repository.dart';
-import '../../ads/presentation/ad_widgets.dart';
 import '../../catalog/data/catalog_repository.dart';
 import '../../partners/presentation/partner_details_screen.dart';
 import 'package:jovx_flutter_clean/core/utils/jovx_currency.dart';
@@ -26,14 +24,12 @@ class OffersScreen extends StatefulWidget {
 
 class _OffersScreenState extends State<OffersScreen> {
   final TextEditingController search = TextEditingController();
-  late final AdsRepository adsRepository;
 
   String category = 'الكل';
 
   @override
   void initState() {
     super.initState();
-    adsRepository = AdsRepository(sessions: widget.controller.sessions);
     search.addListener(_changed);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -150,25 +146,6 @@ class _OffersScreenState extends State<OffersScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                if (controller.loggedIn && catalog != null)
-                  JovxAdSlot(
-                    repository: adsRepository,
-                    placement: 'offers_featured',
-                    category: category == 'الكل' ? '' : category,
-                    partners: catalog.partners,
-                    compact: true,
-                    onPartnerTap: (partner) => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => PartnerDetailsScreen(
-                          controller: controller,
-                          partner: partner,
-                          userLatitude: controller.userLatitude,
-                          userLongitude: controller.userLongitude,
-                        ),
-                      ),
-                    ),
-                  ),
                 if (catalog == null &&
                     (controller.catalogLoading ||
                         controller.catalogError.isEmpty))

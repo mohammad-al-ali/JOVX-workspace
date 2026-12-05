@@ -53,21 +53,21 @@ class const AdminDeletionView({
   required final DateTime updatedAt,
 
   @JsonKey(
-    required: true,
+    includeIfNull: false,
     fromJson: AdminDeletionView._read_completedAt,
     toJson: AdminDeletionView._write_completedAt,
   )
-  required final DateTime? completedAt,
+  final DateTime? completedAt,
 
-  @JsonKey(required: true) required final String? errorCode,
+  @JsonKey(includeIfNull: false) final String? errorCode,
 
-  @JsonKey(required: true) required final String? memberId,
+  @JsonKey(includeIfNull: false) final String? memberId,
 
-  @JsonKey(required: true) required final String? memberNumber,
+  @JsonKey(includeIfNull: false) final String? memberNumber,
 
-  @JsonKey(required: true) required final String? memberName,
+  @JsonKey(includeIfNull: false) final String? memberName,
 
-  @JsonKey(required: true) required final String? memberPhone,
+  @JsonKey(includeIfNull: false) final String? memberPhone,
 
   @JsonKey(
     readValue: AdminDeletionView._extras,

@@ -22,7 +22,7 @@ public final class AccountDeletionDtos {
   }
 
   @Schema(requiredProperties = {
-      "id", "requestRef", "status", "source", "requestedAt", "updatedAt", "completedAt", "errorCode"})
+      "id", "requestRef", "status", "source", "requestedAt", "updatedAt"})
   public record DeletionRequestView(
       UUID id,
       String requestRef,
@@ -48,8 +48,7 @@ public final class AccountDeletionDtos {
    * on the completed request and on any earlier request of the same account.
    */
   @Schema(requiredProperties = {
-      "id", "requestRef", "status", "source", "requestedAt", "updatedAt", "completedAt", "errorCode",
-      "memberId", "memberNumber", "memberName", "memberPhone"})
+      "id", "requestRef", "status", "source", "requestedAt", "updatedAt"})
   public record AdminDeletionView(
       UUID id,
       String requestRef,

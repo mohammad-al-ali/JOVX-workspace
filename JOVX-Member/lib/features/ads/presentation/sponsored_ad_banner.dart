@@ -9,15 +9,26 @@ import 'sponsored_ads_controller.dart';
 /// a dark band and an "ad" label. Several ads turn by themselves with dots
 /// when [carousel] is set; otherwise only the first is shown. Nothing at all
 /// while the place has no ad.
+///
+/// A view is counted when the shown ad's picture has loaded and at least half
+/// of the banner is on screen, in a tab that is showing; once per ad and
+/// visit of the tab (see [SponsoredAdsController.newVisit]). A click is
+/// counted when [onOpen] opened a page, or for an ad without a destination.
 class SponsoredAdBanner extends StatefulWidget {
   final SponsoredAdsController controller;
-  final ValueChanged<SponsoredAd> onOpen;
+
+  /// Opens the ad's destination; returns whether a page was opened.
+  final bool Function(SponsoredAd ad) onOpen;
   final bool carousel;
   final double aspectRatio;
   final EdgeInsetsGeometry padding;
 
   /// Time between two ads of the carousel.
   final Duration interval;
+
+  /// Draws an ad's picture and calls `loaded` once it shows. Tests replace it;
+  /// by default the picture comes from the network.
+  final AdImageBuilder imageBuilder;
 
   const SponsoredAdBanner({
     super.key,
@@ -27,6 +38,7 @@ class SponsoredAdBanner extends StatefulWidget {
     this.aspectRatio = 16 / 7,
     this.padding = EdgeInsets.zero,
     this.interval = const Duration(seconds: 6),
+    this.imageBuilder = networkAdImage,
   });
 
   @override
@@ -34,20 +46,46 @@ class SponsoredAdBanner extends StatefulWidget {
 }
 
 class _SponsoredAdBannerState extends State<SponsoredAdBanner> {
+  /// Taps on the same banner closer than this count once.
+  static const _tapGuard = Duration(seconds: 1);
+
   final pages = PageController();
+  final _loaded = <String>{};
   Timer? timer;
   int page = 0;
+  bool _active = false;
+  bool _checkScheduled = false;
+  DateTime? _lastTap;
+  ScrollPosition? _scroll;
 
   @override
   void initState() {
     super.initState();
     widget.controller.addListener(_changed);
-    _restartTimer();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final active = TickerMode.of(context);
+    if (active != _active) {
+      _active = active;
+      // The tab is shown again: a new visit, whose views count again.
+      if (active) widget.controller.newVisit();
+      _restartTimer();
+      _scheduleViewCheck();
+    }
+    final scroll = Scrollable.maybeOf(context)?.position;
+    if (!identical(scroll, _scroll)) {
+      _scroll?.removeListener(_scheduleViewCheck);
+      _scroll = scroll?..addListener(_scheduleViewCheck);
+    }
   }
 
   @override
   void dispose() {
     widget.controller.removeListener(_changed);
+    _scroll?.removeListener(_scheduleViewCheck);
     timer?.cancel();
     pages.dispose();
     super.dispose();
@@ -58,6 +96,7 @@ class _SponsoredAdBannerState extends State<SponsoredAdBanner> {
     setState(() => page = 0);
     if (pages.hasClients) pages.jumpToPage(0);
     _restartTimer();
+    _scheduleViewCheck();
   }
 
   List<SponsoredAd> get _ads {
@@ -65,9 +104,20 @@ class _SponsoredAdBannerState extends State<SponsoredAdBanner> {
     return widget.carousel || ads.isEmpty ? ads : [ads.first];
   }
 
+  SponsoredAd? get _shown {
+    final ads = _ads;
+    return ads.isEmpty ? null : ads[page.clamp(0, ads.length - 1)];
+  }
+
+  /// Turns only while the tab shows and screen readers are off, and starts
+  /// over after every page change so a hand swipe gets a full interval.
   void _restartTimer() {
     timer?.cancel();
-    if (_ads.length < 2) return;
+    timer = null;
+    if (!_active || _ads.length < 2) return;
+    if (mounted && MediaQuery.maybeOf(context)?.accessibleNavigation == true) {
+      return;
+    }
     timer = Timer.periodic(widget.interval, (_) {
       if (!mounted || !pages.hasClients) return;
       final next = (page + 1) % _ads.length;
@@ -79,11 +129,42 @@ class _SponsoredAdBannerState extends State<SponsoredAdBanner> {
     });
   }
 
+  void _scheduleViewCheck() {
+    if (_checkScheduled || !mounted) return;
+    _checkScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkScheduled = false;
+      _checkView();
+    });
+  }
+
+  void _checkView() {
+    final ad = _shown;
+    if (!mounted || !_active || ad == null || !_loaded.contains(ad.id)) return;
+    if (_visibleShare() < 0.5) return;
+    widget.controller.viewed(ad);
+  }
+
+  /// The share of the banner's height inside the screen.
+  double _visibleShare() {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return 0;
+    final height = box.size.height;
+    if (height <= 0) return 0;
+    final top = box.localToGlobal(Offset.zero).dy;
+    final screen = MediaQuery.sizeOf(context).height;
+    final visible = (top + height).clamp(0, screen) - top.clamp(0, screen);
+    return visible / height;
+  }
+
+  void _imageLoaded(SponsoredAd ad) {
+    if (_loaded.add(ad.id)) _scheduleViewCheck();
+  }
+
   @override
   Widget build(BuildContext context) {
     final ads = _ads;
     if (ads.isEmpty) return const SizedBox.shrink();
-    widget.controller.viewed(ads[page.clamp(0, ads.length - 1)]);
     return Padding(
       key: ValueKey('sponsored-${widget.controller.slot.wire}'),
       padding: widget.padding,
@@ -95,12 +176,26 @@ class _SponsoredAdBannerState extends State<SponsoredAdBanner> {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(16),
               child: ads.length == 1
-                  ? _AdTile(ad: ads.single, onTap: _open)
+                  ? _AdTile(
+                      ad: ads.single,
+                      onTap: _open,
+                      onImageLoaded: _imageLoaded,
+                      imageBuilder: widget.imageBuilder,
+                    )
                   : PageView.builder(
                       controller: pages,
                       itemCount: ads.length,
-                      onPageChanged: (value) => setState(() => page = value),
-                      itemBuilder: (_, i) => _AdTile(ad: ads[i], onTap: _open),
+                      onPageChanged: (value) {
+                        setState(() => page = value);
+                        _restartTimer();
+                        _scheduleViewCheck();
+                      },
+                      itemBuilder: (_, i) => _AdTile(
+                        ad: ads[i],
+                        onTap: _open,
+                        onImageLoaded: _imageLoaded,
+                        imageBuilder: widget.imageBuilder,
+                      ),
                     ),
             ),
           ),
@@ -114,74 +209,112 @@ class _SponsoredAdBannerState extends State<SponsoredAdBanner> {
   }
 
   void _open(SponsoredAd ad) {
-    widget.controller.clicked(ad);
-    if (ad.destination != AdDestination.none) widget.onOpen(ad);
+    final now = DateTime.now();
+    final last = _lastTap;
+    if (last != null && now.difference(last) < _tapGuard) return;
+    _lastTap = now;
+    // An ad without a destination is counted as it is; any other only when
+    // its page opened.
+    if (ad.destination == AdDestination.none || widget.onOpen(ad)) {
+      widget.controller.clicked(ad);
+    }
   }
 }
+
+typedef AdImageBuilder = Widget Function(SponsoredAd ad, VoidCallback loaded);
+
+/// The ad's picture from the network; `loaded` once its first frame shows
+/// (never when it fails, so a broken picture is not counted as seen).
+Widget networkAdImage(SponsoredAd ad, VoidCallback loaded) => Image.network(
+  ad.imageUrl,
+  fit: BoxFit.cover,
+  frameBuilder: (_, child, frame, _) {
+    if (frame != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => loaded());
+    }
+    return child;
+  },
+  errorBuilder: (_, _, _) => const Center(
+    child: Icon(Icons.image_outlined, color: Color(0xFF0F3D32)),
+  ),
+);
 
 class _AdTile extends StatelessWidget {
   final SponsoredAd ad;
   final ValueChanged<SponsoredAd> onTap;
-  const _AdTile({required this.ad, required this.onTap});
+  final ValueChanged<SponsoredAd> onImageLoaded;
+  final AdImageBuilder imageBuilder;
+  const _AdTile({
+    required this.ad,
+    required this.onTap,
+    required this.onImageLoaded,
+    required this.imageBuilder,
+  });
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: const Color(0xFFC9F1E6),
-    child: InkWell(
-      key: ValueKey('sponsored-ad-${ad.id}'),
-      onTap: () => onTap(ad),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Image.network(
-            ad.imageUrl,
-            fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => const Center(
-              child: Icon(Icons.image_outlined, color: Color(0xFF0F3D32)),
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: ad.subtitle.isEmpty
+        ? '$adLabel: ${ad.title}'
+        : '$adLabel: ${ad.title}، ${ad.subtitle}',
+    excludeSemantics: true,
+    onTap: () => onTap(ad),
+    child: Material(
+      color: const Color(0xFFC9F1E6),
+      child: InkWell(
+        key: ValueKey('sponsored-ad-${ad.id}'),
+        onTap: () => onTap(ad),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            imageBuilder(ad, () => onImageLoaded(ad)),
+            const PositionedDirectional(
+              top: 10,
+              start: 10,
+              child: _AdLabel(),
             ),
-          ),
-          const PositionedDirectional(
-            top: 10,
-            start: 10,
-            child: _AdLabel(),
-          ),
-          PositionedDirectional(
-            start: 0,
-            end: 0,
-            bottom: 0,
-            child: Container(
-              color: const Color(0x8C0D1110),
-              padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    ad.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (ad.subtitle.isNotEmpty)
+            PositionedDirectional(
+              start: 0,
+              end: 0,
+              bottom: 0,
+              child: Container(
+                color: const Color(0x8C0D1110),
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                     Text(
-                      ad.subtitle,
+                      ad.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                ],
+                    if (ad.subtitle.isNotEmpty)
+                      Text(
+                        ad.subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontSize: 12),
+                      ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );
 }
+
+/// The "ad" mark on every banner. Inline like the other member screens: the
+/// app's localization layer covers only the entry screens so far.
+const adLabel = 'إعلان';
 
 class _AdLabel extends StatelessWidget {
   const _AdLabel();
@@ -194,7 +327,7 @@ class _AdLabel extends StatelessWidget {
       borderRadius: BorderRadius.circular(6),
     ),
     child: const Text(
-      'إعلان',
+      adLabel,
       style: TextStyle(color: Colors.white, fontSize: 11),
     ),
   );

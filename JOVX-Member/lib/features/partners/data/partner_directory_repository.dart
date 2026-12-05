@@ -88,6 +88,9 @@ class SpringPartnerDirectoryRepository
         tier: tier,
         cityName: item.cityName ?? '',
         logoUrl: item.logoUrl,
+        partnerId: item.partnerId,
+        ratingAverage: item.ratingAverage?.toDouble(),
+        ratingCount: item.ratingCount ?? 0,
       ),
       storeCount: item.storeCount ?? 1,
     );
@@ -112,6 +115,9 @@ class SpringPartnerDirectoryRepository
       latitude: located ? lat : null,
       longitude: located ? lng : null,
       distanceMeters: item.distanceMeters,
+      partnerId: item.partnerId,
+      ratingAverage: item.ratingAverage?.toDouble(),
+      ratingCount: item.ratingCount ?? 0,
     );
   }
 }

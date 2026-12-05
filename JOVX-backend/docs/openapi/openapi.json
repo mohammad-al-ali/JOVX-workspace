@@ -1199,6 +1199,182 @@
         }
       }
     },
+    "/api/v1/member/partners/{partnerId}/rating" : {
+      "get" : {
+        "tags" : [ "member-rating-controller" ],
+        "summary" : "The signed-in account's rating of a partner",
+        "description" : "The account's own rating, also of a partner that is no longer active. Without one: 404 RATING_NOT_FOUND for an active partner (show an empty form), 404 PARTNER_NOT_FOUND for an unknown partner or one that is not active. 400 INVALID_QUERY for a malformed id.",
+        "operationId" : "getMyPartnerRating",
+        "parameters" : [ {
+          "name" : "partnerId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberRatingView"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "RATING_NOT_FOUND or PARTNER_NOT_FOUND",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "member-rating-controller" ],
+        "summary" : "Rate a partner, or change the account's rating",
+        "description" : "One rating per account and partner, public at once with the account's name; it can be changed but not deleted. stars 1 to 5; reasonId from GET /public/rating-reasons, required for 3 stars or fewer. Sending the stored rating again changes nothing, so a retry is safe. The partner is notified (PARTNER_RATED) of a new rating and of changed stars, not of a changed reason. A rating administration hid stays hidden when changed. Every real write (first rating or change, all partners together) takes one of 20 places per account and hour; then 429 RATE_LIMITED with Retry-After (a re-sent identical rating uses none). 400 INVALID_STARS, REASON_REQUIRED, UNKNOWN_REASON (unknown or no longer offered), INVALID_REQUEST (malformed body) or INVALID_QUERY (malformed id); 404 PARTNER_NOT_FOUND for an unknown partner, and for one that is not active when the account has not rated it; 409 PARTNER_NOT_ACTIVE when the account already rated a partner that is no longer active.",
+        "operationId" : "ratePartner",
+        "parameters" : [ {
+          "name" : "partnerId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "The saved rating",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberRatingView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "INVALID_STARS, REASON_REQUIRED, UNKNOWN_REASON, INVALID_REQUEST",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "PARTNER_NOT_FOUND",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "PARTNER_NOT_ACTIVE",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "RATE_LIMITED (Retry-After: seconds)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/offline-code/device" : {
       "put" : {
         "tags" : [ "offline-code-controller" ],
@@ -2134,6 +2310,462 @@
         }
       }
     },
+    "/api/v1/admin/store-categories/{categoryId}" : {
+      "put" : {
+        "tags" : [ "store-category-admin-controller" ],
+        "summary" : "Rename a store category",
+        "description" : "Sending the current name changes nothing. 404 CATEGORY_NOT_FOUND. name: one line, 1-60 characters once trimmed, inner spaces made one (400 INVALID_CATEGORY_NAME); unique ignoring case, spaces and Arabic normalization (diacritics, tatweel, hamza forms, alef maqsura, taa marbuta) (409 CATEGORY_NAME_TAKEN).",
+        "operationId" : "renameStoreCategory",
+        "parameters" : [ {
+          "name" : "categoryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RenameStoreCategoryRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StoreCategoryView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "store-category-admin-controller" ],
+        "summary" : "Delete an empty store category",
+        "description" : "Only a category without any store, whatever the store's status, can be deleted (409 CATEGORY_HAS_STORES: hide it instead). Its icon is removed. 404 CATEGORY_NOT_FOUND.",
+        "operationId" : "deleteStoreCategory",
+        "parameters" : [ {
+          "name" : "categoryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Deleted"
+          },
+          "404" : {
+            "description" : "CATEGORY_NOT_FOUND",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "CATEGORY_HAS_STORES",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/store-categories/{categoryId}/visibility" : {
+      "put" : {
+        "tags" : [ "store-category-admin-controller" ],
+        "summary" : "Hide or show a store category",
+        "description" : "A hidden category is left out of GET /api/v1/public/store-categories only: its stores stay in GET /api/v1/public/stores and in search, and the categoryId filter still finds them. Asking for the current state changes nothing. 404 CATEGORY_NOT_FOUND.",
+        "operationId" : "setStoreCategoryVisibility",
+        "parameters" : [ {
+          "name" : "categoryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StoreCategoryVisibilityRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StoreCategoryView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/store-categories/{categoryId}/icon" : {
+      "put" : {
+        "tags" : [ "store-category-admin-controller" ],
+        "summary" : "Upload or replace a store category's icon",
+        "description" : "Multipart part 'file': JPEG or PNG up to 2 MB; stored re-encoded as JPEG (at most 1200 px on the long side) without metadata; the previous icon is removed. 400 IMAGE_TOO_LARGE, IMAGE_TYPE_NOT_ALLOWED or IMAGE_UNREADABLE; 404 CATEGORY_NOT_FOUND; 409 IMAGE_UPLOAD_IN_PROGRESS while another upload of this administrator runs; 413 IMAGE_TOO_LARGE above the request limit; 502 IMAGE_STORAGE_FAILED; 503 IMAGE_STORAGE_NOT_CONFIGURED or IMAGE_PROCESSING_BUSY. A refused call keeps the previous icon.",
+        "operationId" : "uploadStoreCategoryIcon",
+        "parameters" : [ {
+          "name" : "categoryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StoreCategoryView"
+                }
+              }
+            }
+          },
+          "413" : {
+            "description" : "IMAGE_TOO_LARGE: over the request limit",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502" : {
+            "description" : "IMAGE_STORAGE_FAILED",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "IMAGE_STORAGE_NOT_CONFIGURED or IMAGE_PROCESSING_BUSY",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/store-categories/order" : {
+      "put" : {
+        "tags" : [ "store-category-admin-controller" ],
+        "summary" : "Put every store category in a new order at once",
+        "description" : "ids: every category id exactly once, hidden ones included, in the new order; sortOrder becomes 10, 20, 30... in that order, in one transaction. Answers every category in its new order. Repeating it changes nothing. 400 INVALID_ORDER when an id is missing, repeated or unknown.",
+        "operationId" : "reorderStoreCategories",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReorderStoreCategoriesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/StoreCategoryView"
+                  }
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/roles/{key}/permissions" : {
       "put" : {
         "tags" : [ "role-controller" ],
@@ -2234,6 +2866,178 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/LocationDefaultsView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rating-reasons/{id}" : {
+      "put" : {
+        "tags" : [ "admin-rating-controller" ],
+        "summary" : "Rename, reorder, switch a rating reason off or on",
+        "description" : "Reasons are never deleted. A switched-off reason cannot be chosen for a new or changed rating (UNKNOWN_REASON), but ratings that have it keep showing its label. 400 INVALID_REQUEST or INVALID_QUERY (malformed id); 404 REASON_NOT_FOUND; 409 REASON_LABEL_TAKEN.",
+        "operationId" : "updateRatingReason",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateRatingReasonRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RatingReasonView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rating-reasons/order" : {
+      "put" : {
+        "tags" : [ "admin-rating-controller" ],
+        "summary" : "Put every rating reason in a new order at once",
+        "description" : "ids: every reason id exactly once, switched-off ones included, in the new order; sortOrder becomes 10, 20, 30... in that order, in one transaction. Answers the reasons in their new order. Repeating it changes nothing. 400 INVALID_REQUEST when an id is missing, repeated or unknown.",
+        "operationId" : "reorderRatingReasons",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReorderRatingReasonsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/RatingReasonView"
+                  }
                 }
               }
             }
@@ -7971,6 +8775,308 @@
         }
       }
     },
+    "/api/v1/admin/store-categories" : {
+      "get" : {
+        "tags" : [ "store-category-admin-controller" ],
+        "summary" : "Every store category with its store counts",
+        "description" : "Hidden ones included, in display order (sortOrder, then id). storeCount counts every store of the category whatever its status; listedStoreCount the stores the public stores list shows.",
+        "operationId" : "adminStoreCategories",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/StoreCategoryView"
+                  }
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "store-category-admin-controller" ],
+        "summary" : "Create a store category",
+        "description" : "Visible, without icon, after the last category. Retrying with the same requestId returns the category already created, whatever the body. name: one line, 1-60 characters once trimmed, inner spaces made one (400 INVALID_CATEGORY_NAME); unique ignoring case, spaces and Arabic normalization (diacritics, tatweel, hamza forms, alef maqsura, taa marbuta) (409 CATEGORY_NAME_TAKEN).",
+        "operationId" : "createStoreCategory",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateStoreCategoryRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StoreCategoryView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rating-reasons" : {
+      "get" : {
+        "tags" : [ "admin-rating-controller" ],
+        "summary" : "Every rating reason, switched off ones included",
+        "description" : "In display order (sortOrder, then id).",
+        "operationId" : "adminRatingReasons",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/RatingReasonView"
+                  }
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "admin-rating-controller" ],
+        "summary" : "Add a rating reason",
+        "description" : "Active at once. A label that already exists returns that reason unchanged, so a retry adds nothing (switch a reason back on with PUT). label: one line, up to 60 characters once trimmed; sortOrder 0 to 10000, after the last reason when absent. 400 INVALID_REQUEST.",
+        "operationId" : "createRatingReason",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateRatingReasonRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RatingReasonView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/partners" : {
       "get" : {
         "tags" : [ "partner-management-controller" ],
@@ -8332,6 +9438,174 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/partner-ratings/{id}/restore" : {
+      "post" : {
+        "tags" : [ "admin-rating-controller" ],
+        "summary" : "Show a hidden rating again",
+        "description" : "Recorded like hiding. Restoring a visible rating returns it unchanged. 404 RATING_NOT_FOUND.",
+        "operationId" : "restorePartnerRating",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminRatingView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/partner-ratings/{id}/hide" : {
+      "post" : {
+        "tags" : [ "admin-rating-controller" ],
+        "summary" : "Hide a rating",
+        "description" : "It leaves the partner's average, count, distribution and the public and partner lists at once; who, when and why are recorded. Hiding a hidden rating returns it unchanged (the first reason stays). reason: one line, up to 200 characters once trimmed. 400 INVALID_REQUEST; 404 RATING_NOT_FOUND.",
+        "operationId" : "hidePartnerRating",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/HideRatingRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminRatingView"
+                }
+              }
+            }
           },
           "400" : {
             "description" : "Error",
@@ -10421,7 +11695,7 @@
       "get" : {
         "tags" : [ "public-partner-controller" ],
         "summary" : "Stores directory with tiers",
-        "description" : "Public. Active stores of active partners. Without an explicit sort (also with q, cityId or categoryId) the order is gold, silver, bronze, then regular; inside each tier partners take daily turns (the same order for everyone during one Damascus day, shown in 'day') and a partner's stores stay together; regular partners are by name. An explicit sort (NEAREST, DISCOUNT_DESC, NAME) is kept exactly, with no tier priority. q matches the store name, the category name or a product name (Arabic normalization). tier: FEATURED (gold, silver, bronze), GOLD, SILVER, BRONZE or REGULAR. lat and lng come together; NEAREST needs both and distanceMeters is set whenever they are given. 400 INVALID_QUERY for a bad sort, tier, limit, offset, text longer than 100, one of lat/lng alone, or NEAREST without both.",
+        "description" : "Public. Active stores of active partners. Without an explicit sort (also with q, cityId or categoryId) the order is gold, silver, bronze, then regular; inside each tier partners take daily turns (the same order for everyone during one Damascus day, shown in 'day') and a partner's stores stay together; regular partners are by name. An explicit sort (NEAREST, DISCOUNT_DESC, NAME) is kept exactly, with no tier priority. q matches the store name, the category name or a product name (Arabic normalization). tier: FEATURED (gold, silver, bronze), GOLD, SILVER, BRONZE or REGULAR. lat and lng come together; NEAREST needs both and distanceMeters is set whenever they are given. 400 INVALID_QUERY for a bad sort, tier, limit, offset, text longer than 100, one of lat/lng alone, or NEAREST without both. openNow=true keeps only the stores open at this moment in Asia/Damascus time, from their weekly hours: the opening time is included and the closing time is not; a closing time before the opening time passes midnight (open from opensAt until closesAt the next day, so just after midnight the previous day's late hours count); a closed day has no hours; a store with no hours entered is left out. opensAt equal to closesAt cannot be saved (INVALID_STORE_HOURS), so it never occurs. openNow combines with every other filter and sort, and total counts after it; absent or false filters nothing; any other value is 400 INVALID_QUERY. Stores of a hidden category are listed like any other. Each store carries its partner's id and rating (ratingAverage null and ratingCount 0 while the partner has no visible rating).",
         "operationId" : "publicStores",
         "parameters" : [ {
           "name" : "q",
@@ -10496,6 +11770,14 @@
           "schema" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }, {
+          "name" : "openNow",
+          "in" : "query",
+          "description" : "true: only stores open now (Asia/Damascus); false or absent: no filter",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
           }
         } ],
         "responses" : {
@@ -10584,6 +11866,149 @@
                   "type" : "array",
                   "items" : {
                     "$ref" : "#/components/schemas/PublicProductView"
+                  }
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/store-categories" : {
+      "get" : {
+        "tags" : [ "public-partner-controller" ],
+        "summary" : "Store categories of the member app",
+        "description" : "Public. Visible categories in the order administration set, each with how many stores GET /api/v1/public/stores lists in it (active store of an active partner). Hidden categories and categories without such a store are left out. iconUrl is null for a category without an icon.",
+        "operationId" : "publicStoreCategories",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicStoreCategoryList"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/rating-reasons" : {
+      "get" : {
+        "tags" : [ "public-rating-controller" ],
+        "summary" : "Reasons a member may give with a rating",
+        "description" : "Public. The active reasons, in display order. A reason is required for 3 stars or fewer and optional for 4 or 5.",
+        "operationId" : "publicRatingReasons",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PublicRatingReason"
                   }
                 }
               }
@@ -10944,6 +12369,103 @@
         "deprecated" : true
       }
     },
+    "/api/v1/public/partners/{partnerId}/ratings" : {
+      "get" : {
+        "tags" : [ "public-rating-controller" ],
+        "summary" : "A partner's ratings",
+        "description" : "Public. The partner's visible ratings (hidden ones count nowhere): average stars to one decimal (null while there is none), count, how many gave each number of stars (1 to 5), and a page of ratings, newest change first, each with the rater's name, the stars and the reason's label (null without one). partnerId is the one of /public/stores items. 400 INVALID_QUERY for a bad offset, limit or id; 404 PARTNER_NOT_FOUND for an unknown partner or one that is not active.",
+        "operationId" : "publicPartnerRatings",
+        "parameters" : [ {
+          "name" : "partnerId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "description" : "0 to 10000 (default 0)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "description" : "1 to 50 (default 20)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PartnerRatingPage"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "INVALID_QUERY",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "PARTNER_NOT_FOUND",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/public/membership-plans" : {
       "get" : {
         "tags" : [ "member-controller" ],
@@ -11111,6 +12633,90 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/LegalDocumentView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/images/store-categories/{categoryId}/{file}" : {
+      "get" : {
+        "tags" : [ "public-partner-controller" ],
+        "operationId" : "storeCategoryIcon",
+        "parameters" : [ {
+          "name" : "categoryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "file",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
                 }
               }
             }
@@ -11513,7 +13119,7 @@
       "get" : {
         "tags" : [ "public-partner-controller" ],
         "summary" : "Home: featured partners",
-        "description" : "Public. Up to 6 featured partners (gold, then silver, then bronze, with the same daily turns as the stores list), already in display order, one card per partner with its first store and how many stores it has in the chosen city (or in all). The 'view all' page is GET /public/stores?tier=FEATURED (same cityId). 400 INVALID_QUERY when limit is outside 1-6.",
+        "description" : "Public. Up to 3 gold partners only (never silver or bronze), with the same daily turns as the gold partners of the stores list, already in display order: on the same day and cityId they are the first gold partners of GET /public/stores in its default order. One card per partner with its first store and how many stores it has in the chosen city (or in all). Fewer gold partners give fewer cards; none gives an empty list. Each card carries its partner's id and rating like the stores list. limit is accepted from 1 to 6 for older apps, but at most 3 cards come back. 400 INVALID_QUERY when limit is outside 1-6.",
         "operationId" : "publicFeaturedPartners",
         "parameters" : [ {
           "name" : "cityId",
@@ -11526,7 +13132,7 @@
         }, {
           "name" : "limit",
           "in" : "query",
-          "description" : "1 to 6 (default 6)",
+          "description" : "1 to 6 (default 3); at most 3 cards come back",
           "required" : false,
           "schema" : {
             "type" : "integer",
@@ -12067,6 +13673,95 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/SalesContext"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/partner/ratings" : {
+      "get" : {
+        "tags" : [ "partner-rating-controller" ],
+        "summary" : "The signed-in partner owner's ratings",
+        "description" : "The same view as the public one: visible ratings only, summary and a page, newest change first. 400 INVALID_QUERY for a bad offset or limit; 404 PARTNER_NOT_FOUND.",
+        "operationId" : "partnerOwnRatings",
+        "parameters" : [ {
+          "name" : "offset",
+          "in" : "query",
+          "description" : "0 to 10000 (default 0)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "description" : "1 to 50 (default 20)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PartnerRatingPage"
                 }
               }
             }
@@ -14063,6 +15758,111 @@
         }
       }
     },
+    "/api/v1/admin/partner-ratings" : {
+      "get" : {
+        "tags" : [ "admin-rating-controller" ],
+        "summary" : "List partner ratings, hidden ones included",
+        "description" : "Newest change first, optionally of one partner and/or in one status. 400 INVALID_QUERY for a bad status, offset, limit or id.",
+        "operationId" : "adminPartnerRatings",
+        "parameters" : [ {
+          "name" : "partnerId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "status",
+          "in" : "query",
+          "description" : "VISIBLE or HIDDEN; both when absent",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "description" : "0 to 10000 (default 0)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "description" : "1 to 50 (default 20)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminRatingPage"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/notification-stats" : {
       "get" : {
         "tags" : [ "notification-controller" ],
@@ -15662,6 +17462,54 @@
           }
         }
       },
+      "RateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "stars" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 5,
+            "minimum" : 1
+          },
+          "reasonId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "stars" ]
+      },
+      "MemberRatingView" : {
+        "type" : "object",
+        "properties" : {
+          "partnerId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "stars" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reasonId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "reasonLabel" : {
+            "type" : [ "string", "null" ]
+          },
+          "hidden" : {
+            "type" : "boolean"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "createdAt", "hidden", "partnerId", "stars", "updatedAt" ]
+      },
       "EnrolDeviceRequest" : {
         "type" : "object",
         "properties" : {
@@ -15866,6 +17714,72 @@
         },
         "required" : [ "roleKey" ]
       },
+      "RenameStoreCategoryRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 400,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "name" ]
+      },
+      "StoreCategoryView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "iconUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hidden" : {
+            "type" : "boolean"
+          },
+          "storeCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "listedStoreCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "hidden", "id", "listedStoreCount", "name", "sortOrder", "storeCount" ]
+      },
+      "StoreCategoryVisibilityRequest" : {
+        "type" : "object",
+        "properties" : {
+          "hidden" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "hidden" ]
+      },
+      "ReorderStoreCategoriesRequest" : {
+        "type" : "object",
+        "properties" : {
+          "ids" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 1000,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "ids" ]
+      },
       "Grants" : {
         "type" : "object",
         "properties" : {
@@ -15914,6 +17828,61 @@
             "type" : "string"
           }
         }
+      },
+      "UpdateRatingReasonRequest" : {
+        "type" : "object",
+        "properties" : {
+          "label" : {
+            "type" : "string",
+            "maxLength" : 240,
+            "minLength" : 0
+          },
+          "active" : {
+            "type" : "boolean"
+          },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 10000,
+            "minimum" : 0
+          }
+        },
+        "required" : [ "active", "label", "sortOrder" ]
+      },
+      "RatingReasonView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "active" : {
+            "type" : "boolean"
+          },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "active", "id", "label", "sortOrder" ]
+      },
+      "ReorderRatingReasonsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "ids" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 200,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "ids" ]
       },
       "TierRequest" : {
         "type" : "object",
@@ -16114,7 +18083,7 @@
             "format" : "uuid"
           }
         },
-        "required" : [ "body", "key", "locale", "publishedBy", "title", "updatedAt", "version" ]
+        "required" : [ "body", "key", "locale", "title", "updatedAt", "version" ]
       },
       "CategoryRequest" : {
         "type" : "object",
@@ -16965,7 +18934,7 @@
             "format" : "date-time"
           }
         },
-        "required" : [ "body", "createdAt", "id", "readByAdminAt", "readByMemberAt", "senderType" ]
+        "required" : [ "body", "createdAt", "id", "senderType" ]
       },
       "SupportPostView" : {
         "type" : "object",
@@ -17010,7 +18979,7 @@
             "format" : "date-time"
           }
         },
-        "required" : [ "closedAt", "createdAt", "id", "lastMessageAt", "status", "subject", "updatedAt" ]
+        "required" : [ "createdAt", "id", "lastMessageAt", "status", "subject", "updatedAt" ]
       },
       "ReplyRequest" : {
         "type" : "object",
@@ -17203,7 +19172,7 @@
             "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "completedAt", "errorCode", "id", "requestRef", "requestedAt", "source", "status", "updatedAt" ]
+        "required" : [ "id", "requestRef", "requestedAt", "source", "status", "updatedAt" ]
       },
       "DeviceRemoval" : {
         "type" : "object",
@@ -17383,7 +19352,7 @@
             "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "closedAt", "createdAt", "id", "lastMessageAt", "memberId", "memberName", "memberNumber", "memberPhone", "status", "subject", "updatedAt" ]
+        "required" : [ "createdAt", "id", "lastMessageAt", "memberId", "status", "subject", "updatedAt" ]
       },
       "AdminSupportPostView" : {
         "type" : "object",
@@ -17396,6 +19365,38 @@
           }
         },
         "required" : [ "message", "ticket" ]
+      },
+      "CreateStoreCategoryRequest" : {
+        "type" : "object",
+        "properties" : {
+          "requestId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 400,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "name", "requestId" ]
+      },
+      "CreateRatingReasonRequest" : {
+        "type" : "object",
+        "properties" : {
+          "label" : {
+            "type" : "string",
+            "maxLength" : 240,
+            "minLength" : 0
+          },
+          "sortOrder" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "maximum" : 10000,
+            "minimum" : 0
+          }
+        },
+        "required" : [ "label" ]
       },
       "RegisterPartnerRequest" : {
         "type" : "object",
@@ -17475,6 +19476,75 @@
           "reason" : {
             "type" : "string",
             "maxLength" : 300,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "reason" ]
+      },
+      "AdminRatingView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "partnerId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "partnerName" : {
+            "type" : [ "string", "null" ]
+          },
+          "accountId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "memberName" : {
+            "type" : [ "string", "null" ]
+          },
+          "stars" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reasonId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "reasonLabel" : {
+            "type" : [ "string", "null" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "VISIBLE", "HIDDEN" ]
+          },
+          "hiddenReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "hiddenBy" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "hiddenAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "accountId", "createdAt", "id", "partnerId", "stars", "status", "updatedAt" ]
+      },
+      "HideRatingRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 800,
             "minLength" : 0
           }
         },
@@ -17897,7 +19967,7 @@
             "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "completedAt", "errorCode", "id", "memberId", "memberName", "memberNumber", "memberPhone", "requestRef", "requestedAt", "source", "status", "updatedAt" ]
+        "required" : [ "id", "requestRef", "requestedAt", "source", "status", "updatedAt" ]
       },
       "FailDeletionRequest" : {
         "type" : "object",
@@ -18013,6 +20083,17 @@
           "distanceMeters" : {
             "type" : [ "integer", "null" ],
             "format" : "int32"
+          },
+          "partnerId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "ratingAverage" : {
+            "type" : [ "number", "null" ]
+          },
+          "ratingCount" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
           }
         }
       },
@@ -18123,6 +20204,51 @@
           }
         }
       },
+      "PublicStoreCategory" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "iconUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "storeCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "id", "name", "storeCount" ]
+      },
+      "PublicStoreCategoryList" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PublicStoreCategory"
+            }
+          }
+        },
+        "required" : [ "items" ]
+      },
+      "PublicRatingReason" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "label" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "label" ]
+      },
       "PublicProductPage" : {
         "type" : "object",
         "properties" : {
@@ -18194,6 +20320,77 @@
             }
           }
         }
+      },
+      "PartnerRatingPage" : {
+        "type" : "object",
+        "properties" : {
+          "partnerId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "average" : {
+            "type" : [ "number", "null" ]
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "distribution" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StarCount"
+            }
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "limit" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PublicRatingItem"
+            }
+          }
+        },
+        "required" : [ "count", "distribution", "items", "limit", "offset", "partnerId" ]
+      },
+      "PublicRatingItem" : {
+        "type" : "object",
+        "properties" : {
+          "memberName" : {
+            "type" : "string"
+          },
+          "stars" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reasonLabel" : {
+            "type" : [ "string", "null" ]
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "memberName", "stars", "updatedAt" ]
+      },
+      "StarCount" : {
+        "type" : "object",
+        "properties" : {
+          "stars" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "count", "stars" ]
       },
       "LegalDocumentView" : {
         "type" : "object",
@@ -18325,6 +20522,17 @@
           },
           "storeCount" : {
             "type" : "integer",
+            "format" : "int32"
+          },
+          "partnerId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "ratingAverage" : {
+            "type" : [ "number", "null" ]
+          },
+          "ratingCount" : {
+            "type" : [ "integer", "null" ],
             "format" : "int32"
           }
         }
@@ -18991,7 +21199,7 @@
             "$ref" : "#/components/schemas/UnreadSummaryView"
           }
         },
-        "required" : [ "hasMore", "items", "nextBeforeCreatedAt", "nextBeforeId", "unread", "weekEnd", "weekStart" ]
+        "required" : [ "hasMore", "items", "unread", "weekEnd", "weekStart" ]
       },
       "SupportTicketSummaryView" : {
         "type" : "object",
@@ -19489,7 +21697,7 @@
             "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "createdAt", "id", "lastMessageAt", "memberId", "memberName", "memberNumber", "memberPhone", "status", "subject", "unreadCount" ]
+        "required" : [ "createdAt", "id", "lastMessageAt", "memberId", "status", "subject", "unreadCount" ]
       },
       "AdminSupportTicketDetailView" : {
         "type" : "object",
@@ -19604,6 +21812,30 @@
             "format" : "int32"
           }
         }
+      },
+      "AdminRatingPage" : {
+        "type" : "object",
+        "properties" : {
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "limit" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminRatingView"
+            }
+          }
+        },
+        "required" : [ "items", "limit", "offset", "total" ]
       },
       "DeliveryStats" : {
         "type" : "object",

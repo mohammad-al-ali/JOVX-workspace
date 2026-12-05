@@ -2,6 +2,8 @@ package com.jovx.api.partners.service;
 
 import com.jovx.api.common.DomainException;
 import com.jovx.api.common.DomainException.Kind;
+import com.jovx.api.partners.api.PartnerRatingSummaries;
+import com.jovx.api.partners.api.PartnerRatingSummaries.RatingSummary;
 import com.jovx.api.partners.api.PartnerTier;
 import com.jovx.api.partners.api.StoreProductSearch;
 import com.jovx.api.partners.dto.PartnerDtos.FeaturedPartnerItem;
@@ -11,7 +13,9 @@ import com.jovx.api.partners.dto.PartnerDtos.PublicStorePage;
 import com.jovx.api.partners.model.PartnerModels.DirectoryRow;
 import com.jovx.api.partners.model.PartnerModels.DirectoryStore;
 import com.jovx.api.partners.model.PartnerModels.PublicStore;
+import com.jovx.api.partners.model.PartnerModels.StoreHours;
 import com.jovx.api.partners.model.PartnerTiers;
+import com.jovx.api.partners.model.StoreOpening;
 import com.jovx.api.partners.repository.PartnerRepository;
 import java.time.Clock;
 import java.util.*;
@@ -25,11 +29,14 @@ public class PartnerDirectoryService {
   static final int MAX_TEXT = 100, DEFAULT_LIMIT = 20, MAX_LIMIT = 50, MAX_OFFSET = 10_000, MAX_FEATURED = 6;
   private final PartnerRepository repository;
   private final StoreProductSearch products;
+  private final PartnerRatingSummaries ratings;
   private final Clock clock;
 
-  public PartnerDirectoryService(PartnerRepository repository, StoreProductSearch products, Clock clock) {
+  public PartnerDirectoryService(
+      PartnerRepository repository, StoreProductSearch products, PartnerRatingSummaries ratings, Clock clock) {
     this.repository = repository;
     this.products = products;
+    this.ratings = ratings;
     this.clock = clock;
   }
 
@@ -46,6 +53,18 @@ public class PartnerDirectoryService {
   public PublicStorePage stores(
       String text, UUID cityId, UUID categoryId, String tier, String sort, Double lat, Double lng,
       Integer offset, Integer limit) {
+    return stores(text, cityId, categoryId, tier, sort, lat, lng, offset, limit, null);
+  }
+
+  /**
+   * As above, and {@code openNow} "true" keeps only the stores open at this moment on the Damascus clock
+   * ({@link StoreOpening}); a store with no hours is left out. Null, blank or "false" filters nothing; any other text
+   * is INVALID_QUERY. The filter applies before ordering and paging, so total counts the open stores.
+   */
+  public PublicStorePage stores(
+      String text, UUID cityId, UUID categoryId, String tier, String sort, Double lat, Double lng,
+      Integer offset, Integer limit, String openNow) {
+    boolean onlyOpen = openNow(openNow);
     String q = text == null || text.isBlank() ? null : text.strip();
     if (q != null && (q.length() > MAX_TEXT || q.chars().anyMatch(c -> c < 0x20 || c == 0x7F))) throw invalid();
     String filter = tier == null || tier.isBlank() ? null : tier;
@@ -66,6 +85,12 @@ public class PartnerDirectoryService {
           : r.tier() == PartnerTier.valueOf(filter)).toList();
       rows = wanted;
     }
+    Map<UUID, List<StoreHours>> allHours = null;
+    if (onlyOpen) {
+      var weeks = repository.hoursOf(rows.stream().map(DirectoryStore::id).toList());
+      rows = rows.stream().filter(r -> StoreOpening.openNow(weeks.getOrDefault(r.id(), List.of()), clock)).toList();
+      allHours = weeks;
+    }
     List<DirectoryStore> ordered = switch (order) {
       case "NEAREST" -> sorted(rows, Comparator.comparing((DirectoryStore r) -> distance(r, lat, lng),
           Comparator.nullsLast(Comparator.naturalOrder())));
@@ -74,26 +99,44 @@ public class PartnerDirectoryService {
       default -> PartnerTiers.order(rows, today.toEpochDay());
     };
     var page = ordered.stream().skip(from).limit(size).toList();
-    var hours = repository.hoursOf(page.stream().map(DirectoryStore::id).toList());
-    var items = page.stream().map(r -> new PublicStoreItem(r.id(), r.name(), r.categoryId(), r.category(),
-        r.discountPercent(), r.tier().name(), r.tier().pointsPercent(), null, r.contactPhone(), r.cityId(),
-        r.cityName(), r.addressName(), r.addressDetails(), r.latitude(), r.longitude(), r.description(),
-        hours.getOrDefault(r.id(), List.of()), lat == null ? null : distance(r, lat, lng))).toList();
+    var hours = allHours != null ? allHours : repository.hoursOf(page.stream().map(DirectoryStore::id).toList());
+    var rated = ratingsOf(page.stream().map(DirectoryStore::partnerId).toList());
+    var items = page.stream().map(r -> {
+      var rating = rated.get(r.partnerId());
+      return new PublicStoreItem(r.id(), r.name(), r.categoryId(), r.category(),
+          r.discountPercent(), r.tier().name(), r.tier().pointsPercent(), null, r.contactPhone(), r.cityId(),
+          r.cityName(), r.addressName(), r.addressDetails(), r.latitude(), r.longitude(), r.description(),
+          hours.getOrDefault(r.id(), List.of()), lat == null ? null : distance(r, lat, lng), r.partnerId(),
+          rating == null ? null : rating.average(), rating == null ? 0 : rating.count());
+    }).toList();
     return new PublicStorePage(ordered.size(), from, size, today, items);
   }
 
-  /** Home section: up to six featured partners, one card each, in the same order as the stores list. */
+  /**
+   * Home section: up to three gold partners, one card each, in the same order as the stores list. A limit up to six
+   * is still accepted so app versions that asked for six keep working; never more than three come back.
+   */
   public FeaturedPartnerList featuredPartners(UUID cityId, Integer limit) {
-    int size = limit == null ? MAX_FEATURED : limit;
+    int size = limit == null ? PartnerTiers.HOME_SECTION : limit;
     if (size < 1 || size > MAX_FEATURED) throw invalid();
     var today = PartnerTiers.today(clock);
     var rows = rows(repository.directoryRows(null, cityId, null, Set.of()), today);
-    var cards = PartnerTiers.featuredPartners(rows, today.toEpochDay(), size).stream()
-        .map(c -> new FeaturedPartnerItem(c.store().id(), c.store().name(), c.store().categoryId(),
-            c.store().category(), c.store().discountPercent(), c.store().tier().name(),
-            c.store().tier().pointsPercent(), null, c.store().cityId(), c.store().cityName(), c.storeCount()))
-        .toList();
+    var featured = PartnerTiers.featuredPartners(rows, today.toEpochDay(), size);
+    var rated = ratingsOf(featured.stream().map(c -> c.store().partnerId()).toList());
+    var cards = featured.stream().map(c -> {
+      var rating = rated.get(c.store().partnerId());
+      return new FeaturedPartnerItem(c.store().id(), c.store().name(), c.store().categoryId(),
+          c.store().category(), c.store().discountPercent(), c.store().tier().name(),
+          c.store().tier().pointsPercent(), null, c.store().cityId(), c.store().cityName(), c.storeCount(),
+          c.store().partnerId(), rating == null ? null : rating.average(), rating == null ? 0 : rating.count());
+    }).toList();
     return new FeaturedPartnerList(cards);
+  }
+
+  /** One read for the page; nothing to read for an empty page. */
+  private Map<UUID, RatingSummary> ratingsOf(List<UUID> partners) {
+    var distinct = new LinkedHashSet<>(partners);
+    return distinct.isEmpty() ? Map.of() : ratings.summaries(distinct);
   }
 
   private static List<DirectoryStore> rows(List<DirectoryRow> stored, java.time.LocalDate today) {
@@ -116,6 +159,13 @@ public class PartnerDirectoryService {
   private static Integer distance(DirectoryStore r, Double lat, Double lng) {
     if (lat == null || r.latitude() == null || r.longitude() == null) return null;
     return PartnerTiers.haversine(lat, lng, r.latitude().doubleValue(), r.longitude().doubleValue());
+  }
+
+  /** "true" or "false" exactly (or nothing); anything else is INVALID_QUERY. */
+  private static boolean openNow(String value) {
+    if (value == null || value.isBlank() || "false".equals(value)) return false;
+    if ("true".equals(value)) return true;
+    throw invalid();
   }
 
   private static DomainException invalid() {

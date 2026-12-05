@@ -38,6 +38,10 @@ public class PartnerLookupService implements PartnerLookup {
     return repository.byId(partner, today());
   }
 
+  public Map<UUID, PartnerRef> byIds(Collection<UUID> partners) {
+    return partners.isEmpty() ? Map.of() : repository.byIds(partners, today());
+  }
+
   public List<PartnerRef> all() {
     return repository.all(today());
   }
