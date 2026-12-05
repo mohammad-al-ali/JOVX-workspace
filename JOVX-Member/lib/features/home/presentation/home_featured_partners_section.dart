@@ -7,13 +7,15 @@ import '../../partner_ratings/presentation/partner_rating_badge.dart';
 import '../../partners/domain/featured_partners.dart';
 import '../../partners/domain/partner_directory.dart';
 import '../../partners/presentation/partner_card_parts.dart';
+import '../../partners/presentation/partner_tier_frame.dart';
 import 'home_featured_partners_controller.dart';
 import 'home_redesign_widgets.dart';
 import 'home_snap_strip.dart';
 import 'home_v3_widgets.dart';
 
-/// "Featured partners" on Home: gold, then silver, then bronze partners in the
-/// server's order, as a strip swiped card by card. Hidden while there are none.
+/// "Featured partners" on Home: the partners the server picks (up to three
+/// gold partners, taking turns each day), in its order, as a strip swiped card
+/// by card, each in its tier frame. Hidden while there are none.
 class HomeFeaturedPartnersSection extends StatelessWidget {
   final HomeFeaturedPartnersController controller;
 
@@ -21,9 +23,13 @@ class HomeFeaturedPartnersSection extends StatelessWidget {
   /// partner page.
   final List<PartnerSummary> catalogPartners;
 
-  /// Called with the partner to open and its Spring partner id, when the
-  /// server sent one.
-  final void Function(PartnerSummary partner, String? springPartnerId)
+  /// Called with the partner to open, its Spring partner id when the server
+  /// sent one, and its tier.
+  final void Function(
+    PartnerSummary partner,
+    String? springPartnerId,
+    PartnerTier? tier,
+  )
   onPartnerTap;
   final VoidCallback onSeeAll;
 
@@ -105,7 +111,8 @@ class HomeFeaturedPartnersSection extends StatelessWidget {
         ratingAverage: item.store.ratingAverage,
         ratingCount: item.store.ratingCount,
         ratingLine: ratingLine,
-        onTap: () => onPartnerTap(entry.partner, item.store.partnerId),
+        onTap: () =>
+            onPartnerTap(entry.partner, item.store.partnerId, item.store.tier),
       );
 }
 
@@ -162,15 +169,12 @@ class _FeaturedPartnerCard extends StatelessWidget {
                   children: [
                     PartnerCoverImage(partner: partner),
                     if (tier != null)
-                      PositionedDirectional(
-                        top: 8,
-                        start: 8,
-                        child: PartnerTierBadge(tier: tier!),
-                      ),
+                      Positioned.fill(child: PartnerTierFrame(tier: tier!)),
                     if (discountPercent > 0)
                       PositionedDirectional(
-                        bottom: 8,
-                        end: 8,
+                        // Inside the frame's inner line when there is one.
+                        bottom: tier == null ? 8 : 14,
+                        end: tier == null ? 8 : 14,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,
