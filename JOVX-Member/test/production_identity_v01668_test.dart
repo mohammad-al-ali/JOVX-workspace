@@ -7,7 +7,7 @@ void main() {
     final gradle = File('android/app/build.gradle.kts').readAsStringSync();
     final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
     final activity = File('android/app/src/main/kotlin/com/jovx/app/MainActivity.kt').readAsStringSync();
-    final partners = File('lib/features/partners/presentation/partners_screen.dart').readAsStringSync();
+    final partners = File('lib/features/partners/presentation/widgets/partners_map_sheet.dart').readAsStringSync();
 
     expect(gradle, contains('namespace = "com.jovx.app"'));
     expect(gradle, contains('applicationId = "com.jovx.app"'));

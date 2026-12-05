@@ -6,13 +6,12 @@ enum PartnerTier {
   silver,
   bronze;
 
-  static PartnerTier? parse(String? raw) =>
-      switch (raw?.trim().toUpperCase()) {
-        'GOLD' => gold,
-        'SILVER' => silver,
-        'BRONZE' => bronze,
-        _ => null,
-      };
+  static PartnerTier? parse(String? raw) => switch (raw?.trim().toUpperCase()) {
+    'GOLD' => gold,
+    'SILVER' => silver,
+    'BRONZE' => bronze,
+    _ => null,
+  };
 }
 
 /// One store of the public directory (`GET /public/stores`).

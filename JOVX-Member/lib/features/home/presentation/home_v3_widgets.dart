@@ -1,15 +1,14 @@
 import '../../../core/widgets/jovx_v3_chrome.dart';
+import '../../../core/localization/jovx_partners_page_strings.dart';
 import 'package:flutter/material.dart';
 import '../../../core/widgets/jovx_brand_panel.dart';
 
 import '../../../core/network/jovx_image_headers.dart';
 import '../../../core/widgets/jovx_cached_network_image.dart';
 import '../../catalog/data/catalog_repository.dart';
-import '../../partners/domain/partner_experience_utils.dart';
 import '../../partners/presentation/partner_cover_template.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
-import '../../../core/design/jovx_shadows.dart';
 import '../../../core/design/jovx_typography.dart';
 import '../../../core/utils/jovx_currency.dart';
 import '../../../core/design/jovx_spacing.dart';
@@ -491,34 +490,18 @@ class HomeV3OrderStrip extends StatelessWidget {
   );
 }
 
+/// Home's "nearby partners": one small card. A tap finds the member and
+/// opens the partners page sorted by nearest; no partner cards here.
 class HomeV3DiscoveryStrip extends StatelessWidget {
-  final List<PartnerSummary> partners;
-  final bool locationReady;
-  final bool loading;
-  final bool unavailable;
   final bool locating;
-  final double? latitude;
-  final double? longitude;
-  final ValueChanged<PartnerSummary> onPartnerTap;
-  final VoidCallback? onSeeAll;
-  final VoidCallback? onEnableLocation;
-  final Set<String> favorites;
-  final ValueChanged<PartnerSummary>? onFavoriteTap;
+  final VoidCallback onShowNearest;
+  final VoidCallback onSeeAll;
 
   const HomeV3DiscoveryStrip({
     super.key,
-    required this.partners,
-    required this.locationReady,
-    this.loading = false,
-    this.unavailable = false,
     required this.locating,
-    required this.latitude,
-    required this.longitude,
-    required this.onPartnerTap,
-    this.onSeeAll,
-    this.onEnableLocation,
-    this.favorites = const <String>{},
-    this.onFavoriteTap,
+    required this.onShowNearest,
+    required this.onSeeAll,
   });
 
   @override
@@ -527,62 +510,16 @@ class HomeV3DiscoveryStrip extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         HomeV3SectionTitle(
-          title: 'شركاء قريبون',
+          title: JovxNearbyPartnersStrings.title,
           icon: Icons.location_on_outlined,
           trailing: TextButton(
-            onPressed: onSeeAll,
-            child: const Text('عرض الكل'),
+            key: const Key('home-nearby-see-all'),
+            onPressed: locating ? null : onSeeAll,
+            child: const Text(JovxNearbyPartnersStrings.seeAll),
           ),
         ),
         const SizedBox(height: 9),
-        if (!locationReady)
-          _NearbyLocationPrompt(locating: locating, onTap: onEnableLocation)
-        else if (loading)
-          const Padding(
-            padding: EdgeInsets.all(JovxSpacing.md),
-            child: Center(child: CircularProgressIndicator()),
-          )
-        else if (unavailable)
-          TextButton(
-            onPressed: onSeeAll,
-            child: const Text(
-              'تعذر تحميل الشركاء. افتح القائمة لإعادة المحاولة.',
-            ),
-          )
-        else if (partners.isEmpty)
-          InkWell(
-            onTap: onSeeAll,
-            child: const Padding(
-              padding: EdgeInsets.all(JovxSpacing.md),
-              child: Text(
-                'لا توجد فروع قريبة محددة حالياً. تصفّح جميع الشركاء.',
-              ),
-            ),
-          )
-        else
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (var i = 0; i < partners.length; i++) ...[
-                if (i > 0) const SizedBox(width: 10),
-                Expanded(
-                  child: _DiscoveryPartnerRow(
-                    partner: partners[i],
-                    favorite: favorites.contains(partners[i].id),
-                    onFavoriteTap: onFavoriteTap == null
-                        ? null
-                        : () => onFavoriteTap!(partners[i]),
-                    distanceKm: partnerDistanceKm(
-                      partners[i],
-                      latitude: latitude,
-                      longitude: longitude,
-                    ),
-                    onTap: () => onPartnerTap(partners[i]),
-                  ),
-                ),
-              ],
-            ],
-          ),
+        _NearbyLocationPrompt(locating: locating, onTap: onShowNearest),
       ],
     );
   }
@@ -590,235 +527,88 @@ class HomeV3DiscoveryStrip extends StatelessWidget {
 
 class _NearbyLocationPrompt extends StatelessWidget {
   final bool locating;
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
 
   const _NearbyLocationPrompt({required this.locating, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: locating ? null : onTap,
-      borderRadius: BorderRadius.circular(JovxRadii.md),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: JovxColors.mintSoft,
-                borderRadius: BorderRadius.circular(JovxRadii.sm),
-              ),
-              child: Icon(
-                locating
-                    ? Icons.hourglass_top_rounded
-                    : Icons.location_on_outlined,
-                color: JovxColors.evergreen,
-                size: 19,
-              ),
-            ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    locating ? 'نحدد موقعك الآن' : 'فعّل موقعك لعرض الأقرب',
-                    style: JovxTypography.label.copyWith(
-                      color: JovxColors.ink,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    'نستخدم الموقع فقط لترتيب فروع الشركاء حسب المسافة.',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: JovxTypography.caption,
-                  ),
-                ],
-              ),
-            ),
-            if (!locating)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: JovxColors.mintSoft,
-                  borderRadius: BorderRadius.circular(JovxRadii.pill),
-                ),
-                child: Text(
-                  'تفعيل',
-                  style: JovxTypography.caption.copyWith(
-                    color: JovxColors.evergreen,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DiscoveryPartnerRow extends StatelessWidget {
-  final PartnerSummary partner;
-  final bool favorite;
-  final VoidCallback? onFavoriteTap;
-  final double? distanceKm;
-  final VoidCallback onTap;
-
-  const _DiscoveryPartnerRow({
-    required this.partner,
-    this.favorite = false,
-    this.onFavoriteTap,
-    required this.distanceKm,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final discount = partner.discount > 0
-        ? 'خصم ${partner.discount.toStringAsFixed(partner.discount % 1 == 0 ? 0 : 1)}%'
-        : 'ميزة JOVX';
-    final category = partner.category.trim().isEmpty
-        ? 'شريك JOVX'
-        : partner.category.trim();
-    final distance = distanceKm == null
-        ? category
-        : '$category · ${partnerDistanceText(distanceKm!)}';
-
     return Material(
       color: JovxColors.white,
       borderRadius: BorderRadius.circular(JovxRadii.md),
       child: InkWell(
-        onTap: onTap,
+        key: const Key('home-nearby-card'),
+        onTap: locating ? null : onTap,
         borderRadius: BorderRadius.circular(JovxRadii.md),
         child: Container(
-          clipBehavior: Clip.antiAlias,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(JovxRadii.md),
             border: Border.all(color: JovxColors.lightGray),
-            boxShadow: JovxShadows.card,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          child: Row(
             children: [
-              Stack(
-                children: [
-                  SizedBox(
-                    width: double.infinity,
-                    height: 96,
-                    child: partner.imageUrl.isEmpty
-                        ? const ColoredBox(
-                            color: JovxColors.mintSoft,
-                            child: Center(
-                              child: Icon(
-                                Icons.storefront_outlined,
-                                color: JovxColors.evergreen,
-                                size: 36,
-                              ),
-                            ),
-                          )
-                        : JovxCachedNetworkImage(
-                            url: partner.imageUrl,
-                            headers: jovxImageHeaders(partner.imageUrl),
-                            fit: BoxFit.cover,
-                            cacheWidth: 400,
-                            networkWidth: 500,
-                            placeholderBuilder: () => const ColoredBox(
-                              color: JovxColors.mintSoft,
-                              child: Center(
-                                child: Icon(
-                                  Icons.storefront_outlined,
-                                  color: JovxColors.evergreen,
-                                ),
-                              ),
-                            ),
-                            errorBuilder: () => const ColoredBox(
-                              color: JovxColors.mintSoft,
-                              child: Center(
-                                child: Icon(
-                                  Icons.storefront_outlined,
-                                  color: JovxColors.evergreen,
-                                ),
-                              ),
-                            ),
-                          ),
-                  ),
-                  Positioned(
-                    top: 6,
-                    left: 6,
-                    child: Material(
-                      color: Colors.white,
-                      shape: const CircleBorder(),
-                      child: IconButton(
-                        tooltip: favorite
-                            ? 'إزالة من المفضلة'
-                            : 'إضافة للمفضلة',
-                        visualDensity: VisualDensity.compact,
-                        onPressed: onFavoriteTap,
-                        icon: Icon(
-                          favorite ? Icons.favorite : Icons.favorite_border,
-                          color: JovxColors.evergreen,
-                          size: 21,
-                        ),
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: JovxColors.mintSoft,
+                  borderRadius: BorderRadius.circular(JovxRadii.sm),
+                ),
+                child: locating
+                    ? const Padding(
+                        padding: EdgeInsets.all(10),
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(
+                        Icons.near_me_outlined,
+                        color: JovxColors.evergreen,
+                        size: 19,
                       ),
-                    ),
-                  ),
-                ],
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 9, 10, 11),
+              const SizedBox(width: 9),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      partner.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      locating
+                          ? JovxNearbyPartnersStrings.locating
+                          : JovxNearbyPartnersStrings.prompt,
                       style: JovxTypography.label.copyWith(
                         color: JovxColors.ink,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 1),
                     Text(
-                      distance,
-                      maxLines: 1,
+                      JovxNearbyPartnersStrings.hint,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: JovxTypography.caption,
-                    ),
-                    const SizedBox(height: 7),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: PartnerCoverTemplate.discountBackground(
-                          partner.name,
-                        ),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        discount,
-                        style: JovxTypography.label.copyWith(
-                          color: PartnerCoverTemplate.discountForeground(
-                            partner.name,
-                          ),
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
                     ),
                   ],
                 ),
               ),
+              if (!locating)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: JovxColors.mintSoft,
+                    borderRadius: BorderRadius.circular(JovxRadii.pill),
+                  ),
+                  child: Text(
+                    JovxNearbyPartnersStrings.enable,
+                    style: JovxTypography.caption.copyWith(
+                      color: JovxColors.evergreen,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
             ],
           ),
         ),

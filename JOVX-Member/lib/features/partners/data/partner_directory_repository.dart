@@ -59,13 +59,10 @@ class SpringPartnerDirectoryRepository
         offset: offset,
         limit: pageSize,
       );
-      return DirectoryPage(
-        [
-          for (final item in answer.items ?? const <spring.PublicStoreItem>[])
-            ?_store(item),
-        ],
-        total: answer.total ?? 0,
-      );
+      return DirectoryPage([
+        for (final item in answer.items ?? const <spring.PublicStoreItem>[])
+          ?_store(item),
+      ], total: answer.total ?? 0);
     } on DioException catch (error) {
       // A server from before the partner tiers release has no such route; it
       // answers 404, or 401/403 because unknown paths are not public there.
@@ -119,8 +116,7 @@ class SpringPartnerDirectoryRepository
       final answer = await _client.publicPartnerController
           .publicFeaturedPartners(limit: limit.clamp(1, featuredLimit));
       return [
-        for (final item
-            in answer.items ?? const <spring.FeaturedPartnerItem>[])
+        for (final item in answer.items ?? const <spring.FeaturedPartnerItem>[])
           ?_featured(item),
       ];
     } on DioException catch (error) {
