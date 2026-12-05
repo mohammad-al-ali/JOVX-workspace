@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jovx_admin_flutter/features/partner_ratings/partner_ratings_providers.dart';
 import 'package:jovx_admin_flutter/features/partner_tiers/domain/partner_tiers.dart';
 import 'package:jovx_admin_flutter/features/partner_tiers/presentation/partner_tiers_screen.dart';
+
+import '../partner_ratings/partner_ratings_fakes.dart';
 
 class _Tiers implements PartnerTierRepository {
   _Tiers(this.rows);
@@ -26,7 +29,11 @@ class _Tiers implements PartnerTierRepository {
 
 final _today = DateTime(2026, 12, 4);
 
-Future<_Tiers> _pump(WidgetTester tester, List<TierPartner> rows) async {
+Future<_Tiers> _pump(
+  WidgetTester tester,
+  List<TierPartner> rows, {
+  FakePartnerRatingsRepository? ratings,
+}) async {
   final repository = _Tiers(rows);
   tester.view.physicalSize = const Size(375, 812);
   tester.view.devicePixelRatio = 1;
@@ -34,7 +41,12 @@ Future<_Tiers> _pump(WidgetTester tester, List<TierPartner> rows) async {
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [partnerTierRepositoryProvider.overrideWithValue(repository)],
+      overrides: [
+        partnerTierRepositoryProvider.overrideWithValue(repository),
+        adminPartnerRatingsRepositoryProvider.overrideWithValue(
+          ratings ?? FakePartnerRatingsRepository(),
+        ),
+      ],
       child: MaterialApp(
         home: Directionality(
           textDirection: TextDirection.rtl,
@@ -158,5 +170,16 @@ void main() {
   testWidgets('an empty server says so', (tester) async {
     await _pump(tester, const []);
     expect(find.text('لا يوجد شركاء على الخادم الجديد بعد.'), findsOneWidget);
+  });
+
+  testWidgets('the tier page opens the ratings of this partner', (tester) async {
+    final ratings = FakePartnerRatingsRepository();
+    await _pump(tester, [_regular], ratings: ratings);
+    await tester.tap(find.text('متجر جوفكس'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('tier-partner-ratings')));
+    await tester.pumpAndSettle();
+    expect(find.text('تقييمات متجر جوفكس'), findsOneWidget);
+    expect(ratings.calls.first, startsWith('list partner=r1 '));
   });
 }

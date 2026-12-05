@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/admin_tokens.dart';
+import '../../partner_ratings/presentation/partner_ratings_moderation_screen.dart';
+import '../../partner_ratings/presentation/partner_ratings_strings.dart';
 import '../domain/partner_tiers.dart';
 import 'partner_tier_style.dart';
 
@@ -103,7 +105,25 @@ class _PartnerTierEditorScreenState extends State<PartnerTierEditorScreen> {
   Widget build(BuildContext context) {
     final current = widget.partner;
     return Scaffold(
-      appBar: AppBar(title: Text('رتبة «${current.name}»')),
+      appBar: AppBar(
+        title: Text('رتبة «${current.name}»'),
+        actions: [
+          // This partner's ratings, to read and moderate (hide or restore).
+          IconButton(
+            key: const Key('tier-partner-ratings'),
+            tooltip: const PartnerRatingsStrings().entryPartnerRatings,
+            icon: const Icon(Icons.star_outline_rounded),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => PartnerRatingsModerationScreen(
+                  partnerId: current.id,
+                  partnerName: current.name,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
