@@ -253,11 +253,10 @@ class JovxController extends ChangeNotifier {
         }
       }
 
+      // Arabic until the member picks a language in the app; the phone's own
+      // language is not used (owner decision 2026-12-06).
       final savedLanguage = preferences.getString('jovx_app_language');
-      final deviceLanguage = PlatformDispatcher.instance.locale.languageCode;
-      languageNotifier.value = JovxLanguageCodec.fromCode(
-        savedLanguage ?? deviceLanguage,
-      );
+      languageNotifier.value = JovxLanguageCodec.fromCode(savedLanguage ?? 'ar');
       onboardingCompleted =
           preferences.getBool('jovx_onboarding_completed_v1') ?? false;
       final savedAssistant = preferences.getString('jovx_personal_assistant_v1');

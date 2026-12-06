@@ -27,7 +27,8 @@ void main() {
 
     expect(controller, contains("'jovx_app_language'"));
     expect(controller, contains("'jovx_onboarding_completed_v1'"));
-    expect(controller, contains('PlatformDispatcher.instance.locale.languageCode'));
+    expect(controller, contains("savedLanguage ?? 'ar'"));
+    expect(controller, isNot(contains('PlatformDispatcher.instance.locale')));
     expect(controller, contains('if (_memberSessionAvailable && !onboardingCompleted)'));
 
     expect(locale, contains('enum JovxAppLanguage { ar, ku, en }'));

@@ -1,3 +1,5 @@
+import 'dart:ui' show Locale;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_flutter_clean/features/member_location/domain/member_place.dart';
 import 'package:jovx_flutter_clean/core/localization/jovx_locale.dart';
@@ -378,10 +380,29 @@ void main() {
       expect(members.calls, 0);
       expect(
         controller.error,
-        // boot() picks the language from the device, so compare in that language.
+        // Compared in the language boot() picked (Arabic unless the member chose another).
         JovxEntryStrings(controller.appLanguage).sessionExpired,
         reason: 'the sign-in screen says why the member is signed out',
       );
+    });
+
+    test('the language is Arabic until the member picks one, whatever the phone language is', () async {
+      final dispatcher = TestWidgetsFlutterBinding.instance.platformDispatcher;
+      dispatcher.localeTestValue = const Locale('en', 'US');
+      addTearDown(dispatcher.clearLocaleTestValue);
+
+      await controller.boot();
+      expect(controller.appLanguage, JovxAppLanguage.ar);
+    });
+
+    test('a language the member picked in the app is kept', () async {
+      final dispatcher = TestWidgetsFlutterBinding.instance.platformDispatcher;
+      dispatcher.localeTestValue = const Locale('ar');
+      addTearDown(dispatcher.clearLocaleTestValue);
+      SharedPreferences.setMockInitialValues({'jovx_app_language': 'en'});
+
+      await controller.boot();
+      expect(controller.appLanguage, JovxAppLanguage.en);
     });
 
     test('a stored Spring session survives boot', () async {
