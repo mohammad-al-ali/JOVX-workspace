@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_api_client/jovx_api_client.dart' as spring;
+import 'package:jovx_flutter_clean/features/home/presentation/home_snap_strip.dart';
+import 'package:jovx_flutter_clean/features/store/presentation/jovx_product_card.dart';
 import 'package:jovx_flutter_clean/core/design/jovx_theme.dart';
 import 'package:jovx_flutter_clean/features/home/data/home_discounts_repository.dart';
 import 'package:jovx_flutter_clean/features/home/domain/home_offer.dart';
@@ -198,7 +200,7 @@ void main() {
     final cards = t
         .widgetList<HomeDiscountCard>(find.byType(HomeDiscountCard))
         .toList();
-    expect(cards.map((c) => c.discountPercent), [10, 40]);
+    expect(cards.map((c) => c.offer.discountPercent), [10, 40]);
     expect(find.text('مميز'), findsOneWidget);
     // The title stays on one line beside the view-all link.
     expect(t.getSize(find.text('أكبر الخصومات')).height, lessThan(34));
@@ -257,19 +259,26 @@ void main() {
         await t.pumpAndSettle();
       }
 
+      // One card and the gap: the Store grid's card width on this screen.
+      final step =
+          JovxProductCard.widthFor(
+            t.view.physicalSize.width / t.view.devicePixelRatio - 32,
+          ) +
+          HomeSnapStrip.spacing;
+
       // A slow drag short of half a card goes back; past half moves on.
       await drag(60);
       expect(position(t).pixels, closeTo(0, 1));
       await drag(130);
-      expect(position(t).pixels, closeTo(164, 1));
+      expect(position(t).pixels, closeTo(step, 1));
       expect(activeDot(1), findsOneWidget);
 
       // A quick flick moves one card, however short.
       await flick(60);
-      expect(position(t).pixels, closeTo(328, 1));
+      expect(position(t).pixels, closeTo(step * 2, 1));
       expect(activeDot(2), findsOneWidget);
       await flick(-60);
-      expect(position(t).pixels, closeTo(164, 1));
+      expect(position(t).pixels, closeTo(step, 1));
       expect(activeDot(1), findsOneWidget);
 
       // A long swipe stops at the end, on the last dot.
@@ -351,7 +360,7 @@ void main() {
     await t.pumpAndSettle();
     List<int> shown() => t
         .widgetList<HomeDiscountCard>(find.byType(HomeDiscountCard))
-        .map((card) => card.discountPercent)
+        .map((card) => card.offer.discountPercent)
         .toList();
     // Home's two in Home's order, then what is new, never repeated.
     expect(shown(), [10, 40, 30, 5]);

@@ -125,8 +125,9 @@ void main() {
     }
     expect(find.text('ذهبي'), findsNothing);
 
-    expect(find.text('الطعام · 3 فروع'), findsOneWidget);
-    expect(find.text('الطعام · فرعان'), findsOneWidget);
+    // The same line as on the Partners page: the category (no distance
+    // without a location).
+    expect(find.text('الطعام'), findsNWidgets(3));
     expect(find.text('20%'), findsNWidgets(3));
     expect(tester.takeException(), isNull);
   });

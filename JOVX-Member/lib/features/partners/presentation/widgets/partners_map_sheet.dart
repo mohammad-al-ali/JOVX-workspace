@@ -7,7 +7,7 @@ import '../../../../core/design/jovx_colors.dart';
 import '../../../../core/localization/jovx_partners_page_strings.dart';
 import '../../../../core/widgets/jovx_snack.dart';
 import '../../../catalog/data/catalog_repository.dart';
-import 'partner_grid_card.dart';
+import '../jovx_partner_card.dart';
 
 /// The partners shown, on an OpenStreetMap sheet; a pin opens the partner.
 Future<void> showPartnersMap(
@@ -79,7 +79,7 @@ Future<void> showPartnersMap(
                         ),
                         child: Center(
                           child: Text(
-                            '${partnerDiscountText(item.partner.discount)}%',
+                            '${partnerCardPercent(item.partner.discount)}%',
                             style: const TextStyle(
                               color: JovxColors.warmAccent,
                               fontWeight: FontWeight.w700,

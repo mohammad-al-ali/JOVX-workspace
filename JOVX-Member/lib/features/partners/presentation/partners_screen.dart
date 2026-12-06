@@ -21,8 +21,8 @@ import '../data/partner_directory_repository.dart';
 import '../domain/partner_directory.dart';
 import '../domain/partner_experience_utils.dart';
 import 'partner_details_screen.dart';
+import 'jovx_partner_card.dart';
 import 'partner_directory_controller.dart';
-import 'widgets/partner_grid_card.dart';
 import 'widgets/partners_category_rail.dart';
 import 'widgets/partners_filter_sheet.dart';
 import 'widgets/partners_map_sheet.dart';
@@ -30,6 +30,7 @@ import 'widgets/partners_results_bar.dart';
 import 'widgets/partners_search_bar.dart';
 import 'widgets/partners_sort_sheet.dart';
 import 'widgets/partners_status_cards.dart';
+import 'partner_favorite.dart';
 
 class PartnersScreen extends StatefulWidget {
   final JovxController controller;
@@ -482,7 +483,9 @@ class _PartnersScreenState extends State<PartnersScreen> {
     final columns = contentWidth < 305 ? 1 : 2;
     final hasCenteredLastCard = columns == 2 && rows.length.isOdd;
     final gridCount = hasCenteredLastCard ? rows.length - 1 : rows.length;
-    final cardWidth = columns == 1 ? contentWidth : (contentWidth - 10) / 2;
+    final cardWidth = JovxPartnerCard.widthFor(
+      MediaQuery.sizeOf(context).width,
+    );
     final scaler = MediaQuery.textScalerOf(context);
     // The grid has one height for all its cards. The rating line is added to
     // it only when some partner shown is rated; unrated cards then keep the
@@ -490,25 +493,30 @@ class _PartnersScreenState extends State<PartnersScreen> {
     final ratingLine = rows.any(
       (partner) => (_entries[partner.id]?.ratingCount ?? 0) > 0,
     );
-    final cardExtent =
-        cardWidth / (4 / 3) +
-        scaler.scale(16.2) * 1.15 * 2 +
-        scaler.scale(12.7) * 1.05 +
-        scaler.scale(9.5) +
-        45 +
-        (ratingLine ? PartnerRatingLine.heightFor(scaler) : 0);
-
-    Widget partnerCard(PartnerSummary partner) => PartnerGridCard(
-      key: ValueKey<String>('partner-card-${partner.id}'),
-      controller: controller,
-      partner: partner,
-      distance: _distanceOf(partner),
-      tier: _entries[partner.id]?.tier,
-      ratingAverage: _entries[partner.id]?.ratingAverage,
-      ratingCount: _entries[partner.id]?.ratingCount ?? 0,
+    final cardExtent = JovxPartnerCard.heightFor(
+      cardWidth,
+      scaler,
       ratingLine: ratingLine,
-      onTap: () => _openPartner(partner),
-    );
+    ).ceilToDouble();
+
+    Widget partnerCard(PartnerSummary partner) {
+      return JovxPartnerCard(
+        key: ValueKey<String>('partner-card-${partner.id}'),
+        partner: partner,
+        discountPercent: partner.discount,
+        subtitle: JovxPartnerCard.subtitleFor(
+          partner.category,
+          _distanceOf(partner),
+        ),
+        tier: _entries[partner.id]?.tier,
+        ratingAverage: _entries[partner.id]?.ratingAverage,
+        ratingCount: _entries[partner.id]?.ratingCount ?? 0,
+        ratingLine: ratingLine,
+        favorite: partnerIsFavorite(controller, partner.id),
+        onFavoriteTap: partnerFavoriteAction(context, controller, partner.id),
+        onTap: () => _openPartner(partner),
+      );
+    }
 
     return [
       SliverPadding(

@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_motion.dart';
-import '../../../core/design/jovx_shadows.dart';
-import '../../../core/widgets/jovx_media_frame.dart';
 import '../domain/store_models.dart';
 import 'store_controller.dart';
 import 'store_widgets.dart';
 import 'store_grid_layout.dart';
+import 'jovx_product_card.dart';
 import '../../../core/design/jovx_radius.dart';
-import '../../../core/design/jovx_spacing.dart';
 
 enum StoreSortMode { recommended, highestDiscount, lowestPrice, newestName }
 
@@ -229,7 +227,9 @@ class JovxStoreSectionTitle extends StatelessWidget {
   }
 }
 
-class JovxStoreProductCard extends StatefulWidget {
+/// A store product in the shared [JovxProductCard], with the store's price for
+/// this member, the favourite heart and the views.
+class JovxStoreProductCard extends StatelessWidget {
   final StoreProduct product;
   final JovxStoreController store;
   final Future<void> Function(StoreProduct) onFavorite;
@@ -244,209 +244,27 @@ class JovxStoreProductCard extends StatefulWidget {
   });
 
   @override
-  State<JovxStoreProductCard> createState() => _JovxStoreProductCardState();
-}
-
-class _JovxStoreProductCardState extends State<JovxStoreProductCard> {
-  bool pressed = false;
-
-  @override
   Widget build(BuildContext context) {
-    final product = widget.product;
-    final store = widget.store;
     final price = store.productPrice(product);
-    final out = product.stock <= 0;
-    return GestureDetector(
-      onTapDown: (_) => setState(() => pressed = true),
-      onTapCancel: () => setState(() => pressed = false),
-      onTapUp: (_) {
-        setState(() => pressed = false);
-        widget.onOpen(product);
-      },
-      child: AnimatedScale(
-        scale: pressed ? .985 : 1,
-        duration: JovxMotionSpec.fast,
-        child: Container(
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(22),
-            boxShadow: JovxShadows.softLift,
-          ),
-          // Paint the outline above the image so it remains visible on all edges.
-          foregroundDecoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: const Color(0xFFD5DED5), width: 1.2),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              JovxMediaFrame(
-                policy: JovxMediaPolicy.productGrid,
-                borderRadius: BorderRadius.zero,
-                builder: (context, fit, alignment) => Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    StoreProductImage(
-                      product: product,
-                      width: double.infinity,
-                      height: double.infinity,
-                      fit: fit,
-                      alignment: alignment,
-                    ),
-                    Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [Colors.transparent, Color(0x120D1110)],
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      top: 10,
-                      left: 10,
-                      child: Material(
-                        color: Colors.white.withValues(alpha: .94),
-                        shape: const CircleBorder(),
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: () => widget.onFavorite(product),
-                          child: Padding(
-                            padding: const EdgeInsets.all(JovxSpacing.xs),
-                            child: Icon(
-                              store.isFavorite(product.id)
-                                  ? Icons.favorite_rounded
-                                  : Icons.favorite_border_rounded,
-                              size: 18,
-                              color: JovxColors.evergreen,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (product.discountPercent > 0)
-                      Positioned(
-                        top: 10,
-                        right: 10,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: JovxColors.mintSoft,
-                            borderRadius: BorderRadius.circular(JovxRadii.pill),
-                          ),
-                          child: Text(
-                            '${product.discountPercent}% خصم',
-                            style: const TextStyle(
-                              color: JovxColors.evergreen,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (out)
-                      Positioned.fill(
-                        child: Container(
-                          color: Colors.white.withValues(alpha: .72),
-                          alignment: Alignment.center,
-                          child: const StoreBadge('نفد حاليًا', icon: Icons.inventory_2_outlined),
-                        ),
-                      ),
-                    if (product.sellerType == 'partner')
-                      Positioned(bottom: 8, right: 8, left: 8, child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: StoreBadge('تكسب ${product.rewardPoints} نقطة', icon: Icons.stars_rounded, value: true))),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 7),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            product.seller,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: JovxColors.emerald,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const Icon(Icons.visibility_outlined, size: 13, color: JovxColors.gray),
-                        const SizedBox(width: 3),
-                        Text('${store.viewCountFor(product)}', semanticsLabel: '${store.viewCountFor(product)} مشاهدة', style: const TextStyle(fontSize: 10.5, color: JovxColors.gray)),
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      product.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: JovxColors.ink,
-                        fontSize: 13.8,
-                        height: 1.25,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    if (store.isMember && product.memberPrice != null && product.memberPrice != product.price)
-                      Text(
-                        storeMoney(product.price),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          decoration: TextDecoration.lineThrough,
-                          fontSize: 10.5,
-                          color: JovxColors.gray,
-                        ),
-                      ),
-                    Text(
-                      storeMoney(price),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: JovxColors.evergreen,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -.2,
-                      ),
-                    ),
-                    if (store.isMember && product.memberSaving > 0) ...[
-                      const SizedBox(height: 1),
-                      Row(
-                        children: [
-                          Icon(Icons.auto_awesome_rounded, size: 13, color: JovxColors.warmAccent),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              'توفير ${storeMoney(product.memberSaving)}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: JovxColors.emerald,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+    return JovxProductCard(
+      image: (context, fit, alignment) => StoreProductImage(
+        product: product,
+        width: double.infinity,
+        height: double.infinity,
+        fit: fit,
+        alignment: alignment,
       ),
+      seller: product.seller,
+      name: product.name,
+      price: price,
+      oldPrice: product.price > price ? product.price : null,
+      discountPercent: product.discountPercent,
+      points: product.sellerType == 'partner' ? product.rewardPoints : 0,
+      outOfStock: product.stock <= 0,
+      views: store.viewCountFor(product),
+      favorite: store.isFavorite(product.id),
+      onFavoriteTap: () => onFavorite(product),
+      onTap: () => onOpen(product),
     );
   }
 }

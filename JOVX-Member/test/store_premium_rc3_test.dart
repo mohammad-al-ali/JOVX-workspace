@@ -14,7 +14,10 @@ void main() {
     expect(product, contains('StoreCartScreen('));
     expect(widgets, contains('StoreSortMode'));
     expect(widgets, contains('JovxStoreSkeletonGrid'));
-    expect(widgets, contains('AnimatedScale'));
+    expect(
+      File('lib/features/store/presentation/jovx_product_card.dart').readAsStringSync(),
+      contains('AnimatedScale'),
+    );
     expect(product, contains('تفاصيل المنتج'));
     expect(product, contains('storeMoney(price)'));
     expect(product, contains('_addToCart(product)'));

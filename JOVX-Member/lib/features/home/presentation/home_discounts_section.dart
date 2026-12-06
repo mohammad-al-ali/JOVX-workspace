@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../domain/home_offer.dart';
+import '../../store/presentation/jovx_product_card.dart';
 import 'home_discount_card.dart';
 import 'home_discounts_controller.dart';
 import 'home_discounts_screen.dart';
@@ -74,13 +75,10 @@ class HomeDiscountsSection extends StatelessWidget {
 
   Widget _strip(List<HomeOffer> offers) => LayoutBuilder(
     builder: (context, c) {
-      // Two cards and part of a third show there is more to swipe to.
-      // Larger text widens the cards.
-      final scale = (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(
-        1.0,
-        1.5,
-      );
-      final width = (154.0 * scale).clamp(0.0, c.maxWidth);
+      // The same width as the cards of the Store grid.
+      final width = JovxProductCard.widthFor(
+        MediaQuery.sizeOf(context).width - 32,
+      ).clamp(0.0, c.maxWidth);
       return HomeSnapStrip(
         itemWidth: width,
         children: [

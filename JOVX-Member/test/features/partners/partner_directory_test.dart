@@ -14,7 +14,7 @@ import 'package:jovx_flutter_clean/features/partners/domain/partner_directory.da
 import 'package:jovx_flutter_clean/features/partners/presentation/partner_directory_controller.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/partner_tier_frame.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/partners_screen.dart';
-import 'package:jovx_flutter_clean/features/partners/presentation/widgets/partner_grid_card.dart';
+import 'package:jovx_flutter_clean/features/partners/presentation/jovx_partner_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Server implements HttpClientAdapter {
@@ -1048,7 +1048,7 @@ void main() {
     List<String?> shownNames(WidgetTester tester) => tester
         .widgetList<Text>(
           find.descendant(
-            of: find.byType(PartnerGridCard),
+            of: find.byType(JovxPartnerCard),
             matching: find.textContaining('متجر '),
           ),
         )
@@ -1220,9 +1220,10 @@ void main() {
         expect(latitude, 33.5);
         // Stores without coordinates last, as the server orders them.
         expect(shownNames(tester), ['متجر near', 'متجر far', 'متجر none']);
-        expect(find.text('1.2 كم'), findsOneWidget);
-        expect(find.text('9.0 كم'), findsOneWidget);
-        expect(find.text('المسافة غير محددة'), findsOneWidget);
+        // The card's line is the category, then the distance when known.
+        expect(find.textContaining(' · 1.2 كم'), findsOneWidget);
+        expect(find.textContaining(' · 9.0 كم'), findsOneWidget);
+        expect(find.textContaining('كم'), findsNWidgets(2));
         expect(
           find.descendant(
             of: find.byKey(const Key('partners-sort')),
