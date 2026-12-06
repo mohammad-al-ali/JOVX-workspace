@@ -102,6 +102,46 @@ Future<HomeFeaturedPartnersController> _pump(
 }
 
 void main() {
+  testWidgets('three partners swipe like the discounts strip, with dots', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _Featured([
+        _partner('g', PartnerTier.gold),
+        _partner('s', PartnerTier.gold),
+        _partner('b', PartnerTier.gold),
+      ]),
+      width: 375,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('home-strip-dot-active-0')), findsOneWidget);
+    expect(find.byKey(const Key('home-strip-dot-1')), findsOneWidget);
+
+    await tester.drag(
+      find.byKey(const Key('home-featured-strip')),
+      const Offset(200, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('home-strip-dot-active-1')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('two partners that fit side by side need no dots', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _Featured([
+        _partner('g', PartnerTier.gold),
+        _partner('s', PartnerTier.gold),
+      ]),
+      width: 375,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('home-strip-dot-active-0')), findsNothing);
+  });
+
   testWidgets('shows the partners in the server order with their tiers', (
     tester,
   ) async {

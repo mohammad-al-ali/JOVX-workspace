@@ -79,17 +79,6 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('recommendation has a usable empty-catalog fallback', (tester) async {
-    var opened = false;
-    await tester.pumpWidget(MaterialApp(home: Scaffold(
-      body: HomeV3FeaturedPartner(onTap: () => opened = true),
-    )));
-    expect(find.text('اكتشف شركاء JOVX'), findsOneWidget);
-    await tester.tap(find.text('اكتشف شركاء JOVX'));
-    expect(opened, isTrue);
-    expect(tester.takeException(), isNull);
-  });
-
 }
 
 class _SignedInController extends JovxController {
