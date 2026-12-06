@@ -1,5 +1,6 @@
-/// One discounted product as the Home discounts show it. The server decides
-/// which offers appear and in what order; the app does not re-sort them.
+/// One partner product as the Home discounts and the Store show it. The server
+/// decides which products appear and in what order; the app does not re-sort
+/// them.
 class HomeOffer {
   final String id;
   final String name;
@@ -19,6 +20,9 @@ class HomeOffer {
   final String description;
   final bool featured;
 
+  /// Sold out for now; the discounts never list such a product.
+  final bool outOfStock;
+
   const HomeOffer({
     required this.id,
     required this.name,
@@ -32,12 +36,13 @@ class HomeOffer {
     this.imageUrl = '',
     this.description = '',
     this.featured = false,
+    this.outOfStock = false,
   });
 
   int get saving => price > memberPrice ? price - memberPrice : 0;
 }
 
-/// A page of the full discounts list.
+/// A page of the full discounts list, or of the Store's products.
 class HomeOfferPage {
   final List<HomeOffer> offers;
 

@@ -43,8 +43,13 @@ void main() {
     expect(orders, contains('IconButton.filledTonal'));
     expect(orders, isNot(contains('الذهاب إلى SIWA')));
 
-    expect(store, contains('ستظهر المنتجات والتصنيفات هنا فور جاهزيتها'));
-    expect(store, contains('الخدمات المتاحة مستمرة'));
+    // The Store's words live in the localization layer now.
+    final words = File(
+      'lib/core/localization/jovx_store_strings.dart',
+    ).readAsStringSync();
+    expect(store, contains('StoreEmptyCatalogCard'));
+    expect(words, contains('ستظهر المنتجات والتصنيفات هنا فور جاهزيتها'));
+    expect(words, contains('الخدمات المتاحة مستمرة'));
   });
 }
 

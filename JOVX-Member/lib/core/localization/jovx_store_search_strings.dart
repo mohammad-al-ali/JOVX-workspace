@@ -2,6 +2,5 @@
 abstract final class JovxStoreSearchStrings {
   static const hint = 'ابحث عن احتياجاتك...';
   static const clear = 'مسح البحث';
-  static const favorites = 'المفضلة';
   static const filter = 'فلترة وترتيب';
 }

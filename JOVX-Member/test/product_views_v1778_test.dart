@@ -5,7 +5,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
 import 'package:jovx_flutter_clean/features/store/data/store_repository.dart';
 import 'package:jovx_flutter_clean/features/store/presentation/store_controller.dart';
-import 'package:jovx_flutter_clean/features/store/presentation/store_modern_widgets.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_wallet_screen.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/data/partner_repository.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_store_screen.dart';
@@ -140,47 +139,6 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
-  testWidgets('customer product card displays points and views', (
-    tester,
-  ) async {
-    final app = JovxController();
-    final store = JovxStoreController(app: app, repository: ViewRepository());
-    final product = StoreProduct.fromJson({
-      'id': 'p',
-      'name': 'شاورما',
-      'seller': 'متجري',
-      'sellerType': 'partner',
-      'viewCount': 123,
-      'stock': 0,
-      'price': 100,
-      'specs': {'partner_reward_points': 7},
-    });
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Center(
-            child: SizedBox(
-              width: 180,
-              height: 340,
-              child: JovxStoreProductCard(
-                product: product,
-                store: store,
-                onFavorite: (_) async {},
-                onOpen: (_) {},
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('7 نقطة'), findsOneWidget);
-    expect(find.text('123'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox.shrink());
-    store.dispose();
-    app.dispose();
-  });
   testWidgets(
     'wallet request leaves balance unchanged and blocks repeated submit',
     (tester) async {

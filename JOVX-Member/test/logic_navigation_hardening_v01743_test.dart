@@ -4,8 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('Store production entry points share one controller', () {
+    // The Store tab itself reads the server's paged list and holds no cart
+    // state, so it is not one of them any more.
     final files = <String>[
-      'lib/features/store/presentation/store_screen.dart',
       'lib/features/store/presentation/my_orders_entry_screen.dart',
       'lib/features/partners/presentation/partner_details_screen.dart',
       'lib/features/notifications/services/notification_push_service.dart',

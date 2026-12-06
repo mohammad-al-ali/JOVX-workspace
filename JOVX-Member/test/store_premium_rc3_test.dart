@@ -14,7 +14,9 @@ void main() {
     expect(store, isNot(contains('MyOrdersEntryScreen')), reason: 'sale is at the partner: no orders entry on the Store');
     expect(store, isNot(contains('DukanComingSoonCard')));
     expect(product, contains('StoreCartScreen('));
-    expect(widgets, contains('StoreSortMode'));
+    expect(widgets, contains('StoreFilterState'));
+    expect(store, contains('StoreProductsController'), reason: 'the list is paged by the server');
+    expect(store, isNot(contains('JovxStoreController')), reason: 'no Supabase catalog on the Store tab');
     expect(widgets, contains('JovxStoreSkeletonGrid'));
     expect(
       File('lib/features/store/presentation/jovx_product_card.dart').readAsStringSync(),
