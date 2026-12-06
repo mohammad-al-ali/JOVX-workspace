@@ -49,6 +49,7 @@ class _PublicPartnerControllerClient extends PublicPartnerControllerClient {
     num? lng,
     int? offset,
     int? limit,
+    bool? openNow,
   }) async {
     final _extra = <String, dynamic>{};
     _extra.addAll(extra);
@@ -62,6 +63,7 @@ class _PublicPartnerControllerClient extends PublicPartnerControllerClient {
       r'lng': lng,
       r'offset': offset,
       r'limit': limit,
+      r'openNow': openNow,
     };
     queryParameters.removeWhere((k, v) => v == null);
     final _headers = <String, dynamic>{r'Accept': 'application/json'};
@@ -82,6 +84,51 @@ class _PublicPartnerControllerClient extends PublicPartnerControllerClient {
     late PublicStorePage _value;
     try {
       _value = PublicStorePage.fromJson(_result.data!);
+    } on Object catch (e, s) {
+      errorLogger?.logError(e, s, _options, response: _result);
+      rethrow;
+    }
+    return _value;
+  }
+
+  @override
+  Future<PublicStoreCategoryList> publicStoreCategories({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+  }) async {
+    final _extra = <String, dynamic>{};
+    _extra.addAll(extra);
+    final queryParameters = <String, dynamic>{};
+    queryParameters.removeWhere((k, v) => v == null);
+    final _headers = <String, dynamic>{r'Accept': 'application/json'};
+    _headers.removeWhere((k, v) => v == null);
+    const Map<String, dynamic>? _data = null;
+    final _options = _setStreamType<PublicStoreCategoryList>(
+      Options(method: 'GET', headers: _headers, extra: _extra)
+          .compose(
+            _dio.options,
+            '/api/v1/public/store-categories',
+            queryParameters: queryParameters,
+            data: _data,
+            cancelToken: cancelToken,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch<Map<String, Object?>>(_options);
+    late PublicStoreCategoryList _value;
+    try {
+      _value = PublicStoreCategoryList.fromJson(_result.data!);
     } on Object catch (e, s) {
       errorLogger?.logError(e, s, _options, response: _result);
       rethrow;

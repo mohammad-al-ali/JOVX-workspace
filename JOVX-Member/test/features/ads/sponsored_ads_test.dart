@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -10,7 +11,10 @@ import 'package:jovx_flutter_clean/features/ads/domain/sponsored_ads.dart';
 import 'package:jovx_flutter_clean/features/ads/presentation/sponsored_ad_banner.dart';
 import 'package:jovx_flutter_clean/features/ads/presentation/sponsored_ad_destination.dart';
 import 'package:jovx_flutter_clean/features/ads/presentation/sponsored_ads_controller.dart';
+import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
 import 'package:jovx_flutter_clean/features/catalog/data/catalog_repository.dart';
+import 'package:jovx_flutter_clean/features/partners/domain/partner_directory.dart';
+import 'package:jovx_flutter_clean/features/partners/presentation/partner_details_screen.dart';
 
 class _Server implements HttpClientAdapter {
   _Server(this.respond);
@@ -26,7 +30,9 @@ class _Server implements HttpClientAdapter {
   ) async {
     requests.add(options);
     bodies.add(
-      options.data is String ? jsonDecode(options.data as String) : options.data,
+      options.data is String
+          ? jsonDecode(options.data as String)
+          : options.data,
     );
     return respond(options);
   }
@@ -123,7 +129,10 @@ void main() {
       expect(ads, hasLength(2));
       expect(ads.first.subtitle, '');
       expect(ads.first.destination, AdDestination.none);
-      expect(ads.first.imageUrl, 'http://api/api/v1/public/images/ads/c1/a.png');
+      expect(
+        ads.first.imageUrl,
+        'http://api/api/v1/public/images/ads/c1/a.png',
+      );
       expect(ads.last.destination, AdDestination.partner);
       expect(ads.last.storeId, 's1');
       expect(ads.last.imageUrl, 'https://cdn/b.png');
@@ -144,7 +153,11 @@ void main() {
       expect(body['type'], 'CLICK');
       expect(
         body['eventId'],
-        matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')),
+        matches(
+          RegExp(
+            r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+          ),
+        ),
       );
     });
 
@@ -159,6 +172,7 @@ void main() {
     late SponsoredAdsController controller;
     late List<SponsoredAd> opened;
     late bool opens;
+    Completer<void>? hold;
     late ValueNotifier<bool> tabShown;
 
     Widget picture(SponsoredAd ad, VoidCallback loaded) {
@@ -178,10 +192,14 @@ void main() {
       bool screenReader = false,
     }) async {
       repository = _Ads(answer);
-      controller = SponsoredAdsController(AdSlot.homeTop, repository: repository);
+      controller = SponsoredAdsController(
+        AdSlot.homeTop,
+        repository: repository,
+      );
       addTearDown(controller.dispose);
       opened = [];
       opens = true;
+      hold = null;
       tabShown = ValueNotifier(true);
       await controller.load();
       await tester.pumpWidget(
@@ -205,8 +223,9 @@ void main() {
                         controller: controller,
                         carousel: carousel,
                         imageBuilder: image ?? picture,
-                        onOpen: (ad) {
+                        onOpen: (ad) async {
                           opened.add(ad);
+                          await hold?.future;
                           return opens;
                         },
                       ),
@@ -241,17 +260,19 @@ void main() {
       expect(find.text(adLabel), findsOneWidget);
       expect(views(), [('a', AdEventKind.view)]);
       await tester.tap(find.text('إعلان a'));
+      await tester.pump();
       expect(opened.single.id, 'a');
       expect(clicks(), [('a', AdEventKind.click)]);
     });
 
-    testWidgets('a view waits for the picture: one that never loads is not seen', (
-      tester,
-    ) async {
-      await pump(tester, [_ad('a')], image: neverLoads);
-      expect(find.text('إعلان a'), findsOneWidget);
-      expect(views(), isEmpty);
-    });
+    testWidgets(
+      'a view waits for the picture: one that never loads is not seen',
+      (tester) async {
+        await pump(tester, [_ad('a')], image: neverLoads);
+        expect(find.text('إعلان a'), findsOneWidget);
+        expect(views(), isEmpty);
+      },
+    );
 
     testWidgets('a banner below the screen is seen only once scrolled to', (
       tester,
@@ -289,12 +310,45 @@ void main() {
       expect(views(), [('a', AdEventKind.view), ('a', AdEventKind.view)]);
     });
 
-    testWidgets('a partner page that cannot open is not a click', (tester) async {
+    testWidgets('a partner page that cannot open is not a click', (
+      tester,
+    ) async {
       await pump(tester, [_ad('a')]);
       opens = false;
       await tester.tap(find.text('إعلان a'));
+      await tester.pump();
       expect(opened.single.id, 'a');
       expect(clicks(), isEmpty);
+    });
+
+    testWidgets(
+      'a second tap during the lookup starts nothing and counts once',
+      (tester) async {
+        await pump(tester, [_ad('a')]);
+        hold = Completer<void>();
+        await tester.tap(find.text('إعلان a'));
+        await tester.pump();
+        await tester.tap(find.text('إعلان a'));
+        await tester.pump();
+        expect(opened, hasLength(1));
+        expect(clicks(), isEmpty);
+        hold!.complete();
+        await tester.pump();
+        expect(clicks(), [('a', AdEventKind.click)]);
+      },
+    );
+
+    testWidgets('an open that throws is not a click and does not crash', (
+      tester,
+    ) async {
+      await pump(tester, [_ad('a')]);
+      hold = Completer<void>();
+      await tester.tap(find.text('إعلان a'));
+      await tester.pump();
+      hold!.completeError(StateError('boom'));
+      await tester.pump();
+      expect(clicks(), isEmpty);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('an ad without a destination counts the click only', (
@@ -302,6 +356,7 @@ void main() {
     ) async {
       await pump(tester, [_ad('n', destination: AdDestination.none)]);
       await tester.tap(find.text('إعلان n'));
+      await tester.pump();
       expect(opened, isEmpty);
       expect(clicks(), [('n', AdEventKind.click)]);
     });
@@ -311,6 +366,7 @@ void main() {
       await tester.tap(find.text('إعلان n'));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.text('إعلان n'));
+      await tester.pump();
       expect(clicks(), hasLength(1));
     });
 
@@ -319,27 +375,37 @@ void main() {
       await pump(tester, [_ad('a')]);
       expect(
         tester.getSemantics(find.byKey(const ValueKey('sponsored-ad-a'))),
-        matchesSemantics(label: '$adLabel: إعلان a', isButton: true, hasTapAction: true),
+        matchesSemantics(
+          label: '$adLabel: إعلان a',
+          isButton: true,
+          hasTapAction: true,
+        ),
       );
       semantics.dispose();
     });
 
-    testWidgets('the carousel shows dots, turns by itself and counts each ad once', (
-      tester,
-    ) async {
-      await pump(tester, [_ad('1'), _ad('2'), _ad('3')], carousel: true);
-      expect(find.byType(AnimatedContainer), findsNWidgets(3));
-      expect(find.text('إعلان 1'), findsOneWidget);
-      await tester.pump(const Duration(seconds: 6));
-      await tester.pumpAndSettle();
-      expect(find.text('إعلان 2'), findsOneWidget);
-      expect(views(), [('1', AdEventKind.view), ('2', AdEventKind.view)]);
-    });
+    testWidgets(
+      'the carousel shows dots, turns by itself and counts each ad once',
+      (tester) async {
+        await pump(tester, [_ad('1'), _ad('2'), _ad('3')], carousel: true);
+        expect(find.byType(AnimatedContainer), findsNWidgets(3));
+        expect(find.text('إعلان 1'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 6));
+        await tester.pumpAndSettle();
+        expect(find.text('إعلان 2'), findsOneWidget);
+        expect(views(), [('1', AdEventKind.view), ('2', AdEventKind.view)]);
+      },
+    );
 
     testWidgets('the carousel does not turn by itself for screen readers', (
       tester,
     ) async {
-      await pump(tester, [_ad('1'), _ad('2')], carousel: true, screenReader: true);
+      await pump(
+        tester,
+        [_ad('1'), _ad('2')],
+        carousel: true,
+        screenReader: true,
+      );
       await tester.pump(const Duration(seconds: 13));
       await tester.pumpAndSettle();
       expect(find.text('إعلان 1'), findsOneWidget);
@@ -380,10 +446,213 @@ void main() {
           PartnerBranch.fromJson({'id': branch, 'name': branch}),
       ],
     );
-    final partners = [partner('p1', ['b1', 'b2']), partner('p2', [])];
+    final partners = [
+      partner('p1', ['b1', 'b2']),
+      partner('p2', []),
+    ];
     expect(partnerForStore('b2', partners)?.id, 'p1');
     expect(partnerForStore('p2', partners)?.id, 'p2');
     expect(partnerForStore('missing', partners), isNull);
     expect(partnerForStore('', partners), isNull);
   });
+
+  group('openSponsoredAd', () {
+    PartnerSummary legacy(
+      String id,
+      String name, [
+      List<String> branches = const [],
+    ]) => PartnerSummary(
+      id: id,
+      slug: id,
+      name: name,
+      category: '',
+      discount: 0,
+      imageUrl: '',
+      description: '',
+      location: '',
+      featured: false,
+      branches: [
+        for (final branch in branches)
+          PartnerBranch.fromJson({'id': branch, 'name': branch}),
+      ],
+    );
+
+    SponsoredAd partnerAd(String storeId) => SponsoredAd(
+      id: 'ad',
+      slot: AdSlot.homeTop,
+      title: 't',
+      imageUrl: 'http://img/a.png',
+      destination: AdDestination.partner,
+      storeId: storeId,
+    );
+
+    late JovxController controller;
+    late List<Route<dynamic>> pushed;
+    late Future<bool> Function(SponsoredAd, PartnerDirectoryRepository) open;
+
+    Future<void> pump(
+      WidgetTester tester,
+      List<PartnerSummary> partners,
+    ) async {
+      controller = JovxController()
+        ..catalog = PublicCatalog(partners: partners, membershipPrice: 0);
+      pushed = [];
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorObservers: [_Observer(pushed)],
+          home: Builder(
+            builder: (context) {
+              open = (ad, directory) => openSponsoredAd(
+                context,
+                controller,
+                ad,
+                directory: directory,
+              );
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      pushed.clear();
+    }
+
+    PartnerDetailsScreen screenOf(WidgetTester tester) {
+      final route = pushed.single as MaterialPageRoute<dynamic>;
+      return route.builder(tester.element(find.byType(SizedBox)))
+          as PartnerDetailsScreen;
+    }
+
+    testWidgets('a legacy match opens at once, without reading the directory', (
+      tester,
+    ) async {
+      await pump(tester, [
+        legacy('p1', 'مطعم', ['b1']),
+      ]);
+      final directory = _Directory(const []);
+      final future = open(partnerAd('b1'), directory);
+      // Pushed before any wait.
+      expect(pushed, hasLength(1));
+      expect(await future, isTrue);
+      expect(directory.calls, 0);
+      expect(screenOf(tester).partner.id, 'p1');
+      expect(screenOf(tester).springPartnerId, isNull);
+    });
+
+    testWidgets(
+      'no legacy match: the Spring store opens with its partner id and tier',
+      (tester) async {
+        await pump(tester, [legacy('p1', 'آخر')]);
+        final directory = _Directory([
+          DirectoryPage([
+            const DirectoryStore(id: 'other', name: 'غيره'),
+          ], total: 51),
+          DirectoryPage([
+            const DirectoryStore(
+              id: 's1',
+              name: 'مطعم التقوى',
+              tier: PartnerTier.gold,
+              partnerId: 'sp1',
+            ),
+          ], total: 51),
+        ]);
+        expect(await open(partnerAd('s1'), directory), isTrue);
+        expect(directory.calls, 2);
+        final screen = screenOf(tester);
+        expect(screen.partner.name, 'مطعم التقوى');
+        expect(screen.springPartnerId, 'sp1');
+        expect(screen.tier, PartnerTier.gold);
+      },
+    );
+
+    testWidgets('a store that is not found opens nothing', (tester) async {
+      await pump(tester, const []);
+      final directory = _Directory([
+        DirectoryPage([const DirectoryStore(id: 'x', name: 'x')], total: 1),
+      ]);
+      expect(await open(partnerAd('s1'), directory), isFalse);
+      expect(pushed, isEmpty);
+    });
+
+    testWidgets('a failing directory opens nothing and does not crash', (
+      tester,
+    ) async {
+      await pump(tester, const []);
+      expect(
+        await open(partnerAd('s1'), _Directory(const [], fails: true)),
+        isFalse,
+      );
+      expect(
+        await open(
+          partnerAd('s1'),
+          _Directory(const [], fails: true, unavailable: true),
+        ),
+        isFalse,
+      );
+      expect(pushed, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the lookup stops at its page cap', (tester) async {
+      await pump(tester, const []);
+      final directory = _Directory([
+        for (var i = 0; i < 10; i++)
+          DirectoryPage([DirectoryStore(id: 'x$i', name: 'x$i')], total: 1000),
+      ]);
+      expect(await open(partnerAd('s1'), directory), isFalse);
+      expect(directory.calls, adStoreLookupMaxPages);
+    });
+
+    testWidgets('a product ad opens nothing and reads nothing', (tester) async {
+      await pump(tester, const []);
+      final directory = _Directory(const []);
+      expect(
+        await open(
+          SponsoredAd(
+            id: 'p',
+            slot: AdSlot.homeTop,
+            title: 't',
+            imageUrl: '',
+            destination: AdDestination.product,
+            storeId: 's1',
+          ),
+          directory,
+        ),
+        isFalse,
+      );
+      expect(directory.calls, 0);
+      expect(pushed, isEmpty);
+    });
+  });
+}
+
+class _Observer extends NavigatorObserver {
+  _Observer(this.pushed);
+  final List<Route<dynamic>> pushed;
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      pushed.add(route);
+}
+
+class _Directory implements PartnerDirectoryRepository {
+  _Directory(this.pages, {this.fails = false, this.unavailable = false});
+  final List<DirectoryPage> pages;
+  final bool fails;
+  final bool unavailable;
+  int calls = 0;
+
+  @override
+  Future<DirectoryPage> stores({
+    double? latitude,
+    double? longitude,
+    int offset = 0,
+    DirectoryFilters filters = const DirectoryFilters(),
+  }) async {
+    final index = calls++;
+    if (unavailable) throw const PartnerDirectoryUnavailable();
+    if (fails) throw StateError('network');
+    return pages[index];
+  }
+
+  @override
+  Future<List<StoreCategory>> categories() async => const [];
 }

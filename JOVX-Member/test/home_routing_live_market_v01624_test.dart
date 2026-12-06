@@ -10,7 +10,11 @@ void main() {
     expect(shell, contains('onSelectTab: _select'));
     expect(home, contains('final ValueChanged<int>? onSelectTab;'));
     expect(home, contains('onProfileTap: () => widget.onSelectTab?.call(4)'));
-    expect(home, contains('onSeeAll: () => widget.onSelectTab?.call(1)'));
+    // Both partner sections of Home open the partners tab (1): nearby sorted
+    // by nearest, featured on the whole list.
+    expect(home, contains('PartnersScreen.showNearestRequest.value = true;'));
+    expect(home, contains('PartnersScreen.showAllRequest.value = true;'));
+    expect(home, contains('widget.onSelectTab?.call(1)'));
   });
 
   test('store and partners remain controller-driven shell pages', () {

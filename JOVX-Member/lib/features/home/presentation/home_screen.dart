@@ -15,12 +15,12 @@ import '../../ads/presentation/sponsored_ad_banner.dart';
 import '../../ads/presentation/sponsored_ad_destination.dart';
 import '../../ads/presentation/sponsored_ads_controller.dart';
 import '../../partners/domain/partner_directory.dart';
-import '../../partners/domain/partner_experience_utils.dart';
 import '../../partners/presentation/partner_details_screen.dart';
 import '../../points/presentation/points_screen.dart';
 import '../../savings/presentation/savings_screen.dart';
 import '../domain/home_savings_snapshot.dart';
 import 'home_v3_widgets.dart';
+import 'home_nearby_partners_controller.dart';
 import 'home_discounts_controller.dart';
 import 'home_discounts_section.dart';
 import 'home_featured_partners_controller.dart';
@@ -41,7 +41,24 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final Stopwatch _screenWatch = Stopwatch();
-  bool locating = false;
+  late final nearby = HomeNearbyPartnersController(
+    locate: () async {
+      final position = await locateJovx();
+      return (latitude: position.latitude, longitude: position.longitude);
+    },
+    // Kept for this run only; a saved position from older versions is
+    // removed.
+    useLocation: (position) => widget.controller.saveLocalLocation(
+      position.latitude,
+      position.longitude,
+      remember: false,
+    ),
+    hasLocation: () => widget.controller.hasLocalLocation,
+    openNearest: () {
+      PartnersScreen.showNearestRequest.value = true;
+      widget.onSelectTab?.call(1);
+    },
+  )..addListener(_nearbyChanged);
   late JovxStoreController offersStore;
   final discounts = HomeDiscountsController();
   final featuredPartners = HomeFeaturedPartnersController();
@@ -148,6 +165,7 @@ class _HomeScreenState extends State<HomeScreen> {
     discounts.dispose();
     featuredPartners.dispose();
     homeAds.dispose();
+    nearby.dispose();
     super.dispose();
   }
 
@@ -170,61 +188,13 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {});
   }
 
-  Future<void> _locateNearby() async {
-    if (locating) return;
+  void _nearbyChanged() {
+    if (mounted) setState(() {});
+  }
 
-    locating = true;
-    setState(() {});
-
-    try {
-      final choice = await showDialog<String>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('استخدام الموقع'),
-          content: const Text(
-            'تذكّر موقعي: نحفظ آخر موقع على هذا الجهاز لعرض الشركاء القريبين عند العودة. لا يوجد تتبع بالخلفية. يمكنك تحديثه أو إلغاء حفظه هنا.\n'
-            'لهذه المرة: نستخدم الموقع حتى إغلاق التطبيق فقط.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('رجوع'),
-            ),
-            if (widget.controller.rememberLocalLocation)
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, 'forget'),
-                child: const Text('إلغاء حفظ الموقع'),
-              ),
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, 'once'),
-              child: const Text('لهذه المرة'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, 'remember'),
-              child: const Text('تذكّر موقعي'),
-            ),
-          ],
-        ),
-      );
-      if (!mounted || choice == null) return;
-      if (choice == 'forget') {
-        await widget.controller.forgetLocalLocation();
-        return;
-      }
-      final position = await locateJovx();
-
-      if (!mounted) return;
-      await widget.controller.saveLocalLocation(
-        position.latitude,
-        position.longitude,
-        remember: choice == 'remember',
-      );
-    } catch (error) {
-      if (mounted) showJovxLocationError(context, error);
-    } finally {
-      locating = false;
-      if (mounted) setState(() {});
-    }
+  Future<void> _showNearest(Future<Object?> Function() action) async {
+    final failure = await action();
+    if (failure != null && mounted) showJovxLocationError(context, failure);
   }
 
   Future<void> _loadSavingsSnapshot({bool manualRefresh = false}) async {
@@ -329,31 +299,6 @@ class _HomeScreenState extends State<HomeScreen> {
         savingsError.isNotEmpty;
     final pointsBalance = controller.pointsBalance;
     final partnerSource = catalog?.partners ?? const <PartnerSummary>[];
-    final hasLocation =
-        controller.userLatitude != null && controller.userLongitude != null;
-    final discoveryRows = hasLocation
-        ? partnerDiscoveryRows(
-                source: partnerSource,
-                filter: PartnerSmartFilter.nearby,
-                favorites: const <String>{},
-                query: '',
-                category: 'الكل',
-                latitude: controller.userLatitude,
-                longitude: controller.userLongitude,
-              )
-              .where(
-                (partner) =>
-                    partner.name.trim().isNotEmpty &&
-                    partnerDistanceKm(
-                          partner,
-                          latitude: controller.userLatitude,
-                          longitude: controller.userLongitude,
-                        ) !=
-                        null,
-              )
-              .take(2)
-              .toList(growable: false)
-        : const <PartnerSummary>[];
 
     return RefreshIndicator(
       onRefresh: _refresh,
@@ -437,46 +382,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 22),
                     HomeV3DiscoveryStrip(
-                      partners: discoveryRows,
-                      locationReady: hasLocation,
-                      loading: catalog == null && controller.catalogLoading,
-                      unavailable:
-                          catalog == null && controller.catalogError.isNotEmpty,
-                      locating: locating,
-                      latitude: controller.userLatitude,
-                      longitude: controller.userLongitude,
-                      onPartnerTap: _openPartner,
-                      onSeeAll: () => widget.onSelectTab?.call(1),
-                      onEnableLocation: _locateNearby,
-                      favorites:
-                          controller.experience?.favorites ?? const <String>{},
-                      onFavoriteTap: (partner) async {
-                        final saved = await controller.toggleFavorite(
-                          partner.id,
-                        );
-                        if (!mounted ||
-                            saved ||
-                            controller.experienceError.isEmpty)
-                          return;
-                        showJovxSnack(context, controller.experienceError);
-                      },
+                      locating: nearby.locating,
+                      onShowNearest: () => _showNearest(nearby.showNearest),
+                      onSeeAll: () => _showNearest(nearby.seeAll),
                     ),
-                    if (hasLocation)
-                      Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: TextButton.icon(
-                          onPressed: locating ? null : _locateNearby,
-                          icon: const Icon(
-                            Icons.edit_location_alt_outlined,
-                            size: 18,
-                          ),
-                          label: Text(
-                            controller.rememberLocalLocation
-                                ? 'الموقع المحفوظ · تعديل'
-                                : 'موقع هذه الجلسة · تعديل',
-                          ),
-                        ),
-                      ),
                   ]),
                 ),
               ),

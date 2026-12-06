@@ -7,6 +7,7 @@ import 'package:retrofit/retrofit.dart'
 
 import 'models/featured_partner_list.dart' show FeaturedPartnerList;
 import 'models/public_store.dart' as models show PublicStore;
+import 'models/public_store_category_list.dart' show PublicStoreCategoryList;
 import 'models/public_store_page.dart' show PublicStorePage;
 
 part 'public_partner_controller_client.g.dart';
@@ -43,6 +44,7 @@ abstract class PublicPartnerControllerClient {
     num? lng,
     int? offset,
     int? limit,
+    bool? openNow,
   }) async {
     final _options = (options ?? Options()).copyWith(
       method: "GET",
@@ -63,6 +65,7 @@ abstract class PublicPartnerControllerClient {
         if (lng != null) "lng": lng,
         if (offset != null) "offset": offset,
         if (limit != null) "limit": limit,
+        if (openNow != null) "openNow": openNow,
       },
       cancelToken: cancelToken,
     );
@@ -71,7 +74,7 @@ abstract class PublicPartnerControllerClient {
 
   /// Stores directory with tiers
   ///
-  /// Public. Active stores of active partners. Without an explicit sort (also with q, cityId or categoryId) the order is gold, silver, bronze, then regular; inside each tier partners take daily turns (the same order for everyone during one Damascus day, shown in 'day') and a partner's stores stay together; regular partners are by name. An explicit sort (NEAREST, DISCOUNT_DESC, NAME) is kept exactly, with no tier priority. q matches the store name, the category name or a product name (Arabic normalization). tier: FEATURED (gold, silver, bronze), GOLD, SILVER, BRONZE or REGULAR. lat and lng come together; NEAREST needs both and distanceMeters is set whenever they are given. 400 INVALID_QUERY for a bad sort, tier, limit, offset, text longer than 100, one of lat/lng alone, or NEAREST without both. Each store carries its partner's id and rating (ratingAverage null and ratingCount 0 while the partner has no visible rating).
+  /// Public. Active stores of active partners. Without an explicit sort (also with q, cityId or categoryId) the order is gold, silver, bronze, then regular; inside each tier partners take daily turns (the same order for everyone during one Damascus day, shown in 'day') and a partner's stores stay together; regular partners are by name. An explicit sort (NEAREST, DISCOUNT_DESC, NAME) is kept exactly, with no tier priority. q matches the store name, the category name or a product name (Arabic normalization). tier: FEATURED (gold, silver, bronze), GOLD, SILVER, BRONZE or REGULAR. lat and lng come together; NEAREST needs both and distanceMeters is set whenever they are given. 400 INVALID_QUERY for a bad sort, tier, limit, offset, text longer than 100, one of lat/lng alone, or NEAREST without both. openNow=true keeps only the stores open at this moment in Asia/Damascus time, from their weekly hours: the opening time is included and the closing time is not; a closing time before the opening time passes midnight (open from opensAt until closesAt the next day, so just after midnight the previous day's late hours count); a closed day has no hours; a store with no hours entered is left out. opensAt equal to closesAt cannot be saved (INVALID_STORE_HOURS), so it never occurs. openNow combines with every other filter and sort, and total counts after it; absent or false filters nothing; any other value is 400 INVALID_QUERY. Stores of a hidden category are listed like any other. Each store carries its partner's id and rating (ratingAverage null and ratingCount 0 while the partner has no visible rating).
   @GET('/api/v1/public/stores')
   Future<PublicStorePage> publicStores({
     @Extras()
@@ -107,6 +110,60 @@ abstract class PublicPartnerControllerClient {
 
     /// 1 to 50 (default 20)
     @Query('limit') int? limit,
+
+    /// true: only stores open now (Asia/Damascus); false or absent: no filter
+    @Query('openNow') bool? openNow,
+  });
+  Future<PublicStoreCategoryList> _publicStoreCategoriesWithOptions({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/v1/public/store-categories",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return PublicStoreCategoryList.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  /// Store categories of the member app
+  ///
+  /// Public. Visible categories in the order administration set, each with how many stores GET /api/v1/public/stores lists in it (active store of an active partner). Hidden categories and categories without such a store are left out. iconUrl is null for a category without an icon.
+  @GET('/api/v1/public/store-categories')
+  Future<PublicStoreCategoryList> publicStoreCategories({
+    @Extras()
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    @CancelRequest() CancelToken? cancelToken,
+    Options? options,
   });
 
   /// Deprecated: flat list of stores
@@ -149,6 +206,47 @@ abstract class PublicPartnerControllerClient {
         .toList();
   }
 
+  Future<String> storeCategoryIcon({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String categoryId,
+    required String file,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(categoryId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(file))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/v1/public/images/store-categories/" +
+          Uri.encodeComponent(categoryId) +
+          "/" +
+          Uri.encodeComponent(file),
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return response.data as String;
+  }
+
   Future<FeaturedPartnerList> _publicFeaturedPartnersWithOptions({
     Map<String, Object?> extra = const {
       "openapi.servers": [
@@ -186,7 +284,7 @@ abstract class PublicPartnerControllerClient {
 
   /// Home: featured partners
   ///
-  /// Public. Up to 6 featured partners (gold, then silver, then bronze, with the same daily turns as the stores list), already in display order, one card per partner with its first store and how many stores it has in the chosen city (or in all). The 'view all' page is GET /public/stores?tier=FEATURED (same cityId). Each card carries its partner's id and rating like the stores list. 400 INVALID_QUERY when limit is outside 1-6.
+  /// Public. Up to 3 gold partners only (never silver or bronze), with the same daily turns as the gold partners of the stores list, already in display order: on the same day and cityId they are the first gold partners of GET /public/stores in its default order. One card per partner with its first store and how many stores it has in the chosen city (or in all). Fewer gold partners give fewer cards; none gives an empty list. Each card carries its partner's id and rating like the stores list. limit is accepted from 1 to 6 for older apps, but at most 3 cards come back. 400 INVALID_QUERY when limit is outside 1-6.
   @GET('/api/v1/public/home/featured-partners')
   Future<FeaturedPartnerList> publicFeaturedPartners({
     @Extras()
@@ -205,7 +303,7 @@ abstract class PublicPartnerControllerClient {
     Options? options,
     @Query('cityId') String? cityId,
 
-    /// 1 to 6 (default 6)
+    /// 1 to 6 (default 3); at most 3 cards come back
     @Query('limit') int? limit,
   });
 }
@@ -238,6 +336,7 @@ class _PublicPartnerControllerClientWithOptions
     num? lng,
     int? offset,
     int? limit,
+    bool? openNow,
   }) {
     return options == null
         ? super.publicStores(
@@ -253,6 +352,7 @@ class _PublicPartnerControllerClientWithOptions
             lng: lng,
             offset: offset,
             limit: limit,
+            openNow: openNow,
           )
         : _publicStoresWithOptions(
             extra: extra,
@@ -267,6 +367,36 @@ class _PublicPartnerControllerClientWithOptions
             lng: lng,
             offset: offset,
             limit: limit,
+            openNow: openNow,
+          );
+  }
+
+  @override
+  Future<PublicStoreCategoryList> publicStoreCategories({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+  }) {
+    return options == null
+        ? super.publicStoreCategories(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+          )
+        : _publicStoreCategoriesWithOptions(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
           );
   }
 

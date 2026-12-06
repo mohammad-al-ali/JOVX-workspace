@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -13,6 +14,7 @@ import 'package:jovx_flutter_clean/features/partners/domain/partner_directory.da
 import 'package:jovx_flutter_clean/features/partners/presentation/partner_directory_controller.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/partner_tier_frame.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/partners_screen.dart';
+import 'package:jovx_flutter_clean/features/partners/presentation/jovx_partner_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Server implements HttpClientAdapter {
@@ -56,7 +58,13 @@ class _NoTokens implements spring.TokenStore {
   final server = _Server(answer);
   final dio = spring.createJovxDio(baseUrl: 'http://test', tokens: _NoTokens())
     ..httpClientAdapter = server;
-  return (SpringPartnerDirectoryRepository(api: spring.JovxApi(dio)), server);
+  return (
+    SpringPartnerDirectoryRepository(
+      api: spring.JovxApi(dio),
+      baseUrl: 'http://test',
+    ),
+    server,
+  );
 }
 
 Map<String, Object?> _item(String id, {String? tier, int? distance}) => {
@@ -77,20 +85,21 @@ DirectoryStore _store(
   String? partnerId,
   double? average,
   int ratings = 0,
-}) =>
-    DirectoryStore(
-      id: id,
-      name: 'متجر $id',
-      category: 'الطعام',
-      discountPercent: 10,
-      tier: tier,
-      latitude: 33.5,
-      longitude: 36.3,
-      distanceMeters: distance,
-      partnerId: partnerId,
-      ratingAverage: average,
-      ratingCount: ratings,
-    );
+  String category = 'الطعام',
+  double discount = 10,
+}) => DirectoryStore(
+  id: id,
+  name: 'متجر $id',
+  category: category,
+  discountPercent: discount,
+  tier: tier,
+  latitude: 33.5,
+  longitude: 36.3,
+  distanceMeters: distance,
+  partnerId: partnerId,
+  ratingAverage: average,
+  ratingCount: ratings,
+);
 
 PartnerSummary _legacy(
   String id,
@@ -119,21 +128,101 @@ PartnerSummary _legacy(
   ],
 );
 
+/// Answers like the server: the whole list with the default filters, the
+/// filtered list otherwise (the category is matched by name here).
 class _Directory implements PartnerDirectoryRepository {
-  _Directory(this.pages, {this.unavailable = false});
+  _Directory(
+    this.pages, {
+    this.unavailable = false,
+    this.searches = const {},
+    this.searchFails = false,
+    this.categoryList = const [],
+    this.open = const {},
+  });
   final List<DirectoryPage> pages;
   final bool unavailable;
+
+  /// The server's answer to each search text; others find nothing.
+  final Map<String, List<DirectoryStore>> searches;
+  final bool searchFails;
+  final List<StoreCategory> categoryList;
+
+  /// Ids of the stores open now.
+  final Set<String> open;
+
+  /// When set, a filtered request waits for the completer of its text.
+  Map<String, Completer<void>>? holds;
   final asked = <(double?, double?, int)>[];
+  final applied = <(DirectoryFilters, double?, double?)>[];
+  int _page = 0;
+
+  /// The search texts sent.
+  List<String> get searched => [
+    for (final (filters, _, _) in applied)
+      if (filters.text.isNotEmpty) filters.text,
+  ];
+
+  List<DirectoryStore> get _everyone => [
+    for (final page in pages) ...page.items,
+  ];
 
   @override
   Future<DirectoryPage> stores({
     double? latitude,
     double? longitude,
     int offset = 0,
+    DirectoryFilters filters = const DirectoryFilters(),
   }) async {
-    asked.add((latitude, longitude, offset));
-    if (unavailable) throw const PartnerDirectoryUnavailable();
-    return pages[asked.length - 1];
+    if (filters.isDefault) {
+      asked.add((latitude, longitude, offset));
+      if (unavailable) throw const PartnerDirectoryUnavailable();
+      final index = offset == 0 ? 0 : _page;
+      _page = index + 1;
+      return pages[index];
+    }
+    applied.add((filters, latitude, longitude));
+    await holds?[filters.text]?.future;
+    if (searchFails) throw StateError('offline');
+    var found = filters.text.isEmpty
+        ? _everyone
+        : (searches[filters.text] ?? const <DirectoryStore>[]);
+    found = [
+      for (final store in found)
+        if ((filters.categoryId == null ||
+                store.category == filters.categoryId) &&
+            switch (filters.tier) {
+              DirectoryTierFilter.any => true,
+              DirectoryTierFilter.featured => store.tier != null,
+              DirectoryTierFilter.gold => store.tier == PartnerTier.gold,
+              DirectoryTierFilter.silver => store.tier == PartnerTier.silver,
+              DirectoryTierFilter.bronze => store.tier == PartnerTier.bronze,
+            } &&
+            (!filters.openNow || open.contains(store.id)))
+          store,
+    ];
+    final located = latitude != null && longitude != null;
+    switch (filters.sort) {
+      case DirectorySort.nearest when located:
+        found.sort(
+          (a, b) => (a.distanceMeters ?? 1 << 30).compareTo(
+            b.distanceMeters ?? 1 << 30,
+          ),
+        );
+      case DirectorySort.discount:
+        found.sort((a, b) => b.discountPercent.compareTo(a.discountPercent));
+      case DirectorySort.name:
+        found.sort((a, b) => a.name.compareTo(b.name));
+      default:
+    }
+    return DirectoryPage(found, total: found.length);
+  }
+
+  int categoriesAsked = 0;
+
+  @override
+  Future<List<StoreCategory>> categories() async {
+    categoriesAsked++;
+    return categoryList;
   }
 }
 
@@ -174,6 +263,19 @@ void main() {
       expect(page.total, 2);
       expect(page.items.map((s) => s.tier), [PartnerTier.gold, null]);
       expect(page.items.first.distanceKm, 1.2);
+      expect(query.containsKey('q'), isFalse);
+    });
+
+    test('sends the search text, trimmed, as q', () async {
+      final (repository, server) = _api(
+        (_) => (200, {'total': 0, 'offset': 0, 'limit': 50, 'items': []}),
+      );
+      await repository.stores(
+        filters: const DirectoryFilters(text: '  غسالة '),
+      );
+      await repository.stores(filters: const DirectoryFilters(text: '   '));
+      expect(server.requests.first.queryParameters['q'], 'غسالة');
+      expect(server.requests.last.queryParameters.containsKey('q'), isFalse);
     });
 
     // The production answer of 2026-12-03, empty fields sent as null. The
@@ -326,6 +428,78 @@ void main() {
       expect(query.containsKey('lng'), isFalse);
     });
 
+    test('sends the category, tier, order and "open now"', () async {
+      final (repository, server) = _api(
+        (_) => (200, {'total': 0, 'offset': 0, 'limit': 50, 'items': []}),
+      );
+      await repository.stores(
+        latitude: 33.5,
+        longitude: 36.3,
+        filters: const DirectoryFilters(
+          categoryId: 'c-1',
+          tier: DirectoryTierFilter.featured,
+          openNow: true,
+          sort: DirectorySort.nearest,
+        ),
+      );
+      final query = server.requests.single.queryParameters;
+      expect(query['categoryId'], 'c-1');
+      expect(query['tier'], 'FEATURED');
+      expect(query['openNow'], true);
+      expect(query['sort'], 'NEAREST');
+    });
+
+    test('asks no nearest order without a location', () async {
+      final (repository, server) = _api(
+        (_) => (200, {'total': 0, 'offset': 0, 'limit': 50, 'items': []}),
+      );
+      await repository.stores(
+        filters: const DirectoryFilters(sort: DirectorySort.nearest),
+      );
+      await repository.stores(
+        filters: const DirectoryFilters(sort: DirectorySort.discount),
+      );
+      expect(
+        server.requests.first.queryParameters.containsKey('sort'),
+        isFalse,
+      );
+      expect(
+        server.requests.first.queryParameters.containsKey('openNow'),
+        isFalse,
+      );
+      expect(server.requests.last.queryParameters['sort'], 'DISCOUNT_DESC');
+    });
+
+    test('reads the categories and completes their icon address', () async {
+      final (repository, server) = _api(
+        (_) => (
+          200,
+          {
+            'items': [
+              {
+                'id': 'c-1',
+                'name': ' الطعام ',
+                'iconUrl': '/media/food.png',
+                'storeCount': 4,
+              },
+              {'id': 'c-2', 'name': 'الصحة', 'storeCount': 1},
+            ],
+          },
+        ),
+      );
+      final categories = await repository.categories();
+      expect(server.requests.single.path, '/api/v1/public/store-categories');
+      expect(categories.map((c) => c.name), ['الطعام', 'الصحة']);
+      expect(categories.first.iconUrl, 'http://test/media/food.png');
+      expect(categories.first.storeCount, 4);
+      expect(categories.last.iconUrl, isNull);
+    });
+
+    test('an older server has no categories', () async {
+      final (repository, _) = _api((_) => (404, {'code': 'NOT_FOUND'}));
+      expect(await repository.categories(), isEmpty);
+    });
+
     for (final status in [401, 403, 404, 405]) {
       test('a server answering $status has no directory', () async {
         final (repository, _) = _api(
@@ -438,6 +612,124 @@ void main() {
       expect(controller.status, PartnerDirectoryStatus.unavailable);
       expect(repository.asked, hasLength(1));
     });
+
+    test(
+      'a search keeps the server matches and leaves the list alone',
+      () async {
+        final repository = _Directory(
+          [
+            DirectoryPage([_store('a'), _store('b')], total: 2),
+          ],
+          searches: {
+            'غسالة': [_store('b')],
+          },
+        );
+        final controller = PartnerDirectoryController(repository);
+        await controller.load(latitude: 1, longitude: 2);
+        await controller.search('  غسالة ');
+        expect(repository.searched, ['غسالة']);
+        expect(controller.filters.text, 'غسالة');
+        expect(controller.shown!.map((s) => s.id), ['b']);
+        expect(controller.stores.map((s) => s.id), ['a', 'b']);
+
+        await controller.search('');
+        expect(controller.results, isNull);
+        expect(controller.filters.isDefault, isTrue);
+        expect(controller.shown!.map((s) => s.id), ['a', 'b']);
+        expect(repository.searched, hasLength(1));
+      },
+    );
+
+    test('only the answer to the latest request is kept', () async {
+      final repository = _Directory(
+        const [],
+        searches: {
+          'غس': [_store('a')],
+          'غسالة': [_store('b')],
+        },
+      )..holds = {'غس': Completer<void>()};
+      final controller = PartnerDirectoryController(repository);
+      final first = controller.search('غس');
+      await controller.search('غسالة');
+      repository.holds!['غس']!.complete();
+      await first;
+      expect(controller.filters.text, 'غسالة');
+      expect(controller.results!.map((s) => s.id), ['b']);
+      expect(controller.resultsLoading, isFalse);
+    });
+
+    test('a failed request says so and keeps no results', () async {
+      final repository = _Directory(const [], searchFails: true);
+      final controller = PartnerDirectoryController(repository);
+      await controller.search('غسالة');
+      expect(controller.resultsFailed, isTrue);
+      expect(controller.results, isNull);
+      expect(controller.resultsLoading, isFalse);
+    });
+
+    test('a text longer than the server accepts is cut', () async {
+      final repository = _Directory(const []);
+      final controller = PartnerDirectoryController(repository);
+      await controller.search('ب' * 150);
+      expect(
+        repository.searched.single.length,
+        PartnerDirectoryRepository.maxQueryLength,
+      );
+    });
+
+    test('loads the categories once, with the first list', () async {
+      final repository = _Directory(
+        [
+          DirectoryPage([_store('a')], total: 1),
+        ],
+        categoryList: const [StoreCategory(id: 'c', name: 'الطعام')],
+      );
+      final controller = PartnerDirectoryController(repository);
+      await controller.load();
+      await pumpEventQueue();
+      await controller.load(latitude: 1, longitude: 2);
+      expect(controller.categories.single.name, 'الطعام');
+      expect(repository.categoriesAsked, 1);
+    });
+
+    test(
+      'filters chosen before a new location are asked again for it',
+      () async {
+        final repository = _Directory([
+          DirectoryPage([
+            _store('far', distance: 9000),
+            _store('near', distance: 100),
+          ], total: 2),
+        ]);
+        final controller = PartnerDirectoryController(repository);
+        await controller.load();
+        await controller.apply(
+          const DirectoryFilters(sort: DirectorySort.nearest),
+        );
+        expect(repository.applied.last.$2, isNull);
+
+        await controller.load(latitude: 1, longitude: 2);
+        expect(repository.applied.last.$2, 1);
+        expect(controller.shown!.map((s) => s.id), ['near', 'far']);
+      },
+    );
+
+    test('reset shows the whole list in the server order', () async {
+      final repository = _Directory([
+        DirectoryPage([
+          _store('a'),
+          _store('b', tier: PartnerTier.gold),
+        ], total: 2),
+      ]);
+      final controller = PartnerDirectoryController(repository);
+      await controller.load();
+      await controller.apply(
+        const DirectoryFilters(tier: DirectoryTierFilter.featured),
+      );
+      expect(controller.shown!.map((s) => s.id), ['b']);
+      await controller.reset();
+      expect(controller.shown!.map((s) => s.id), ['a', 'b']);
+    });
   });
 
   group('partners page', () {
@@ -446,6 +738,7 @@ void main() {
       PartnerDirectoryRepository repo, {
       double width = 390,
       double textScale = 1,
+      (double, double)? location,
     }) async {
       tester.platformDispatcher.textScaleFactorTestValue = textScale;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -469,6 +762,8 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       final controller = _GuestController();
       addTearDown(controller.dispose);
+      if (location != null)
+        controller.setLocalLocation(location.$1, location.$2);
       await tester.pumpWidget(
         MaterialApp(
           home: Directionality(
@@ -504,7 +799,10 @@ void main() {
       // Gold, silver and bronze in their frames; regular has none, and there
       // is no tier pill any more.
       for (final tier in ['gold', 'silver', 'bronze']) {
-        expect(find.byKey(ValueKey('partner-tier-frame-$tier')), findsOneWidget);
+        expect(
+          find.byKey(ValueKey('partner-tier-frame-$tier')),
+          findsOneWidget,
+        );
       }
       expect(find.byType(PartnerTierFrame), findsNWidgets(3));
       expect(
@@ -527,6 +825,57 @@ void main() {
           .toList();
       expect(names, ['متجر g', 'متجر s', 'متجر b']);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'the search shows what the server matched, then the list again',
+      (tester) async {
+        final repo = _Directory(
+          [
+            DirectoryPage([_store('a'), _store('b'), _store('c')], total: 3),
+          ],
+          // "غسالة" is a product of store b only: nothing on the card says so.
+          searches: {
+            'غسالة': [_store('b')],
+          },
+        );
+        await pump(tester, repo);
+        expect(find.text('متجر a'), findsOneWidget);
+
+        await tester.enterText(
+          find.byKey(const Key('partners-search')),
+          'غسالة',
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(repo.searched, isEmpty, reason: 'waits for the typing to pause');
+        await tester.pump(PartnersScreen.searchPause);
+        await tester.pump();
+        expect(repo.searched, ['غسالة']);
+        expect(find.text('متجر b'), findsOneWidget);
+        expect(find.text('متجر a'), findsNothing);
+        expect(find.text('متجر c'), findsNothing);
+
+        await tester.tap(find.byIcon(Icons.close_rounded));
+        await tester.pump();
+        expect(find.text('متجر a'), findsOneWidget);
+        expect(find.text('متجر c'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('a failed search offers to try again', (tester) async {
+      final repo = _Directory([
+        DirectoryPage([_store('a')], total: 1),
+      ], searchFails: true);
+      await pump(tester, repo);
+      await tester.enterText(find.byKey(const Key('partners-search')), 'غسالة');
+      await tester.pump(PartnersScreen.searchPause);
+      await tester.pump();
+      expect(find.byKey(const Key('partners-search-failed')), findsOneWidget);
+      expect(find.text('متجر a'), findsNothing);
+      await tester.tap(find.text('إعادة المحاولة'));
+      await tester.pump();
+      expect(repo.searched, ['غسالة', 'غسالة']);
     });
 
     testWidgets('a rated partner shows its average and count under the name', (
@@ -606,7 +955,11 @@ void main() {
       expect(rated.height - unrated.height, lessThan(24));
     });
 
-    for (final (width, scale) in const [(338.0, 1.0), (390.0, 1.3), (338.0, 1.3)]) {
+    for (final (width, scale) in const [
+      (338.0, 1.0),
+      (390.0, 1.3),
+      (338.0, 1.3),
+    ]) {
       for (final rated in const [true, false]) {
         testWidgets('the card does not overflow at $width px, text scale '
             '$scale, ${rated ? 'with' : 'without'} a rating', (tester) async {
@@ -660,36 +1013,228 @@ void main() {
       }
     }
 
-    testWidgets('a request from Home opens the whole list in the server order', (
+    testWidgets(
+      'a request from Home opens the whole list in the server order',
+      (tester) async {
+        addTearDown(() => PartnersScreen.showAllRequest.value = false);
+        await pump(
+          tester,
+          _Directory([
+            DirectoryPage([
+              _store('g', tier: PartnerTier.gold),
+              _store('s', tier: PartnerTier.silver),
+              _store('r'),
+            ], total: 3),
+          ]),
+        );
+        // The member had narrowed the list to the featured partners.
+        await tester.tap(find.text('مميزون'));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.text('متجر r'), findsNothing);
+
+        PartnersScreen.showAllRequest.value = true;
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        final names = tester
+            .widgetList<Text>(find.textContaining('متجر '))
+            .map((text) => text.data)
+            .toList();
+        expect(names, ['متجر g', 'متجر s', 'متجر r']);
+        expect(PartnersScreen.showAllRequest.value, isFalse);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    List<String?> shownNames(WidgetTester tester) => tester
+        .widgetList<Text>(
+          find.descendant(
+            of: find.byType(JovxPartnerCard),
+            matching: find.textContaining('متجر '),
+          ),
+        )
+        .map((text) => text.data)
+        .toList();
+
+    testWidgets('the category chips come from the server, with their counts', (
       tester,
     ) async {
-      addTearDown(() => PartnersScreen.showAllRequest.value = false);
-      await pump(
-        tester,
-        _Directory([
+      final repo = _Directory(
+        [
           DirectoryPage([
-            _store('g', tier: PartnerTier.gold),
-            _store('s', tier: PartnerTier.silver),
-            _store('r'),
+            _store('a', category: 'الطعام'),
+            _store('b', category: 'الصحة'),
+            _store('c', category: 'الطعام'),
           ], total: 3),
-        ]),
+        ],
+        categoryList: const [
+          StoreCategory(id: 'الطعام', name: 'مطاعم', storeCount: 2),
+          StoreCategory(id: 'الصحة', name: 'صيدليات', storeCount: 1),
+        ],
       );
-      // The member had narrowed the list to the featured partners.
-      await tester.tap(find.text('مميزون'));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('متجر r'), findsNothing);
+      await pump(tester, repo);
+      expect(find.byKey(const Key('partners-chip-all')), findsOneWidget);
+      // No partner has a tier: no "featured" chip.
+      expect(find.byKey(const Key('partners-chip-featured')), findsNothing);
+      final food = find.byKey(const ValueKey('partners-chip-الطعام'));
+      expect(
+        find.descendant(of: food, matching: find.text('مطاعم')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: food, matching: find.text('2')),
+        findsOneWidget,
+      );
+      expect(find.text('3 شركاء'), findsOneWidget);
 
-      PartnersScreen.showAllRequest.value = true;
+      await tester.tap(food);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      final names = tester
-          .widgetList<Text>(find.textContaining('متجر '))
-          .map((text) => text.data)
-          .toList();
-      expect(names, ['متجر g', 'متجر s', 'متجر r']);
-      expect(PartnersScreen.showAllRequest.value, isFalse);
+      expect(repo.applied.last.$1.categoryId, 'الطعام');
+      expect(shownNames(tester), ['متجر a', 'متجر c']);
+      expect(find.text('شريكان'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('partners-chip-all')));
+      await tester.pump();
+      expect(shownNames(tester), ['متجر a', 'متجر b', 'متجر c']);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'the filter sheet asks the server, and each filter can be removed',
+      (tester) async {
+        final repo = _Directory(
+          [
+            DirectoryPage([
+              _store('g', tier: PartnerTier.gold),
+              _store('g2', tier: PartnerTier.gold),
+              _store('s', tier: PartnerTier.silver),
+            ], total: 3),
+          ],
+          open: {'g'},
+        );
+        await pump(tester, repo);
+        await tester.tap(find.byKey(const Key('partners-filter')));
+        await tester.pumpAndSettle();
+        // A guest has no favorites to filter.
+        expect(
+          find.byKey(const Key('partners-filter-favorites')),
+          findsNothing,
+        );
+        await tester.tap(find.byKey(const Key('partners-filter-tier-gold')));
+        await tester.tap(find.byKey(const Key('partners-filter-open-now')));
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('partners-filter-apply')));
+        await tester.pumpAndSettle();
+
+        final (filters, _, _) = repo.applied.last;
+        expect(filters.tier, DirectoryTierFilter.gold);
+        expect(filters.openNow, isTrue);
+        expect(shownNames(tester), ['متجر g']);
+        expect(find.byKey(const Key('partners-active-tier')), findsOneWidget);
+        expect(
+          find.byKey(const Key('partners-active-open-now')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('partners-filter')),
+            matching: find.text('2'),
+          ),
+          findsOneWidget,
+        );
+
+        // Removing "open now" keeps the tier.
+        await tester.tap(
+          find.descendant(
+            of: find.byKey(const Key('partners-active-open-now')),
+            matching: find.byTooltip('إزالة الفلتر'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(shownNames(tester), ['متجر g', 'متجر g2']);
+        expect(find.byKey(const Key('partners-active-open-now')), findsNothing);
+
+        await tester.tap(
+          find.descendant(
+            of: find.byKey(const Key('partners-active-tier')),
+            matching: find.byTooltip('إزالة الفلتر'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(shownNames(tester), ['متجر g', 'متجر g2', 'متجر s']);
+        expect(find.byKey(const Key('partners-active-tier')), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('the order is chosen from the results line', (tester) async {
+      final repo = _Directory([
+        DirectoryPage([
+          _store('a', discount: 5),
+          _store('b', discount: 30),
+          _store('c', discount: 15),
+        ], total: 3),
+      ]);
+      await pump(tester, repo);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('partners-sort')),
+          matching: find.text('الأنسب'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('partners-sort')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('partners-sort-discount')));
+      await tester.pumpAndSettle();
+      expect(repo.applied.last.$1.sort, DirectorySort.discount);
+      expect(shownNames(tester), ['متجر b', 'متجر c', 'متجر a']);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('partners-sort')),
+          matching: find.text('أعلى خصم'),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'a nearest request from Home sorts by distance, with each one',
+      (tester) async {
+        addTearDown(() => PartnersScreen.showNearestRequest.value = false);
+        final repo = _Directory([
+          DirectoryPage([
+            _store('far', distance: 9000, tier: PartnerTier.gold),
+            _store('none'),
+            _store('near', distance: 1200),
+          ], total: 3),
+        ]);
+        await pump(tester, repo, location: (33.5, 36.3));
+        expect(shownNames(tester), ['متجر far', 'متجر none', 'متجر near']);
+
+        PartnersScreen.showNearestRequest.value = true;
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        final (filters, latitude, _) = repo.applied.last;
+        expect(filters, const DirectoryFilters(sort: DirectorySort.nearest));
+        expect(latitude, 33.5);
+        // Stores without coordinates last, as the server orders them.
+        expect(shownNames(tester), ['متجر near', 'متجر far', 'متجر none']);
+        // The card's line is the category, then the distance when known.
+        expect(find.textContaining(' · 1.2 كم'), findsOneWidget);
+        expect(find.textContaining(' · 9.0 كم'), findsOneWidget);
+        expect(find.textContaining('كم'), findsNWidgets(2));
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('partners-sort')),
+            matching: find.text('الأقرب'),
+          ),
+          findsOneWidget,
+        );
+        expect(PartnersScreen.showNearestRequest.value, isFalse);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets('without the directory there is no featured chip', (
       tester,

@@ -37,6 +37,23 @@ public final class PartnerRepository {
     return count("SELECT COUNT(*) FROM categories WHERE id=?", category) == 1;
   }
 
+  /**
+   * A category a store may be put in: it exists and is not hidden (owner decision 2026-12-04: a hidden category
+   * disappears from the choice; stores already in it stay).
+   */
+  public boolean categoryChoosable(UUID category) {
+    return count("SELECT COUNT(*) FROM categories WHERE id=? AND NOT hidden", category) == 1;
+  }
+
+  /** The category the store is in now. */
+  public Optional<UUID> storeCategory(UUID store) {
+    return jdbc
+        .queryForList("SELECT category_id FROM partner_stores WHERE id=?", String.class, store.toString())
+        .stream()
+        .findFirst()
+        .map(UUID::fromString);
+  }
+
   public boolean addressBelongsToCity(UUID address, UUID city) {
     return count("SELECT COUNT(*) FROM addresses WHERE id=? AND city_id=?", address, city) == 1;
   }
@@ -429,7 +446,8 @@ public final class PartnerRepository {
 
   public List<Reference> categories() {
     return jdbc.query(
-        "SELECT id,name FROM categories ORDER BY name,id",
+        // Hidden categories are not offered when creating or editing a store.
+        "SELECT id,name FROM categories WHERE NOT hidden ORDER BY name,id",
         (r, i) -> new Reference(UUID.fromString(r.getString(1)), r.getString(2)));
   }
 

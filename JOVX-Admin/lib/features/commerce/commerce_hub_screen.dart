@@ -5,6 +5,8 @@ import '../../core/navigation/admin_destination.dart';
 import '../../core/theme/admin_tokens.dart';
 import '../../data/admin_repository.dart';
 import '../partner_tiers/presentation/partner_tiers_screen.dart';
+import '../store_categories/presentation/store_categories_screen.dart';
+import '../store_categories/presentation/store_categories_strings.dart';
 import '../partners/partners_screen.dart';
 import '../store/store_admin_screen.dart';
 import '../grocery/grocery_admin_screen.dart';
@@ -70,6 +72,8 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
       if (widget.capabilities.allows(AdminCapability.partners)) 0: 'الشركاء',
       if (widget.capabilities.allows(AdminCapability.partners))
         4: 'رتب الشركاء',
+      if (widget.capabilities.allows(AdminCapability.partners))
+        5: StoreCategoriesStrings.tab,
       if (widget.capabilities.allows(AdminCapability.storeCatalog))
         3: 'المتجر العام',
       if (widget.capabilities.allows(AdminCapability.storeCatalog))
@@ -133,6 +137,7 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
               repository: widget.repository,
             ),
             4 => const PartnerTiersScreen(),
+            5 => const StoreCategoriesScreen(),
             1 => StoreAdminScreen(
               key: storeKey,
               section: 'points',
