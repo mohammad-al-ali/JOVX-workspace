@@ -6,6 +6,8 @@ import 'store_controller.dart';
 import 'store_widgets.dart';
 import 'store_grid_layout.dart';
 import 'jovx_product_card.dart';
+import '../../../core/localization/jovx_store_search_strings.dart';
+import '../../../core/widgets/jovx_search_row.dart';
 import '../../../core/design/jovx_radius.dart';
 
 enum StoreSortMode { recommended, highestDiscount, lowestPrice, newestName }
@@ -35,11 +37,17 @@ class StoreFilterState {
       (inStockOnly ? 1 : 0) + (discountedOnly ? 1 : 0) + (sort == StoreSortMode.recommended ? 0 : 1);
 }
 
+/// The Store's search row: the shared [JovxSearchRow] of the Partners page,
+/// with the favourites and filter buttons beside the box.
 class JovxStoreSearchBar extends StatelessWidget {
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
   final VoidCallback onFavorite;
   final bool favoritesOnly;
+
+  /// How many filters are on; shown on the filter button.
+  final int filterCount;
+  final VoidCallback onFilter;
 
   const JovxStoreSearchBar({
     super.key,
@@ -47,87 +55,37 @@ class JovxStoreSearchBar extends StatelessWidget {
     required this.onChanged,
     required this.onFavorite,
     required this.favoritesOnly,
+    required this.filterCount,
+    required this.onFilter,
   });
 
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: TextField(
-            controller: controller,
-            onChanged: onChanged,
-            textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              hintText: 'ابحث عن احتياجاتك...',
-              prefixIcon: const Icon(Icons.search_rounded),
-              filled: true,
-              fillColor: Colors.white,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(JovxRadii.md),
-                borderSide: const BorderSide(color: JovxColors.lightGray),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(JovxRadii.md),
-                borderSide: const BorderSide(color: JovxColors.lightGray),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(JovxRadii.md),
-                borderSide: const BorderSide(color: JovxColors.emerald, width: 1.5),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        _SquareAction(
-          tooltip: 'المفضلة',
-          selected: favoritesOnly,
-          onTap: onFavorite,
-          icon: favoritesOnly ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-        ),
-
-      ],
-    );
-  }
-}
-
-class _SquareAction extends StatelessWidget {
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-  final bool selected;
-
-  const _SquareAction({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-    this.selected = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: selected ? JovxColors.mintSoft : Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: selected ? JovxColors.emerald : JovxColors.lightGray),
-            ),
-            child: Icon(icon, color: selected ? JovxColors.evergreen : JovxColors.ink),
-          ),
-        ),
+  Widget build(BuildContext context) => JovxSearchRow(
+    fieldKey: const Key('store-search'),
+    controller: controller,
+    hintText: JovxStoreSearchStrings.hint,
+    clearTooltip: JovxStoreSearchStrings.clear,
+    onChanged: onChanged,
+    actions: [
+      JovxSearchAction(
+        key: const Key('store-favorites'),
+        icon: favoritesOnly
+            ? Icons.favorite_rounded
+            : Icons.favorite_border_rounded,
+        tooltip: JovxStoreSearchStrings.favorites,
+        onTap: onFavorite,
+        selected: favoritesOnly,
       ),
-    );
-  }
+      JovxSearchAction(
+        key: const Key('store-filter'),
+        icon: Icons.tune_rounded,
+        tooltip: JovxStoreSearchStrings.filter,
+        onTap: onFilter,
+        selected: filterCount > 0,
+        count: filterCount,
+      ),
+    ],
+  );
 }
 
 class JovxStoreCategoryChip extends StatelessWidget {

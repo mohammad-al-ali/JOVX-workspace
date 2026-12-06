@@ -1,4 +1,3 @@
-import 'dukan_coming_soon_card.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/app/jovx_controller.dart';
@@ -7,12 +6,10 @@ import '../../../core/diagnostics/jovx_performance_telemetry.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/network/jovx_api.dart';
 import '../domain/store_models.dart';
-import '../../grocery/presentation/grocery_store_screen.dart';
 import '../../points/presentation/points_screen.dart';
 import 'store_controller.dart';
 import '../domain/store_search.dart';
 import '../../notifications/presentation/notification_bell.dart';
-import 'my_orders_entry_screen.dart';
 import 'store_product_screen.dart';
 import 'store_modern_widgets.dart';
 import 'store_grid_layout.dart';
@@ -175,17 +172,6 @@ class _StoreScreenState extends State<StoreScreen> {
 
 
 
-  Future<void> _openOrders() async {
-    if (!store.isMember) {
-      await _requireLogin();
-      return;
-    }
-    if (!mounted) return;
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => MyOrdersEntryScreen(
-      controller: store.app, initialOrderId: store.activeOrder?.backendId,
-    )));
-  }
-
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -197,27 +183,17 @@ class _StoreScreenState extends State<StoreScreen> {
         final products = _filteredProducts();
 
         final top = <Widget>[
-          _Header(
-            notificationBell: NotificationBell(controller: widget.controller),
-            filterCount: filters.activeCount,
-            onFilter: _openFilters,
-          ),
-          const SizedBox(height: 8),
-          const JovxV3PageIntro(
-            title: 'المتجر',
-            subtitle: 'تسوق من متاجر شركائنا بأسعار أعضاء JOVX',
-          ),
-          SponsoredAdBanner(
-            controller: ads,
-            padding: const EdgeInsets.only(top: 12),
-            onOpen: (ad) => openSponsoredAd(context, widget.controller, ad),
+          JovxV3BrandRow(
+            end: NotificationBell(controller: widget.controller),
           ),
           if (store.products.isNotEmpty) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             JovxStoreSearchBar(
               controller: search,
               onChanged: _onSearch,
               favoritesOnly: favoritesOnly,
+              filterCount: filters.activeCount,
+              onFilter: _openFilters,
               onFavorite: () async {
                 if (!store.isMember) {
                   await _requireLogin();
@@ -227,7 +203,7 @@ class _StoreScreenState extends State<StoreScreen> {
                 if (mounted) setState(() => favoritesOnly = !favoritesOnly);
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             SizedBox(
               height: 38,
               child: ListView.separated(
@@ -245,22 +221,15 @@ class _StoreScreenState extends State<StoreScreen> {
               ),
             ),
           ],
+          SponsoredAdBanner(
+            controller: ads,
+            padding: const EdgeInsets.only(top: 12),
+            onOpen: (ad) => openSponsoredAd(context, widget.controller, ad),
+          ),
           ...[
             const SizedBox(height: 12),
             Builder(builder: (context) {
               final shortcuts = [
-                DukanComingSoonCard(
-                  onPressed: () async {
-                    if (!store.isMember) {
-                      await _requireLogin();
-                      return;
-                    }
-                    if (!context.mounted) return;
-                    await Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const GroceryStoreScreen()),
-                    );
-                  },
-                ),
                 _StoreShortcut(
                   title: 'متجر النقاط',
                   subtitle: 'مكافآت تستبدلها بنقاطك',
@@ -284,28 +253,11 @@ class _StoreScreenState extends State<StoreScreen> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  shortcuts[0], const SizedBox(height: 12), shortcuts[1],
-                  const SizedBox(height: 12),
-                  Row(children: [
-                    Expanded(child: _StoreShortcut(
-                      title: 'طلباتي', subtitle: '', compact: true,
-                      background: const Color(0xFFE1E5E7),
-                      foreground: const Color(0xFF344047),
-                      icon: Icons.receipt_long_outlined, onPressed: _openOrders,
-                    )),
-                  ]),
+                  shortcuts[0],
                 ],
               );
             }),
           ],
-          const SizedBox(height: 20),
-          JovxStoreSectionTitle(
-            eyebrow: 'شاهد المنتجات واشترِ من محل الشريك',
-            title: 'منتجات الشركاء',
-            trailing: store.loadingCatalog || store.catalogError.isNotEmpty
-                ? null
-                : '${products.length} نتيجة',
-          ),
           if (store.loadingCatalog && store.products.isEmpty) ...[
             const SizedBox(height: 18),
             const JovxStoreSkeletonGrid(),
@@ -398,23 +350,6 @@ class _StoreScreenState extends State<StoreScreen> {
   }
 }
 
-class _Header extends StatelessWidget {
-  final Widget notificationBell;
-  final int filterCount;
-  final VoidCallback onFilter;
-  const _Header({required this.notificationBell, required this.filterCount, required this.onFilter});
-
-  @override
-  Widget build(BuildContext context) => JovxV3BrandRow(
-    start: Badge(
-      isLabelVisible: filterCount > 0, label: Text('$filterCount'),
-      child: JovxV3CircleAction(tooltip: 'فلترة وترتيب', onPressed: onFilter,
-        child: const Icon(Icons.tune_rounded)),
-    ),
-    end: notificationBell,
-  );
-}
-
 class _StoreShortcut extends StatelessWidget {
   final String title;
   final String subtitle;
@@ -422,16 +357,15 @@ class _StoreShortcut extends StatelessWidget {
   final Color background;
   final Color foreground;
   final VoidCallback onPressed;
-  final bool compact;
 
   const _StoreShortcut({required this.title, required this.subtitle,
     required this.icon, required this.background, required this.foreground,
-    required this.onPressed, this.compact = false});
+    required this.onPressed});
 
   @override
   Widget build(BuildContext context) {
     final height = 108.0 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
-    final symbol = Icon(icon, color: foreground, size: compact ? 28 : 30);
+    final symbol = Icon(icon, color: foreground, size: 30);
     return SizedBox(
       height: height,
       child: Material(
@@ -446,12 +380,8 @@ class _StoreShortcut extends StatelessWidget {
           child: InkWell(
             onTap: onPressed,
             child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 20, vertical: 12),
-              child: compact ? Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [symbol, const SizedBox(height: 8),
-                  Text(title, style: TextStyle(color: foreground, fontSize: 16, fontWeight: FontWeight.w800))],
-              ) : Row(children: [
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              child: Row(children: [
                 Container(width: 54, height: 54,
                   decoration: BoxDecoration(color: foreground.withValues(alpha: .12),
                     borderRadius: BorderRadius.circular(18)),

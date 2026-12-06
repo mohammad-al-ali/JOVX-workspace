@@ -18,7 +18,9 @@ void main() {
     expect(partners, contains('JovxV3BrandRow'));
     // The partners page has no intro line under the brand row (owner, 2026-12-02).
     expect(partners, isNot(contains('اكتشف شركاء JOVX واختر ما يناسبك')));
-    expect(store, contains("title: 'المتجر'"));
+    // The Store has no title under the brand row either (owner, 2026-12-07).
+    expect(store, contains('JovxV3BrandRow'));
+    expect(store, isNot(contains("title: 'المتجر'")));
     expect(product, contains('JovxColors.mintSoft'));
     expect(cart, contains('توفير العضوية'));
     expect(points, contains('النقاط والمكافآت'));
