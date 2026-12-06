@@ -35,6 +35,9 @@ class _Repository implements AppUpdateRepository {
   Future<String> download(AppUpdate update, {void Function(double progress)? onProgress}) async => 'file.apk';
 
   @override
+  void cancelDownload() {}
+
+  @override
   Future<void> install(String path) async => installed.add(path);
 }
 

@@ -72,6 +72,9 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   bool _checking = false;
   bool _starting = false;
 
+  /// The member stopped the running download.
+  bool _cancelled = false;
+
   /// Highest optional build the user postponed in this run, known before the store has saved it.
   int _dismissedBuild = 0;
 
@@ -167,6 +170,7 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     final update = state.update;
     if (!update.available) return;
     _starting = true;
+    _cancelled = false;
     final failures = state.failures;
     final handOffs = state.handOffs;
     AppUpdateState at(AppUpdateStage stage, {double progress = 0}) =>
@@ -185,6 +189,8 @@ class AppUpdateController extends Notifier<AppUpdateState> {
           state = at(AppUpdateStage.downloading, progress: value);
         },
       );
+      // Stopped just as the download finished: nothing is installed.
+      if (_cancelled) throw const AppUpdateFailure(AppUpdateFailureKind.cancelled);
       state = at(AppUpdateStage.installing, progress: 1);
       await repository.install(path);
       // The system installer is in front now. If the user cancels it, offer the update again;
@@ -196,6 +202,11 @@ class AppUpdateController extends Notifier<AppUpdateState> {
         handOffs: handOffs + 1,
       );
     } on Object catch (error) {
+      if (_cancelled || (error is AppUpdateFailure && error.kind == AppUpdateFailureKind.cancelled)) {
+        // Stopping is the member's choice, not a failure: the offer is shown again as before.
+        state = at(AppUpdateStage.available);
+        return;
+      }
       state = AppUpdateState(
         stage: AppUpdateStage.failed,
         update: update,
@@ -206,6 +217,14 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     } finally {
       _starting = false;
     }
+  }
+
+  /// Stops the running download. The offer is shown again, optional or required, and the
+  /// attempt is not counted as a failure. Ignored once the file went to the installer.
+  void cancel() {
+    if (state.stage != AppUpdateStage.downloading || _cancelled) return;
+    _cancelled = true;
+    ref.read(appUpdateRepositoryProvider).cancelDownload();
   }
 
   /// Hides an optional update until a newer build is offered. Ignored for a required one.

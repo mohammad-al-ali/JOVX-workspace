@@ -53,7 +53,20 @@ final class AppUpdate {
 }
 
 enum AppUpdateFailureKind {
+  /// The download failed for a reason not listed below (for example the host answered with an error).
   network,
+
+  /// The download host did not answer, or stopped sending, within the time limit.
+  timeout,
+
+  /// No connection to the download host.
+  offline,
+
+  /// The host sent more than the server announced; the download was stopped.
+  tooLarge,
+
+  /// The phone has no room left for the file.
+  storage,
 
   /// The downloaded file is not the file the server described, or is not a build of this app
   /// signed with this app's key. It is deleted, never installed.
@@ -61,6 +74,9 @@ enum AppUpdateFailureKind {
 
   /// The system installer could not be opened.
   install,
+
+  /// The member stopped the download. Not a failure: nothing is counted or shown.
+  cancelled,
 }
 
 final class AppUpdateFailure implements Exception {
@@ -79,6 +95,10 @@ abstract interface class AppUpdateRepository {
   /// Downloads and verifies the update; returns the local file path.
   /// [onProgress] receives 0..1. Throws [AppUpdateFailure].
   Future<String> download(AppUpdate update, {void Function(double progress)? onProgress});
+
+  /// Stops the running download, if any. That download then throws
+  /// [AppUpdateFailure] with [AppUpdateFailureKind.cancelled] and leaves no partial file.
+  void cancelDownload();
 
   /// Checks that the file is a build of this app signed with this app's key, then hands it
   /// to the system installer. Throws [AppUpdateFailure].

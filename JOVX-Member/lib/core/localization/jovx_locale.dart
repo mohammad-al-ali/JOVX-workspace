@@ -106,6 +106,27 @@ class JovxEntryStrings {
         ku: 'The downloaded file was damaged and was not installed. Try again.',
         en: 'The downloaded file was damaged and was not installed. Try again.',
       );
+  String get updateCancel => _pick(ar: 'إلغاء التحديث', ku: 'Cancel update', en: 'Cancel update');
+  String get updateFailedTimeout => _pick(
+        ar: 'توقف التنزيل لأن الاتصال بطيء جداً أو انقطع. حاول مجدداً على شبكة أقوى.',
+        ku: 'The download stopped because the connection was too slow or dropped. Try again on a stronger network.',
+        en: 'The download stopped because the connection was too slow or dropped. Try again on a stronger network.',
+      );
+  String get updateFailedOffline => _pick(
+        ar: 'لا يوجد اتصال بالإنترنت. اتصل بالإنترنت ثم حاول مجدداً.',
+        ku: 'There is no internet connection. Connect, then try again.',
+        en: 'There is no internet connection. Connect, then try again.',
+      );
+  String get updateFailedTooLarge => _pick(
+        ar: 'الملف أكبر من حجم التحديث المعلن، فأوقفنا التنزيل. حاول لاحقاً.',
+        ku: 'The file is larger than the announced update, so the download was stopped. Try later.',
+        en: 'The file is larger than the announced update, so the download was stopped. Try later.',
+      );
+  String get updateFailedStorage => _pick(
+        ar: 'لا توجد مساحة كافية على الهاتف. احذف بعض الملفات ثم حاول مجدداً.',
+        ku: 'There is not enough storage on the phone. Free some space, then try again.',
+        en: 'There is not enough storage on the phone. Free some space, then try again.',
+      );
   String get updateFailedInstall => _pick(
         ar: 'تعذر فتح مثبّت التطبيقات. اسمح بتثبيت التطبيقات من JOVX ثم حاول مجدداً.',
         ku: 'The installer could not be opened. Allow JOVX to install apps, then try again.',

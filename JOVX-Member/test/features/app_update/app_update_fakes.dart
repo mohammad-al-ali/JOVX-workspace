@@ -16,6 +16,8 @@ class FakeUpdateRepository implements AppUpdateRepository {
   List<double> progress = [0.5];
   int checks = 0;
   int downloads = 0;
+  int cancels = 0;
+  bool _cancelRequested = false;
   final installed = <String>[];
 
   @override
@@ -34,9 +36,22 @@ class FakeUpdateRepository implements AppUpdateRepository {
       onProgress?.call(value);
     }
     await holdDownload?.future;
+    if (_cancelRequested) {
+      _cancelRequested = false;
+      throw const AppUpdateFailure(AppUpdateFailureKind.cancelled);
+    }
     if (downloadFailure != null) throw downloadFailure!;
     onProgress?.call(1);
     return '/cache/jovx-member-${update.buildNumber}.apk';
+  }
+
+  /// Stops a held download, the way the real one stops on its cancel token.
+  @override
+  void cancelDownload() {
+    cancels++;
+    _cancelRequested = true;
+    final hold = holdDownload;
+    if (hold != null && !hold.isCompleted) hold.complete();
   }
 
   @override

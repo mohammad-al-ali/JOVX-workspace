@@ -75,6 +75,7 @@ class _AppUpdateGateState extends ConsumerState<AppUpdateGate> with WidgetsBindi
         onUpdate: controller.start,
         onLater: controller.postpone,
         onBrowser: controller.openInBrowser,
+        onCancel: controller.cancel,
       ),
     );
     if (state.blocking) {
@@ -111,6 +112,7 @@ class AppUpdatePrompt extends StatelessWidget {
     required this.onUpdate,
     required this.onLater,
     required this.onBrowser,
+    required this.onCancel,
   });
 
   final AppUpdateState state;
@@ -118,6 +120,7 @@ class AppUpdatePrompt extends StatelessWidget {
   final VoidCallback onUpdate;
   final VoidCallback onLater;
   final VoidCallback onBrowser;
+  final VoidCallback onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -128,6 +131,7 @@ class AppUpdatePrompt extends StatelessWidget {
       onUpdate: onUpdate,
       onLater: update.isRequired ? null : onLater,
       onBrowser: onBrowser,
+      onCancel: onCancel,
     );
     return ConstrainedBox(
       // Large text scales scroll inside the prompt instead of overflowing the screen.

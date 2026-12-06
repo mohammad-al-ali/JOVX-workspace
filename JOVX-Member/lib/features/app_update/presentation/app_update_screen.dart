@@ -102,6 +102,7 @@ class _AppUpdateScreenState extends ConsumerState<AppUpdateScreen> {
             strings: _strings,
             onUpdate: controller.start,
             onBrowser: controller.openInBrowser,
+            onCancel: controller.cancel,
           ),
         ],
       );

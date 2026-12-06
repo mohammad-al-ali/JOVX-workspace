@@ -269,7 +269,7 @@ void main() {
     expect(await nothingStored(), isTrue);
   });
 
-  test('a download larger than announced is cancelled and rejected', () async {
+  test('a download larger than announced is cancelled and rejected as too large', () async {
     var sent = 0;
     Stream<Uint8List> endless() async* {
       while (true) {
@@ -280,26 +280,71 @@ void main() {
     }
 
     files.respond = (_) => ResponseBody(endless(), 200);
-    expect(await failureOf(() => repository().download(update())), AppUpdateFailureKind.integrity);
+    expect(await failureOf(() => repository().download(update())), AppUpdateFailureKind.tooLarge);
     expect(await nothingStored(), isTrue);
     expect(sent, lessThan(50), reason: 'the stream is cut, not read to the end');
   });
 
-  test('a download that fails is a network failure and leaves no partial file', () async {
+  test('a download with no connection says so and leaves no partial file', () async {
     files.respond = (o) => throw DioException.connectionError(requestOptions: o, reason: 'offline');
-    expect(await failureOf(() => repository().download(update())), AppUpdateFailureKind.network);
+    expect(await failureOf(() => repository().download(update())), AppUpdateFailureKind.offline);
     expect(await nothingStored(), isTrue);
   });
 
-  test('a download that stalls times out as a network failure', () async {
+  test('a download that stalls is a timeout', () async {
     final stalled = StreamController<Uint8List>();
     addTearDown(stalled.close);
     stalled.add(Uint8List.fromList(_apk.sublist(0, 100)));
     files.respond = (_) => ResponseBody(stalled.stream, 200);
     downloader = Dio(BaseOptions(receiveTimeout: const Duration(milliseconds: 200)));
 
-    expect(await failureOf(() => repository().download(update())), AppUpdateFailureKind.network);
+    expect(await failureOf(() => repository().download(update())), AppUpdateFailureKind.timeout);
     expect(await nothingStored(), isTrue);
+  });
+
+  test('a download stopped by the member is cancelled, not failed, and leaves no partial file', () async {
+    final stalled = StreamController<Uint8List>();
+    addTearDown(stalled.close);
+    stalled.add(Uint8List.fromList(_apk.sublist(0, 100)));
+    files.respond = (_) => ResponseBody(stalled.stream, 200);
+    final repo = repository();
+    final progress = Completer<void>();
+
+    final result = failureOf(() => repo.download(update(), onProgress: (_) {
+          if (!progress.isCompleted) progress.complete();
+        }));
+    await progress.future;
+    expect(File('${updates().path}/jovx-member-2001.apk.part').existsSync(), isTrue);
+    repo.cancelDownload();
+
+    expect(await result, AppUpdateFailureKind.cancelled);
+    expect(await nothingStored(), isTrue);
+  });
+
+  test('cancel with no download running does nothing, and the next download works', () async {
+    final repo = repository()..cancelDownload();
+    expect(await repo.download(update()), endsWith('jovx-member-2001.apk'));
+  });
+
+  test('a failure says why when the error tells', () {
+    final options = RequestOptions(path: _url);
+    AppUpdateFailureKind kind(Object error) => ApiAppUpdateRepository.downloadFailureKind(error);
+    expect(kind(DioException.connectionTimeout(requestOptions: options, timeout: Duration.zero)),
+        AppUpdateFailureKind.timeout);
+    expect(kind(DioException.receiveTimeout(requestOptions: options, timeout: Duration.zero)),
+        AppUpdateFailureKind.timeout);
+    expect(kind(DioException.connectionError(requestOptions: options, reason: 'x')), AppUpdateFailureKind.offline);
+    expect(kind(const SocketException('x')), AppUpdateFailureKind.offline);
+    expect(kind(const FileSystemException('x', 'p', OSError('No space left on device', 28))),
+        AppUpdateFailureKind.storage);
+    expect(kind(DioException(requestOptions: options, error: const FileSystemException('x', 'p', OSError('', 112)))),
+        AppUpdateFailureKind.storage);
+    expect(kind(const FileSystemException('x', 'p', OSError('denied', 13))), AppUpdateFailureKind.network);
+    expect(
+      kind(DioException.badResponse(
+          statusCode: 404, requestOptions: options, response: Response(requestOptions: options, statusCode: 404))),
+      AppUpdateFailureKind.network,
+    );
   });
 
   test('an already verified download is reused and older builds are removed', () async {

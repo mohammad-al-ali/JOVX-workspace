@@ -55,6 +55,12 @@ final class ApiAppUpdateRepository implements AppUpdateRepository {
   final Future<bool> Function(String path) _openInstaller;
   final Dio _downloader;
   bool _downloading = false;
+
+  /// The running download's token, so [cancelDownload] can stop it.
+  CancelToken? _cancel;
+
+  /// The member asked to stop the running download.
+  bool _cancelRequested = false;
   bool _installing = false;
 
   /// A file was given to the system installer in this run of the app; it may still be reading it.
@@ -115,12 +121,14 @@ final class ApiAppUpdateRepository implements AppUpdateRepository {
     final part = File('${file.path}.part');
     var oversize = false;
     _downloading = true;
+    _cancelRequested = false;
+    final cancel = _cancel = CancelToken();
     try {
       try {
         await directory.create(recursive: true);
         if (await _matches(file, update)) return file.path;
         await _removeOldDownloads(directory);
-        final cancel = CancelToken();
+        if (_cancelRequested) throw const AppUpdateFailure(AppUpdateFailureKind.cancelled);
         await _downloader.download(
           update.downloadUrl,
           part.path,
@@ -135,24 +143,86 @@ final class ApiAppUpdateRepository implements AppUpdateRepository {
             onProgress?.call((received / update.sizeBytes).clamp(0.0, 1.0));
           },
         );
-      } on Object {
+      } on Object catch (error) {
         await _delete(part);
-        throw AppUpdateFailure(oversize ? AppUpdateFailureKind.integrity : AppUpdateFailureKind.network);
+        final kind = oversize
+            ? AppUpdateFailureKind.tooLarge
+            : _cancelRequested
+                ? AppUpdateFailureKind.cancelled
+                : downloadFailureKind(error);
+        _log(kind, error);
+        throw AppUpdateFailure(kind);
+      }
+      if (_cancelRequested) {
+        await _delete(part);
+        throw const AppUpdateFailure(AppUpdateFailureKind.cancelled);
       }
       if (oversize || !await _matches(part, update)) {
         await _delete(part);
-        throw const AppUpdateFailure(AppUpdateFailureKind.integrity);
+        throw AppUpdateFailure(oversize ? AppUpdateFailureKind.tooLarge : AppUpdateFailureKind.integrity);
       }
       try {
         await part.rename(file.path);
-      } on Object {
+      } on Object catch (error) {
         await _delete(part);
-        throw const AppUpdateFailure(AppUpdateFailureKind.network);
+        final kind = downloadFailureKind(error);
+        _log(kind, error);
+        throw AppUpdateFailure(kind);
       }
       return file.path;
     } finally {
       _downloading = false;
+      if (identical(_cancel, cancel)) _cancel = null;
     }
+  }
+
+  @override
+  void cancelDownload() {
+    if (!_downloading) return;
+    _cancelRequested = true;
+    final cancel = _cancel;
+    if (cancel != null && !cancel.isCancelled) cancel.cancel();
+  }
+
+  /// Why a download or its file move failed, as far as the error tells.
+  @visibleForTesting
+  static AppUpdateFailureKind downloadFailureKind(Object error) {
+    if (error is AppUpdateFailure) return error.kind;
+    if (error is FileSystemException) {
+      return _isDiskFull(error) ? AppUpdateFailureKind.storage : AppUpdateFailureKind.network;
+    }
+    if (error is SocketException) return AppUpdateFailureKind.offline;
+    if (error is DioException) {
+      return switch (error.type) {
+        DioExceptionType.connectionTimeout ||
+        DioExceptionType.receiveTimeout ||
+        DioExceptionType.sendTimeout =>
+          AppUpdateFailureKind.timeout,
+        DioExceptionType.connectionError => AppUpdateFailureKind.offline,
+        DioExceptionType.unknown when error.error != null => downloadFailureKind(error.error!),
+        _ => AppUpdateFailureKind.network,
+      };
+    }
+    return AppUpdateFailureKind.network;
+  }
+
+  /// ENOSPC on Android and Linux (28), ERROR_DISK_FULL and ERROR_HANDLE_DISK_FULL on Windows (112, 39).
+  static bool _isDiskFull(FileSystemException error) {
+    final code = error.osError?.errorCode;
+    return code == 28 || code == 112 || code == 39;
+  }
+
+  /// Says why in debug and profile builds, so a failure on a real phone can be diagnosed;
+  /// a release build stays silent. Never prints the link itself.
+  void _log(AppUpdateFailureKind kind, Object error) {
+    if (kReleaseMode || kind == AppUpdateFailureKind.cancelled) return;
+    final detail = switch (error) {
+      DioException(:final type, :final response, :final error) =>
+        'dio ${type.name}, status ${response?.statusCode ?? '-'}, cause ${error?.runtimeType ?? '-'}',
+      FileSystemException(:final osError) => 'file system error ${osError?.errorCode ?? '-'}',
+      _ => error.runtimeType.toString(),
+    };
+    debugPrint('[JOVX UPDATE] download failed (${kind.name}): $detail');
   }
 
   @override

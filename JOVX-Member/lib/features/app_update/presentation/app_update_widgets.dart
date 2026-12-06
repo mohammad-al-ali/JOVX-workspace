@@ -105,6 +105,7 @@ class AppUpdateActions extends StatelessWidget {
     required this.onUpdate,
     required this.onBrowser,
     this.onLater,
+    this.onCancel,
   });
 
   final AppUpdateState state;
@@ -114,6 +115,9 @@ class AppUpdateActions extends StatelessWidget {
 
   /// Absent when the update cannot be postponed, or on the update page.
   final VoidCallback? onLater;
+
+  /// Stops the running download; shown only while downloading.
+  final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -131,6 +135,12 @@ class AppUpdateActions extends StatelessWidget {
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall,
           ),
+          if (onCancel != null)
+            TextButton(
+              key: const Key('app-update-cancel'),
+              onPressed: onCancel,
+              child: Text(strings.updateCancel),
+            ),
           const SizedBox(height: 14),
         ],
         if (state.stage == AppUpdateStage.installing) ...[
@@ -140,6 +150,10 @@ class AppUpdateActions extends StatelessWidget {
         if (state.stage == AppUpdateStage.failed) ...[
           Text(
             switch (state.failure) {
+              AppUpdateFailureKind.timeout => strings.updateFailedTimeout,
+              AppUpdateFailureKind.offline => strings.updateFailedOffline,
+              AppUpdateFailureKind.tooLarge => strings.updateFailedTooLarge,
+              AppUpdateFailureKind.storage => strings.updateFailedStorage,
               AppUpdateFailureKind.integrity => strings.updateFailedIntegrity,
               AppUpdateFailureKind.install => strings.updateFailedInstall,
               _ => strings.updateFailedNetwork,

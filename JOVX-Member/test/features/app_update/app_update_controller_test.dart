@@ -274,4 +274,47 @@ void main() {
     expect(state().visible, isFalse);
     expect(postponed.build, 2001);
   });
+
+  test('cancel stops the download and offers the update again without counting a failure', () async {
+    repository.offer = fakeUpdate(UpdateAction.optional);
+    await controller().check();
+    repository.holdDownload = Completer<void>();
+    final running = controller().start();
+    await settle();
+    expect(state().stage, AppUpdateStage.downloading);
+
+    controller().cancel();
+    await running;
+    expect(repository.cancels, 1);
+    expect(state().stage, AppUpdateStage.available);
+    expect(state().failures, 0);
+    expect(state().failure, isNull);
+    expect(repository.installed, isEmpty);
+
+    // It can be started again at once.
+    repository.holdDownload = null;
+    await controller().start();
+    expect(repository.installed, hasLength(1));
+  });
+
+  test('a required update can be cancelled too and still blocks the app', () async {
+    repository.offer = fakeUpdate(UpdateAction.required);
+    await controller().check();
+    repository.holdDownload = Completer<void>();
+    final running = controller().start();
+    await settle();
+    controller().cancel();
+    await running;
+    expect(state().stage, AppUpdateStage.available);
+    expect(state().blocking, isTrue);
+    expect(state().failures, 0);
+  });
+
+  test('cancel is ignored when nothing is downloading', () async {
+    repository.offer = fakeUpdate(UpdateAction.optional);
+    await controller().check();
+    controller().cancel();
+    expect(repository.cancels, 0);
+    expect(state().stage, AppUpdateStage.available);
+  });
 }

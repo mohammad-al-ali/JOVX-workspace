@@ -221,4 +221,25 @@ void main() {
     expect(find.descendant(of: find.byType(AppUpdatePrompt), matching: find.byType(SingleChildScrollView)),
         findsOneWidget);
   });
+
+  testWidgets('while downloading the prompt offers to cancel, and cancelling offers the update again',
+      (tester) async {
+    repository.offer = fakeUpdate(UpdateAction.optional);
+    repository.holdDownload = Completer<void>();
+    await mount(tester);
+    await answer(tester);
+    expect(find.byKey(const Key('app-update-cancel')), findsNothing);
+
+    await tester.tap(find.text(_strings.updateNow));
+    await tester.pump();
+    expect(find.text(_strings.updateCancel), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('app-update-cancel')));
+    await tester.pump();
+    await tester.pump();
+    expect(repository.cancels, 1);
+    expect(find.byKey(const Key('app-update-cancel')), findsNothing);
+    expect(find.text(_strings.updateNow), findsOneWidget);
+    expect(find.text(_strings.updateFailedNetwork), findsNothing);
+  });
 }
