@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/design/jovx_typography.dart';
 import '../../../core/utils/jovx_currency.dart';
+import '../../../core/widgets/jovx_brand_panel.dart';
 import 'home_redesign_widgets.dart';
 
 /// Which savings total the Home card is showing.
@@ -200,291 +201,317 @@ class _HomeSavingsCardState extends State<HomeSavingsCard>
           ? const BorderRadius.vertical(bottom: Radius.circular(32))
           : BorderRadius.circular(26),
       clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          18,
-          (widget.header == null ? 16 : 0) + widget.topInset,
-          18,
-          widget.fullBleed ? 12 : 8,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+      // The brand gradient and faint JOVX mark of the other green panels
+      // (owner choice 2026-12-05, design 1).
+      child: Ink(
+        decoration: const BoxDecoration(gradient: jovxBrandGradient),
+        child: Stack(
           children: [
-            if (widget.header != null) ...[
-              widget.header!,
-              const SizedBox(height: 6),
-            ],
-            Center(
-              child: _ScopeSwitch(scope: _scope, onChanged: _select),
-            ),
-            const SizedBox(height: 18),
-            InkWell(
-              onTap: widget.onSavingsTap,
-              borderRadius: BorderRadius.circular(14),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      personal ? 'إجمالي توفيري' : 'إجمالي توفير عائلتي',
-                      style: JovxTypography.label.copyWith(
-                        color: homeCardCream.withValues(alpha: .78),
-                        fontSize: 14,
-                        fontWeight: FontWeight.w400,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          AnimatedBuilder(
-                            animation: _count,
-                            builder: (context, _) => Text(
-                              _hasValue
-                                  ? JovxCurrency.formatSyp(_shownAmount)
-                                  : '—',
-                              key: const Key('home-savings-amount'),
-                              textDirection: TextDirection.ltr,
-                              style: JovxTypography.numericDisplay.copyWith(
-                                color: homeCardCream,
-                                fontSize: 40,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            'ل.س',
-                            style: JovxTypography.label.copyWith(
-                              color: homeCardCream.withValues(alpha: .85),
-                              fontSize: 15,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+            const Positioned.fill(child: JovxBrandArtwork()),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                18,
+                (widget.header == null ? 16 : 0) + widget.topInset,
+                18,
+                widget.fullBleed ? 12 : 8,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (widget.header != null) ...[
+                    widget.header!,
+                    const SizedBox(height: 6),
                   ],
-                ),
-              ),
-            ),
-            if (_priced) ...[
-              const SizedBox(height: 12),
-              RepaintBoundary(
-                child: AnimatedBuilder(
-                  animation: _count,
-                  builder: (context, _) => CustomPaint(
-                    key: const Key('home-savings-progress'),
-                    size: const Size(double.infinity, _CapsulePainter.height),
-                    painter: _CapsulePainter(
-                      progress: _progress,
-                      shimmer: _shimmer,
-                      rtl: Directionality.of(context) == TextDirection.rtl,
-                    ),
+                  Center(
+                    child: _ScopeSwitch(scope: _scope, onChanged: _select),
                   ),
-                ),
-              ),
-              const SizedBox(height: 4),
-            ],
-            if (showHint)
-              InkWell(
-                key: const Key('home-savings-hint'),
-                onTap: canToggleHint
-                    ? () => setState(() => _showTotals = !_showTotals)
-                    : null,
-                borderRadius: BorderRadius.circular(10),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text.rich(
-                          TextSpan(
-                            text: _hint(settledProgress),
-                            children: [
-                              if (canToggleHint)
-                                // Tells the member this line switches between
-                                // "left to go" and "saved of price" on tap.
-                                WidgetSpan(
-                                  alignment: PlaceholderAlignment.middle,
-                                  child: Container(
-                                    width: 20,
-                                    height: 20,
-                                    margin: const EdgeInsetsDirectional.only(
-                                      start: 6,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: homeCardCream.withValues(
-                                        alpha: .14,
-                                      ),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: const Icon(
-                                      Icons.swap_vert_rounded,
-                                      color: homeCardGold,
-                                      size: 14,
-                                    ),
+                  const SizedBox(height: 18),
+                  InkWell(
+                    onTap: widget.onSavingsTap,
+                    borderRadius: BorderRadius.circular(14),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            personal ? 'إجمالي توفيري' : 'إجمالي توفير عائلتي',
+                            style: JovxTypography.label.copyWith(
+                              color: homeCardCream.withValues(alpha: .78),
+                              fontSize: 14,
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.baseline,
+                              textBaseline: TextBaseline.alphabetic,
+                              children: [
+                                AnimatedBuilder(
+                                  animation: _count,
+                                  builder: (context, _) => Text(
+                                    _hasValue
+                                        ? JovxCurrency.formatSyp(_shownAmount)
+                                        : '—',
+                                    key: const Key('home-savings-amount'),
+                                    textDirection: TextDirection.ltr,
+                                    style: JovxTypography.numericDisplay
+                                        .copyWith(
+                                          color: homeCardCream,
+                                          fontSize: 40,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
                                   ),
                                 ),
-                            ],
-                          ),
-                          style: JovxTypography.caption.copyWith(
-                            color: _hasValue
-                                ? homeCardCream.withValues(alpha: .92)
-                                : homeCardGold,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      if (_hasValue && _priced)
-                        AnimatedBuilder(
-                          animation: _count,
-                          builder: (context, _) => Text(
-                            '${(_progress * 100).round()}%',
-                            textDirection: TextDirection.ltr,
-                            style: JovxTypography.label.copyWith(
-                              color: homeCardGold,
-                              fontSize: 13,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'ل.س',
+                                  style: JovxTypography.label.copyWith(
+                                    color: homeCardCream.withValues(alpha: .85),
+                                    fontSize: 15,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            const SizedBox(height: 10),
-            // The points balance is a solid gold bar so it stands out from the
-            // forest panel; a band of light crosses it to show it is tappable.
-            Material(
-              key: const Key('home-savings-points-bar'),
-              color: homeCardGold,
-              borderRadius: BorderRadius.circular(999),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: widget.onPointsTap,
-                child: Stack(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(
-                        8,
-                        8,
-                        10,
-                        8,
+                        ],
                       ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 32,
-                            height: 32,
-                            decoration: const BoxDecoration(
-                              color: homeCardForest,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.stars_rounded,
-                              color: homeCardGold,
-                              size: 20,
-                            ),
+                    ),
+                  ),
+                  if (_priced) ...[
+                    const SizedBox(height: 12),
+                    RepaintBoundary(
+                      child: AnimatedBuilder(
+                        animation: _count,
+                        builder: (context, _) => CustomPaint(
+                          key: const Key('home-savings-progress'),
+                          size: const Size(
+                            double.infinity,
+                            _CapsulePainter.height,
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'رصيد نقاطي',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: JovxTypography.label.copyWith(
-                                color: _onGold,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
+                          painter: _CapsulePainter(
+                            progress: _progress,
+                            shimmer: _shimmer,
+                            rtl:
+                                Directionality.of(context) == TextDirection.rtl,
                           ),
-                          // Scales down instead of overflowing at large text
-                          // sizes.
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 160),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.baseline,
-                                textBaseline: TextBaseline.alphabetic,
-                                children: [
-                                  TweenAnimationBuilder<double>(
-                                    tween: Tween(
-                                      begin: 0,
-                                      end: math
-                                          .max(0, widget.pointsBalance)
-                                          .toDouble(),
-                                    ),
-                                    duration: _reduceMotion
-                                        ? Duration.zero
-                                        : const Duration(milliseconds: 900),
-                                    curve: Curves.easeOutCubic,
-                                    builder: (context, value, _) => Text(
-                                      JovxCurrency.formatNumber(value.round()),
-                                      key: const Key('home-savings-points'),
-                                      textDirection: TextDirection.ltr,
-                                      style: JovxTypography.numericDisplay
-                                          .copyWith(
-                                            color: _onGold,
-                                            fontSize: 22,
-                                            fontFeatures: const [
-                                              FontFeature.tabularFigures(),
-                                            ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                  ],
+                  if (showHint)
+                    InkWell(
+                      key: const Key('home-savings-hint'),
+                      onTap: canToggleHint
+                          ? () => setState(() => _showTotals = !_showTotals)
+                          : null,
+                      borderRadius: BorderRadius.circular(10),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text.rich(
+                                TextSpan(
+                                  text: _hint(settledProgress),
+                                  children: [
+                                    if (canToggleHint)
+                                      // Tells the member this line switches between
+                                      // "left to go" and "saved of price" on tap.
+                                      WidgetSpan(
+                                        alignment: PlaceholderAlignment.middle,
+                                        child: Container(
+                                          width: 20,
+                                          height: 20,
+                                          margin:
+                                              const EdgeInsetsDirectional.only(
+                                                start: 6,
+                                              ),
+                                          decoration: BoxDecoration(
+                                            color: homeCardCream.withValues(
+                                              alpha: .14,
+                                            ),
+                                            shape: BoxShape.circle,
                                           ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    'نقطة',
-                                    style: JovxTypography.caption.copyWith(
-                                      color: _onGold,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
+                                          child: const Icon(
+                                            Icons.swap_vert_rounded,
+                                            color: homeCardGold,
+                                            size: 14,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                style: JovxTypography.caption.copyWith(
+                                  color: _hasValue
+                                      ? homeCardCream.withValues(alpha: .92)
+                                      : homeCardGold,
+                                  fontSize: 13,
+                                ),
                               ),
                             ),
+                            const SizedBox(width: 8),
+                            if (_hasValue && _priced)
+                              AnimatedBuilder(
+                                animation: _count,
+                                builder: (context, _) => Text(
+                                  '${(_progress * 100).round()}%',
+                                  textDirection: TextDirection.ltr,
+                                  style: JovxTypography.label.copyWith(
+                                    color: homeCardGold,
+                                    fontSize: 13,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 10),
+                  // The points balance is a solid gold bar so it stands out from the
+                  // forest panel; a band of light crosses it to show it is tappable.
+                  Material(
+                    key: const Key('home-savings-points-bar'),
+                    color: homeCardGold,
+                    borderRadius: BorderRadius.circular(999),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: widget.onPointsTap,
+                      child: Stack(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsetsDirectional.fromSTEB(
+                              8,
+                              8,
+                              10,
+                              8,
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 32,
+                                  height: 32,
+                                  decoration: const BoxDecoration(
+                                    color: homeCardForest,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.stars_rounded,
+                                    color: homeCardGold,
+                                    size: 20,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    'رصيد نقاطي',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: JovxTypography.label.copyWith(
+                                      color: _onGold,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                // Scales down instead of overflowing at large text
+                                // sizes.
+                                ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 160,
+                                  ),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.baseline,
+                                      textBaseline: TextBaseline.alphabetic,
+                                      children: [
+                                        TweenAnimationBuilder<double>(
+                                          tween: Tween(
+                                            begin: 0,
+                                            end: math
+                                                .max(0, widget.pointsBalance)
+                                                .toDouble(),
+                                          ),
+                                          duration: _reduceMotion
+                                              ? Duration.zero
+                                              : const Duration(
+                                                  milliseconds: 900,
+                                                ),
+                                          curve: Curves.easeOutCubic,
+                                          builder: (context, value, _) => Text(
+                                            JovxCurrency.formatNumber(
+                                              value.round(),
+                                            ),
+                                            key: const Key(
+                                              'home-savings-points',
+                                            ),
+                                            textDirection: TextDirection.ltr,
+                                            style: JovxTypography.numericDisplay
+                                                .copyWith(
+                                                  color: _onGold,
+                                                  fontSize: 22,
+                                                  fontFeatures: const [
+                                                    FontFeature.tabularFigures(),
+                                                  ],
+                                                ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          'نقطة',
+                                          style: JovxTypography.caption
+                                              .copyWith(
+                                                color: _onGold,
+                                                fontSize: 12,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                const Icon(
+                                  Icons.chevron_left,
+                                  color: _onGold,
+                                  size: 20,
+                                ),
+                              ],
+                            ),
                           ),
-                          const SizedBox(width: 4),
-                          const Icon(
-                            Icons.chevron_left,
-                            color: _onGold,
-                            size: 20,
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: RepaintBoundary(
+                                child: CustomPaint(
+                                  painter: _SheenPainter(
+                                    shimmer: _shimmer,
+                                    rtl:
+                                        Directionality.of(context) ==
+                                        TextDirection.rtl,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                         ],
                       ),
                     ),
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: RepaintBoundary(
-                          child: CustomPaint(
-                            painter: _SheenPainter(
-                              shimmer: _shimmer,
-                              rtl:
-                                  Directionality.of(context) ==
-                                  TextDirection.rtl,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 4),
+                ],
               ),
             ),
-            const SizedBox(height: 4),
           ],
         ),
       ),

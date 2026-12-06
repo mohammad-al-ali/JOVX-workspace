@@ -14,6 +14,7 @@ import '../../ads/domain/sponsored_ads.dart';
 import '../../ads/presentation/sponsored_ad_banner.dart';
 import '../../ads/presentation/sponsored_ad_destination.dart';
 import '../../ads/presentation/sponsored_ads_controller.dart';
+import '../../partners/domain/partner_directory.dart';
 import '../../partners/domain/partner_experience_utils.dart';
 import '../../partners/presentation/partner_details_screen.dart';
 import '../../points/presentation/points_screen.dart';
@@ -290,7 +291,11 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _openPartner(PartnerSummary partner, [String? springPartnerId]) {
+  void _openPartner(
+    PartnerSummary partner, [
+    String? springPartnerId,
+    PartnerTier? tier,
+  ]) {
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -298,6 +303,7 @@ class _HomeScreenState extends State<HomeScreen> {
           controller: widget.controller,
           partner: partner,
           springPartnerId: springPartnerId,
+          tier: tier,
           userLatitude: widget.controller.userLatitude,
           userLongitude: widget.controller.userLongitude,
         ),
@@ -424,7 +430,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       catalogPartners: partnerSource,
                       onPartnerTap: _openPartner,
                       onSeeAll: () {
-                        PartnersScreen.showFeaturedRequest.value = true;
+                        PartnersScreen.showAllRequest.value = true;
                         widget.onSelectTab?.call(1);
                       },
                     ),

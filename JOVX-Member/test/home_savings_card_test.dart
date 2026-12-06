@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_api_client/jovx_api_client.dart' as spring;
 import 'package:jovx_flutter_clean/core/design/jovx_theme.dart';
 import 'package:jovx_flutter_clean/core/utils/jovx_currency.dart';
+import 'package:jovx_flutter_clean/core/widgets/jovx_brand_panel.dart';
 import 'package:jovx_flutter_clean/features/home/domain/home_savings_snapshot.dart';
 import 'package:jovx_flutter_clean/features/home/presentation/home_savings_card.dart';
 import 'package:jovx_flutter_clean/features/member/data/member_repository.dart';
@@ -255,4 +256,29 @@ void main() {
     expect(_amount(t), JovxCurrency.formatSyp(_personal));
     expect(_points(t), '1,850');
   });
+
+  testWidgets(
+    'the card wears the brand gradient and JOVX mark, out of the way',
+    (t) async {
+      var savingsTaps = 0;
+      await t.pumpWidget(_host(onSavingsTap: () => savingsTaps++));
+      await t.pump(const Duration(seconds: 2));
+      final card = find.byKey(const Key('home-savings-card'));
+      final art = find.descendant(
+        of: card,
+        matching: find.byType(JovxBrandArtwork),
+      );
+      expect(art, findsOneWidget);
+      final ink = t.widget<Ink>(
+        find.descendant(of: card, matching: find.byType(Ink)).first,
+      );
+      expect((ink.decoration! as BoxDecoration).gradient, jovxBrandGradient);
+      expect(
+        find.descendant(of: art, matching: find.byType(IgnorePointer)),
+        findsWidgets,
+      );
+      await t.tap(find.byKey(const Key('home-savings-amount')));
+      expect(savingsTaps, 1);
+    },
+  );
 }
