@@ -645,10 +645,14 @@ class _Directory implements PartnerDirectoryRepository {
     double? latitude,
     double? longitude,
     int offset = 0,
+    DirectoryFilters filters = const DirectoryFilters(),
   }) async {
     final index = calls++;
     if (unavailable) throw const PartnerDirectoryUnavailable();
     if (fails) throw StateError('network');
     return pages[index];
   }
+
+  @override
+  Future<List<StoreCategory>> categories() async => const [];
 }

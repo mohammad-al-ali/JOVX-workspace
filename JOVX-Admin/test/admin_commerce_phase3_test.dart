@@ -235,6 +235,9 @@ void main() {
       ),
     );
     expect(repo.calls, ['partners:::1']);
+    // The section chips scroll sideways; this one may start off screen.
+    await tester.ensureVisible(find.text('متجر النقاط'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('متجر النقاط'));
     await tester.pumpAndSettle();
     expect(repo.calls, ['partners:::1', 'store']);

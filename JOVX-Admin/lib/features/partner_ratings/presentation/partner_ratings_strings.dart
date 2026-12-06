@@ -8,6 +8,7 @@ final class PartnerRatingsStrings {
   // Entries on the partners screen.
   String get entryRatings => 'تقييمات الشركاء';
   String get entryReasons => 'أسباب التقييم';
+  String get entryPartnerRatings => 'تقييمات هذا الشريك';
 
   // Moderation list.
   String get unknownPartner => 'شريك غير معروف';
