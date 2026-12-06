@@ -11,6 +11,7 @@ import 'package:jovx_flutter_clean/features/partner_ratings/presentation/partner
 import 'package:jovx_flutter_clean/features/partners/data/partner_directory_repository.dart';
 import 'package:jovx_flutter_clean/features/partners/domain/partner_directory.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/partner_directory_controller.dart';
+import 'package:jovx_flutter_clean/features/partners/presentation/partner_tier_frame.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/partners_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -500,7 +501,20 @@ void main() {
         ]),
       );
       expect(find.text('متجر r'), findsOneWidget);
-      expect(find.byKey(const ValueKey('partner-tier-gold')), findsOneWidget);
+      // Gold, silver and bronze in their frames; regular has none, and there
+      // is no tier pill any more.
+      for (final tier in ['gold', 'silver', 'bronze']) {
+        expect(find.byKey(ValueKey('partner-tier-frame-$tier')), findsOneWidget);
+      }
+      expect(find.byType(PartnerTierFrame), findsNWidgets(3));
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('partner-card-r')),
+          matching: find.byType(PartnerTierFrame),
+        ),
+        findsNothing,
+      );
+      expect(find.text('ذهبي'), findsNothing);
       expect(find.textContaining('عملياتك'), findsNothing);
       expect(find.textContaining('اكتشف شركاء'), findsNothing);
 
@@ -646,23 +660,34 @@ void main() {
       }
     }
 
-    testWidgets('a request from Home opens the page on the featured chip', (
+    testWidgets('a request from Home opens the whole list in the server order', (
       tester,
     ) async {
-      PartnersScreen.showFeaturedRequest.value = true;
-      addTearDown(() => PartnersScreen.showFeaturedRequest.value = false);
+      addTearDown(() => PartnersScreen.showAllRequest.value = false);
       await pump(
         tester,
         _Directory([
           DirectoryPage([
             _store('g', tier: PartnerTier.gold),
+            _store('s', tier: PartnerTier.silver),
             _store('r'),
-          ], total: 2),
+          ], total: 3),
         ]),
       );
-      expect(find.text('متجر g'), findsOneWidget);
+      // The member had narrowed the list to the featured partners.
+      await tester.tap(find.text('مميزون'));
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('متجر r'), findsNothing);
-      expect(PartnersScreen.showFeaturedRequest.value, isFalse);
+
+      PartnersScreen.showAllRequest.value = true;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final names = tester
+          .widgetList<Text>(find.textContaining('متجر '))
+          .map((text) => text.data)
+          .toList();
+      expect(names, ['متجر g', 'متجر s', 'متجر r']);
+      expect(PartnersScreen.showAllRequest.value, isFalse);
       expect(tester.takeException(), isNull);
     });
 

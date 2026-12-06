@@ -11,9 +11,11 @@ class _Featured implements FeaturedPartnersRepository {
   _Featured(this.answer, {this.fails = false});
   final List<FeaturedPartner> answer;
   final bool fails;
+  final limits = <int>[];
 
   @override
   Future<List<FeaturedPartner>> featured({int limit = 6}) async {
+    limits.add(limit);
     if (fails) throw StateError('offline');
     return answer;
   }
@@ -57,7 +59,12 @@ Future<HomeFeaturedPartnersController> _pump(
   WidgetTester tester,
   FeaturedPartnersRepository repository, {
   List<PartnerSummary> legacy = const [],
-  void Function(PartnerSummary partner, String? springPartnerId)? onTap,
+  void Function(
+    PartnerSummary partner,
+    String? springPartnerId,
+    PartnerTier? tier,
+  )?
+  onTap,
   VoidCallback? onSeeAll,
   double width = 390,
   double textScale = 1,
@@ -81,7 +88,7 @@ Future<HomeFeaturedPartnersController> _pump(
               HomeFeaturedPartnersSection(
                 controller: controller,
                 catalogPartners: legacy,
-                onPartnerTap: onTap ?? (_, _) {},
+                onPartnerTap: onTap ?? (_, _, _) {},
                 onSeeAll: onSeeAll ?? () {},
               ),
             ],
@@ -112,8 +119,12 @@ void main() {
         .map((text) => text.data)
         .toList();
     expect(names, ['شريك g', 'شريك s', 'شريك b']);
-    expect(find.byKey(const ValueKey('partner-tier-gold')), findsOneWidget);
-    expect(find.byKey(const ValueKey('partner-tier-silver')), findsOneWidget);
+    // A frame per tier around the picture, and no tier pill or label.
+    for (final tier in ['gold', 'silver', 'bronze']) {
+      expect(find.byKey(ValueKey('partner-tier-frame-$tier')), findsOneWidget);
+    }
+    expect(find.text('ذهبي'), findsNothing);
+
     expect(find.text('الطعام · 3 فروع'), findsOneWidget);
     expect(find.text('الطعام · فرعان'), findsOneWidget);
     expect(find.text('20%'), findsNWidgets(3));
@@ -232,18 +243,39 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a card opens the matching catalog partner; view all asks for '
-      'the featured list', (tester) async {
+  testWidgets('Home asks the server for three partners at most', (
+    tester,
+  ) async {
+    final repository = _Featured([_partner('g', PartnerTier.gold)]);
+    await _pump(tester, repository);
+    expect(repository.limits, [3]);
+  });
+
+  testWidgets('the frame lies on the picture, inside the card', (tester) async {
+    await _pump(tester, _Featured([_partner('g', PartnerTier.gold)]));
+    final card = tester.getRect(find.byKey(const ValueKey('home-featured-g')));
+    final frame = tester.getRect(
+      find.byKey(const ValueKey('partner-tier-frame-gold')),
+    );
+    expect(card.contains(frame.topLeft), isTrue);
+    expect(frame.width, card.width);
+    expect(frame.bottom, lessThan(tester.getRect(find.text('شريك g')).top));
+  });
+
+  testWidgets('a card opens the matching catalog partner with its tier; view '
+      'all asks for the list', (tester) async {
     PartnerSummary? opened;
     String? openedPartnerId;
+    PartnerTier? openedTier;
     var seeAll = 0;
     await _pump(
       tester,
       _Featured([_partner('g', PartnerTier.gold, partnerId: 'spring-g')]),
       legacy: [_legacy('g', 'شريك g')],
-      onTap: (partner, springPartnerId) {
+      onTap: (partner, springPartnerId, tier) {
         opened = partner;
         openedPartnerId = springPartnerId;
+        openedTier = tier;
       },
       onSeeAll: () => seeAll++,
     );
@@ -251,6 +283,7 @@ void main() {
     expect(opened?.id, 'legacy-g');
     // The ratings need the Spring partner, not the legacy one.
     expect(openedPartnerId, 'spring-g');
+    expect(openedTier, PartnerTier.gold);
     await tester.tap(find.byKey(const Key('home-featured-all')));
     expect(seeAll, 1);
   });

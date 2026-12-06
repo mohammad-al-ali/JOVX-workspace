@@ -23,8 +23,10 @@ import '../../store/presentation/store_controller.dart';
 import '../../store/presentation/store_product_screen.dart';
 import '../../store/presentation/store_widgets.dart';
 import '../../store/presentation/store_member_gate.dart';
+import '../domain/partner_directory.dart';
 import '../domain/partner_experience_utils.dart';
 import 'partner_cover_template.dart';
+import 'partner_tier_frame.dart';
 import 'partner_offer_card.dart';
 import 'package:jovx_flutter_clean/core/utils/jovx_currency.dart';
 import '../../../core/design/jovx_spacing.dart';
@@ -40,6 +42,10 @@ class PartnerDetailsScreen extends StatefulWidget {
   /// directory and the featured strip do). Without it the ratings are not shown.
   final String? springPartnerId;
 
+  /// The partner's tier, when the caller knows it (the directory and the
+  /// featured strip do): gold, silver and bronze frame the header picture.
+  final PartnerTier? tier;
+
   /// Replaces the API-backed ratings repository in tests.
   final PartnerRatingsRepository? ratingsRepository;
 
@@ -50,6 +56,7 @@ class PartnerDetailsScreen extends StatefulWidget {
     this.userLatitude,
     this.userLongitude,
     this.springPartnerId,
+    this.tier,
     this.ratingsRepository,
   });
 
@@ -1188,6 +1195,8 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
                     ),
                   ),
                 ),
+                if (widget.tier != null)
+                  Positioned.fill(child: PartnerTierFrame(tier: widget.tier!)),
                 PositionedDirectional(
                   start: 10,
                   top: 10,
