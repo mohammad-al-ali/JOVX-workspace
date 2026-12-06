@@ -20,8 +20,11 @@ public final class CatalogModels {
   /**
    * Public product browsing order; NEWEST is the default. Prices compare the member price. SAVING_DESC is
    * the saved amount, DISCOUNT_PERCENT_DESC the saved share of the price (ties: the larger amount).
+   * RECOMMENDED is the Store's opening order ({@link RecommendedProducts}), ranked by the service.
    */
-  public enum ProductSort { NEWEST, PRICE_ASC, PRICE_DESC, SAVING_DESC, POINTS_DESC, NAME, DISCOUNT_PERCENT_DESC }
+  public enum ProductSort {
+    NEWEST, PRICE_ASC, PRICE_DESC, SAVING_DESC, POINTS_DESC, NAME, DISCOUNT_PERCENT_DESC, RECOMMENDED
+  }
 
   /** A validated public query: every filter is optional; text is already normalized (ArabicText). */
   public record ProductSearch(

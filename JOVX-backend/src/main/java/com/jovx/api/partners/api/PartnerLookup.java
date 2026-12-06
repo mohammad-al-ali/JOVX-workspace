@@ -35,6 +35,18 @@ public interface PartnerLookup {
   Set<UUID> employeeStores(UUID employeeAccount);
 
   /**
+   * Partners with a store members may browse (in the city, or anywhere when null), each once, in today's order of
+   * the public stores list: gold, silver and bronze in their daily turns, then regular partners by store name.
+   */
+  List<RankedPartner> dailyOrder(UUID cityId);
+
+  /**
+   * One partner in {@link #dailyOrder(UUID)}. tier: the tier in force today. homeFeatured: the partner has a card
+   * in today's Home "featured partners" section for the same city.
+   */
+  record RankedPartner(UUID partnerId, PartnerTier tier, boolean homeFeatured) {}
+
+  /**
    * status: PENDING, ACTIVE or SUSPENDED. name: the partner's store names joined. tier: the tier in force today
    * ({@link PartnerTier#REGULAR} for none or an expired one); tierExpiresOn: its last day, null when regular.
    */

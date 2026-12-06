@@ -139,7 +139,8 @@ public class PartnerDirectoryService {
     return distinct.isEmpty() ? Map.of() : ratings.summaries(distinct);
   }
 
-  private static List<DirectoryStore> rows(List<DirectoryRow> stored, java.time.LocalDate today) {
+  /** Stored rows with the tier in force today. */
+  static List<DirectoryStore> rows(List<DirectoryRow> stored, java.time.LocalDate today) {
     return stored.stream().map(r -> {
       var tier = PartnerTiers.effective(r.tier(), r.tierUntil(), today);
       return new DirectoryStore(r.id(), r.partnerId(), r.name(), r.categoryId(), r.category(),

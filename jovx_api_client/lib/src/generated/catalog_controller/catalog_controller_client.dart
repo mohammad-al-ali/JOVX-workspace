@@ -462,7 +462,7 @@ abstract class CatalogControllerClient {
     int? maxPrice,
     bool? inStock,
 
-    /// Default NEWEST. Prices compare the member price; SAVING_DESC is the saved amount, DISCOUNT_PERCENT_DESC the saved share of the price.
+    /// Default NEWEST. Prices compare the member price; SAVING_DESC is the saved amount, DISCOUNT_PERCENT_DESC the saved share of the price. RECOMMENDED is the Store's opening order: products of today's Home featured gold partners first, then the other gold, silver, bronze and regular partners; one product per partner in turn, at most four per partner before every partner had its share, categories alternating, out of stock last. The order is the same for everyone during a Damascus day, so offset and limit page through it.
     models.PublicSearchSort? sort,
     int? offset,
     int? limit,
