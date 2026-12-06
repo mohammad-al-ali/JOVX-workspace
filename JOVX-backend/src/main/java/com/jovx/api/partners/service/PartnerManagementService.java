@@ -252,7 +252,7 @@ public class PartnerManagementService {
   }
 
   private StoreCreatedResponse addStore(UUID actor, Owner owner, StoreRequest request) {
-    var data = validated(request);
+    var data = validated(request, null);
     // A pending partner's extra stores are activated together with the partner.
     String status = "ACTIVE".equals(owner.status()) ? "ACTIVE" : "PENDING";
     UUID store = UUID.randomUUID();
@@ -266,7 +266,8 @@ public class PartnerManagementService {
     if (repository.lockStore(store, owner.id()).isEmpty())
       throw error(Kind.NOT_FOUND, "STORE_NOT_FOUND");
     // Contact phone is independent of the login phone; this never touches credentials.
-    repository.updateStore(store, validated(request));
+    // The store may keep a category hidden since; it cannot move into a hidden one.
+    repository.updateStore(store, validated(request, repository.storeCategory(store).orElse(null)));
     events.publishEvent(new PartnerListingChanged());
     repository.audit(owner.id(), actor, "STORE_UPDATED", clock.instant());
   }
@@ -313,8 +314,11 @@ public class PartnerManagementService {
     repository.audit(owner.id(), actor, "STORE_HOURS_CHANGED", clock.instant());
   }
 
-  /** Normalizes optional text and checks references, map point and name. */
-  private StoreData validated(StoreRequest request) {
+  /**
+   * Normalizes optional text and checks references, map point and name. {@code current} is the store's category now
+   * (null for a new store): it is accepted even when hidden; any other category must be visible.
+   */
+  private StoreData validated(StoreRequest request, UUID current) {
     var data =
         new StoreData(
             request.name() == null ? null : request.name().strip(),
@@ -328,7 +332,7 @@ public class PartnerManagementService {
             optional(request.description()));
     String failure = data.validate();
     if (failure != null) throw error(Kind.INVALID, failure);
-    requireCategory(data.categoryId());
+    requireCategory(data.categoryId(), current);
     requireLocation(data.cityId(), data.addressId());
     return data;
   }
@@ -345,8 +349,11 @@ public class PartnerManagementService {
         .orElseThrow(() -> error(Kind.FORBIDDEN, "FORBIDDEN"));
   }
 
-  private void requireCategory(UUID category) {
-    if (!repository.categoryExists(category))
+  private void requireCategory(UUID category, UUID current) {
+    boolean ok = category != null && category.equals(current)
+        ? repository.categoryExists(category)
+        : repository.categoryChoosable(category);
+    if (!ok)
       throw error(Kind.INVALID, "INVALID_LOCATION_OR_CATEGORY");
   }
 

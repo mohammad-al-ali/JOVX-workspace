@@ -52,7 +52,7 @@ public class PartnerService {
           new PartnerDiscount(request.discountPercent());
           if (request.discountPercent().stripTrailingZeros().scale() > 2)
             throw error(Kind.INVALID, "INVALID_DISCOUNT_PRECISION");
-          if (!repository.categoryExists(request.categoryId())
+          if (!repository.categoryChoosable(request.categoryId())
               || !repository.addressBelongsToCity(request.addressId(), request.cityId()))
             throw error(Kind.INVALID, "INVALID_LOCATION_OR_CATEGORY");
           var store =

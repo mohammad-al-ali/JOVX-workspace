@@ -4002,6 +4002,30 @@ class PartnerJourneyTest {
         jdbc.update("UPDATE partner_stores SET status=? WHERE id=?",secondStatus,suspended);
     }
 
+    @Test void aHiddenCategoryLeavesTheChoiceAndTakesNoNewStoreWhileItsStoresKeepIt() throws Exception {
+        String root=superAccess(),suffix=UUID.randomUUID().toString().substring(0,8);
+        String hidden=newCategory(root,"مخفي "+suffix).text("id");
+        var owner=partner();String store=owner.created().text("storeId"),partnerPath=partnerPath(owner);
+        moveStore(store,hidden);
+        assertTrue(call("GET","/api/v1/reference-data",null,root).json().toString().contains(hidden),"visible: offered");
+        assertEquals(200,call("PUT",STORE_CATEGORIES+"/"+hidden+"/visibility",Map.of("hidden",true),root).status());
+        assertFalse(call("GET","/api/v1/reference-data",null,root).json().toString().contains(hidden),"hidden: not offered");
+
+        var registration=registration(nextPhone());registration.put("categoryId",hidden);
+        var refused=call("POST","/api/v1/admin/partners",registration,root);
+        assertEquals(400,refused.status());assertEquals("INVALID_LOCATION_OR_CATEGORY",refused.text("code"));
+        var branch=storeBody("فرع "+suffix);branch.put("categoryId",hidden);
+        assertEquals(400,call("POST","/api/v1/partner/stores",branch,owner.access()).status(),"no new store in it");
+
+        var keep=storeBody("متجر "+suffix);keep.put("categoryId",hidden);
+        assertEquals(204,call("PUT",partnerPath+"/stores/"+store,keep,root).status(),"a store already in it keeps it");
+        var other=call("POST","/api/v1/partner/stores",storeBody("فرع آخر "+suffix),owner.access());assertEquals(201,other.status());
+        assertEquals(400,call("PUT",partnerPath+"/stores/"+other.text("storeId"),keep,root).status(),"no store moves into it");
+
+        assertEquals(200,call("PUT",STORE_CATEGORIES+"/"+hidden+"/visibility",Map.of("hidden",false),root).status());
+        assertEquals(204,call("PUT",partnerPath+"/stores/"+other.text("storeId"),keep,root).status(),"shown again: open to stores");
+    }
+
     @Test void openNowFollowsTheDamascusClockOvernightHoursAndClosedDays() throws Exception {
         String root=superAccess(),category=newCategory(root,"ساعات "+UUID.randomUUID().toString().substring(0,8)).text("id");
         var night=partner();var unknown=partner();
