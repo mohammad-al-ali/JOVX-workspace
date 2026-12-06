@@ -18,7 +18,7 @@ class SponsoredAdBanner extends StatefulWidget {
   final SponsoredAdsController controller;
 
   /// Opens the ad's destination; returns whether a page was opened.
-  final bool Function(SponsoredAd ad) onOpen;
+  final Future<bool> Function(SponsoredAd ad) onOpen;
   final bool carousel;
   final double aspectRatio;
   final EdgeInsetsGeometry padding;
@@ -56,6 +56,7 @@ class _SponsoredAdBannerState extends State<SponsoredAdBanner> {
   bool _active = false;
   bool _checkScheduled = false;
   DateTime? _lastTap;
+  bool _opening = false;
   ScrollPosition? _scroll;
 
   @override
@@ -208,14 +209,27 @@ class _SponsoredAdBannerState extends State<SponsoredAdBanner> {
     );
   }
 
-  void _open(SponsoredAd ad) {
+  Future<void> _open(SponsoredAd ad) async {
+    // A tap during a lookup that is still running starts nothing.
+    if (_opening) return;
     final now = DateTime.now();
     final last = _lastTap;
     if (last != null && now.difference(last) < _tapGuard) return;
     _lastTap = now;
+    _opening = true;
+    var opened = false;
+    try {
+      if (ad.destination != AdDestination.none)
+        opened = await widget.onOpen(ad);
+    } catch (_) {
+      opened = false;
+    } finally {
+      _opening = false;
+    }
     // An ad without a destination is counted as it is; any other only when
     // its page opened.
-    if (ad.destination == AdDestination.none || widget.onOpen(ad)) {
+    if (!mounted) return;
+    if (ad.destination == AdDestination.none || opened) {
       widget.controller.clicked(ad);
     }
   }
@@ -234,9 +248,8 @@ Widget networkAdImage(SponsoredAd ad, VoidCallback loaded) => Image.network(
     }
     return child;
   },
-  errorBuilder: (_, _, _) => const Center(
-    child: Icon(Icons.image_outlined, color: Color(0xFF0F3D32)),
-  ),
+  errorBuilder: (_, _, _) =>
+      const Center(child: Icon(Icons.image_outlined, color: Color(0xFF0F3D32))),
 );
 
 class _AdTile extends StatelessWidget {
@@ -268,11 +281,7 @@ class _AdTile extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             imageBuilder(ad, () => onImageLoaded(ad)),
-            const PositionedDirectional(
-              top: 10,
-              start: 10,
-              child: _AdLabel(),
-            ),
+            const PositionedDirectional(top: 10, start: 10, child: _AdLabel()),
             PositionedDirectional(
               start: 0,
               end: 0,
@@ -299,7 +308,10 @@ class _AdTile extends StatelessWidget {
                         ad.subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white, fontSize: 12),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                        ),
                       ),
                   ],
                 ),
