@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/design/jovx_colors.dart';
-import '../../../core/design/jovx_radius.dart';
+import '../../../core/app/jovx_controller.dart';
 import '../../catalog/data/catalog_repository.dart';
-import '../../partner_ratings/presentation/partner_rating_badge.dart';
 import '../../partners/domain/featured_partners.dart';
 import '../../partners/domain/partner_directory.dart';
-import '../../partners/presentation/partner_card_parts.dart';
-import '../../partners/presentation/partner_tier_frame.dart';
+import '../../partners/presentation/jovx_partner_card.dart';
+import '../../partners/presentation/partner_favorite.dart';
 import 'home_featured_partners_controller.dart';
 import 'home_redesign_widgets.dart';
 import 'home_snap_strip.dart';
@@ -33,9 +31,13 @@ class HomeFeaturedPartnersSection extends StatelessWidget {
   onPartnerTap;
   final VoidCallback onSeeAll;
 
+  /// The signed-in member's favourites; null hides the hearts.
+  final JovxController? app;
+
   const HomeFeaturedPartnersSection({
     super.key,
     required this.controller,
+    this.app,
     required this.catalogPartners,
     required this.onPartnerTap,
     required this.onSeeAll,
@@ -43,7 +45,7 @@ class HomeFeaturedPartnersSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: controller,
+    listenable: Listenable.merge([controller, ?app]),
     builder: (context, _) {
       final featured = controller.partners;
       if (featured.isEmpty) return const SizedBox.shrink();
@@ -77,16 +79,17 @@ class HomeFeaturedPartnersSection extends StatelessWidget {
           const SizedBox(height: 10),
           LayoutBuilder(
             builder: (context, c) {
-              // Same width as the discount cards above: two and part of a
-              // third show there is more to swipe to.
-              final scale = (MediaQuery.textScalerOf(context).scale(14) / 14)
-                  .clamp(1.0, 1.5);
+              // The same width as the cards of the Partners grid.
+              final width = JovxPartnerCard.widthFor(
+                MediaQuery.sizeOf(context).width,
+              );
               return HomeSnapStrip(
                 scrollKey: const Key('home-featured-strip'),
-                itemWidth: (154.0 * scale).clamp(0.0, c.maxWidth),
+                itemWidth: width.clamp(0.0, c.maxWidth),
                 children: [
                   for (final item in featured)
                     _card(
+                      context,
                       item,
                       directoryEntries([item.store], catalogPartners).single,
                       ratingLine,
@@ -100,153 +103,28 @@ class HomeFeaturedPartnersSection extends StatelessWidget {
     },
   );
 
-  Widget _card(FeaturedPartner item, DirectoryEntry entry, bool ratingLine) =>
-      _FeaturedPartnerCard(
-        key: ValueKey('home-featured-${item.store.id}'),
-        partner: entry.partner,
-        tier: item.store.tier,
-        discountPercent: item.store.discountPercent,
-        category: item.store.category,
-        storeCount: item.storeCount,
-        ratingAverage: item.store.ratingAverage,
-        ratingCount: item.store.ratingCount,
-        ratingLine: ratingLine,
-        onTap: () =>
-            onPartnerTap(entry.partner, item.store.partnerId, item.store.tier),
-      );
-}
-
-class _FeaturedPartnerCard extends StatelessWidget {
-  final PartnerSummary partner;
-  final PartnerTier? tier;
-  final double discountPercent;
-  final String category;
-  final int storeCount;
-  final double? ratingAverage;
-  final int ratingCount;
-
-  /// Whether the card has the rating line under the name.
-  final bool ratingLine;
-  final VoidCallback onTap;
-
-  const _FeaturedPartnerCard({
-    super.key,
-    required this.partner,
-    required this.tier,
-    required this.discountPercent,
-    required this.category,
-    required this.storeCount,
-    required this.ratingAverage,
-    required this.ratingCount,
-    required this.ratingLine,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final subtitle = [
-      if (category.trim().isNotEmpty) category.trim(),
-      _stores(storeCount),
-    ].join(' · ');
-    return Material(
-      color: JovxColors.white,
-      borderRadius: BorderRadius.circular(JovxRadii.lg),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border.all(color: JovxColors.lightGray),
-            borderRadius: BorderRadius.circular(JovxRadii.lg),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AspectRatio(
-                aspectRatio: 1.65,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    PartnerCoverImage(partner: partner),
-                    if (tier != null)
-                      Positioned.fill(child: PartnerTierFrame(tier: tier!)),
-                    if (discountPercent > 0)
-                      PositionedDirectional(
-                        // Inside the frame's inner line when there is one.
-                        bottom: tier == null ? 8 : 14,
-                        end: tier == null ? 8 : 14,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: homeCardForest,
-                            borderRadius: BorderRadius.circular(JovxRadii.pill),
-                          ),
-                          child: Text(
-                            '${_percent(discountPercent)}%',
-                            textDirection: TextDirection.ltr,
-                            style: const TextStyle(
-                              color: Color(0xFFFFF9EE),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      partner.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: JovxColors.ink,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: JovxColors.gray,
-                        fontSize: 12,
-                      ),
-                    ),
-                    if (ratingLine)
-                      PartnerRatingLine(
-                        average: ratingAverage,
-                        count: ratingCount,
-                        alignment: AlignmentDirectional.centerStart,
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+  Widget _card(
+    BuildContext context,
+    FeaturedPartner item,
+    DirectoryEntry entry,
+    bool ratingLine,
+  ) {
+    final app = this.app;
+    final partner = entry.partner;
+    return JovxPartnerCard(
+      key: ValueKey('home-featured-${item.store.id}'),
+      partner: partner,
+      tier: item.store.tier,
+      discountPercent: item.store.discountPercent,
+      subtitle: JovxPartnerCard.subtitleFor(partner.category, entry.distanceKm),
+      ratingAverage: item.store.ratingAverage,
+      ratingCount: item.store.ratingCount,
+      ratingLine: ratingLine,
+      favorite: app == null ? null : partnerIsFavorite(app, partner.id),
+      onFavoriteTap: app == null
+          ? null
+          : partnerFavoriteAction(context, app, partner.id),
+      onTap: () => onPartnerTap(partner, item.store.partnerId, item.store.tier),
     );
   }
-
-  static String _percent(double value) => value == value.roundToDouble()
-      ? value.toStringAsFixed(0)
-      : value.toStringAsFixed(1);
-
-  static String _stores(int count) => switch (count) {
-    <= 1 => 'فرع واحد',
-    2 => 'فرعان',
-    <= 10 => '$count فروع',
-    _ => '$count فرعاً',
-  };
 }

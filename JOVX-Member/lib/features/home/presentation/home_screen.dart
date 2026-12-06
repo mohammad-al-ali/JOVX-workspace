@@ -427,6 +427,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     HomeDiscountsSection(controller: discounts),
                     HomeFeaturedPartnersSection(
                       controller: featuredPartners,
+                      app: controller,
                       catalogPartners: partnerSource,
                       onPartnerTap: _openPartner,
                       onSeeAll: () {

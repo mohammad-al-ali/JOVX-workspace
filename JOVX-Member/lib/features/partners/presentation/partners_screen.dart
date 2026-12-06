@@ -11,8 +11,6 @@ import '../../../core/diagnostics/jovx_performance_telemetry.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_motion.dart';
 import '../../../core/design/jovx_radius.dart';
-import '../../../core/design/jovx_component_metrics.dart';
-import '../../../core/widgets/jovx_media_frame.dart';
 import '../../../core/widgets/jovx_v3_chrome.dart';
 import '../../../core/widgets/jovx_skeleton.dart';
 import '../../ads/domain/sponsored_ads.dart';
@@ -21,14 +19,12 @@ import '../../ads/presentation/sponsored_ad_destination.dart';
 import '../../ads/presentation/sponsored_ads_controller.dart';
 import '../../catalog/data/catalog_repository.dart';
 import '../data/partner_directory_repository.dart';
-import '../../partner_ratings/presentation/partner_rating_badge.dart';
 import '../domain/partner_directory.dart';
 import '../domain/partner_experience_utils.dart';
 import 'partner_directory_controller.dart';
 import 'partner_details_screen.dart';
-import 'partner_card_parts.dart';
-import 'partner_tier_frame.dart';
-import 'partner_cover_template.dart';
+import 'jovx_partner_card.dart';
+import 'partner_favorite.dart';
 import '../../../core/widgets/jovx_snack.dart';
 import '../../../core/widgets/jovx_empty_state.dart';
 
@@ -654,28 +650,36 @@ class _PartnersScreenState extends State<PartnersScreen> {
     final columns = contentWidth < 305 ? 1 : 2;
     final hasCenteredLastCard = columns == 2 && rows.length.isOdd;
     final gridCount = hasCenteredLastCard ? rows.length - 1 : rows.length;
-    final cardWidth = columns == 1 ? contentWidth : (contentWidth - 10) / 2;
+    final cardWidth = JovxPartnerCard.widthFor(MediaQuery.sizeOf(context).width);
     final scaler = MediaQuery.textScalerOf(context);
     // The grid has one height for all its cards. The rating line is added to
     // it only when some partner shown is rated; unrated cards then keep the
     // line empty, and a grid without ratings stays as it was.
     final ratingLine = rows.any((partner) => (_entries[partner.id]?.ratingCount ?? 0) > 0);
-    final cardExtent = cardWidth / (4 / 3) +
-        scaler.scale(16.2) * 1.15 * 2 + scaler.scale(12.7) * 1.05 +
-        scaler.scale(9.5) + 45 +
-        (ratingLine ? PartnerRatingLine.heightFor(scaler) : 0);
+    final cardExtent = JovxPartnerCard.heightFor(
+      cardWidth,
+      scaler,
+      ratingLine: ratingLine,
+    ).ceilToDouble();
 
-    Widget partnerCard(PartnerSummary partner) => _PartnerGridCard(
-          key: ValueKey<String>('partner-card-${partner.id}'),
-          controller: controller,
-          partner: partner,
-          distance: _distanceOf(partner),
-          tier: _entries[partner.id]?.tier,
-          ratingAverage: _entries[partner.id]?.ratingAverage,
-          ratingCount: _entries[partner.id]?.ratingCount ?? 0,
-          ratingLine: ratingLine,
-          onTap: () => _openPartner(partner),
-        );
+    Widget partnerCard(PartnerSummary partner) {
+      return JovxPartnerCard(
+        key: ValueKey<String>('partner-card-${partner.id}'),
+        partner: partner,
+        discountPercent: partner.discount,
+        subtitle: JovxPartnerCard.subtitleFor(
+          partner.category,
+          _distanceOf(partner),
+        ),
+        tier: _entries[partner.id]?.tier,
+        ratingAverage: _entries[partner.id]?.ratingAverage,
+        ratingCount: _entries[partner.id]?.ratingCount ?? 0,
+        ratingLine: ratingLine,
+        favorite: partnerIsFavorite(controller, partner.id),
+        onFavoriteTap: partnerFavoriteAction(context, controller, partner.id),
+        onTap: () => _openPartner(partner),
+      );
+    }
 
     final slivers = <Widget>[
       SliverPadding(
@@ -861,231 +865,6 @@ class _PartnersScreenState extends State<PartnersScreen> {
       subtitle: category == 'الترفيه'
           ? 'فئة الترفيه جاهزة، ونضيف شركاءها قريباً.'
           : 'جرّب فئة ثانية أو امسح كلمات البحث.',
-    );
-  }
-}
-
-class _PartnerGridCard extends StatelessWidget {
-  final JovxController controller;
-  final PartnerSummary partner;
-  final double? distance;
-  final PartnerTier? tier;
-  final double? ratingAverage;
-  final int ratingCount;
-
-  /// Whether the card has the rating line under the name.
-  final bool ratingLine;
-  final VoidCallback onTap;
-
-  const _PartnerGridCard({
-    super.key,
-    required this.controller,
-    required this.partner,
-    required this.distance,
-    this.tier,
-    this.ratingAverage,
-    this.ratingCount = 0,
-    this.ratingLine = false,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final favorite = controller.experience?.favorites.contains(partner.id) == true;
-
-    return Material(
-      color: JovxColors.white,
-      borderRadius: BorderRadius.circular(JovxRadii.lg),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border.all(color: JovxColors.lightGray),
-            borderRadius: BorderRadius.circular(JovxRadii.lg),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              JovxMediaFrame(
-                policy: JovxMediaPolicy.partnerCover,
-                borderRadius: BorderRadius.zero,
-                builder: (context, fit, alignment) => Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    PartnerCoverImage(
-                      partner: partner,
-                      fit: fit,
-                      alignment: alignment,
-                    ),
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Color(0x08000000), Color(0x4A000000)],
-                        ),
-                      ),
-                    ),
-                    if (tier != null)
-                      Positioned.fill(child: PartnerTierFrame(tier: tier!)),
-                    Positioned(
-                      top: 9,
-                      right: 9,
-                      child: _DiscountBadge(partner: partner),
-                    ),
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      child: SizedBox.square(
-                        dimension: JovxComponentMetrics.touchTarget,
-                        child: Semantics(
-                          button: true,
-                          label: favorite ? 'إزالة من المفضلة' : 'إضافة للمفضلة',
-                          child: InkWell(
-                            onTap: controller.loggedIn
-                                ? () async {
-                                    final ok = await controller.toggleFavorite(partner.id);
-                                    if (!ok && context.mounted && controller.experienceError.isNotEmpty) {
-                                      showJovxSnack(context, controller.experienceError);
-                                    }
-                                  }
-                                : null,
-                            borderRadius: BorderRadius.circular(JovxRadii.pill),
-                            child: Center(
-                              child: Container(
-                                width: 30,
-                                height: 30,
-                                decoration: BoxDecoration(
-                                  color: JovxColors.mintSoft.withValues(alpha: .94),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: JovxColors.lightGray),
-                                ),
-                                child: Icon(
-                                  favorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                                  size: 17,
-                                  color: JovxColors.evergreen,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(9, 9, 9, 0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            Text(
-                              partner.name,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: JovxColors.ink,
-                                fontSize: 16.2,
-                                height: 1.15,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              partnerProfileSubtitle(partner),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: JovxColors.gray,
-                                fontSize: 12.7,
-                                height: 1.05,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            if (ratingLine)
-                              PartnerRatingLine(
-                                average: ratingAverage,
-                                count: ratingCount,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Container(
-                      height: 20 + MediaQuery.textScalerOf(context).scale(9.5),
-                      padding: const EdgeInsets.symmetric(horizontal: 9),
-                      decoration: const BoxDecoration(
-                        border: Border(top: BorderSide(color: JovxColors.lightGray)),
-                      ),
-                      alignment: Alignment.center,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(
-                            Icons.near_me_outlined,
-                            size: 11,
-                            color: JovxColors.gray,
-                          ),
-                          const SizedBox(width: 3),
-                          Flexible(
-                            child: Text(
-                              distance == null ? 'المسافة غير محددة' : partnerDistanceText(distance!),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 9.5,
-                                color: JovxColors.gray,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-
-/// Gold, silver or bronze ribbon on a featured partner's picture.
-class _DiscountBadge extends StatelessWidget {
-  final PartnerSummary partner;
-
-  const _DiscountBadge({required this.partner});
-
-  @override
-  Widget build(BuildContext context) {
-    final percent = '${_discount(partner.discount)}%';
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: PartnerCoverTemplate.discountBackground(partner.name),
-        borderRadius: BorderRadius.circular(JovxRadii.pill),
-      ),
-      child: Text(
-        percent,
-        textDirection: TextDirection.ltr,
-        style: TextStyle(
-          color: PartnerCoverTemplate.discountForeground(partner.name),
-          fontWeight: FontWeight.w800,
-          fontSize: 12.5,
-        ),
-      ),
     );
   }
 }

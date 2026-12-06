@@ -174,7 +174,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('تكسب 7 نقطة'), findsOneWidget);
+    expect(find.text('7 نقطة'), findsOneWidget);
     expect(find.text('123'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
