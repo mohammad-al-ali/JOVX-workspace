@@ -1,6 +1,7 @@
 package com.jovx.api.catalog.repository;
 
 import com.jovx.api.catalog.model.CatalogModels.*;
+import com.jovx.api.catalog.model.RecommendedProducts;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -87,6 +88,65 @@ public final class CatalogRepository {
    */
   public SearchPage search(List<UUID> stores, List<java.math.BigDecimal> minimums, List<Integer> pointsPercents,
       ProductSearch q, Collection<UUID> storesMatchingText) {
+    var matching = matching(stores, minimums, pointsPercents, q, storesMatchingText);
+    String order = switch (q.sort()) {
+      case NEWEST -> "created_at DESC";
+      case PRICE_ASC -> "member_price ASC";
+      case PRICE_DESC -> "member_price DESC";
+      case SAVING_DESC -> "price_amount-member_price DESC";
+      case DISCOUNT_PERCENT_DESC -> PERCENT_KEY + " DESC,price_amount-member_price DESC";
+      // What the member earns: the partner's points or the tier minimum, whichever is more.
+      case POINTS_DESC -> "effective_points DESC";
+      case NAME -> "name ASC";
+      case RECOMMENDED -> throw new IllegalArgumentException("RECOMMENDED is ranked by the service: searchKeys");
+    };
+    var args = matching.args();
+    args.add(q.limit()); args.add(q.offset());
+    String sql = matching.with() + " SELECT " + PRODUCT_COLUMNS + ",member_price,COUNT(*) OVER()" + matching.from()
+        + " ORDER BY " + order + ",id LIMIT ? OFFSET ?";
+    long[] total = {0};
+    var hits = jdbc.query(sql, (r, i) -> {
+      total[0] = r.getLong(21);
+      return new SearchHit(PRODUCT.mapRow(r, i), r.getLong(20));
+    }, args.toArray());
+    return new SearchPage(total[0], hits);
+  }
+
+  /**
+   * Every product {@link #search} would find for the same filters, reduced to what the recommended order
+   * needs, in no particular order: the service ranks them ({@link RecommendedProducts}) and reads its page
+   * with {@link #hits}. The query's sort, offset and limit are not used.
+   */
+  public List<RecommendedProducts.Item> searchKeys(List<UUID> stores, List<java.math.BigDecimal> minimums,
+      List<Integer> pointsPercents, ProductSearch q, Collection<UUID> storesMatchingText) {
+    var matching = matching(stores, minimums, pointsPercents, q, storesMatchingText);
+    return jdbc.query(matching.with() + " SELECT id,partner_id,category_id,created_at,"
+            + "(stock_tracked AND COALESCE(stock,0)=0)" + matching.from(),
+        (r, i) -> new RecommendedProducts.Item(uuid(r, 1), uuid(r, 2), uuid(r, 3), r.getTimestamp(4).toInstant(),
+            r.getBoolean(5)), matching.args().toArray());
+  }
+
+  /**
+   * The visible products among the given ids with their member price, in no particular order. A product
+   * that stopped being visible, or whose store is not listed, is left out.
+   */
+  public List<SearchHit> hits(List<UUID> stores, List<java.math.BigDecimal> minimums, Collection<UUID> products) {
+    if (products.isEmpty()) return List.of();
+    return jdbc.query("WITH s(store_id,minimum) AS (SELECT * FROM unnest(?::text[],?::numeric[]))"
+            + " SELECT " + PRODUCT_COLUMNS + ",member_price FROM (SELECT p.*,"
+            + " COALESCE(p.member_price_amount,round(p.price_amount*(100-s.minimum)/100)::bigint) AS member_price"
+            + " FROM products p JOIN s ON s.store_id=p.store_id::text"
+            + " WHERE p.deleted_at IS NULL AND p.review_status='APPROVED' AND p.published AND p.id::text = ANY(?)) x",
+        (r, i) -> new SearchHit(PRODUCT.mapRow(r, i), r.getLong(20)),
+        stores.stream().map(UUID::toString).toArray(String[]::new), minimums.toArray(java.math.BigDecimal[]::new),
+        products.stream().map(UUID::toString).toArray(String[]::new));
+  }
+
+  /** The stores, the computed columns and the filters of a public search; the caller adds what it selects. */
+  private record Matching(String with, String from, List<Object> args) {}
+
+  private static Matching matching(List<UUID> stores, List<java.math.BigDecimal> minimums,
+      List<Integer> pointsPercents, ProductSearch q, Collection<UUID> storesMatchingText) {
     var args = new ArrayList<Object>();
     args.add(stores.stream().map(UUID::toString).toArray(String[]::new));
     args.add(minimums.toArray(java.math.BigDecimal[]::new));
@@ -107,29 +167,12 @@ public final class CatalogRepository {
     var outer = new StringBuilder(" WHERE TRUE");
     if (q.minPrice() != null) { outer.append(" AND member_price>=?"); args.add(q.minPrice()); }
     if (q.maxPrice() != null) { outer.append(" AND member_price<=?"); args.add(q.maxPrice()); }
-    String order = switch (q.sort()) {
-      case NEWEST -> "created_at DESC";
-      case PRICE_ASC -> "member_price ASC";
-      case PRICE_DESC -> "member_price DESC";
-      case SAVING_DESC -> "price_amount-member_price DESC";
-      case DISCOUNT_PERCENT_DESC -> PERCENT_KEY + " DESC,price_amount-member_price DESC";
-      // What the member earns: the partner's points or the tier minimum, whichever is more.
-      case POINTS_DESC -> "effective_points DESC";
-      case NAME -> "name ASC";
-    };
-    args.add(q.limit()); args.add(q.offset());
-    String sql = "WITH s(store_id,minimum,points_percent) AS (SELECT * FROM unnest(?::text[],?::numeric[],?::int[]))"
-        + " SELECT " + PRODUCT_COLUMNS + ",member_price,COUNT(*) OVER() FROM (SELECT p.*,"
-        + " COALESCE(p.member_price_amount,round(p.price_amount*(100-s.minimum)/100)::bigint) AS member_price,"
-        + " GREATEST(p.points,round(p.price_amount::numeric*s.points_percent/100)::bigint) AS effective_points"
-        + " FROM products p JOIN s ON s.store_id=p.store_id::text" + where + ") x" + outer
-        + " ORDER BY " + order + ",id LIMIT ? OFFSET ?";
-    long[] total = {0};
-    var hits = jdbc.query(sql, (r, i) -> {
-      total[0] = r.getLong(21);
-      return new SearchHit(PRODUCT.mapRow(r, i), r.getLong(20));
-    }, args.toArray());
-    return new SearchPage(total[0], hits);
+    return new Matching(
+        "WITH s(store_id,minimum,points_percent) AS (SELECT * FROM unnest(?::text[],?::numeric[],?::int[]))",
+        " FROM (SELECT p.*,"
+            + " COALESCE(p.member_price_amount,round(p.price_amount*(100-s.minimum)/100)::bigint) AS member_price,"
+            + " GREATEST(p.points,round(p.price_amount::numeric*s.points_percent/100)::bigint) AS effective_points"
+            + " FROM products p JOIN s ON s.store_id=p.store_id::text" + where + ") x" + outer, args);
   }
 
   /**

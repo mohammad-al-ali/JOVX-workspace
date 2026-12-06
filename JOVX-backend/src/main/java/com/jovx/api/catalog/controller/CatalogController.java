@@ -124,9 +124,13 @@ public class CatalogController {
       @RequestParam(required = false) Long maxPrice,
       @RequestParam(required = false) Boolean inStock,
       @io.swagger.v3.oas.annotations.Parameter(description = "Default NEWEST. Prices compare the member price;"
-          + " SAVING_DESC is the saved amount, DISCOUNT_PERCENT_DESC the saved share of the price.",
+          + " SAVING_DESC is the saved amount, DISCOUNT_PERCENT_DESC the saved share of the price."
+          + " RECOMMENDED is the Store's opening order: products of today's Home featured gold partners first,"
+          + " then the other gold, silver, bronze and regular partners; one product per partner in turn, at most"
+          + " four per partner before every partner had its share, categories alternating, out of stock last."
+          + " The order is the same for everyone during a Damascus day, so offset and limit page through it.",
           schema = @Schema(allowableValues = {"NEWEST", "PRICE_ASC", "PRICE_DESC", "SAVING_DESC", "POINTS_DESC", "NAME",
-              "DISCOUNT_PERCENT_DESC"}))
+              "DISCOUNT_PERCENT_DESC", "RECOMMENDED"}))
       @RequestParam(required = false) String sort,
       @RequestParam(required = false) Integer offset,
       @RequestParam(required = false) Integer limit) {

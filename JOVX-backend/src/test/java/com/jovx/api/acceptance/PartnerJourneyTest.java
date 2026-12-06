@@ -3651,6 +3651,52 @@ class PartnerJourneyTest {
         assertEquals(200,products.json().path("items").get(1).path("points").asLong());
         clearTiers();
     }
+    @Test void theRecommendedOrderShowsTodaysGoldPartnerFirstSharesTheFirstPageAndPagesWithoutRepeating() throws Exception {
+        clearTiers();
+        String root=superAccess();var gold=partner();var regular=partner();
+        String token=String.valueOf(System.nanoTime());
+        String goldStore=gold.created().text("storeId"),regularStore=regular.created().text("storeId");
+        for(int i=1;i<=2;i++)named(root,regular,"عادي "+i+" "+token,10000,200,null,true);
+        for(int i=1;i<=5;i++)named(root,gold,"ذهبي "+i+" "+token,10000,200,null,true);
+        String soldOut=named(root,gold,"نافد "+token,10000,200,0,true);
+        named(root,gold,"معلّق "+token,10000,200,null,false);
+        assertEquals(204,setTier(root,gold,"GOLD",damascusToday().plusDays(30)).status());
+        assertEquals(gold.created().text("partnerId"),call("GET","/api/v1/public/home/featured-partners",null,null).json().path("items").get(0).path("partnerId").asString(),"the only gold partner has today's Home card");
+
+        String base="/api/v1/public/products?sort=RECOMMENDED&q="+enc(token);
+        var all=call("GET",base+"&limit=50",null,null);
+        assertEquals(200,all.status(),all.json().toString());
+        assertEquals(8,all.json().path("total").asLong(),"guests see every visible product; the pending one stays hidden");
+        var stores=new ArrayList<String>();for(var n:all.json().path("items"))stores.add(n.path("storeId").asString());
+        assertEquals(List.of(goldStore,goldStore,goldStore,goldStore,regularStore,regularStore,goldStore,goldStore),stores,
+            "four of the gold partner, then the regular partner's share, then the rest");
+        assertEquals(soldOut,all.json().path("items").get(7).path("id").asString(),"out of stock comes last");
+        assertTrue(all.json().path("items").get(7).path("outOfStock").asBoolean());
+        assertEquals(800,all.json().path("items").get(0).path("points").asLong(),"the gold tier's points, as in every other order");
+
+        var paged=new ArrayList<String>();
+        for(int from=0;from<8;from+=3){
+            var page=call("GET",base+"&limit=3&offset="+from,null,null);
+            assertEquals(8,page.json().path("total").asLong());assertEquals(from,page.json().path("offset").asInt());
+            paged.addAll(names(page));
+        }
+        assertEquals(names(all),paged,"pages of three follow one another: nothing twice, nothing skipped");
+        assertEquals(names(all),names(call("GET",base+"&limit=50",null,null)),"the same order all day");
+        assertEquals(0,call("GET",base+"&offset=8",null,null).json().path("items").size(),"past the end: an empty page");
+        assertEquals(8,call("GET",base+"&offset=8",null,null).json().path("total").asLong());
+
+        assertEquals(List.of(regularStore,regularStore),storesOf(call("GET",base+"&storeId="+regularStore,null,null)),"the filters still apply");
+        assertEquals(7,call("GET",base+"&inStock=true",null,null).json().path("total").asLong());
+        assertEquals(400,call("GET","/api/v1/public/products?sort=BEST",null,null).status(),"an unknown order is still a bad query");
+
+        clearTiers();
+        var plain=storesOf(call("GET",base+"&limit=50",null,null));
+        assertEquals(8,plain.size());
+        assertEquals(6,plain.stream().filter(goldStore::equals).count(),"without a tier the partner keeps its products, only the priority goes");
+    }
+    List<String> storesOf(Response page){
+        var out=new ArrayList<String>();for(var n:page.json().path("items"))out.add(n.path("storeId").asString());return out;
+    }
 
     // ---- partner ratings (V33, owner decisions 2026-12-04) ----
     static final String CLEANLINESS="278853f2-d981-4407-8fe3-bee33f32f364",BAD_SERVICE="244e4bdd-9c28-43ee-97c9-14dc6a7652e1";

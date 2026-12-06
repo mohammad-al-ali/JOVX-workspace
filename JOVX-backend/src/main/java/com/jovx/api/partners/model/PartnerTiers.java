@@ -1,5 +1,6 @@
 package com.jovx.api.partners.model;
 
+import com.jovx.api.partners.api.PartnerLookup.RankedPartner;
 import com.jovx.api.partners.api.PartnerTier;
 import com.jovx.api.partners.api.PartnerTime;
 import com.jovx.api.partners.model.PartnerModels.DirectoryStore;
@@ -113,6 +114,21 @@ public final class PartnerTiers {
       if (seen.add(r.partnerId())) cards.add(new FeaturedCard(r, counts.get(r.partnerId())));
     }
     return cards;
+  }
+
+  /**
+   * Every partner of the rows once, in {@link #order(List, long)} order, for neighbours that rank partner content
+   * (the Store's recommended products). A partner is marked when it has a card in the full Home section
+   * ({@link #featuredPartners(List, long, int)} with {@link #HOME_SECTION}) for the same rows and day.
+   */
+  public static List<RankedPartner> dailyPartners(List<DirectoryStore> rows, long day) {
+    var home = new HashSet<UUID>();
+    for (var card : featuredPartners(rows, day, HOME_SECTION)) home.add(card.store().partnerId());
+    var seen = new HashSet<UUID>();
+    var partners = new ArrayList<RankedPartner>();
+    for (var r : order(rows, day))
+      if (seen.add(r.partnerId())) partners.add(new RankedPartner(r.partnerId(), r.tier(), home.contains(r.partnerId())));
+    return partners;
   }
 
   /** One home card: the partner's first store and how many stores it has. */
