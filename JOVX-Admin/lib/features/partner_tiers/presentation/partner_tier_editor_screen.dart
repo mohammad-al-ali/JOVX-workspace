@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/admin_tokens.dart';
 import '../../partner_ratings/presentation/partner_ratings_moderation_screen.dart';
 import '../../partner_ratings/presentation/partner_ratings_strings.dart';
+import '../../store_locations/presentation/store_locations_screen.dart';
+import '../../store_locations/presentation/store_locations_strings.dart';
 import '../domain/partner_tiers.dart';
 import 'partner_tier_style.dart';
 
@@ -20,7 +22,8 @@ class PartnerTierEditorScreen extends StatefulWidget {
   });
 
   @override
-  State<PartnerTierEditorScreen> createState() => _PartnerTierEditorScreenState();
+  State<PartnerTierEditorScreen> createState() =>
+      _PartnerTierEditorScreenState();
 }
 
 class _PartnerTierEditorScreenState extends State<PartnerTierEditorScreen> {
@@ -108,6 +111,20 @@ class _PartnerTierEditorScreenState extends State<PartnerTierEditorScreen> {
       appBar: AppBar(
         title: Text('رتبة «${current.name}»'),
         actions: [
+          // This partner's stores and their map points.
+          IconButton(
+            key: const Key('tier-partner-locations'),
+            tooltip: StoreLocationsStrings.entry,
+            icon: const Icon(Icons.place_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => StoreLocationsScreen(
+                  partnerId: current.id,
+                  partnerName: current.name,
+                ),
+              ),
+            ),
+          ),
           // This partner's ratings, to read and moderate (hide or restore).
           IconButton(
             key: const Key('tier-partner-ratings'),
@@ -219,7 +236,9 @@ class _PartnerTierEditorScreenState extends State<PartnerTierEditorScreen> {
           FilledButton(
             key: const Key('tier-save'),
             onPressed: saving ? null : _save,
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(50),
+            ),
             child: saving
                 ? const SizedBox.square(
                     dimension: 18,
