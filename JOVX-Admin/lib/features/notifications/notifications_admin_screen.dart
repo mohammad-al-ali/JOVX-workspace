@@ -452,9 +452,6 @@ class _NotificationComposerState extends State<_NotificationComposer> {
       );
       return;
     }
-    if (actionType == 'order' && actionValue.text.trim().isEmpty) {
-      actionValue.text = 'orders';
-    }
     if (['member_group','partner_group'].contains(audienceType) && selectedRecipients.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اختر مستلماً واحداً على الأقل.'))); return;
     }
@@ -536,8 +533,11 @@ class _NotificationComposerState extends State<_NotificationComposer> {
                 DropdownButtonFormField<String>(
                   initialValue: actionType,
                   decoration: const InputDecoration(labelText: 'الوجهة عند الضغط'),
+                  // No order destination: the member app's old Store orders page is
+                  // retired (owner, 2026-12-08). _actionName still names it
+                  // for notifications sent before.
                   items: const {
-                    'home': 'الرئيسية', 'partner': 'شريك', 'offer': 'عرض/شريك', 'product': 'منتج', 'order': 'طلباتي',
+                    'home': 'الرئيسية', 'partner': 'شريك', 'offer': 'عرض/شريك', 'product': 'منتج',
                     'prize': 'الجوائز', 'membership': 'العضوية', 'store': 'المتجر', 'support': 'الدعم', 'none': 'بدون وجهة'
                   }.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value))).toList(),
                   onChanged: (v) => setState(() {
