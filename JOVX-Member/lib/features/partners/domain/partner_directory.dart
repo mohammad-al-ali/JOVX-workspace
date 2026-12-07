@@ -203,6 +203,17 @@ class DirectoryEntry {
   });
 }
 
+/// The stores each card's partner page lists the products of, by card id:
+/// every store of the partner in [everyone], also when a filter (open now, a
+/// category, a search) leaves the card in [shown] with only some of them.
+Map<String, List<String>> partnerPageStoreIds({
+  required List<DirectoryEntry> everyone,
+  required List<DirectoryEntry> shown,
+}) => {
+  for (final entry in shown) entry.partner.id: entry.storeIds,
+  for (final entry in everyone) entry.partner.id: entry.storeIds,
+};
+
 /// Turns directory stores into grid entries, in the server's order.
 ///
 /// Store pictures and the partner page still come from the legacy catalog, so a

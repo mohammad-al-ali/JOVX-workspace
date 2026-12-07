@@ -77,12 +77,16 @@ void main() {
       category: 'startup_task',
     ).then((_) {
       JovxPerformanceTelemetry.markStartup('controller_ready');
+      // The retired Supabase Store left a cart, a catalog copy and an address
+      // on the device: remove them off the start-up path, once the sign-in
+      // that names the member's own keys is known.
+      unawaited(
+        clearRetiredStoreData(
+          memberIdentity: controller.sessions.memberIdentity,
+        ),
+      );
     }),
   );
-
-  // The retired Supabase Store left a cart, a catalog copy and an address on
-  // the device: remove them once, off the start-up path.
-  unawaited(clearRetiredStoreData());
 
   // Notification initialization now runs in parallel with controller.boot().
   // The service seeds a cold-start shell destination as soon as FCM returns

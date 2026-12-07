@@ -9,26 +9,49 @@ import '../domain/partner_directory.dart'
 ///
 /// The server lists a store's products; a card that stands for several stores
 /// shows them one store after the other, each in the server's order.
+///
+/// One list is read from its start to its end, a page at a time, as
+/// `StoreProductsController` does: the source remembers where each store ended.
 class PartnerProductsSource implements StoreProductsSource {
   final List<StoreProductsSource> stores;
-  const PartnerProductsSource(this.stores);
+  PartnerProductsSource(this.stores);
 
   PartnerProductsSource.of(List<String> storeIds)
     : stores = [for (final id in storeIds) StoreProductsRepository(storeId: id)];
 
+  /// How many products each store that was read to its end has for [_query].
+  /// Counted from the pages themselves: past a store's end the server's total
+  /// is 0 for every order but the recommended one.
+  StoreQuery? _query;
+  var _sizes = <int, int>{};
+
   @override
   Future<HomeOfferPage> products(StoreQuery query, {int offset = 0}) async {
+    if (offset == 0 || query != _query) {
+      _query = query;
+      // A new map, so an answer still on its way for the list before this
+      // one writes nowhere.
+      _sizes = <int, int>{};
+    }
+    final sizes = _sizes;
     // [offset] counts across the stores; [inStore] is where it falls in the
     // store being asked.
     var inStore = offset;
     for (var i = 0; i < stores.length; i++) {
-      final page = await stores[i].products(query, offset: inStore);
       final last = i == stores.length - 1;
-      if (page.offers.isEmpty && !last) {
-        inStore -= page.total ?? 0;
-        if (inStore < 0) inStore = 0;
+      final size = sizes[i];
+      if (size != null && inStore >= size && !last) {
+        inStore -= size;
         continue;
       }
+      final page = await stores[i].products(query, offset: inStore);
+      if (page.offers.isEmpty && !last) {
+        // Everything before [inStore] was this store's: the next one starts.
+        sizes[i] = inStore;
+        inStore = 0;
+        continue;
+      }
+      if (page.nextOffset == null) sizes[i] = inStore + page.offers.length;
       return HomeOfferPage(
         page.offers,
         nextOffset: page.nextOffset != null || (!last && page.offers.isNotEmpty)

@@ -17,10 +17,14 @@ HomeOffer _product(String id) => HomeOffer(
 );
 
 /// One store answering like the server: [pageSize] products from the offset,
-/// with the total.
+/// with the total. Past its end the total is 0, as the server answers for
+/// every order but the recommended one.
 class _Store implements StoreProductsSource {
-  _Store(this.ids);
+  _Store(this.ids, {this.announcesItsEnd = true});
   final List<String> ids;
+
+  /// False for a store whose last full page still names a next one.
+  final bool announcesItsEnd;
   static const pageSize = 2;
   final asked = <int>[];
 
@@ -29,10 +33,13 @@ class _Store implements StoreProductsSource {
     asked.add(offset);
     final items = ids.skip(offset).take(pageSize).toList();
     final next = offset + items.length;
+    final ended = announcesItsEnd
+        ? next >= ids.length
+        : items.length < pageSize;
     return HomeOfferPage(
       [for (final id in items) _product(id)],
-      nextOffset: items.isEmpty || next >= ids.length ? null : next,
-      total: ids.length,
+      nextOffset: items.isEmpty || ended ? null : next,
+      total: items.isEmpty ? 0 : ids.length,
     );
   }
 
@@ -132,6 +139,35 @@ void main() {
         isNull,
         reason: 'the count of every store is not known from one answer',
       );
+    });
+
+    test('a store that ended is not asked again, whatever total it sends', () async {
+      final first = _Store(['a', 'b', 'c']);
+      final second = _Store(['x', 'y', 'z']);
+      final source = PartnerProductsSource([first, second]);
+
+      expect(await _all(source), ['a', 'b', 'c', 'x', 'y', 'z']);
+      expect(first.asked, [0, 2]);
+      expect(second.asked, [0, 2]);
+    });
+
+    test('a store ending on a full page hands over to the next one', () async {
+      final first = _Store(['a', 'b'], announcesItsEnd: false);
+      final second = _Store(['x', 'y', 'z'], announcesItsEnd: false);
+      final source = PartnerProductsSource([first, second, _Store(['q'])]);
+
+      expect(await _all(source), ['a', 'b', 'x', 'y', 'z', 'q']);
+      expect(first.asked, [0, 2], reason: 'asked once past its end, then never');
+    });
+
+    test('a list read again from its start forgets where the stores ended', () async {
+      final source = PartnerProductsSource([
+        _Store(['a', 'b', 'c']),
+        _Store(['x']),
+      ]);
+
+      expect(await _all(source), ['a', 'b', 'c', 'x']);
+      expect(await _all(source), ['a', 'b', 'c', 'x']);
     });
 
     test('nothing in any store ends the list', () async {

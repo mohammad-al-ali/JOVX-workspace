@@ -33,7 +33,7 @@ void main() {
     );
     expect(
       File('lib/main.dart').readAsStringSync(),
-      contains('clearRetiredStoreData()'),
+      contains('clearRetiredStoreData('),
     );
   });
 

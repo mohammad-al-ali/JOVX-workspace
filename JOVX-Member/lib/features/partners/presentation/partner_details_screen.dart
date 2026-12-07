@@ -94,6 +94,10 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
   /// member searches for afterwards.
   bool _hasProducts = false;
 
+  /// The first read of the products failed: the tab shows with a retry
+  /// instead of the partner looking as if it sold nothing.
+  bool _productsUnknown = false;
+
   /// How many products the partner has, before any search or filter.
   int? _productCount;
 
@@ -171,7 +175,16 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
     final products = _products;
     if (products == null || !mounted) return;
     setState(() {
-      if (products.products.isNotEmpty) _hasProducts = true;
+      if (products.products.isNotEmpty) {
+        _hasProducts = true;
+        _productsUnknown = false;
+      } else if (products.failed) {
+        _productsUnknown = !_hasProducts;
+      } else if (!products.loading && !products.query.narrowed) {
+        // The server answered: the partner has no product.
+        _productsUnknown = false;
+        if (!_hasProducts) _selectedTab = 0;
+      }
       if (!products.query.narrowed && products.total != null) {
         _productCount = products.total;
       }
@@ -394,7 +407,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
             controller.loggedIn && !hasMemberValue && hasOfferValue;
         final visibleBranches = _visibleBranches;
         final store = _products;
-        final hasStore = store != null && _hasProducts;
+        final hasStore = store != null && (_hasProducts || _productsUnknown);
         if (hasStore && _selectedTab == 1) {
           // A page shorter than the screen leaves nothing to scroll: ask on.
           WidgetsBinding.instance.addPostFrameCallback((_) {

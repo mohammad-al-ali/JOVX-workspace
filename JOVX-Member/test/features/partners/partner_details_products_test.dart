@@ -43,10 +43,12 @@ List<HomeOffer> _products(int from, int count) => [
 class _Source implements StoreProductsSource {
   final asked = <(StoreQuery, int)>[];
   final pages = <(StoreQuery, int), HomeOfferPage>{};
+  bool offline = false;
 
   @override
   Future<HomeOfferPage> products(StoreQuery query, {int offset = 0}) async {
     asked.add((query, offset));
+    if (offline) throw StateError('offline');
     return pages[(query, offset)] ?? const HomeOfferPage([], total: 0);
   }
 
@@ -121,6 +123,41 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
   }
+
+  testWidgets('a first read that failed shows the tab with a retry', (
+    tester,
+  ) async {
+    final source = _Source()
+      ..offline = true
+      ..pages[(opening, 0)] = HomeOfferPage(_products(1, 2), total: 2);
+    await pump(tester, source);
+
+    expect(find.text('المتجر'), findsOneWidget);
+    await openProductsTab(tester);
+    expect(find.byType(JovxStoreProductCard), findsNothing);
+
+    source.offline = false;
+    await tester.tap(find.text('إعادة المحاولة'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(JovxStoreProductCard), findsNWidgets(2));
+    expect(find.text('المتجر'), findsOneWidget);
+  });
+
+  testWidgets('a retry answered with no product takes the tab away', (
+    tester,
+  ) async {
+    final source = _Source()..offline = true;
+    await pump(tester, source);
+    await openProductsTab(tester);
+
+    source.offline = false;
+    await tester.tap(find.text('إعادة المحاولة'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('المتجر'), findsNothing);
+    expect(find.byType(PartnerProductsSection), findsNothing);
+  });
 
   testWidgets("a partner's products come from the server, on the Store's cards", (
     tester,
