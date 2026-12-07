@@ -8,9 +8,6 @@ void main() {
     final push = File(
       'lib/features/notifications/services/notification_push_service.dart',
     ).readAsStringSync();
-    final product = File(
-      'lib/features/store/presentation/store_product_screen.dart',
-    ).readAsStringSync();
 
     expect(
       main,
@@ -31,6 +28,9 @@ void main() {
     expect(push, contains('unawaited(_finishBackgroundInitialization'));
     expect(push, contains('final initializeFuture = store.initialize();'));
     expect(push, isNot(contains('await store.loadOrders(force: true);')));
-    expect(product, contains('product == null && widget.store.loadingCatalog'));
+    // A product notification opens the Store tab: the old product page with
+    // its cart is retired (owner, 2026-12-07).
+    expect(push, contains("if (action == 'product') return _openShellTab(context, 2);"));
+    expect(push, isNot(contains('StoreProductScreen')));
   });
 }

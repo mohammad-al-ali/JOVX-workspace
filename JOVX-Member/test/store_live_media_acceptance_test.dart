@@ -10,14 +10,11 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jovx_flutter_clean/core/network/jovx_http_clients.dart';
-import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
 import 'package:jovx_flutter_clean/core/storage/jovx_disk_image_cache.dart';
 import 'package:jovx_flutter_clean/core/widgets/jovx_cached_network_image.dart';
 import 'package:jovx_flutter_clean/features/store/data/store_local_storage.dart';
 import 'package:jovx_flutter_clean/features/store/domain/store_models.dart';
 import 'package:jovx_flutter_clean/features/store/presentation/store_widgets.dart';
-import 'package:jovx_flutter_clean/features/store/presentation/store_controller.dart';
-import 'package:jovx_flutter_clean/features/store/presentation/store_product_screen.dart';
 
 void main() {
   final row = jsonDecode(File('test/fixtures/farhan_catalog_live_20260912.json').readAsStringSync()) as Map<String, dynamic>;
@@ -138,27 +135,6 @@ void main() {
     expect(requests.last, url);
     expect(find.byKey(const Key('media-error')), findsNothing);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('actual details screen decodes captured Farhan image', (tester) async {
-    mode = 'valid';
-    await tester.binding.setSurfaceSize(const Size(430, 1100));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final app = JovxController();
-    final store = JovxStoreController(app: app)
-      ..products = [StoreProduct.fromJson(row)]
-      ..loadingCatalog = false;
-    await tester.pumpWidget(MaterialApp(home: StoreProductScreen(
-      store: store, productCode: row['id'] as String, onRequireLogin: () async {},
-    )));
-    await finish(tester);
-    expect(find.text('مكسرات مشكلة – 1 كغ'), findsWidgets);
-    expect(tester.widgetList<RawImage>(find.byType(RawImage)).any((image) => image.image != null), isTrue);
-    expect(find.byIcon(Icons.broken_image_outlined), findsNothing);
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox());
-    store.dispose();
-    app.dispose();
   });
 
   testWidgets('unavailable thumbnail falls back to canonical image', (tester) async {

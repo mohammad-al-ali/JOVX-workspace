@@ -3,34 +3,27 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('store flow polish keeps checkout logic and improves UX copy', () {
-    final product = File(
-      'lib/features/store/presentation/store_product_screen.dart',
-    ).readAsStringSync();
-    final cart = File(
-      'lib/features/store/presentation/store_cart_screen.dart',
-    ).readAsStringSync();
-    final checkout = File(
-      'lib/features/store/presentation/store_checkout_screen.dart',
-    ).readAsStringSync();
+  test('store flow polish keeps the orders copy; the cart flow is retired', () {
+    // A product is bought at the partner's sale point: the old product page,
+    // cart and checkout are gone (owner, 2026-12-07).
+    for (final retired in const [
+      'store_product_screen.dart',
+      'store_cart_screen.dart',
+      'store_checkout_screen.dart',
+      'store_cart_notice.dart',
+    ]) {
+      expect(
+        File('lib/features/store/presentation/$retired').existsSync(),
+        isFalse,
+        reason: '$retired is retired',
+      );
+    }
     final orders = File(
       'lib/features/store/presentation/store_orders_screen.dart',
     ).readAsStringSync();
     final store = File(
       'lib/features/store/presentation/store_screen.dart',
     ).readAsStringSync();
-
-    expect(product, contains("StoreBadge('خصم \${product.discountPercent}%'"));
-    expect(product, contains("? 'سعر العضو'"));
-    expect(product, contains("'توفير \${storeMoney(product.memberSaving)}'"));
-    expect(product, contains('FilterQuality.high'));
-
-    expect(cart, contains('سلتك فارغة'));
-    expect(cart, contains('العودة للتسوق'));
-    expect(checkout, contains("title: 'طريقة الاستلام'"));
-    expect(checkout, contains("? 'متاح'"));
-    expect(checkout, contains('ادفع عند استلام الطلب.'));
-    expect(checkout, contains('ارجع للمتجر واختر ما يناسبك'));
 
     expect(
       File('lib/core/widgets/jovx_dialogs.dart').readAsStringSync(),
