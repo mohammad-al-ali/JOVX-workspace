@@ -99,7 +99,6 @@ class JovxController extends ChangeNotifier {
   DailyRewardStatus? dailyRewardStatus;
   PublicCatalog? catalog;
   MemberExperience? experience;
-  List<StoreProduct>? storeProducts;
   SavingsSnapshot? savingsSnapshot;
   bool savingsRefreshing = false;
   String savingsError = '';
@@ -133,7 +132,6 @@ class JovxController extends ChangeNotifier {
 
   static const Duration _catalogFreshness = Duration(minutes: 10);
   Future<void>? _experienceLoadInFlight;
-  Future<void>? _storeLoadInFlight;
   Future<SavingsSnapshot?>? _savingsRefreshInFlight;
   DateTime? _savingsLastFetchedAt;
 
@@ -611,7 +609,6 @@ class JovxController extends ChangeNotifier {
     _savingsLastFetchedAt = null;
     _authoritativePointsBalance = null;
     experience = null;
-    storeProducts = null;
     guest = false;
     error = JovxEntryStrings(appLanguage).sessionExpired;
     unawaited(cache.clearMember());
@@ -687,7 +684,6 @@ class JovxController extends ChangeNotifier {
       _savingsLastFetchedAt = null;
       _authoritativePointsBalance = null;
       experience = null;
-      storeProducts = null;
       guest = false;
       error = '';
       _notifyAppGate();
@@ -936,31 +932,6 @@ class JovxController extends ChangeNotifier {
     } finally {
       if (_sameAccount(epoch, identity, generation)) _favoriteBusy = false;
     }
-  }
-
-  Future<void> loadStore() async {
-    if (storeProducts != null) return;
-    final inFlight = _storeLoadInFlight;
-    if (inFlight != null) return inFlight;
-
-    final future = _loadStoreNow();
-    _storeLoadInFlight = future;
-    try {
-      await future;
-    } finally {
-      if (identical(_storeLoadInFlight, future)) {
-        _storeLoadInFlight = null;
-      }
-    }
-  }
-
-  Future<void> _loadStoreNow() async {
-    try {
-      storeProducts = await storeRepo.catalog();
-    } catch (_) {
-      storeProducts = [];
-    }
-    notifyListeners();
   }
 
   @override

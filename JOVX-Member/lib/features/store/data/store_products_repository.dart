@@ -26,7 +26,12 @@ class StoreProductsRepository implements StoreProductsSource {
   static const pageSize = 20;
 
   final spring.JovxApi? _api;
-  const StoreProductsRepository({spring.JovxApi? api}) : _api = api;
+
+  /// Only this store's products (a partner's page); null lists every store.
+  final String? storeId;
+
+  const StoreProductsRepository({spring.JovxApi? api, this.storeId})
+    : _api = api;
 
   spring.JovxApi get _client => _api ?? appContainer.read(jovxApiProvider);
 
@@ -36,6 +41,7 @@ class StoreProductsRepository implements StoreProductsSource {
       final answer = await _client.catalogController.publicSearch(
         q: query.text.isEmpty ? null : query.text,
         categoryId: query.categoryId,
+        storeId: storeId,
         inStock: query.inStockOnly ? true : null,
         sort: switch (query.order) {
           StoreOrder.recommended => spring.PublicSearchSort.recommended,
@@ -52,6 +58,7 @@ class StoreProductsRepository implements StoreProductsSource {
       return HomeOfferPage(
         [for (final item in items) ?_product(item)],
         nextOffset: items.isEmpty || next >= (answer.total ?? 0) ? null : next,
+        total: answer.total,
       );
     },
   );

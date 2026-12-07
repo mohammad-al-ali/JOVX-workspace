@@ -189,6 +189,9 @@ class DirectoryEntry {
   final double? ratingAverage;
   final int ratingCount;
 
+  /// The Spring stores shown as this one card, in the server's order.
+  final List<String> storeIds;
+
   const DirectoryEntry({
     required this.partner,
     required this.tier,
@@ -196,6 +199,7 @@ class DirectoryEntry {
     this.partnerId,
     this.ratingAverage,
     this.ratingCount = 0,
+    this.storeIds = const [],
   });
 }
 
@@ -238,6 +242,7 @@ List<DirectoryEntry> directoryEntries(
         partnerId: store.partnerId,
         ratingAverage: store.ratingAverage,
         ratingCount: store.ratingCount,
+        storeIds: [store.id],
       );
       continue;
     }
@@ -268,6 +273,7 @@ List<DirectoryEntry> directoryEntries(
       ratingCount: ambiguous
           ? 0
           : (kept ? earlier.ratingCount : store.ratingCount),
+      storeIds: [...earlier.storeIds, store.id],
     );
   }
   return entries.values.toList(growable: false);

@@ -56,14 +56,39 @@ Map<String, Object?> _item(String id, {bool outOfStock = false}) => {
   'imageUrls': <String>[],
 };
 
-(StoreProductsRepository, _Server) _api(Object Function(RequestOptions) body) {
+(StoreProductsRepository, _Server) _api(
+  Object Function(RequestOptions) body, {
+  String? storeId,
+}) {
   final server = _Server(body);
   final dio = spring.createJovxDio(baseUrl: 'http://test', tokens: _NoTokens())
     ..httpClientAdapter = server;
-  return (StoreProductsRepository(api: spring.JovxApi(dio)), server);
+  return (
+    StoreProductsRepository(api: spring.JovxApi(dio), storeId: storeId),
+    server,
+  );
 }
 
 void main() {
+  test("a partner's page asks for the products of its store only", () async {
+    final (repository, server) = _api(
+      (_) => {
+        'total': 1,
+        'offset': 0,
+        'limit': 20,
+        'items': [_item('a')],
+      },
+      storeId: 's1',
+    );
+
+    final page = await repository.products(const StoreQuery());
+
+    expect(server.requests.single.path, '/api/v1/public/products');
+    expect(server.requests.single.queryParameters['storeId'], 's1');
+    expect(page.total, 1);
+    expect(page.nextOffset, isNull);
+  });
+
   test(
     'the opening list asks the server for its recommended order, 20 at a time',
     () async {
@@ -90,6 +115,8 @@ void main() {
       expect(request.queryParameters['q'], isNull);
       expect(request.queryParameters['categoryId'], isNull);
       expect(request.queryParameters['inStock'], isNull);
+      expect(request.queryParameters['storeId'], isNull);
+      expect(page.total, 45);
       expect(
         [for (final p in page.offers) p.id],
         ['a', 'b'],

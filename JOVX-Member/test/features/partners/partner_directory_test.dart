@@ -545,6 +545,11 @@ void main() {
         ],
       );
       expect(entries.single.distanceKm, .9);
+      expect(
+        entries.single.storeIds,
+        ['s1', 's2'],
+        reason: "the card's page lists the products of both stores",
+      );
     });
 
     test('stores of two Spring partners on one card name no partner and '

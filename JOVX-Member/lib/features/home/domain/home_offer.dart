@@ -49,5 +49,8 @@ class HomeOfferPage {
   /// Where the next page starts; null when there is nothing more to ask for.
   final int? nextOffset;
 
-  const HomeOfferPage(this.offers, {this.nextOffset});
+  /// How many products the whole list has, when the server said.
+  final int? total;
+
+  const HomeOfferPage(this.offers, {this.nextOffset, this.total});
 }

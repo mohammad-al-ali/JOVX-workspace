@@ -57,7 +57,7 @@ void main() {
         ..pages[(opening, 0)] = HomeOfferPage([
           _product('a'),
           _product('b'),
-        ], nextOffset: 20);
+        ], nextOffset: 20, total: 45);
       final store = StoreProductsController(source: source);
 
       await store.open();
@@ -65,6 +65,7 @@ void main() {
 
       expect(_ids(store), ['a', 'b']);
       expect(store.hasMore, isTrue);
+      expect(store.total, 45);
       expect(store.categories.single.name, 'وجبات');
       expect(source.asked, [
         (opening, 0),

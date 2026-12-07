@@ -559,6 +559,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
           controller: controller,
           partner: partner,
           springPartnerId: _entries[partner.id]?.partnerId,
+          springStoreIds: _entries[partner.id]?.storeIds,
           tier: _entries[partner.id]?.tier,
           userLatitude: controller.userLatitude,
           userLongitude: controller.userLongitude,

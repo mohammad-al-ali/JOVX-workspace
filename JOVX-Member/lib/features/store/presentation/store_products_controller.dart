@@ -23,6 +23,9 @@ class StoreProductsController extends ChangeNotifier {
   /// The last page asked for did not arrive; [loadMore] asks again.
   bool failed = false;
 
+  /// How many products the query has in all; null until the server said.
+  int? total;
+
   int? _next = 0;
   bool _opened = false;
   bool _disposed = false;
@@ -63,6 +66,7 @@ class StoreProductsController extends ChangeNotifier {
   Future<void> _restart() {
     _generation++;
     products = const [];
+    total = null;
     _shown.clear();
     _next = 0;
     loading = false;
@@ -90,6 +94,7 @@ class StoreProductsController extends ChangeNotifier {
           if (_shown.add(product.id)) product,
       ];
       _next = page.nextOffset;
+      total = page.total;
     } catch (_) {
       if (generation != _generation) return;
       failed = true;
