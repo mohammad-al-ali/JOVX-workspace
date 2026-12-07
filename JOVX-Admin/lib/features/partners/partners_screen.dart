@@ -11,6 +11,11 @@ import '../../core/network/admin_api.dart';
 import '../../core/platform/admin_media_picker.dart';
 import '../../core/utils/admin_utils.dart';
 import '../../data/admin_repository.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../partner_registration/domain/partner_registration.dart';
+import '../partner_registration/partner_registration_providers.dart';
+import '../partner_registration/presentation/partner_registration_controller.dart';
+import '../partner_registration/presentation/partner_registration_strings.dart';
 import '../../widgets/admin_widgets.dart';
 import 'partner_edit_screen.dart';
 import 'partner_topup_requests_screen.dart';
@@ -24,6 +29,7 @@ import '../partner_ratings/presentation/partner_ratings_strings.dart';
 import '../partner_ratings/presentation/rating_reasons_screen.dart';
 
 const _ratingsStrings = PartnerRatingsStrings();
+const _registrationStrings = PartnerRegistrationStrings();
 
 class PartnersScreen extends StatefulWidget {
   final AdminRepository repository;
@@ -31,12 +37,16 @@ class PartnersScreen extends StatefulWidget {
   final String initialStatus;
   final bool recordsOnly;
 
+  /// The add-partner data source; defaults to the one in the app's provider scope.
+  final PartnerRegistrationRepository? registration;
+
   const PartnersScreen({
     super.key,
     required this.repository,
     this.initialRows,
     this.initialStatus = '',
     this.recordsOnly = false,
+    this.registration,
   });
 
   @override
@@ -200,16 +210,36 @@ class PartnersScreenState extends State<PartnersScreen> {
   }
 
   Future<void> create() async {
+    final controller = PartnerRegistrationController(
+      widget.registration ??
+          ProviderScope.containerOf(context).read(partnerRegistrationRepositoryProvider),
+    );
+    try {
+      await _createWith(controller);
+    } finally {
+      controller.dispose();
+    }
+  }
+
+  Future<void> _createWith(PartnerRegistrationController controller) async {
+    final RegistrationOptions options;
+    try {
+      options = await controller.options();
+    } on PartnerRegistrationException catch (error) {
+      if (mounted) showAdminSnack(context, _registrationStrings.failure(error.reason), error: true);
+      return;
+    }
+    if (!mounted) return;
     final name = TextEditingController();
     final phone = TextEditingController();
     final temporaryPin = TextEditingController(
       text: (100000 + Random.secure().nextInt(900000)).toString(),
     );
     final discount = TextEditingController(text: '10');
-    final branch = TextEditingController(text: 'الفرع الرئيسي');
-    final city = TextEditingController();
-    final address = TextEditingController();
-    var category = 'الخدمات';
+    final addressDetails = TextEditingController();
+    String? categoryId;
+    String? cityId;
+    String? addressId;
 
     final ok = await showDialog<bool>(
       context: context,
@@ -228,16 +258,12 @@ class PartnersScreenState extends State<PartnersScreen> {
                 const _PartnerDialogFieldLabel('التصنيف'),
                 const SizedBox(height: 6),
                 DropdownButtonFormField<String>(
-                  initialValue: category,
-                  decoration: const InputDecoration(hintText: 'اختر التصنيف'),
-                  items: categories
-                      .map(
-                        (value) =>
-                            DropdownMenuItem(value: value, child: Text(value)),
-                      )
+                  initialValue: categoryId,
+                  decoration: InputDecoration(hintText: _registrationStrings.pickCategory),
+                  items: options.categories
+                      .map((c) => DropdownMenuItem(value: c.id, child: Text(c.name)))
                       .toList(),
-                  onChanged: (value) =>
-                      setDialog(() => category = value ?? category),
+                  onChanged: (value) => setDialog(() => categoryId = value),
                 ),
                 const SizedBox(height: 12),
                 TextField(
@@ -300,23 +326,31 @@ class PartnersScreenState extends State<PartnersScreen> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    const _PartnerDialogFieldLabel('الفرع الأول'),
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: branch,
-                      decoration: const InputDecoration(
-                        hintText: 'مثال: الفرع الرئيسي',
-                      ),
+                    DropdownButtonFormField<String>(
+                      initialValue: cityId,
+                      decoration: InputDecoration(labelText: _registrationStrings.city),
+                      items: options.cities
+                          .map((c) => DropdownMenuItem(value: c.id, child: Text(c.name)))
+                          .toList(),
+                      onChanged: (value) => setDialog(() {
+                        cityId = value;
+                        addressId = null;
+                      }),
                     ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: city,
-                      decoration: const InputDecoration(labelText: 'المدينة'),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      key: ValueKey('address-$cityId'),
+                      initialValue: addressId,
+                      decoration: InputDecoration(labelText: _registrationStrings.address),
+                      items: (cityId == null ? const <AddressOption>[] : options.addressesOf(cityId!))
+                          .map((a) => DropdownMenuItem(value: a.id, child: Text(a.name)))
+                          .toList(),
+                      onChanged: (value) => setDialog(() => addressId = value),
                     ),
                     const SizedBox(height: 8),
                     TextField(
-                      controller: address,
-                      decoration: const InputDecoration(labelText: 'العنوان'),
+                      controller: addressDetails,
+                      decoration: InputDecoration(labelText: _registrationStrings.addressDetails),
                     ),
                   ],
                 ),
@@ -374,21 +408,67 @@ class PartnersScreenState extends State<PartnersScreen> {
       return;
     }
 
-    try {
-      final result = await widget.repository.createPartner(
+    if (categoryId == null || cityId == null || addressId == null) {
+      if (mounted) showAdminSnack(context, _registrationStrings.chooseAll, error: true);
+      return;
+    }
+
+    var outcome = await controller.submit(
+      NewPartner(
         name: name.text,
-        category: category,
-        discount: discountValue,
-        phone: phone.text,
-        temporaryPin: temporaryPin.text,
-        branch: branch.text,
-        city: city.text,
-        address: address.text,
-      );
-      await load();
+        categoryId: categoryId!,
+        phone: phone.text.replaceAll(RegExp(r'[\s-]'), ''),
+        pin: temporaryPin.text,
+        discountPercent: discountValue,
+        cityId: cityId!,
+        addressId: addressId!,
+        addressDetails: addressDetails.text,
+      ),
+    );
+    final partnerName = name.text.trim();
+    final loginPhone = phone.text.trim();
+    final temp = temporaryPin.text.trim();
+    // The PIN is only needed to hand it to the partner; nothing keeps it after this.
+    temporaryPin.clear();
+    while (outcome is RegistrationNotActivated) {
       if (!mounted) return;
-      final loginPhone = s(result['login_phone'], phone.text.trim());
-      final temp = s(result['temporary_pin'], temporaryPin.text.trim());
+      final reason = outcome.reason;
+      final retry = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => AlertDialog(
+          title: Text(_registrationStrings.notActivatedTitle(partnerName)),
+          content: Text(
+            _registrationStrings.notActivatedBody(_registrationStrings.failure(reason)),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(_registrationStrings.close),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(_registrationStrings.retryActivation),
+            ),
+          ],
+        ),
+      );
+      if (retry != true) {
+        if (mounted) unawaited(load());
+        return;
+      }
+      outcome = await controller.retryActivation();
+    }
+    if (outcome is RegistrationFailed) {
+      if (mounted) {
+        showAdminSnack(context, _registrationStrings.failure(outcome.reason), error: true);
+      }
+      return;
+    }
+    {
+      unawaited(load());
+      if (!mounted) return;
+      showAdminSnack(context, _registrationStrings.created(partnerName));
       await showDialog<void>(
         context: context,
         barrierDismissible: false,
@@ -434,8 +514,6 @@ class PartnersScreenState extends State<PartnersScreen> {
           ],
         ),
       );
-    } on AdminApiException catch (error) {
-      if (mounted) showAdminSnack(context, adminErrorText(error), error: true);
     }
   }
 

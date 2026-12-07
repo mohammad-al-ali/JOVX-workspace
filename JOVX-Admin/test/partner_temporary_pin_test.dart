@@ -2,12 +2,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('admin creates owner partner with temporary PIN endpoint', () {
-    final r = File('lib/data/admin_repository.dart').readAsStringSync();
+  test('admin add-partner form keeps the temporary PIN rules and no longer calls the legacy function', () {
     final s = File('lib/features/partners/partners_screen.dart').readAsStringSync();
-    expect(r, contains('admin-create-partner-with-pin'));
-    expect(r, contains("'temporary_pin': temporaryPin.trim()"));
-    expect(r, contains("'phone': phone.trim()"));
+    expect(File('lib/data/admin_repository.dart').readAsStringSync(), isNot(contains('admin-create-partner-with-pin')));
     expect(s, contains('PIN مؤقت من 6 أرقام'));
     expect(s, contains("RegExp(r'^\\d{6}\$')"));
     expect(s, contains('سيُطلب من الشريك تغيير هذا PIN إجباريًا عند أول دخول.'));
