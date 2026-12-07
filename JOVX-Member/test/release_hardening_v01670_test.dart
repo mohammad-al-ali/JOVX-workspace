@@ -21,13 +21,20 @@ void main() {
     expect(manifest, isNot(contains('ACCESS_BACKGROUND_LOCATION')));
   });
 
-  test('member PII and delivery address use secure storage', () {
+  test('member PII uses secure storage; the retired Store address is removed', () {
     final cache = File('lib/core/storage/app_cache.dart').readAsStringSync();
-    final store = File('lib/features/store/data/store_local_storage.dart').readAsStringSync();
     expect(cache, contains('FlutterSecureStorage'));
     expect(cache, contains('_secure.write'));
-    expect(store, contains('FlutterSecureStorage'));
-    expect(store, contains('_secure.write'));
+    // The Store that kept a delivery address is retired: nothing writes one,
+    // and what it left on the device is removed at the next start.
+    expect(
+      File('lib/features/store/data/store_local_storage.dart').existsSync(),
+      isFalse,
+    );
+    expect(
+      File('lib/main.dart').readAsStringSync(),
+      contains('clearRetiredStoreData()'),
+    );
   });
 
   test('notification content is private on lock screen', () {

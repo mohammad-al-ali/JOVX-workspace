@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -8,13 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jovx_flutter_clean/core/network/jovx_http_clients.dart';
 import 'package:jovx_flutter_clean/core/storage/jovx_disk_image_cache.dart';
 import 'package:jovx_flutter_clean/core/widgets/jovx_cached_network_image.dart';
-import 'package:jovx_flutter_clean/features/store/data/store_local_storage.dart';
-import 'package:jovx_flutter_clean/features/store/domain/store_models.dart';
-import 'package:jovx_flutter_clean/features/store/presentation/store_widgets.dart';
 
 void main() {
   final row = jsonDecode(File('test/fixtures/farhan_catalog_live_20260912.json').readAsStringSync()) as Map<String, dynamic>;
@@ -68,54 +63,20 @@ void main() {
     ),
   )));
 
-  test('unaltered captured catalog and empty aliases retain current image after persistent round trip', () async {
-    SharedPreferences.setMockInitialValues({});
-    for (final input in [row, {...row, 'primaryImage': '', 'primaryThumb': ''}]) {
-      final product = StoreProduct.fromJson(input);
-      expect(product.price, 240000);
-      expect(product.memberPrice, 204000);
-      expect(product.memberSaving, 36000);
-      expect(product.primaryImage, row['primaryImage']);
-      final storage = StoreLocalStorage();
-      expect(await storage.saveCatalog([product]), isTrue);
-      final restored = (await StoreLocalStorage().loadCatalog())!.products.single;
-      expect(restored.primaryImage, row['primaryImage']);
-      expect(restored.primaryThumb, row['primaryThumb']);
-      expect(restored.memberSaving, 36000);
-    }
-  });
-
-  testWidgets('actual Farhan JPEG decodes in product card and is reused from disk after reopening', (tester) async {
+  testWidgets('actual Farhan JPEG decodes and is reused from disk after reopening', (tester) async {
     mode = 'valid';
     requests.clear();
-    final product = StoreProduct.fromJson(row);
-    await tester.runAsync(() => JovxDiskImageCache.evict(product.primaryImage, networkWidth: 520));
-    final boundary = GlobalKey();
-    await tester.pumpWidget(MaterialApp(theme: ThemeData(fontFamily: 'JovxQaArabic'), home: Scaffold(body: RepaintBoundary(key: boundary,
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        StoreProductImage(product: product, width: 280, height: 280),
-        Text(product.name), Text(storeMoney(product.price)),
-        Text(storeMoney(product.memberPrice!)), Text(storeMoney(product.memberSaving)),
-      ]),
-    ))));
+    final url = row['primaryImage'] as String;
+    await tester.runAsync(() => JovxDiskImageCache.evict(url, networkWidth: 520));
+    await tester.pumpWidget(media(url));
     await finish(tester);
     expect(tester.widget<RawImage>(find.byType(RawImage)).image, isNotNull);
-    expect(find.text('240,000 ل.س'), findsOneWidget);
-    expect(find.text('204,000 ل.س'), findsOneWidget);
-    expect(find.text('36,000 ل.س'), findsOneWidget);
-    await tester.runAsync(() async {
-      final image = await (boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage();
-      final png = await image.toByteData(format: ui.ImageByteFormat.png);
-      await Directory('build/qa').create(recursive: true);
-      await File('build/qa/farhan-member-card.png').writeAsBytes(png!.buffer.asUint8List());
-      image.dispose();
-    });
     await tester.pumpWidget(const SizedBox());
     PaintingBinding.instance.imageCache.clear();
     PaintingBinding.instance.imageCache.clearLiveImages();
     mode = 'offline';
     requests.clear();
-    await tester.pumpWidget(media(product.primaryImage));
+    await tester.pumpWidget(media(url));
     await finish(tester);
     expect(tester.widget<RawImage>(find.byType(RawImage)).image, isNotNull);
     expect(requests, isEmpty);

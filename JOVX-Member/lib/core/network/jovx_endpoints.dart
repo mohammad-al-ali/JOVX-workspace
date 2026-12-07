@@ -14,14 +14,10 @@ abstract final class JovxEndpoints {
   static const memberPersonalAssistant = 'member-personal-assistant';
   static const memberExperience = 'member-experience';
   static const memberFamily = 'member-family';
-  static const memberStore = 'member-store';
   static const memberFulfillment = 'member-fulfillment';
   static const memberCheckout = 'member-checkout';
   static const partnerFulfillment = 'partner-fulfillment';
   static const publicAppCatalog = 'public-app-catalog';
-  static const storeCatalog = 'store-catalog';
-  static const storeEvents = 'store-events';
-  static const storeMemberExtras = 'store-member-extras';
   static const memberPoints = 'member-points';
   static const memberPointsMissions = 'member-points-missions';
   static const memberDailyRewards = 'member-daily-rewards';

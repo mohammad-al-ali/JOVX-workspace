@@ -12,7 +12,6 @@ import '../../features/daily_rewards/domain/daily_reward_models.dart';
 import '../../features/home/data/home_bootstrap_repository.dart';
 import '../../features/member/data/member_repository.dart';
 import '../../features/points/data/points_repository.dart';
-import '../../features/store/data/store_repository.dart';
 import '../../features/member_location/data/device_member_place.dart';
 import '../../features/member_location/domain/member_place.dart';
 import '../../features/savings/data/savings_repository.dart';
@@ -62,7 +61,6 @@ class JovxController extends ChangeNotifier {
   final PointsRepository pointsRepo;
   final CatalogRepository catalogRepo = CatalogRepository();
   final ExperienceRepository experienceRepo;
-  final StoreRepository storeRepo = StoreRepository();
   final SavingsRepository savingsRepo;
 
   /// Offline card codes. Null where they are not available (web, tests).

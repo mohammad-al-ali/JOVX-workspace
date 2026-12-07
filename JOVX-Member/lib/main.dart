@@ -20,6 +20,7 @@ import 'features/auth/presentation/login_screen.dart';
 import 'features/card/data/offline_card_service.dart';
 import 'features/notifications/services/notification_push_service.dart';
 import 'features/onboarding/presentation/onboarding_screen.dart';
+import 'features/store/data/retired_store_data.dart';
 
 final GlobalKey<NavigatorState> jovxNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -78,6 +79,10 @@ void main() {
       JovxPerformanceTelemetry.markStartup('controller_ready');
     }),
   );
+
+  // The retired Supabase Store left a cart, a catalog copy and an address on
+  // the device: remove them once, off the start-up path.
+  unawaited(clearRetiredStoreData());
 
   // Notification initialization now runs in parallel with controller.boot().
   // The service seeds a cold-start shell destination as soon as FCM returns
