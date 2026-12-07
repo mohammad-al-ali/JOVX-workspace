@@ -81,6 +81,36 @@ void main() {
     });
   });
 
+  group('activating a pending partner from the list', () {
+    Future<void> openList(WidgetTester tester, _FakeRegistration registration) async {
+      tester.view.physicalSize = const Size(900, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await showWorkspace(tester, PartnersScreen(repository: CommerceWorkspaceFixture(), registration: registration));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('only the pending row offers تفعيل, and it activates that partner', (tester) async {
+      final registration = _FakeRegistration();
+      await openList(tester, registration);
+      expect(find.text('تفعيل'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('تفعيل'), 200, scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.text('تفعيل'));
+      await tester.pumpAndSettle();
+      expect(registration.calls, ['activate:p2']);
+      expect(find.text('تم تفعيل الشريك.'), findsOneWidget);
+    });
+
+    testWidgets('a refused activation shows its Arabic message', (tester) async {
+      final registration = _FakeRegistration()..activationFailures = 1;
+      await openList(tester, registration);
+      await tester.scrollUntilVisible(find.text('تفعيل'), 200, scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.text('تفعيل'));
+      await tester.pumpAndSettle();
+      expect(find.text('تعذر الاتصال بالخادم. تحقق من الاتصال وحاول مجددًا.'), findsOneWidget);
+    });
+  });
+
   group('add partner dialog', () {
     Future<void> openForm(WidgetTester tester, _FakeRegistration registration) async {
       await showWorkspace(tester, PartnersScreen(repository: CommerceWorkspaceFixture(), registration: registration));

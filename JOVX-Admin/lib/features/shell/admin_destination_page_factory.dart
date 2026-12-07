@@ -118,14 +118,10 @@ class AdminDestinationPageFactory {
       case AdminDestinationId.membershipReview:
         return MembershipReviewScreen(repository: repository);
       case AdminDestinationId.partners:
-        final initialRows = intent.payload['initial_rows'];
         return _framed(
           AdminDestinationRegistry.titleOf(intent.destination),
           PartnersScreen(
             repository: repository,
-            initialRows: initialRows is List<Map<String, dynamic>>
-                ? initialRows
-                : null,
             initialStatus: intent.payload['initial_status'] is String
                 ? intent.payload['initial_status'] as String
                 : '',
