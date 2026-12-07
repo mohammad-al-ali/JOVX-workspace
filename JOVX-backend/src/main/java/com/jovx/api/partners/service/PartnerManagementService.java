@@ -67,7 +67,8 @@ public class PartnerManagementService {
    * One page (default 20) of partners; the search matches the owner's name or login phone, or an
    * store name. Three queries per page regardless of size (no per-partner queries).
    */
-  public List<PartnerSummary> list(UUID actor, UUID sid, String query, int offset, int limit) {
+  public List<PartnerSummary> list(
+      UUID actor, UUID sid, String query, String status, int offset, int limit) {
     return tx.execute(
         s -> {
           admin.requireAny(actor, sid, READERS);
@@ -75,7 +76,7 @@ public class PartnerManagementService {
           List<UUID> owners =
               search == null ? List.of() : directory.search("PARTNER", search, 100);
           var today = PartnerTiers.today(clock);
-          var page = repository.ownerPage(search, owners, offset, limit);
+          var page = repository.ownerPage(search, owners, status, offset, limit);
           var accounts = directory.summaries(page.stream().map(OwnerListing::accountId).toList());
           return page.stream()
               .map(

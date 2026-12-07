@@ -9091,6 +9091,14 @@
             "minLength" : 0
           }
         }, {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "PENDING|ACTIVE|SUSPENDED|TERMINATED"
+          }
+        }, {
           "name" : "offset",
           "in" : "query",
           "required" : false,

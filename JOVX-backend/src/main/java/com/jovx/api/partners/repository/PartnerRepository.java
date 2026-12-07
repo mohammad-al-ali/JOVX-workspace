@@ -154,7 +154,7 @@ public final class PartnerRepository {
    * matches a store name or one of the given owner accounts.
    */
   public List<OwnerListing> ownerPage(
-      String search, Collection<UUID> matchingAccounts, int offset, int limit) {
+      String search, Collection<UUID> matchingAccounts, String status, int offset, int limit) {
     var sql =
         new StringBuilder(
             "SELECT p.id,p.account_id,p.status,p.minimum_discount_percent,"
@@ -164,9 +164,15 @@ public final class PartnerRepository {
                 + " (SELECT min(s.name) FROM partner_stores s WHERE s.partner_id=p.id) AS"
                 + " sort_name,p.tier,p.tier_until,p.tier_since FROM partner_owners p");
     var args = new ArrayList<Object>();
+    var where = new ArrayList<String>();
+    if (status != null) {
+      where.add("p.status=?");
+      args.add(status);
+    }
     if (search != null) {
-      sql.append(
-          " WHERE (EXISTS (SELECT 1 FROM partner_stores s WHERE s.partner_id=p.id AND"
+      var match = new StringBuilder();
+      match.append(
+          "(EXISTS (SELECT 1 FROM partner_stores s WHERE s.partner_id=p.id AND"
               + " lower(s.name) LIKE ? ESCAPE '\\')");
       args.add(
           "%"
@@ -176,13 +182,16 @@ public final class PartnerRepository {
                   .replace("_", "\\_")
               + "%");
       if (!matchingAccounts.isEmpty()) {
-        sql.append(" OR p.account_id IN (")
+        match
+            .append(" OR p.account_id IN (")
             .append(String.join(",", Collections.nCopies(matchingAccounts.size(), "?")))
             .append(")");
         matchingAccounts.forEach(a -> args.add(a.toString()));
       }
-      sql.append(")");
+      match.append(")");
+      where.add(match.toString());
     }
+    if (!where.isEmpty()) sql.append(" WHERE ").append(String.join(" AND ", where));
     sql.append(" ORDER BY sort_name NULLS LAST, p.id OFFSET ? LIMIT ?");
     args.add(Math.max(0, offset));
     args.add(Math.max(1, Math.min(limit, 100)));

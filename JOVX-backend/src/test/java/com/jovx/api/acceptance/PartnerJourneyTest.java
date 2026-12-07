@@ -1358,6 +1358,27 @@ class PartnerJourneyTest {
         assertEquals("REQUEST_ID_REUSED",changed.text("code"));
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM membership_payments WHERE request_id=?",Integer.class,renewal.toString()));
     }
+    @Test void partnerListFiltersByStatusAlongsideSearch() throws Exception {
+        String root=superAccess(),tag="حالة"+UUID.randomUUID().toString().substring(0,8);
+        var ids=new ArrayList<String>();
+        for(int i=0;i<2;i++){
+            var body=registration(nextPhone());body.put("storeName",tag+" متجر "+i);
+            var created=call("POST","/api/v1/admin/partners",body,root);
+            assertEquals(201,created.status());ids.add(created.text("partnerId"));
+            if(i==0)activate(root,created);
+        }
+        String q="?q="+java.net.URLEncoder.encode(tag,java.nio.charset.StandardCharsets.UTF_8);
+        var pending=call("GET","/api/v1/admin/partners"+q+"&status=PENDING",null,root);
+        assertEquals(200,pending.status());assertEquals(1,pending.json().size());
+        assertEquals(ids.get(1),pending.json().get(0).path("partnerId").asString());
+        assertEquals("PENDING",pending.json().get(0).path("status").asString());
+        var active=call("GET","/api/v1/admin/partners"+q+"&status=ACTIVE",null,root);
+        assertEquals(1,active.json().size());assertEquals(ids.get(0),active.json().get(0).path("partnerId").asString());
+        assertEquals(2,call("GET","/api/v1/admin/partners"+q,null,root).json().size());
+        assertEquals(0,call("GET","/api/v1/admin/partners"+q+"&status=TERMINATED",null,root).json().size());
+        assertTrue(pending.json().size()>0&&call("GET","/api/v1/admin/partners?status=PENDING",null,root).json().size()>0,"status alone, no search text");
+        assertEquals(400,call("GET","/api/v1/admin/partners?status=BOGUS",null,root).status());
+    }
     @Test void partnerListIsPagedAndSearchedOnTheServer() throws Exception {
         String root=superAccess(),tag="بحث"+UUID.randomUUID().toString().substring(0,8);
         var phones=new ArrayList<String>();

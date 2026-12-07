@@ -770,6 +770,7 @@ abstract class PartnerManagementControllerClient {
     CancelToken? cancelToken,
     Options? options,
     String? q,
+    String? status,
     int? offset,
     int? limit,
   }) async {
@@ -785,6 +786,7 @@ abstract class PartnerManagementControllerClient {
       options: _options,
       queryParameters: <String, Object?>{
         if (q != null) "q": q,
+        if (status != null) "status": status,
         if (offset != null) "offset": offset,
         if (limit != null) "limit": limit,
       },
