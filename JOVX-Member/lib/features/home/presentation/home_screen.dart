@@ -26,7 +26,6 @@ import 'home_discounts_section.dart';
 import 'home_featured_partners_controller.dart';
 import 'home_featured_partners_section.dart';
 import '../../partners/presentation/partners_screen.dart';
-import '../../store/presentation/store_controller.dart';
 import '../../../core/widgets/jovx_snack.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -59,7 +58,6 @@ class _HomeScreenState extends State<HomeScreen> {
       widget.onSelectTab?.call(1);
     },
   )..addListener(_nearbyChanged);
-  late JovxStoreController offersStore;
   final discounts = HomeDiscountsController();
   final featuredPartners = HomeFeaturedPartnersController();
   final homeAds = SponsoredAdsController(AdSlot.homeTop);
@@ -76,7 +74,6 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _screenWatch.start();
-    offersStore = JovxStoreController.shared(app: widget.controller);
     unawaited(discounts.load());
     unawaited(featuredPartners.load());
     unawaited(homeAds.load());
@@ -91,7 +88,6 @@ class _HomeScreenState extends State<HomeScreen> {
         durationMs: _screenWatch.elapsedMilliseconds,
       );
       if (!mounted) return;
-      unawaited(offersStore.initialize());
       if (!widget.controller.loggedIn) return;
       // Home V2 paints the shell immediately, then resolves one coherent
       // savings snapshot after first frame so network work never competes
@@ -119,8 +115,6 @@ class _HomeScreenState extends State<HomeScreen> {
   void didUpdateWidget(covariant HomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
-      offersStore = JovxStoreController.shared(app: widget.controller);
-      unawaited(offersStore.initialize());
       oldWidget.controller.removeListener(_onControllerChanged);
       widget.controller.addListener(_onControllerChanged);
       _lastSavingsIdentity = widget.controller.sessions.memberIdentity;
@@ -171,7 +165,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _refresh() async {
     await Future.wait<void>([
-      offersStore.loadCatalog(force: true),
       discounts.load(),
       featuredPartners.load(),
       homeAds.load(),
