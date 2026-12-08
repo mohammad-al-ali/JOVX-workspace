@@ -112,16 +112,17 @@ public class SalesController {
   }
 
   @GetMapping("/api/v1/member/purchases")
-  @PreAuthorize("hasRole('MEMBER')")
-  @Operation(summary = "The card holder's purchases, searched, filtered and sorted",
-      description = "Every sale of the reader's card, cancelled ones included. q matches the store name, the partner"
+  @PreAuthorize(HOUSEHOLD)
+  @Operation(summary = "The reader's purchases, searched, filtered and sorted",
+      description = "The card holder reads every sale of the card, a family account only the sales started by its"
+          + " own QR code (as GET /member/savings); cancelled ones included. q matches the store name, the partner"
           + " name or a product name on the sale (Arabic normalization, as the public stores search); blank filters"
           + " nothing. from and to are Asia/Damascus calendar days (YYYY-MM-DD), both included, either alone."
           + " sort: NEWEST (default), SAVINGS_DESC (discountAmount) or AMOUNT_DESC (grossAmount); ties go newest"
-          + " first. purchases, totalSavings and totalPoints stay lifetime figures over the completed sales;"
+          + " first. purchases, totalSavings and totalPoints are lifetime figures over the same sales, completed only;"
           + " matching counts the sales the filters keep, before paging (offset from 0, limit 1 to 100)."
           + " 400 INVALID_QUERY for text longer than 100, a malformed day or an unknown sort; 400 INVALID_PERIOD"
-          + " when from is after to.")
+          + " when from is after to; 404 MEMBER_NOT_FOUND.")
   public MemberPurchases purchases(
       JwtAuthenticationToken a,
       @Parameter(description = "Search text, at most 100 characters.") @RequestParam(required = false) String q,
@@ -132,7 +133,7 @@ public class SalesController {
       @Parameter(description = "NEWEST (default), SAVINGS_DESC or AMOUNT_DESC") @RequestParam(required = false)
           String sort,
       @RequestParam(defaultValue = "0") int offset, @RequestParam(defaultValue = "30") int limit) {
-    return reads.memberPurchases(id(a), sid(a), q, from, to, sort, offset, limit);
+    return reads.memberPurchases(id(a), sid(a), role(a), q, from, to, sort, offset, limit);
   }
 
   @GetMapping("/api/v1/member/savings")

@@ -85,12 +85,15 @@ public class SalesReadService {
   }
 
   /**
-   * As above, searched, limited to Damascus days and ordered (owner decisions 2026-12-08). Every bad value is
-   * INVALID_QUERY, except from after to: INVALID_PERIOD. The totals stay lifetime figures; matching counts the
-   * filtered sales before paging.
+   * The reader's receipts, searched, limited to Damascus days and ordered (owner decisions 2026-12-08). The card
+   * holder reads every sale of the card; a family account only the sales started by its own QR code, as on
+   * {@link #memberSavings}. Every bad value is INVALID_QUERY, except from after to: INVALID_PERIOD. The totals
+   * are lifetime figures over the same sales, without cancelled ones; matching counts the filtered sales before
+   * paging.
    */
   public MemberPurchases memberPurchases(
-      UUID actor, UUID sid, String q, String from, String to, String sort, int offset, int limit) {
+      UUID actor, UUID sid, String role, String q, String from, String to, String sort, int offset, int limit) {
+    if (!SAVERS.contains(role)) throw fail(Kind.FORBIDDEN, "FORBIDDEN");
     String text = q == null || q.isBlank() ? null : q.strip();
     if (text != null && (text.length() > MAX_TEXT || text.chars().anyMatch(c -> c < 0x20 || c == 0x7F)))
       throw fail(Kind.INVALID, "INVALID_QUERY");
@@ -98,15 +101,18 @@ public class SalesReadService {
     if (first != null && last != null && first.isAfter(last)) throw fail(Kind.INVALID, "INVALID_PERIOD");
     PurchaseSort order = sort(sort);
     return tx.execute(s -> {
-      actors.requireRole(actor, sid, "MEMBER");
+      actors.requireRole(actor, sid, role);
+      var household = households.of(actor).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"));
+      UUID card = household.holder();
+      UUID buyer = card.equals(actor) ? null : actor;
       var filter = new PurchaseFilter(text, text == null ? Set.of() : partners.partnersNamed(text),
           first == null ? null : first.atStartOfDay(SalesModels.DAMASCUS).toInstant(),
           last == null ? null : last.plusDays(1).atStartOfDay(SalesModels.DAMASCUS).toInstant(), order);
-      var sales = repository.memberSales(actor, filter, offset, limit);
-      long[] totals = repository.memberTotals(actor);
+      var sales = repository.memberSales(card, buyer, filter, offset, limit);
+      long[] totals = buyer == null ? repository.memberTotals(card) : repository.buyerTotals(card, buyer);
       return new MemberPurchases(totals[0], totals[1], totals[2],
           views.sales(sales, repository.lines(sales.stream().map(Sale::id).toList())),
-          repository.memberMatching(actor, filter));
+          repository.memberMatching(card, buyer, filter));
     });
   }
 

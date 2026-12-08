@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_flutter_clean/features/savings/domain/savings_history.dart';
 import 'package:jovx_flutter_clean/features/savings/domain/savings_models.dart';
 import 'package:jovx_flutter_clean/features/savings/presentation/savings_history_controller.dart';
+import 'package:jovx_flutter_clean/features/savings/presentation/widgets/savings_hero.dart';
 import 'package:jovx_flutter_clean/features/savings/presentation/widgets/savings_history_filters.dart';
 import 'package:jovx_flutter_clean/features/savings/presentation/widgets/savings_transaction_card.dart';
 
@@ -268,6 +269,37 @@ void main() {
       await tester.tap(find.byType(SavingsTransactionCard));
       await tester.pumpAndSettle();
       expect(find.text('قيمة الخصم'), findsOneWidget);
+    });
+
+    testWidgets('a family account sees its own savings, the household below', (
+      tester,
+    ) async {
+      final data = SavingsSnapshot.fromJson({
+        'total_savings': 30000,
+        'personal_savings': 10000,
+        'family_total_savings': 30000,
+        'is_family': true,
+        'summary': {'confirmed_count': 2},
+      });
+      await tester.pumpWidget(host(SavingsHero(data: data, daysRemaining: 5)));
+      expect(find.text('توفيري أنا'), findsOneWidget);
+      final total = tester.widget<Text>(
+        find
+            .descendant(
+              of: find.byKey(const Key('savings-total')),
+              matching: find.textContaining('10'),
+            )
+            .first,
+      );
+      expect(total.data, contains('10'));
+      expect(total.data, isNot(contains('30')));
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('savings-family-total')),
+          matching: find.textContaining('30'),
+        ),
+        findsOneWidget,
+      );
     });
   });
 }

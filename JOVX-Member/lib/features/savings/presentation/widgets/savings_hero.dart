@@ -34,7 +34,9 @@ class SavingsHero extends StatelessWidget {
         const SizedBox(height: 2),
         JovxBrandAmount(
           key: const Key('savings-total'),
-          value: JovxCurrency.formatSyp(data.totalSavings),
+          value: JovxCurrency.formatSyp(
+            data.isFamily ? data.personalSavings : data.totalSavings,
+          ),
         ),
         const SizedBox(height: 14),
         JovxBrandStatStrip(

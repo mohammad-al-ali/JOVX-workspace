@@ -72,7 +72,7 @@ class MemberSavingsTest {
     assertEquals(1, savings.purchases());
     assertEquals(shown, savings.items());
     verify(actors).requireRole(holder, session, "MEMBER");
-    verify(repository, never()).memberSales(any(), any(), anyInt(), anyInt());
+    verify(repository, never()).memberSales(any(), any(), any(), anyInt(), anyInt());
   }
 
   @Test

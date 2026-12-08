@@ -624,9 +624,9 @@ abstract class SalesControllerClient {
     return MemberPurchases.fromJson(response.data as Map<String, Object?>);
   }
 
-  /// The card holder's purchases, searched, filtered and sorted
+  /// The reader's purchases, searched, filtered and sorted
   ///
-  /// Every sale of the reader's card, cancelled ones included. q matches the store name, the partner name or a product name on the sale (Arabic normalization, as the public stores search); blank filters nothing. from and to are Asia/Damascus calendar days (YYYY-MM-DD), both included, either alone. sort: NEWEST (default), SAVINGS_DESC (discountAmount) or AMOUNT_DESC (grossAmount); ties go newest first. purchases, totalSavings and totalPoints stay lifetime figures over the completed sales; matching counts the sales the filters keep, before paging (offset from 0, limit 1 to 100). 400 INVALID_QUERY for text longer than 100, a malformed day or an unknown sort; 400 INVALID_PERIOD when from is after to.
+  /// The card holder reads every sale of the card, a family account only the sales started by its own QR code (as GET /member/savings); cancelled ones included. q matches the store name, the partner name or a product name on the sale (Arabic normalization, as the public stores search); blank filters nothing. from and to are Asia/Damascus calendar days (YYYY-MM-DD), both included, either alone. sort: NEWEST (default), SAVINGS_DESC (discountAmount) or AMOUNT_DESC (grossAmount); ties go newest first. purchases, totalSavings and totalPoints are lifetime figures over the same sales, completed only; matching counts the sales the filters keep, before paging (offset from 0, limit 1 to 100). 400 INVALID_QUERY for text longer than 100, a malformed day or an unknown sort; 400 INVALID_PERIOD when from is after to; 404 MEMBER_NOT_FOUND.
   @GET('/api/v1/member/purchases')
   Future<MemberPurchases> purchases({
     @Extras()
