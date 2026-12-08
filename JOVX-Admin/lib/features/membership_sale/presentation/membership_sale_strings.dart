@@ -71,7 +71,7 @@ final class MembershipSaleStrings {
     MembershipSaleFailure.invalidRequest =>
       'البيانات المدخلة غير صالحة. راجعها وحاول مجددًا.',
     MembershipSaleFailure.cardNotAvailable =>
-      'هذه البطاقة غير متاحة للبيع: غير مسجلة في المخزون أو مباعة من قبل.',
+      'هذه البطاقة غير متاحة للبيع: مباعة من قبل أو موقوفة.',
     MembershipSaleFailure.phoneTaken => 'رقم الهاتف مسجل مسبقًا لحساب آخر.',
     MembershipSaleFailure.planNotFound =>
       'الخطة لم تعد موجودة. أغلق النموذج وافتحه من جديد.',
