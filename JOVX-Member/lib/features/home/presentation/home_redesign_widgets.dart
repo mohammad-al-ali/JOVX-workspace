@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
-const homeCardCream = Color(0xFFFFF9EE);
-const homeCardGold = Color(0xFFE8C66B);
-const homeCardForest = Color(0xFF07543B);
+import '../../../core/widgets/jovx_brand_stats.dart';
+
+const homeCardCream = jovxBrandCream;
+const homeCardGold = jovxBrandGold;
+const homeCardForest = jovxBrandForest;
 
 String homeDailyMessage(DateTime now) {
   final syria = now.toUtc().add(const Duration(hours: 3));

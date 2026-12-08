@@ -2,6 +2,7 @@ import '../../../core/widgets/jovx_snack.dart';
 import '../../support/presentation/support_screen.dart';
 import '../../../core/widgets/jovx_v3_chrome.dart';
 import '../../../core/widgets/jovx_brand_panel.dart';
+import '../../../core/widgets/jovx_brand_stats.dart';
 import 'dart:async';
 import '../../../core/design/jovx_colors.dart';
 
@@ -29,11 +30,7 @@ class CardScreen extends StatefulWidget {
   final JovxController controller;
   final ValueChanged<int>? onSelectTab;
 
-  const CardScreen({
-    super.key,
-    required this.controller,
-    this.onSelectTab,
-  });
+  const CardScreen({super.key, required this.controller, this.onSelectTab});
 
   @override
   State<CardScreen> createState() => _CardScreenState();
@@ -108,8 +105,10 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
     if (_tickerEnabled) Future<void>.microtask(() => load(refresh: false));
   }
 
-  bool _isCurrent(int epoch, String? owner) => mounted &&
-      epoch == _accountEpoch && widget.controller.loggedIn &&
+  bool _isCurrent(int epoch, String? owner) =>
+      mounted &&
+      epoch == _accountEpoch &&
+      widget.controller.loggedIn &&
       widget.controller.sessions.memberIdentity == owner;
 
   Future<void> load({bool refresh = true}) async {
@@ -128,7 +127,9 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
     unawaited(widget.controller.refreshSavings(force: refresh));
 
     try {
-      final token = await repository.scanToken().timeout(const Duration(seconds: 15));
+      final token = await repository.scanToken().timeout(
+        const Duration(seconds: 15),
+      );
       if (!_isCurrent(epoch, owner)) return;
       credential = token;
       _startExpiryTicker();
@@ -152,7 +153,9 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
     familyLoading = true;
     if (mounted) setState(() {});
     try {
-      final data = await familyRepository.load().timeout(const Duration(seconds: 15));
+      final data = await familyRepository.load().timeout(
+        const Duration(seconds: 15),
+      );
       if (!_isCurrent(epoch, owner)) return;
       familyData = data;
       familyError = '';
@@ -211,21 +214,18 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
       }
       return;
     }
-    expiryTicker = Timer.periodic(
-      const Duration(seconds: 1),
-      (timer) {
-        final current = credential;
-        if (!mounted || current == null) {
-          timer.cancel();
-          return;
-        }
-        if (current.remainingSeconds() <= 0) {
-          timer.cancel();
-          if (current.offline) unawaited(_renewOfflineCode());
-        }
-        if (mounted) setState(() {});
-      },
-    );
+    expiryTicker = Timer.periodic(const Duration(seconds: 1), (timer) {
+      final current = credential;
+      if (!mounted || current == null) {
+        timer.cancel();
+        return;
+      }
+      if (current.remainingSeconds() <= 0) {
+        timer.cancel();
+        if (current.offline) unawaited(_renewOfflineCode());
+      }
+      if (mounted) setState(() {});
+    });
   }
 
   Future<void> _copyMemberNumber(String value) async {
@@ -242,17 +242,21 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
     if (member == null && widget.controller.loggedIn) {
       return ColoredBox(
         color: JovxColors.softWhite,
-        child: SafeArea(child: ListView(
-          padding: const EdgeInsets.all(18),
-          children: [
-            const JovxV3BrandRow(),
-            if (widget.controller.memberRefreshing || busy)
-              const JovxSkeletonBar(height: 330, radius: 24)
-            else
-              _InlineError(message: 'تعذر تحميل بيانات البطاقة. أعد المحاولة.',
-                onRetry: load),
-          ],
-        )),
+        child: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(18),
+            children: [
+              const JovxV3BrandRow(),
+              if (widget.controller.memberRefreshing || busy)
+                const JovxSkeletonBar(height: 330, radius: 24)
+              else
+                _InlineError(
+                  message: 'تعذر تحميل بيانات البطاقة. أعد المحاولة.',
+                  onRetry: load,
+                ),
+            ],
+          ),
+        ),
       );
     }
 
@@ -308,8 +312,10 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
               ),
               const SizedBox(height: 14),
               OutlinedButton.icon(
-                onPressed: () => Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => const SupportScreen())),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const SupportScreen()),
+                ),
                 icon: const Icon(Icons.support_agent_rounded),
                 label: const Text('الدعم وخدمة العملاء'),
               ),
@@ -355,10 +361,15 @@ class _CardTopHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return JovxV3BrandRow(
-      start: JovxV3CircleAction(tooltip: 'حسابي', onPressed: onProfileTap,
-        child: const Icon(Icons.person_outline_rounded)),
-      end: NotificationBell(controller: controller,
-        initialLoadDelay: const Duration(milliseconds: 900)),
+      start: JovxV3CircleAction(
+        tooltip: 'حسابي',
+        onPressed: onProfileTap,
+        child: const Icon(Icons.person_outline_rounded),
+      ),
+      end: NotificationBell(
+        controller: controller,
+        initialLoadDelay: const Duration(milliseconds: 900),
+      ),
     );
   }
 }
@@ -399,196 +410,174 @@ class _MembershipCardHero extends StatelessWidget {
     return JovxBrandPanel(
       padding: const EdgeInsets.all(JovxSpacing.md),
       child: LayoutBuilder(
-              builder: (context, constraints) {
-                final compact = constraints.maxWidth < 340;
-                final qrSize = compact ? 108.0 : 120.0;
-                return Column(
-                  children: [
-                    Row(
-                      textDirection: TextDirection.rtl,
-                      crossAxisAlignment: CrossAxisAlignment.start,
+        builder: (context, constraints) {
+          final compact = constraints.maxWidth < 340;
+          final qrSize = compact ? 108.0 : 120.0;
+          return Column(
+            children: [
+              Row(
+                textDirection: TextDirection.rtl,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: qrSize,
+                    child: Column(
                       children: [
-                        SizedBox(
-                          width: qrSize,
-                          child: Column(
-                            children: [
-                              const Text(
-                                'اعرض الرمز عند الشريك',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: JovxColors.mintSoft,
-                                  fontSize: 11,
+                        Text(
+                          'اعرض الرمز عند الشريك',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: jovxBrandCream.withValues(alpha: .78),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        _QrPanel(
+                          size: qrSize,
+                          loading: loadingQr,
+                          valid: validQr,
+                          data: qrToken,
+                          onRefresh: onRefreshQr,
+                        ),
+                        const SizedBox(height: 7),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.verified_user_rounded,
+                              color: jovxBrandGold,
+                              size: 16,
+                            ),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                validQr
+                                    ? 'آمن • $qrRemainingSeconds ث'
+                                    : stateLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: jovxBrandCream,
+                                  fontSize: 10.5,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              const SizedBox(height: 8),
-                              _QrPanel(
-                                size: qrSize,
-                                loading: loadingQr,
-                                valid: validQr,
-                                data: qrToken,
-                                onRefresh: onRefreshQr,
-                              ),
-                              const SizedBox(height: 7),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.verified_user_rounded,
-                                    color: JovxColors.warmAccent,
-                                    size: 16,
-                                  ),
-                                  const SizedBox(width: 5),
-                                  Flexible(
-                                    child: Text(
-                                      validQr
-                                          ? 'آمن • $qrRemainingSeconds ث'
-                                          : stateLabel,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: JovxColors.mint,
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(width: compact ? 10 : 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const JovxWordmark(color: Colors.white, symbolSize: 24),
+                        SizedBox(height: compact ? 15 : 20),
+                        const JovxBrandLabel('الاسم'),
+                        const SizedBox(height: 3),
+                        Text(
+                          memberName.trim().isEmpty ? 'عضو JOVX' : memberName,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: jovxBrandCream,
+                            fontSize: 18.5,
+                            height: 1.2,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                        SizedBox(width: compact ? 10 : 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const JovxWordmark(
-                                color: Colors.white,
-                                symbolSize: 24,
-                              ),
-                              SizedBox(height: compact ? 15 : 20),
-                              const Text(
-                                'الاسم',
-                                style: TextStyle(
-                                  color: JovxColors.lightGray,
-                                  fontSize: 11,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                memberName.trim().isEmpty ? 'عضو JOVX' : memberName,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 18.5,
-                                  height: 1.2,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 11),
-                              const Text(
-                                'رقم العضوية',
-                                style: TextStyle(
-                                  color: JovxColors.lightGray,
-                                  fontSize: 11,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              InkWell(
-                                onTap: onCopyMemberNumber,
-                                borderRadius: BorderRadius.circular(JovxRadii.xs),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 3),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    textDirection: TextDirection.ltr,
-                                    children: [
-                                      Flexible(
-                                        child: Text(
-                                          memberNumber,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      const Icon(
-                                        Icons.copy_rounded,
-                                        size: 16,
-                                        color: JovxColors.emerald,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              if (planName.trim().isNotEmpty) ...[
-                                const SizedBox(height: 9),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: .08),
-                                    borderRadius: BorderRadius.circular(JovxRadii.pill),
-                                  ),
+                        const SizedBox(height: 11),
+                        const JovxBrandLabel('رقم العضوية'),
+                        const SizedBox(height: 3),
+                        InkWell(
+                          onTap: onCopyMemberNumber,
+                          borderRadius: BorderRadius.circular(JovxRadii.xs),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 3),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              textDirection: TextDirection.ltr,
+                              children: [
+                                Flexible(
                                   child: Text(
-                                    planName.trim(),
+                                    memberNumber,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                      color: JovxColors.mintSoft,
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w600,
+                                      color: jovxBrandGold,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                 ),
+                                const SizedBox(width: 6),
+                                const Icon(
+                                  Icons.copy_rounded,
+                                  size: 16,
+                                  color: jovxBrandGold,
+                                ),
                               ],
-                            ],
+                            ),
                           ),
                         ),
+                        if (planName.trim().isNotEmpty) ...[
+                          const SizedBox(height: 9),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: jovxBrandCream.withValues(alpha: .14),
+                              borderRadius: BorderRadius.circular(
+                                JovxRadii.pill,
+                              ),
+                            ),
+                            child: Text(
+                              planName.trim(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: jovxBrandCream,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
-                    const SizedBox(height: 13),
-                    Divider(color: Colors.white.withValues(alpha: .16), height: 1),
-                    const SizedBox(height: 11),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _HeroMeta(
-                            label: 'الحالة',
-                            value: stateLabel,
-                            icon: Icons.verified_outlined,
-                          ),
-                        ),
-                        _HeroDivider(),
-                        Expanded(
-                          child: _HeroMeta(
-                            label: 'تاريخ الانتهاء',
-                            value: _cardLongDate(expiresAt),
-                            icon: Icons.calendar_month_outlined,
-                          ),
-                        ),
-                        _HeroDivider(),
-                        Expanded(
-                          child: _HeroMeta(
-                            label: 'الأيام المتبقية',
-                            value: '${daysRemaining < 0 ? 0 : daysRemaining} يوم',
-                            icon: Icons.hourglass_bottom_rounded,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                );
-              },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              JovxBrandStatStrip(
+                key: const Key('card-hero-stats'),
+                stats: [
+                  JovxBrandStat(
+                    icon: Icons.verified_outlined,
+                    label: 'الحالة',
+                    value: stateLabel,
+                  ),
+                  JovxBrandStat(
+                    icon: Icons.calendar_month_outlined,
+                    label: 'تاريخ الانتهاء',
+                    value: _cardLongDate(expiresAt),
+                  ),
+                  JovxBrandStat(
+                    icon: Icons.hourglass_bottom_rounded,
+                    label: 'الأيام المتبقية',
+                    value: '${daysRemaining < 0 ? 0 : daysRemaining} يوم',
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -624,7 +613,7 @@ class _QrPanel extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(JovxRadii.md),
             border: Border.all(
-              color: valid ? JovxColors.warmAccent : JovxColors.lightGray,
+              color: valid ? jovxBrandGold : JovxColors.lightGray,
               width: valid ? 1.5 : 1,
             ),
           ),
@@ -636,75 +625,29 @@ class _QrPanel extends StatelessWidget {
                   ),
                 )
               : valid
-                  ? MemberQrCode(data: data, size: size - 20)
-                  : const Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.qr_code_2_rounded,
-                          size: 46,
-                          color: JovxColors.evergreen,
-                        ),
-                        SizedBox(height: 5),
-                        Text(
-                          'تحديث الرمز',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: JovxColors.evergreen,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
+              ? MemberQrCode(data: data, size: size - 20)
+              : const Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.qr_code_2_rounded,
+                      size: 46,
+                      color: JovxColors.evergreen,
                     ),
+                    SizedBox(height: 5),
+                    Text(
+                      'تحديث الرمز',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: JovxColors.evergreen,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
         ),
       ),
-    );
-  }
-}
-
-class _HeroMeta extends StatelessWidget {
-  final String label;
-  final String value;
-  final IconData icon;
-
-  const _HeroMeta({required this.label, required this.value, required this.icon});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Icon(icon, size: 16, color: JovxColors.emerald),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: JovxColors.lightGray, fontSize: 9.5),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _HeroDivider extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 1,
-      height: 42,
-      color: Colors.white.withValues(alpha: .14),
     );
   }
 }
@@ -749,7 +692,10 @@ class _FamilyOverviewCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.family_restroom_rounded, color: JovxColors.evergreen),
+              const Icon(
+                Icons.family_restroom_rounded,
+                color: JovxColors.evergreen,
+              ),
               const SizedBox(width: 8),
               const Text(
                 'أفراد العائلة',
@@ -759,7 +705,9 @@ class _FamilyOverviewCard extends StatelessWidget {
               TextButton.icon(
                 onPressed: onManage,
                 icon: Icon(
-                  isPrimary ? Icons.person_add_alt_1_rounded : Icons.manage_accounts_outlined,
+                  isPrimary
+                      ? Icons.person_add_alt_1_rounded
+                      : Icons.manage_accounts_outlined,
                   size: 18,
                 ),
                 label: Text(
@@ -787,8 +735,8 @@ class _FamilyOverviewCard extends StatelessWidget {
               error.isNotEmpty
                   ? error
                   : isPrimary
-                      ? 'أضف أفراد عائلتك للاستفادة من العضوية المشتركة.'
-                      : 'تفاصيل العائلة متاحة من صفحة إدارة العائلة.',
+                  ? 'أضف أفراد عائلتك للاستفادة من العضوية المشتركة.'
+                  : 'تفاصيل العائلة متاحة من صفحة إدارة العائلة.',
               textAlign: TextAlign.center,
               style: JovxTypography.caption,
             ),
@@ -797,7 +745,9 @@ class _FamilyOverviewCard extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               '$used من $slots مقاعد مستخدمة',
-              style: JovxTypography.caption.copyWith(fontWeight: FontWeight.w600),
+              style: JovxTypography.caption.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
         ],
@@ -858,7 +808,11 @@ class _FamilyPerson {
   final String status;
   final bool primary;
 
-  const _FamilyPerson({required this.name, required this.status, required this.primary});
+  const _FamilyPerson({
+    required this.name,
+    required this.status,
+    required this.primary,
+  });
 }
 
 class _FamilyPersonTile extends StatelessWidget {
@@ -868,7 +822,8 @@ class _FamilyPersonTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final active = person.status.trim().toLowerCase() == 'active' || person.primary;
+    final active =
+        person.status.trim().toLowerCase() == 'active' || person.primary;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2),
       child: Column(
@@ -882,7 +837,9 @@ class _FamilyPersonTile extends StatelessWidget {
               border: Border.all(color: JovxColors.mint, width: 1.5),
             ),
             child: Icon(
-              person.primary ? Icons.person_rounded : Icons.person_outline_rounded,
+              person.primary
+                  ? Icons.person_rounded
+                  : Icons.person_outline_rounded,
               color: JovxColors.evergreen,
               size: 22,
             ),
@@ -903,7 +860,11 @@ class _FamilyPersonTile extends StatelessWidget {
               borderRadius: BorderRadius.circular(JovxRadii.pill),
             ),
             child: Text(
-              person.primary ? 'أساسي' : active ? 'مفعل' : 'معلق',
+              person.primary
+                  ? 'أساسي'
+                  : active
+                  ? 'مفعل'
+                  : 'معلق',
               maxLines: 1,
               style: TextStyle(
                 color: active ? JovxColors.evergreen : JovxColors.gray,
@@ -1128,11 +1089,7 @@ class MemberQrCode extends StatelessWidget {
   final String data;
   final double size;
 
-  const MemberQrCode({
-    super.key,
-    required this.data,
-    this.size = 220,
-  });
+  const MemberQrCode({super.key, required this.data, this.size = 220});
 
   @override
   Widget build(BuildContext context) {
@@ -1189,8 +1146,8 @@ String _firstName(String value) {
 
 String memberCardError(String code) {
   return switch (code) {
-    'AUTH_REQUIRED' || 'INVALID_SESSION' =>
-      'انتهت جلسة العضو. سجّل الدخول من جديد.',
+    'AUTH_REQUIRED' ||
+    'INVALID_SESSION' => 'انتهت جلسة العضو. سجّل الدخول من جديد.',
     'MEMBERSHIP_NOT_ACTIVE' => 'العضوية غير فعالة.',
     'MEMBERSHIP_NOT_STARTED' => 'العضوية لم تبدأ بعد.',
     'MEMBERSHIP_EXPIRED' => 'انتهت صلاحية العضوية.',
@@ -1206,9 +1163,9 @@ String memberCardError(String code) {
 
 String _familyError(String code) {
   return switch (code) {
-    'AUTH_REQUIRED' || 'INVALID_SESSION' => 'تعذر تحميل العائلة لأن الجلسة انتهت.',
+    'AUTH_REQUIRED' ||
+    'INVALID_SESSION' => 'تعذر تحميل العائلة لأن الجلسة انتهت.',
     'NETWORK_TIMEOUT' || 'NETWORK_ERROR' => 'تعذر تحميل العائلة بسبب الاتصال.',
     _ => 'تعذر تحميل أفراد العائلة.',
   };
 }
-
