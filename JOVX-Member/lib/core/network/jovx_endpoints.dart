@@ -13,7 +13,6 @@ abstract final class JovxEndpoints {
   static const memberHomeBootstrap = 'member-home-bootstrap';
   static const memberPersonalAssistant = 'member-personal-assistant';
   static const memberExperience = 'member-experience';
-  static const memberFamily = 'member-family';
   static const memberStore = 'member-store';
   static const memberFulfillment = 'member-fulfillment';
   static const memberCheckout = 'member-checkout';

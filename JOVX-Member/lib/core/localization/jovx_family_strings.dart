@@ -1,0 +1,99 @@
+/// Texts of the family screens and the family part of the card screen (Arabic, RTL).
+abstract final class JovxFamilyStrings {
+  static const title = 'العائلة';
+  static const refresh = 'تحديث';
+  static const retry = 'إعادة المحاولة';
+  static const cancel = 'إلغاء';
+  static const loadFailed = 'تعذر تحميل بيانات العائلة.';
+  static const loadCardFailed = 'تعذر تحميل أفراد العائلة.';
+  static const cardSessionEnded = 'تعذر تحميل العائلة لأن الجلسة انتهت.';
+  static const cardConnection = 'تعذر تحميل العائلة بسبب الاتصال.';
+
+  static const walletTitleHolder = 'محفظة العائلة';
+  static const walletTitleMember = 'محفظة العائلة المشتركة';
+  static const holderSubtitle = 'أنت صاحب العضوية والبطاقة';
+  static const holderBadge = 'أساسية';
+  static const cardHolderFallback = 'صاحب البطاقة';
+  static const youFallback = 'أنت';
+  static const familySavings = 'توفير العائلة';
+  static const yourSavings = 'توفيرك أنت';
+  static const familyPoints = 'رصيد النقاط';
+
+  static String holderIs(String name) => 'صاحب العضوية: $name';
+  static String seats(int used, int slots) => slots > 0 ? '$used/$slots أفراد' : '$used أفراد';
+  static String seatsUsed(int used, int slots) => '$used من $slots مقاعد مستخدمة';
+  static String money(String amount) => '$amount SYP';
+
+  static const membersTitle = 'أفراد العائلة';
+  static const membersNote =
+      'كل فرد يدخل بحسابه الخاص ويشتري برمزه الخاص على بطاقتك. التوفير والنقاط تعود للمحفظة الأساسية.';
+  static const emptyTitle = 'لم تضف أفراداً للعائلة بعد';
+  static const emptyBody = 'أنشئ حساباً لكل فرد من عائلتك ليستفيد من عضويتك.';
+  static const add = 'إضافة فرد للعائلة';
+  static const seatsFull = 'اكتملت مقاعد العائلة';
+  static const cardAdd = 'إضافة فرد';
+  static const cardManage = 'إدارة';
+  static const cardDetails = 'التفاصيل';
+  static const cardEmptyHolder = 'أضف أفراد عائلتك للاستفادة من العضوية المشتركة.';
+  static const cardEmptyMember = 'تفاصيل العائلة متاحة من صفحة إدارة العائلة.';
+  static const memberDefaultName = 'فرد العائلة';
+  static String addedOn(String date) => 'أُضيف في $date';
+  static const memberMenu = 'خيارات الفرد';
+  static const resetPin = 'تغيير رمز الدخول';
+  static const pinChanged = 'تم تغيير رمز الدخول.';
+
+  static const removeAction = 'إزالة الفرد';
+  static String removeTitle(String name) => 'إزالة $name من العائلة؟';
+  static const removeBody =
+      'سيُغلق حسابه ويُحرَّر رقم هاتفه ومقعده، ولن يتمكن من الدخول أو الشراء ببطاقتك بعد الآن.';
+  static const removed = 'تمت إزالة الفرد.';
+
+  static const addTitle = 'إضافة فرد من العائلة';
+  static const name = 'الاسم';
+  static const phone = 'الهاتف';
+  static const pin = 'رمز الدخول (6 أرقام)';
+  static const pinHint = 'ستسلّم الاسم والهاتف والرمز للفرد ليدخل بها.';
+  static const create = 'إنشاء الحساب';
+  static const resetTitle = 'رمز دخول جديد';
+  static const save = 'حفظ';
+  static const fillAll = 'أكمل الاسم والهاتف ورمز الدخول المكوّن من 6 أرقام.';
+  static const pinInvalid = 'رمز الدخول يجب أن يكون 6 أرقام.';
+
+  static const policyTitle = 'كيف تعمل عضويتك العائلية؟';
+  static const policyDiscounts = 'تشتري برمزك الخاص على بطاقة صاحب العضوية وتستفيد من الخصومات.';
+  static const policyWallet = 'التوفير والنقاط يُسجَّلان في محفظة صاحب العضوية.';
+  static const policyPoints = 'صرف النقاط والجوائز لصاحب العضوية فقط.';
+  static const policyPin = 'إذا نسيت رمز الدخول، يغيّره لك صاحب العضوية.';
+  static String planLine(String plan, int days) =>
+      plan.isEmpty ? 'متبقٍ $days يوماً' : '$plan • متبقٍ $days يوماً';
+  static const expiredNote = 'انتهت عضوية صاحب البطاقة. يمكنك الدخول لكن الشراء متوقف حتى التجديد.';
+
+  /// The Arabic text for a server failure code.
+  static String error(String code) {
+    switch (code) {
+      case 'AUTH_REQUIRED':
+      case 'INVALID_SESSION':
+        return 'انتهت جلسة الدخول.';
+      case 'FAMILY_SLOTS_FULL':
+        return 'اكتملت جميع مقاعد العائلة.';
+      case 'MEMBERSHIP_EXPIRED':
+        return 'انتهت عضويتك. جدّد العضوية لإضافة أفراد.';
+      case 'PHONE_ALREADY_REGISTERED':
+        return 'رقم الهاتف مسجل مسبقاً في JOVX.';
+      case 'INVALID_PHONE_NUMBER':
+        return 'رقم الهاتف غير صحيح.';
+      case 'INVALID_REQUEST':
+        return fillAll;
+      case 'RATE_LIMITED':
+        return 'محاولات كثيرة. حاول لاحقاً.';
+      case 'FAMILY_ACCOUNT_NOT_FOUND':
+        return 'هذا الفرد غير موجود أو أُزيل سابقاً.';
+      case 'NETWORK_TIMEOUT':
+        return 'الاتصال بطيء. حاول مرة أخرى.';
+      case 'NETWORK_ERROR':
+        return 'تعذر الاتصال بالسيرفر.';
+      default:
+        return 'تعذر إكمال عملية العائلة.';
+    }
+  }
+}

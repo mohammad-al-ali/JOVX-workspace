@@ -660,7 +660,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   context,
                   MaterialPageRoute(
                     builder: (_) =>
-                        const FamilyScreen(),
+                        FamilyScreen(
+                          isFamilyAccount: m.isFamily,
+                          memberNumber: m.memberNumber,
+                        ),
                   ),
                 ),
               ),
