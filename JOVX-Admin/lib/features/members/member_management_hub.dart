@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../core/focus/admin_focus.dart';
 
 import '../../core/access/admin_capabilities.dart';
@@ -8,6 +9,8 @@ import '../../core/theme/admin_tokens.dart';
 import '../../data/admin_repository.dart';
 import '../cards/cards_screen.dart';
 import '../codes/activation_codes_screen.dart';
+import '../membership_sale/presentation/membership_sale_screen.dart';
+import '../membership_sale/presentation/membership_sale_strings.dart';
 import 'members_screen.dart';
 import 'membership_review_screen.dart';
 import 'renewal_review_screen.dart';
@@ -36,6 +39,12 @@ class MemberManagementHubState extends State<MemberManagementHub> {
   bool renewals = false;
   AdminRepository get repository => widget.overview.repository;
   bool allows(AdminCapability value) => widget.capabilities.allows(value);
+  // The lists here still read Supabase, so a Spring sale does not appear in
+  // them; nothing to reload afterwards.
+  Future<void> sellMembership() => Navigator.of(
+    context,
+  ).push<bool>(MaterialPageRoute(builder: (_) => const MembershipSaleScreen()));
+
   Future<void> refresh() async {
     switch (selected) {
       case 0:
@@ -133,6 +142,17 @@ class MemberManagementHubState extends State<MemberManagementHub> {
               onPressed: () => showMembershipInvite(context, repository),
               icon: const Icon(Icons.person_add_alt_1),
               label: const Text('إضافة عضو · رمز تفعيل'),
+            ),
+          ),
+        // The sale on the Spring API; the server enforces `member.manage`.
+        if (selected != 2 && allows(AdminCapability.membersWrite))
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: OutlinedButton.icon(
+              key: const Key('sell-membership'),
+              onPressed: sellMembership,
+              icon: const Icon(Icons.credit_card),
+              label: Text(const MembershipSaleStrings().entry),
             ),
           ),
         if (selected == 2)
