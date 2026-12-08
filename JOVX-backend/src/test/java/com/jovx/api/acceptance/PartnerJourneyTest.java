@@ -955,8 +955,19 @@ class PartnerJourneyTest {
         assertEquals(200,r.status());assertEquals(1,r.json().path("added").asInt());return code;
     }
     Response sell(String access,UUID request,String phone,String code,String planId) throws Exception {
-        return call("POST","/api/v1/admin/members",Map.of("requestId",request,"name","عضو اختبار","phone",phone,"cardCode",code,
-            "planId",planId,"payment",Map.of("method","CASH","reference","إيصال 7")),access);
+        return sell(access,request,phone,code,planId,printedRecovery(code));
+    }
+    Response sell(String access,UUID request,String phone,String code,String planId,String recovery) throws Exception {
+        var body=new HashMap<String,Object>(Map.of("requestId",request,"name","عضو اختبار","phone",phone,"cardCode",code,
+            "planId",planId,"payment",Map.of("method","CASH","reference","إيصال 7")));
+        if(recovery!=null)body.put("recoveryCode",recovery);
+        return call("POST","/api/v1/admin/members",body,access);
+    }
+    /** The recovery code printed with a test card: fixed per card, so a retried sale types the same one. */
+    static String printedRecovery(String cardCode) {
+        String p="AAAAAAAAAAAA"+cardCode.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]","");
+        p=p.substring(p.length()-12);
+        return "RC-"+p.substring(0,4)+"-"+p.substring(4,8)+"-"+p.substring(8);
     }
     Response claim(String code,String phone,String pin) throws Exception {
         return call("POST","/api/v1/member/claim",Map.of("cardCode",code,"phone",phone,"pin",pin),null);
@@ -966,7 +977,8 @@ class PartnerJourneyTest {
         String phone=nextPhone(),code=stockCard(root);
         var sold=sell(root,UUID.randomUUID(),phone,code,planId);assertEquals(200,sold.status(),sold.json().toString());
         var claimed=claim(code,phone,"048291");assertEquals(200,claimed.status(),claimed.json().toString());
-        return new SoldMember(sold.text("memberId"),phone,code,claimed.text("recoveryCode"));
+        assertTrue(claimed.json().path("recoveryCode").isNull(),"the member keeps the code printed with the card");
+        return new SoldMember(sold.text("memberId"),phone,code,printedRecovery(code));
     }
     Instant instantOf(Response r,String field){return Instant.parse(r.text(field));}
 
@@ -1349,6 +1361,14 @@ class PartnerJourneyTest {
         var reused=sell(root,request,phone,code,otherPlan);
         assertEquals(409,reused.status());assertEquals("REQUEST_ID_REUSED",reused.text("code"));
         assertEquals("REQUEST_ID_REUSED",sell(root,request,nextPhone(),code,planId).text("code"));
+        assertEquals("REQUEST_ID_REUSED",sell(root,request,phone,code,planId,"RC-WXYZ-2345-6789").text("code"),"another recovery code");
+        for(String bad:List.of("12345","RC-ABCD-EFGH","كود")){
+            var refused=sell(root,UUID.randomUUID(),nextPhone(),stockCard(root),planId,bad);
+            assertEquals(400,refused.status());assertEquals("INVALID_RECOVERY_CODE",refused.text("code"));
+        }
+        var missing=sell(root,UUID.randomUUID(),nextPhone(),stockCard(root),planId,null);
+        assertEquals(400,missing.status());assertEquals("INVALID_REQUEST",missing.text("code"));
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM identity_recovery_codes WHERE account_id=(SELECT member_account_id FROM membership_payments WHERE request_id=?)",Integer.class,request.toString()),"stored once at the sale");
         String member=jdbc.queryForObject("SELECT member_account_id FROM membership_payments WHERE request_id=?",String.class,request.toString()).strip();
         UUID renewal=UUID.randomUUID();
         var body=Map.of("requestId",renewal,"planId",planId,"payment",Map.of("method","CASH"));

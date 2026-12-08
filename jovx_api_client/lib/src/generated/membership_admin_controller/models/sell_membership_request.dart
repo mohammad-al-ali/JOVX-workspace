@@ -24,6 +24,10 @@ class const SellMembershipRequest({
   @JsonKey(required: true, disallowNullValue: true)
   required final String cardCode,
 
+  /// The recovery code printed with the card, as RC-XXXX-XXXX-XXXX; case, spaces, dashes and the RC prefix are optional. The member resets a forgotten PIN with it.
+  @JsonKey(required: true, disallowNullValue: true)
+  required final String recoveryCode,
+
   @JsonKey(required: true, disallowNullValue: true)
   required final String planId,
 
@@ -42,6 +46,7 @@ class const SellMembershipRequest({
     "name",
     "phone",
     "cardCode",
+    "recoveryCode",
     "planId",
     "payment",
   };

@@ -7318,7 +7318,7 @@
       "post" : {
         "tags" : [ "member-controller" ],
         "summary" : "Set the first PIN with the physical card",
-        "description" : "Returns the member's recovery code once. If the answer is lost, the account is already claimed (409 ACCOUNT_ALREADY_CLAIMED): sign in with the chosen PIN and rotate the recovery code. 400 CARD_CLAIM_REJECTED or INVALID_REQUEST; 409 CARD_SUSPENDED; 413 REQUEST_TOO_LARGE; 429 RATE_LIMITED.",
+        "description" : "The member keeps the recovery code printed with the card, and recoveryCode is null. Only a membership sold before cards carried a code gets its first one here, shown once. A repeated call is 409 ACCOUNT_ALREADY_CLAIMED. 400 CARD_CLAIM_REJECTED or INVALID_REQUEST; 409 CARD_SUSPENDED; 413 REQUEST_TOO_LARGE; 429 RATE_LIMITED.",
         "operationId" : "claim",
         "requestBody" : {
           "content" : {
@@ -7336,7 +7336,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/IssuedRecoveryCode"
+                  "$ref" : "#/components/schemas/ClaimResult"
                 }
               }
             }
@@ -10120,6 +10120,8 @@
       },
       "post" : {
         "tags" : [ "membership-admin-controller" ],
+        "summary" : "Sell a membership with a printed card",
+        "description" : "The seller types the recovery code printed with the card; the member later resets a forgotten PIN with it. Only a hash is stored, so it cannot be read back. A retry with the same requestId returns the first sale. 400 INVALID_CARD_CODE, INVALID_RECOVERY_CODE or INVALID_REQUEST; 404 PLAN_NOT_FOUND; 409 CARD_NOT_AVAILABLE, PHONE_ALREADY_REGISTERED, PLAN_INACTIVE or REQUEST_ID_REUSED (the same requestId with other details, the recovery code included).",
         "operationId" : "sell_1",
         "requestBody" : {
           "content" : {
@@ -19132,6 +19134,16 @@
         },
         "required" : [ "cardCode", "phone", "pin" ]
       },
+      "ClaimResult" : {
+        "type" : "object",
+        "properties" : {
+          "recoveryCode" : {
+            "type" : [ "string", "null" ],
+            "description" : "Only for a membership sold before cards carried a recovery code: its first code, shown once. Otherwise null: the member keeps the code printed with the card.",
+            "pattern" : "^RC-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+          }
+        }
+      },
       "CreateDeletionRequest" : {
         "type" : "object",
         "properties" : {
@@ -19656,6 +19668,12 @@
             "maxLength" : 200,
             "minLength" : 0
           },
+          "recoveryCode" : {
+            "type" : "string",
+            "description" : "The recovery code printed with the card, as RC-XXXX-XXXX-XXXX; case, spaces, dashes and the RC prefix are optional. The member resets a forgotten PIN with it.",
+            "maxLength" : 64,
+            "minLength" : 0
+          },
           "planId" : {
             "type" : "string",
             "format" : "uuid"
@@ -19664,7 +19682,7 @@
             "$ref" : "#/components/schemas/PaymentRequest"
           }
         },
-        "required" : [ "cardCode", "name", "payment", "phone", "planId", "requestId" ]
+        "required" : [ "cardCode", "name", "payment", "phone", "planId", "recoveryCode", "requestId" ]
       },
       "MembershipTermResult" : {
         "type" : "object",

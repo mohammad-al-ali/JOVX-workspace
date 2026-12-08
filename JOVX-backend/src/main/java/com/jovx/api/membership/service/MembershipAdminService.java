@@ -106,6 +106,10 @@ public class MembershipAdminService {
   // ---- sale and renewal ----
 
   public MembershipTermResult sell(UUID actor, UUID sid, SellMembershipRequest r) {
+    // The code printed with the card. Hashing is slow, so it happens before any lock or connection is held.
+    final PrintedRecoveryCode recovery;
+    try { recovery = accounts.printedRecoveryCode(r.recoveryCode()); }
+    catch (MemberAccounts.InvalidRecoveryCode ex) { throw fail(Kind.INVALID, "INVALID_RECOVERY_CODE"); }
     return tx.execute(s -> {
       access.require(actor, sid, PERMISSION);
       String code = Terms.cardCode(r.cardCode());
@@ -118,7 +122,8 @@ public class MembershipAdminService {
         boolean same = p.kind() == PaymentKind.SALE && p.planId().equals(r.planId())
             && p.method() == r.payment().method()
             && repository.cardOf(p.member()).map(c -> c.code().equals(code)).orElse(false)
-            && accounts.phoneMatches(p.member(), r.phone());
+            && accounts.phoneMatches(p.member(), r.phone())
+            && accounts.recoveryCodeMatches(p.member(), r.recoveryCode());
         if (!same) throw fail(Kind.CONFLICT, "REQUEST_ID_REUSED");
         return replayed(p, PaymentKind.SALE);
       }
@@ -130,7 +135,7 @@ public class MembershipAdminService {
       Card card = repository.cardByCodeForUpdate(code).orElseThrow();
       if (card.status() != CardStatus.IN_STOCK) throw fail(Kind.CONFLICT, "CARD_NOT_AVAILABLE");
       final UUID member;
-      try { member = accounts.createUnclaimed(r.name(), r.phone()); }
+      try { member = accounts.createUnclaimed(r.name(), r.phone(), recovery); }
       catch (MemberAccounts.PhoneAlreadyRegistered ex) { throw fail(Kind.CONFLICT, "PHONE_ALREADY_REGISTERED"); }
       Instant expires = Terms.end(now, plan.durationMonths());
       String number = Terms.memberNumber(Long.parseLong(repository.nextMemberNumberValue()));

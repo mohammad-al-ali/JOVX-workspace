@@ -16,6 +16,7 @@ SellMembershipRequest _$SellMembershipRequestFromJson(
       'name',
       'phone',
       'cardCode',
+      'recoveryCode',
       'planId',
       'payment',
     ],
@@ -24,6 +25,7 @@ SellMembershipRequest _$SellMembershipRequestFromJson(
       'name',
       'phone',
       'cardCode',
+      'recoveryCode',
       'planId',
       'payment',
     ],
@@ -33,6 +35,7 @@ SellMembershipRequest _$SellMembershipRequestFromJson(
     name: json['name'] as String,
     phone: json['phone'] as String,
     cardCode: json['cardCode'] as String,
+    recoveryCode: json['recoveryCode'] as String,
     planId: json['planId'] as String,
     payment: PaymentRequest.fromJson(json['payment'] as Map<String, dynamic>),
     additionalProperties:
@@ -51,6 +54,7 @@ Map<String, dynamic> _$SellMembershipRequestToJson(
   'name': instance.name,
   'phone': instance.phone,
   'cardCode': instance.cardCode,
+  'recoveryCode': instance.recoveryCode,
   'planId': instance.planId,
   'payment': instance.payment.toJson(),
 };

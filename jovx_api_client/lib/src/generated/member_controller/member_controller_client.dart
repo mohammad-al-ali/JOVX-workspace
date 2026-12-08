@@ -20,11 +20,10 @@ import 'package:retrofit/retrofit.dart'
 import '../membership_admin_controller/models/plan_view.dart'
     as models
     show PlanView;
-import '../recovery_code_controller/models/issued_recovery_code.dart'
-    show IssuedRecoveryCode;
 import 'models/avatar_view.dart' as models show AvatarView;
 import 'models/birth_date_request.dart' show BirthDateRequest;
 import 'models/claim_request.dart' show ClaimRequest;
+import 'models/claim_result.dart' show ClaimResult;
 import 'models/member_profile.dart' show MemberProfile;
 import 'models/scan_token.dart' show ScanToken;
 
@@ -234,7 +233,7 @@ abstract class MemberControllerClient {
     @CancelRequest() CancelToken? cancelToken,
     Options? options,
   });
-  Future<IssuedRecoveryCode> _claimWithOptions({
+  Future<ClaimResult> _claimWithOptions({
     Map<String, Object?> extra = const {
       "openapi.servers": [
         {"url": "/"},
@@ -268,15 +267,15 @@ abstract class MemberControllerClient {
       data: convert.jsonEncode(body),
       cancelToken: cancelToken,
     );
-    return IssuedRecoveryCode.fromJson(response.data as Map<String, Object?>);
+    return ClaimResult.fromJson(response.data as Map<String, Object?>);
   }
 
   /// Set the first PIN with the physical card
   ///
-  /// Returns the member's recovery code once. If the answer is lost, the account is already claimed (409 ACCOUNT_ALREADY_CLAIMED): sign in with the chosen PIN and rotate the recovery code. 400 CARD_CLAIM_REJECTED or INVALID_REQUEST; 409 CARD_SUSPENDED; 413 REQUEST_TOO_LARGE; 429 RATE_LIMITED.
+  /// The member keeps the recovery code printed with the card, and recoveryCode is null. Only a membership sold before cards carried a code gets its first one here, shown once. A repeated call is 409 ACCOUNT_ALREADY_CLAIMED. 400 CARD_CLAIM_REJECTED or INVALID_REQUEST; 409 CARD_SUSPENDED; 413 REQUEST_TOO_LARGE; 429 RATE_LIMITED.
   @POST('/api/v1/member/claim')
   @Headers({'Content-Type': 'application/json'})
-  Future<IssuedRecoveryCode> claim({
+  Future<ClaimResult> claim({
     @Extras()
     Map<String, Object?> extra = const {
       "openapi.servers": [
@@ -508,7 +507,7 @@ class _MemberControllerClientWithOptions extends _MemberControllerClient {
   }
 
   @override
-  Future<IssuedRecoveryCode> claim({
+  Future<ClaimResult> claim({
     Map<String, Object?> extra = const {
       "openapi.servers": [
         {"url": "/"},

@@ -6,7 +6,6 @@ import static com.jovx.api.membership.controller.MembershipAdminController.sid;
 import com.jovx.api.membership.dto.MembershipDtos.*;
 import com.jovx.api.membership.service.MemberAvatarService;
 import com.jovx.api.membership.service.MemberSelfService;
-import com.jovx.api.security.api.IssuedRecoveryCode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -40,12 +39,13 @@ public class MemberController {
   /** Public and rate limited: sets the first PIN with the physical card (decision 44). */
   @PostMapping("/api/v1/member/claim")
   @Operation(summary = "Set the first PIN with the physical card",
-      description = "Returns the member's recovery code once. If the answer is lost, the account is already claimed"
-          + " (409 ACCOUNT_ALREADY_CLAIMED): sign in with the chosen PIN and rotate the recovery code."
+      description = "The member keeps the recovery code printed with the card, and recoveryCode is null. Only a"
+          + " membership sold before cards carried a code gets its first one here, shown once. A repeated call"
+          + " is 409 ACCOUNT_ALREADY_CLAIMED."
           + " 400 CARD_CLAIM_REJECTED or INVALID_REQUEST; 409 CARD_SUSPENDED; 413 REQUEST_TOO_LARGE;"
           + " 429 RATE_LIMITED.")
   @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
-  public IssuedRecoveryCode claim(@Valid @RequestBody ClaimRequest body) {
+  public ClaimResult claim(@Valid @RequestBody ClaimRequest body) {
     return service.claim(body);
   }
 

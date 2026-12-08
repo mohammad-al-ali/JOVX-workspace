@@ -56,8 +56,16 @@ public final class MembershipDtos {
       @NotBlank @Size(max = 200) String name,
       @NotBlank @Size(max = 64) String phone,
       @NotBlank @Size(max = 200) String cardCode,
+      @Schema(description = "The recovery code printed with the card, as RC-XXXX-XXXX-XXXX; case, spaces,"
+          + " dashes and the RC prefix are optional. The member resets a forgotten PIN with it.")
+      @NotBlank @Size(max = 64) String recoveryCode,
       @NotNull UUID planId,
-      @NotNull @Valid PaymentRequest payment) {}
+      @NotNull @Valid PaymentRequest payment) {
+    @Override
+    public String toString() {
+      return "SellMembershipRequest[redacted]";
+    }
+  }
 
   public record RenewMembershipRequest(
       @NotNull UUID requestId, @NotNull UUID planId, @NotNull @Valid PaymentRequest payment) {}
@@ -86,6 +94,18 @@ public final class MembershipDtos {
       List<PaymentView> payments) {}
 
   // ---- member self-service ----
+
+  /** recoveryCode is null when the account keeps the code printed with its card. */
+  public record ClaimResult(
+      @Schema(nullable = true, pattern = "^RC-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$",
+          description = "Only for a membership sold before cards carried a recovery code: its first code,"
+              + " shown once. Otherwise null: the member keeps the code printed with the card.")
+      String recoveryCode) {
+    @Override
+    public String toString() {
+      return "ClaimResult[redacted]";
+    }
+  }
 
   public record ClaimRequest(
       @NotBlank @Size(max = 200) String cardCode,

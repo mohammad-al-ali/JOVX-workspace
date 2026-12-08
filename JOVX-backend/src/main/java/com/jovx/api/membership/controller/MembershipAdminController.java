@@ -3,6 +3,7 @@ package com.jovx.api.membership.controller;
 import com.jovx.api.membership.dto.MembershipDtos.*;
 import com.jovx.api.membership.model.MembershipModels.CardStatus;
 import com.jovx.api.membership.service.MembershipAdminService;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import java.util.*;
 import org.springframework.context.annotation.Profile;
@@ -57,6 +58,12 @@ public class MembershipAdminController {
   }
 
   @PostMapping("/api/v1/admin/members")
+  @Operation(summary = "Sell a membership with a printed card",
+      description = "The seller types the recovery code printed with the card; the member later resets a forgotten"
+          + " PIN with it. Only a hash is stored, so it cannot be read back. A retry with the same requestId"
+          + " returns the first sale. 400 INVALID_CARD_CODE, INVALID_RECOVERY_CODE or INVALID_REQUEST;"
+          + " 404 PLAN_NOT_FOUND; 409 CARD_NOT_AVAILABLE, PHONE_ALREADY_REGISTERED, PLAN_INACTIVE or"
+          + " REQUEST_ID_REUSED (the same requestId with other details, the recovery code included).")
   public MembershipTermResult sell(JwtAuthenticationToken a, @Valid @RequestBody SellMembershipRequest body) {
     return service.sell(id(a), sid(a), body);
   }
