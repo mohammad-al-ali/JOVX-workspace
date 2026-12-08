@@ -595,6 +595,10 @@ abstract class SalesControllerClient {
     },
     CancelToken? cancelToken,
     Options? options,
+    String? q,
+    String? from,
+    String? to,
+    String? sort,
     int? offset,
     int? limit,
   }) async {
@@ -608,6 +612,10 @@ abstract class SalesControllerClient {
       "/api/v1/member/purchases",
       options: _options,
       queryParameters: <String, Object?>{
+        if (q != null) "q": q,
+        if (from != null) "from": from,
+        if (to != null) "to": to,
+        if (sort != null) "sort": sort,
         if (offset != null) "offset": offset,
         if (limit != null) "limit": limit,
       },
@@ -616,6 +624,9 @@ abstract class SalesControllerClient {
     return MemberPurchases.fromJson(response.data as Map<String, Object?>);
   }
 
+  /// The card holder's purchases, searched, filtered and sorted
+  ///
+  /// Every sale of the reader's card, cancelled ones included. q matches the store name, the partner name or a product name on the sale (Arabic normalization, as the public stores search); blank filters nothing. from and to are Asia/Damascus calendar days (YYYY-MM-DD), both included, either alone. sort: NEWEST (default), SAVINGS_DESC (discountAmount) or AMOUNT_DESC (grossAmount); ties go newest first. purchases, totalSavings and totalPoints stay lifetime figures over the completed sales; matching counts the sales the filters keep, before paging (offset from 0, limit 1 to 100). 400 INVALID_QUERY for text longer than 100, a malformed day or an unknown sort; 400 INVALID_PERIOD when from is after to.
   @GET('/api/v1/member/purchases')
   Future<MemberPurchases> purchases({
     @Extras()
@@ -632,6 +643,18 @@ abstract class SalesControllerClient {
     },
     @CancelRequest() CancelToken? cancelToken,
     Options? options,
+
+    /// Search text, at most 100 characters.
+    @Query('q') String? q,
+
+    /// First Damascus day, YYYY-MM-DD, included.
+    @Query('from') String? from,
+
+    /// Last Damascus day, YYYY-MM-DD, included.
+    @Query('to') String? to,
+
+    /// NEWEST (default), SAVINGS_DESC or AMOUNT_DESC
+    @Query('sort') String? sort,
     @Query('offset') int? offset,
     @Query('limit') int? limit,
   });
@@ -949,6 +972,10 @@ class _SalesControllerClientWithOptions extends _SalesControllerClient {
     },
     CancelToken? cancelToken,
     Options? options,
+    String? q,
+    String? from,
+    String? to,
+    String? sort,
     int? offset,
     int? limit,
   }) {
@@ -957,6 +984,10 @@ class _SalesControllerClientWithOptions extends _SalesControllerClient {
             extra: extra,
             cancelToken: cancelToken,
             options: options,
+            q: q,
+            from: from,
+            to: to,
+            sort: sort,
             offset: offset,
             limit: limit,
           )
@@ -964,6 +995,10 @@ class _SalesControllerClientWithOptions extends _SalesControllerClient {
             extra: extra,
             cancelToken: cancelToken,
             options: options,
+            q: q,
+            from: from,
+            to: to,
+            sort: sort,
             offset: offset,
             limit: limit,
           );

@@ -27,20 +27,20 @@ $MemberPurchasesCopyWith<MemberPurchases> get copyWith => _$MemberPurchasesCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as MemberPurchases;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MemberPurchases&&(identical(other.purchases, _this.purchases) || other.purchases == _this.purchases)&&(identical(other.totalSavings, _this.totalSavings) || other.totalSavings == _this.totalSavings)&&(identical(other.totalPoints, _this.totalPoints) || other.totalPoints == _this.totalPoints)&&const DeepCollectionEquality().equals(other.items, _this.items)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is MemberPurchases&&(identical(other.purchases, _this.purchases) || other.purchases == _this.purchases)&&(identical(other.totalSavings, _this.totalSavings) || other.totalSavings == _this.totalSavings)&&(identical(other.totalPoints, _this.totalPoints) || other.totalPoints == _this.totalPoints)&&const DeepCollectionEquality().equals(other.items, _this.items)&&(identical(other.matching, _this.matching) || other.matching == _this.matching)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
 }
 
 
 @override
 int get hashCode {
   final _this = this as MemberPurchases;
-  return Object.hash(runtimeType,_this.purchases,_this.totalSavings,_this.totalPoints,const DeepCollectionEquality().hash(_this.items),const DeepCollectionEquality().hash(_this.additionalProperties));
+  return Object.hash(runtimeType,_this.purchases,_this.totalSavings,_this.totalPoints,const DeepCollectionEquality().hash(_this.items),_this.matching,const DeepCollectionEquality().hash(_this.additionalProperties));
 }
 
 @override
 String toString() {
   final _this = this as MemberPurchases;
-  return 'MemberPurchases(purchases: ${_this.purchases}, totalSavings: ${_this.totalSavings}, totalPoints: ${_this.totalPoints}, items: ${_this.items}, additionalProperties: ${_this.additionalProperties})';
+  return 'MemberPurchases(purchases: ${_this.purchases}, totalSavings: ${_this.totalSavings}, totalPoints: ${_this.totalPoints}, items: ${_this.items}, matching: ${_this.matching}, additionalProperties: ${_this.additionalProperties})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $MemberPurchasesCopyWith<$Res>  {
   factory $MemberPurchasesCopyWith(MemberPurchases value, $Res Function(MemberPurchases) _then) = _$MemberPurchasesCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: MemberPurchases._read_purchases, toJson: MemberPurchases._write_purchases) int? purchases,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: MemberPurchases._read_totalSavings, toJson: MemberPurchases._write_totalSavings) int? totalSavings,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: MemberPurchases._read_totalPoints, toJson: MemberPurchases._write_totalPoints) int? totalPoints,@JsonKey(disallowNullValue: true, includeIfNull: false) List<SaleView>? items,@JsonKey(readValue: MemberPurchases._extras, fromJson: MemberPurchases._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
+@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: MemberPurchases._read_purchases, toJson: MemberPurchases._write_purchases) int? purchases,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: MemberPurchases._read_totalSavings, toJson: MemberPurchases._write_totalSavings) int? totalSavings,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: MemberPurchases._read_totalPoints, toJson: MemberPurchases._write_totalPoints) int? totalPoints,@JsonKey(disallowNullValue: true, includeIfNull: false) List<SaleView>? items,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: MemberPurchases._read_matching, toJson: MemberPurchases._write_matching) int? matching,@JsonKey(readValue: MemberPurchases._extras, fromJson: MemberPurchases._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
 });
 
 
@@ -68,13 +68,14 @@ class _$MemberPurchasesCopyWithImpl<$Res>
 
 /// Create a copy of MemberPurchases
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? purchases = freezed,Object? totalSavings = freezed,Object? totalPoints = freezed,Object? items = freezed,Object? additionalProperties = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? purchases = freezed,Object? totalSavings = freezed,Object? totalPoints = freezed,Object? items = freezed,Object? matching = freezed,Object? additionalProperties = null,}) {
   return _then(MemberPurchases(
 purchases: freezed == purchases ? _self.purchases : purchases // ignore: cast_nullable_to_non_nullable
 as int?,totalSavings: freezed == totalSavings ? _self.totalSavings : totalSavings // ignore: cast_nullable_to_non_nullable
 as int?,totalPoints: freezed == totalPoints ? _self.totalPoints : totalPoints // ignore: cast_nullable_to_non_nullable
 as int?,items: freezed == items ? _self.items : items // ignore: cast_nullable_to_non_nullable
-as List<SaleView>?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
+as List<SaleView>?,matching: freezed == matching ? _self.matching : matching // ignore: cast_nullable_to_non_nullable
+as int?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>,
   ));
 }

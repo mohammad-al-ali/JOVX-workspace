@@ -6,11 +6,16 @@ import com.jovx.api.common.DomainException;
 import com.jovx.api.common.DomainException.Kind;
 import com.jovx.api.membership.api.Households;
 import com.jovx.api.sales.dto.SalesDtos.*;
+import com.jovx.api.sales.model.SalesModels;
 import com.jovx.api.sales.model.SalesModels.*;
 import com.jovx.api.sales.repository.SalesRepository;
 import com.jovx.api.security.api.ActorAccess;
+import com.jovx.api.partners.api.PartnerLookup;
 import java.time.Clock;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.*;
+import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
@@ -26,6 +31,9 @@ public class SalesReadService {
   private static final Set<Integer> PERIODS = Set.of(1, 7, 30);
   /** The roles that share a membership card. */
   private static final Set<String> SAVERS = Set.of("MEMBER", "FAMILY_MEMBER");
+  /** The longest purchases search text, as the public stores search. */
+  static final int MAX_TEXT = 100;
+  private static final Pattern DAY = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
   private final SalesRepository repository;
   private final Sellers sellers;
   private final SaleViews views;
@@ -33,12 +41,13 @@ public class SalesReadService {
   private final Households households;
   private final TransactionTemplate tx;
   private final Clock clock;
+  private final PartnerLookup partners;
 
   public SalesReadService(
       SalesRepository repository, Sellers sellers, SaleViews views, ActorAccess actors, Households households,
-      @Qualifier("salesTransactions") TransactionTemplate tx, Clock clock) {
+      @Qualifier("salesTransactions") TransactionTemplate tx, Clock clock, PartnerLookup partners) {
     this.repository = repository; this.sellers = sellers; this.views = views; this.actors = actors;
-    this.households = households; this.tx = tx; this.clock = clock;
+    this.households = households; this.tx = tx; this.clock = clock; this.partners = partners;
   }
 
   public List<SaleView> history(UUID actor, UUID sid, String role, UUID storeId, int offset, int limit) {
@@ -75,15 +84,47 @@ public class SalesReadService {
     });
   }
 
-  /** The member's own receipts and lifetime savings (decision 42). */
-  public MemberPurchases memberPurchases(UUID actor, UUID sid, int offset, int limit) {
+  /**
+   * As above, searched, limited to Damascus days and ordered (owner decisions 2026-12-08). Every bad value is
+   * INVALID_QUERY, except from after to: INVALID_PERIOD. The totals stay lifetime figures; matching counts the
+   * filtered sales before paging.
+   */
+  public MemberPurchases memberPurchases(
+      UUID actor, UUID sid, String q, String from, String to, String sort, int offset, int limit) {
+    String text = q == null || q.isBlank() ? null : q.strip();
+    if (text != null && (text.length() > MAX_TEXT || text.chars().anyMatch(c -> c < 0x20 || c == 0x7F)))
+      throw fail(Kind.INVALID, "INVALID_QUERY");
+    LocalDate first = day(from), last = day(to);
+    if (first != null && last != null && first.isAfter(last)) throw fail(Kind.INVALID, "INVALID_PERIOD");
+    PurchaseSort order = sort(sort);
     return tx.execute(s -> {
       actors.requireRole(actor, sid, "MEMBER");
-      var sales = repository.memberSales(actor, offset, limit);
+      var filter = new PurchaseFilter(text, text == null ? Set.of() : partners.partnersNamed(text),
+          first == null ? null : first.atStartOfDay(SalesModels.DAMASCUS).toInstant(),
+          last == null ? null : last.plusDays(1).atStartOfDay(SalesModels.DAMASCUS).toInstant(), order);
+      var sales = repository.memberSales(actor, filter, offset, limit);
       long[] totals = repository.memberTotals(actor);
       return new MemberPurchases(totals[0], totals[1], totals[2],
-          views.sales(sales, repository.lines(sales.stream().map(Sale::id).toList())));
+          views.sales(sales, repository.lines(sales.stream().map(Sale::id).toList())),
+          repository.memberMatching(actor, filter));
     });
+  }
+
+  /** A calendar day written YYYY-MM-DD, or null when absent or blank. */
+  private static LocalDate day(String value) {
+    if (value == null || value.isBlank()) return null;
+    if (!DAY.matcher(value).matches()) throw fail(Kind.INVALID, "INVALID_QUERY");
+    try {
+      return LocalDate.parse(value);
+    } catch (DateTimeParseException e) {
+      throw fail(Kind.INVALID, "INVALID_QUERY");
+    }
+  }
+
+  private static PurchaseSort sort(String value) {
+    if (value == null || value.isBlank()) return PurchaseSort.NEWEST;
+    for (var s : PurchaseSort.values()) if (s.name().equals(value)) return s;
+    throw fail(Kind.INVALID, "INVALID_QUERY");
   }
 
   /**

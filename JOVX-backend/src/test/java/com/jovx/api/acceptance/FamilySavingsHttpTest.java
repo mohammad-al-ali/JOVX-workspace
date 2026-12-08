@@ -23,7 +23,10 @@ import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import com.jovx.api.sales.model.SalesModels.PurchaseFilter;
+import com.jovx.api.sales.model.SalesModels.PurchaseSort;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -72,6 +75,7 @@ class FamilySavingsHttpTest {
   @MockitoBean NotificationService notifications;
   @MockitoBean SalesRepository sales;
   @MockitoBean PointsRepository points;
+  @MockitoBean com.jovx.api.partners.repository.PartnerLookupRepository partnerLookup;
   @TestBean(name = "membershipTransactions", methodName = "noDatabaseTransactions") TransactionTemplate membershipTx;
   @TestBean(name = "salesTransactions", methodName = "noDatabaseTransactions") TransactionTemplate salesTx;
   final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
@@ -431,5 +435,40 @@ class FamilySavingsHttpTest {
   void anAccountWithoutAHouseholdHasNoSavings() throws Exception {
     assertError(404, "MEMBER_NOT_FOUND", send("GET", SAVINGS, null, token("FAMILY_MEMBER")));
     verify(sales, never()).memberTotals(any());
+  }
+
+  @Test
+  void theHolderSearchesFiltersAndSortsThePurchasesAndReadsHowManyMatch() throws Exception {
+    String path = "/api/v1/member/purchases";
+    assertEquals(401, send("GET", path + "?q=x", null, null).statusCode());
+    for (String role : List.of("FAMILY_MEMBER", "SUPER_ADMIN", "ADMIN", "PARTNER", "PARTNER_EMPLOYEE", "ADMIN_EMPLOYEE"))
+      assertError(403, "FORBIDDEN", send("GET", path + "?q=x&sort=SAVINGS_DESC", null, token(role)));
+    verifyNoInteractions(sales, partnerLookup);
+
+    String access = token("MEMBER");
+    UUID partner = UUID.randomUUID();
+    when(partnerLookup.partnersNamed("مطعم")).thenReturn(Set.of(partner));
+    when(sales.memberTotals(actor)).thenReturn(new long[] {3, 15_000, 75});
+    when(sales.memberMatching(eq(actor), any())).thenReturn(2L);
+    var page = send("GET", path + "?q=" + URLEncoder.encode(" مطعم ", StandardCharsets.UTF_8)
+        + "&from=2026-12-01&to=2026-12-07&sort=AMOUNT_DESC&offset=10&limit=5", null, access);
+    assertEquals(200, page.statusCode(), page.body());
+    assertEquals("{\"purchases\":3,\"totalSavings\":15000,\"totalPoints\":75,\"items\":[],\"matching\":2}",
+        page.body());
+    var filter = new PurchaseFilter("مطعم", Set.of(partner), Instant.parse("2026-11-30T21:00:00Z"),
+        Instant.parse("2026-12-07T21:00:00Z"), PurchaseSort.AMOUNT_DESC);
+    verify(sales).memberSales(actor, filter, 10, 5);
+    verify(sales).memberMatching(actor, filter);
+    verify(sessions).requireRole(eq(actor), any(), eq("MEMBER"));
+
+    var plain = send("GET", path, null, access);
+    assertEquals(200, plain.statusCode(), plain.body());
+    verify(sales).memberSales(actor, PurchaseFilter.NONE, 0, 30);
+
+    for (String bad : List.of("q=" + "a".repeat(101), "sort=OLDEST", "sort=newest", "from=2026-02-30",
+        "to=08-12-2026", "from=2026-12-08T00:00:00Z"))
+      assertError(400, "INVALID_QUERY", send("GET", path + "?" + bad, null, access));
+    assertError(400, "INVALID_PERIOD", send("GET", path + "?from=2026-12-08&to=2026-12-07", null, access));
+    verify(sales, times(2)).memberSales(any(), any(), anyInt(), anyInt());
   }
 }

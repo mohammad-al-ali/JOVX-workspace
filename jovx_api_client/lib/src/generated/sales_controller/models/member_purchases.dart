@@ -41,6 +41,15 @@ class const MemberPurchases({
   @JsonKey(disallowNullValue: true, includeIfNull: false)
   final List<SaleView>? items,
 
+  /// How many sales match q/from/to before paging (older servers omit it)
+  @JsonKey(
+    disallowNullValue: true,
+    includeIfNull: false,
+    fromJson: MemberPurchases._read_matching,
+    toJson: MemberPurchases._write_matching,
+  )
+  final int? matching,
+
   @JsonKey(
     readValue: MemberPurchases._extras,
     fromJson: MemberPurchases._readExtras,
@@ -53,6 +62,7 @@ class const MemberPurchases({
     "totalSavings",
     "totalPoints",
     "items",
+    "matching",
   };
 
   factory MemberPurchases.fromJson(Map<String, Object?> json) =>
@@ -67,6 +77,9 @@ class const MemberPurchases({
   static int? _read_totalPoints(Object? value) =>
       value == null ? null : value as int;
   static Object? _write_totalPoints(int? value) => value;
+  static int? _read_matching(Object? value) =>
+      value == null ? null : value as int;
+  static Object? _write_matching(int? value) => value;
   static Object? _extras(Map map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,

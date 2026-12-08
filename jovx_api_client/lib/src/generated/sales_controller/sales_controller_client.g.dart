@@ -433,12 +433,20 @@ class _SalesControllerClient extends SalesControllerClient {
     },
     CancelToken? cancelToken,
     Options? options,
+    String? q,
+    String? from,
+    String? to,
+    String? sort,
     int? offset,
     int? limit,
   }) async {
     final _extra = <String, dynamic>{};
     _extra.addAll(extra);
     final queryParameters = <String, dynamic>{
+      r'q': q,
+      r'from': from,
+      r'to': to,
+      r'sort': sort,
       r'offset': offset,
       r'limit': limit,
     };
