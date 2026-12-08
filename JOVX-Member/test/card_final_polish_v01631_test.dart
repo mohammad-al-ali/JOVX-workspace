@@ -40,7 +40,7 @@ void main() {
 
     expect(card, contains('JovxMemberPresentation.stateLabel(membershipState)'));
     expect(card, contains("label: 'الأيام المتبقية'"));
-    expect(card, contains("'أفراد العائلة'"));
+    expect(card, contains('JovxFamilyStrings.membersTitle'));
     expect(card, contains('expiresAt: member.expiresAt'));
     expect(card, contains('widget.controller.refreshMember()'));
     expect(card, contains('RefreshIndicator('));
