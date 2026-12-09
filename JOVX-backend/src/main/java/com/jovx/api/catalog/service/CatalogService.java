@@ -3,6 +3,7 @@ package com.jovx.api.catalog.service;
 import com.jovx.api.catalog.dto.CatalogDtos.*;
 import static com.jovx.api.catalog.model.CatalogModels.*;
 import com.jovx.api.catalog.model.CatalogModels.*;
+import com.jovx.api.catalog.model.RecommendedProducts;
 import com.jovx.api.catalog.repository.CatalogRepository;
 import com.jovx.api.common.storage.ImageProcessor;
 import com.jovx.api.common.storage.ImageStore;
@@ -12,6 +13,7 @@ import com.jovx.api.common.DomainException.Kind;
 import com.jovx.api.partners.api.PartnerLookup;
 import com.jovx.api.partners.api.PartnerLookup.PartnerRef;
 import com.jovx.api.partners.api.PartnerLookup.StoreRef;
+import com.jovx.api.partners.api.PartnerTime;
 import com.jovx.api.security.api.ActorAccess;
 import java.time.Clock;
 import java.time.Instant;
@@ -239,6 +241,9 @@ public class CatalogService {
   /**
    * Search, filter and sort across every listed store (members and guests). Inputs arrive raw from
    * the query string and are validated here so every bad value answers INVALID_QUERY.
+   *
+   * <p>sort RECOMMENDED is the Store's opening order ({@link RecommendedProducts}): the same filters apply,
+   * and the pages follow one another for the whole Damascus day.
    */
   public PublicProductPage publicSearch(String text, UUID categoryId, UUID cityId, UUID storeId, Long minPrice,
       Long maxPrice, Boolean inStockOnly, String sort, Integer offset, Integer limit) {
@@ -267,8 +272,20 @@ public class CatalogService {
     var matching = normalized.isEmpty() ? List.<UUID>of() : stores.values().stream()
         .filter(st -> ArabicText.normalize(st.name()).contains(normalized)).map(PartnerLookup.ListedStore::id).toList();
     var ids = List.copyOf(stores.keySet());
-    var page = repository.search(ids, ids.stream().map(id -> stores.get(id).minimumDiscountPercent()).toList(),
-        ids.stream().map(id -> stores.get(id).tier().pointsPercent()).toList(), q, matching);
+    var minimums = ids.stream().map(id -> stores.get(id).minimumDiscountPercent()).toList();
+    var pointsPercents = ids.stream().map(id -> stores.get(id).tier().pointsPercent()).toList();
+    if (order == ProductSort.RECOMMENDED) {
+      // Ranked here, not by the database: the whole filtered list in today's order, then the asked page of it.
+      var ranked = RecommendedProducts.order(repository.searchKeys(ids, minimums, pointsPercents, q, matching),
+          partners.dailyOrder(cityId), PartnerTime.today(clock).toEpochDay());
+      var wanted = ranked.subList(Math.min(from, ranked.size()), Math.min(from + size, ranked.size()));
+      var found = new HashMap<UUID, SearchHit>();
+      for (var hit : repository.hits(ids, minimums, wanted)) found.put(hit.product().id(), hit);
+      // A product hidden between the two reads is skipped; the total still counts the ranking.
+      var hits = wanted.stream().map(found::get).filter(Objects::nonNull).toList();
+      return new PublicProductPage(ranked.size(), from, size, publicViews(hits, stores));
+    }
+    var page = repository.search(ids, minimums, pointsPercents, q, matching);
     return new PublicProductPage(page.total(), from, size, publicViews(page.hits(), stores));
   }
 

@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
+
 import '../../features/card/presentation/card_qr_sheet.dart';
 import '../design/jovx_colors.dart';
 
@@ -15,6 +17,9 @@ import '../../features/store/presentation/store_screen.dart';
 import '../app/jovx_controller.dart';
 import '../diagnostics/jovx_performance_telemetry.dart';
 import '../widgets/jovx_premium_bottom_nav.dart';
+
+/// The Home tab, whose page runs under the status bar.
+const homeTabIndex = 0;
 
 final GlobalKey<JovxAppShellState> jovxAppShellKey =
     GlobalKey<JovxAppShellState>();
@@ -192,7 +197,7 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
       revision: () => _controllerRevisionFor(pageIndex),
       builder: () {
         switch (pageIndex) {
-          case 0:
+          case homeTabIndex:
             return HomeScreen(
               controller: widget.controller,
               onSelectTab: _selectOrOpenProfile,
@@ -363,19 +368,22 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
       valueListenable: activeIndex,
       builder: (context, selected, _) => ColoredBox(
         color: JovxColors.softWhite,
-        child: SafeArea(
-          child: IndexedStack(
-            index: selected,
-            children: List<Widget>.generate(
-              pages.length,
-              (i) => TickerMode(
-                enabled: i == selected,
-                child: RepaintBoundary(
+        child: IndexedStack(
+          index: selected,
+          children: List<Widget>.generate(
+            pages.length,
+            (i) => TickerMode(
+              enabled: i == selected,
+              child: RepaintBoundary(
+                // Home's green card runs under the status bar and pads its
+                // own content below it (owner request 2026-12-08).
+                child: SafeArea(
+                  top: i != homeTabIndex,
                   child: pages[i] ?? const SizedBox.shrink(),
                 ),
               ),
-              growable: false,
             ),
+            growable: false,
           ),
         ),
       ),

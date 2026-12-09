@@ -30,7 +30,8 @@ class MemberSavingsTest {
   private final ActorAccess actors = mock(ActorAccess.class);
   private final Households households = mock(Households.class);
   private final SalesReadService service = new SalesReadService(repository, mock(Sellers.class), views, actors,
-      households, new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.fixed(NOW, ZoneOffset.UTC));
+      households, new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.fixed(NOW, ZoneOffset.UTC),
+      mock(com.jovx.api.partners.api.PartnerLookup.class));
   private final UUID holder = UUID.randomUUID();
   private final UUID sara = UUID.randomUUID();
   private final UUID omar = UUID.randomUUID();
@@ -71,7 +72,7 @@ class MemberSavingsTest {
     assertEquals(1, savings.purchases());
     assertEquals(shown, savings.items());
     verify(actors).requireRole(holder, session, "MEMBER");
-    verify(repository, never()).memberSales(any(), anyInt(), anyInt());
+    verify(repository, never()).memberSales(any(), any(), any(), anyInt(), anyInt());
   }
 
   @Test

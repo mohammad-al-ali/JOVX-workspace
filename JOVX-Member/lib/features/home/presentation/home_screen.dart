@@ -1,8 +1,10 @@
 import '../../../core/location/jovx_location.dart';
 import 'home_savings_card.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/app/jovx_controller.dart';
 import '../../../core/diagnostics/jovx_performance_telemetry.dart';
@@ -26,7 +28,6 @@ import 'home_discounts_section.dart';
 import 'home_featured_partners_controller.dart';
 import 'home_featured_partners_section.dart';
 import '../../partners/presentation/partners_screen.dart';
-import '../../store/presentation/store_controller.dart';
 import '../../../core/widgets/jovx_snack.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -59,7 +60,6 @@ class _HomeScreenState extends State<HomeScreen> {
       widget.onSelectTab?.call(1);
     },
   )..addListener(_nearbyChanged);
-  late JovxStoreController offersStore;
   final discounts = HomeDiscountsController();
   final featuredPartners = HomeFeaturedPartnersController();
   final homeAds = SponsoredAdsController(AdSlot.homeTop);
@@ -76,7 +76,6 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _screenWatch.start();
-    offersStore = JovxStoreController.shared(app: widget.controller);
     unawaited(discounts.load());
     unawaited(featuredPartners.load());
     unawaited(homeAds.load());
@@ -91,7 +90,6 @@ class _HomeScreenState extends State<HomeScreen> {
         durationMs: _screenWatch.elapsedMilliseconds,
       );
       if (!mounted) return;
-      unawaited(offersStore.initialize());
       if (!widget.controller.loggedIn) return;
       // Home V2 paints the shell immediately, then resolves one coherent
       // savings snapshot after first frame so network work never competes
@@ -119,8 +117,6 @@ class _HomeScreenState extends State<HomeScreen> {
   void didUpdateWidget(covariant HomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
-      offersStore = JovxStoreController.shared(app: widget.controller);
-      unawaited(offersStore.initialize());
       oldWidget.controller.removeListener(_onControllerChanged);
       widget.controller.addListener(_onControllerChanged);
       _lastSavingsIdentity = widget.controller.sessions.memberIdentity;
@@ -171,7 +167,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _refresh() async {
     await Future.wait<void>([
-      offersStore.loadCatalog(force: true),
       discounts.load(),
       featuredPartners.load(),
       homeAds.load(),
@@ -310,43 +305,51 @@ class _HomeScreenState extends State<HomeScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             SliverToBoxAdapter(
-              child: HomeSavingsCard(
-                fullBleed: true,
-                topInset: MediaQuery.paddingOf(context).top,
-                header: HomeV3Header(
-                  onDark: true,
-                  avatarUrl: member?.avatarUrl ?? '',
-                  notificationBell: NotificationBell(
-                    onDark: true,
-                    controller: controller,
-                    initialLoadDelay: const Duration(milliseconds: 1100),
-                  ),
-                  onProfileTap: () => widget.onSelectTab?.call(4),
+              // Light status bar icons over the green card under them.
+              child: AnnotatedRegion<SystemUiOverlayStyle>(
+                value: SystemUiOverlayStyle.light.copyWith(
+                  statusBarColor: Colors.transparent,
                 ),
-                personalSavings: savings?.personalSavings ?? 0,
-                familySavings: savings?.totalSavings ?? 0,
-                cardPrice: member?.cardPrice,
-                pointsBalance: pointsBalance,
-                hasActivity: savings?.hasActivity ?? false,
-                loading: savingsBusy,
-                unavailable: savingsUnavailable,
-                stale: savingsStale,
-                onSavingsTap: controller.loggedIn
-                    ? () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => SavingsScreen(controller: controller),
-                        ),
-                      )
-                    : null,
-                onPointsTap: controller.loggedIn
-                    ? () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => PointsScreen(controller: controller),
-                        ),
-                      )
-                    : null,
+                child: HomeSavingsCard(
+                  fullBleed: true,
+                  topInset: MediaQuery.paddingOf(context).top,
+                  header: HomeV3Header(
+                    onDark: true,
+                    avatarUrl: member?.avatarUrl ?? '',
+                    notificationBell: NotificationBell(
+                      onDark: true,
+                      controller: controller,
+                      initialLoadDelay: const Duration(milliseconds: 1100),
+                    ),
+                    onProfileTap: () => widget.onSelectTab?.call(4),
+                  ),
+                  personalSavings: savings?.personalSavings ?? 0,
+                  familySavings: savings?.totalSavings ?? 0,
+                  cardPrice: member?.cardPrice,
+                  pointsBalance: pointsBalance,
+                  hasActivity: savings?.hasActivity ?? false,
+                  loading: savingsBusy,
+                  unavailable: savingsUnavailable,
+                  stale: savingsStale,
+                  onSavingsTap: controller.loggedIn
+                      ? () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                SavingsScreen(controller: controller),
+                          ),
+                        )
+                      : null,
+                  onPointsTap: controller.loggedIn
+                      ? () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                PointsScreen(controller: controller),
+                          ),
+                        )
+                      : null,
+                ),
               ),
             ),
             SliverSafeArea(

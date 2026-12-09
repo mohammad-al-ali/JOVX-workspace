@@ -200,6 +200,30 @@ class PartnerTiersTest {
   }
 
   @Test
+  void theDailyPartnerOrderListsEveryPartnerOnceAndMarksTheHomeCards() {
+    var rows = new ArrayList<DirectoryStore>();
+    for (int i = 1; i <= 4; i++) rows.add(store(i, i, PartnerTier.GOLD, "G" + i));
+    rows.add(store(5, 1, PartnerTier.GOLD, "G1 فرع")); // two stores, one partner
+    rows.add(store(6, 6, PartnerTier.SILVER, "S"));
+    rows.add(store(7, 7, PartnerTier.BRONZE, "B"));
+    rows.add(store(8, 8, PartnerTier.REGULAR, "ب"));
+    rows.add(store(9, 9, PartnerTier.REGULAR, "أ"));
+    for (long day = 0; day < 5; day++) {
+      var partners = PartnerTiers.dailyPartners(rows, day);
+      assertEquals(PartnerTiers.order(rows, day).stream().map(DirectoryStore::partnerId).distinct().toList(),
+          partners.stream().map(p -> p.partnerId()).toList(), "day " + day + ": the order of the stores list");
+      assertEquals(PartnerTiers.featuredPartners(rows, day, 3).stream().map(c -> c.store().partnerId()).toList(),
+          partners.stream().filter(p -> p.homeFeatured()).map(p -> p.partnerId()).toList(),
+          "day " + day + ": the marked partners are the Home cards");
+      assertEquals(List.of(PartnerTier.GOLD, PartnerTier.GOLD, PartnerTier.GOLD, PartnerTier.GOLD, PartnerTier.SILVER,
+          PartnerTier.BRONZE, PartnerTier.REGULAR, PartnerTier.REGULAR), partners.stream().map(p -> p.tier()).toList());
+    }
+    assertEquals(List.of(id(1009), id(1008)), PartnerTiers.dailyPartners(rows, 0).stream()
+        .filter(p -> p.tier() == PartnerTier.REGULAR).map(p -> p.partnerId()).toList(), "regular partners by store name");
+    assertTrue(PartnerTiers.dailyPartners(List.of(), 0).isEmpty());
+  }
+
+  @Test
   void noFeaturedPartnerMeansAnEmptySection() {
     assertTrue(PartnerTiers.featuredPartners(List.of(store(1, 1, PartnerTier.REGULAR, "x")), 0, 6).isEmpty());
     assertTrue(PartnerTiers.featuredPartners(List.of(store(1, 1, PartnerTier.SILVER, "s"),

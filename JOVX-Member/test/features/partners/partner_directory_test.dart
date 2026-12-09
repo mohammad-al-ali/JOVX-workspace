@@ -545,6 +545,36 @@ void main() {
         ],
       );
       expect(entries.single.distanceKm, .9);
+      expect(
+        entries.single.storeIds,
+        ['s1', 's2'],
+        reason: "the card's page lists the products of both stores",
+      );
+    });
+
+    test("a filter that shows a card for one store keeps its page's stores", () {
+      final legacy = [
+        _legacy('p1', 'مطعم', branches: ['s1', 's2']),
+      ];
+      final everyone = directoryEntries(
+        [_store('s1'), _store('s2'), _store('s3')],
+        legacy,
+      );
+      // Open now, a category or a search left only one of the two stores.
+      final shown = directoryEntries([_store('s2')], legacy);
+      expect(shown.single.storeIds, ['s2']);
+
+      final stores = partnerPageStoreIds(everyone: everyone, shown: shown);
+      expect(stores['p1'], ['s1', 's2']);
+      expect(stores['s3'], ['s3']);
+    });
+
+    test('a card shown only by the filtered answer keeps its own stores', () {
+      final shown = directoryEntries([_store('s9')], const []);
+      expect(
+        partnerPageStoreIds(everyone: const [], shown: shown)['s9'],
+        ['s9'],
+      );
     });
 
     test('stores of two Spring partners on one card name no partner and '
