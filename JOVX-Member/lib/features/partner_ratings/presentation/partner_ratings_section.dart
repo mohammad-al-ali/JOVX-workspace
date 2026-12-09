@@ -8,8 +8,8 @@ import '../../../core/widgets/jovx_snack.dart';
 import '../domain/partner_ratings_repository.dart';
 import 'partner_rating_sheet.dart';
 import 'partner_ratings_controller.dart';
+import 'partner_rating_row.dart';
 import 'partner_ratings_summary_header.dart';
-import 'rating_stars.dart';
 
 /// A partner's ratings: totals, the list, and the button to rate or edit.
 ///
@@ -153,7 +153,7 @@ class _PartnerRatingsSectionState extends State<PartnerRatingsSection> {
       ),
       for (var index = 0; index < items.length; index++) ...[
         if (index == 0) const SizedBox(height: 6) else const Divider(height: 1, color: JovxColors.lightGray),
-        _RatingRow(key: Key('partner-rating-item-$index'), item: items[index]),
+        PartnerRatingRow(key: Key('partner-rating-item-$index'), item: items[index]),
       ],
       if (controller.loadMoreFailed)
         const Padding(
@@ -224,53 +224,4 @@ class _HiddenNote extends StatelessWidget {
           ],
         ),
       );
-}
-
-/// One rating: who, how many stars, why (when given) and when.
-class _RatingRow extends StatelessWidget {
-  const _RatingRow({super.key, required this.item});
-
-  final PartnerRatingItem item;
-
-  @override
-  Widget build(BuildContext context) {
-    final reason = item.reasonLabel?.trim() ?? '';
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  item.memberName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: JovxColors.ink, fontSize: 14, fontWeight: FontWeight.w700),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                _date(item.updatedAt),
-                textDirection: TextDirection.ltr,
-                style: const TextStyle(color: JovxColors.gray, fontSize: 12),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          RatingStars(value: item.stars.toDouble(), size: 15),
-          if (reason.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(reason, style: const TextStyle(color: JovxColors.gray, fontSize: 12)),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-String _date(DateTime value) {
-  String two(int part) => part.toString().padLeft(2, '0');
-  return '${two(value.day)}/${two(value.month)}/${value.year}';
 }

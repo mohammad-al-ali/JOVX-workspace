@@ -6,6 +6,7 @@ import '../../../core/network/api_providers.dart';
 import '../../../core/network/jovx_api.dart';
 import '../../../core/storage/session_store.dart';
 import '../domain/partner_ratings_repository.dart';
+import 'partner_rating_page_mapper.dart';
 
 /// [PartnerRatingsRepository] on the Spring API: the public ratings and reasons
 /// (`/api/v1/public/partners/{partnerId}/ratings`, `/api/v1/public/rating-reasons`)
@@ -32,22 +33,7 @@ final class ApiPartnerRatingsRepository implements PartnerRatingsRepository {
         limit: limit.clamp(1, maxPageSize),
       ),
     );
-    return PartnerRatingsPage(
-      summary: PartnerRatingSummary(
-        average: page.average?.toDouble(),
-        count: page.count,
-        distribution: {for (final entry in page.distribution) entry.stars: entry.count},
-      ),
-      items: [
-        for (final item in page.items)
-          PartnerRatingItem(
-            memberName: item.memberName,
-            stars: item.stars,
-            reasonLabel: item.reasonLabel,
-            updatedAt: item.updatedAt.toLocal(),
-          ),
-      ],
-    );
+    return partnerRatingsPageFrom(page);
   }
 
   @override
