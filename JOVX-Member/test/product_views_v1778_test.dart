@@ -3,21 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
-import 'package:jovx_flutter_clean/features/store/data/store_repository.dart';
-import 'package:jovx_flutter_clean/features/store/presentation/store_controller.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_wallet_screen.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/data/partner_repository.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_store_screen.dart';
-
-class ViewRepository extends StoreRepository {
-  int calls = 0;
-  int? result = 101;
-  @override
-  Future<int?> recordProductView(String code, String session) async {
-    calls++;
-    return result;
-  }
-}
 
 class PartnerViewsRepository extends PartnerRepository {
   @override
@@ -79,43 +67,6 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
   });
-  test('views and per-unit rewards survive catalog serialization', () {
-    final p = StoreProduct.fromJson({
-      'id': 'x',
-      'viewCount': 1234,
-      'specs': {'partner_reward_points': 7},
-    });
-    final restored = StoreProduct.fromJson(p.toJson());
-    expect(restored.viewCount, 1234);
-    expect(restored.rewardPoints, 7);
-    expect(StoreProduct.fromJson({'view_count': '9'}).viewCount, 9);
-    expect(StoreProduct.fromJson({}).viewCount, 0);
-  });
-  test(
-    'views change only after server acknowledgement; every reopening records once',
-    () async {
-      final app = JovxController();
-      final repo = ViewRepository();
-      final store = JovxStoreController(app: app, repository: repo);
-      final p = StoreProduct.fromJson({'id': 'x', 'viewCount': 100});
-      expect(store.viewCountFor(p), 100);
-      expect(repo.calls, 0);
-      await store.trackProductView('x');
-      expect(store.viewCountFor(p), 101);
-      repo.result = 102;
-      await store.trackProductView('x');
-      expect(repo.calls, 2);
-      expect(store.viewCountFor(p), 102);
-      repo.result = null;
-      await store.trackProductView('x');
-      expect(store.viewCountFor(p), 102);
-      repo.result = 101;
-      await store.trackProductView('x');
-      expect(store.viewCountFor(p), 102);
-      store.dispose();
-      app.dispose();
-    },
-  );
   test('member logout returns to login gate', () async {
     final app = JovxController();
     await app.logout();

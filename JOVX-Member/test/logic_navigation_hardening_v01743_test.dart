@@ -3,22 +3,19 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('Store production entry points share one controller', () {
-    // The Store tab itself reads the server's paged list and holds no cart
-    // state, so it is not one of them any more.
-    final files = <String>[
-      'lib/features/store/presentation/my_orders_entry_screen.dart',
-      'lib/features/partners/presentation/partner_details_screen.dart',
+  test('nothing opens the retired Store cart and orders state', () {
+    // The Store, Home and the partner page read the server's products; the
+    // old product page, cart, checkout and orders are retired (owner,
+    // 2026-12-07), and the state they shared went with them.
+    expect(
+      File('lib/features/store/presentation/store_controller.dart').existsSync(),
+      isFalse,
+    );
+    final push = File(
       'lib/features/notifications/services/notification_push_service.dart',
-    ];
-
-    for (final path in files) {
-      final source = File(path).readAsStringSync();
-      expect(source, isNot(contains('JovxStoreController(app:')),
-          reason: '$path must not create an isolated Store state');
-      expect(source, contains('JovxStoreController.shared(app:'),
-          reason: '$path must use the shared Store state');
-    }
+    ).readAsStringSync();
+    expect(push, isNot(contains('JovxStoreController')));
+    expect(push, isNot(contains('MyOrdersEntryScreen')));
   });
 
   test('Member-only product routes do not keep dead login callbacks', () {

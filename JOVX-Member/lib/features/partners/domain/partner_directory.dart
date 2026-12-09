@@ -189,6 +189,9 @@ class DirectoryEntry {
   final double? ratingAverage;
   final int ratingCount;
 
+  /// The Spring stores shown as this one card, in the server's order.
+  final List<String> storeIds;
+
   const DirectoryEntry({
     required this.partner,
     required this.tier,
@@ -196,8 +199,20 @@ class DirectoryEntry {
     this.partnerId,
     this.ratingAverage,
     this.ratingCount = 0,
+    this.storeIds = const [],
   });
 }
+
+/// The stores each card's partner page lists the products of, by card id:
+/// every store of the partner in [everyone], also when a filter (open now, a
+/// category, a search) leaves the card in [shown] with only some of them.
+Map<String, List<String>> partnerPageStoreIds({
+  required List<DirectoryEntry> everyone,
+  required List<DirectoryEntry> shown,
+}) => {
+  for (final entry in shown) entry.partner.id: entry.storeIds,
+  for (final entry in everyone) entry.partner.id: entry.storeIds,
+};
 
 /// Turns directory stores into grid entries, in the server's order.
 ///
@@ -238,6 +253,7 @@ List<DirectoryEntry> directoryEntries(
         partnerId: store.partnerId,
         ratingAverage: store.ratingAverage,
         ratingCount: store.ratingCount,
+        storeIds: [store.id],
       );
       continue;
     }
@@ -268,6 +284,7 @@ List<DirectoryEntry> directoryEntries(
       ratingCount: ambiguous
           ? 0
           : (kept ? earlier.ratingCount : store.ratingCount),
+      storeIds: [...earlier.storeIds, store.id],
     );
   }
   return entries.values.toList(growable: false);
