@@ -57,6 +57,10 @@ public class PartnerLookupService implements PartnerLookup {
     return repository.stores(partner);
   }
 
+  public Set<UUID> partnersNamed(String text) {
+    return text == null || text.isBlank() ? Set.of() : repository.partnersNamed(text);
+  }
+
   public Optional<UUID> ownerAccount(UUID partnerId) {
     return repository.ownerAccount(partnerId);
   }

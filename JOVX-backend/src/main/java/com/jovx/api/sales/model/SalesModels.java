@@ -24,6 +24,18 @@ public final class SalesModels {
 
   public enum SaleStatus { COMPLETED, CANCELLED }
 
+  /** Orders of the member's purchases (owner decisions 2026-12-08); each one then goes newest first, then by id. */
+  public enum PurchaseSort { NEWEST, SAVINGS_DESC, AMOUNT_DESC }
+
+  /**
+   * Filters of the member's purchases. text: as typed (stripped), null for none; it matches a line's product name in
+   * SQL ({@code jovx_ar_norm}), or the sale is of one of {@code partners} (those whose name or store name matches it).
+   * from is included and until is not (Damascus midnights as instants); null for an open end.
+   */
+  public record PurchaseFilter(String text, Set<UUID> partners, Instant from, Instant until, PurchaseSort sort) {
+    public static final PurchaseFilter NONE = new PurchaseFilter(null, Set.of(), null, null, PurchaseSort.NEWEST);
+  }
+
   public enum CancellationStatus { PENDING, ACCEPTED, REJECTED, EXPIRED }
 
   public record Cancellation(

@@ -8,6 +8,7 @@ void main() {
     final store = File('lib/features/store/presentation/store_screen.dart').readAsStringSync();
     final points = File('lib/features/points/presentation/points_screen.dart').readAsStringSync();
     final savings = File('lib/features/savings/presentation/savings_screen.dart').readAsStringSync();
+    final savingsRow = File('lib/features/savings/presentation/widgets/savings_transaction_card.dart').readAsStringSync();
     final profile = File('lib/features/profile/presentation/profile_screen.dart').readAsStringSync();
     final login = File('lib/features/auth/presentation/login_screen.dart').readAsStringSync();
 
@@ -22,8 +23,9 @@ void main() {
     expect(points, contains('النقاط والمكافآت'));
     expect(savings, contains('تفاصيل التوفير'));
     // One currency label across the app's savings views (owner, 2026-12-03).
-    expect(savings, contains("const _currency = 'ل.س';"));
+    expect(savingsRow, contains("const _currency = 'ل.س';"));
     expect(savings, isNot(contains(' SYP')));
+    expect(savingsRow, isNot(contains(' SYP')));
     expect(profile, contains("'حسابي'"));
     expect(login, contains('JovxWordmark'));
     expect(login, isNot(contains('jovx_logo_gold.png')));

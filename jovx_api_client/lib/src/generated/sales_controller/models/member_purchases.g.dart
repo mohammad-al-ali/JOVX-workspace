@@ -14,6 +14,7 @@ MemberPurchases _$MemberPurchasesFromJson(Map<String, dynamic> json) {
       'totalSavings',
       'totalPoints',
       'items',
+      'matching',
     ],
   );
   return MemberPurchases(
@@ -23,6 +24,7 @@ MemberPurchases _$MemberPurchasesFromJson(Map<String, dynamic> json) {
     items: (json['items'] as List<dynamic>?)
         ?.map((e) => SaleView.fromJson(e as Map<String, dynamic>))
         .toList(),
+    matching: MemberPurchases._read_matching(json['matching']),
     additionalProperties:
         MemberPurchases._extras(json, 'additionalProperties') == null
         ? const {}
@@ -39,4 +41,5 @@ Map<String, dynamic> _$MemberPurchasesToJson(
   'totalSavings': ?MemberPurchases._write_totalSavings(instance.totalSavings),
   'totalPoints': ?MemberPurchases._write_totalPoints(instance.totalPoints),
   'items': ?instance.items?.map((e) => e.toJson()).toList(),
+  'matching': ?MemberPurchases._write_matching(instance.matching),
 };

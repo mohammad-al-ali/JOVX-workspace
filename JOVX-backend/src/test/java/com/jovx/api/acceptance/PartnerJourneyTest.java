@@ -2367,6 +2367,61 @@ class PartnerJourneyTest {
         assertEquals("SALE",call("GET","/api/v1/member/points/history",null,member.access()).json().get(0).path("kind").asString());
     }
 
+    String purchasesQuery(String access,String query) throws Exception {
+        var r=call("GET","/api/v1/member/purchases"+query,null,access);assertEquals(200,r.status(),r.json().toString());return r.json().toString();
+    }
+    List<String> purchaseIds(JsonNode page){var ids=new ArrayList<String>();page.path("items").forEach(i->ids.add(i.path("id").asString()));return ids;}
+    @Test void theMemberSearchesHisPurchasesByStoreAndProductNameInDamascusDaysAndSortsThem() throws Exception {
+        String root=superAccess();var a=partner();var b=partner();
+        var m=claimedMember(root,plan(root,"بحث "+UUID.randomUUID(),6,true));var member=login(m.phone(),"048291");
+        for(var owner:List.of(a,b))
+            assertEquals(201,walletPost("/api/v1/admin/wallets/"+owner.created().text("partnerId")+"/topups",root,1000000,UUID.randomUUID(),"CASH").status());
+        String product=approvedProduct(root,b,10000,200,null);
+        var first=sellFree(a.access(),UUID.randomUUID(),scanMember(a.access(),a,m.code()).text("scanId"),100000,null,null);
+        var second=sellProducts(b.access(),UUID.randomUUID(),scanMember(b.access(),b,m.code()).text("scanId"),product,3);
+        var third=sellFree(a.access(),UUID.randomUUID(),scanMember(a.access(),a,m.code()).text("scanId"),50000,30,null);
+        for(var s:List.of(first,second,third))assertEquals(201,s.status(),s.json().toString());
+        String s1=first.text("id"),s2=second.text("id"),s3=third.text("id");
+        jdbc.update("UPDATE partner_stores SET name=? WHERE id=?","مَطْعَمُ الأَمِير",a.created().text("storeId"));
+        jdbc.update("UPDATE partner_stores SET name=? WHERE id=?","مقهى النخيل",b.created().text("storeId"));
+        // Damascus is UTC+3: s1 is the first minutes of 2 December there, s2 the last of 1 December.
+        jdbc.update("UPDATE sales SET created_at=? WHERE id=?",java.sql.Timestamp.from(Instant.parse("2026-12-01T21:30:00Z")),s1);
+        jdbc.update("UPDATE sales SET created_at=? WHERE id=?",java.sql.Timestamp.from(Instant.parse("2026-12-01T20:30:00Z")),s2);
+        jdbc.update("UPDATE sales SET created_at=? WHERE id=?",java.sql.Timestamp.from(Instant.parse("2026-12-05T10:00:00Z")),s3);
+
+        var all=JSON.readTree(purchasesQuery(member.access(),""));
+        assertEquals(List.of(s3,s1,s2),purchaseIds(all),"newest first by default");
+        assertEquals(3,all.path("matching").asLong());
+        long lifetime=all.path("totalSavings").asLong();assertEquals(3,all.path("purchases").asLong());
+        String q="?q="+java.net.URLEncoder.encode("مطعم الامير",java.nio.charset.StandardCharsets.UTF_8);
+        var store=JSON.readTree(purchasesQuery(member.access(),q));
+        assertEquals(List.of(s3,s1),purchaseIds(store),"the store name, without diacritics and with a plain alef");
+        assertEquals(2,store.path("matching").asLong());
+        assertEquals(lifetime,store.path("totalSavings").asLong(),"the totals stay lifetime figures");
+        assertEquals(3,store.path("purchases").asLong());
+        assertEquals(List.of(s2),purchaseIds(JSON.readTree(purchasesQuery(member.access(),"?q=%D8%A8%D8%B1%D8%BA"))),"part of a product name");
+        assertEquals(List.of(s2),purchaseIds(JSON.readTree(purchasesQuery(member.access(),"?q=%D8%A7%D9%84%D9%86%D8%AE%D9%8A%D9%84"))),"the partner's name");
+        var none=JSON.readTree(purchasesQuery(member.access(),"?q=%25"));
+        assertEquals(0,none.path("matching").asLong(),"% is a character, not a wildcard");assertEquals(0,none.path("items").size());
+        assertEquals(3,JSON.readTree(purchasesQuery(member.access(),"?q=%D9%80")).path("matching").asLong(),"only tatweel filters nothing");
+
+        assertEquals(List.of(s3,s1),purchaseIds(JSON.readTree(purchasesQuery(member.access(),"?from=2026-12-02"))));
+        assertEquals(List.of(s2),purchaseIds(JSON.readTree(purchasesQuery(member.access(),"?to=2026-12-01"))));
+        assertEquals(List.of(s1),purchaseIds(JSON.readTree(purchasesQuery(member.access(),"?from=2026-12-02&to=2026-12-02"))));
+        assertEquals(List.of(s1),purchaseIds(JSON.readTree(purchasesQuery(member.access(),q+"&to=2026-12-04"))));
+
+        assertEquals(List.of(s3,s1,s2),purchaseIds(JSON.readTree(purchasesQuery(member.access(),"?sort=SAVINGS_DESC"))),"15,000, 10,000, then 3 burgers");
+        assertEquals(List.of(s1,s3,s2),purchaseIds(JSON.readTree(purchasesQuery(member.access(),"?sort=AMOUNT_DESC"))),"100,000, 50,000, 30,000");
+        var paged=JSON.readTree(purchasesQuery(member.access(),"?sort=AMOUNT_DESC&offset=1&limit=1"));
+        assertEquals(List.of(s3),purchaseIds(paged));assertEquals(3,paged.path("matching").asLong());
+
+        var refused=call("GET","/api/v1/member/purchases?from=2026-12-03&to=2026-12-02",null,member.access());
+        assertEquals(400,refused.status());assertEquals("INVALID_PERIOD",refused.text("code"));
+        assertEquals("INVALID_QUERY",call("GET","/api/v1/member/purchases?sort=PRICE",null,member.access()).text("code"));
+        var other=claimedMember(root,plan(root,"بحث آخر "+UUID.randomUUID(),6,true));
+        var theirs=JSON.readTree(purchasesQuery(login(other.phone(),"048291").access(),q));
+        assertEquals(0,theirs.path("matching").asLong(),"only the reader's own sales");
+    }
     @Test void freeSaleKeepsTheMinimumDiscountAndPointsAndAShortWalletChangesNothing() throws Exception {
         String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
         var m=claimedMember(root,plan(root,"بيع حر "+UUID.randomUUID(),6,true));

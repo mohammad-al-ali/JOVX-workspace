@@ -63,6 +63,16 @@ public final class PartnerLookupRepository {
     return jdbc.query(STORE + "WHERE partner_id=? ORDER BY name,id", (r, i) -> storeRef(r), partner.toString());
   }
 
+  /** Partners with a store whose name contains the text, both Arabic normalized; the text is LIKE-escaped here. */
+  public Set<UUID> partnersNamed(String text) {
+    String escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    var result = new HashSet<UUID>();
+    for (String id : jdbc.queryForList("SELECT DISTINCT partner_id FROM partner_stores WHERE jovx_ar_norm(?) <> ''"
+        + " AND jovx_ar_norm(name) LIKE '%' || jovx_ar_norm(?) || '%'", String.class, escaped, escaped))
+      result.add(UUID.fromString(id.strip()));
+    return result;
+  }
+
   public Optional<UUID> ownerAccount(UUID partner) {
     return jdbc.queryForList("SELECT account_id FROM partner_owners WHERE id=?", String.class, partner.toString())
         .stream().findFirst().map(v -> UUID.fromString(v.strip()));
