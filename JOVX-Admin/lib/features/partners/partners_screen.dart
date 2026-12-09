@@ -1,6 +1,5 @@
 import 'partner_gifts_screen.dart';
 import 'frozen_points_screen.dart';
-import '../records/source_records_screen.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -11,6 +10,15 @@ import '../../core/network/admin_api.dart';
 import '../../core/platform/admin_media_picker.dart';
 import '../../core/utils/admin_utils.dart';
 import '../../data/admin_repository.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../partner_registration/domain/partner_registration.dart';
+import '../partner_registration/partner_registration_providers.dart';
+import '../partner_registration/presentation/partner_registration_controller.dart';
+import '../partner_registration/presentation/partner_registration_strings.dart';
+import '../partners_list/domain/partners_list.dart';
+import '../partners_list/partners_list_providers.dart';
+import '../partners_list/presentation/partners_list_controller.dart';
+import '../partners_list/presentation/partners_list_strings.dart';
 import '../../widgets/admin_widgets.dart';
 import 'partner_edit_screen.dart';
 import 'partner_topup_requests_screen.dart';
@@ -24,19 +32,27 @@ import '../partner_ratings/presentation/partner_ratings_strings.dart';
 import '../partner_ratings/presentation/rating_reasons_screen.dart';
 
 const _ratingsStrings = PartnerRatingsStrings();
+const _registrationStrings = PartnerRegistrationStrings();
+const _listStrings = PartnersListStrings();
 
 class PartnersScreen extends StatefulWidget {
   final AdminRepository repository;
-  final List<Map<String, dynamic>>? initialRows;
+
+  /// A status to start on ('pending_approval', 'active', 'suspended', 'terminated').
   final String initialStatus;
-  final bool recordsOnly;
+
+  /// The add-partner data source; defaults to the one in the app's provider scope.
+  final PartnerRegistrationRepository? registration;
+
+  /// The list's data source (Spring); defaults to the one in the provider scope.
+  final PartnersListRepository? partnersList;
 
   const PartnersScreen({
     super.key,
     required this.repository,
-    this.initialRows,
     this.initialStatus = '',
-    this.recordsOnly = false,
+    this.registration,
+    this.partnersList,
   });
 
   @override
@@ -44,141 +60,77 @@ class PartnersScreen extends StatefulWidget {
 }
 
 class PartnersScreenState extends State<PartnersScreen> {
-  static const categories = <String>[
-    'الطعام',
-    'الصحة',
-    'الجمال',
-    'التعليم',
-    'الهواتف',
-    'التسوق',
-    'الخدمات',
-  ];
-
-  List<Map<String, dynamic>> rows = const [];
-  Map<String, dynamic> summary = const {};
-  Map<String, dynamic> meta = const {};
-  Map<String, dynamic> permissions = const {};
   final search = TextEditingController();
-  final city = TextEditingController();
-  String statusFilter = '';
-  String categoryFilter = '';
-  String sort = 'newest';
-  int page = 1;
-  bool loading = true;
   Timer? _searchTimer;
-  int _revision = 0;
-  String loadError = '';
-  Map<String,Map<String,dynamic>> giftSummary = {};
-  Set<String> overdueGiftPartners = {};
-  String giftError = '';
-
-  bool get canCreatePartner => b(permissions['can_create_partner']);
+  late final PartnersListController list;
 
   @override
   void initState() {
     super.initState();
-    statusFilter =
-        const {
-          '',
-          'active',
-          'suspended',
-          'terminated',
-          'pending_approval',
-          'draft',
-        }.contains(widget.initialStatus)
-        ? widget.initialStatus
-        : '';
-    if (widget.initialRows != null) {
-      rows = widget.initialRows!;
-      loading = false;
-    }
-    load();
+    final container = widget.partnersList == null || widget.registration == null
+        ? ProviderScope.containerOf(context, listen: false)
+        : null;
+    list = PartnersListController(
+      widget.partnersList ?? container!.read(partnersListRepositoryProvider),
+      widget.registration ?? container!.read(partnerRegistrationRepositoryProvider),
+    )..addListener(_changed);
+    list.status = _statusOf(widget.initialStatus);
+    list.load();
+  }
+
+  static PartnerStatus? _statusOf(String value) => switch (value) {
+    'pending_approval' || 'pending' => PartnerStatus.pending,
+    'active' => PartnerStatus.active,
+    'suspended' => PartnerStatus.suspended,
+    'terminated' => PartnerStatus.terminated,
+    _ => null,
+  };
+
+  void _changed() {
+    if (mounted) setState(() {});
   }
 
   @override
   void didUpdateWidget(covariant PartnersScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialStatus == widget.initialStatus) return;
-    statusFilter = widget.initialStatus;
-    unawaited(load(resetPage: true));
+    unawaited(list.filterByStatus(_statusOf(widget.initialStatus)));
   }
 
   @override
   void dispose() {
     _searchTimer?.cancel();
     search.dispose();
-    city.dispose();
+    list.dispose();
     super.dispose();
   }
 
-  void _debouncedSearch(String _) {
-    _searchTimer?.cancel();
-    _revision++;
-    setState(() {
-      loading = true;
-      rows = const [];
-      meta = const {};
-      loadError = '';
-    });
-    _searchTimer = Timer(const Duration(milliseconds: 350), () {
-      if (mounted) load(resetPage: true);
-    });
-  }
+  Future<void> load() => list.load();
 
-  Future<void> load({bool resetPage = false}) async {
-    if (!mounted) return;
+  void _debouncedSearch(String text) {
     _searchTimer?.cancel();
-    final revision = ++_revision;
-    if (resetPage) {
-      page = 1;
-      rows = const [];
-      meta = const {};
-    }
-    if (mounted) setState(() => loading = true);
-    try {
-      final result = await widget.repository.partners(
-        q: search.text,
-        status: statusFilter,
-        category: categoryFilter,
-        city: city.text,
-        sort: sort,
-        page: page,
-      );
-      if (!mounted || revision != _revision) return;
-      loadError = '';
-      rows = mapList(result['rows']);
-      summary = mapOf(result['summary']);
-      meta = mapOf(result['meta']);
-      permissions = mapOf(result['permissions']);
-      try {
-        final gifts = await widget.repository.partnerGifts();
-        if (!mounted || revision != _revision) return;
-        giftSummary = {for(final r in mapList(gifts['rows'])) s(r['partner_id']): r};
-        overdueGiftPartners = (gifts['overdue_partner_ids'] as List? ?? []).map((id)=>id.toString()).toSet();
-        giftError = '';
-      } catch (_) {
-        if (!mounted || revision != _revision) return;
-        giftSummary = {}; overdueGiftPartners = {};
-        giftError = 'تعذر تحديث متابعة هدايا الشركاء. أعد التحديث للتحقق من التأخير.';
-      }
-    } catch (error) {
-      if (mounted && revision == _revision) {
-        loadError = error is AdminApiException
-            ? adminErrorText(error)
-            : 'تعذر تحميل الشركاء. حاول مجددًا.';
-      }
-    } finally {
-      if (mounted && revision == _revision) setState(() => loading = false);
-    }
+    list.searchPending();
+    _searchTimer = Timer(const Duration(milliseconds: 350), () {
+      if (mounted) unawaited(list.search(text));
+    });
   }
 
   void clearFilters() {
     search.clear();
-    city.clear();
-    statusFilter = '';
-    categoryFilter = '';
-    sort = 'newest';
-    load(resetPage: true);
+    _searchTimer?.cancel();
+    list.query = '';
+    list.status = null;
+    unawaited(list.load(resetPage: true));
+  }
+
+  Future<void> _activate(ListedPartner partner) async {
+    final failure = await list.activate(partner.id);
+    if (!mounted) return;
+    if (failure == null) {
+      showAdminSnack(context, _listStrings.activated);
+    } else {
+      showAdminSnack(context, _listStrings.activationFailure(failure), error: true);
+    }
   }
 
   bool _weakPin(String value) {
@@ -200,16 +152,36 @@ class PartnersScreenState extends State<PartnersScreen> {
   }
 
   Future<void> create() async {
+    final controller = PartnerRegistrationController(
+      widget.registration ??
+          ProviderScope.containerOf(context).read(partnerRegistrationRepositoryProvider),
+    );
+    try {
+      await _createWith(controller);
+    } finally {
+      controller.dispose();
+    }
+  }
+
+  Future<void> _createWith(PartnerRegistrationController controller) async {
+    final RegistrationOptions options;
+    try {
+      options = await controller.options();
+    } on PartnerRegistrationException catch (error) {
+      if (mounted) showAdminSnack(context, _registrationStrings.failure(error.reason), error: true);
+      return;
+    }
+    if (!mounted) return;
     final name = TextEditingController();
     final phone = TextEditingController();
     final temporaryPin = TextEditingController(
       text: (100000 + Random.secure().nextInt(900000)).toString(),
     );
     final discount = TextEditingController(text: '10');
-    final branch = TextEditingController(text: 'الفرع الرئيسي');
-    final city = TextEditingController();
-    final address = TextEditingController();
-    var category = 'الخدمات';
+    final addressDetails = TextEditingController();
+    String? categoryId;
+    String? cityId;
+    String? addressId;
 
     final ok = await showDialog<bool>(
       context: context,
@@ -228,16 +200,12 @@ class PartnersScreenState extends State<PartnersScreen> {
                 const _PartnerDialogFieldLabel('التصنيف'),
                 const SizedBox(height: 6),
                 DropdownButtonFormField<String>(
-                  initialValue: category,
-                  decoration: const InputDecoration(hintText: 'اختر التصنيف'),
-                  items: categories
-                      .map(
-                        (value) =>
-                            DropdownMenuItem(value: value, child: Text(value)),
-                      )
+                  initialValue: categoryId,
+                  decoration: InputDecoration(hintText: _registrationStrings.pickCategory),
+                  items: options.categories
+                      .map((c) => DropdownMenuItem(value: c.id, child: Text(c.name)))
                       .toList(),
-                  onChanged: (value) =>
-                      setDialog(() => category = value ?? category),
+                  onChanged: (value) => setDialog(() => categoryId = value),
                 ),
                 const SizedBox(height: 12),
                 TextField(
@@ -300,23 +268,31 @@ class PartnersScreenState extends State<PartnersScreen> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    const _PartnerDialogFieldLabel('الفرع الأول'),
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: branch,
-                      decoration: const InputDecoration(
-                        hintText: 'مثال: الفرع الرئيسي',
-                      ),
+                    DropdownButtonFormField<String>(
+                      initialValue: cityId,
+                      decoration: InputDecoration(labelText: _registrationStrings.city),
+                      items: options.cities
+                          .map((c) => DropdownMenuItem(value: c.id, child: Text(c.name)))
+                          .toList(),
+                      onChanged: (value) => setDialog(() {
+                        cityId = value;
+                        addressId = null;
+                      }),
                     ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: city,
-                      decoration: const InputDecoration(labelText: 'المدينة'),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      key: ValueKey('address-$cityId'),
+                      initialValue: addressId,
+                      decoration: InputDecoration(labelText: _registrationStrings.address),
+                      items: (cityId == null ? const <AddressOption>[] : options.addressesOf(cityId!))
+                          .map((a) => DropdownMenuItem(value: a.id, child: Text(a.name)))
+                          .toList(),
+                      onChanged: (value) => setDialog(() => addressId = value),
                     ),
                     const SizedBox(height: 8),
                     TextField(
-                      controller: address,
-                      decoration: const InputDecoration(labelText: 'العنوان'),
+                      controller: addressDetails,
+                      decoration: InputDecoration(labelText: _registrationStrings.addressDetails),
                     ),
                   ],
                 ),
@@ -374,21 +350,67 @@ class PartnersScreenState extends State<PartnersScreen> {
       return;
     }
 
-    try {
-      final result = await widget.repository.createPartner(
+    if (categoryId == null || cityId == null || addressId == null) {
+      if (mounted) showAdminSnack(context, _registrationStrings.chooseAll, error: true);
+      return;
+    }
+
+    var outcome = await controller.submit(
+      NewPartner(
         name: name.text,
-        category: category,
-        discount: discountValue,
-        phone: phone.text,
-        temporaryPin: temporaryPin.text,
-        branch: branch.text,
-        city: city.text,
-        address: address.text,
-      );
-      await load();
+        categoryId: categoryId!,
+        phone: phone.text.replaceAll(RegExp(r'[\s-]'), ''),
+        pin: temporaryPin.text,
+        discountPercent: discountValue,
+        cityId: cityId!,
+        addressId: addressId!,
+        addressDetails: addressDetails.text,
+      ),
+    );
+    final partnerName = name.text.trim();
+    final loginPhone = phone.text.trim();
+    final temp = temporaryPin.text.trim();
+    // The PIN is only needed to hand it to the partner; nothing keeps it after this.
+    temporaryPin.clear();
+    while (outcome is RegistrationNotActivated) {
       if (!mounted) return;
-      final loginPhone = s(result['login_phone'], phone.text.trim());
-      final temp = s(result['temporary_pin'], temporaryPin.text.trim());
+      final reason = outcome.reason;
+      final retry = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => AlertDialog(
+          title: Text(_registrationStrings.notActivatedTitle(partnerName)),
+          content: Text(
+            _registrationStrings.notActivatedBody(_registrationStrings.failure(reason)),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(_registrationStrings.close),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(_registrationStrings.retryActivation),
+            ),
+          ],
+        ),
+      );
+      if (retry != true) {
+        if (mounted) unawaited(load());
+        return;
+      }
+      outcome = await controller.retryActivation();
+    }
+    if (outcome is RegistrationFailed) {
+      if (mounted) {
+        showAdminSnack(context, _registrationStrings.failure(outcome.reason), error: true);
+      }
+      return;
+    }
+    {
+      unawaited(load());
+      if (!mounted) return;
+      showAdminSnack(context, _registrationStrings.created(partnerName));
       await showDialog<void>(
         context: context,
         barrierDismissible: false,
@@ -434,32 +456,17 @@ class PartnersScreenState extends State<PartnersScreen> {
           ],
         ),
       );
-    } on AdminApiException catch (error) {
-      if (mounted) showAdminSnack(context, adminErrorText(error), error: true);
     }
   }
 
-  Widget _statusChoice(String value, String label, [dynamic count]) {
-    final text = count == null ? label : '$label ${number(count)}';
-    return ChoiceChip(
-      label: Text(text),
-      selected: statusFilter == value,
-      onSelected: (_) {
-        if (statusFilter == value) return;
-        setState(() => statusFilter = value);
-        unawaited(load(resetPage: true));
-      },
-    );
-  }
+  Widget _statusChoice(PartnerStatus? value, String label) => ChoiceChip(
+    label: Text(label),
+    selected: list.status == value,
+    onSelected: (_) => unawaited(list.filterByStatus(value)),
+  );
 
   Widget _filtersPanel() {
-    final advancedFiltersActive =
-        city.text.trim().isNotEmpty ||
-        statusFilter.isNotEmpty ||
-        categoryFilter.isNotEmpty ||
-        sort != 'newest';
-    final filtersActive =
-        search.text.trim().isNotEmpty || advancedFiltersActive;
+    final filtersActive = search.text.trim().isNotEmpty || list.status != null;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -469,134 +476,15 @@ class PartnersScreenState extends State<PartnersScreen> {
               controller: search,
               textInputAction: TextInputAction.search,
               onChanged: _debouncedSearch,
-              onSubmitted: (_) => load(resetPage: true),
-              decoration: InputDecoration(
+              onSubmitted: (text) {
+                _searchTimer?.cancel();
+                unawaited(list.search(text));
+              },
+              decoration: const InputDecoration(
                 labelText: 'ابحث عن شريك',
                 hintText: 'الاسم أو الهاتف',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: IconButton(
-                  tooltip: 'بحث',
-                  onPressed: () => load(resetPage: true),
-                  icon: const Icon(Icons.arrow_back),
-                ),
+                prefixIcon: Icon(Icons.search),
               ),
-            ),
-            const SizedBox(height: 4),
-            ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              childrenPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.tune_outlined),
-              title: const Text(
-                'فلترة وترتيب',
-                style: TextStyle(fontWeight: FontWeight.w800),
-              ),
-              subtitle: Text(
-                advancedFiltersActive ? 'هناك فلاتر مفعّلة' : 'اختياري',
-              ),
-              children: [
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final wide = constraints.maxWidth >= 720;
-                    final items = [
-                      DropdownButtonFormField<String>(
-                        key: ValueKey('category-$categoryFilter'),
-                        isExpanded: true,
-                        initialValue: categoryFilter,
-                        decoration: const InputDecoration(labelText: 'التصنيف'),
-                        items: [
-                          const DropdownMenuItem(
-                            value: '',
-                            child: Text('كل التصنيفات'),
-                          ),
-                          ...categories.map(
-                            (x) => DropdownMenuItem(value: x, child: Text(x)),
-                          ),
-                        ],
-                        onChanged: (value) {
-                          categoryFilter = value ?? '';
-                          load(resetPage: true);
-                        },
-                      ),
-                      TextField(
-                        controller: city,
-                        textInputAction: TextInputAction.search,
-                        onSubmitted: (_) => load(resetPage: true),
-                        decoration: const InputDecoration(
-                          labelText: 'المدينة',
-                          prefixIcon: Icon(Icons.location_city_outlined),
-                        ),
-                      ),
-                      DropdownButtonFormField<String>(
-                        key: ValueKey('sort-$sort'),
-                        isExpanded: true,
-                        initialValue: sort,
-                        decoration: const InputDecoration(labelText: 'الترتيب'),
-                        items: const [
-                          DropdownMenuItem(
-                            value: 'newest',
-                            child: Text('الأحدث'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'oldest',
-                            child: Text('الأقدم'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'operations_desc',
-                            child: Text('أعلى عمليات'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'month_operations_desc',
-                            child: Text('أعلى عمليات هذا الشهر'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'savings_desc',
-                            child: Text('أعلى توفير'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'discount_desc',
-                            child: Text('أعلى خصم'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'name_asc',
-                            child: Text('الاسم أ-ي'),
-                          ),
-                        ],
-                        onChanged: (value) {
-                          sort = value ?? 'newest';
-                          load(resetPage: true);
-                        },
-                      ),
-                    ];
-                    if (wide) {
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: items
-                            .map(
-                              (child) => Expanded(
-                                child: Padding(
-                                  padding: const EdgeInsetsDirectional.only(
-                                    end: 8,
-                                  ),
-                                  child: child,
-                                ),
-                              ),
-                            )
-                            .toList(),
-                      );
-                    }
-                    return Column(
-                      children: items
-                          .map(
-                            (child) => Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: child,
-                            ),
-                          )
-                          .toList(),
-                    );
-                  },
-                ),
-              ],
             ),
             if (filtersActive)
               Align(
@@ -614,10 +502,7 @@ class PartnersScreenState extends State<PartnersScreen> {
   }
 
   Widget _pagination() {
-    final current = i(meta['page'], page);
-    final totalPages = i(meta['total_pages']);
-    final total = i(meta['total_count']);
-    if (totalPages <= 1) return const SizedBox.shrink();
+    if (list.page <= 1 && !list.hasMore) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 8, bottom: 90),
       child: Row(
@@ -625,35 +510,87 @@ class PartnersScreenState extends State<PartnersScreen> {
         children: [
           IconButton.filledTonal(
             tooltip: 'الصفحة السابقة',
-            onPressed: current > 1
-                ? () {
-                    page = current - 1;
-                    load();
-                  }
-                : null,
+            onPressed: list.page > 1 && !list.loading ? list.previousPage : null,
             icon: const Icon(Icons.chevron_right),
           ),
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Text(
-                'صفحة $current من $totalPages · $total شريك',
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
+            child: Text(
+              'صفحة ${list.page}',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.w800),
             ),
           ),
           IconButton.filledTonal(
             tooltip: 'الصفحة التالية',
-            onPressed: current < totalPages
-                ? () {
-                    page = current + 1;
-                    load();
-                  }
-                : null,
+            onPressed: list.hasMore && !list.loading ? list.nextPage : null,
             icon: const Icon(Icons.chevron_left),
           ),
         ],
+      ),
+    );
+  }
+
+  void _showDetails(ListedPartner partner) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                partner.name,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 8),
+              if (partner.ownerName.isNotEmpty) Text('المالك: ${partner.ownerName}'),
+              if (partner.phone.isNotEmpty)
+                Text('الهاتف: ${partner.phone}', textDirection: TextDirection.ltr),
+              Text('الحالة: ${_listStrings.status(partner.status)}'),
+              if (partner.discountPercent != null)
+                Text('الخصم الأدنى: ${partner.discountPercent}%'),
+              Text('عدد المتاجر: ${partner.storeCount}'),
+              const SizedBox(height: 8),
+              Text(_listStrings.tierHint),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _partnerCard(ListedPartner partner) {
+    final busy = list.isActivating(partner.id);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: ListTile(
+        onTap: () => _showDetails(partner),
+        leading: const CircleAvatar(child: Icon(Icons.storefront_outlined)),
+        title: Text(partner.name, style: const TextStyle(fontWeight: FontWeight.w900)),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text([
+              if (partner.ownerName.isNotEmpty) partner.ownerName,
+              if (partner.discountPercent != null) 'خصم ${partner.discountPercent}%',
+            ].join(' · ')),
+            const SizedBox(height: 4),
+            AdminStatusChip(
+              partner.status.wire.toLowerCase(),
+              label: _listStrings.status(partner.status),
+            ),
+          ],
+        ),
+        trailing: partner.status == PartnerStatus.pending
+            ? FilledButton.tonal(
+                onPressed: busy ? null : () => _activate(partner),
+                child: busy
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : Text(_listStrings.activate),
+              )
+            : const Icon(Icons.chevron_left),
       ),
     );
   }
@@ -666,102 +603,56 @@ class PartnersScreenState extends State<PartnersScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
         children: [
-          if (!widget.recordsOnly) OutlinedButton.icon(onPressed: () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => PartnerGiftsScreen(repository: widget.repository))); if(mounted) await load(); }, icon: const Icon(Icons.card_giftcard), label: const Text('هدايا الشركاء الشهرية')),
-          if (giftError.isNotEmpty) Text(giftError, style: const TextStyle(color: Colors.orange)),
-          if (!widget.recordsOnly) OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PartnerTopupRequestsScreen(repository: widget.repository))), icon: const Icon(Icons.account_balance_wallet_outlined), label: const Text('طلبات شحن محافظ الشركاء')),
-          if (!widget.recordsOnly) OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>PartnerTopupRequestsScreen(repository:widget.repository,returnsMode:true))),icon:const Icon(Icons.assignment_return_outlined),label:const Text('طلبات استرجاع النقاط')),
-          if (!widget.recordsOnly) OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>FrozenPointsScreen(repository:widget.repository))),icon:const Icon(Icons.lock_clock_outlined),label:const Text('أرصدة الحسابات المتوقفة')),
-          if (!widget.recordsOnly) Row(children: [
+          OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PartnerGiftsScreen(repository: widget.repository))), icon: const Icon(Icons.card_giftcard), label: const Text('هدايا الشركاء الشهرية')),
+          OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PartnerTopupRequestsScreen(repository: widget.repository))), icon: const Icon(Icons.account_balance_wallet_outlined), label: const Text('طلبات شحن محافظ الشركاء')),
+          OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>PartnerTopupRequestsScreen(repository:widget.repository,returnsMode:true))),icon:const Icon(Icons.assignment_return_outlined),label:const Text('طلبات استرجاع النقاط')),
+          OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>FrozenPointsScreen(repository:widget.repository))),icon:const Icon(Icons.lock_clock_outlined),label:const Text('أرصدة الحسابات المتوقفة')),
+          Row(children: [
             Expanded(child: OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PartnerRatingsModerationScreen())), icon: const Icon(Icons.star_outline_rounded), label: Text(_ratingsStrings.entryRatings))),
             const SizedBox(width: 8),
             Expanded(child: OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RatingReasonsScreen())), icon: const Icon(Icons.list_alt_outlined), label: Text(_ratingsStrings.entryReasons))),
           ]),
-          if (!widget.recordsOnly && canCreatePartner)
-            FilledButton.icon(
-              onPressed: loading || loadError.isNotEmpty ? null : create,
-              icon: const Icon(Icons.add_business),
-              label: const Text('إضافة شريك'),
-            ),
+          FilledButton.icon(
+            onPressed: list.loading || list.failure != null ? null : create,
+            icon: const Icon(Icons.add_business),
+            label: const Text('إضافة شريك'),
+          ),
           const SizedBox(height: 8),
           _filtersPanel(),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                _statusChoice('', 'الكل'),
-                _statusChoice('pending_approval', 'بانتظار الموافقة'),
-                _statusChoice('active', 'نشط'),
-                _statusChoice('suspended', 'معلّق'),
-                _statusChoice('terminated', 'منتهي'),
-                _statusChoice('draft', 'مسودة'),
+                _statusChoice(null, 'الكل'),
+                for (final status in const [
+                  PartnerStatus.pending,
+                  PartnerStatus.active,
+                  PartnerStatus.suspended,
+                  PartnerStatus.terminated,
+                ])
+                  _statusChoice(status, _listStrings.status(status)),
               ],
             ),
           ),
-          if (loadError.isNotEmpty)
+          if (list.failure != null)
             Column(
               children: [
-                Text(loadError),
+                Text(_listStrings.loadFailure(list.failure!)),
                 TextButton(
-                  onPressed: loading ? null : load,
-                  child: const Text('إعادة المحاولة'),
+                  onPressed: list.loading ? null : load,
+                  child: Text(_listStrings.retry),
                 ),
               ],
             ),
-          if (loading) ...[
+          if (list.loading) ...[
             const SizedBox(height: 14),
             const LinearProgressIndicator(),
           ],
           const SizedBox(height: 10),
-          if (!loading && loadError.isEmpty && rows.isEmpty)
-            const EmptyState('لا توجد نتائج مطابقة')
+          if (!list.loading && list.failure == null && list.items.isEmpty)
+            EmptyState(_listStrings.empty)
           else
-            ...rows.map((partner) {
-              final gift = giftSummary[s(partner['id'])];
-              final overdue = overdueGiftPartners.contains(s(partner['id']));
-              return Card(
-                color: overdue ? Colors.red.shade50 : null,
-                margin: const EdgeInsets.only(bottom: 10),
-                child: ListTile(
-                  onTap: () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => widget.recordsOnly
-                          ? SourceRecordsScreen.partner(widget.repository, s(partner['id']), s(partner['name']))
-                          : PartnerAdminDetailsScreen(
-                          repository: widget.repository,
-                          partner: partner,
-                        ),
-                      ),
-                    );
-                    await load();
-                  },
-                  leading: _PartnerAvatar(partner: partner),
-                  title: Text(
-                    s(partner['name']),
-                    style: const TextStyle(fontWeight: FontWeight.w900),
-                  ),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${s(partner['category'], 'بدون تصنيف')} · خصم ${(d(partner['default_discount_bps']) / 100).toStringAsFixed(0)}%',
-                      ),
-                      const SizedBox(height: 4),
-                      if(gift != null) Text('هدايا الشهر: ${gift['received']} / ٢'),
-                      if(overdue) const Text('لم يستكمل هدايا الأشهر السابقة', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
-                      AdminStatusChip(
-                        s(partner['status']),
-                        label: s(partner['status']) == 'pending_approval'
-                            ? 'بانتظار الموافقة'
-                            : null,
-                      ),
-                    ],
-                  ),
-                  trailing: const Icon(Icons.chevron_left),
-                ),
-              );
-            }),
+            ...list.items.map(_partnerCard),
           _pagination(),
         ],
       ),
@@ -1616,24 +1507,6 @@ class _PartnerAdminDetailsScreenState extends State<PartnerAdminDetailsScreen> {
       'cashier' => 'كاشير',
       _ => role.isEmpty ? 'موظف' : role,
     };
-  }
-}
-
-class _PartnerAvatar extends StatelessWidget {
-  final Map<String, dynamic> partner;
-  const _PartnerAvatar({required this.partner});
-
-  @override
-  Widget build(BuildContext context) {
-    final url = s(partner['image_url']);
-    if (!_validHttps(url)) {
-      return const CircleAvatar(child: Icon(Icons.storefront_outlined));
-    }
-    return CircleAvatar(
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-      foregroundImage: NetworkImage(url),
-      child: const Icon(Icons.storefront_outlined),
-    );
   }
 }
 

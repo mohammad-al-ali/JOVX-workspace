@@ -210,29 +210,6 @@ class AdminRepository {
 
   Future<Map<String, dynamic>> partnerDetails(String partnerId) =>
       api.function('admin-partners', query: {'partner_id': partnerId});
-  Future<Map<String, dynamic>> createPartner({
-    required String name,
-    required String category,
-    required double discount,
-    required String phone,
-    required String temporaryPin,
-    String branch = '',
-    String city = '',
-    String address = '',
-  }) => api.function(
-    'admin-create-partner-with-pin',
-    method: 'POST',
-    body: {
-      'name': name,
-      'category': category,
-      'discount_percent': discount,
-      'phone': phone.trim(),
-      'temporary_pin': temporaryPin.trim(),
-      'branch_name': branch,
-      'city': city,
-      'address': address,
-    },
-  );
   Future<Map<String, dynamic>> updatePartner(
     String id, {
     String? status,

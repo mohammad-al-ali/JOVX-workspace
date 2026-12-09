@@ -5,6 +5,7 @@ import static org.mockito.Mockito.*;
 
 import com.jovx.api.security.RecordedDatabase;
 import com.jovx.api.security.api.IssuedRecoveryCode;
+import com.jovx.api.security.api.MemberAccounts;
 import com.jovx.api.security.internal.recovery.RecoveryCodes;
 import com.jovx.api.security.internal.sessions.AuthFailure;
 import java.time.*;
@@ -30,14 +31,54 @@ class MemberRecoveryCodeLifecycleTest {
   }
 
   @Test
-  void theClaimIssuesTheFirstCodeAfterActivating() {
+  void theSaleStoresThePrintedCodeWithTheNewAccount() {
+    when(codes.hashTyped("rc abcd efgh jkmn")).thenReturn(Optional.of("{bcrypt}printed"));
+    var printed = members.printedRecoveryCode("rc abcd efgh jkmn");
+    assertTrue(db.log.isEmpty(), "hashed before any statement");
+    assertFalse(printed.toString().contains("printed"));
+    UUID created = tx.execute(s -> {
+      UUID id = members.createUnclaimed("Member", "+12025550100", printed);
+      assertEquals(1, db.writes("'PENDING'").size());
+      verify(codes).register(id, "{bcrypt}printed");
+      return id;
+    });
+    assertNotNull(created);
+    assertEquals("commit", db.log.getLast());
+  }
+
+  @Test
+  void whatCannotBeACodeIsRefusedBeforeTheSale() {
+    when(codes.hashTyped("12345")).thenReturn(Optional.empty());
+    assertThrows(MemberAccounts.InvalidRecoveryCode.class, () -> members.printedRecoveryCode("12345"));
+    assertTrue(db.log.isEmpty());
+  }
+
+  @Test
+  void theClaimKeepsThePrintedCode() {
+    accountRow("{unset}00");
+    when(codes.present(member)).thenReturn(true);
+    assertTrue(tx.execute(s -> members.claim(member, "048291")).isEmpty());
+    assertEquals(1, db.writes("status='ACTIVE'").size());
+    verify(codes, never()).issue(member);
+    assertEquals("commit", db.log.getLast());
+  }
+
+  @Test
+  void theClaimOfAnAccountSoldWithoutACodeIssuesItsFirst() {
     accountRow("{unset}00");
     when(codes.issue(member)).thenAnswer(i -> {
       assertEquals(1, db.writes("status='ACTIVE'").size());
       return new IssuedRecoveryCode("RC-ABCD-EFGH-JKMN");
     });
-    assertEquals("RC-ABCD-EFGH-JKMN", tx.execute(s -> members.claim(member, "048291")).recoveryCode());
+    assertEquals("RC-ABCD-EFGH-JKMN", tx.execute(s -> members.claim(member, "048291")).orElseThrow().recoveryCode());
     assertEquals("commit", db.log.getLast());
+  }
+
+  @Test
+  void aRetriedSaleIsComparedWithTheStoredCode() {
+    when(codes.matchesTyped(member, "RC-ABCD-EFGH-JKMN")).thenReturn(true);
+    assertTrue(members.recoveryCodeMatches(member, "RC-ABCD-EFGH-JKMN"));
+    assertFalse(members.recoveryCodeMatches(member, "RC-WXYZ-2345-6789"));
   }
 
   @Test

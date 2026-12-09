@@ -155,7 +155,7 @@ class _MemberControllerClient extends MemberControllerClient {
   }
 
   @override
-  Future<IssuedRecoveryCode> claim({
+  Future<ClaimResult> claim({
     Map<String, Object?> extra = const {
       "openapi.servers": [
         {"url": "/"},
@@ -182,7 +182,7 @@ class _MemberControllerClient extends MemberControllerClient {
     _headers.removeWhere((k, v) => v == null);
     final _data = <String, dynamic>{};
     _data.addAll(body.toJson());
-    final _options = _setStreamType<IssuedRecoveryCode>(
+    final _options = _setStreamType<ClaimResult>(
       Options(
             method: 'POST',
             headers: _headers,
@@ -199,9 +199,9 @@ class _MemberControllerClient extends MemberControllerClient {
           .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
     );
     final _result = await _dio.fetch<Map<String, Object?>>(_options);
-    late IssuedRecoveryCode _value;
+    late ClaimResult _value;
     try {
-      _value = IssuedRecoveryCode.fromJson(_result.data!);
+      _value = ClaimResult.fromJson(_result.data!);
     } on Object catch (e, s) {
       errorLogger?.logError(e, s, _options, response: _result);
       rethrow;

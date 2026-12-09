@@ -436,6 +436,33 @@ class PinRecoveryServiceTest {
     assertEquals(1, db.writes("RECOVERY_CODE_ISSUED").size());
   }
 
+  @Test
+  void aPrintedCodeIsStoredAsTheHashOfItsCanonicalFormAndComparedAsTyped() {
+    var real = new RecoveryCodes(db.source, clock);
+    for (String typed : Arrays.asList(null, "", "12345", "RC-ABCD-EFGH", "RC-ABCD-EFGH-JKMN-PQRS"))
+      assertTrue(real.hashTyped(typed).isEmpty(), String.valueOf(typed));
+    String hash = real.hashTyped(" rc abcd efgh jkmn ").orElseThrow();
+    assertTrue(hash.matches("\\{bcrypt}\\$2a\\$12\\$[./A-Za-z0-9]{53}"), hash);
+    assertTrue(db.log.isEmpty() && db.queries.isEmpty(), "hashing touches no database");
+    assertThrows(IllegalStateException.class, () -> real.register(member, hash));
+
+    new org.springframework.transaction.support.TransactionTemplate(
+        new org.springframework.jdbc.support.JdbcTransactionManager(db.source))
+        .executeWithoutResult(s -> real.register(member, hash));
+    String insert = db.writes("INSERT INTO identity_recovery_codes").getFirst();
+    assertTrue(insert.contains(hash) && !insert.contains("ABCD") && !insert.contains("ON CONFLICT"), insert);
+    assertEquals(1, db.writes("RECOVERY_CODE_REGISTERED").size());
+
+    db.rows = sql -> List.<Object[]>of(new Object[] {hash});
+    assertTrue(real.present(member));
+    assertTrue(real.matchesTyped(member, "ABCDEFGHJKMN"));
+    assertFalse(real.matchesTyped(member, "RC-WXYZ-2345-6789"));
+    assertFalse(real.matchesTyped(member, "not a code"));
+    db.rows = sql -> List.of();
+    assertFalse(real.present(member));
+    assertFalse(real.matchesTyped(member, "RC-ABCD-EFGH-JKMN"));
+  }
+
   private static String outcome(Runnable call) {
     try {
       call.run();

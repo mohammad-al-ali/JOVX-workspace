@@ -11,8 +11,10 @@ void main() {
 
   test('family removal keeps an explicit destructive confirmation', () {
     final source = File('lib/features/family/presentation/family_screen.dart').readAsStringSync();
-    expect(source, contains('إزالة الفرد'));
-    expect(source, contains('إلغاء'));
+    final strings = File('lib/core/localization/jovx_family_strings.dart').readAsStringSync();
+    expect(strings, contains('إزالة الفرد'));
+    expect(strings, contains('إلغاء'));
+    expect(source, contains('JovxFamilyStrings.removeAction'));
     expect(source, contains('colorScheme.error'));
   });
 

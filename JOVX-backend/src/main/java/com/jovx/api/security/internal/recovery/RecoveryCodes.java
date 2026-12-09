@@ -18,7 +18,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * The stored recovery codes: at most one per account, kept only as a salted bcrypt hash. A code is about
+ * The stored recovery codes: at most one per account, kept only as a salted bcrypt hash. A member's first
+ * code is the one printed with the card, which the seller types at the sale. A code is about
  * 59 bits; a slow hash keeps guessing it from a leaked table out of reach, which a plain digest would not.
  * Every write joins the caller's transaction, which must already hold the account row. Hashing is slow, so
  * the recovery routes prepare and compare outside any transaction and then write.
@@ -27,7 +28,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Profile("local-postgres")
 public class RecoveryCodes {
     static final String ISSUED = "RECOVERY_CODE_ISSUED";
-    static final String ROTATED = "RECOVERY_CODE_ROTATED";
+    static final String REGISTERED = "RECOVERY_CODE_REGISTERED";
+    static final String ROTATED ="RECOVERY_CODE_ROTATED";
     static final String REVOKED = "RECOVERY_CODE_REVOKED";
     private static final SecureRandom RANDOM = new SecureRandom();
     private final JdbcTemplate jdbc;
@@ -50,6 +52,32 @@ public class RecoveryCodes {
     /** The first code of a member who has just claimed the account. */
     public IssuedRecoveryCode issue(UUID account) {
         return replace(account, prepare(), ISSUED, null);
+    }
+
+    /**
+     * The hash of a code printed with a card and typed by the seller, in its canonical form. Slow: call it
+     * before the transaction. Empty when what was typed cannot be a code.
+     */
+    public Optional<String> hashTyped(String typed) {
+        return Optional.ofNullable(RecoveryCodeFormat.normalize(typed)).map(hashes::encode);
+    }
+
+    /** Stores the printed code of an account that was just created, so it has none yet. */
+    public void register(UUID account, String hash) {
+        transaction();
+        jdbc.update("INSERT INTO identity_recovery_codes (account_id,code_hash,created_at) VALUES (?,?,?)",
+            account.toString(), hash, Timestamp.from(clock.instant()));
+        audit(account, REGISTERED, null);
+    }
+
+    /** True when the account has a code, whoever supplied it. */
+    public boolean present(UUID account) {
+        return hashOf(account).isPresent();
+    }
+
+    /** True when what was typed is the account's stored code. One hash comparison either way. */
+    public boolean matchesTyped(UUID account, String typed) {
+        return matches(RecoveryCodeFormat.normalize(typed), hashOf(account).orElse(null));
     }
 
     /** A new code and its hash, not yet stored. */

@@ -97,6 +97,7 @@ export 'member_controller/member_controller_client.dart';
 export 'member_controller/models/avatar_view.dart';
 export 'member_controller/models/birth_date_request.dart';
 export 'member_controller/models/claim_request.dart';
+export 'member_controller/models/claim_result.dart';
 export 'member_controller/models/member_card_view.dart';
 export 'member_controller/models/member_card_view_status.dart';
 export 'member_controller/models/member_profile.dart';

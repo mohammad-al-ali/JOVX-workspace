@@ -5,21 +5,48 @@ import 'package:jovx_admin_flutter/core/access/admin_capabilities.dart';
 import 'package:jovx_admin_flutter/core/network/admin_api.dart';
 import 'package:jovx_admin_flutter/core/theme/admin_theme.dart';
 import 'package:jovx_admin_flutter/features/commerce/commerce_hub_screen.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:jovx_admin_flutter/features/partner_registration/domain/partner_registration.dart';
+import 'package:jovx_admin_flutter/features/partner_registration/partner_registration_providers.dart';
 import 'package:jovx_admin_flutter/features/partners/partners_screen.dart';
+import 'package:jovx_admin_flutter/features/partners_list/domain/partners_list.dart';
+import 'package:jovx_admin_flutter/features/partners_list/partners_list_providers.dart';
 import 'package:jovx_admin_flutter/features/store/store_admin_screen.dart';
 import 'package:jovx_admin_flutter/features/store/jovx_product_editor_screen.dart';
 import 'package:jovx_admin_flutter/features/grocery/grocery_admin_screen.dart';
 import 'package:jovx_admin_flutter/widgets/admin_catalog_browser.dart';
 import 'admin_membership_phase2_test.dart';
 
-class CommerceWorkspaceFixture extends MemberWorkspaceFixture {
+/// The Spring partners list, recording its calls in the fixture's `calls`.
+class CommerceWorkspaceFixture extends MemberWorkspaceFixture implements PartnersListRepository {
+  CommerceWorkspaceFixture() {
+    latest = this;
+  }
+
+  /// The fixture the next [showWorkspace] hands to the screens' provider scope.
+  static CommerceWorkspaceFixture? latest;
+
+  Completer<PartnersPage>? delayedPartnersPage;
+
+  @override
+  Future<PartnersPage> page({String query = '', PartnerStatus? status, int offset = 0, int limit = 25}) async {
+    calls.add('partners:$query:${status?.wire.toLowerCase() ?? ''}:${offset ~/ limit + 1}');
+    if (failPartners) throw const PartnersListException(PartnersListFailure.network);
+    if (query == 'old' && delayedPartnersPage != null) return delayedPartnersPage!.future;
+    return PartnersPage([
+      if (status == null || status == PartnerStatus.active)
+        const ListedPartner(id: 'p1', name: 'محمصة الحارة', status: PartnerStatus.active, discountPercent: 15),
+      if (status == null || status == PartnerStatus.pending)
+        const ListedPartner(id: 'p2', name: 'مكتبة النور', status: PartnerStatus.pending, discountPercent: 20),
+    ]);
+  }
+
   final calls = <String>[];
-  bool partnerWrite = true,
-      failPartners = false,
+  bool failPartners = false,
       failStore = false,
       failGrocery = false,
       failStock = false;
-  Completer<Map<String, dynamic>>? delayedPartners, delayedStore, delayedStock;
+  Completer<Map<String, dynamic>>? delayedStore, delayedStock;
   int? savedStock;
   String? savedProduct;
   Map<String, dynamic>? changedStore;
@@ -49,43 +76,6 @@ class CommerceWorkspaceFixture extends MemberWorkspaceFixture {
       'member_price_syp': 34000,
     },
   ];
-  @override
-  Future<Map<String, dynamic>> partners({
-    String q = '',
-    String status = '',
-    String category = '',
-    String city = '',
-    String sort = 'newest',
-    int page = 1,
-    int pageSize = 25,
-  }) async {
-    calls.add('partners:$q:$status:$page');
-    if (failPartners) throw const AdminApiException('NETWORK_TIMEOUT');
-    if (q == 'old' && delayedPartners != null) return delayedPartners!.future;
-    return {
-      'rows': [
-        if (status.isEmpty || status == 'active')
-          {
-            'id': 'p1',
-            'name': 'محمصة الحارة',
-            'category': 'الطعام',
-            'default_discount_bps': 1500,
-            'status': 'active',
-          },
-        if (status.isEmpty || status == 'pending_approval')
-          {
-            'id': 'p2',
-            'name': 'مكتبة النور',
-            'category': 'التعليم',
-            'default_discount_bps': 2000,
-            'status': 'pending_approval',
-          },
-      ],
-      'permissions': {'can_create_partner': partnerWrite},
-      'meta': {'page': 1, 'total_pages': 1, 'total_count': 2},
-    };
-  }
-
   @override
   Future<Map<String, dynamic>> store({String section = 'all'}) async {
     calls.add('store');
@@ -204,13 +194,30 @@ class CommerceWorkspaceFixture extends MemberWorkspaceFixture {
   }
 }
 
+class _NoRegistration implements PartnerRegistrationRepository {
+  @override
+  Future<void> activate(String partnerId) async {}
+  @override
+  Future<RegistrationOptions> options() async => const RegistrationOptions(cities: [], addresses: [], categories: []);
+  @override
+  Future<String> register(NewPartner partner) async => 'p-new';
+}
+
 Future<void> showWorkspace(WidgetTester tester, Widget child) async {
   await tester.pumpWidget(
-    MaterialApp(
-      theme: buildAdminTheme(),
-      home: Directionality(
-        textDirection: TextDirection.rtl,
-        child: Scaffold(body: child),
+    ProviderScope(
+      overrides: [
+        partnersListRepositoryProvider.overrideWithValue(
+          CommerceWorkspaceFixture.latest ?? CommerceWorkspaceFixture(),
+        ),
+        partnerRegistrationRepositoryProvider.overrideWithValue(_NoRegistration()),
+      ],
+      child: MaterialApp(
+        theme: buildAdminTheme(),
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(body: child),
+        ),
       ),
     ),
   );
@@ -294,16 +301,14 @@ void main() {
     tester,
   ) async {
     final repo = CommerceWorkspaceFixture()
-      ..delayedPartners = Completer<Map<String, dynamic>>();
+      ..delayedPartnersPage = Completer<PartnersPage>();
     await showWorkspace(tester, PartnersScreen(repository: repo));
     await tester.enterText(find.byType(TextField).first, 'old');
     await tester.pump(const Duration(milliseconds: 360));
     await tester.enterText(find.byType(TextField).first, 'new');
-    repo.delayedPartners!.complete({
-      'rows': [
-        {'id': 'old', 'name': 'قديم'},
-      ],
-    });
+    repo.delayedPartnersPage!.complete(
+      const PartnersPage([ListedPartner(id: 'old', name: 'قديم', status: PartnerStatus.active)]),
+    );
     await tester.pump();
     expect(find.text('قديم'), findsNothing);
     await tester.pump(const Duration(milliseconds: 360));
@@ -318,20 +323,17 @@ void main() {
     expect(repo.calls.last, 'partners:new::1');
   });
   testWidgets(
-    'partner errors retry without false empty and honor server permissions',
+    'partner errors retry without false empty',
     (tester) async {
-      final repo = CommerceWorkspaceFixture()
-        ..failPartners = true
-        ..partnerWrite = false;
+      final repo = CommerceWorkspaceFixture()..failPartners = true;
       await showWorkspace(tester, PartnersScreen(repository: repo));
       expect(find.text('لا توجد نتائج مطابقة'), findsNothing);
       repo.failPartners = false;
       await tester.tap(find.text('إعادة المحاولة'));
       await tester.pumpAndSettle();
-      expect(find.text('إضافة شريك'), findsNothing);
-      await tester.tap(find.text('بانتظار الموافقة').first);
+      await tester.tap(find.text('بانتظار التفعيل').first);
       await tester.pumpAndSettle();
-      expect(repo.calls.last, 'partners::pending_approval:1');
+      expect(repo.calls.last, 'partners::pending:1');
     },
   );
   testWidgets(

@@ -27,20 +27,20 @@ $SellMembershipRequestCopyWith<SellMembershipRequest> get copyWith => _$SellMemb
 @override
 bool operator ==(Object other) {
   final _this = this as SellMembershipRequest;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SellMembershipRequest&&(identical(other.requestId, _this.requestId) || other.requestId == _this.requestId)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.phone, _this.phone) || other.phone == _this.phone)&&(identical(other.cardCode, _this.cardCode) || other.cardCode == _this.cardCode)&&(identical(other.planId, _this.planId) || other.planId == _this.planId)&&(identical(other.payment, _this.payment) || other.payment == _this.payment)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SellMembershipRequest&&(identical(other.requestId, _this.requestId) || other.requestId == _this.requestId)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.phone, _this.phone) || other.phone == _this.phone)&&(identical(other.cardCode, _this.cardCode) || other.cardCode == _this.cardCode)&&(identical(other.recoveryCode, _this.recoveryCode) || other.recoveryCode == _this.recoveryCode)&&(identical(other.planId, _this.planId) || other.planId == _this.planId)&&(identical(other.payment, _this.payment) || other.payment == _this.payment)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
 }
 
 
 @override
 int get hashCode {
   final _this = this as SellMembershipRequest;
-  return Object.hash(runtimeType,_this.requestId,_this.name,_this.phone,_this.cardCode,_this.planId,_this.payment,const DeepCollectionEquality().hash(_this.additionalProperties));
+  return Object.hash(runtimeType,_this.requestId,_this.name,_this.phone,_this.cardCode,_this.recoveryCode,_this.planId,_this.payment,const DeepCollectionEquality().hash(_this.additionalProperties));
 }
 
 @override
 String toString() {
   final _this = this as SellMembershipRequest;
-  return 'SellMembershipRequest(requestId: ${_this.requestId}, name: ${_this.name}, phone: ${_this.phone}, cardCode: ${_this.cardCode}, planId: ${_this.planId}, payment: ${_this.payment}, additionalProperties: ${_this.additionalProperties})';
+  return 'SellMembershipRequest(requestId: ${_this.requestId}, name: ${_this.name}, phone: ${_this.phone}, cardCode: ${_this.cardCode}, recoveryCode: ${_this.recoveryCode}, planId: ${_this.planId}, payment: ${_this.payment}, additionalProperties: ${_this.additionalProperties})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $SellMembershipRequestCopyWith<$Res>  {
   factory $SellMembershipRequestCopyWith(SellMembershipRequest value, $Res Function(SellMembershipRequest) _then) = _$SellMembershipRequestCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(required: true, disallowNullValue: true) String requestId,@JsonKey(required: true, disallowNullValue: true) String name,@JsonKey(required: true, disallowNullValue: true) String phone,@JsonKey(required: true, disallowNullValue: true) String cardCode,@JsonKey(required: true, disallowNullValue: true) String planId,@JsonKey(required: true, disallowNullValue: true) PaymentRequest payment,@JsonKey(readValue: SellMembershipRequest._extras, fromJson: SellMembershipRequest._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
+@JsonKey(required: true, disallowNullValue: true) String requestId,@JsonKey(required: true, disallowNullValue: true) String name,@JsonKey(required: true, disallowNullValue: true) String phone,@JsonKey(required: true, disallowNullValue: true) String cardCode,@JsonKey(required: true, disallowNullValue: true) String recoveryCode,@JsonKey(required: true, disallowNullValue: true) String planId,@JsonKey(required: true, disallowNullValue: true) PaymentRequest payment,@JsonKey(readValue: SellMembershipRequest._extras, fromJson: SellMembershipRequest._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
 });
 
 
@@ -68,12 +68,13 @@ class _$SellMembershipRequestCopyWithImpl<$Res>
 
 /// Create a copy of SellMembershipRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? requestId = null,Object? name = null,Object? phone = null,Object? cardCode = null,Object? planId = null,Object? payment = null,Object? additionalProperties = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? requestId = null,Object? name = null,Object? phone = null,Object? cardCode = null,Object? recoveryCode = null,Object? planId = null,Object? payment = null,Object? additionalProperties = null,}) {
   return _then(SellMembershipRequest(
 requestId: null == requestId ? _self.requestId : requestId // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,phone: null == phone ? _self.phone : phone // ignore: cast_nullable_to_non_nullable
 as String,cardCode: null == cardCode ? _self.cardCode : cardCode // ignore: cast_nullable_to_non_nullable
+as String,recoveryCode: null == recoveryCode ? _self.recoveryCode : recoveryCode // ignore: cast_nullable_to_non_nullable
 as String,planId: null == planId ? _self.planId : planId // ignore: cast_nullable_to_non_nullable
 as String,payment: null == payment ? _self.payment : payment // ignore: cast_nullable_to_non_nullable
 as PaymentRequest,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable

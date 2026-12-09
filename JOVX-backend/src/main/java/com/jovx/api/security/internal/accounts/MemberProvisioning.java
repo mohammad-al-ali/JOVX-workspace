@@ -2,12 +2,14 @@ package com.jovx.api.security.internal.accounts;
 
 import com.jovx.api.security.api.IssuedRecoveryCode;
 import com.jovx.api.security.api.MemberAccounts;
+import com.jovx.api.security.api.PrintedRecoveryCode;
 import com.jovx.api.security.internal.recovery.RecoveryCodes;
 import com.jovx.api.security.internal.sessions.AuthFailure;
 import java.security.SecureRandom;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.util.HexFormat;
+import java.util.Optional;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.springframework.context.annotation.Profile;
@@ -38,7 +40,11 @@ final class MemberProvisioning implements MemberAccounts {
             throw new IllegalStateException("Member account command requires its owner's transaction");
     }
 
-    public UUID createUnclaimed(String name, String inputPhone) {
+    public PrintedRecoveryCode printedRecoveryCode(String typed) {
+        return new PrintedRecoveryCode(recoveryCodes.hashTyped(typed).orElseThrow(InvalidRecoveryCode::new));
+    }
+
+    public UUID createUnclaimed(String name, String inputPhone, PrintedRecoveryCode recoveryCode) {
         transaction();
         if (name == null || name.isBlank() || name.strip().length() > 200) throw new IllegalArgumentException("Name is required");
         String phone = InternationalPhone.normalize(inputPhone);
@@ -50,6 +56,8 @@ final class MemberProvisioning implements MemberAccounts {
         } catch (DuplicateKeyException ex) {
             throw new PhoneAlreadyRegistered();
         }
+        // Useless until the claim: only an ACTIVE member resets a PIN with it.
+        recoveryCodes.register(id, recoveryCode.hash());
         return id;
     }
 
@@ -68,7 +76,11 @@ final class MemberProvisioning implements MemberAccounts {
         return !rows.isEmpty() && phone.equals(rows.getFirst());
     }
 
-    public IssuedRecoveryCode claim(UUID account, String pin) {
+    public boolean recoveryCodeMatches(UUID account, String typed) {
+        return recoveryCodes.matchesTyped(account, typed);
+    }
+
+    public Optional<IssuedRecoveryCode> claim(UUID account, String pin) {
         transaction();
         SixDigitPinEncoder.validateForCreation(pin);
         var rows = jdbc.queryForList("SELECT u.pin_hash FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND r.\"key\"='MEMBER' AND u.status='PENDING' FOR UPDATE",
@@ -76,7 +88,8 @@ final class MemberProvisioning implements MemberAccounts {
         if (rows.isEmpty() || !rows.getFirst().startsWith(UNSET_PREFIX)) throw new AuthFailure(409, "ACCOUNT_ALREADY_CLAIMED");
         jdbc.update("UPDATE users SET pin_hash=?,pin_changed_at=?,status='ACTIVE',failed_pin_attempts=0,locked_until=NULL WHERE id=?",
             encoder.encode(pin), Timestamp.from(clock.instant()), account.toString());
-        return recoveryCodes.issue(account);
+        // The code printed with the card stays; an account sold before cards carried one gets its first here.
+        return recoveryCodes.present(account) ? Optional.empty() : Optional.of(recoveryCodes.issue(account));
     }
 
     public void resetPin(UUID account, String pin) {

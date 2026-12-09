@@ -13,7 +13,6 @@ abstract final class JovxEndpoints {
   static const memberHomeBootstrap = 'member-home-bootstrap';
   static const memberPersonalAssistant = 'member-personal-assistant';
   static const memberExperience = 'member-experience';
-  static const memberFamily = 'member-family';
   static const memberStore = 'member-store';
   static const memberFulfillment = 'member-fulfillment';
   static const memberCheckout = 'member-checkout';
@@ -23,7 +22,6 @@ abstract final class JovxEndpoints {
   static const storeEvents = 'store-events';
   static const storeMemberExtras = 'store-member-extras';
   static const memberPoints = 'member-points';
-  static const memberPointsMissions = 'member-points-missions';
   static const memberDailyRewards = 'member-daily-rewards';
   static const memberSavings = 'member-savings';
   static const jovxAds = 'jovx-ads';

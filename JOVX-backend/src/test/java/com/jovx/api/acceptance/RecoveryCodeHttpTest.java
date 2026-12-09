@@ -8,6 +8,7 @@ import static org.mockito.Mockito.*;
 
 import com.jovx.api.common.DomainException;
 import com.jovx.api.membership.dto.MembershipDtos.ClaimRequest;
+import com.jovx.api.membership.dto.MembershipDtos.ClaimResult;
 import com.jovx.api.membership.service.MemberSelfService;
 import com.jovx.api.security.api.IssuedRecoveryCode;
 import com.jovx.api.security.internal.recovery.PinRecoveryService;
@@ -228,10 +229,16 @@ class RecoveryCodeHttpTest {
   }
 
   @Test
-  void theClaimAnswersTheFirstCode() throws Exception {
-    when(members.claim(any(ClaimRequest.class))).thenReturn(ISSUED);
-    assertIssued(send("POST", CLAIM, CLAIM_BODY, null));
+  void theClaimAnswersNoCodeWhenTheCardCameWithOne() throws Exception {
+    when(members.claim(any(ClaimRequest.class))).thenReturn(new ClaimResult(null));
+    var kept = send("POST", CLAIM, CLAIM_BODY, null);
+    assertEquals(200, kept.statusCode(), kept.body());
+    assertEquals("{\"recoveryCode\":null}", kept.body());
+    assertEquals("no-store", kept.headers().firstValue("Cache-Control").orElse(""));
     verify(limiter).consume(eq("claim"), anyString());
+    // A membership sold before cards carried a code.
+    when(members.claim(any(ClaimRequest.class))).thenReturn(new ClaimResult(ISSUED.recoveryCode()));
+    assertIssued(send("POST", CLAIM, CLAIM_BODY, null));
     when(members.claim(any(ClaimRequest.class)))
         .thenThrow(new DomainException(DomainException.Kind.CONFLICT, "ACCOUNT_ALREADY_CLAIMED"));
     assertError(409, "ACCOUNT_ALREADY_CLAIMED", send("POST", CLAIM, CLAIM_BODY, null));
@@ -241,7 +248,10 @@ class RecoveryCodeHttpTest {
   void requestsAndAnswersNeverPrintTheirSecrets() {
     String printed = new com.jovx.api.security.internal.web.RecoveryCodeController.RecoverPinRequest(
             "+12025550100", "RC-ABCD-EFGH-JKMN", "135790").toString()
-        + new com.jovx.api.security.internal.web.RecoveryCodeController.RotateRecoveryCodeRequest("048291") + ISSUED;
+        + new com.jovx.api.security.internal.web.RecoveryCodeController.RotateRecoveryCodeRequest("048291") + ISSUED
+        + new ClaimResult("RC-ABCD-EFGH-JKMN") + new com.jovx.api.security.api.PrintedRecoveryCode("{bcrypt}WXYZ")
+        + new com.jovx.api.membership.dto.MembershipDtos.SellMembershipRequest(UUID.randomUUID(), "Member",
+            "+12025550100", "JVXC-1", "RC-ABCD-EFGH-JKMN", UUID.randomUUID(), null);
     for (String secret : List.of("12025550100", "ABCD", "135790", "048291", "WXYZ"))
       assertFalse(printed.contains(secret), printed);
   }

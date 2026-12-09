@@ -12,7 +12,7 @@ import '../members/members_screen.dart';
 import '../members/membership_review_screen.dart';
 import '../members/renewal_review_screen.dart';
 import '../notifications/notifications_admin_screen.dart';
-import '../partners/partners_screen.dart';
+import 'legacy_partner_records_picker.dart';
 import '../points/points_control_screen.dart';
 import '../rewards/rewards_admin_screen.dart';
 import 'record_register_screen.dart';
@@ -67,7 +67,7 @@ class RecordsHubScreenState extends State<RecordsHubScreen> {
         _RecordLink('partner_cancelled', 'الطلبات الملغاة والمستردة', 'طلبات الشركاء المغلقة بالإلغاء أو الاسترداد', () => orders('الشركاء · الإلغاء والاسترداد', AdminFocus.commerce, seller: 'partner', status: 'cancelled')),
       ],
       if(can(AdminCapability.transactions)) _RecordLink('partner_purchases', 'عمليات الشراء المباشر والخصومات', 'العمليات المالية والتوفير المسجل', () => register('الشركاء · الشراء والخصومات', RecordKind.transactions)),
-      if(can(AdminCapability.partners)) _RecordLink('partner_activity', 'نشاط الشريك', 'اختر الشريك لمراجعة تغييراته المسجلة', () => framed('السجلات · اختر الشريك', PartnersScreen(repository: widget.repository, recordsOnly: true))),
+      if(can(AdminCapability.partners)) _RecordLink('partner_activity', 'نشاط الشريك', 'اختر الشريك لمراجعة تغييراته المسجلة', () => framed('السجلات · اختر الشريك', LegacyPartnerRecordsPicker(repository: widget.repository))),
       if(can(AdminCapability.storeCatalog)) _RecordLink('product_decisions', 'قرارات مراجعة المنتجات', 'قرارات النشر والرفض المسجلة', () => SourceRecordsScreen.productDecisions(widget.repository)),
     ]),
     _RecordGroup('grocery', 'دكان الحارة', Icons.local_grocery_store_outlined, [

@@ -44,8 +44,8 @@ public class MemberSelfService {
     this.actors = actors; this.images = images; this.tx = tx; this.clock = clock;
   }
 
-  /** Returns the first recovery code. A retry after a lost answer is ACCOUNT_ALREADY_CLAIMED. */
-  public IssuedRecoveryCode claim(ClaimRequest r) {
+  /** A retry after a lost answer is ACCOUNT_ALREADY_CLAIMED. */
+  public ClaimResult claim(ClaimRequest r) {
     return tx.execute(s -> {
       String code = Terms.cardCode(r.cardCode());
       if (code == null) throw fail(Kind.INVALID, CLAIM_REJECTED);
@@ -54,9 +54,9 @@ public class MemberSelfService {
         throw fail(Kind.INVALID, CLAIM_REJECTED);
       if (card.status() == CardStatus.SUSPENDED) throw fail(Kind.CONFLICT, "CARD_SUSPENDED");
       if (!accounts.unclaimed(card.member())) throw fail(Kind.CONFLICT, "ACCOUNT_ALREADY_CLAIMED");
-      IssuedRecoveryCode recovery = accounts.claim(card.member(), r.pin());
+      var issued = accounts.claim(card.member(), r.pin());
       repository.event(card.member(), card.member(), "ACCOUNT_CLAIMED", clock.instant());
-      return recovery;
+      return new ClaimResult(issued.map(IssuedRecoveryCode::recoveryCode).orElse(null));
     });
   }
 

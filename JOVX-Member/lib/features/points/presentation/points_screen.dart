@@ -346,15 +346,17 @@ class _PointsScreenState extends State<PointsScreen>
                             ],
                           ),
                         ),
-                        const SizedBox(height: 5),
-                        Text(
-                          'قيمتها ${_isolate(_money(data.balanceValueSyp))} ل.س',
-                          key: const Key('points-value'),
-                          style: const TextStyle(
-                            color: JovxColors.mint,
-                            fontSize: 11,
+                        if (data.balanceValueSyp > 0) ...[
+                          const SizedBox(height: 5),
+                          Text(
+                            'قيمتها ${_isolate(_money(data.balanceValueSyp))} ل.س',
+                            key: const Key('points-value'),
+                            style: const TextStyle(
+                              color: JovxColors.mint,
+                              fontSize: 11,
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
