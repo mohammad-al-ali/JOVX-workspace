@@ -2,6 +2,7 @@ package com.jovx.api.ratings.service;
 
 import static com.jovx.api.ratings.service.RatingRules.*;
 
+import com.jovx.api.common.DomainException.Kind;
 import com.jovx.api.partners.api.PartnerLookup;
 import com.jovx.api.ratings.dto.RatingDtos.PartnerRatingPage;
 import com.jovx.api.ratings.dto.RatingDtos.PublicRatingReason;
@@ -19,6 +20,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 @Profile("local-postgres")
 public class RatingReadService {
+  /** Delegable to a partner employee by the owner (decision 2026-12-04, confirmed 2026-12-09). */
+  static final String VIEW_PERMISSION = "partner.ratings.view";
+
   private final RatingRepository repository;
   private final PartnerLookup partners;
   private final AccountDirectory directory;
@@ -44,12 +48,22 @@ public class RatingReadService {
     return repository.reasons(true).stream().map(r -> new PublicRatingReason(r.id(), r.label())).toList();
   }
 
-  /** The signed-in PARTNER owner's ratings, whatever the partner's status; the same view as the public one. */
-  public PartnerRatingPage partnerRatings(UUID actor, UUID sid, Integer offset, Integer limit) {
+  /**
+   * The ratings of the signed-in partner's own partner: the PARTNER owner always, a PARTNER_EMPLOYEE holding
+   * {@code partner.ratings.view} for the partner it works for (read-only, the same view). Whatever the partner's status.
+   */
+  public PartnerRatingPage partnerRatings(UUID actor, UUID sid, String role, Integer offset, Integer limit) {
     var page = page(offset, limit);
     return tx.execute(s -> {
-      actors.requireRole(actor, sid, "PARTNER");
-      UUID partnerId = partners.ownedBy(actor).orElseThrow(RatingRules::partnerNotFound).id();
+      UUID partnerId;
+      if ("PARTNER".equals(role)) {
+        actors.requireRole(actor, sid, "PARTNER");
+        partnerId = partners.ownedBy(actor).orElseThrow(RatingRules::partnerNotFound).id();
+      } else {
+        actors.requireRole(actor, sid, "PARTNER_EMPLOYEE");
+        actors.requirePermission(actor, sid, VIEW_PERMISSION);
+        partnerId = partners.employerOf(actor).orElseThrow(() -> error(Kind.FORBIDDEN, "FORBIDDEN")).id();
+      }
       return view(partnerId, repository.summary(partnerId), repository.visible(partnerId, page.limit(),
           page.offset()), page, directory);
     });

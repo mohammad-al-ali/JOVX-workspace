@@ -94,12 +94,48 @@ class RatingReadServiceTest {
         new PartnerRef(partner, "SUSPENDED", "مطعم", BigDecimal.TEN, PartnerTier.REGULAR, null)));
     when(repository.summary(partner)).thenReturn(new Summary(Map.of(4, 3)));
 
-    var page = service.partnerRatings(owner, session, null, 10);
+    var page = service.partnerRatings(owner, session, "PARTNER", null, 10);
 
     verify(actors).requireRole(owner, session, "PARTNER");
     assertEquals(partner, page.partnerId());
     assertEquals(new BigDecimal("4.0"), page.average());
     when(partners.ownedBy(owner)).thenReturn(Optional.empty());
-    assertEquals("PARTNER_NOT_FOUND", code(() -> service.partnerRatings(owner, session, null, null)));
+    assertEquals("PARTNER_NOT_FOUND", code(() -> service.partnerRatings(owner, session, "PARTNER", null, null)));
+  }
+
+  @Test
+  void anEmployeeWithTheGrantReadsItsPartnersRatings() {
+    var employee = UUID.randomUUID();
+    var session = UUID.randomUUID();
+    when(partners.employerOf(employee)).thenReturn(Optional.of(
+        new PartnerRef(partner, "ACTIVE", "مطعم", BigDecimal.TEN, PartnerTier.REGULAR, null)));
+    when(repository.summary(partner)).thenReturn(new Summary(Map.of(4, 3)));
+
+    var page = service.partnerRatings(employee, session, "PARTNER_EMPLOYEE", null, 10);
+
+    verify(actors).requireRole(employee, session, "PARTNER_EMPLOYEE");
+    verify(actors).requirePermission(employee, session, "partner.ratings.view");
+    verify(partners, never()).ownedBy(any());
+    assertEquals(partner, page.partnerId());
+    assertEquals(new BigDecimal("4.0"), page.average());
+  }
+
+  @Test
+  void anEmployeeWithoutTheGrantReadsNothing() {
+    var employee = UUID.randomUUID();
+    var session = UUID.randomUUID();
+    doThrow(new DomainException(DomainException.Kind.FORBIDDEN, "FORBIDDEN")).when(actors)
+        .requirePermission(employee, session, "partner.ratings.view");
+
+    assertEquals("FORBIDDEN", code(() -> service.partnerRatings(employee, session, "PARTNER_EMPLOYEE", null, null)));
+    verify(repository, never()).summary(any());
+    verify(repository, never()).visible(any(), anyInt(), anyInt());
+  }
+
+  @Test
+  void anEmployeeWithoutAnEmployerIsForbidden() {
+    var employee = UUID.randomUUID();
+    when(partners.employerOf(employee)).thenReturn(Optional.empty());
+    assertEquals("FORBIDDEN", code(() -> service.partnerRatings(employee, UUID.randomUUID(), "PARTNER_EMPLOYEE", null, null)));
   }
 }

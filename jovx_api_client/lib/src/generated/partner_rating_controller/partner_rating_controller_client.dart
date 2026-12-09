@@ -54,9 +54,9 @@ abstract class PartnerRatingControllerClient {
     return PartnerRatingPage.fromJson(response.data as Map<String, Object?>);
   }
 
-  /// The signed-in partner owner's ratings
+  /// The signed-in partner's ratings (owner, or an employee holding partner.ratings.view)
   ///
-  /// The same view as the public one: visible ratings only, summary and a page, newest change first. 400 INVALID_QUERY for a bad offset or limit; 404 PARTNER_NOT_FOUND.
+  /// The same view as the public one: visible ratings only, summary and a page, newest change first. Read-only; an employee sees the ratings of the partner it works for. 400 INVALID_QUERY for a bad offset or limit; 404 PARTNER_NOT_FOUND.
   @GET('/api/v1/partner/ratings')
   Future<PartnerRatingPage> partnerOwnRatings({
     @Extras()

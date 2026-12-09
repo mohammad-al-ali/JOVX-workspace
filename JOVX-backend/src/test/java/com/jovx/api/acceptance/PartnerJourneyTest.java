@@ -3880,6 +3880,32 @@ class PartnerJourneyTest {
         assertEquals("PARTNER_NOT_FOUND",publicRatings(partnerId,"").text("code"));
         assertEquals(200,call("GET","/api/v1/member/partners/"+partnerId+"/rating",null,holder.access()).status(),"the member still reads its own");
     }
+    @Test void aDelegatedEmployeeReadsTheRatingsOfItsOwnPartnerOnly() throws Exception {
+        String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
+        assertEquals("PARTNER",jdbc.queryForObject("SELECT level FROM permissions WHERE id=48 AND \"key\"='partner.ratings.view' AND delegable_to_employee",String.class));
+        var m=claimedMember(root,plan(root,"تقييم موظف "+UUID.randomUUID(),6,true));String access=login(m.phone(),"048291").access();
+        assertEquals(200,rate(access,partnerId,3,BAD_SERVICE).status());
+
+        String withPhone=nextPhone(),withoutPhone=nextPhone();
+        assertEquals(201,employee(owner,withPhone,Set.of("partner.ratings.view")).status());
+        assertEquals(201,employee(owner,withoutPhone,Set.of("catalog.read")).status());
+        var other=partner();String otherPhone=nextPhone();
+        assertEquals(201,employee(other,otherPhone,Set.of("partner.ratings.view")).status());
+
+        var asOwner=call("GET","/api/v1/partner/ratings",null,owner.access());
+        var asEmployee=call("GET","/api/v1/partner/ratings",null,login(withPhone,"012345").access());
+        assertEquals(200,asEmployee.status(),asEmployee.json().toString());
+        assertEquals(asOwner.json(),asEmployee.json(),"the same summary and list as the owner");
+        assertEquals(1,asEmployee.json().path("count").asInt());
+        assertEquals(403,call("GET","/api/v1/partner/ratings",null,login(withoutPhone,"012345").access()).status());
+
+        var elsewhere=call("GET","/api/v1/partner/ratings",null,login(otherPhone,"012345").access());
+        assertEquals(200,elsewhere.status());assertEquals(other.created().text("partnerId"),elsewhere.text("partnerId"));
+        assertEquals(0,elsewhere.json().path("count").asInt(),"another partner's employee sees its own partner, never this one");
+
+        var staff=login(withPhone,"012345");
+        assertEquals(405,call("PUT","/api/v1/partner/ratings",Map.of(),staff.access()).status(),"read-only: the route has no write method");
+    }
     @Test void administrationHidesAndRestoresWithAnAuditAndManagesTheReasons() throws Exception {
         String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
         var m=claimedMember(root,plan(root,"إخفاء "+UUID.randomUUID(),6,true));String access=login(m.phone(),"048291").access();

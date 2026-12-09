@@ -349,6 +349,21 @@ class PartnerRatingHttpTest {
   }
 
   @Test
+  void aPartnerEmployeeReadsTheRatingsOnlyWithTheGrant() throws Exception {
+    when(partners.employerOf(actor)).thenReturn(Optional.of(
+        new PartnerRef(partner, "ACTIVE", "مطعم أحمد", BigDecimal.TEN, PartnerTier.REGULAR, null)));
+    var allowed = send("GET", "/api/v1/partner/ratings?limit=5", null, token("PARTNER_EMPLOYEE", "partner.ratings.view"));
+    assertStatus(200, allowed);
+    assertEquals(partner.toString(), JSON.readTree(allowed.body()).get("partnerId").asText());
+    verify(sessions).requireRole(eq(actor), any(), eq("PARTNER_EMPLOYEE"));
+    verify(sessions).requirePermission(eq(actor), any(), eq("partner.ratings.view"));
+
+    assertStatus(403, send("GET", "/api/v1/partner/ratings", null, token("PARTNER_EMPLOYEE", "catalog.read", "wallet.read")));
+    assertStatus(403, send("GET", "/api/v1/partner/ratings", null, token("PARTNER_EMPLOYEE")));
+    verify(partners, times(1)).employerOf(actor);
+  }
+
+  @Test
   void administrationHidesRestoresAndManagesReasons() throws Exception {
     String access = token("ADMIN", "partner.rating.manage");
     when(repository.all(null, null, 30, 0)).thenReturn(List.of(new Listed(stored, "سوء الخدمة")));
