@@ -23,6 +23,10 @@ class HomeOffer {
   /// Sold out for now; the discounts never list such a product.
   final bool outOfStock;
 
+  /// Marked as a favourite by the signed-in account. False when the list does
+  /// not tell: a guest's Store, the Home discounts.
+  final bool favorite;
+
   const HomeOffer({
     required this.id,
     required this.name,
@@ -37,6 +41,7 @@ class HomeOffer {
     this.description = '',
     this.featured = false,
     this.outOfStock = false,
+    this.favorite = false,
   });
 
   int get saving => price > memberPrice ? price - memberPrice : 0;
