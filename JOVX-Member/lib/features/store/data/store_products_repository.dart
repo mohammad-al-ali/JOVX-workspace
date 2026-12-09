@@ -17,12 +17,24 @@ abstract interface class StoreProductsSource {
   Future<List<StoreCategory>> categories();
 }
 
-/// The Store's products from the Spring API. Both reads are public.
+/// Marking the Store's products as favourites of the signed-in account.
+abstract interface class StoreFavoritesSource {
+  /// Marks [productId] as a favourite, or removes the mark. Sending the same
+  /// again changes nothing on the server.
+  Future<void> setFavorite(String productId, {required bool favorite});
+}
+
+/// The Store's products from the Spring API.
 ///
 /// The server ranks the opening list (`sort=RECOMMENDED`: today's featured
 /// gold partners first, partners and categories taking turns) and keeps it
 /// the same all day, so the pages follow one another.
-class StoreProductsRepository implements StoreProductsSource {
+///
+/// A guest reads the public list. A signed-in member reads the same list from
+/// the member's route, where every product says whether the account marked it
+/// as a favourite, and which can be narrowed to those.
+class StoreProductsRepository
+    implements StoreProductsSource, StoreFavoritesSource {
   static const pageSize = 20;
 
   final spring.JovxApi? _api;
@@ -30,29 +42,21 @@ class StoreProductsRepository implements StoreProductsSource {
   /// Only this store's products (a partner's page); null lists every store.
   final String? storeId;
 
-  const StoreProductsRepository({spring.JovxApi? api, this.storeId})
-    : _api = api;
+  /// Whether a member is signed in now; null reads the public list always.
+  final bool Function()? signedIn;
+
+  const StoreProductsRepository({
+    spring.JovxApi? api,
+    this.storeId,
+    this.signedIn,
+  }) : _api = api;
 
   spring.JovxApi get _client => _api ?? appContainer.read(jovxApiProvider);
 
   @override
   Future<HomeOfferPage> products(StoreQuery query, {int offset = 0}) => _call(
     () async {
-      final answer = await _client.catalogController.publicSearch(
-        q: query.text.isEmpty ? null : query.text,
-        categoryId: query.categoryId,
-        storeId: storeId,
-        inStock: query.inStockOnly ? true : null,
-        sort: switch (query.order) {
-          StoreOrder.recommended => spring.PublicSearchSort.recommended,
-          StoreOrder.biggestDiscount =>
-            spring.PublicSearchSort.discountPercentDesc,
-          StoreOrder.lowestPrice => spring.PublicSearchSort.priceAsc,
-          StoreOrder.name => spring.PublicSearchSort.name2,
-        },
-        offset: offset,
-        limit: pageSize,
-      );
+      final answer = await _page(query, offset);
       final items = answer.items ?? const <spring.PublicProductView>[];
       final next = offset + items.length;
       return HomeOfferPage(
@@ -62,6 +66,60 @@ class StoreProductsRepository implements StoreProductsSource {
       );
     },
   );
+
+  @override
+  Future<void> setFavorite(String productId, {required bool favorite}) => _call(
+    () => favorite
+        ? _client.catalogController.addProductFavourite(productId: productId)
+        : _client.catalogController.removeProductFavourite(
+            productId: productId,
+          ),
+  );
+
+  Future<spring.PublicProductPage> _page(StoreQuery query, int offset) async {
+    final text = query.text.isEmpty ? null : query.text;
+    final inStock = query.inStockOnly ? true : null;
+    if (query.favoritesOnly || (signedIn?.call() ?? false)) {
+      try {
+        return await _client.catalogController.memberProducts(
+          q: text,
+          categoryId: query.categoryId,
+          storeId: storeId,
+          inStock: inStock,
+          favouritesOnly: query.favoritesOnly ? true : null,
+          sort: switch (query.order) {
+            StoreOrder.recommended => spring.MemberProductsSort.recommended,
+            StoreOrder.biggestDiscount =>
+              spring.MemberProductsSort.discountPercentDesc,
+            StoreOrder.lowestPrice => spring.MemberProductsSort.priceAsc,
+            StoreOrder.name => spring.MemberProductsSort.name2,
+          },
+          offset: offset,
+          limit: pageSize,
+        );
+      } on DioException catch (error) {
+        // The server answered, but not with the member's list (an older
+        // server, a session that has just ended): the Store still opens,
+        // without the hearts. The favourites have no public list to show.
+        if (query.favoritesOnly || error.response == null) rethrow;
+      }
+    }
+    return _client.catalogController.publicSearch(
+      q: text,
+      categoryId: query.categoryId,
+      storeId: storeId,
+      inStock: inStock,
+      sort: switch (query.order) {
+        StoreOrder.recommended => spring.PublicSearchSort.recommended,
+        StoreOrder.biggestDiscount =>
+          spring.PublicSearchSort.discountPercentDesc,
+        StoreOrder.lowestPrice => spring.PublicSearchSort.priceAsc,
+        StoreOrder.name => spring.PublicSearchSort.name2,
+      },
+      offset: offset,
+      limit: pageSize,
+    );
+  }
 
   @override
   Future<List<StoreCategory>> categories() => _call(() async {
@@ -101,6 +159,7 @@ class StoreProductsRepository implements StoreProductsSource {
       imageUrl: memberImageUrl(item.imageUrls?.firstOrNull),
       description: item.description?.trim() ?? '',
       outOfStock: item.outOfStock ?? false,
+      favorite: item.favourite ?? false,
     );
   }
 }

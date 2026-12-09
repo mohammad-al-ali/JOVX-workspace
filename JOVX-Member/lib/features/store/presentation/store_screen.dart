@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../../../core/app/jovx_controller.dart';
 import '../../../core/diagnostics/jovx_performance_telemetry.dart';
 import '../../../core/localization/jovx_store_strings.dart';
+import '../../../core/network/jovx_api.dart' show JovxApiException;
+import '../../../core/widgets/jovx_snack.dart';
 import '../../../core/widgets/jovx_v3_chrome.dart';
 import '../../ads/domain/sponsored_ads.dart';
 import '../../ads/presentation/sponsored_ad_banner.dart';
@@ -14,6 +16,7 @@ import '../../home/domain/home_offer.dart';
 import '../../home/presentation/home_offer_sheet.dart';
 import '../../notifications/presentation/notification_bell.dart';
 import '../../points/presentation/points_screen.dart';
+import '../data/store_products_repository.dart';
 import '../domain/store_catalog.dart';
 import 'store_grid_layout.dart';
 import 'store_member_gate.dart';
@@ -27,6 +30,10 @@ import 'store_screen_widgets.dart';
 /// featured gold partners first); the next page is asked for as the member
 /// nears the end of what is shown. A product is bought at the partner's own
 /// sale point, so a tap opens its details, not a cart.
+///
+/// A signed-in member marks favourites with the heart on a card and narrows
+/// the list to them with the heart beside the search box; the server keeps
+/// them. A guest who taps a heart is asked to sign in.
 class StoreScreen extends StatefulWidget {
   final JovxController controller;
 
@@ -46,7 +53,13 @@ class _StoreScreenState extends State<StoreScreen> {
 
   final Stopwatch _screenWatch = Stopwatch();
   late final StoreProductsController store =
-      widget.products ?? StoreProductsController();
+      widget.products ??
+      StoreProductsController(
+        source: StoreProductsRepository(
+          signedIn: () => widget.controller.loggedIn,
+        ),
+      );
+  late bool _signedIn = widget.controller.loggedIn;
   final search = TextEditingController();
   final scroll = ScrollController();
   final ads = SponsoredAdsController(AdSlot.storeTop);
@@ -57,6 +70,7 @@ class _StoreScreenState extends State<StoreScreen> {
     super.initState();
     _screenWatch.start();
     scroll.addListener(_loadMoreNearTheEnd);
+    widget.controller.addListener(_onAccountChanged);
     unawaited(ads.load());
     unawaited(store.open());
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -71,11 +85,25 @@ class _StoreScreenState extends State<StoreScreen> {
   @override
   void dispose() {
     searchDebounce?.cancel();
+    widget.controller.removeListener(_onAccountChanged);
     scroll.dispose();
     ads.dispose();
     search.dispose();
     if (widget.products == null) store.dispose();
     super.dispose();
+  }
+
+  /// Signing in or out changes the list: with the account's favourites, or
+  /// the public one without them.
+  void _onAccountChanged() {
+    final signedIn = widget.controller.loggedIn;
+    if (signedIn == _signedIn) return;
+    _signedIn = signedIn;
+    if (!signedIn && store.query.favoritesOnly) {
+      unawaited(store.show(store.query.withFavoritesOnly(false)));
+    } else {
+      unawaited(store.refresh());
+    }
   }
 
   /// Asks for the next page once the member is near the end of what is shown.
@@ -142,6 +170,43 @@ class _StoreScreenState extends State<StoreScreen> {
 
   void _openProduct(HomeOffer product) => showHomeOfferSheet(context, product);
 
+  Future<void> _toggleFavoritesOnly() async {
+    if (!widget.controller.loggedIn) {
+      await requireStoreMemberLogin(context, widget.controller);
+      return;
+    }
+    unawaited(
+      store.show(store.query.withFavoritesOnly(!store.query.favoritesOnly)),
+    );
+  }
+
+  Future<void> _toggleFavorite(HomeOffer product) async {
+    if (!widget.controller.loggedIn) {
+      await requireStoreMemberLogin(context, widget.controller);
+      return;
+    }
+    try {
+      final favorite = await store.toggleFavorite(product.id);
+      if (favorite == null || !mounted) return;
+      showJovxSnack(
+        context,
+        favorite
+            ? JovxStoreStrings.favoriteAdded
+            : JovxStoreStrings.favoriteRemoved,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      final gone =
+          error is JovxApiException && error.code == 'PRODUCT_NOT_FOUND';
+      showJovxSnack(
+        context,
+        gone
+            ? JovxStoreStrings.favoriteProductGone
+            : JovxStoreStrings.favoriteFailed,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: store,
@@ -163,6 +228,8 @@ class _StoreScreenState extends State<StoreScreen> {
               (query.inStockOnly ? 1 : 0) +
               (query.order == StoreOrder.recommended ? 0 : 1),
           onFilter: _openFilters,
+          favoritesOnly: query.favoritesOnly,
+          onFavorites: _toggleFavoritesOnly,
         ),
         if (store.categories.isNotEmpty) ...[
           const SizedBox(height: 10),
@@ -214,6 +281,18 @@ class _StoreScreenState extends State<StoreScreen> {
             action: JovxStoreStrings.retry,
             onPressed: store.loadMore,
           ),
+        ] else if (products.isEmpty &&
+            query.favoritesOnly &&
+            !query.withFavoritesOnly(false).narrowed) ...[
+          const SizedBox(height: 20),
+          StoreMessageCard(
+            key: const Key('store-favorites-empty'),
+            icon: Icons.favorite_border_rounded,
+            title: JovxStoreStrings.favoritesEmptyTitle,
+            body: JovxStoreStrings.favoritesEmptyBody,
+            action: JovxStoreStrings.showAllProducts,
+            onPressed: _clearSearchAndFilters,
+          ),
         ] else if (products.isEmpty && query.narrowed) ...[
           const SizedBox(height: 20),
           StoreMessageCard(
@@ -228,10 +307,12 @@ class _StoreScreenState extends State<StoreScreen> {
           const StoreEmptyCatalogCard(),
         ] else ...[
           const SizedBox(height: 20),
-          if (query.text.isNotEmpty)
-            const JovxStoreSectionTitle(
+          if (query.favoritesOnly || query.text.isNotEmpty)
+            JovxStoreSectionTitle(
               eyebrow: JovxStoreStrings.partnerProducts,
-              title: JovxStoreStrings.searchResults,
+              title: query.favoritesOnly
+                  ? JovxStoreStrings.myFavorites
+                  : JovxStoreStrings.searchResults,
             ),
           const SizedBox(height: 10),
         ],
@@ -256,6 +337,8 @@ class _StoreScreenState extends State<StoreScreen> {
                       (context, index) => JovxStoreProductCard(
                         product: products[index],
                         onOpen: () => _openProduct(products[index]),
+                        favorite: store.isFavorite(products[index].id),
+                        onFavorite: () => _toggleFavorite(products[index]),
                       ),
                       childCount: products.length,
                     ),

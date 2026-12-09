@@ -67,6 +67,7 @@ class FamilySavingsHttpTest {
   @LocalServerPort int port;
   /** Its own module and table; the removal only has to call it. */
   @MockitoBean com.jovx.api.ratings.api.RatingErasure ratings;
+  @MockitoBean com.jovx.api.catalog.api.ProductFavouriteErasure favourites;
   @MockitoBean AuthSessionService sessions;
   @MockitoBean AttemptLimiter limiter;
   @MockitoBean MembershipRepository memberships;
@@ -249,6 +250,7 @@ class FamilySavingsHttpTest {
     verify(accounts).close(eq(created), any());
     verify(notifications).eraseAccount(created);
     verify(ratings).eraseAccount(created);
+    verify(favourites).eraseAccount(created);
   }
 
   @Test

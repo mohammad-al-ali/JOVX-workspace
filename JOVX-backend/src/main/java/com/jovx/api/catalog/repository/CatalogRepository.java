@@ -154,6 +154,10 @@ public final class CatalogRepository {
     var where = new StringBuilder(" WHERE p.deleted_at IS NULL AND p.review_status='APPROVED' AND p.published");
     if (q.categoryId() != null) { where.append(" AND p.category_id=?"); args.add(q.categoryId().toString()); }
     if (q.inStockOnly()) where.append(" AND NOT (p.stock_tracked AND COALESCE(p.stock,0)=0)");
+    if (q.favouritesOf() != null) {
+      where.append(" AND EXISTS (SELECT 1 FROM product_favourites f WHERE f.account_id=? AND f.product_id=p.id)");
+      args.add(q.favouritesOf().toString());
+    }
     if (!q.text().isEmpty()) {
       String like = "%" + q.text().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
       where.append(" AND (jovx_ar_norm(p.name) LIKE ? OR jovx_ar_norm(p.description) LIKE ?");
@@ -243,6 +247,32 @@ public final class CatalogRepository {
 
   public void softDelete(UUID id, Instant now) {
     jdbc.update("UPDATE products SET deleted_at=?,updated_at=? WHERE id=?", ts(now), ts(now), id.toString());
+  }
+
+  // ---- favourites ----
+
+  /** Marks the product for the account; marking it again changes nothing. */
+  public void addFavourite(UUID account, UUID product, Instant now) {
+    jdbc.update("INSERT INTO product_favourites(account_id,product_id,created_at) VALUES (?,?,?) ON CONFLICT DO NOTHING",
+        account.toString(), product.toString(), ts(now));
+  }
+
+  /** Removes the mark; a product that is not marked, or does not exist, changes nothing. */
+  public void removeFavourite(UUID account, UUID product) {
+    jdbc.update("DELETE FROM product_favourites WHERE account_id=? AND product_id=?", account.toString(), product.toString());
+  }
+
+  /** Which of the given products the account marked. */
+  public Set<UUID> favourites(UUID account, Collection<UUID> products) {
+    if (products.isEmpty()) return Set.of();
+    return new HashSet<>(jdbc.query(
+        "SELECT product_id FROM product_favourites WHERE account_id=? AND product_id::text = ANY(?)",
+        (r, i) -> uuid(r, 1), account.toString(), products.stream().map(UUID::toString).toArray(String[]::new)));
+  }
+
+  /** Every mark of the account, when the account is deleted or closed. */
+  public void eraseFavourites(UUID account) {
+    jdbc.update("DELETE FROM product_favourites WHERE account_id=?", account.toString());
   }
 
   // ---- images ----

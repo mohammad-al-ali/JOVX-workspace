@@ -33,7 +33,8 @@ class StoreFilterState {
 }
 
 /// The Store's search row: the shared [JovxSearchRow] of the Partners page,
-/// with the filter button beside the box.
+/// with the filter button and, in the Store tab, the favourites button beside
+/// the box.
 class JovxStoreSearchBar extends StatelessWidget {
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
@@ -42,12 +43,21 @@ class JovxStoreSearchBar extends StatelessWidget {
   final int filterCount;
   final VoidCallback onFilter;
 
+  /// The list is narrowed to the member's favourites.
+  final bool favoritesOnly;
+
+  /// Null where there are no favourites to open (a partner's own page): the
+  /// button is then left out.
+  final VoidCallback? onFavorites;
+
   const JovxStoreSearchBar({
     super.key,
     required this.controller,
     required this.onChanged,
     required this.filterCount,
     required this.onFilter,
+    this.favoritesOnly = false,
+    this.onFavorites,
   });
 
   @override
@@ -66,6 +76,16 @@ class JovxStoreSearchBar extends StatelessWidget {
         selected: filterCount > 0,
         count: filterCount,
       ),
+      if (onFavorites case final open?)
+        JovxSearchAction(
+          key: const Key('store-favorites'),
+          icon: favoritesOnly
+              ? Icons.favorite_rounded
+              : Icons.favorite_border_rounded,
+          tooltip: JovxStoreSearchStrings.favorites,
+          onTap: open,
+          selected: favoritesOnly,
+        ),
     ],
   );
 }
@@ -174,8 +194,16 @@ class JovxStoreProductCard extends StatelessWidget {
   final HomeOffer product;
   final VoidCallback onOpen;
 
-  JovxStoreProductCard({required this.product, required this.onOpen})
-    : super(key: ValueKey('store-product-${product.id}'));
+  /// Whether the heart is filled; null shows no heart.
+  final bool? favorite;
+  final VoidCallback? onFavorite;
+
+  JovxStoreProductCard({
+    required this.product,
+    required this.onOpen,
+    this.favorite,
+    this.onFavorite,
+  }) : super(key: ValueKey('store-product-${product.id}'));
 
   @override
   Widget build(BuildContext context) => JovxProductCard(
@@ -187,6 +215,8 @@ class JovxStoreProductCard extends StatelessWidget {
     discountPercent: product.discountPercent,
     points: product.points,
     outOfStock: product.outOfStock,
+    favorite: favorite,
+    onFavoriteTap: onFavorite,
     onTap: onOpen,
   );
 }

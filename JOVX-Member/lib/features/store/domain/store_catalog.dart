@@ -11,12 +11,16 @@ class StoreQuery {
   /// Null shows every category.
   final String? categoryId;
   final bool inStockOnly;
+
+  /// Only the products the signed-in account marked as favourites.
+  final bool favoritesOnly;
   final StoreOrder order;
 
   const StoreQuery({
     this.text = '',
     this.categoryId,
     this.inStockOnly = false,
+    this.favoritesOnly = false,
     this.order = StoreOrder.recommended,
   });
 
@@ -24,6 +28,7 @@ class StoreQuery {
     text: value.trim(),
     categoryId: categoryId,
     inStockOnly: inStockOnly,
+    favoritesOnly: favoritesOnly,
     order: order,
   );
 
@@ -31,6 +36,15 @@ class StoreQuery {
     text: text,
     categoryId: id,
     inStockOnly: inStockOnly,
+    favoritesOnly: favoritesOnly,
+    order: order,
+  );
+
+  StoreQuery withFavoritesOnly(bool value) => StoreQuery(
+    text: text,
+    categoryId: categoryId,
+    inStockOnly: inStockOnly,
+    favoritesOnly: value,
     order: order,
   );
 
@@ -41,6 +55,7 @@ class StoreQuery {
     text: text,
     categoryId: categoryId,
     inStockOnly: inStockOnly,
+    favoritesOnly: favoritesOnly,
     order: order,
   );
 
@@ -49,6 +64,7 @@ class StoreQuery {
       text.isNotEmpty ||
       categoryId != null ||
       inStockOnly ||
+      favoritesOnly ||
       order != StoreOrder.recommended;
 
   @override
@@ -57,10 +73,12 @@ class StoreQuery {
       other.text == text &&
       other.categoryId == categoryId &&
       other.inStockOnly == inStockOnly &&
+      other.favoritesOnly == favoritesOnly &&
       other.order == order;
 
   @override
-  int get hashCode => Object.hash(text, categoryId, inStockOnly, order);
+  int get hashCode =>
+      Object.hash(text, categoryId, inStockOnly, favoritesOnly, order);
 }
 
 /// One product category the Store can be narrowed to.

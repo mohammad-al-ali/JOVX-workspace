@@ -12,6 +12,19 @@ abstract final class JovxStoreStrings {
   static const retry = 'إعادة المحاولة';
   static const moreFailed = 'تعذر تحميل المزيد · إعادة المحاولة';
 
+  static const myFavorites = 'مفضلتي';
+  static const favoriteAdded = 'أضيف للمفضلة';
+  static const favoriteRemoved = 'أزيل من المفضلة';
+  static const favoriteFailed = 'تعذر تحديث المفضلة. حاول مرة ثانية.';
+  static const favoriteProductGone = 'هذا المنتج لم يعد متاحًا.';
+  static const favoritesEmptyTitle = 'لا توجد منتجات في مفضلتك';
+  static const favoritesEmptyBody = 'اضغط على القلب في أي منتج ليظهر هنا.';
+  static const showAllProducts = 'عرض كل المنتجات';
+
+  static const loginRequiredTitle = 'تسجيل الدخول مطلوب';
+  static const loginRequiredBody = 'هذه الوظيفة متاحة لحساب عضو JOVX.';
+  static const loginAction = 'تسجيل الدخول';
+
   static const noResultsTitle = 'لا توجد نتائج';
   static const noResultsBody = 'غيّر البحث أو التصنيف وحاول مرة ثانية.';
   static const clearSearchAndFilters = 'مسح البحث والفلاتر';

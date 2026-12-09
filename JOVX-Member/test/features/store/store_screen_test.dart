@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
 import 'package:jovx_flutter_clean/core/design/jovx_theme.dart';
+import 'package:jovx_flutter_clean/core/network/jovx_api.dart'
+    show JovxApiException;
 import 'package:jovx_flutter_clean/features/catalog/data/catalog_repository.dart';
 import 'package:jovx_flutter_clean/features/home/domain/home_offer.dart';
 import 'package:jovx_flutter_clean/features/home/presentation/home_offer_sheet.dart';
@@ -25,7 +27,13 @@ class _GuestController extends JovxController {
   Future<void> refreshMember() async {}
 }
 
-HomeOffer _product(int n, {bool outOfStock = false}) => HomeOffer(
+class _MemberController extends _GuestController {
+  @override
+  bool get loggedIn => true;
+}
+
+HomeOffer _product(int n, {bool outOfStock = false, bool favorite = false}) =>
+    HomeOffer(
   id: 'p$n',
   name: 'منتج $n',
   storeName: 'متجر $n',
@@ -36,16 +44,28 @@ HomeOffer _product(int n, {bool outOfStock = false}) => HomeOffer(
   discountPercent: 10,
   points: 80,
   outOfStock: outOfStock,
+  favorite: favorite,
 );
 
 List<HomeOffer> _products(int from, int count) => [
   for (var n = from; n < from + count; n++) _product(n),
 ];
 
-class _Source implements StoreProductsSource {
+class _Source implements StoreProductsSource, StoreFavoritesSource {
   final asked = <(StoreQuery, int)>[];
   final pages = <(StoreQuery, int), HomeOfferPage>{};
+  final marked = <(String, bool)>[];
   bool fail = false;
+
+  /// What the server answers to a heart, when it refuses.
+  Object? refuseFavorite;
+
+  @override
+  Future<void> setFavorite(String productId, {required bool favorite}) async {
+    marked.add((productId, favorite));
+    final error = refuseFavorite;
+    if (error != null) throw error;
+  }
 
   @override
   Future<HomeOfferPage> products(StoreQuery query, {int offset = 0}) async {
@@ -73,7 +93,25 @@ void main() {
     await font.load();
   });
 
-  Future<void> pump(WidgetTester tester, _Source source) async {
+  Finder heartOf(String id) => find.descendant(
+    of: find.byKey(ValueKey('store-product-$id')),
+    matching: find.byKey(const Key('product-card-favorite')),
+  );
+
+  bool? heart(WidgetTester tester, String id) => tester
+      .widget<JovxProductCard>(
+        find.descendant(
+          of: find.byKey(ValueKey('store-product-$id')),
+          matching: find.byType(JovxProductCard),
+        ),
+      )
+      .favorite;
+
+  Future<void> pump(
+    WidgetTester tester,
+    _Source source, {
+    bool member = false,
+  }) async {
     SharedPreferences.setMockInitialValues({});
     const channel = MethodChannel(
       'plugins.it_nomads.com/flutter_secure_storage',
@@ -92,7 +130,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final controller = _GuestController();
+    final controller = member ? _MemberController() : _GuestController();
     addTearDown(controller.dispose);
     final store = StoreProductsController(source: source);
     addTearDown(store.dispose);
@@ -135,11 +173,7 @@ void main() {
     expect(first.price, 900);
     expect(first.oldPrice, 1000);
     expect(first.points, 80);
-    expect(
-      first.favorite,
-      isNull,
-      reason: 'no favourites on the server list yet',
-    );
+    expect(first.favorite, isFalse, reason: 'a guest sees an empty heart');
     expect(first.views, isNull);
     final soldOut = tester.widget<JovxProductCard>(
       find.descendant(
@@ -150,9 +184,108 @@ void main() {
     expect(soldOut.outOfStock, isTrue);
     expect(find.byKey(const Key('store-search')), findsOneWidget);
     expect(find.byKey(const Key('store-filter')), findsOneWidget);
-    expect(find.byKey(const Key('store-favorites')), findsNothing);
+    expect(find.byKey(const Key('store-favorites')), findsOneWidget);
     expect(find.text('الكل'), findsOneWidget);
     expect(find.text('ملابس'), findsOneWidget);
+  });
+
+  testWidgets('a guest who taps a heart or the favourites button is asked to '
+      'sign in', (tester) async {
+    final source = _Source()
+      ..pages[(opening, 0)] = HomeOfferPage([_product(1)]);
+    await pump(tester, source);
+
+    await tester.tap(heartOf('p1'));
+    await tester.pumpAndSettle();
+    expect(find.text('تسجيل الدخول مطلوب'), findsOneWidget);
+    expect(
+      find.textContaining('سلتك'),
+      findsNothing,
+      reason: 'there is no cart any more',
+    );
+    await tester.tap(find.text('رجوع'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('store-favorites')));
+    await tester.pumpAndSettle();
+    expect(find.text('تسجيل الدخول مطلوب'), findsOneWidget);
+    await tester.tap(find.text('رجوع'));
+    await tester.pumpAndSettle();
+
+    expect(source.marked, isEmpty);
+    expect(source.asked, [(opening, 0)], reason: 'the list did not change');
+    expect(heart(tester, 'p1'), isFalse);
+  });
+
+  testWidgets('a member marks a favourite, opens the favourites and drops '
+      'one there', (tester) async {
+    const mine = StoreQuery(favoritesOnly: true);
+    final source = _Source()
+      ..pages[(opening, 0)] = HomeOfferPage([
+        _product(1, favorite: true),
+        _product(2),
+      ])
+      ..pages[(mine, 0)] = HomeOfferPage([_product(1, favorite: true)]);
+    await pump(tester, source, member: true);
+    expect(heart(tester, 'p1'), isTrue, reason: 'as the server said');
+    expect(heart(tester, 'p2'), isFalse);
+
+    await tester.tap(heartOf('p2'));
+    await tester.pump();
+    await tester.pump();
+    expect(source.marked, [('p2', true)]);
+    expect(heart(tester, 'p2'), isTrue);
+    expect(find.text('أضيف للمفضلة'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('store-favorites')));
+    await tester.pump();
+    await tester.pump();
+    expect(source.asked.last, (mine, 0), reason: 'the server narrows the list');
+    expect(find.text('مفضلتي'), findsOneWidget);
+    expect(find.byKey(const ValueKey('store-product-p1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('store-product-p2')), findsNothing);
+
+    await tester.tap(heartOf('p1'));
+    await tester.pump();
+    await tester.pump();
+    expect(source.marked.last, ('p1', false));
+    expect(find.text('أزيل من المفضلة'), findsOneWidget);
+    expect(find.byKey(const ValueKey('store-product-p1')), findsNothing);
+    expect(find.byKey(const Key('store-favorites-empty')), findsOneWidget);
+    expect(find.text('لا توجد منتجات في مفضلتك'), findsOneWidget);
+
+    await tester.tap(find.text('عرض كل المنتجات'));
+    await tester.pump();
+    await tester.pump();
+    expect(source.asked.last, (opening, 0));
+    expect(find.byKey(const Key('store-favorites-empty')), findsNothing);
+    // The messages leave on their own; let their timers end.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a heart the server refuses turns back and says why', (
+    tester,
+  ) async {
+    final source = _Source()
+      ..pages[(opening, 0)] = HomeOfferPage([_product(1)])
+      ..refuseFavorite = JovxApiException('PRODUCT_NOT_FOUND', status: 404);
+    await pump(tester, source, member: true);
+
+    await tester.tap(heartOf('p1'));
+    await tester.pump();
+    await tester.pump();
+    expect(heart(tester, 'p1'), isFalse);
+    expect(find.text('هذا المنتج لم يعد متاحًا.'), findsOneWidget);
+
+    source.refuseFavorite = StateError('offline');
+    await tester.tap(heartOf('p1'));
+    await tester.pump();
+    await tester.pump();
+    expect(heart(tester, 'p1'), isFalse);
+    expect(find.text('تعذر تحديث المفضلة. حاول مرة ثانية.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('scrolling near the end loads the next page, once', (
