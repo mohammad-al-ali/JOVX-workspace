@@ -1199,6 +1199,148 @@
         }
       }
     },
+    "/api/v1/member/products/{productId}/favourite" : {
+      "put" : {
+        "tags" : [ "catalog-controller" ],
+        "summary" : "Mark a product as a favourite of the signed-in account",
+        "description" : "Each MEMBER and each FAMILY_MEMBER account has its own favourites. Marking a favourite again changes nothing, so a retry is safe. 404 PRODUCT_NOT_FOUND for an unknown product and for one members cannot see now (waiting for review, hidden, deleted, or its store or partner not active).",
+        "operationId" : "addProductFavourite",
+        "parameters" : [ {
+          "name" : "productId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "The product is a favourite"
+          },
+          "404" : {
+            "description" : "PRODUCT_NOT_FOUND",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "catalog-controller" ],
+        "summary" : "Remove a product from the favourites of the signed-in account",
+        "description" : "Always 204 for a signed-in account: afterwards the product is not a favourite, whether it was one or not, also for a product that is hidden or deleted by now and for an unknown id. A retry is safe.",
+        "operationId" : "removeProductFavourite",
+        "parameters" : [ {
+          "name" : "productId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "The product is not a favourite"
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/partners/{partnerId}/rating" : {
       "get" : {
         "tags" : [ "member-rating-controller" ],
@@ -14573,6 +14715,164 @@
         }
       }
     },
+    "/api/v1/member/products" : {
+      "get" : {
+        "tags" : [ "catalog-controller" ],
+        "summary" : "The Store's products for the signed-in account, with its favourites",
+        "description" : "GET /public/products for a MEMBER or FAMILY_MEMBER account: the same filters, orders, paging and items, and every item carries favourite (whether this account marked the product). favouritesOnly=true narrows the list to the account's favourites; every other filter and every sort, RECOMMENDED included, still applies, and total counts the narrowed list. A favourite that is hidden, deleted or out of an active store is not listed. 400 INVALID_QUERY as on the public route.",
+        "operationId" : "memberProducts",
+        "parameters" : [ {
+          "name" : "q",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "categoryId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "cityId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "storeId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "minPrice",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "maxPrice",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "inStock",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "name" : "favouritesOnly",
+          "in" : "query",
+          "description" : "true: only the products this account marked.",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Default NEWEST. Prices compare the member price; SAVING_DESC is the saved amount, DISCOUNT_PERCENT_DESC the saved share of the price. RECOMMENDED is the Store's opening order: products of today's Home featured gold partners first, then the other gold, silver, bronze and regular partners; one product per partner in turn, at most four per partner before every partner had its share, categories alternating, out of stock last. The order is the same for everyone during a Damascus day, so offset and limit page through it.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "NEWEST", "PRICE_ASC", "PRICE_DESC", "SAVING_DESC", "POINTS_DESC", "NAME", "DISCOUNT_PERCENT_DESC", "RECOMMENDED" ]
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicProductPage"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/points" : {
       "get" : {
         "tags" : [ "points-controller" ],
@@ -20227,6 +20527,10 @@
           },
           "cityName" : {
             "type" : "string"
+          },
+          "favourite" : {
+            "type" : "boolean",
+            "description" : "Whether the signed-in account marked the product as a favourite. Only GET /member/products sends it; the public routes leave it out."
           }
         }
       },

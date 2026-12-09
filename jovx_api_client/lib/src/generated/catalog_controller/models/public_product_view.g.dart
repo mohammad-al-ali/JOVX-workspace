@@ -25,6 +25,7 @@ PublicProductView _$PublicProductViewFromJson(Map<String, dynamic> json) {
       'storeId',
       'storeName',
       'cityName',
+      'favourite',
     ],
   );
   return PublicProductView(
@@ -49,6 +50,7 @@ PublicProductView _$PublicProductViewFromJson(Map<String, dynamic> json) {
     storeId: json['storeId'] as String?,
     storeName: json['storeName'] as String?,
     cityName: json['cityName'] as String?,
+    favourite: json['favourite'] as bool?,
     additionalProperties:
         PublicProductView._extras(json, 'additionalProperties') == null
         ? const {}
@@ -80,4 +82,5 @@ Map<String, dynamic> _$PublicProductViewToJson(
   'storeId': ?instance.storeId,
   'storeName': ?instance.storeName,
   'cityName': ?instance.cityName,
+  'favourite': ?instance.favourite,
 };

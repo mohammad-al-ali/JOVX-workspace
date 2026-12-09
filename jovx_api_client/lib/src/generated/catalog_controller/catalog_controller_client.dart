@@ -21,6 +21,7 @@ import '../product_review_controller/models/category_view.dart'
     as models
     show CategoryView;
 import 'models/create_product_request.dart' show CreateProductRequest;
+import 'models/member_products_sort.dart' as models show MemberProductsSort;
 import 'models/product_view.dart' show ProductView;
 import 'models/public_product_page.dart' as models show PublicProductPage;
 import 'models/public_product_view.dart' as models show PublicProductView;
@@ -260,6 +261,106 @@ abstract class CatalogControllerClient {
     Options? options,
     @Path('productId') required String productId,
     @Body() required PublishedRequest body,
+  });
+  Future<void> _addProductFavouriteWithOptions({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String productId,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "PUT",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+    );
+    await _transport.request<dynamic>(
+      "/api/v1/member/products/" + productId.toString() + "/favourite",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+  }
+
+  /// Mark a product as a favourite of the signed-in account
+  ///
+  /// Each MEMBER and each FAMILY_MEMBER account has its own favourites. Marking a favourite again changes nothing, so a retry is safe. 404 PRODUCT_NOT_FOUND for an unknown product and for one members cannot see now (waiting for review, hidden, deleted, or its store or partner not active).
+  @PUT('/api/v1/member/products/{productId}/favourite')
+  Future<void> addProductFavourite({
+    @Extras()
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    @CancelRequest() CancelToken? cancelToken,
+    Options? options,
+    @Path('productId') required String productId,
+  });
+  Future<void> _removeProductFavouriteWithOptions({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String productId,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "DELETE",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+    );
+    await _transport.request<dynamic>(
+      "/api/v1/member/products/" + productId.toString() + "/favourite",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+  }
+
+  /// Remove a product from the favourites of the signed-in account
+  ///
+  /// Always 204 for a signed-in account: afterwards the product is not a favourite, whether it was one or not, also for a product that is hidden or deleted by now and for an unknown id. A retry is safe.
+  @DELETE('/api/v1/member/products/{productId}/favourite')
+  Future<void> removeProductFavourite({
+    @Extras()
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    @CancelRequest() CancelToken? cancelToken,
+    Options? options,
+    @Path('productId') required String productId,
   });
   Future<List<ProductView>> products({
     Map<String, Object?> extra = const {
@@ -605,6 +706,69 @@ abstract class CatalogControllerClient {
         .toList();
   }
 
+  /// The Store's products for the signed-in account, with its favourites
+  ///
+  /// GET /public/products for a MEMBER or FAMILY_MEMBER account: the same filters, orders, paging and items, and every item carries favourite (whether this account marked the product). favouritesOnly=true narrows the list to the account's favourites; every other filter and every sort, RECOMMENDED included, still applies, and total counts the narrowed list. A favourite that is hidden, deleted or out of an active store is not listed. 400 INVALID_QUERY as on the public route.
+  Future<models.PublicProductPage> memberProducts({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    String? q,
+    String? categoryId,
+    String? cityId,
+    String? storeId,
+    int? minPrice,
+    int? maxPrice,
+    bool? inStock,
+
+    /// true: only the products this account marked.
+    bool? favouritesOnly,
+
+    /// Default NEWEST. Prices compare the member price; SAVING_DESC is the saved amount, DISCOUNT_PERCENT_DESC the saved share of the price. RECOMMENDED is the Store's opening order: products of today's Home featured gold partners first, then the other gold, silver, bronze and regular partners; one product per partner in turn, at most four per partner before every partner had its share, categories alternating, out of stock last. The order is the same for everyone during a Damascus day, so offset and limit page through it.
+    models.MemberProductsSort? sort,
+    int? offset,
+    int? limit,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/v1/member/products",
+      options: _options,
+      queryParameters: <String, Object?>{
+        if (q != null) "q": q,
+        if (categoryId != null) "categoryId": categoryId,
+        if (cityId != null) "cityId": cityId,
+        if (storeId != null) "storeId": storeId,
+        if (minPrice != null) "minPrice": minPrice,
+        if (maxPrice != null) "maxPrice": maxPrice,
+        if (inStock != null) "inStock": inStock,
+        if (favouritesOnly != null) "favouritesOnly": favouritesOnly,
+        if (sort != null) "sort": sort.toJson(),
+        if (offset != null) "offset": offset,
+        if (limit != null) "limit": limit,
+      },
+      cancelToken: cancelToken,
+    );
+    return models.PublicProductPage.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
   Future<ProductView> _removeImageWithOptions({
     Map<String, Object?> extra = const {
       "openapi.servers": [
@@ -797,6 +961,70 @@ class _CatalogControllerClientWithOptions extends _CatalogControllerClient {
             options: options,
             productId: productId,
             body: body,
+          );
+  }
+
+  @override
+  Future<void> addProductFavourite({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String productId,
+  }) {
+    return options == null
+        ? super.addProductFavourite(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            productId: productId,
+          )
+        : _addProductFavouriteWithOptions(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            productId: productId,
+          );
+  }
+
+  @override
+  Future<void> removeProductFavourite({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String productId,
+  }) {
+    return options == null
+        ? super.removeProductFavourite(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            productId: productId,
+          )
+        : _removeProductFavouriteWithOptions(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            productId: productId,
           );
   }
 
