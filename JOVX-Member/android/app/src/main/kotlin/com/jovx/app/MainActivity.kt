@@ -21,7 +21,7 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Base64
 import androidx.exifinterface.media.ExifInterface
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
@@ -32,7 +32,8 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-class MainActivity : FlutterActivity() {
+// FlutterFragmentActivity: the system biometric prompt (local_auth) needs a FragmentActivity.
+class MainActivity : FlutterFragmentActivity() {
     companion object {
         private const val CHANNEL = "jovx/media_picker"
         private const val REQUEST_PICK_IMAGE = 7417

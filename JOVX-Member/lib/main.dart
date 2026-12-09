@@ -18,6 +18,9 @@ import 'core/design/jovx_theme.dart';
 import 'features/app_update/presentation/app_update_gate.dart';
 import 'features/auth/presentation/login_screen.dart';
 import 'features/card/data/offline_card_service.dart';
+import 'features/device_unlock/data/local_auth_device_unlock.dart';
+import 'features/device_unlock/domain/device_unlock.dart';
+import 'features/device_unlock/presentation/device_unlock_gate.dart';
 import 'features/notifications/services/notification_push_service.dart';
 import 'features/onboarding/presentation/onboarding_screen.dart';
 
@@ -97,10 +100,14 @@ void main() {
 class JovxApp extends StatelessWidget {
   final JovxController controller;
 
-  const JovxApp({
+  /// The phone's own security; replaced in tests.
+  final DeviceUnlock deviceUnlock;
+
+  JovxApp({
     super.key,
     required this.controller,
-  });
+    DeviceUnlock? deviceUnlock,
+  }) : deviceUnlock = deviceUnlock ?? LocalAuthDeviceUnlock();
 
   @override
   Widget build(BuildContext context) {
@@ -149,7 +156,23 @@ class JovxApp extends StatelessWidget {
           // feature page instead of rebuilding MaterialApp -> AppShell.
           home: ValueListenableBuilder<int>(
             valueListenable: controller.appGateNotifier,
-            builder: (context, _, __) {
+            builder: (context, _, __) => DeviceUnlockGate(
+              ready: !controller.initializing,
+              signedIn: controller.loggedIn,
+              device: deviceUnlock,
+              onUsePin: () async {
+                await controller.logout();
+                controller.leaveGuest();
+              },
+              child: _home(language),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _home(JovxAppLanguage language) {
               if (controller.initializing) return const _FastSplash();
 
               if (controller.loggedIn || controller.guest) {
@@ -174,11 +197,6 @@ class JovxApp extends StatelessWidget {
                 textDirection: language.textDirection,
                 child: LoginScreen(controller: controller),
               );
-            },
-          ),
-        );
-      },
-    );
   }
 }
 
