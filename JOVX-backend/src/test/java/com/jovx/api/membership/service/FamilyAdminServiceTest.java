@@ -31,13 +31,14 @@ class FamilyAdminServiceTest {
   private final AccountDirectory directory = mock(AccountDirectory.class);
   private final NotificationErasure erasure = mock(NotificationErasure.class);
   private final com.jovx.api.ratings.api.RatingErasure ratings = mock(com.jovx.api.ratings.api.RatingErasure.class);
+  private final com.jovx.api.catalog.api.ProductFavouriteErasure favourites = mock(com.jovx.api.catalog.api.ProductFavouriteErasure.class);
   private final AdministrationAccess access = mock(AdministrationAccess.class);
   private final Notifier notifier = mock(Notifier.class);
   private final ErasedAccounts erased = mock(ErasedAccounts.class);
   private final TransactionTemplate tx = new TransactionTemplate(mock(PlatformTransactionManager.class));
   private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
   private final FamilyAccountService holderSide = new FamilyAccountService(repository, families, accounts, directory,
-      mock(ActorAccess.class), mock(ActionLimits.class), erasure, ratings, tx, clock);
+      mock(ActorAccess.class), mock(ActionLimits.class), erasure, ratings, favourites, tx, clock);
   private final FamilyAdminService service =
       new FamilyAdminService(repository, holderSide, access, erased, new MembershipNotices(notifier), tx, clock);
   private final UUID staff = UUID.randomUUID();
@@ -94,7 +95,7 @@ class FamilyAdminServiceTest {
 
     service.remove(staff, session, holder, sara, "  the phone's owner does not know the holder  ");
 
-    var order = inOrder(access, repository, erased, families, accounts, erasure, ratings, notifier);
+    var order = inOrder(access, repository, erased, families, accounts, erasure, ratings, favourites, notifier);
     order.verify(access).require(staff, session, "member.manage");
     order.verify(repository).holdMember(holder);
     // The holder's account row, then the membership row, then the family account's own row: the holder's order.
@@ -105,6 +106,7 @@ class FamilyAdminServiceTest {
     order.verify(accounts).close(sara, NOW);
     order.verify(erasure).eraseAccount(sara);
     order.verify(ratings).eraseAccount(sara);
+    order.verify(favourites).eraseAccount(sara);
     order.verify(repository).event(holder, staff, "FAMILY_ACCOUNT_REMOVED", "the phone's owner does not know the holder", NOW);
     order.verify(notifier).notify(eq(holder), eq(Notifier.FAMILY_ACCOUNT_REMOVED), anyString(), anyString(),
         eq(Map.of()), eq(NOW));

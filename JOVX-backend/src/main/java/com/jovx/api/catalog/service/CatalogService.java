@@ -3,6 +3,7 @@ package com.jovx.api.catalog.service;
 import com.jovx.api.catalog.dto.CatalogDtos.*;
 import static com.jovx.api.catalog.model.CatalogModels.*;
 import com.jovx.api.catalog.model.CatalogModels.*;
+import com.jovx.api.catalog.model.RecommendedProducts;
 import com.jovx.api.catalog.repository.CatalogRepository;
 import com.jovx.api.common.storage.ImageProcessor;
 import com.jovx.api.common.storage.ImageStore;
@@ -12,6 +13,7 @@ import com.jovx.api.common.DomainException.Kind;
 import com.jovx.api.partners.api.PartnerLookup;
 import com.jovx.api.partners.api.PartnerLookup.PartnerRef;
 import com.jovx.api.partners.api.PartnerLookup.StoreRef;
+import com.jovx.api.partners.api.PartnerTime;
 import com.jovx.api.security.api.ActorAccess;
 import java.time.Clock;
 import java.time.Instant;
@@ -233,15 +235,29 @@ public class CatalogService {
         .filter(p -> Rules.visibleToMembers(p, true, true)).toList();
     return publicViews(products.stream()
         .map(p -> new SearchHit(p, Rules.effectiveMemberPrice(p, store.minimumDiscountPercent()))).toList(),
-        Map.of(store.id(), store));
+        Map.of(store.id(), store), null);
   }
 
   /**
    * Search, filter and sort across every listed store (members and guests). Inputs arrive raw from
    * the query string and are validated here so every bad value answers INVALID_QUERY.
+   *
+   * <p>sort RECOMMENDED is the Store's opening order ({@link RecommendedProducts}): the same filters apply,
+   * and the pages follow one another for the whole Damascus day.
    */
   public PublicProductPage publicSearch(String text, UUID categoryId, UUID cityId, UUID storeId, Long minPrice,
       Long maxPrice, Boolean inStockOnly, String sort, Integer offset, Integer limit) {
+    return search(null, false, text, categoryId, cityId, storeId, minPrice, maxPrice, inStockOnly, sort, offset, limit);
+  }
+
+  /**
+   * {@link #publicSearch} for a signed-in account, already authorized by the caller
+   * ({@link MemberProductService}): every item says whether the viewer marked it as a favourite, and
+   * favouritesOnly narrows the list to those. Everything else, the recommended order included, is the same.
+   * A null viewer is a guest: no favourites are read and no item carries the flag.
+   */
+  PublicProductPage search(UUID viewer, boolean favouritesOnly, String text, UUID categoryId, UUID cityId,
+      UUID storeId, Long minPrice, Long maxPrice, Boolean inStockOnly, String sort, Integer offset, Integer limit) {
     int size = limit == null ? ProductSearch.DEFAULT_LIMIT : limit;
     int from = offset == null ? 0 : offset;
     String normalized = ArabicText.normalize(text);
@@ -257,7 +273,7 @@ public class CatalogService {
         || (minPrice != null && maxPrice != null && minPrice > maxPrice))
       throw fail(Kind.INVALID, "INVALID_QUERY");
     var q = new ProductSearch(normalized, categoryId, cityId, storeId, minPrice, maxPrice,
-        Boolean.TRUE.equals(inStockOnly), order, from, size);
+        Boolean.TRUE.equals(inStockOnly), viewer != null && favouritesOnly ? viewer : null, order, from, size);
 
     var stores = new LinkedHashMap<UUID, PartnerLookup.ListedStore>();
     for (var st : partners.listedStores())
@@ -267,13 +283,29 @@ public class CatalogService {
     var matching = normalized.isEmpty() ? List.<UUID>of() : stores.values().stream()
         .filter(st -> ArabicText.normalize(st.name()).contains(normalized)).map(PartnerLookup.ListedStore::id).toList();
     var ids = List.copyOf(stores.keySet());
-    var page = repository.search(ids, ids.stream().map(id -> stores.get(id).minimumDiscountPercent()).toList(),
-        ids.stream().map(id -> stores.get(id).tier().pointsPercent()).toList(), q, matching);
-    return new PublicProductPage(page.total(), from, size, publicViews(page.hits(), stores));
+    var minimums = ids.stream().map(id -> stores.get(id).minimumDiscountPercent()).toList();
+    var pointsPercents = ids.stream().map(id -> stores.get(id).tier().pointsPercent()).toList();
+    if (order == ProductSort.RECOMMENDED) {
+      // Ranked here, not by the database: the whole filtered list in today's order, then the asked page of it.
+      var ranked = RecommendedProducts.order(repository.searchKeys(ids, minimums, pointsPercents, q, matching),
+          partners.dailyOrder(cityId), PartnerTime.today(clock).toEpochDay());
+      var wanted = ranked.subList(Math.min(from, ranked.size()), Math.min(from + size, ranked.size()));
+      var found = new HashMap<UUID, SearchHit>();
+      for (var hit : repository.hits(ids, minimums, wanted)) found.put(hit.product().id(), hit);
+      // A product hidden between the two reads is skipped; the total still counts the ranking.
+      var hits = wanted.stream().map(found::get).filter(Objects::nonNull).toList();
+      return new PublicProductPage(ranked.size(), from, size, publicViews(hits, stores, viewer));
+    }
+    var page = repository.search(ids, minimums, pointsPercents, q, matching);
+    return new PublicProductPage(page.total(), from, size, publicViews(page.hits(), stores, viewer));
   }
 
-  private List<PublicProductView> publicViews(List<SearchHit> hits, Map<UUID, PartnerLookup.ListedStore> stores) {
-    var stored = repository.images(hits.stream().map(h -> h.product().id()).toList());
+  /** viewer null: a guest, or a route that does not tell favourites; the flag is then left out. */
+  private List<PublicProductView> publicViews(List<SearchHit> hits, Map<UUID, PartnerLookup.ListedStore> stores,
+      UUID viewer) {
+    var shown = hits.stream().map(h -> h.product().id()).toList();
+    var stored = repository.images(shown);
+    var favourites = viewer == null ? null : repository.favourites(viewer, shown);
     var categories = categoryNames();
     return hits.stream().map(h -> {
       var p = h.product();
@@ -284,7 +316,7 @@ public class CatalogService {
           store.tier().earnedPoints(p.points(), p.priceAmount()),
           p.stockTracked() && p.stock() != null && p.stock() == 0,
           stored.getOrDefault(p.id(), List.of()).stream().map(i -> images.publicUrl(i.objectKey())).toList(),
-          p.storeId(), store.name(), store.cityName());
+          p.storeId(), store.name(), store.cityName(), favourites == null ? null : favourites.contains(p.id()));
     }).toList();
   }
 

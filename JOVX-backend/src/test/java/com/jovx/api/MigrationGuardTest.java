@@ -67,6 +67,24 @@ class MigrationGuardTest {
       assertTrue(sql.contains(needed), "V35 does not contain: " + needed);
   }
 
+  /**
+   * The member Store list reads {@code product_favourites} for every item it shows, and account deletion and family
+   * account removal delete from it: without V36 those three fail.
+   */
+  @Test
+  void theProductFavouritesMigrationV36IsPresentAndCarriesWhatTheCodeReads() throws Exception {
+    var found = migrations().stream().filter(r -> Objects.requireNonNull(r.getFilename()).startsWith("V36__")).toList();
+    assertEquals(1, found.size(),
+        "V36__product_favourites.sql is missing from src/main/resources/db/postgresql: the member Store list,"
+            + " account deletion and family account removal need it, and `backend-migrate` must apply it before"
+            + " this code reaches main");
+    var sql = new String(found.getFirst().getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+    for (String needed : List.of(
+        "SET LOCAL lock_timeout", "CREATE TABLE \"product_favourites\"", "\"account_id\"", "\"product_id\"",
+        "\"created_at\"", "PRIMARY KEY (\"account_id\",\"product_id\")"))
+      assertTrue(sql.contains(needed), "V36 does not contain: " + needed);
+  }
+
   /** The ads module reads and writes only V34 tables: without them every ad route fails. */
   @Test
   void theAdsMigrationV34IsPresentAndCarriesWhatTheCodeReads() throws Exception {

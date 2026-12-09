@@ -31,8 +31,27 @@ public interface PartnerLookup {
   /** Stores members and guests may browse: active stores of active partners, with the partner minimum. */
   List<ListedStore> listedStores();
 
+  /**
+   * Partners whose name matches a search text, whatever their status: a partner's name is its store names joined,
+   * so a partner matches when one of its store names contains the text, both Arabic normalized ({@code jovx_ar_norm},
+   * as the public stores search). Pass the text as typed; a text that normalizes to nothing matches no partner.
+   */
+  Set<UUID> partnersNamed(String text);
+
   /** Stores a PARTNER_EMPLOYEE is assigned to. */
   Set<UUID> employeeStores(UUID employeeAccount);
+
+  /**
+   * Partners with a store members may browse (in the city, or anywhere when null), each once, in today's order of
+   * the public stores list: gold, silver and bronze in their daily turns, then regular partners by store name.
+   */
+  List<RankedPartner> dailyOrder(UUID cityId);
+
+  /**
+   * One partner in {@link #dailyOrder(UUID)}. tier: the tier in force today. homeFeatured: the partner has a card
+   * in today's Home "featured partners" section for the same city.
+   */
+  record RankedPartner(UUID partnerId, PartnerTier tier, boolean homeFeatured) {}
 
   /**
    * status: PENDING, ACTIVE or SUSPENDED. name: the partner's store names joined. tier: the tier in force today

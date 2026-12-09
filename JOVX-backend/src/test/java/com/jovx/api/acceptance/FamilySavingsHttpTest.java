@@ -2,6 +2,7 @@ package com.jovx.api.acceptance;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -23,7 +24,10 @@ import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import com.jovx.api.sales.model.SalesModels.PurchaseFilter;
+import com.jovx.api.sales.model.SalesModels.PurchaseSort;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -63,6 +67,7 @@ class FamilySavingsHttpTest {
   @LocalServerPort int port;
   /** Its own module and table; the removal only has to call it. */
   @MockitoBean com.jovx.api.ratings.api.RatingErasure ratings;
+  @MockitoBean com.jovx.api.catalog.api.ProductFavouriteErasure favourites;
   @MockitoBean AuthSessionService sessions;
   @MockitoBean AttemptLimiter limiter;
   @MockitoBean MembershipRepository memberships;
@@ -72,6 +77,7 @@ class FamilySavingsHttpTest {
   @MockitoBean NotificationService notifications;
   @MockitoBean SalesRepository sales;
   @MockitoBean PointsRepository points;
+  @MockitoBean com.jovx.api.partners.repository.PartnerLookupRepository partnerLookup;
   @TestBean(name = "membershipTransactions", methodName = "noDatabaseTransactions") TransactionTemplate membershipTx;
   @TestBean(name = "salesTransactions", methodName = "noDatabaseTransactions") TransactionTemplate salesTx;
   final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
@@ -209,7 +215,6 @@ class FamilySavingsHttpTest {
     }
     String family = token("FAMILY_MEMBER");
     assertError(403, "FORBIDDEN", send("GET", POINTS + "/history", null, family));
-    assertError(403, "FORBIDDEN", send("GET", "/api/v1/member/purchases", null, family));
     assertError(403, "FORBIDDEN", send("GET", "/api/v1/member/me", null, family));
     assertError(403, "FORBIDDEN", send("GET", "/api/v1/notifications/settings", null, family));
     verifyNoInteractions(sales, points, families);
@@ -245,6 +250,7 @@ class FamilySavingsHttpTest {
     verify(accounts).close(eq(created), any());
     verify(notifications).eraseAccount(created);
     verify(ratings).eraseAccount(created);
+    verify(favourites).eraseAccount(created);
   }
 
   @Test
@@ -431,5 +437,67 @@ class FamilySavingsHttpTest {
   void anAccountWithoutAHouseholdHasNoSavings() throws Exception {
     assertError(404, "MEMBER_NOT_FOUND", send("GET", SAVINGS, null, token("FAMILY_MEMBER")));
     verify(sales, never()).memberTotals(any());
+  }
+
+  @Test
+  void theHolderSearchesFiltersAndSortsThePurchasesAndReadsHowManyMatch() throws Exception {
+    String path = "/api/v1/member/purchases";
+    assertEquals(401, send("GET", path + "?q=x", null, null).statusCode());
+    for (String role : List.of("SUPER_ADMIN", "ADMIN", "PARTNER", "PARTNER_EMPLOYEE", "ADMIN_EMPLOYEE"))
+      assertError(403, "FORBIDDEN", send("GET", path + "?q=x&sort=SAVINGS_DESC", null, token(role)));
+    verifyNoInteractions(sales, partnerLookup);
+
+    aHolder();
+    String access = token("MEMBER");
+    UUID partner = UUID.randomUUID();
+    when(partnerLookup.partnersNamed("مطعم")).thenReturn(Set.of(partner));
+    when(sales.memberTotals(actor)).thenReturn(new long[] {3, 15_000, 75});
+    when(sales.memberMatching(eq(actor), isNull(), any())).thenReturn(2L);
+    var page = send("GET", path + "?q=" + URLEncoder.encode(" مطعم ", StandardCharsets.UTF_8)
+        + "&from=2026-12-01&to=2026-12-07&sort=AMOUNT_DESC&offset=10&limit=5", null, access);
+    assertEquals(200, page.statusCode(), page.body());
+    assertEquals("{\"purchases\":3,\"totalSavings\":15000,\"totalPoints\":75,\"items\":[],\"matching\":2}",
+        page.body());
+    var filter = new PurchaseFilter("مطعم", Set.of(partner), Instant.parse("2026-11-30T21:00:00Z"),
+        Instant.parse("2026-12-07T21:00:00Z"), PurchaseSort.AMOUNT_DESC);
+    verify(sales).memberSales(actor, null, filter, 10, 5);
+    verify(sales).memberMatching(actor, null, filter);
+    verify(sessions).requireRole(eq(actor), any(), eq("MEMBER"));
+
+    var plain = send("GET", path, null, access);
+    assertEquals(200, plain.statusCode(), plain.body());
+    verify(sales).memberSales(actor, null, PurchaseFilter.NONE, 0, 30);
+
+    for (String bad : List.of("q=" + "a".repeat(101), "sort=OLDEST", "sort=newest", "from=2026-02-30",
+        "to=08-12-2026", "from=2026-12-08T00:00:00Z"))
+      assertError(400, "INVALID_QUERY", send("GET", path + "?" + bad, null, access));
+    assertError(400, "INVALID_PERIOD", send("GET", path + "?from=2026-12-08&to=2026-12-07", null, access));
+    verify(sales, times(2)).memberSales(any(), any(), any(), anyInt(), anyInt());
+  }
+
+  @Test
+  void aFamilyAccountSearchesOnlyThePurchasesItsOwnQrCodeStarted() throws Exception {
+    String path = "/api/v1/member/purchases";
+    String access = token("FAMILY_MEMBER");
+    assertError(404, "MEMBER_NOT_FOUND", send("GET", path, null, access));
+    verifyNoInteractions(sales);
+
+    when(families.currentHolder(actor)).thenReturn(Optional.of(holder));
+    when(families.current(holder)).thenReturn(List.of(new FamilyAccount(actor, holder, UUID.randomUUID(), NOW, null)));
+    when(memberships.member(holder)).thenReturn(Optional.of(
+        new Member(holder, "JVX-000001", planId, NOW.minus(Duration.ofDays(30)), NOW.plus(Duration.ofDays(30)))));
+    when(sales.buyerTotals(holder, actor)).thenReturn(new long[] {2, 10_000, 40});
+    when(sales.memberMatching(eq(holder), eq(actor), any())).thenReturn(1L);
+
+    var page = send("GET", path + "?sort=SAVINGS_DESC&from=2026-12-01", null, access);
+    assertEquals(200, page.statusCode(), page.body());
+    assertEquals("{\"purchases\":2,\"totalSavings\":10000,\"totalPoints\":40,\"items\":[],\"matching\":1}",
+        page.body());
+    var filter = new PurchaseFilter(null, Set.of(), Instant.parse("2026-11-30T21:00:00Z"), null,
+        PurchaseSort.SAVINGS_DESC);
+    verify(sales).memberSales(holder, actor, filter, 0, 30);
+    verify(sales).memberMatching(holder, actor, filter);
+    verify(sales, never()).memberTotals(any());
+    verify(sessions, times(2)).requireRole(eq(actor), any(), eq("FAMILY_MEMBER"));
   }
 }

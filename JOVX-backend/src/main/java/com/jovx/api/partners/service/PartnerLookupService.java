@@ -2,6 +2,7 @@ package com.jovx.api.partners.service;
 
 import com.jovx.api.partners.api.PartnerLookup;
 import com.jovx.api.partners.repository.PartnerLookupRepository;
+import com.jovx.api.partners.repository.PartnerRepository;
 import com.jovx.api.partners.model.PartnerTiers;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -14,10 +15,12 @@ import org.springframework.stereotype.Service;
 @Profile("local-postgres")
 public class PartnerLookupService implements PartnerLookup {
   private final PartnerLookupRepository repository;
+  private final PartnerRepository directory;
   private final Clock clock;
 
-  public PartnerLookupService(PartnerLookupRepository repository, Clock clock) {
+  public PartnerLookupService(PartnerLookupRepository repository, PartnerRepository directory, Clock clock) {
     this.repository = repository;
+    this.directory = directory;
     this.clock = clock;
   }
 
@@ -54,6 +57,10 @@ public class PartnerLookupService implements PartnerLookup {
     return repository.stores(partner);
   }
 
+  public Set<UUID> partnersNamed(String text) {
+    return text == null || text.isBlank() ? Set.of() : repository.partnersNamed(text);
+  }
+
   public Optional<UUID> ownerAccount(UUID partnerId) {
     return repository.ownerAccount(partnerId);
   }
@@ -64,5 +71,12 @@ public class PartnerLookupService implements PartnerLookup {
 
   public Set<UUID> employeeStores(UUID employee) {
     return repository.employeeStores(employee);
+  }
+
+  /** The same rows, day and rules as the public stores list and the Home section, so the three always agree. */
+  public List<RankedPartner> dailyOrder(UUID cityId) {
+    var today = today();
+    var rows = PartnerDirectoryService.rows(directory.directoryRows(null, cityId, null, Set.of()), today);
+    return PartnerTiers.dailyPartners(rows, today.toEpochDay());
   }
 }

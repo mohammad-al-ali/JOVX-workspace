@@ -5,6 +5,7 @@ import com.jovx.api.accountdeletion.model.AccountDeletionModels.*;
 import com.jovx.api.accountdeletion.repository.AccountDeletionRepository;
 import com.jovx.api.common.DomainException;
 import com.jovx.api.common.DomainException.Kind;
+import com.jovx.api.catalog.api.ProductFavouriteErasure;
 import com.jovx.api.membership.api.MembershipErasure;
 import com.jovx.api.memberlocation.api.LocationErasure;
 import com.jovx.api.notifications.api.NotificationErasure;
@@ -45,16 +46,18 @@ public class DeletionAdministrationService {
   private final SupportErasure support;
   private final LocationErasure locations;
   private final RatingErasure ratings;
+  private final ProductFavouriteErasure favourites;
   private final TransactionTemplate tx;
   private final Clock clock;
 
   public DeletionAdministrationService(AccountDeletionRepository repository, AdministrationAccess access,
       AccountDirectory directory, MemberAccountErasure accounts, MembershipErasure membership, PointsForfeiture points,
       NotificationErasure notifications, SalesErasure sales, SupportErasure support, LocationErasure locations,
-      RatingErasure ratings, @Qualifier("accountDeletionTransactions") TransactionTemplate tx, Clock clock) {
+      RatingErasure ratings, ProductFavouriteErasure favourites,
+      @Qualifier("accountDeletionTransactions") TransactionTemplate tx, Clock clock) {
     this.repository = repository; this.access = access; this.directory = directory; this.accounts = accounts;
     this.membership = membership; this.points = points; this.notifications = notifications; this.sales = sales;
-    this.support = support; this.locations = locations; this.ratings = ratings;
+    this.support = support; this.locations = locations; this.ratings = ratings; this.favourites = favourites;
     this.tx = tx; this.clock = clock;
   }
 
@@ -125,6 +128,8 @@ public class DeletionAdministrationService {
       locations.eraseMember(member);
       // The member's own ratings; those of the family accounts went with them in membership's erasure.
       ratings.eraseAccount(member);
+      // Likewise the member's own product favourites.
+      favourites.eraseAccount(member);
       var completed = request.completed(actor, now);
       repository.update(completed);
       return new Completion(view(completed), picture);

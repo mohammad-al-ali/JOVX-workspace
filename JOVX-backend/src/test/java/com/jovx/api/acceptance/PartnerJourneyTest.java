@@ -1704,6 +1704,105 @@ class PartnerJourneyTest {
         assertEquals(204,call("PUT","/api/v1/partner/stores/"+store+"/status",Map.of("status","SUSPENDED"),owner.access()).status());
         assertEquals(0,call("GET",base,null,null).json().path("total").asLong(),"a suspended store disappears");
     }
+    Map<String,Boolean> favouriteFlags(Response page){
+        var out=new LinkedHashMap<String,Boolean>();
+        for(var n:page.json().path("items")){assertTrue(n.path("favourite").isBoolean(),"the member list always tells");out.put(n.path("name").asString(),n.path("favourite").asBoolean());}
+        return out;
+    }
+    @Test void membersAndFamilyAccountsMarkProductFavouritesAndTheStoreListNarrowsToTheirOwn() throws Exception {
+        String root=superAccess();var owner=partner();String store=owner.created().text("storeId");
+        String kunafa=named(root,owner,"كنافة مفضلة",30000,600,null,true);
+        String burger=named(root,owner,"برغر مفضل",10000,900,null,true);
+        String juice=named(root,owner,"عصير عادي",5000,100,null,true);
+        String pending=named(root,owner,"منتج معلّق",1000,20,null,false);
+        var m=claimedMember(root,plan(root,"مفضلة "+UUID.randomUUID(),6,true));String member=login(m.phone(),"048291").access();
+        String saraPhone=nextPhone();
+        var made=call("POST","/api/v1/member/family-accounts",Map.of("requestId",UUID.randomUUID(),"name","سارة","phone",saraPhone,"pin","135790"),member);
+        assertEquals(201,made.status(),made.json().toString());String sara=login(saraPhone,"135790").access();
+        String list="/api/v1/member/products?storeId="+store,mine=list+"&favouritesOnly=true",favourite="/api/v1/member/products/%s/favourite";
+
+        // Guests and partners have no favourites; the public list stays open and carries no flag.
+        assertEquals(401,call("GET",list,null,null).status());
+        assertEquals(401,call("PUT",favourite.formatted(kunafa),null,null).status());
+        assertEquals(401,call("DELETE",favourite.formatted(kunafa),null,null).status());
+        assertEquals(403,call("GET",list,null,owner.access()).status());
+        assertEquals(403,call("PUT",favourite.formatted(kunafa),null,owner.access()).status());
+        assertEquals(403,call("DELETE",favourite.formatted(kunafa),null,owner.access()).status());
+        var open=call("GET","/api/v1/public/products?storeId="+store,null,null);
+        assertEquals(3,open.json().path("total").asLong());
+        for(var item:open.json().path("items"))assertTrue(item.path("favourite").isMissingNode()||item.path("favourite").isNull(),"guests get no flag");
+
+        // Nothing marked yet: the member list is the public one with every flag false.
+        var before=call("GET",list+"&sort=PRICE_ASC",null,member);
+        assertEquals(200,before.status(),before.json().toString());assertEquals(3,before.json().path("total").asLong());
+        assertEquals(List.of("عصير عادي","برغر مفضل","كنافة مفضلة"),names(before));
+        assertEquals(Set.of(false),new HashSet<>(favouriteFlags(before).values()));
+        assertEquals(4500,before.json().path("items").get(0).path("memberPriceAmount").asLong(),"the same items as the public list");
+        assertEquals(0,call("GET",mine,null,member).json().path("total").asLong());
+
+        // Marking twice is one favourite, and each account has its own.
+        assertEquals(204,call("PUT",favourite.formatted(kunafa),null,member).status());
+        assertEquals(204,call("PUT",favourite.formatted(kunafa),null,member).status());
+        assertEquals(204,call("PUT",favourite.formatted(juice),null,member).status());
+        assertEquals(204,call("PUT",favourite.formatted(burger),null,sara).status());
+        assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM product_favourites WHERE product_id=?",Integer.class,kunafa));
+        var flags=new LinkedHashMap<String,Boolean>();flags.put("عصير عادي",true);flags.put("برغر مفضل",false);flags.put("كنافة مفضلة",true);
+        assertEquals(flags,favouriteFlags(call("GET",list+"&sort=PRICE_ASC",null,member)));
+        assertEquals(List.of("عصير عادي","كنافة مفضلة"),names(call("GET",mine+"&sort=PRICE_ASC",null,member)));
+        assertEquals(List.of("برغر مفضل"),names(call("GET",mine,null,sara)));
+        assertEquals(Map.of("برغر مفضل",true),favouriteFlags(call("GET",mine,null,sara)));
+
+        // The favourites keep every filter, the paging and the recommended order of the day.
+        var recommended=call("GET",mine+"&sort=RECOMMENDED",null,member);
+        assertEquals(200,recommended.status(),recommended.json().toString());assertEquals(2,recommended.json().path("total").asLong());
+        assertEquals(Set.of("عصير عادي","كنافة مفضلة"),new HashSet<>(names(recommended)));
+        assertEquals(Set.of(true),new HashSet<>(favouriteFlags(recommended).values()));
+        assertEquals(3,call("GET",list+"&sort=RECOMMENDED",null,member).json().path("total").asLong());
+        assertEquals(List.of("كنافة مفضلة"),names(call("GET",mine+"&q="+enc("كُنافه"),null,member)));
+        assertEquals(List.of("عصير عادي"),names(call("GET",mine+"&maxPrice=5000",null,member)));
+        var paged=call("GET",mine+"&sort=PRICE_ASC&limit=1&offset=1",null,member);
+        assertEquals(2,paged.json().path("total").asLong());assertEquals(List.of("كنافة مفضلة"),names(paged));
+        for(String bad:List.of("&sort=CHEAPEST","&limit=51","&offset=-1")){
+            var refused=call("GET",mine+bad,null,member);
+            assertEquals(400,refused.status(),bad);assertEquals("INVALID_QUERY",refused.text("code"),bad);
+        }
+
+        // Only a product members can see is marked.
+        for(String id:List.of(pending,UUID.randomUUID().toString())){
+            var refused=call("PUT",favourite.formatted(id),null,member);
+            assertEquals(404,refused.status(),id);assertEquals("PRODUCT_NOT_FOUND",refused.text("code"),id);
+        }
+        assertEquals(400,call("PUT",favourite.formatted("not-an-id"),null,member).status());
+
+        // A favourite the partner hides leaves the list and cannot be marked; shown again, it is a favourite again.
+        call("PUT","/api/v1/partner/products/"+juice+"/published",Map.of("published",false),owner.access());
+        assertEquals(List.of("كنافة مفضلة"),names(call("GET",mine,null,member)));
+        assertEquals("PRODUCT_NOT_FOUND",call("PUT",favourite.formatted(juice),null,sara).text("code"));
+        call("PUT","/api/v1/partner/products/"+juice+"/published",Map.of("published",true),owner.access());
+        assertEquals(2,call("GET",mine,null,member).json().path("total").asLong());
+
+        // Dropping is always possible and repeating it changes nothing.
+        call("PUT","/api/v1/partner/products/"+juice+"/published",Map.of("published",false),owner.access());
+        assertEquals(204,call("DELETE",favourite.formatted(juice),null,member).status(),"also while it is hidden");
+        assertEquals(204,call("DELETE",favourite.formatted(juice),null,member).status());
+        assertEquals(204,call("DELETE",favourite.formatted(UUID.randomUUID()),null,member).status());
+        call("PUT","/api/v1/partner/products/"+juice+"/published",Map.of("published",true),owner.access());
+        assertEquals(List.of("كنافة مفضلة"),names(call("GET",mine,null,member)));
+        assertEquals(false,favouriteFlags(call("GET",list,null,member)).get("عصير عادي"));
+
+        // A deleted product is gone from the favourites; a suspended store hides the rest.
+        assertEquals(204,call("DELETE","/api/v1/partner/products/"+kunafa,null,owner.access()).status());
+        assertEquals(0,call("GET",mine,null,member).json().path("total").asLong());
+        assertEquals("PRODUCT_NOT_FOUND",call("PUT",favourite.formatted(kunafa),null,member).text("code"));
+        assertEquals(204,call("PUT","/api/v1/partner/stores/"+store+"/status",Map.of("status","SUSPENDED"),owner.access()).status());
+        assertEquals(0,call("GET",mine,null,sara).json().path("total").asLong());
+        assertEquals("PRODUCT_NOT_FOUND",call("PUT",favourite.formatted(burger),null,member).text("code"));
+
+        // Removing the family account removes its favourites.
+        assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM product_favourites WHERE product_id=?",Integer.class,burger));
+        assertEquals(204,call("DELETE","/api/v1/member/family-accounts/"+made.text("id"),null,member).status());
+        assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM product_favourites WHERE product_id=?",Integer.class,burger));
+    }
     @Test void homeTopDiscountsShowOnlyEligibleProductsOncePerPartnerAndTheSearchSortsByPercent() throws Exception {
         String root=superAccess();var owner=partner();String store=owner.created().text("storeId");
         named(root,owner,"خصم تلقائي",10000,200,null,true);
@@ -2268,6 +2367,61 @@ class PartnerJourneyTest {
         assertEquals("SALE",call("GET","/api/v1/member/points/history",null,member.access()).json().get(0).path("kind").asString());
     }
 
+    String purchasesQuery(String access,String query) throws Exception {
+        var r=call("GET","/api/v1/member/purchases"+query,null,access);assertEquals(200,r.status(),r.json().toString());return r.json().toString();
+    }
+    List<String> purchaseIds(JsonNode page){var ids=new ArrayList<String>();page.path("items").forEach(i->ids.add(i.path("id").asString()));return ids;}
+    @Test void theMemberSearchesHisPurchasesByStoreAndProductNameInDamascusDaysAndSortsThem() throws Exception {
+        String root=superAccess();var a=partner();var b=partner();
+        var m=claimedMember(root,plan(root,"بحث "+UUID.randomUUID(),6,true));var member=login(m.phone(),"048291");
+        for(var owner:List.of(a,b))
+            assertEquals(201,walletPost("/api/v1/admin/wallets/"+owner.created().text("partnerId")+"/topups",root,1000000,UUID.randomUUID(),"CASH").status());
+        String product=approvedProduct(root,b,10000,200,null);
+        var first=sellFree(a.access(),UUID.randomUUID(),scanMember(a.access(),a,m.code()).text("scanId"),100000,null,null);
+        var second=sellProducts(b.access(),UUID.randomUUID(),scanMember(b.access(),b,m.code()).text("scanId"),product,3);
+        var third=sellFree(a.access(),UUID.randomUUID(),scanMember(a.access(),a,m.code()).text("scanId"),50000,30,null);
+        for(var s:List.of(first,second,third))assertEquals(201,s.status(),s.json().toString());
+        String s1=first.text("id"),s2=second.text("id"),s3=third.text("id");
+        jdbc.update("UPDATE partner_stores SET name=? WHERE id=?","مَطْعَمُ الأَمِير",a.created().text("storeId"));
+        jdbc.update("UPDATE partner_stores SET name=? WHERE id=?","مقهى النخيل",b.created().text("storeId"));
+        // Damascus is UTC+3: s1 is the first minutes of 2 December there, s2 the last of 1 December.
+        jdbc.update("UPDATE sales SET created_at=? WHERE id=?",java.sql.Timestamp.from(Instant.parse("2026-12-01T21:30:00Z")),s1);
+        jdbc.update("UPDATE sales SET created_at=? WHERE id=?",java.sql.Timestamp.from(Instant.parse("2026-12-01T20:30:00Z")),s2);
+        jdbc.update("UPDATE sales SET created_at=? WHERE id=?",java.sql.Timestamp.from(Instant.parse("2026-12-05T10:00:00Z")),s3);
+
+        var all=JSON.readTree(purchasesQuery(member.access(),""));
+        assertEquals(List.of(s3,s1,s2),purchaseIds(all),"newest first by default");
+        assertEquals(3,all.path("matching").asLong());
+        long lifetime=all.path("totalSavings").asLong();assertEquals(3,all.path("purchases").asLong());
+        String q="?q="+java.net.URLEncoder.encode("مطعم الامير",java.nio.charset.StandardCharsets.UTF_8);
+        var store=JSON.readTree(purchasesQuery(member.access(),q));
+        assertEquals(List.of(s3,s1),purchaseIds(store),"the store name, without diacritics and with a plain alef");
+        assertEquals(2,store.path("matching").asLong());
+        assertEquals(lifetime,store.path("totalSavings").asLong(),"the totals stay lifetime figures");
+        assertEquals(3,store.path("purchases").asLong());
+        assertEquals(List.of(s2),purchaseIds(JSON.readTree(purchasesQuery(member.access(),"?q=%D8%A8%D8%B1%D8%BA"))),"part of a product name");
+        assertEquals(List.of(s2),purchaseIds(JSON.readTree(purchasesQuery(member.access(),"?q=%D8%A7%D9%84%D9%86%D8%AE%D9%8A%D9%84"))),"the partner's name");
+        var none=JSON.readTree(purchasesQuery(member.access(),"?q=%25"));
+        assertEquals(0,none.path("matching").asLong(),"% is a character, not a wildcard");assertEquals(0,none.path("items").size());
+        assertEquals(3,JSON.readTree(purchasesQuery(member.access(),"?q=%D9%80")).path("matching").asLong(),"only tatweel filters nothing");
+
+        assertEquals(List.of(s3,s1),purchaseIds(JSON.readTree(purchasesQuery(member.access(),"?from=2026-12-02"))));
+        assertEquals(List.of(s2),purchaseIds(JSON.readTree(purchasesQuery(member.access(),"?to=2026-12-01"))));
+        assertEquals(List.of(s1),purchaseIds(JSON.readTree(purchasesQuery(member.access(),"?from=2026-12-02&to=2026-12-02"))));
+        assertEquals(List.of(s1),purchaseIds(JSON.readTree(purchasesQuery(member.access(),q+"&to=2026-12-04"))));
+
+        assertEquals(List.of(s3,s1,s2),purchaseIds(JSON.readTree(purchasesQuery(member.access(),"?sort=SAVINGS_DESC"))),"15,000, 10,000, then 3 burgers");
+        assertEquals(List.of(s1,s3,s2),purchaseIds(JSON.readTree(purchasesQuery(member.access(),"?sort=AMOUNT_DESC"))),"100,000, 50,000, 30,000");
+        var paged=JSON.readTree(purchasesQuery(member.access(),"?sort=AMOUNT_DESC&offset=1&limit=1"));
+        assertEquals(List.of(s3),purchaseIds(paged));assertEquals(3,paged.path("matching").asLong());
+
+        var refused=call("GET","/api/v1/member/purchases?from=2026-12-03&to=2026-12-02",null,member.access());
+        assertEquals(400,refused.status());assertEquals("INVALID_PERIOD",refused.text("code"));
+        assertEquals("INVALID_QUERY",call("GET","/api/v1/member/purchases?sort=PRICE",null,member.access()).text("code"));
+        var other=claimedMember(root,plan(root,"بحث آخر "+UUID.randomUUID(),6,true));
+        var theirs=JSON.readTree(purchasesQuery(login(other.phone(),"048291").access(),q));
+        assertEquals(0,theirs.path("matching").asLong(),"only the reader's own sales");
+    }
     @Test void freeSaleKeepsTheMinimumDiscountAndPointsAndAShortWalletChangesNothing() throws Exception {
         String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
         var m=claimedMember(root,plan(root,"بيع حر "+UUID.randomUUID(),6,true));
@@ -3691,6 +3845,52 @@ class PartnerJourneyTest {
         assertEquals(800,products.json().path("items").get(0).path("points").asLong(),"POINTS_DESC follows the effective points");
         assertEquals(200,products.json().path("items").get(1).path("points").asLong());
         clearTiers();
+    }
+    @Test void theRecommendedOrderShowsTodaysGoldPartnerFirstSharesTheFirstPageAndPagesWithoutRepeating() throws Exception {
+        clearTiers();
+        String root=superAccess();var gold=partner();var regular=partner();
+        String token=String.valueOf(System.nanoTime());
+        String goldStore=gold.created().text("storeId"),regularStore=regular.created().text("storeId");
+        for(int i=1;i<=2;i++)named(root,regular,"عادي "+i+" "+token,10000,200,null,true);
+        for(int i=1;i<=5;i++)named(root,gold,"ذهبي "+i+" "+token,10000,200,null,true);
+        String soldOut=named(root,gold,"نافد "+token,10000,200,0,true);
+        named(root,gold,"معلّق "+token,10000,200,null,false);
+        assertEquals(204,setTier(root,gold,"GOLD",damascusToday().plusDays(30)).status());
+        assertEquals(gold.created().text("partnerId"),call("GET","/api/v1/public/home/featured-partners",null,null).json().path("items").get(0).path("partnerId").asString(),"the only gold partner has today's Home card");
+
+        String base="/api/v1/public/products?sort=RECOMMENDED&q="+enc(token);
+        var all=call("GET",base+"&limit=50",null,null);
+        assertEquals(200,all.status(),all.json().toString());
+        assertEquals(8,all.json().path("total").asLong(),"guests see every visible product; the pending one stays hidden");
+        var stores=new ArrayList<String>();for(var n:all.json().path("items"))stores.add(n.path("storeId").asString());
+        assertEquals(List.of(goldStore,goldStore,goldStore,goldStore,regularStore,regularStore,goldStore,goldStore),stores,
+            "four of the gold partner, then the regular partner's share, then the rest");
+        assertEquals(soldOut,all.json().path("items").get(7).path("id").asString(),"out of stock comes last");
+        assertTrue(all.json().path("items").get(7).path("outOfStock").asBoolean());
+        assertEquals(800,all.json().path("items").get(0).path("points").asLong(),"the gold tier's points, as in every other order");
+
+        var paged=new ArrayList<String>();
+        for(int from=0;from<8;from+=3){
+            var page=call("GET",base+"&limit=3&offset="+from,null,null);
+            assertEquals(8,page.json().path("total").asLong());assertEquals(from,page.json().path("offset").asInt());
+            paged.addAll(names(page));
+        }
+        assertEquals(names(all),paged,"pages of three follow one another: nothing twice, nothing skipped");
+        assertEquals(names(all),names(call("GET",base+"&limit=50",null,null)),"the same order all day");
+        assertEquals(0,call("GET",base+"&offset=8",null,null).json().path("items").size(),"past the end: an empty page");
+        assertEquals(8,call("GET",base+"&offset=8",null,null).json().path("total").asLong());
+
+        assertEquals(List.of(regularStore,regularStore),storesOf(call("GET",base+"&storeId="+regularStore,null,null)),"the filters still apply");
+        assertEquals(7,call("GET",base+"&inStock=true",null,null).json().path("total").asLong());
+        assertEquals(400,call("GET","/api/v1/public/products?sort=BEST",null,null).status(),"an unknown order is still a bad query");
+
+        clearTiers();
+        var plain=storesOf(call("GET",base+"&limit=50",null,null));
+        assertEquals(8,plain.size());
+        assertEquals(6,plain.stream().filter(goldStore::equals).count(),"without a tier the partner keeps its products, only the priority goes");
+    }
+    List<String> storesOf(Response page){
+        var out=new ArrayList<String>();for(var n:page.json().path("items"))out.add(n.path("storeId").asString());return out;
     }
 
     // ---- partner ratings (V33, owner decisions 2026-12-04) ----

@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import com.jovx.api.catalog.dto.CatalogDtos.*;
 import com.jovx.api.catalog.service.CatalogService;
+import com.jovx.api.catalog.service.MemberProductService;
 import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.*;
@@ -24,10 +25,21 @@ public class CatalogController {
   private static final String API_ERROR = "#/components/schemas/ApiError";
   private static final String READ = "hasRole('PARTNER') or hasAuthority('catalog.read')";
   private static final String WRITE = "hasRole('PARTNER') or hasAuthority('catalog.submit')";
+  /** Each MEMBER and each FAMILY_MEMBER account has its own favourites. */
+  private static final String SHOPPER = "hasRole('MEMBER') or hasRole('FAMILY_MEMBER')";
+  private static final String FAVOURITE = "/api/v1/member/products/{productId}/favourite";
+  private static final String SORT = "Default NEWEST. Prices compare the member price;"
+      + " SAVING_DESC is the saved amount, DISCOUNT_PERCENT_DESC the saved share of the price."
+      + " RECOMMENDED is the Store's opening order: products of today's Home featured gold partners first,"
+      + " then the other gold, silver, bronze and regular partners; one product per partner in turn, at most"
+      + " four per partner before every partner had its share, categories alternating, out of stock last."
+      + " The order is the same for everyone during a Damascus day, so offset and limit page through it.";
   private final CatalogService catalog;
+  private final MemberProductService memberProducts;
 
-  public CatalogController(CatalogService catalog) {
+  public CatalogController(CatalogService catalog, MemberProductService memberProducts) {
     this.catalog = catalog;
+    this.memberProducts = memberProducts;
   }
 
   // ---- owning partner and assigned employees ----
@@ -123,14 +135,69 @@ public class CatalogController {
       @RequestParam(required = false) Long minPrice,
       @RequestParam(required = false) Long maxPrice,
       @RequestParam(required = false) Boolean inStock,
-      @io.swagger.v3.oas.annotations.Parameter(description = "Default NEWEST. Prices compare the member price;"
-          + " SAVING_DESC is the saved amount, DISCOUNT_PERCENT_DESC the saved share of the price.",
+      @io.swagger.v3.oas.annotations.Parameter(description = SORT,
           schema = @Schema(allowableValues = {"NEWEST", "PRICE_ASC", "PRICE_DESC", "SAVING_DESC", "POINTS_DESC", "NAME",
-              "DISCOUNT_PERCENT_DESC"}))
+              "DISCOUNT_PERCENT_DESC", "RECOMMENDED"}))
       @RequestParam(required = false) String sort,
       @RequestParam(required = false) Integer offset,
       @RequestParam(required = false) Integer limit) {
     return catalog.publicSearch(q, categoryId, cityId, storeId, minPrice, maxPrice, inStock, sort, offset, limit);
+  }
+
+  // ---- signed-in members and family accounts ----
+
+  @GetMapping("/api/v1/member/products")
+  @PreAuthorize(SHOPPER)
+  @Operation(summary = "The Store's products for the signed-in account, with its favourites",
+      description = "GET /public/products for a MEMBER or FAMILY_MEMBER account: the same filters, orders, paging"
+          + " and items, and every item carries favourite (whether this account marked the product)."
+          + " favouritesOnly=true narrows the list to the account's favourites; every other filter and every sort,"
+          + " RECOMMENDED included, still applies, and total counts the narrowed list. A favourite that is hidden,"
+          + " deleted or out of an active store is not listed. 400 INVALID_QUERY as on the public route.")
+  public PublicProductPage memberProducts(
+      JwtAuthenticationToken a,
+      @RequestParam(required = false) String q,
+      @RequestParam(required = false) UUID categoryId,
+      @RequestParam(required = false) UUID cityId,
+      @RequestParam(required = false) UUID storeId,
+      @RequestParam(required = false) Long minPrice,
+      @RequestParam(required = false) Long maxPrice,
+      @RequestParam(required = false) Boolean inStock,
+      @io.swagger.v3.oas.annotations.Parameter(description = "true: only the products this account marked.")
+      @RequestParam(required = false) Boolean favouritesOnly,
+      @io.swagger.v3.oas.annotations.Parameter(description = SORT,
+          schema = @Schema(allowableValues = {"NEWEST", "PRICE_ASC", "PRICE_DESC", "SAVING_DESC", "POINTS_DESC", "NAME",
+              "DISCOUNT_PERCENT_DESC", "RECOMMENDED"}))
+      @RequestParam(required = false) String sort,
+      @RequestParam(required = false) Integer offset,
+      @RequestParam(required = false) Integer limit) {
+    return memberProducts.search(id(a), sid(a), role(a), favouritesOnly, q, categoryId, cityId, storeId, minPrice,
+        maxPrice, inStock, sort, offset, limit);
+  }
+
+  @PutMapping(FAVOURITE)
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @PreAuthorize(SHOPPER)
+  @Operation(summary = "Mark a product as a favourite of the signed-in account",
+      description = "Each MEMBER and each FAMILY_MEMBER account has its own favourites. Marking a favourite again"
+          + " changes nothing, so a retry is safe. 404 PRODUCT_NOT_FOUND for an unknown product and for one"
+          + " members cannot see now (waiting for review, hidden, deleted, or its store or partner not active).")
+  @ApiResponse(responseCode = "204", description = "The product is a favourite")
+  @ApiResponse(responseCode = "404", description = "PRODUCT_NOT_FOUND",
+      content = @Content(mediaType = "application/json", schema = @Schema(ref = API_ERROR)))
+  public void addProductFavourite(JwtAuthenticationToken a, @PathVariable UUID productId) {
+    memberProducts.add(id(a), sid(a), role(a), productId);
+  }
+
+  @DeleteMapping(FAVOURITE)
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @PreAuthorize(SHOPPER)
+  @Operation(summary = "Remove a product from the favourites of the signed-in account",
+      description = "Always 204 for a signed-in account: afterwards the product is not a favourite, whether it was"
+          + " one or not, also for a product that is hidden or deleted by now and for an unknown id. A retry is safe.")
+  @ApiResponse(responseCode = "204", description = "The product is not a favourite")
+  public void removeProductFavourite(JwtAuthenticationToken a, @PathVariable UUID productId) {
+    memberProducts.remove(id(a), sid(a), role(a), productId);
   }
 
   /** Development storage only; online images are served by Cloudflare R2. */

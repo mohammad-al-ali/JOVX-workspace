@@ -74,6 +74,9 @@ class const PublicProductView({
   @JsonKey(disallowNullValue: true, includeIfNull: false)
   final String? cityName,
 
+  /// Whether the signed-in account marked the product as a favourite. Only GET /member/products sends it; the public routes leave it out.
+  @JsonKey(disallowNullValue: true, includeIfNull: false) final bool? favourite,
+
   @JsonKey(
     readValue: PublicProductView._extras,
     fromJson: PublicProductView._readExtras,
@@ -97,6 +100,7 @@ class const PublicProductView({
     "storeId",
     "storeName",
     "cityName",
+    "favourite",
   };
 
   factory PublicProductView.fromJson(Map<String, Object?> json) =>

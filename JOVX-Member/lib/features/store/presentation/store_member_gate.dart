@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/app/jovx_controller.dart';
+import '../../../core/localization/jovx_store_strings.dart';
 import '../../../core/widgets/jovx_dialogs.dart';
 
-/// Sends a guest/non-member back to the real member sign-in gate without
-/// discarding local Store convenience state such as the cart.
+/// Asks a guest/non-member to sign in and, on a yes, sends them back to the
+/// real member sign-in gate.
 Future<void> requireStoreMemberLogin(
   BuildContext context,
   JovxController controller,
@@ -13,9 +14,9 @@ Future<void> requireStoreMemberLogin(
 
   final go = await showJovxConfirm(
     context,
-    title: 'تسجيل الدخول مطلوب',
-    body: 'هذه الوظيفة متاحة لحساب عضو JOVX. سلتك محفوظة ولن تضيع.',
-    confirmText: 'تسجيل الدخول',
+    title: JovxStoreStrings.loginRequiredTitle,
+    body: JovxStoreStrings.loginRequiredBody,
+    confirmText: JovxStoreStrings.loginAction,
   );
   if (!go || !context.mounted) return;
 

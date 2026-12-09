@@ -49,11 +49,17 @@ public final class CatalogDtos {
       String reviewReason, boolean published, boolean visibleToMembers, int version, List<ImageView> images,
       Instant updatedAt) {}
 
-  /** For members and guests: only what is shown in the store. discountPercent is whole, rounded down. */
+  /**
+   * For members and guests: only what is shown in the store. discountPercent is whole, rounded down.
+   * favourite is sent only by GET /member/products: whether the signed-in account marked the product.
+   */
   public record PublicProductView(
       UUID id, String name, String description, UUID categoryId, String categoryName, long priceAmount,
       long memberPriceAmount, int discountPercent, String currency, long points, boolean outOfStock,
-      List<String> imageUrls, UUID storeId, String storeName, String cityName) {}
+      List<String> imageUrls, UUID storeId, String storeName, String cityName,
+      @io.swagger.v3.oas.annotations.media.Schema(description = "Whether the signed-in account marked the product"
+          + " as a favourite. Only GET /member/products sends it; the public routes leave it out.")
+      Boolean favourite) {}
 
   /**
    * One slot of the Home "Biggest discounts" list. Amounts are whole currency units; discountPercent is

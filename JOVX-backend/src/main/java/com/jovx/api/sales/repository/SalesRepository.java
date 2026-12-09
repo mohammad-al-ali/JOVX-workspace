@@ -207,10 +207,51 @@ public final class SalesRepository {
         args.toArray());
   }
 
-  public List<Sale> memberSales(UUID member, int offset, int limit) {
-    return jdbc.query("SELECT " + SALE_COLUMNS + " FROM sales WHERE member_account_id=?"
-            + " ORDER BY created_at DESC,id DESC OFFSET ? LIMIT ?",
-        SALE, member.toString(), Math.max(0, offset), Math.max(1, Math.min(limit, 100)));
+  /**
+   * Every sale of the member's card, cancelled ones included, filtered and ordered in SQL; with a buyer, only
+   * the sales that family account started with its own QR code.
+   */
+  public List<Sale> memberSales(UUID member, UUID buyer, PurchaseFilter filter, int offset, int limit) {
+    var args = new ArrayList<Object>();
+    String where = memberWhere(member, buyer, filter, args);
+    String order = switch (filter.sort()) {
+      case NEWEST -> "";
+      case SAVINGS_DESC -> "discount_amount DESC,";
+      case AMOUNT_DESC -> "gross_amount DESC,";
+    };
+    args.add(Math.max(0, offset));
+    args.add(Math.max(1, Math.min(limit, 100)));
+    return jdbc.query("SELECT " + SALE_COLUMNS + " FROM sales WHERE " + where
+        + " ORDER BY " + order + "created_at DESC,id DESC OFFSET ? LIMIT ?", SALE, args.toArray());
+  }
+
+  /** How many sales {@link #memberSales} filters in before paging. */
+  public long memberMatching(UUID member, UUID buyer, PurchaseFilter filter) {
+    var args = new ArrayList<Object>();
+    String where = memberWhere(member, buyer, filter, args);
+    Long count = jdbc.queryForObject("SELECT COUNT(*) FROM sales WHERE " + where, Long.class, args.toArray());
+    return count == null ? 0 : count;
+  }
+
+  /**
+   * The text is LIKE-escaped here and normalized by the database, as the public stores search does; a text that
+   * normalizes to nothing (only tatweel or diacritics) filters nothing.
+   */
+  private static String memberWhere(UUID member, UUID buyer, PurchaseFilter filter, List<Object> args) {
+    var sql = new StringBuilder("member_account_id=?");
+    args.add(member.toString());
+    if (buyer != null) { sql.append(" AND buyer_account_id=?"); args.add(buyer.toString()); }
+    if (filter.from() != null) { sql.append(" AND created_at>=?"); args.add(ts(filter.from())); }
+    if (filter.until() != null) { sql.append(" AND created_at<?"); args.add(ts(filter.until())); }
+    if (filter.text() != null) {
+      String escaped = filter.text().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+      sql.append(" AND (jovx_ar_norm(?)='' OR partner_id::text = ANY(?::text[]) OR EXISTS (SELECT 1 FROM sale_lines l"
+          + " WHERE l.sale_id=sales.id AND jovx_ar_norm(l.name) LIKE '%' || jovx_ar_norm(?) || '%'))");
+      args.add(escaped);
+      args.add(filter.partners().stream().map(UUID::toString).toArray(String[]::new));
+      args.add(escaped);
+    }
+    return sql.toString();
   }
 
   /** Newest first, without cancelled sales: the sales {@link #memberTotals} adds up. */
@@ -228,15 +269,15 @@ public final class SalesRepository {
   }
 
   /**
-   * {purchases, saved} over the completed sales one person of the household bought: a family account, or
-   * the card holder (buyer null: the sales no family account is recorded for, the printed card included).
+   * {purchases, saved, points} over the completed sales one person of the household bought: a family account,
+   * or the card holder (buyer null: the sales no family account is recorded for, the printed card included).
    */
   public long[] buyerTotals(UUID member, UUID buyer) {
     String who = buyer == null ? "buyer_account_id IS NULL" : "buyer_account_id=?";
     Object[] args = buyer == null ? new Object[] {member.toString()} : new Object[] {member.toString(), buyer.toString()};
-    return jdbc.queryForObject("SELECT COUNT(*),COALESCE(SUM(discount_amount),0) FROM sales"
+    return jdbc.queryForObject("SELECT COUNT(*),COALESCE(SUM(discount_amount),0),COALESCE(SUM(points),0) FROM sales"
         + " WHERE member_account_id=? AND " + who + " AND " + COMPLETED,
-        (r, i) -> new long[] {r.getLong(1), r.getLong(2)}, args);
+        (r, i) -> new long[] {r.getLong(1), r.getLong(2), r.getLong(3)}, args);
   }
 
   /** {purchases, saved, points} over the member's completed sales, whoever of the household bought. */

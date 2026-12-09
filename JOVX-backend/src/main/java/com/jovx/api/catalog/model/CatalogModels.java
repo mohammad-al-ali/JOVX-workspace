@@ -20,13 +20,19 @@ public final class CatalogModels {
   /**
    * Public product browsing order; NEWEST is the default. Prices compare the member price. SAVING_DESC is
    * the saved amount, DISCOUNT_PERCENT_DESC the saved share of the price (ties: the larger amount).
+   * RECOMMENDED is the Store's opening order ({@link RecommendedProducts}), ranked by the service.
    */
-  public enum ProductSort { NEWEST, PRICE_ASC, PRICE_DESC, SAVING_DESC, POINTS_DESC, NAME, DISCOUNT_PERCENT_DESC }
+  public enum ProductSort {
+    NEWEST, PRICE_ASC, PRICE_DESC, SAVING_DESC, POINTS_DESC, NAME, DISCOUNT_PERCENT_DESC, RECOMMENDED
+  }
 
-  /** A validated public query: every filter is optional; text is already normalized (ArabicText). */
+  /**
+   * A validated public query: every filter is optional; text is already normalized (ArabicText).
+   * favouritesOf narrows the list to the products that account marked as favourites; null leaves it whole.
+   */
   public record ProductSearch(
       String text, UUID categoryId, UUID cityId, UUID storeId, Long minPrice, Long maxPrice,
-      boolean inStockOnly, ProductSort sort, int offset, int limit) {
+      boolean inStockOnly, UUID favouritesOf, ProductSort sort, int offset, int limit) {
     public static final int DEFAULT_LIMIT = 20, MAX_LIMIT = 50, MAX_OFFSET = 10_000, MAX_TEXT = 100;
   }
 

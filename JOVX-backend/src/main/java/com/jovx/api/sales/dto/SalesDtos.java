@@ -94,7 +94,13 @@ public final class SalesDtos {
       int days, Instant since, long sales, long customers, long grossAmount, long discountAmount, long netAmount,
       long points, List<TopProductView> topProducts) {}
 
-  public record MemberPurchases(long purchases, long totalSavings, long totalPoints, List<SaleView> items) {}
+  /**
+   * purchases, totalSavings and totalPoints are lifetime figures over the completed sales, whatever the filters.
+   * matching: how many sales (cancelled ones included) the filters keep, before paging; items is one page of them.
+   */
+  public record MemberPurchases(
+      long purchases, long totalSavings, long totalPoints, List<SaleView> items,
+      @Schema(description = "How many sales match q/from/to before paging (older servers omit it)") long matching) {}
 
   /**
    * The Home savings card, over every completed sale since the start (a cancelled sale saves nothing).

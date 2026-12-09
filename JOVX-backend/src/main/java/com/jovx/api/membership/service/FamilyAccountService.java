@@ -1,5 +1,6 @@
 package com.jovx.api.membership.service;
 
+import com.jovx.api.catalog.api.ProductFavouriteErasure;
 import com.jovx.api.common.DomainException;
 import com.jovx.api.common.DomainException.Kind;
 import com.jovx.api.membership.dto.MembershipDtos.*;
@@ -43,15 +44,18 @@ public class FamilyAccountService {
   private final ActionLimits limits;
   private final NotificationErasure notifications;
   private final RatingErasure ratings;
+  private final ProductFavouriteErasure favourites;
   private final TransactionTemplate tx;
   private final Clock clock;
 
   public FamilyAccountService(
       MembershipRepository repository, FamilyAccountRepository families, FamilyAccounts accounts,
       AccountDirectory directory, ActorAccess actors, ActionLimits limits, NotificationErasure notifications,
-      RatingErasure ratings, @Qualifier("membershipTransactions") TransactionTemplate tx, Clock clock) {
+      RatingErasure ratings, ProductFavouriteErasure favourites,
+      @Qualifier("membershipTransactions") TransactionTemplate tx, Clock clock) {
     this.repository = repository; this.families = families; this.accounts = accounts; this.directory = directory;
     this.actors = actors; this.limits = limits; this.notifications = notifications; this.ratings = ratings;
+    this.favourites = favourites;
     this.tx = tx; this.clock = clock;
   }
 
@@ -182,6 +186,8 @@ public class FamilyAccountService {
     notifications.eraseAccount(account);
     // Its ratings carry its name, which is gone now (owner default 2026-12-04: erased with the account).
     ratings.eraseAccount(account);
+    // Its product favourites go with it too.
+    favourites.eraseAccount(account);
   }
 
   /** Always the current plan: after a renewal with fewer slots nothing is removed, but nothing can be added. */

@@ -18,11 +18,8 @@ import '../../partners/presentation/partner_details_screen.dart';
 import '../../profile/presentation/profile_screen.dart';
 import '../../rewards/presentation/my_rewards_screen.dart';
 import '../../savings/presentation/savings_screen.dart';
-import '../../store/presentation/store_controller.dart';
-import '../../store/presentation/store_product_screen.dart';
 import '../../store/presentation/store_member_gate.dart';
 import '../../grocery/presentation/grocery_orders_screen.dart';
-import '../../store/presentation/my_orders_entry_screen.dart';
 import '../../support/presentation/support_screen.dart';
 import '../../partner_mode/data/partner_repository.dart';
 import '../../partner_mode/presentation/partner_login_screen.dart';
@@ -943,25 +940,10 @@ Future<bool> openNotificationPayload(
     return true;
   }
 
-  if (action == 'product') {
-    if (value.isEmpty) return _openShellTab(context, 2);
-    final store = JovxStoreController.shared(app: controller);
-    // Start loading immediately but do not block navigation. The product
-    // screen renders a compact loader until the catalog is ready.
-    final initializeFuture = store.initialize();
-    unawaited(initializeFuture);
-    unawaited(Navigator.push<void>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => StoreProductScreen(
-          store: store,
-          productCode: value,
-          onRequireLogin: () => requireStoreMemberLogin(context, controller),
-        ),
-      ),
-    ));
-    return true;
-  }
+  // The Store lists the server's products and a product is bought at the
+  // partner's sale point: the old product page (and its cart) is retired, and
+  // its product codes are not the server's, so the Store itself opens.
+  if (action == 'product') return _openShellTab(context, 2);
 
   if (action == 'grocery_order' || action == 'grocery_orders') {
     if (!controller.loggedIn) {
@@ -975,28 +957,9 @@ Future<bool> openNotificationPayload(
     return true;
   }
 
-  if (action == 'order' || action == 'orders') {
-    if (!controller.loggedIn) {
-      await requireStoreMemberLogin(context, controller);
-      return true;
-    }
-    final store = JovxStoreController.shared(app: controller);
-    // StoreOrdersScreen already loads orders in initState. Let catalog/local
-    // store initialization proceed concurrently instead of serially delaying
-    // the route transition.
-    final initializeFuture = store.initialize();
-    unawaited(initializeFuture);
-    unawaited(Navigator.push<void>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => MyOrdersEntryScreen(
-          controller: store.app,
-          initialOrderId: value.isEmpty ? null : value,
-        ),
-      ),
-    ));
-    return true;
-  }
+  // The old Store orders page is retired with its cart (owner, 2026-12-07):
+  // an order notification opens the app where it is, and no page.
+  if (action == 'order' || action == 'orders') return false;
 
   return false;
 }

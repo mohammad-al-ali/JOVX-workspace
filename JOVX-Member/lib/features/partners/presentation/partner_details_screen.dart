@@ -18,16 +18,16 @@ import '../../partner_ratings/data/api_partner_ratings_repository.dart';
 import '../../partner_ratings/domain/partner_ratings_repository.dart';
 import '../../partner_ratings/presentation/partner_ratings_controller.dart';
 import '../../partner_ratings/presentation/partner_ratings_section.dart';
-import '../../store/domain/store_models.dart';
-import '../../store/presentation/store_controller.dart';
-import '../../store/presentation/store_product_screen.dart';
-import '../../store/presentation/store_widgets.dart';
-import '../../store/presentation/store_member_gate.dart';
+import '../../store/data/store_products_repository.dart';
+import '../../store/presentation/store_products_controller.dart';
+import '../data/partner_directory_repository.dart';
+import '../data/partner_products_source.dart';
 import '../domain/partner_directory.dart';
 import '../domain/partner_experience_utils.dart';
 import 'partner_cover_template.dart';
 import 'partner_tier_frame.dart';
 import 'partner_offer_card.dart';
+import 'partner_products_section.dart';
 import 'package:jovx_flutter_clean/core/utils/jovx_currency.dart';
 import '../../../core/design/jovx_spacing.dart';
 import '../../../core/widgets/jovx_snack.dart';
@@ -49,6 +49,16 @@ class PartnerDetailsScreen extends StatefulWidget {
   /// Replaces the API-backed ratings repository in tests.
   final PartnerRatingsRepository? ratingsRepository;
 
+  /// The partner's stores on the Spring API, when the caller knows them (the
+  /// directory does). Null makes the page look them up in the directory.
+  final List<String>? springStoreIds;
+
+  /// Replaces the API-backed products of the partner in tests.
+  final StoreProductsSource? productsSource;
+
+  /// Replaces the API-backed directory the stores are looked up in, in tests.
+  final PartnerDirectoryRepository? directory;
+
   const PartnerDetailsScreen({
     super.key,
     required this.controller,
@@ -58,6 +68,9 @@ class PartnerDetailsScreen extends StatefulWidget {
     this.springPartnerId,
     this.tier,
     this.ratingsRepository,
+    this.springStoreIds,
+    this.productsSource,
+    this.directory,
   });
 
   @override
@@ -67,12 +80,26 @@ class PartnerDetailsScreen extends StatefulWidget {
 class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
   static final Map<String, Color> _partnerAccentCache = <String, Color>{};
 
-  final TextEditingController _storeSearchController = TextEditingController();
+  /// How close to the end of the products the next page is asked for.
+  static const _loadAheadPixels = 700.0;
+
+  final ScrollController _scroll = ScrollController();
   Color? _partnerAccent;
   int _selectedTab = 0;
-  String _storeCategory = 'الكل';
-  String _storeSort = 'recommended';
-  String _storeQuery = '';
+
+  /// The partner's products from the server; null until its stores are known.
+  StoreProductsController? _products;
+
+  /// The products tab stays once the partner showed products, whatever the
+  /// member searches for afterwards.
+  bool _hasProducts = false;
+
+  /// The first read of the products failed: the tab shows with a retry
+  /// instead of the partner looking as if it sold nothing.
+  bool _productsUnknown = false;
+
+  /// How many products the partner has, before any search or filter.
+  int? _productCount;
 
   /// Kept here so the ratings survive scrolling and tab changes.
   PartnerRatingsController? _ratings;
@@ -93,10 +120,6 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
   Color get _accentSoft => _partnerAccent == null
       ? JovxColors.mintSoft
       : Color.lerp(JovxColors.softWhite, _accentColor, .12)!;
-
-  Color get _accentSurface => _partnerAccent == null
-      ? JovxColors.white
-      : Color.lerp(JovxColors.white, _accentColor, .035)!;
 
   Color get _accentLine => _partnerAccent == null
       ? JovxColors.lightGray
@@ -122,6 +145,67 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
     }
     unawaited(_loadPartnerAccent());
     _scheduleInitialData();
+    _scroll.addListener(_loadMoreProductsNearTheEnd);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_openProducts());
+    });
+  }
+
+  /// Reads the first page of the partner's products; the products tab shows
+  /// once there is one.
+  Future<void> _openProducts() async {
+    var source = widget.productsSource;
+    if (source == null) {
+      final stores =
+          widget.springStoreIds ??
+          await partnerStoreIds(
+            partner,
+            widget.directory ?? const SpringPartnerDirectoryRepository(),
+          );
+      if (!mounted || stores.isEmpty) return;
+      source = PartnerProductsSource.of(stores);
+    }
+    final products = StoreProductsController(source: source)
+      ..addListener(_productsChanged);
+    _products = products;
+    await products.open();
+  }
+
+  void _productsChanged() {
+    final products = _products;
+    if (products == null || !mounted) return;
+    setState(() {
+      if (products.products.isNotEmpty) {
+        _hasProducts = true;
+        _productsUnknown = false;
+      } else if (products.failed) {
+        _productsUnknown = !_hasProducts;
+      } else if (!products.loading && !products.query.narrowed) {
+        // The server answered: the partner has no product.
+        _productsUnknown = false;
+        if (!_hasProducts) _selectedTab = 0;
+      }
+      if (!products.query.narrowed && products.total != null) {
+        _productCount = products.total;
+      }
+    });
+  }
+
+  /// Asks for the next page once the member is near the end of the products.
+  /// A page that failed waits for the member's retry instead.
+  void _loadMoreProductsNearTheEnd() {
+    final products = _products;
+    if (products == null ||
+        _selectedTab != 1 ||
+        !_scroll.hasClients ||
+        !products.hasMore ||
+        products.loading ||
+        products.failed) {
+      return;
+    }
+    if (_scroll.position.extentAfter < _loadAheadPixels) {
+      unawaited(products.loadMore());
+    }
   }
 
   void _scheduleInitialData() {
@@ -129,9 +213,6 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
       if (!mounted) return;
       if (controller.loggedIn && controller.experience == null) {
         unawaited(controller.loadExperience());
-      }
-      if (controller.storeProducts == null) {
-        unawaited(controller.loadStore());
       }
     });
   }
@@ -149,7 +230,10 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
 
   @override
   void dispose() {
-    _storeSearchController.dispose();
+    _scroll.dispose();
+    _products
+      ?..removeListener(_productsChanged)
+      ..dispose();
     _ratings?.dispose();
     super.dispose();
   }
@@ -322,15 +406,12 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
         final showFirstSavingHint =
             controller.loggedIn && !hasMemberValue && hasOfferValue;
         final visibleBranches = _visibleBranches;
-        final partnerProducts = (controller.storeProducts ?? const <StoreProduct>[])
-            .where((product) => product.partnerId == partner.id)
-            .toList();
-        final hasStore = partnerProducts.isNotEmpty;
-
-        // If products disappear after a refresh, never leave the user on a dead tab.
-        if (!hasStore && _selectedTab == 1) {
+        final store = _products;
+        final hasStore = store != null && (_hasProducts || _productsUnknown);
+        if (hasStore && _selectedTab == 1) {
+          // A page shorter than the screen leaves nothing to scroll: ask on.
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && _selectedTab == 1) setState(() => _selectedTab = 0);
+            if (mounted) _loadMoreProductsNearTheEnd();
           });
         }
 
@@ -354,6 +435,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
             child: SafeArea(
               bottom: false,
               child: CustomScrollView(
+                controller: _scroll,
                 slivers: [
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -372,11 +454,11 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
                     child: _partnerTabs(
                       context,
                       hasStore: hasStore,
-                      productCount: partnerProducts.length,
+                      productCount: _productCount,
                     ),
                   ),
                 ),
-                if (_selectedTab == 0 || !hasStore)
+                if (_selectedTab == 0 || store == null || !hasStore)
                   ..._overviewSlivers(
                     context,
                     stat: stat,
@@ -386,7 +468,12 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
                     visibleBranches: visibleBranches,
                   )
                 else
-                  ..._storeSlivers(context, partnerProducts),
+                  PartnerProductsSection(
+                    store: store,
+                    partnerName: partner.name,
+                    accent: _accentColor,
+                    accentSoft: _accentSoft,
+                  ),
                 const SliverToBoxAdapter(child: SizedBox(height: 34)),
                 ],
               ),
@@ -400,7 +487,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
   Widget _partnerTabs(
     BuildContext context, {
     required bool hasStore,
-    required int productCount,
+    required int? productCount,
   }) {
     Widget tab({
       required int index,
@@ -582,455 +669,6 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
         sliver: SliverList(delegate: SliverChildListDelegate(children)),
       ),
     ];
-  }
-
-  List<Widget> _storeSlivers(
-    BuildContext context,
-    List<StoreProduct> allProducts,
-  ) {
-    final categories = <String>{
-      for (final product in allProducts)
-        if (product.category.trim().isNotEmpty) product.category.trim(),
-    }.toList()
-      ..sort();
-
-    if (_storeCategory != 'الكل' && !categories.contains(_storeCategory)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _storeCategory != 'الكل') {
-          setState(() => _storeCategory = 'الكل');
-        }
-      });
-    }
-
-    final query = _storeQuery.trim().toLowerCase();
-    var products = allProducts.where((product) {
-      final categoryMatches =
-          _storeCategory == 'الكل' || product.category.trim() == _storeCategory;
-      if (!categoryMatches) return false;
-      if (query.isEmpty) return true;
-      return product.name.toLowerCase().contains(query) ||
-          product.category.toLowerCase().contains(query) ||
-          product.brand.toLowerCase().contains(query) ||
-          product.description.toLowerCase().contains(query);
-    }).toList();
-
-    switch (_storeSort) {
-      case 'price_low':
-        products.sort((a, b) => a
-            .effectivePrice(member: controller.loggedIn)
-            .compareTo(b.effectivePrice(member: controller.loggedIn)));
-        break;
-      case 'price_high':
-        products.sort((a, b) => b
-            .effectivePrice(member: controller.loggedIn)
-            .compareTo(a.effectivePrice(member: controller.loggedIn)));
-        break;
-      case 'discount':
-        products.sort((a, b) => b.discountPercent.compareTo(a.discountPercent));
-        break;
-      default:
-        products.sort((a, b) {
-          if (a.featured != b.featured) return a.featured ? -1 : 1;
-          if (a.stock <= 0 && b.stock > 0) return 1;
-          if (b.stock <= 0 && a.stock > 0) return -1;
-          return a.name.compareTo(b.name);
-        });
-    }
-
-    return [
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-        sliver: SliverToBoxAdapter(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: _accentSoft,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(
-                      Icons.storefront_rounded,
-                      color: _accentColor,
-                      size: 22,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'متجر ${partner.name}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: JovxColors.evergreen,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${allProducts.length} ${allProducts.length == 1 ? 'منتج' : 'منتجات'} متاحة',
-                          style: const TextStyle(
-                            color: JovxColors.gray,
-                            fontSize: 10.8,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: _storeSearchController,
-                onChanged: (value) => setState(() => _storeQuery = value),
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: 'ابحث داخل متجر ${partner.name}',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  suffixIcon: _storeQuery.trim().isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: 'مسح البحث',
-                          onPressed: () {
-                            _storeSearchController.clear();
-                            setState(() => _storeQuery = '');
-                          },
-                          icon: const Icon(Icons.close_rounded),
-                        ),
-                  filled: true,
-                  fillColor: _accentSurface,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 13),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(JovxRadii.md),
-                    borderSide: BorderSide(color: _accentLine),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(JovxRadii.md),
-                    borderSide: BorderSide(color: _accentLine),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(JovxRadii.md),
-                    borderSide: BorderSide(
-                      color: _accentColor,
-                      width: 1.4,
-                    ),
-                  ),
-                ),
-              ),
-              if (categories.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                SizedBox(
-                  height: 38,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: categories.length + 1,
-                    separatorBuilder: (_, __) => const SizedBox(width: 7),
-                    itemBuilder: (context, index) {
-                      final value = index == 0 ? 'الكل' : categories[index - 1];
-                      return _StoreCategoryChip(
-                        label: value,
-                        selected: _storeCategory == value,
-                        selectedColor: _accentDeep,
-                        onTap: () => setState(() => _storeCategory = value),
-                      );
-                    },
-                  ),
-                ),
-              ],
-              const SizedBox(height: 13),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      products.isEmpty
-                          ? 'لا توجد نتائج'
-                          : '${products.length} ${products.length == 1 ? 'نتيجة' : 'نتائج'}',
-                      style: const TextStyle(
-                        color: JovxColors.ink,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  PopupMenuButton<String>(
-                    initialValue: _storeSort,
-                    tooltip: 'ترتيب المنتجات',
-                    onSelected: (value) => setState(() => _storeSort = value),
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'recommended', child: Text('المقترحة أولًا')),
-                      PopupMenuItem(value: 'price_low', child: Text('السعر: الأقل أولًا')),
-                      PopupMenuItem(value: 'price_high', child: Text('السعر: الأعلى أولًا')),
-                      PopupMenuItem(value: 'discount', child: Text('أكبر خصم أولًا')),
-                    ],
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: JovxColors.white,
-                        borderRadius: BorderRadius.circular(JovxRadii.sm),
-                        border: Border.all(color: JovxColors.lightGray),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.swap_vert_rounded, size: 17, color: JovxColors.emerald),
-                          SizedBox(width: 5),
-                          Text(
-                            'ترتيب',
-                            style: TextStyle(
-                              color: JovxColors.ink,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-      if (products.isEmpty)
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-          sliver: SliverToBoxAdapter(child: _storeEmptyState()),
-        )
-      else
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          sliver: SliverGrid(
-            delegate: SliverChildBuilderDelegate(
-              (context, index) => _partnerProductGridCard(context, products[index]),
-              childCount: products.length,
-              addAutomaticKeepAlives: false,
-            ),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: .66,
-            ),
-          ),
-        ),
-    ];
-  }
-
-  Widget _storeEmptyState() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 26),
-      decoration: BoxDecoration(
-        color: JovxColors.white,
-        borderRadius: BorderRadius.circular(JovxRadii.lg),
-        border: Border.all(color: JovxColors.lightGray),
-      ),
-      child: const Column(
-        children: [
-          Icon(Icons.search_off_rounded, size: 34, color: JovxColors.gray),
-          SizedBox(height: 9),
-          Text(
-            'ما لقينا منتجات بهذه المواصفات',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: JovxColors.ink,
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          SizedBox(height: 4),
-          Text(
-            'غيّر البحث أو التصنيف وشوف باقي منتجات الشريك.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: JovxColors.gray,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _partnerProductGridCard(BuildContext context, StoreProduct product) {
-    final price = product.effectivePrice(member: controller.loggedIn);
-    final hasMemberPrice = controller.loggedIn &&
-        product.memberPrice != null &&
-        product.memberPrice! < product.price;
-    final saving = hasMemberPrice ? product.memberSaving : 0;
-
-    return Material(
-      color: Colors.white,
-      clipBehavior: Clip.antiAlias,
-      borderOnForeground: true,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
-        side: const BorderSide(color: Color(0xFFD5DED5), width: 1.2),
-      ),
-      child: InkWell(
-        onTap: () => _openStoreProduct(context, product),
-        borderRadius: BorderRadius.circular(22),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              flex: 6,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ClipRRect(
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(21)),
-                    child: StoreProductImage(
-                      product: product,
-                      width: double.infinity,
-                      height: double.infinity,
-                    ),
-                  ),
-                  if (product.discountPercent > 0)
-                    PositionedDirectional(
-                      start: 8,
-                      top: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: JovxColors.warmAccent,
-                          borderRadius: BorderRadius.circular(JovxRadii.pill),
-                        ),
-                        child: Text(
-                          '${product.discountPercent}%',
-                          textDirection: TextDirection.ltr,
-                          style: const TextStyle(
-                            color: JovxColors.evergreen,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (product.stock <= 0)
-                    PositionedDirectional(
-                      end: 8,
-                      top: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: .94),
-                          borderRadius: BorderRadius.circular(JovxRadii.pill),
-                        ),
-                        child: const Text(
-                          'نفد',
-                          style: TextStyle(
-                            color: JovxColors.error,
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            Expanded(
-              flex: 5,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      product.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: JovxColors.ink,
-                        fontSize: 12.2,
-                        fontWeight: FontWeight.w700,
-                        height: 1.2,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      storeMoney(price),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: JovxColors.emerald,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    if (hasMemberPrice) ...[
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              storeMoney(product.price),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: JovxColors.gray,
-                                fontSize: 9.2,
-                                fontWeight: FontWeight.w700,
-                                decoration: TextDecoration.lineThrough,
-                              ),
-                            ),
-                          ),
-                          if (saving > 0)
-                            Text(
-                              'وفّرت ${storeMoney(saving)}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: JovxColors.success,
-                                fontSize: 8.8,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _openStoreProduct(
-    BuildContext context,
-    StoreProduct product,
-  ) async {
-    final store = JovxStoreController.shared(app: controller);
-    await store.initialize();
-    if (!context.mounted) {
-      return;
-    }
-
-    await Navigator.push<void>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => StoreProductScreen(
-          store: store,
-          productCode: product.id,
-          onRequireLogin: () => requireStoreMemberLogin(context, controller),
-        ),
-      ),
-    );
   }
 
   Widget _memberValue(
@@ -2111,49 +1749,6 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
   }
 }
 
-
-class _StoreCategoryChip extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final Color selectedColor;
-  final VoidCallback onTap;
-
-  const _StoreCategoryChip({
-    required this.label,
-    required this.selected,
-    required this.selectedColor,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(JovxRadii.pill),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-        decoration: BoxDecoration(
-          color: selected ? selectedColor : JovxColors.white,
-          borderRadius: BorderRadius.circular(JovxRadii.pill),
-          border: Border.all(
-            color: selected ? selectedColor : JovxColors.lightGray,
-          ),
-        ),
-        child: Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: selected ? Colors.white : JovxColors.ink,
-            fontSize: 10.8,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class _HeroActionButton extends StatelessWidget {
   final String tooltip;
