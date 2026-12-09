@@ -80,26 +80,26 @@ SavingsSnapshot savingsSnapshotFromApi(
       'month_savings_syp': sum(thisMonth, (sale) => sale.discountAmount),
       'month_transactions': thisMonth.length,
     },
-    'rows': [
-      for (final sale in sales)
-        {
-          'id': sale.id ?? '',
-          'source': 'partner',
-          'partner_name': sale.partnerName ?? sale.storeName ?? '',
-          'branch_name': sale.storeName ?? '',
-          'gross_syp': sale.grossAmount ?? 0,
-          'discount_syp': sale.discountAmount ?? 0,
-          'net_syp': sale.netAmount ?? 0,
-          'paid_total_syp': sale.netAmount ?? 0,
-          'status': sale.status == spring.SaleViewStatus.cancelled
-              ? 'reversed'
-              : 'confirmed',
-          'confirmed_at': sale.createdAt?.toIso8601String(),
-          'reversed_at': sale.cancelledAt?.toIso8601String(),
-        },
-    ],
+    'rows': [for (final sale in sales) savingsRowJson(sale)],
   });
 }
+
+/// One purchase as a history row of the savings screens.
+Map<String, Object?> savingsRowJson(spring.SaleView sale) => {
+  'id': sale.id ?? '',
+  'source': 'partner',
+  'partner_name': sale.partnerName ?? sale.storeName ?? '',
+  'branch_name': sale.storeName ?? '',
+  'gross_syp': sale.grossAmount ?? 0,
+  'discount_syp': sale.discountAmount ?? 0,
+  'net_syp': sale.netAmount ?? 0,
+  'paid_total_syp': sale.netAmount ?? 0,
+  'status': sale.status == spring.SaleViewStatus.cancelled
+      ? 'reversed'
+      : 'confirmed',
+  'confirmed_at': sale.createdAt?.toIso8601String(),
+  'reversed_at': sale.cancelledAt?.toIso8601String(),
+};
 
 String savingsErrorText(JovxApiException error) {
   switch (error.code) {
