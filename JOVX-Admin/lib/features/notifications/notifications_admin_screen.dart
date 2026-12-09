@@ -445,15 +445,12 @@ class _NotificationComposerState extends State<_NotificationComposer> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اختر موعداً مستقبلياً صالحاً للإرسال.')));
       return;
     }
-    if (const {'partner', 'product', 'support'}.contains(actionType) &&
+    if (const {'partner', 'support'}.contains(actionType) &&
         actionValue.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('اختر وجهة الإشعار أولاً.')),
       );
       return;
-    }
-    if (actionType == 'order' && actionValue.text.trim().isEmpty) {
-      actionValue.text = 'orders';
     }
     if (['member_group','partner_group'].contains(audienceType) && selectedRecipients.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اختر مستلماً واحداً على الأقل.'))); return;
@@ -536,8 +533,12 @@ class _NotificationComposerState extends State<_NotificationComposer> {
                 DropdownButtonFormField<String>(
                   initialValue: actionType,
                   decoration: const InputDecoration(labelText: 'الوجهة عند الضغط'),
+                  // No order or single-product destination: the member app's old
+                  // Store pages are retired (owner, 2026-12-08) and the Store
+                  // destination opens the new one. _actionName still names both
+                  // for notifications sent before.
                   items: const {
-                    'home': 'الرئيسية', 'partner': 'شريك', 'offer': 'عرض/شريك', 'product': 'منتج', 'order': 'طلباتي',
+                    'home': 'الرئيسية', 'partner': 'شريك', 'offer': 'عرض/شريك',
                     'prize': 'الجوائز', 'membership': 'العضوية', 'store': 'المتجر', 'support': 'الدعم', 'none': 'بدون وجهة'
                   }.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value))).toList(),
                   onChanged: (v) => setState(() {
@@ -546,7 +547,7 @@ class _NotificationComposerState extends State<_NotificationComposer> {
                     actionValueLabel = '';
                   }),
                 ),
-                if (const {'partner', 'offer', 'product', 'support'}.contains(actionType)) ...[
+                if (const {'partner', 'offer', 'support'}.contains(actionType)) ...[
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
                     onPressed: () async {
@@ -665,14 +666,6 @@ class _NotificationDestinationPickerState
               .where((r) => s(r['status']) == 'active')
               .toList(growable: false);
           break;
-        case 'product':
-          data = await widget.repository.store();
-          rows = mapList(data['products'])
-              .where((r) =>
-                  s(r['status']) == 'published' &&
-                  s(r['public_code']).isNotEmpty)
-              .toList(growable: false);
-          break;
         case 'support':
           data = await widget.repository.support();
           rows = mapList(data['rows']);
@@ -696,11 +689,6 @@ class _NotificationDestinationPickerState
           'value': s(row['id']),
           'label': s(row['name'], 'شريك JOVX'),
         };
-      case 'product':
-        return {
-          'value': s(row['public_code']),
-          'label': '${s(row['name'], 'منتج')} · ${s(row['seller_name'])}',
-        };
       case 'support':
         final member = mapOf(row['member']);
         return {
@@ -718,8 +706,6 @@ class _NotificationDestinationPickerState
       case 'partner':
       case 'offer':
         return s(row['name'], 'شريك JOVX');
-      case 'product':
-        return s(row['name'], 'منتج');
       case 'support':
         return s(row['subject'], 'تذكرة دعم');
       default:
@@ -735,8 +721,6 @@ class _NotificationDestinationPickerState
         return branches.isEmpty
             ? s(row['slug'])
             : branches.map((b) => s(b['city'], s(b['name']))).where((x) => x.isNotEmpty).join(' · ');
-      case 'product':
-        return '${s(row['seller_name'])} · ${s(row['public_code'])}';
       case 'support':
         final member = mapOf(row['member']);
         return '${s(member['full_name'])} · ${s(member['member_number'])} · ${s(row['status'])}';
@@ -789,11 +773,9 @@ class _NotificationDestinationPickerState
                                 return ListTile(
                                   leading: CircleAvatar(
                                     child: Icon(
-                                      widget.actionType == 'product'
-                                          ? Icons.inventory_2_outlined
-                                          : widget.actionType == 'support'
-                                              ? Icons.support_agent
-                                              : Icons.storefront_outlined,
+                                      widget.actionType == 'support'
+                                          ? Icons.support_agent
+                                          : Icons.storefront_outlined,
                                     ),
                                   ),
                                   title: Text(
@@ -819,7 +801,6 @@ class _NotificationDestinationPickerState
 String _destinationPickerLabel(String actionType) => switch (actionType) {
       'partner' => 'اختر الشريك',
       'offer' => 'اختر الشريك المرتبط بالعرض (اختياري)',
-      'product' => 'اختر المنتج',
       'support' => 'اختر تذكرة الدعم',
       _ => 'اختر الوجهة',
     };
