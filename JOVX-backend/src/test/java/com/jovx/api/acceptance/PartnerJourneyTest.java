@@ -1663,6 +1663,105 @@ class PartnerJourneyTest {
         assertEquals(204,call("PUT","/api/v1/partner/stores/"+store+"/status",Map.of("status","SUSPENDED"),owner.access()).status());
         assertEquals(0,call("GET",base,null,null).json().path("total").asLong(),"a suspended store disappears");
     }
+    Map<String,Boolean> favouriteFlags(Response page){
+        var out=new LinkedHashMap<String,Boolean>();
+        for(var n:page.json().path("items")){assertTrue(n.path("favourite").isBoolean(),"the member list always tells");out.put(n.path("name").asString(),n.path("favourite").asBoolean());}
+        return out;
+    }
+    @Test void membersAndFamilyAccountsMarkProductFavouritesAndTheStoreListNarrowsToTheirOwn() throws Exception {
+        String root=superAccess();var owner=partner();String store=owner.created().text("storeId");
+        String kunafa=named(root,owner,"كنافة مفضلة",30000,600,null,true);
+        String burger=named(root,owner,"برغر مفضل",10000,900,null,true);
+        String juice=named(root,owner,"عصير عادي",5000,100,null,true);
+        String pending=named(root,owner,"منتج معلّق",1000,20,null,false);
+        var m=claimedMember(root,plan(root,"مفضلة "+UUID.randomUUID(),6,true));String member=login(m.phone(),"048291").access();
+        String saraPhone=nextPhone();
+        var made=call("POST","/api/v1/member/family-accounts",Map.of("requestId",UUID.randomUUID(),"name","سارة","phone",saraPhone,"pin","135790"),member);
+        assertEquals(201,made.status(),made.json().toString());String sara=login(saraPhone,"135790").access();
+        String list="/api/v1/member/products?storeId="+store,mine=list+"&favouritesOnly=true",favourite="/api/v1/member/products/%s/favourite";
+
+        // Guests and partners have no favourites; the public list stays open and carries no flag.
+        assertEquals(401,call("GET",list,null,null).status());
+        assertEquals(401,call("PUT",favourite.formatted(kunafa),null,null).status());
+        assertEquals(401,call("DELETE",favourite.formatted(kunafa),null,null).status());
+        assertEquals(403,call("GET",list,null,owner.access()).status());
+        assertEquals(403,call("PUT",favourite.formatted(kunafa),null,owner.access()).status());
+        assertEquals(403,call("DELETE",favourite.formatted(kunafa),null,owner.access()).status());
+        var open=call("GET","/api/v1/public/products?storeId="+store,null,null);
+        assertEquals(3,open.json().path("total").asLong());
+        for(var item:open.json().path("items"))assertTrue(item.path("favourite").isMissingNode()||item.path("favourite").isNull(),"guests get no flag");
+
+        // Nothing marked yet: the member list is the public one with every flag false.
+        var before=call("GET",list+"&sort=PRICE_ASC",null,member);
+        assertEquals(200,before.status(),before.json().toString());assertEquals(3,before.json().path("total").asLong());
+        assertEquals(List.of("عصير عادي","برغر مفضل","كنافة مفضلة"),names(before));
+        assertEquals(Set.of(false),new HashSet<>(favouriteFlags(before).values()));
+        assertEquals(4500,before.json().path("items").get(0).path("memberPriceAmount").asLong(),"the same items as the public list");
+        assertEquals(0,call("GET",mine,null,member).json().path("total").asLong());
+
+        // Marking twice is one favourite, and each account has its own.
+        assertEquals(204,call("PUT",favourite.formatted(kunafa),null,member).status());
+        assertEquals(204,call("PUT",favourite.formatted(kunafa),null,member).status());
+        assertEquals(204,call("PUT",favourite.formatted(juice),null,member).status());
+        assertEquals(204,call("PUT",favourite.formatted(burger),null,sara).status());
+        assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM product_favourites WHERE product_id=?",Integer.class,kunafa));
+        var flags=new LinkedHashMap<String,Boolean>();flags.put("عصير عادي",true);flags.put("برغر مفضل",false);flags.put("كنافة مفضلة",true);
+        assertEquals(flags,favouriteFlags(call("GET",list+"&sort=PRICE_ASC",null,member)));
+        assertEquals(List.of("عصير عادي","كنافة مفضلة"),names(call("GET",mine+"&sort=PRICE_ASC",null,member)));
+        assertEquals(List.of("برغر مفضل"),names(call("GET",mine,null,sara)));
+        assertEquals(Map.of("برغر مفضل",true),favouriteFlags(call("GET",mine,null,sara)));
+
+        // The favourites keep every filter, the paging and the recommended order of the day.
+        var recommended=call("GET",mine+"&sort=RECOMMENDED",null,member);
+        assertEquals(200,recommended.status(),recommended.json().toString());assertEquals(2,recommended.json().path("total").asLong());
+        assertEquals(Set.of("عصير عادي","كنافة مفضلة"),new HashSet<>(names(recommended)));
+        assertEquals(Set.of(true),new HashSet<>(favouriteFlags(recommended).values()));
+        assertEquals(3,call("GET",list+"&sort=RECOMMENDED",null,member).json().path("total").asLong());
+        assertEquals(List.of("كنافة مفضلة"),names(call("GET",mine+"&q="+enc("كُنافه"),null,member)));
+        assertEquals(List.of("عصير عادي"),names(call("GET",mine+"&maxPrice=5000",null,member)));
+        var paged=call("GET",mine+"&sort=PRICE_ASC&limit=1&offset=1",null,member);
+        assertEquals(2,paged.json().path("total").asLong());assertEquals(List.of("كنافة مفضلة"),names(paged));
+        for(String bad:List.of("&sort=CHEAPEST","&limit=51","&offset=-1")){
+            var refused=call("GET",mine+bad,null,member);
+            assertEquals(400,refused.status(),bad);assertEquals("INVALID_QUERY",refused.text("code"),bad);
+        }
+
+        // Only a product members can see is marked.
+        for(String id:List.of(pending,UUID.randomUUID().toString())){
+            var refused=call("PUT",favourite.formatted(id),null,member);
+            assertEquals(404,refused.status(),id);assertEquals("PRODUCT_NOT_FOUND",refused.text("code"),id);
+        }
+        assertEquals(400,call("PUT",favourite.formatted("not-an-id"),null,member).status());
+
+        // A favourite the partner hides leaves the list and cannot be marked; shown again, it is a favourite again.
+        call("PUT","/api/v1/partner/products/"+juice+"/published",Map.of("published",false),owner.access());
+        assertEquals(List.of("كنافة مفضلة"),names(call("GET",mine,null,member)));
+        assertEquals("PRODUCT_NOT_FOUND",call("PUT",favourite.formatted(juice),null,sara).text("code"));
+        call("PUT","/api/v1/partner/products/"+juice+"/published",Map.of("published",true),owner.access());
+        assertEquals(2,call("GET",mine,null,member).json().path("total").asLong());
+
+        // Dropping is always possible and repeating it changes nothing.
+        call("PUT","/api/v1/partner/products/"+juice+"/published",Map.of("published",false),owner.access());
+        assertEquals(204,call("DELETE",favourite.formatted(juice),null,member).status(),"also while it is hidden");
+        assertEquals(204,call("DELETE",favourite.formatted(juice),null,member).status());
+        assertEquals(204,call("DELETE",favourite.formatted(UUID.randomUUID()),null,member).status());
+        call("PUT","/api/v1/partner/products/"+juice+"/published",Map.of("published",true),owner.access());
+        assertEquals(List.of("كنافة مفضلة"),names(call("GET",mine,null,member)));
+        assertEquals(false,favouriteFlags(call("GET",list,null,member)).get("عصير عادي"));
+
+        // A deleted product is gone from the favourites; a suspended store hides the rest.
+        assertEquals(204,call("DELETE","/api/v1/partner/products/"+kunafa,null,owner.access()).status());
+        assertEquals(0,call("GET",mine,null,member).json().path("total").asLong());
+        assertEquals("PRODUCT_NOT_FOUND",call("PUT",favourite.formatted(kunafa),null,member).text("code"));
+        assertEquals(204,call("PUT","/api/v1/partner/stores/"+store+"/status",Map.of("status","SUSPENDED"),owner.access()).status());
+        assertEquals(0,call("GET",mine,null,sara).json().path("total").asLong());
+        assertEquals("PRODUCT_NOT_FOUND",call("PUT",favourite.formatted(burger),null,member).text("code"));
+
+        // Removing the family account removes its favourites.
+        assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM product_favourites WHERE product_id=?",Integer.class,burger));
+        assertEquals(204,call("DELETE","/api/v1/member/family-accounts/"+made.text("id"),null,member).status());
+        assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM product_favourites WHERE product_id=?",Integer.class,burger));
+    }
     @Test void homeTopDiscountsShowOnlyEligibleProductsOncePerPartnerAndTheSearchSortsByPercent() throws Exception {
         String root=superAccess();var owner=partner();String store=owner.created().text("storeId");
         named(root,owner,"خصم تلقائي",10000,200,null,true);
