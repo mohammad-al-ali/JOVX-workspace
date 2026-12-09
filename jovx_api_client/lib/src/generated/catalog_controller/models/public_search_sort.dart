@@ -11,7 +11,8 @@ enum PublicSearchSortValue {
   savingDesc("SAVING_DESC"),
   pointsDesc("POINTS_DESC"),
   name2("NAME"),
-  discountPercentDesc("DISCOUNT_PERCENT_DESC");
+  discountPercentDesc("DISCOUNT_PERCENT_DESC"),
+  recommended("RECOMMENDED");
 
   const PublicSearchSortValue(this.value);
   final String value;
@@ -33,6 +34,9 @@ sealed class PublicSearchSort {
   static const name2 = PublicSearchSortKnown(PublicSearchSortValue.name2);
   static const discountPercentDesc = PublicSearchSortKnown(
     PublicSearchSortValue.discountPercentDesc,
+  );
+  static const recommended = PublicSearchSortKnown(
+    PublicSearchSortValue.recommended,
   );
   factory PublicSearchSort.fromJson(Object? json) {
     if (!(json is String)) {

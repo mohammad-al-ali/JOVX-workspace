@@ -1,133 +1,73 @@
 import 'package:flutter/material.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_motion.dart';
-import '../domain/store_models.dart';
-import 'store_controller.dart';
-import 'store_widgets.dart';
+import '../../home/domain/home_offer.dart';
+import '../../home/presentation/home_discount_card.dart' show HomeOfferImage;
+import '../domain/store_catalog.dart';
 import 'store_grid_layout.dart';
 import 'jovx_product_card.dart';
+import '../../../core/localization/jovx_store_search_strings.dart';
+import '../../../core/localization/jovx_store_strings.dart';
+import '../../../core/widgets/jovx_search_row.dart';
 import '../../../core/design/jovx_radius.dart';
 
-enum StoreSortMode { recommended, highestDiscount, lowestPrice, newestName }
-
+/// What the filter sheet holds: the stock switch and the order. The server
+/// applies both.
 class StoreFilterState {
   final bool inStockOnly;
-  final bool discountedOnly;
-  final StoreSortMode sort;
+  final StoreOrder order;
 
   const StoreFilterState({
     this.inStockOnly = false,
-    this.discountedOnly = false,
-    this.sort = StoreSortMode.recommended,
+    this.order = StoreOrder.recommended,
   });
 
-  StoreFilterState copyWith({
-    bool? inStockOnly,
-    bool? discountedOnly,
-    StoreSortMode? sort,
-  }) => StoreFilterState(
+  StoreFilterState copyWith({bool? inStockOnly, StoreOrder? order}) =>
+      StoreFilterState(
         inStockOnly: inStockOnly ?? this.inStockOnly,
-        discountedOnly: discountedOnly ?? this.discountedOnly,
-        sort: sort ?? this.sort,
+        order: order ?? this.order,
       );
 
   int get activeCount =>
-      (inStockOnly ? 1 : 0) + (discountedOnly ? 1 : 0) + (sort == StoreSortMode.recommended ? 0 : 1);
+      (inStockOnly ? 1 : 0) + (order == StoreOrder.recommended ? 0 : 1);
 }
 
+/// The Store's search row: the shared [JovxSearchRow] of the Partners page,
+/// with the filter button beside the box.
 class JovxStoreSearchBar extends StatelessWidget {
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
-  final VoidCallback onFavorite;
-  final bool favoritesOnly;
+
+  /// How many filters are on; shown on the filter button.
+  final int filterCount;
+  final VoidCallback onFilter;
 
   const JovxStoreSearchBar({
     super.key,
     required this.controller,
     required this.onChanged,
-    required this.onFavorite,
-    required this.favoritesOnly,
+    required this.filterCount,
+    required this.onFilter,
   });
 
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: TextField(
-            controller: controller,
-            onChanged: onChanged,
-            textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              hintText: 'ابحث عن احتياجاتك...',
-              prefixIcon: const Icon(Icons.search_rounded),
-              filled: true,
-              fillColor: Colors.white,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(JovxRadii.md),
-                borderSide: const BorderSide(color: JovxColors.lightGray),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(JovxRadii.md),
-                borderSide: const BorderSide(color: JovxColors.lightGray),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(JovxRadii.md),
-                borderSide: const BorderSide(color: JovxColors.emerald, width: 1.5),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        _SquareAction(
-          tooltip: 'المفضلة',
-          selected: favoritesOnly,
-          onTap: onFavorite,
-          icon: favoritesOnly ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-        ),
-
-      ],
-    );
-  }
-}
-
-class _SquareAction extends StatelessWidget {
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-  final bool selected;
-
-  const _SquareAction({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-    this.selected = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: selected ? JovxColors.mintSoft : Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: selected ? JovxColors.emerald : JovxColors.lightGray),
-            ),
-            child: Icon(icon, color: selected ? JovxColors.evergreen : JovxColors.ink),
-          ),
-        ),
+  Widget build(BuildContext context) => JovxSearchRow(
+    fieldKey: const Key('store-search'),
+    controller: controller,
+    hintText: JovxStoreSearchStrings.hint,
+    clearTooltip: JovxStoreSearchStrings.clear,
+    onChanged: onChanged,
+    actions: [
+      JovxSearchAction(
+        key: const Key('store-filter'),
+        icon: Icons.tune_rounded,
+        tooltip: JovxStoreSearchStrings.filter,
+        onTap: onFilter,
+        selected: filterCount > 0,
+        count: filterCount,
       ),
-    );
-  }
+    ],
+  );
 }
 
 class JovxStoreCategoryChip extends StatelessWidget {
@@ -227,46 +167,28 @@ class JovxStoreSectionTitle extends StatelessWidget {
   }
 }
 
-/// A store product in the shared [JovxProductCard], with the store's price for
-/// this member, the favourite heart and the views.
+/// A partner's product in the shared [JovxProductCard], as the server sent
+/// it: the member price with the old price struck out, the points the member
+/// earns, and the sold-out veil.
 class JovxStoreProductCard extends StatelessWidget {
-  final StoreProduct product;
-  final JovxStoreController store;
-  final Future<void> Function(StoreProduct) onFavorite;
-  final void Function(StoreProduct) onOpen;
+  final HomeOffer product;
+  final VoidCallback onOpen;
 
-  const JovxStoreProductCard({
-    super.key,
-    required this.product,
-    required this.store,
-    required this.onFavorite,
-    required this.onOpen,
-  });
+  JovxStoreProductCard({required this.product, required this.onOpen})
+    : super(key: ValueKey('store-product-${product.id}'));
 
   @override
-  Widget build(BuildContext context) {
-    final price = store.productPrice(product);
-    return JovxProductCard(
-      image: (context, fit, alignment) => StoreProductImage(
-        product: product,
-        width: double.infinity,
-        height: double.infinity,
-        fit: fit,
-        alignment: alignment,
-      ),
-      seller: product.seller,
-      name: product.name,
-      price: price,
-      oldPrice: product.price > price ? product.price : null,
-      discountPercent: product.discountPercent,
-      points: product.sellerType == 'partner' ? product.rewardPoints : 0,
-      outOfStock: product.stock <= 0,
-      views: store.viewCountFor(product),
-      favorite: store.isFavorite(product.id),
-      onFavoriteTap: () => onFavorite(product),
-      onTap: () => onOpen(product),
-    );
-  }
+  Widget build(BuildContext context) => JovxProductCard(
+    image: (context, fit, alignment) => HomeOfferImage(url: product.imageUrl),
+    seller: product.storeName,
+    name: product.name,
+    price: product.memberPrice,
+    oldPrice: product.price > product.memberPrice ? product.price : null,
+    discountPercent: product.discountPercent,
+    points: product.points,
+    outOfStock: product.outOfStock,
+    onTap: onOpen,
+  );
 }
 
 class JovxStoreSkeletonGrid extends StatefulWidget {
@@ -358,54 +280,54 @@ class _StoreFilterSheetState extends State<_StoreFilterSheet> {
   Widget build(BuildContext context) {
     return SafeArea(
       top: false,
-      child: Container(
+      child: Material(
+        color: Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+        child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: JovxColors.lightGray, borderRadius: BorderRadius.circular(99)))),
             const SizedBox(height: 18),
-            const Text('رتّبها على كيفك', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: JovxColors.ink)),
-            const SizedBox(height: 4),
-            const Text('فلترة سريعة بدون ما نعيد تحميل المتجر.', style: TextStyle(color: JovxColors.gray)),
+            const Text(JovxStoreStrings.filterTitle, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: JovxColors.ink)),
             const SizedBox(height: 18),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
                 FilterChip(
-                  label: const Text('متوفر فقط'),
-                  avatar: Icon(Icons.check_circle_outline_rounded, size: 17),
+                  key: const Key('store-filter-in-stock'),
+                  label: const Text(JovxStoreStrings.inStockOnly),
+                  avatar: const Icon(Icons.check_circle_outline_rounded, size: 17),
                   selected: value.inStockOnly,
                   onSelected: (v) => setState(() => value = value.copyWith(inStockOnly: v)),
-                ),
-                FilterChip(
-                  label: const Text('فيه توفير'),
-                  avatar: Icon(Icons.local_offer_outlined, size: 17),
-                  selected: value.discountedOnly,
-                  onSelected: (v) => setState(() => value = value.copyWith(discountedOnly: v)),
                 ),
               ],
             ),
             const SizedBox(height: 18),
-            const Text('الترتيب', style: TextStyle(fontWeight: FontWeight.w700)),
+            const Text(JovxStoreStrings.orderTitle, style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
-            _SortTile(label: 'الأفضل لك', value: StoreSortMode.recommended, group: value.sort, onChanged: (v) => setState(() => value = value.copyWith(sort: v))),
-            _SortTile(label: 'أعلى خصم', value: StoreSortMode.highestDiscount, group: value.sort, onChanged: (v) => setState(() => value = value.copyWith(sort: v))),
-            _SortTile(label: 'الأقل سعرًا', value: StoreSortMode.lowestPrice, group: value.sort, onChanged: (v) => setState(() => value = value.copyWith(sort: v))),
-            _SortTile(label: 'حسب الاسم', value: StoreSortMode.newestName, group: value.sort, onChanged: (v) => setState(() => value = value.copyWith(sort: v))),
+            for (final (order, label) in const [
+              (StoreOrder.recommended, JovxStoreStrings.orderRecommended),
+              (StoreOrder.biggestDiscount, JovxStoreStrings.orderBiggestDiscount),
+              (StoreOrder.lowestPrice, JovxStoreStrings.orderLowestPrice),
+              (StoreOrder.name, JovxStoreStrings.orderName),
+            ])
+              _SortTile(
+                label: label,
+                value: order,
+                group: value.order,
+                onChanged: (v) => setState(() => value = value.copyWith(order: v)),
+              ),
             const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () => setState(() => value = const StoreFilterState()),
-                    child: const Text('مسح الكل'),
+                    child: const Text(JovxStoreStrings.clearAll),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -413,12 +335,13 @@ class _StoreFilterSheetState extends State<_StoreFilterSheet> {
                   flex: 2,
                   child: FilledButton(
                     onPressed: () => Navigator.pop(context, value),
-                    child: const Text('عرض النتائج'),
+                    child: const Text(JovxStoreStrings.showResults),
                   ),
                 ),
               ],
             ),
           ],
+        ),
         ),
       ),
     );
@@ -427,9 +350,9 @@ class _StoreFilterSheetState extends State<_StoreFilterSheet> {
 
 class _SortTile extends StatelessWidget {
   final String label;
-  final StoreSortMode value;
-  final StoreSortMode group;
-  final ValueChanged<StoreSortMode> onChanged;
+  final StoreOrder value;
+  final StoreOrder group;
+  final ValueChanged<StoreOrder> onChanged;
 
   const _SortTile({required this.label, required this.value, required this.group, required this.onChanged});
 

@@ -82,6 +82,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
 
   /// Every directory entry seen, by partner id, for the cards.
   Map<String, DirectoryEntry> _entries = const {};
+  Map<String, List<String>> _pageStoreIds = const {};
 
   JovxController get controller => widget.controller;
   DirectoryFilters get filters => directory.filters;
@@ -332,6 +333,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
       for (final entry in everyone) entry.partner.id: entry,
       for (final entry in shown) entry.partner.id: entry,
     };
+    _pageStoreIds = partnerPageStoreIds(everyone: everyone, shown: shown);
     final favorites = controller.experience?.favorites ?? <String>{};
 
     var rows = ready
@@ -559,6 +561,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
           controller: controller,
           partner: partner,
           springPartnerId: _entries[partner.id]?.partnerId,
+          springStoreIds: _pageStoreIds[partner.id],
           tier: _entries[partner.id]?.tier,
           userLatitude: controller.userLatitude,
           userLongitude: controller.userLongitude,
