@@ -5,10 +5,10 @@ import '../../../core/network/jovx_api.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_motion.dart';
 import '../../../core/design/jovx_shadows.dart';
+import '../../../core/localization/jovx_security_strings.dart';
 import '../data/auth_repository.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_spacing.dart';
-import '../../../core/widgets/jovx_snack.dart';
 
 class PinRecoveryScreen extends StatefulWidget {
   final String initialIdentifier;
@@ -41,8 +41,8 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
   bool obscureNewPin = true;
   bool obscureConfirmPin = true;
   String error = '';
-  String nextRecoveryCode = '';
-  bool confirmedSaved = false;
+  /// The server accepted the new PIN. The recovery code stays valid.
+  bool pinReset = false;
 
   @override
   void initState() {
@@ -178,14 +178,13 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
     });
 
     try {
-      final result = await repository.resetPin(
+      await repository.resetPin(
         identifier: id,
         recoveryCode: recovery,
         newPin: pin,
       );
 
-      nextRecoveryCode = result.recoveryCode;
-      confirmedSaved = false;
+      pinReset = true;
       recoveryCode.clear();
       newPin.clear();
       confirmPin.clear();
@@ -202,13 +201,7 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
     }
   }
 
-  void finish() {
-    if (!confirmedSaved) {
-      setState(() => error = 'أكد أنك حفظت رمز الاسترداد الجديد.');
-      return;
-    }
-    Navigator.pop(context);
-  }
+  void finish() => Navigator.pop(context);
 
   void _backToRecoveryData() {
     FocusScope.of(context).unfocus();
@@ -223,13 +216,9 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: nextRecoveryCode.isEmpty && step == 0,
+      canPop: pinReset || step == 0,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
-        if (nextRecoveryCode.isNotEmpty) {
-          showJovxSnack(context, 'احفظ رمز الاسترداد الجديد قبل مغادرة الصفحة.');
-          return;
-        }
         if (step == 1) _backToRecoveryData();
       },
       child: Scaffold(
@@ -242,7 +231,7 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
         ),
         body: SafeArea(
           top: false,
-          child: nextRecoveryCode.isNotEmpty
+          child: pinReset
               ? _successView(context)
               : _formView(context),
         ),
@@ -780,87 +769,13 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
         ),
         const SizedBox(height: 7),
         const Text(
-          'رمز الاسترداد السابق لم يعد صالحًا. احفظ الرمز الجديد الآن.',
+          JovxSecurityStrings.resetDoneNote,
           textAlign: TextAlign.center,
           style: TextStyle(
             color: JovxColors.gray,
             height: 1.45,
           ),
         ),
-        const SizedBox(height: 20),
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: JovxColors.white,
-            borderRadius: BorderRadius.circular(JovxRadii.xl),
-            border: Border.all(color: JovxColors.lightGray),
-            boxShadow: JovxShadows.softLift,
-          ),
-          child: Column(
-            children: [
-              const Text(
-                'رمز الاسترداد الجديد',
-                style: TextStyle(
-                  color: JovxColors.gray,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 10),
-              SelectableText(
-                nextRecoveryCode,
-                textDirection: TextDirection.ltr,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: JovxColors.ink,
-                  fontSize: 21,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.1,
-                ),
-              ),
-              const SizedBox(height: 14),
-              OutlinedButton.icon(
-                onPressed: () async {
-                  await Clipboard.setData(
-                    ClipboardData(text: nextRecoveryCode),
-                  );
-                  if (!mounted) return;
-                  showJovxSnack(context, 'تم نسخ رمز الاسترداد الجديد.');
-                },
-                icon: const Icon(Icons.copy_rounded),
-                label: const Text('نسخ الرمز'),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        Container(
-          decoration: BoxDecoration(
-            color: JovxColors.softWhite,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: JovxColors.lightGray),
-          ),
-          child: CheckboxListTile(
-            value: confirmedSaved,
-            onChanged: (value) {
-              setState(() {
-                confirmedSaved = value == true;
-                error = '';
-              });
-            },
-            controlAffinity: ListTileControlAffinity.leading,
-            activeColor: JovxColors.emerald,
-            title: const Text(
-              'حفظت رمز الاسترداد في مكان آمن.',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            subtitle: const Text('ستحتاجه إذا نسيت PIN مستقبلًا.'),
-          ),
-        ),
-        if (error.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          _errorBanner(error),
-        ],
         const SizedBox(height: 16),
         FilledButton.icon(
           onPressed: finish,

@@ -22,7 +22,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * code is the one printed with the card, which the seller types at the sale. A code is about
  * 59 bits; a slow hash keeps guessing it from a leaked table out of reach, which a plain digest would not.
  * Every write joins the caller's transaction, which must already hold the account row. Hashing is slow, so
- * the recovery routes prepare and compare outside any transaction and then write.
+ * the recovery routes prepare and compare outside any transaction and then write. Resetting a PIN does not
+ * use the code up (owner decision 2026-12-08): the printed code is the only one the member has.
  */
 @Component
 @Profile("local-postgres")
@@ -97,13 +98,12 @@ public class RecoveryCodes {
     }
 
     /**
-     * Consumes the compared code by putting the prepared one in its place. False, with nothing written, when
-     * the stored code is no longer the compared one: used, rotated, revoked or erased meanwhile.
+     * True while the compared code is still the account's code. False when it was rotated, revoked or erased
+     * since the comparison. The caller holds the account row, which every one of those writes takes first.
      */
-    boolean swap(UUID account, String comparedHash, Prepared next) {
+    boolean stillStored(UUID account, String comparedHash) {
         transaction();
-        return jdbc.update("UPDATE identity_recovery_codes SET code_hash=?,created_at=? WHERE account_id=? AND code_hash=?",
-            next.hash(), Timestamp.from(clock.instant()), account.toString(), comparedHash) == 1;
+        return hashOf(account).filter(comparedHash::equals).isPresent();
     }
 
     /** Retires the account's code, if it has one. */

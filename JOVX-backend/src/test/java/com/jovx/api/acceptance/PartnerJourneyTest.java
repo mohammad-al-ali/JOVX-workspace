@@ -776,6 +776,18 @@ class PartnerJourneyTest {
         assertEquals(403,call("PUT","/api/v1/account/pin",Map.of("currentPin","048291","newPin","222333"),root).status());
         assertEquals(401,call("PUT","/api/v1/account/pin",body,null).status());
     }
+    @Test void aMemberChangesTheOwnPinWithTheCurrentOneAndKeepsThePrintedCode() throws Exception {
+        String root=superAccess();var m=claimedMember(root,plan(root,"تغيير الرمز "+UUID.randomUUID(),6,true));
+        var auth=login(m.phone(),"048291");String path="/api/v1/account/pin";
+        var wrong=call("PUT",path,Map.of("currentPin","111111","newPin","222222"),auth.access());
+        assertEquals(400,wrong.status());assertEquals("CURRENT_PIN_INCORRECT",wrong.text("code"));
+        assertEquals("PIN_UNCHANGED",call("PUT",path,Map.of("currentPin","048291","newPin","048291"),auth.access()).text("code"));
+        assertEquals(204,call("PUT",path,Map.of("currentPin","048291","newPin","739104"),auth.access()).status());
+        assertEquals(401,session(auth.access()).status());assertEquals(401,refresh(auth.refresh()).status());
+        assertEquals(401,login(m.phone(),"048291").status());assertEquals(200,login(m.phone(),"739104").status());
+        assertEquals(1,authEvents(m.id(),"PIN_CHANGED"));
+        assertEquals(200,resetPin(m.phone(),m.recoveryCode(),"135790").status(),"the printed code still resets the PIN");
+    }
     @Test void ownerSuspendsReactivatesAndChangesEmployeePin() throws Exception {
         var owner=partner();var other=partner();String phone=nextPhone();
         var created=employee(owner,phone,Set.of("sale.confirm"));String user=created.text("userId");
@@ -2704,12 +2716,12 @@ class PartnerJourneyTest {
     static final String WRONG_RECOVERY="RC-ZZZZ-ZZZZ-ZZZZ";
     int authEvents(String account,String action){return rows("SELECT COUNT(*) FROM identity_auth_events WHERE account_id=? AND action=?",account,action);}
 
-    @Test void theClaimIssuesACodeThatResetsThePinOnceAndEndsEverySession() throws Exception {
+    @Test void thePrintedCodeResetsThePinEndsEverySessionAndStaysValid() throws Exception {
         String root=superAccess();var m=claimedMember(root,plan(root,"استرداد "+UUID.randomUUID(),6,true));
         assertTrue(m.recoveryCode().matches("RC-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}"));
         String hash=jdbc.queryForObject("SELECT code_hash FROM identity_recovery_codes WHERE account_id=?",String.class,m.id());
         assertTrue(hash.startsWith("{bcrypt}"));assertFalse(hash.contains(m.recoveryCode()));
-        assertEquals(1,authEvents(m.id(),"RECOVERY_CODE_ISSUED"));
+        assertEquals(1,authEvents(m.id(),"RECOVERY_CODE_REGISTERED"));assertEquals(0,authEvents(m.id(),"RECOVERY_CODE_ISSUED"));
         var signedIn=login(m.phone(),"048291");
         // Locked out of the PIN: the code is the way back in.
         Response last=login(m.phone(),"000000");
@@ -2719,12 +2731,13 @@ class PartnerJourneyTest {
 
         var done=resetPin(number,m.recoveryCode().toLowerCase(Locale.ROOT).replace("-"," "),"135790");
         assertEquals(200,done.status(),done.json().toString());
-        String next=done.text("recoveryCode");assertNotEquals(m.recoveryCode(),next);
+        assertEquals(m.recoveryCode(),done.text("recoveryCode"),"the same code, for older app versions");
+        assertEquals(hash,jdbc.queryForObject("SELECT code_hash FROM identity_recovery_codes WHERE account_id=?",String.class,m.id()),"not replaced");
         assertEquals(401,session(signedIn.access()).status());assertEquals(401,refresh(signedIn.refresh()).status());
         assertEquals(401,login(m.phone(),"048291").status());assertEquals(200,login(m.phone(),"135790").status());
         assertEquals(1,authEvents(m.id(),"PIN_RECOVERY_SUCCESS"));
-        assertEquals("INVALID_RECOVERY",resetPin(m.phone(),m.recoveryCode(),"246802").text("code"),"single use");
-        assertEquals(200,resetPin(m.phone(),next,"246802").status());
+        assertEquals(200,resetPin(m.phone(),m.recoveryCode(),"246802").status(),"the printed code works again");
+        assertEquals(200,login(m.phone(),"246802").status());assertEquals(2,authEvents(m.id(),"PIN_RECOVERY_SUCCESS"));
         assertEquals(1,rows("SELECT COUNT(*) FROM identity_recovery_codes WHERE account_id=?",m.id()));
     }
 
@@ -2797,7 +2810,7 @@ class PartnerJourneyTest {
         assertEquals(200,rotateRecovery(login(m.phone(),"553311").access(),"553311").status());
     }
 
-    @Test void oneRecoveryCodeUsedConcurrentlyWorksExactlyOnce() throws Exception {
+    @Test void oneRecoveryCodeUsedConcurrentlySetsOneOfThePins() throws Exception {
         String root=superAccess();var m=claimedMember(root,plan(root,"تزامن الاسترداد "+UUID.randomUUID(),6,true));
         var pool=Executors.newFixedThreadPool(2);
         try {
@@ -2807,8 +2820,9 @@ class PartnerJourneyTest {
                 results.add(pool.submit(()->{barrier.await(5,TimeUnit.SECONDS);return resetPin(m.phone(),m.recoveryCode(),pin);}));
             var statuses=new ArrayList<Integer>();
             for(var f:results)statuses.add(f.get(30,TimeUnit.SECONDS).status());
-            assertEquals(List.of(200,400),statuses.stream().sorted().toList());
-            assertEquals(1,authEvents(m.id(),"PIN_RECOVERY_SUCCESS"));
+            assertEquals(List.of(200,200),statuses,"the code is not used up, so both resets happen one after the other");
+            assertEquals(2,authEvents(m.id(),"PIN_RECOVERY_SUCCESS"));
+            assertEquals(1,List.of("135790","246802").stream().filter(pin->{try{return login(m.phone(),pin).status()==200;}catch(Exception e){throw new IllegalStateException(e);}}).count());
         } finally {pool.shutdownNow();}
     }
 

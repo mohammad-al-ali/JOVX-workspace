@@ -30,7 +30,8 @@ public class PinRecoveryService {
     static final String FAILURE = "PIN_RECOVERY_FAILURE";
     static final String LOCKED = "PIN_RECOVERY_LOCKED";
     /**
-     * Attempts on one account from all addresses together. One address sustains 20 an hour, so keeping it full
+     * Attempts on one account from all addresses together; with a code that is never used up, this ceiling
+     * and the one per address are what bound guessing. One address sustains 20 an hour, so keeping it full
      * takes about ten; even kept full all year it allows under 2 million guesses against about 8e17 codes.
      */
     static final int ACCOUNT_CEILING = 200;
@@ -93,7 +94,9 @@ public class PinRecoveryService {
     }
 
     /**
-     * Replaces a forgotten PIN: consumes the code, ends every session and returns the next code. Every
+     * Replaces a forgotten PIN and ends every session. The code stays valid (owner decision 2026-12-08: it
+     * is printed with the card, so the member has no other), and the answer repeats it in canonical form only
+     * because app versions from before that decision expect a code there. Every
      * refusal is the same {@code INVALID_RECOVERY} after one hash comparison, whether or not the identifier
      * exists. No lock or database connection is held while hashing, so requests for one account do not queue
      * behind each other; only a few requests hash at once and the rest get {@code RECOVERY_BUSY}.
@@ -131,11 +134,10 @@ public class PinRecoveryService {
         String compared = candidate && !paused ? stored : null;
         if (codes.matches(code, compared) && eligible(account)) {
             String pinHash = pins.encode(newPin);
-            var next = codes.prepare();
             boolean done = tx.execute(status -> {
                 // Both may have changed while hashing: look again under the account's lock.
                 Account current = locked(account.id());
-                if (current == null || !current.recoverable() || !codes.swap(account.id(), compared, next)) return false;
+                if (current == null || !current.recoverable() || !codes.stillStored(account.id(), compared)) return false;
                 var at = Timestamp.from(clock.instant());
                 jdbc.update("UPDATE users SET pin_hash=?,pin_changed_at=?,failed_pin_attempts=0,locked_until=NULL WHERE id=?",
                     pinHash, at, account.id().toString());
@@ -145,7 +147,7 @@ public class PinRecoveryService {
                 attempts.release(fromAnywhere);
                 return true;
             });
-            if (done) return Optional.of(new IssuedRecoveryCode(next.code()));
+            if (done) return Optional.of(new IssuedRecoveryCode(code));
         }
         codes.audit(account == null ? null : account.id(), paused ? LOCKED : FAILURE, null);
         return Optional.empty();

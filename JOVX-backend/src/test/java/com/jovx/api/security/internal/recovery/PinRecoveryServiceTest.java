@@ -153,31 +153,29 @@ class PinRecoveryServiceTest {
   }
 
   @Test
-  void theRightCodeResetsThePinEndsSessionsAndReplacesTheCodeInOneCommit() {
-    var next = reset(PHONE, " rc abcd efgh jkmn ", HOME);
+  void theRightCodeResetsThePinEndsSessionsAndStaysValidInOneCommit() {
+    var answer = reset(PHONE, " rc abcd efgh jkmn ", HOME);
 
-    assertTrue(next.recoveryCode().matches("RC-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}"));
-    assertNotEquals(CODE, next.recoveryCode());
-    assertTrue(db.log.get(0).startsWith("UPDATE identity_recovery_codes SET code_hash=?"), db.log.toString());
-    assertTrue(db.log.get(0).contains("WHERE account_id=? AND code_hash=?"), "only the compared code is consumed");
-    assertTrue(db.log.get(0).contains("{bcrypt}H(" + next.recoveryCode() + ")") && db.log.get(0).contains(STORED));
-    assertTrue(db.log.get(1).startsWith("UPDATE users SET pin_hash=?,pin_changed_at=?,failed_pin_attempts=0,locked_until=NULL"));
-    assertTrue(db.log.get(1).contains("{bcrypt}new-pin"));
-    assertTrue(db.log.get(2).startsWith("UPDATE identity_sessions SET revoked_at"));
-    assertTrue(db.log.get(3).contains("PIN_RECOVERY_SUCCESS"));
-    assertEquals("commit", db.log.get(4));
-    assertEquals(5, db.log.size());
+    assertEquals(CODE, answer.recoveryCode(), "the same code in canonical form, for older app versions");
+    assertTrue(db.writes("identity_recovery_codes").isEmpty(), "the code is not used up");
+    assertTrue(db.log.get(0).startsWith("UPDATE users SET pin_hash=?,pin_changed_at=?,failed_pin_attempts=0,locked_until=NULL"));
+    assertTrue(db.log.get(0).contains("{bcrypt}new-pin"));
+    assertTrue(db.log.get(1).startsWith("UPDATE identity_sessions SET revoked_at"));
+    assertTrue(db.log.get(2).contains("PIN_RECOVERY_SUCCESS"));
+    assertEquals("commit", db.log.get(3));
+    assertEquals(4, db.log.size());
     // Only the account row is locked, and only after hashing.
     assertEquals(1, db.queries.stream().filter(q -> q.contains("FOR UPDATE")).count(), db.queries.toString());
-    assertTrue(db.queries.getLast().contains("FOR UPDATE OF a"));
+    assertEquals(1, db.queries.stream().filter(q -> q.contains("FOR UPDATE OF a")).count());
     assertTrue(taken.isEmpty(), "success clears both counts");
+    assertEquals(CODE, reset(PHONE, CODE, HOME).recoveryCode(), "and works again");
   }
 
   @Test
   void noStatementCarriesACodeOrPinExceptAsItsHash() {
     var next = reset(PHONE, CODE, HOME);
     for (String line : db.log) {
-      String withoutHashes = line.replace("{bcrypt}H(" + next.recoveryCode() + ")", "").replace(STORED, "")
+      String withoutHashes = line.replace(STORED, "")
           .replace("{bcrypt}new-pin", "");
       for (String secret : List.of(CODE, next.recoveryCode(), "135790"))
         assertFalse(withoutHashes.contains(secret), line);
@@ -238,10 +236,7 @@ class PinRecoveryServiceTest {
   }
 
   @Test
-  void twoRequestsThatBothMatchedUseTheCodeOnce() throws Exception {
-    var swaps = new AtomicInteger();
-    // The database's compare-and-swap: only the first finds the compared hash still stored.
-    db.updates = sql -> sql.startsWith("UPDATE identity_recovery_codes") && swaps.incrementAndGet() > 1 ? 0 : 1;
+  void twoRequestsThatBothMatchedBothResetBecauseTheCodeIsNotUsedUp() throws Exception {
     var bothCompared = new CyclicBarrier(2);
     hashes.whileComparing = () -> {
       try { bothCompared.await(10, TimeUnit.SECONDS); } catch (Exception e) { throw new IllegalStateException(e); }
@@ -249,11 +244,21 @@ class PinRecoveryServiceTest {
 
     var results = parallel(2, () -> reset(PHONE, CODE, HOME));
 
-    assertEquals(List.of("INVALID_RECOVERY", "OK"), results.stream().sorted().toList());
-    assertEquals(1, db.writes("UPDATE users SET pin_hash").size());
-    assertEquals(1, db.writes("UPDATE identity_sessions").size());
-    assertEquals(1, db.writes("PIN_RECOVERY_SUCCESS").size());
-    assertEquals(1, db.writes("PIN_RECOVERY_FAILURE").size());
+    assertEquals(List.of("OK", "OK"), results);
+    assertEquals(2, db.writes("UPDATE users SET pin_hash").size());
+    assertEquals(2, db.writes("PIN_RECOVERY_SUCCESS").size());
+    assertTrue(db.writes("identity_recovery_codes").isEmpty());
+  }
+
+  @Test
+  void aCodeThatWasRetiredWhileHashingResetsNothing() {
+    // An administrative reset or a rotation committed between the comparison and the write.
+    hashes.whileComparing = () -> stored = "{bcrypt}H(RC-WXYZ-2345-6789)";
+    refused(PHONE, CODE);
+    assertTrue(event().contains("PIN_RECOVERY_FAILURE"));
+    hashes.whileComparing = () -> stored = null;
+    stored = STORED;
+    refused(PHONE, CODE);
   }
 
   @Test
@@ -415,7 +420,7 @@ class PinRecoveryServiceTest {
     var prepared = codes.prepare();
     assertThrows(IllegalStateException.class, () -> codes.issue(member));
     assertThrows(IllegalStateException.class, () -> codes.replace(member, prepared, RecoveryCodes.ROTATED, null));
-    assertThrows(IllegalStateException.class, () -> codes.swap(member, STORED, prepared));
+    assertThrows(IllegalStateException.class, () -> codes.stillStored(member, STORED));
     assertThrows(IllegalStateException.class, () -> codes.revoke(member));
     assertTrue(db.log.isEmpty());
   }

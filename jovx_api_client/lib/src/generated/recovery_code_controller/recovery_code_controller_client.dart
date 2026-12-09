@@ -62,9 +62,10 @@ abstract class RecoveryCodeControllerClient {
 
   /// Issue a new recovery code for the signed-in member
   ///
-  /// Retires any earlier code and returns the new one once. After a lost answer call it again. 400 CURRENT_PIN_INCORRECT or INVALID_REQUEST; 423 ACCOUNT_LOCKED (wrong PINs count toward the login lockout); 401 INVALID_CREDENTIALS when the session ended during the call; 429 RATE_LIMITED after 5 calls by one member within an hour.
+  /// Kept for app versions from before the recovery code was printed with the card; current apps do not call it, because it retires the printed code. Retires any earlier code and returns the new one once. After a lost answer call it again. 400 CURRENT_PIN_INCORRECT or INVALID_REQUEST; 423 ACCOUNT_LOCKED (wrong PINs count toward the login lockout); 401 INVALID_CREDENTIALS when the session ended during the call; 429 RATE_LIMITED after 5 calls by one member within an hour.
   @POST('/api/v1/member/recovery-code/rotation')
   @Headers({'Content-Type': 'application/json'})
+  @Deprecated('Deprecated in the API specification.')
   Future<IssuedRecoveryCode> rotateRecoveryCode({
     @Extras()
     Map<String, Object?> extra = const {
@@ -121,7 +122,7 @@ abstract class RecoveryCodeControllerClient {
 
   /// Reset a forgotten member PIN with the recovery code
   ///
-  /// Public and rate limited. username is the phone or member number. On success the old code is used up, every session ends and the next code is returned once; if that answer is lost, sign in with the new PIN and rotate the code. 400 INVALID_RECOVERY for every refusal (unknown account, wrong or missing code, account that cannot recover, recovery paused after repeated attempts); 400 INVALID_REQUEST for a malformed body or PIN; 503 RECOVERY_BUSY, with Retry-After, when too many resets are being checked at once.
+  /// Public and rate limited. username is the phone or member number. On success every session ends and the recovery code stays valid: it is the one printed with the card. recoveryCode in the answer repeats that same code for app versions that expect one; new clients ignore it. 400 INVALID_RECOVERY for every refusal (unknown account, wrong or missing code, account that cannot recover, recovery paused after repeated attempts); 400 INVALID_REQUEST for a malformed body or PIN; 503 RECOVERY_BUSY, with Retry-After, when too many resets are being checked at once.
   @POST('/api/v1/auth/pin-reset')
   @Headers({'Content-Type': 'application/json'})
   Future<IssuedRecoveryCode> recoverPin({

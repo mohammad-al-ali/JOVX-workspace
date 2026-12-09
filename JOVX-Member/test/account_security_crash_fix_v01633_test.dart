@@ -3,16 +3,15 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('security dialog owns its PIN controller and uses Arabic recovery copy', () {
+  test('the security screen has one PIN section and no recovery-code rotation', () {
     final source = File(
       'lib/features/account/presentation/account_security_screen.dart',
     ).readAsStringSync();
 
-    expect(source, contains('class _CurrentPinDialog extends StatefulWidget'));
-    expect(source, contains('controller.dispose();'));
-    expect(source, isNot(contains('pinController.dispose();')));
-    expect(source, contains("'إنشاء رمز استرداد جديد'"));
-    expect(source, contains("'إعادة تعيين رمز PIN'"));
-    expect(source, contains("copied ? 'تم النسخ' : 'نسخ الرمز'"));
+    expect(source, contains('JovxSecurityStrings.changePinTitle'));
+    expect(source, contains('ChangePinScreen('));
+    expect(source, isNot(contains('rotateRecovery')));
+    expect(source, isNot(contains('PinRecoveryScreen')));
+    expect(source, isNot(contains('_CurrentPinDialog')));
   });
 }
