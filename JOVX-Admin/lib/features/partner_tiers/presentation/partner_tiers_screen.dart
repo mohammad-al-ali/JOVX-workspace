@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_providers.dart';
 import '../../../core/theme/admin_tokens.dart';
+import '../../partner_ratings/presentation/partner_ratings_moderation_screen.dart';
+import '../../partner_ratings/presentation/partner_ratings_strings.dart';
 import '../data/api_partner_tier_repository.dart';
 import '../domain/partner_tiers.dart';
 import 'partner_tier_editor_screen.dart';
@@ -14,7 +16,8 @@ final partnerTierRepositoryProvider = Provider<PartnerTierRepository>(
 );
 
 /// Partners grouped by tier (design 2, owner choice 2026-12-04). A tap opens
-/// the tier page of that partner.
+/// the tier page of that partner; each row's ratings button opens the ratings
+/// of that partner to moderate (owner decision 2026-12-04).
 class PartnerTiersScreen extends ConsumerStatefulWidget {
   /// Today's date, for the "ends in" text. Tests pass a fixed day.
   final DateTime? today;
@@ -54,6 +57,17 @@ class _PartnerTiersScreenState extends ConsumerState<PartnerTiersScreen> {
       await controller.load();
     }
   }
+
+  /// The server decides who may moderate (`partner.rating.manage`); the app
+  /// does not know staff permissions, so a refusal shows on the ratings screen.
+  void _openRatings(TierPartner partner) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => PartnerRatingsModerationScreen(
+        partnerId: partner.id,
+        partnerName: partner.name,
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -100,6 +114,7 @@ class _PartnerTiersScreenState extends ConsumerState<PartnerTiersScreen> {
                   partner: partner,
                   today: today,
                   onTap: () => _open(partner),
+                  onRatings: () => _openRatings(partner),
                 ),
             ],
           ],
@@ -133,10 +148,12 @@ class _PartnerRow extends StatelessWidget {
   final TierPartner partner;
   final DateTime today;
   final VoidCallback onTap;
+  final VoidCallback onRatings;
   const _PartnerRow({
     required this.partner,
     required this.today,
     required this.onTap,
+    required this.onRatings,
   });
 
   @override
@@ -154,7 +171,19 @@ class _PartnerRow extends StatelessWidget {
         onTap: partner.terminated ? null : onTap,
         title: Text(partner.name, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text(subtitle),
-        trailing: partner.terminated ? null : const Icon(Icons.chevron_left),
+        // Ratings stay open for an ended partnership: they may still need moderation.
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextButton.icon(
+              key: ValueKey('partner-tier-ratings-${partner.id}'),
+              onPressed: onRatings,
+              icon: const Icon(Icons.star_outline_rounded, size: 18),
+              label: Text(const PartnerRatingsStrings().entryRowRatings),
+            ),
+            if (!partner.terminated) const Icon(Icons.chevron_left),
+          ],
+        ),
       ),
     );
   }

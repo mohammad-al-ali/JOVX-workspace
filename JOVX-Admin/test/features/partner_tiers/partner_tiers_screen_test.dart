@@ -182,4 +182,44 @@ void main() {
     expect(find.text('تقييمات متجر جوفكس'), findsOneWidget);
     expect(ratings.calls.first, startsWith('list partner=r1 '));
   });
+
+  testWidgets('each partner row has a ratings button that opens its ratings', (
+    tester,
+  ) async {
+    final ratings = FakePartnerRatingsRepository()
+      ..ratings = [fakeRating(1, partnerId: 'r1'), fakeRating(2, partnerId: 'r1', hidden: true)];
+    await _pump(tester, [
+      _regular,
+      const TierPartner(id: 'r2', name: 'Test Store', tier: PartnerTierLevel.regular),
+    ], ratings: ratings);
+    expect(find.text('التقييمات'), findsNWidgets(2));
+
+    await tester.tap(find.byKey(const ValueKey('partner-tier-ratings-r1')));
+    await tester.pumpAndSettle();
+    expect(find.text('تقييمات متجر جوفكس'), findsOneWidget);
+    expect(find.text('الآن: عادي'), findsNothing);
+    expect(ratings.calls, ['list partner=r1 status=null offset=0 limit=30']);
+
+    // The status filter keeps the partner.
+    await tester.tap(find.widgetWithText(ChoiceChip, 'مخفية'));
+    await tester.pumpAndSettle();
+    expect(ratings.calls.last, 'list partner=r1 status=hidden offset=0 limit=30');
+    expect(find.text('تقييمات متجر جوفكس'), findsOneWidget);
+  });
+
+  testWidgets('an ended partnership still opens its ratings', (tester) async {
+    final ratings = FakePartnerRatingsRepository();
+    await _pump(tester, [
+      const TierPartner(
+        id: 't1',
+        name: 'خبر',
+        tier: PartnerTierLevel.regular,
+        terminated: true,
+      ),
+    ], ratings: ratings);
+    await tester.tap(find.byKey(const ValueKey('partner-tier-ratings-t1')));
+    await tester.pumpAndSettle();
+    expect(find.text('تقييمات خبر'), findsOneWidget);
+    expect(ratings.calls.single, startsWith('list partner=t1 '));
+  });
 }

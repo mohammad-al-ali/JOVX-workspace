@@ -10,6 +10,9 @@ final class PartnerRatingsStrings {
   String get entryReasons => 'أسباب التقييم';
   String get entryPartnerRatings => 'تقييمات هذا الشريك';
 
+  // The button on each partner row of the tier list.
+  String get entryRowRatings => 'التقييمات';
+
   // Moderation list.
   String get unknownPartner => 'شريك غير معروف';
   String get unknownMember => 'عضو غير معروف';
