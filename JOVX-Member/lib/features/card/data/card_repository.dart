@@ -391,7 +391,10 @@ class CardRepository {
         LoginFailureReason.invalidCredentials => 'invalid_credentials',
         LoginFailureReason.locked => 'account_locked',
         LoginFailureReason.rateLimited => 'too_many_attempts',
-        LoginFailureReason.notAMember => 'MEMBER_ACCESS_NOT_ASSIGNED',
+        LoginFailureReason.notAMember ||
+        LoginFailureReason.familyAccount ||
+        LoginFailureReason.notAFamilyAccount =>
+          'MEMBER_ACCESS_NOT_ASSIGNED',
         LoginFailureReason.network => 'NETWORK_ERROR',
         LoginFailureReason.sessionChanged => 'SESSION_CHANGED',
         LoginFailureReason.unknown => 'LOGIN_FAILED',

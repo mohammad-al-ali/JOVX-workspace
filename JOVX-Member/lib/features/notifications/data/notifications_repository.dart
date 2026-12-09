@@ -7,6 +7,7 @@ import '../../../core/network/api_error_bridge.dart';
 import '../../../core/network/api_providers.dart';
 import '../../../core/network/jovx_api.dart';
 import '../../../core/storage/home_swr_cache.dart';
+import '../../../core/storage/member_session_identity.dart';
 import '../../../core/storage/session_store.dart';
 import '../domain/notification_models.dart';
 
@@ -61,9 +62,13 @@ class NotificationsRepository {
             beforeId: id,
           ),
         );
-    final settings = _call((client) => client.notificationController.readPushSettings());
+    // The push settings are the card holder's (`/notifications/settings` refuses a
+    // family account): a family account's inbox shows the defaults, unsaved.
+    final Future<spring.PushSettingsBody>? settings = isFamilyMemberSession(session)
+        ? null
+        : _call((client) => client.notificationController.readPushSettings());
     // Observed below; this keeps an early settings failure from going unhandled.
-    settings.ignore();
+    settings?.ignore();
 
     spring.WeeklyInboxView page;
     final paging = beforeDate != null && beforeId != null;
@@ -74,7 +79,8 @@ class NotificationsRepository {
       if (!paging || error.code != 'INVALID_CURSOR') rethrow;
       page = await week();
     }
-    final preferences = _preferences(await settings);
+    final preferences =
+        settings == null ? JovxNotificationPreferences.fromJson(const {}) : _preferences(await settings);
     return JovxNotificationsSnapshot(
       unread: _remember(page.unread, session),
       preferences: preferences,

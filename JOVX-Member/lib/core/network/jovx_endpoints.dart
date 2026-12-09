@@ -8,8 +8,6 @@ abstract final class JovxEndpoints {
   static const courierFirstLoginPin = 'courier-first-login-pin';
   static const courierDelivery = 'courier-delivery';
   static const deliveryRoute = 'delivery-route';
-  static const familyMemberActivate = 'family-member-activate';
-  static const familyMemberLogin = 'family-member-login';
   static const memberHomeBootstrap = 'member-home-bootstrap';
   static const memberPersonalAssistant = 'member-personal-assistant';
   static const memberExperience = 'member-experience';

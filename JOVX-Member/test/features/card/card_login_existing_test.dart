@@ -16,6 +16,8 @@ class _Auth implements MemberAuthRepository {
   @override
   Future<void> login({required String identifier, required String pin}) async => onLogin();
   @override
+  Future<void> familyLogin({required String phone, required String pin}) => throw UnimplementedError();
+  @override
   Future<void> logout() async {}
 }
 

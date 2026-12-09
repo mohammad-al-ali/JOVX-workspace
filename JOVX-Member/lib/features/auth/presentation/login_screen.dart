@@ -349,9 +349,7 @@ class _OtherLoginMethodsScreen extends StatelessWidget {
                     title: text.familyMember,
                     subtitle: text.familyMemberHint,
                     onTap: () => open(
-                      _arabicOnlyRoute(
-                        FamilyAccessScreen(controller: controller),
-                      ),
+                      FamilyAccessScreen(controller: controller),
                     ),
                   ),
                   const SizedBox(height: 12),

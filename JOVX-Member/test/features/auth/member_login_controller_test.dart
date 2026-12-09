@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:ui' show Locale;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +19,29 @@ import 'package:jovx_flutter_clean/features/savings/domain/savings_models.dart';
 final _springRefresh = 'r1.${'A' * 43}';
 final _springSession = StoredSession(accessToken: 'access', refreshToken: _springRefresh);
 const _supabaseSession = StoredSession(accessToken: 'supabase-access', refreshToken: 'supabase-refresh');
+
+/// A family account's session: the Spring access token names the FAMILY_MEMBER role.
+final _familySession = StoredSession(
+  accessToken: 'h.${base64Url.encode(utf8.encode(jsonEncode({'iss': 'jovx', 'sub': 'f-1', 'role': 'FAMILY_MEMBER'}))).replaceAll('=', '')}.s',
+  refreshToken: _springRefresh,
+);
+
+MemberSnapshot _familySnapshot() => const MemberSnapshot(
+      name: 'ابن العضو',
+      phone: '+963911111111',
+      memberNumber: 'JVX-000042',
+      status: 'active',
+      planNameAr: 'ذهبية',
+      expiresAt: null,
+      familySlots: 0,
+      daysRemaining: 30,
+      savings: 0,
+      points: 0,
+      avatarUrl: '',
+      membershipKind: 'family',
+      primaryMembershipId: '',
+      recentTransactions: [],
+    );
 
 class _Sessions extends SessionStore {
   StoredSession? stored;
@@ -66,6 +90,15 @@ class _Auth implements MemberAuthRepository {
   }
 
   @override
+  Future<void> familyLogin({required String phone, required String pin}) async {
+    familyCalls.add(phone);
+    if (next != null) throw next!;
+    sessions.stored = _familySession;
+  }
+
+  final familyCalls = <String>[];
+
+  @override
   Future<void> logout() async => sessions.log.add('revoke');
 }
 
@@ -87,11 +120,14 @@ class _Members extends MemberRepository {
   /// What the server answer does to the device, e.g. a rejected session.
   void Function()? onMe;
 
+  /// The answer of me(); null means offline.
+  MemberSnapshot? answer;
+
   @override
   Future<MemberSnapshot> me() async {
     calls++;
     onMe?.call();
-    throw StateError('offline');
+    return answer ?? (throw StateError('offline'));
   }
 }
 
@@ -415,6 +451,62 @@ void main() {
       expect(members.calls, 0);
       expect(sessions.log, isEmpty);
       expect(controller.error, isEmpty);
+      await controller.logout();
+    });
+  });
+
+  group('a family account', () {
+    test('signs in with its phone and opens the member area as a family account', () async {
+      members.answer = _familySnapshot();
+
+      expect(await controller.familyLogin('0911111111', '048291'), isTrue);
+      expect(auth.familyCalls, ['0911111111']);
+      expect(controller.loggedIn, isTrue);
+      expect(controller.isFamilyAccount, isTrue, reason: 'known from the session before the profile loads');
+      expect(controller.error, isEmpty);
+
+      await controller.refreshMember();
+      expect(members.calls, 1);
+      expect(controller.member?.isFamily, isTrue);
+      expect(controller.member?.memberNumber, 'JVX-000042');
+      await controller.logout();
+      expect(controller.isFamilyAccount, isFalse);
+    });
+
+    test('a card holder session is not a family account', () async {
+      await controller.login('JVX-000042', '048291');
+      expect(controller.isFamilyAccount, isFalse);
+      await controller.logout();
+    });
+
+    test('family failures have their own messages and keep the user signed out', () async {
+      const ar = JovxEntryStrings(JovxAppLanguage.ar);
+      auth.next = const LoginFailure(LoginFailureReason.invalidCredentials);
+      expect(await controller.familyLogin('0911111111', '000000'), isFalse);
+      expect(controller.error, ar.familyLoginInvalidCredentials);
+      expect(controller.loggedIn, isFalse);
+
+      auth.next = const LoginFailure(LoginFailureReason.notAFamilyAccount);
+      await controller.familyLogin('0911111111', '000000');
+      expect(controller.error, ar.loginNotAFamilyAccount);
+
+      auth.next = const LoginFailure(LoginFailureReason.familyAccount);
+      await controller.login('0911111111', '000000');
+      expect(controller.error, ar.loginFamilyAccount);
+      expect(controller.loggedIn, isFalse);
+    });
+
+    test('a stored family session is validated with its own page at start and kept', () async {
+      sessions.stored = _familySession;
+      members.answer = _familySnapshot();
+
+      await controller.boot();
+
+      expect(members.calls, 1);
+      expect(controller.loggedIn, isTrue);
+      expect(controller.member?.isFamily, isTrue);
+      expect(controller.isFamilyAccount, isTrue);
+      expect(sessions.log, isEmpty, reason: 'the family session is not cleared');
       await controller.logout();
     });
   });

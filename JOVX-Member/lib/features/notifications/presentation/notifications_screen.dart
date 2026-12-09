@@ -187,11 +187,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ),
         ),
         actions: [
-          IconButton.filledTonal(
-            tooltip: 'تفضيلات الإشعارات',
-            onPressed: data == null ? null : _showPreferences,
-            icon: const Icon(Icons.tune_rounded),
-          ),
+          // The preferences are the card holder's; a family account has none here.
+          if (!widget.controller.isFamilyAccount)
+            IconButton.filledTonal(
+              tooltip: 'تفضيلات الإشعارات',
+              onPressed: data == null ? null : _showPreferences,
+              icon: const Icon(Icons.tune_rounded),
+            ),
           const SizedBox(width: 6),
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 10),

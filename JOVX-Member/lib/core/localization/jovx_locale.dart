@@ -269,6 +269,45 @@ class JovxEntryStrings {
         ku: 'This is not a member account. Use partner sign in.',
         en: 'This is not a member account. Use partner sign in.',
       );
+  String get loginFamilyAccount => _pick(
+        ar: 'هذا حساب فرد من العائلة. ادخل من «عضو من العائلة».',
+        ku: 'This is a family account. Sign in with "Family member".',
+        en: 'This is a family account. Sign in with "Family member".',
+      );
+  String get loginNotAFamilyAccount => _pick(
+        ar: 'هذا الرقم ليس لحساب فرد من العائلة. صاحب البطاقة يدخل برقم الهاتف أو رقم العضوية.',
+        ku: 'This number is not a family account. Card holders sign in with their phone or membership number.',
+        en: 'This number is not a family account. Card holders sign in with their phone or membership number.',
+      );
+  String get familyLoginInvalidCredentials => _pick(
+        ar: 'رقم الهاتف أو PIN غير صحيح.',
+        ku: 'The phone number or PIN is incorrect.',
+        en: 'The phone number or PIN is incorrect.',
+      );
+
+  // Family account sign-in screen. Kurdish shows the English text until a
+  // reviewed Kurdish translation exists.
+  String get familySignInTitle => _pick(ar: 'دخول فرد العائلة', ku: 'Family member sign in', en: 'Family member sign in');
+  String get familySignInHeading => _pick(ar: 'أهلاً بك في JOVX', ku: 'Welcome to JOVX', en: 'Welcome to JOVX');
+  String get familySignInBody => _pick(
+        ar: 'ادخل برقم هاتفك وPIN المكوّن من 6 أرقام الذي اختاره لك صاحب البطاقة.',
+        ku: 'Sign in with your phone number and the 6-digit PIN the card holder chose for you.',
+        en: 'Sign in with your phone number and the 6-digit PIN the card holder chose for you.',
+      );
+  String get familySignInPhone => _pick(ar: 'رقم الهاتف', ku: 'Phone number', en: 'Phone number');
+  String get familySignInPin => _pick(ar: 'PIN من 6 أرقام', ku: '6-digit PIN', en: '6-digit PIN');
+  String get familySignInSubmit => _pick(ar: 'تسجيل الدخول', ku: 'Sign in', en: 'Sign in');
+  String get familySignInIncomplete => _pick(
+        ar: 'أدخل رقم الهاتف وPIN من 6 أرقام.',
+        ku: 'Enter your phone number and a 6-digit PIN.',
+        en: 'Enter your phone number and a 6-digit PIN.',
+      );
+  String get familySignInForgotPin => _pick(
+        ar: 'نسيت PIN؟ اطلب من صاحب البطاقة رمزاً جديداً من صفحة «العائلة».',
+        ku: 'Forgot your PIN? Ask the card holder for a new one from the "Family" page.',
+        en: 'Forgot your PIN? Ask the card holder for a new one from the "Family" page.',
+      );
+
   String get loginNetwork => _pick(
         ar: 'تعذر الاتصال بالسيرفر. تحقق من الإنترنت.',
         ku: 'Could not reach the server. Check your internet connection.',

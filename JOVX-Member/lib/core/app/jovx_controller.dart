@@ -136,6 +136,11 @@ class JovxController extends ChangeNotifier {
   static const Duration _savingsFreshness = Duration(minutes: 2);
 
   bool get loggedIn => _memberSessionAvailable;
+
+  /// The signed-in account is a family account (role `FAMILY_MEMBER`), not the
+  /// card holder: routes the server keeps for card holders are not offered.
+  bool get isFamilyAccount =>
+      loggedIn && (isFamilyMemberSession(sessions.currentMember) || member?.isFamily == true);
   JovxAppLanguage get appLanguage => languageNotifier.value;
 
   int get pointsBalance => _authoritativePointsBalance ?? member?.points ?? 0;
@@ -542,13 +547,21 @@ class JovxController extends ChangeNotifier {
     }
   }
 
-  Future<bool> login(String id, String pin) async {
+  Future<bool> login(String id, String pin) =>
+      _signIn(() => auth.login(identifier: id, pin: pin), family: false);
+
+  /// Signs a family account in with its phone and PIN. The same member area
+  /// opens; its profile comes from the family account's own route.
+  Future<bool> familyLogin(String phone, String pin) =>
+      _signIn(() => auth.familyLogin(phone: phone, pin: pin), family: true);
+
+  Future<bool> _signIn(Future<void> Function() signIn, {required bool family}) async {
     busy = true;
     error = '';
     notifyListeners();
 
     try {
-      await auth.login(identifier: id, pin: pin);
+      await signIn();
       _invalidateMemberLoad();
       _memberSessionAvailable = true;
       member = null;
@@ -566,7 +579,7 @@ class JovxController extends ChangeNotifier {
       if (_signedOutPending) await _forgetSignedOutPending();
       return true;
     } on LoginFailure catch (failure) {
-      error = _loginFailureMessage(failure);
+      error = _loginFailureMessage(failure, family: family);
       return false;
     } catch (_) {
       error = JovxEntryStrings(appLanguage).loginError;
@@ -577,15 +590,18 @@ class JovxController extends ChangeNotifier {
     }
   }
 
-  String _loginFailureMessage(LoginFailure failure) {
+  String _loginFailureMessage(LoginFailure failure, {required bool family}) {
     final text = JovxEntryStrings(appLanguage);
     final wait = failure.retryAfter;
     final minutes = wait == null ? null : (wait.inSeconds / 60).ceil();
     return switch (failure.reason) {
-      LoginFailureReason.invalidCredentials => text.loginInvalidCredentials,
+      LoginFailureReason.invalidCredentials =>
+        family ? text.familyLoginInvalidCredentials : text.loginInvalidCredentials,
       LoginFailureReason.locked => text.loginLocked(minutes),
       LoginFailureReason.rateLimited => text.loginRateLimited(minutes),
       LoginFailureReason.notAMember => text.loginNotAMember,
+      LoginFailureReason.familyAccount => text.loginFamilyAccount,
+      LoginFailureReason.notAFamilyAccount => text.loginNotAFamilyAccount,
       LoginFailureReason.network => text.loginNetwork,
       LoginFailureReason.sessionChanged ||
       LoginFailureReason.unknown =>

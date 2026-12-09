@@ -242,4 +242,78 @@ void main() {
     await repository.logout();
     expect(server.calls, isEmpty);
   });
+
+  group('family sign-in', () {
+    Future<LoginFailure> familyFailure() async {
+      try {
+        await repository.familyLogin(phone: '0911111111', pin: '048291');
+      } on LoginFailure catch (e) {
+        return e;
+      }
+      fail('expected a LoginFailure');
+    }
+
+    test('sends the phone and PIN and stores the family account session', () async {
+      serve((_) => _session('FAMILY_MEMBER'));
+      await repository.familyLogin(phone: '0911111111', pin: '048291');
+
+      expect(server.calls, ['POST /api/v1/auth/login']);
+      expect(server.bodies.single, {'username': '0911111111', 'password': '048291'});
+      expect(sessions.stored?.accessToken, 'access-1');
+      expect(sessions.stored?.refreshToken, _newRefresh);
+    });
+
+    test('a card holder or partner account is signed out on the server and never stored', () async {
+      for (final role in ['MEMBER', 'PARTNER', 'ADMIN']) {
+        serve((o) => o.path.endsWith('/logout') ? _json(204, {}) : _session(role));
+
+        expect((await familyFailure()).reason, LoginFailureReason.notAFamilyAccount, reason: role);
+        expect(sessions.stored, isNull);
+        expect(server.calls, ['POST /api/v1/auth/login', 'POST /api/v1/auth/logout']);
+        expect(server.bodies.last, {'refresh_token': _newRefresh});
+      }
+    });
+
+    test('member sign-in with a family account says to use the family sign-in', () async {
+      serve((o) => o.path.endsWith('/logout') ? _json(204, {}) : _session('FAMILY_MEMBER'));
+
+      expect((await failure()).reason, LoginFailureReason.familyAccount);
+      expect(sessions.stored, isNull);
+      expect(server.calls.last, 'POST /api/v1/auth/logout');
+    });
+
+    test('failures are mapped as for the card holder', () async {
+      serve((_) => _json(401, {'code': 'INVALID_CREDENTIALS', 'status': 401}));
+      expect((await familyFailure()).reason, LoginFailureReason.invalidCredentials);
+      serve((_) => _json(400, {'code': 'INVALID_PHONE_NUMBER', 'status': 400}));
+      expect((await familyFailure()).reason, LoginFailureReason.invalidCredentials);
+      serve((_) => _json(423, {'code': 'ACCOUNT_LOCKED', 'status': 423}, headers: {
+            'retry-after': ['900'],
+          }));
+      final locked = await familyFailure();
+      expect(locked.reason, LoginFailureReason.locked);
+      expect(locked.retryAfter, const Duration(minutes: 15));
+      serve((_) => _json(429, {'code': 'RATE_LIMITED', 'status': 429}));
+      expect((await familyFailure()).reason, LoginFailureReason.rateLimited);
+      serve((o) => throw DioException.connectionError(requestOptions: o, reason: 'offline'));
+      expect((await familyFailure()).reason, LoginFailureReason.network);
+      expect(sessions.stored, isNull);
+    });
+
+    test('replaces and revokes an earlier session, and a sign-out during it discards the new one', () async {
+      sessions.stored = StoredSession(accessToken: 'access-0', refreshToken: _previousRefresh);
+      serve((o) => o.path.endsWith('/logout') ? _json(204, {}) : _session('FAMILY_MEMBER'));
+      await repository.familyLogin(phone: '0911111111', pin: '048291');
+      await pumpEventQueue();
+      expect(server.bodies.last, {'refresh_token': _previousRefresh});
+      expect(sessions.stored?.refreshToken, _newRefresh);
+
+      sessions.stored = null;
+      sessions.duringWrite = () => sessions.generation++;
+      serve((o) => o.path.endsWith('/logout') ? _json(204, {}) : _session('FAMILY_MEMBER'));
+      expect((await familyFailure()).reason, LoginFailureReason.sessionChanged);
+      expect(sessions.stored, isNull);
+      expect(server.calls.last, 'POST /api/v1/auth/logout');
+    });
+  });
 }
