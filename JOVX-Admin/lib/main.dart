@@ -15,6 +15,9 @@ import 'data/admin_repository.dart';
 import 'features/app_update/presentation/app_update_gate.dart';
 import 'features/app_update/presentation/app_update_strings.dart';
 import 'features/auth/admin_auth_providers.dart';
+import 'features/device_unlock/data/local_auth_device_unlock.dart';
+import 'features/device_unlock/domain/device_unlock.dart';
+import 'features/device_unlock/presentation/device_unlock_gate.dart';
 import 'features/auth/admin_login_screen.dart';
 import 'features/auth/data/admin_auth_repository.dart';
 import 'features/notifications/admin_push_service.dart';
@@ -64,7 +67,10 @@ class JovxAdminApp extends StatelessWidget {
 
 class AdminRoot extends ConsumerStatefulWidget {
   final AdminRepository? repository;
-  const AdminRoot({super.key, this.repository});
+
+  /// The phone's own security; replaced in tests.
+  final DeviceUnlock? deviceUnlock;
+  const AdminRoot({super.key, this.repository, this.deviceUnlock});
   @override
   ConsumerState<AdminRoot> createState() => _AdminRootState();
 }
@@ -73,6 +79,8 @@ class _AdminRootState extends ConsumerState<AdminRoot> {
   late final AdminRepository repository =
       widget.repository ?? AdminRepository();
   late final AdminAuthRepository auth = ref.read(adminAuthRepositoryProvider);
+  late final DeviceUnlock deviceUnlock =
+      widget.deviceUnlock ?? LocalAuthDeviceUnlock();
   AdminLoginResult? login;
   bool loading = true;
   String error = '';
@@ -168,6 +176,17 @@ class _AdminRootState extends ConsumerState<AdminRoot> {
   @override
   Widget build(BuildContext context) {
     ref.listen<int>(sessionExpiredProvider, (_, _) => _sessionExpired());
+    // A session restored from storage opens only with the phone's own security.
+    return DeviceUnlockGate(
+      ready: !loading,
+      signedIn: login != null,
+      device: deviceUnlock,
+      onUsePin: logout,
+      child: _content(context),
+    );
+  }
+
+  Widget _content(BuildContext context) {
     if (loading) {
       return const Scaffold(
         body: Center(
