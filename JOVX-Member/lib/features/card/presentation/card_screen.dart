@@ -324,14 +324,16 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
                     _copyMemberNumber(member.displayMemberNumber),
               ),
               const SizedBox(height: 14),
-              OutlinedButton.icon(
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const SupportScreen()),
+              // Support tickets are the card holder's (`/member/support-tickets`).
+              if (!widget.controller.isFamilyAccount)
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const SupportScreen()),
+                  ),
+                  icon: const Icon(Icons.support_agent_rounded),
+                  label: const Text('الدعم وخدمة العملاء'),
                 ),
-                icon: const Icon(Icons.support_agent_rounded),
-                label: const Text('الدعم وخدمة العملاء'),
-              ),
               if (error.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 _InlineError(message: error, onRetry: load),

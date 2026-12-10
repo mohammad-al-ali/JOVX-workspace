@@ -12,9 +12,16 @@ import 'package:jovx_flutter_clean/features/notifications/data/notifications_rep
 import 'package:jovx_flutter_clean/features/notifications/domain/notification_payload.dart';
 
 class _Sessions extends SessionStore {
+  _Sessions([this.accessToken = 'a']);
+  final String accessToken;
+
   @override
-  Future<StoredSession?> readMember() async => StoredSession(accessToken: 'a', refreshToken: 'r');
+  Future<StoredSession?> readMember() async => StoredSession(accessToken: accessToken, refreshToken: 'r');
 }
+
+/// A family account's access token: its claims name the FAMILY_MEMBER role.
+final _familyToken =
+    'h.${base64Url.encode(utf8.encode(jsonEncode({'iss': 'jovx', 'sub': 'f-1', 'role': 'FAMILY_MEMBER'}))).replaceAll('=', '')}.s';
 
 class _Cache extends HomeSwrCache {
   @override
@@ -80,9 +87,13 @@ Map<String, Object?> _week({bool more = true}) => {
     };
 
 void main() {
-  NotificationsRepository repository(_Server server) {
+  NotificationsRepository repository(_Server server, {String accessToken = 'a'}) {
     final dio = Dio(BaseOptions(baseUrl: 'http://test'))..httpClientAdapter = server;
-    return NotificationsRepository(sessions: _Sessions(), homeCache: _Cache(), memberApi: spring.JovxApi(dio));
+    return NotificationsRepository(
+      sessions: _Sessions(accessToken),
+      homeCache: _Cache(),
+      memberApi: spring.JovxApi(dio),
+    );
   }
 
   ResponseBody inbox(RequestOptions o) =>
@@ -101,6 +112,18 @@ void main() {
     expect(snapshot.preferences.savings, isFalse);
     expect(snapshot.preferences.membership, isTrue);
     expect(snapshot.nextBeforeDate, '2026-11-25T10:00:00.123456Z');
+  });
+
+  test("a family account's inbox loads without the card holder's push settings", () async {
+    final server = _Server((o) => o.path.endsWith('/settings')
+        ? _json(403, {'code': 'FORBIDDEN', 'status': 403})
+        : _json(200, _week()));
+
+    final snapshot = await repository(server, accessToken: _familyToken).load();
+
+    expect(server.calls.map((c) => c.path), isNot(contains(endsWith('/settings'))));
+    expect(snapshot.rows, hasLength(1));
+    expect(snapshot.preferences.savings, isTrue, reason: 'the defaults, never saved');
   });
 
   test('the cursor is sent back unchanged and a stale one restarts the week', () async {

@@ -7,6 +7,7 @@ import '../../../core/config/api_config.dart';
 import '../../../core/network/api_error_bridge.dart';
 import '../../../core/network/api_providers.dart';
 import '../../../core/network/jovx_api.dart';
+import '../../../core/storage/member_session_identity.dart';
 import '../../../core/storage/session_store.dart';
 import '../../../core/utils/jovx_member_presentation.dart';
 
@@ -121,6 +122,31 @@ MemberSnapshot memberSnapshotFromProfile(spring.MemberProfile profile) {
   );
 }
 
+/// A family account's own page (`/api/v1/member/family-profile`) as the snapshot
+/// the member screens render. It shows the holder's membership: the holder's
+/// member number, plan and term. A family account has no picture, no card of its
+/// own and no family seats.
+MemberSnapshot memberSnapshotFromFamilyProfile(spring.FamilyProfile profile) {
+  final expired = profile.state?.toJson() == 'EXPIRED';
+  return MemberSnapshot(
+    name: profile.name ?? '',
+    phone: profile.phone ?? '',
+    memberNumber: profile.holderMemberNumber ?? '',
+    // The holder's term is running but the card cannot be used: it is suspended.
+    status: expired ? 'expired' : profile.canShowQr == false ? 'suspended' : 'active',
+    planNameAr: profile.planName ?? '',
+    expiresAt: profile.expiresAt?.toLocal(),
+    familySlots: 0,
+    daysRemaining: profile.daysRemaining ?? 0,
+    savings: 0,
+    points: 0,
+    avatarUrl: '',
+    membershipKind: 'family',
+    primaryMembershipId: '',
+    recentTransactions: const [],
+  );
+}
+
 /// The picture address as the image widgets need it. Object storage answers
 /// with a full address; local development storage answers with a path on the API.
 String memberImageUrl(String? url, {String? baseUrl}) {
@@ -155,7 +181,16 @@ class MemberRepository {
     }
   }
 
-  Future<MemberSnapshot> me() async => memberSnapshotFromProfile(await profile());
+  /// The signed-in account as the member screens render it: the card holder's
+  /// profile, or a family account's own page (`/member/me` is the holder's only).
+  Future<MemberSnapshot> me() async {
+    if (isFamilyMemberSession(await sessions.readMember())) {
+      return memberSnapshotFromFamilyProfile(
+        await _call((client) => client.familyAccountController.familyProfile()),
+      );
+    }
+    return memberSnapshotFromProfile(await profile());
+  }
 
   /// Uploads the JPEG the image picker produced and returns its address.
   Future<String> uploadAvatar(String jpegDataUri) async {

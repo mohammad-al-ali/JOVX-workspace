@@ -20,7 +20,28 @@ final class ApiMemberAuthRepository implements MemberAuthRepository {
   JovxApi get _api => _injectedApi ?? appContainer.read(jovxApiProvider);
 
   @override
-  Future<void> login({required String identifier, required String pin}) async {
+  Future<void> login({required String identifier, required String pin}) =>
+      // This app's member area is for card holders here. A partner or staff session
+      // is ended and never stored as the member session.
+      _signIn(
+        identifier,
+        pin,
+        accepted: 'MEMBER',
+        refused: (role) => role == familyMemberRole ? LoginFailureReason.familyAccount : LoginFailureReason.notAMember,
+      );
+
+  @override
+  Future<void> familyLogin({required String phone, required String pin}) =>
+      _signIn(phone, pin, accepted: familyMemberRole, refused: (_) => LoginFailureReason.notAFamilyAccount);
+
+  /// Signs in and stores the session only when the account has the [accepted] role;
+  /// any other session is ended on the server at once and reported as [refused].
+  Future<void> _signIn(
+    String identifier,
+    String pin, {
+    required String accepted,
+    required LoginFailureReason Function(String? role) refused,
+  }) async {
     final generation = _sessions.memberGeneration;
     final previous = await _sessions.readMember();
     final LoginResult result;
@@ -34,11 +55,10 @@ final class ApiMemberAuthRepository implements MemberAuthRepository {
     final refresh = result.session?.refreshToken ?? '';
     if (access.isEmpty || refresh.isEmpty) throw const LoginFailure(LoginFailureReason.unknown);
 
-    // This app's member area is for members only. A partner or staff session is
-    // ended and never stored as the member session.
-    if (result.account?.role != 'MEMBER') {
+    final role = result.account?.role;
+    if (role != accepted) {
       await _revoke(refresh);
-      throw const LoginFailure(LoginFailureReason.notAMember);
+      throw LoginFailure(refused(role));
     }
 
     final session = StoredSession(accessToken: access, refreshToken: refresh, expiresAt: result.session?.expiresAt);

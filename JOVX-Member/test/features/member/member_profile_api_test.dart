@@ -93,6 +93,58 @@ void main() {
     expect(member.isPrimary, isTrue);
   });
 
+  group('a family account', () {
+    /// An access token whose claims name the FAMILY_MEMBER role, as the Spring API issues it.
+    String familyToken() =>
+        'h.${base64Url.encode(utf8.encode(jsonEncode({'iss': 'jovx', 'sub': 'f-1', 'role': 'FAMILY_MEMBER'}))).replaceAll('=', '')}.s';
+
+    Map<String, Object?> familyProfile({String state = 'ACTIVE', bool canShowQr = true}) => {
+          'id': '1f0c2f4e-3d2a-4a53-9c1e-5a8d0d6f1a22',
+          'name': 'ابن العضو',
+          'phone': '+963911111111',
+          'holderName': 'عضو اختبار',
+          'holderMemberNumber': 'JVX-000042',
+          'planName': 'ذهبية',
+          'expiresAt': '2099-12-01T09:00:00Z',
+          'state': state,
+          'daysRemaining': 30,
+          'canShowQr': canShowQr,
+        };
+
+    setUp(() => sessions.stored = StoredSession(accessToken: familyToken(), refreshToken: _springRefresh));
+
+    test("reads its own page instead of the card holder's profile", () async {
+      final server = _Server((_) => _json(200, familyProfile()));
+      final member = await repository(server).me();
+
+      expect(server.calls, ['GET /api/v1/member/family-profile']);
+      expect(member.isFamily, isTrue);
+      expect(member.name, 'ابن العضو');
+      expect(member.phone, '+963911111111');
+      expect(member.memberNumber, 'JVX-000042', reason: "the card it uses is the holder's");
+      expect(member.planNameAr, 'ذهبية');
+      expect(member.daysRemaining, greaterThan(0));
+      expect(member.familySlots, 0);
+      expect(member.avatarUrl, isEmpty);
+      expect(member.membershipState, JovxMembershipState.active);
+    });
+
+    test("the holder's term and card decide the shown status", () {
+      MemberSnapshot of(Map<String, Object?> json) => memberSnapshotFromFamilyProfile(spring.FamilyProfile.fromJson(json));
+      expect(of(familyProfile()).status, 'active');
+      expect(of(familyProfile(state: 'EXPIRED', canShowQr: false)).status, 'expired');
+      expect(of(familyProfile(canShowQr: false)).status, 'suspended');
+    });
+
+    test('failures surface as the codes the screens handle', () async {
+      final server = _Server((_) => _json(404, {'code': 'FAMILY_ACCOUNT_NOT_FOUND', 'status': 404}));
+      await expectLater(
+        repository(server).me(),
+        throwsA(isA<JovxApiException>().having((e) => e.code, 'code', 'FAMILY_ACCOUNT_NOT_FOUND')),
+      );
+    });
+  });
+
   test('server term state and card status decide the shown status', () {
     String status(Map<String, Object?> json) => memberStatusFromProfile(spring.MemberProfile.fromJson(json));
     expect(status(_profile()), 'active');

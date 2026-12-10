@@ -31,6 +31,7 @@ import '../../support/presentation/support_screen.dart';
 import 'package:jovx_flutter_clean/core/utils/jovx_currency.dart';
 import '../../../core/widgets/jovx_dialogs.dart';
 import '../../../core/design/jovx_spacing.dart';
+import '../../../core/localization/jovx_family_strings.dart';
 
 class ProfileScreen extends StatefulWidget {
   final JovxController controller;
@@ -382,6 +383,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       );
     }
 
+    final family = controller.isFamilyAccount;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 110),
       children: [
@@ -406,7 +408,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
-                      onTap: avatarBusy ? null : _showAvatarActions,
+                      // The picture is the card holder's (`/member/avatar`).
+                      onTap: avatarBusy || family ? null : _showAvatarActions,
                       child: SizedBox.square(
                         dimension: 68,
                         child: m.avatarUrl.isNotEmpty
@@ -432,6 +435,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                   ),
+                  if (!family)
                   PositionedDirectional(
                     end: -4,
                     bottom: -4,
@@ -611,6 +615,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
         Card(
           child: Column(
             children: [
+              // A family account's details, PIN, location and support routes are
+              // the card holder's on the server; its own page is under "العائلة".
+              if (family) ...[
+                ListTile(
+                  key: const Key('profile-family-privacy'),
+                  leading: const _ProfileIcon(Icons.shield_outlined),
+                  title: const Text(JovxFamilyStrings.accountPrivacyTitle),
+                  subtitle: const Text(JovxFamilyStrings.accountPrivacySubtitle),
+                  trailing: const Icon(
+                    Icons.chevron_left,
+                    color: JovxColors.emerald,
+                  ),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          const PrivacyHubScreen(allowAccountDeletion: false),
+                    ),
+                  ),
+                ),
+              ] else ...[
               ListTile(
                 leading: const _ProfileIcon(Icons.manage_accounts_outlined),
                 title: const Text('بياناتي الشخصية'),
@@ -658,6 +683,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const MemberLocationTile(
                 leading: _ProfileIcon(Icons.location_on_outlined),
               ),
+              ],
             ],
           ),
         ),
@@ -670,6 +696,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         Card(
           child: Column(
             children: [
+              if (!family) ...[
               ListTile(
                 leading: const _ProfileIcon(Icons.support_agent),
                 title: const Text('خدمة العملاء'),
@@ -683,6 +710,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
               const Divider(height: 1),
+              ],
               const AppUpdateTile(
                 leading: _ProfileIcon(Icons.system_update_outlined),
               ),

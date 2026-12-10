@@ -1,6 +1,10 @@
 /// Texts of the family screens and the family part of the card screen (Arabic, RTL).
 abstract final class JovxFamilyStrings {
   static const title = 'العائلة';
+
+  // The account page of a family account (its own details are on the family page).
+  static const accountPrivacyTitle = 'الخصوصية والشروط';
+  static const accountPrivacySubtitle = 'سياسة الخصوصية وشروط الاستخدام';
   static const refresh = 'تحديث';
   static const retry = 'إعادة المحاولة';
   static const cancel = 'إلغاء';

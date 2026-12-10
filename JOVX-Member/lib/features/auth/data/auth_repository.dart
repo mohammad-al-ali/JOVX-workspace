@@ -6,14 +6,6 @@ import '../../../core/network/api_providers.dart';
 import '../../../core/network/jovx_api.dart';
 import '../../../core/network/jovx_endpoints.dart';
 import '../../../core/storage/session_store.dart';
-import '../domain/auth_models.dart';
-
-class AuthResult {
-  final StoredSession session;
-  final MemberHint member;
-
-  const AuthResult(this.session, this.member);
-}
 
 class RecoveryCodeResult {
   final String recoveryCode;
@@ -38,50 +30,6 @@ class AuthRepository {
         _memberApi = memberApi;
 
   // Member sign-in moved to the Spring API: see ApiMemberAuthRepository.
-
-  Future<AuthResult> familyLogin({
-    required String phone,
-    required String pin,
-  }) async {
-    final data = await api.function(
-      JovxEndpoints.familyMemberLogin,
-      body: {
-        'phone': phone,
-        'pin': pin,
-      },
-    );
-
-    return AuthResult(
-      _session(data['session']),
-      MemberHint.fromJson(
-        data['member'] as Map<String, dynamic>?,
-      ),
-    );
-  }
-
-  Future<AuthResult> familyActivateAndLogin({
-    required String activationCode,
-    String fullName = '',
-    void Function()? onActivated,
-    required String phone,
-    required String pin,
-  }) async {
-    await api.function(
-      JovxEndpoints.familyMemberActivate,
-      body: {
-        'activation_code': activationCode,
-        'full_name': fullName,
-        'phone': phone,
-        'pin': pin,
-      },
-    );
-
-    onActivated?.call();
-    return familyLogin(
-      phone: phone,
-      pin: pin,
-    );
-  }
 
   /// Sets a new PIN with the member's recovery code. Called without a session.
   /// The code stays valid; the answer repeats it only for older app versions.
@@ -132,72 +80,6 @@ class AuthRepository {
           'pin': pin,
         },
       );
-
-  StoredSession _session(dynamic value) {
-    if (value is! Map) {
-      throw JovxApiException('SESSION_MISSING');
-    }
-
-    final map = Map<String, dynamic>.from(value);
-
-    if (map['access_token'] == null ||
-        map['refresh_token'] == null) {
-      throw JovxApiException('SESSION_MISSING');
-    }
-
-    return StoredSession.fromJson(map);
-  }
-}
-
-String familyAccessErrorText(JovxApiException error) {
-  final retryMinutes =
-      (error.data['retry_after_minutes'] as num?)?.toInt();
-
-  switch (error.code) {
-    case 'FAMILY_INVITE_NAME_REQUIRED':
-      return 'اطلب من صاحب العضوية إعادة الدعوة مع الاسم الكامل.';
-    case 'invalid_credentials':
-      return 'رقم الهاتف أو PIN غير صحيح.';
-    case 'too_many_attempts':
-      return retryMinutes == null
-          ? 'محاولات كثيرة جداً. حاول لاحقاً.'
-          : 'محاولات كثيرة جداً. حاول بعد $retryMinutes دقيقة.';
-    case 'account_locked':
-      return retryMinutes == null
-          ? 'تم قفل الحساب مؤقتاً.'
-          : 'تم قفل الحساب مؤقتاً لمدة $retryMinutes دقيقة.';
-    case 'account_unavailable':
-      return 'هذا الحساب غير متاح حالياً.';
-    case 'FAMILY_MEMBERSHIP_INACTIVE':
-      return 'عضوية فرد العائلة غير فعالة أو انتهت.';
-    case 'INVALID_ACTIVATION_DATA':
-      return 'تحقق من كود الدعوة والاسم والهاتف وPIN.';
-    case 'PIN_TOO_WEAK':
-      return 'اختر PIN أقوى وتجنب الأرقام المتكررة أو المتسلسلة.';
-    case 'ACTIVATION_CODE_INVALID':
-      return 'كود دعوة العائلة غير صحيح أو تم استخدامه.';
-    case 'ACTIVATION_CODE_EXPIRED':
-      return 'انتهت صلاحية كود الدعوة. اطلب دعوة جديدة من صاحب العضوية.';
-    case 'ACTIVATION_PHONE_MISMATCH':
-      return 'رقم الهاتف لا يطابق الرقم الموجود في الدعوة.';
-    case 'PHONE_ALREADY_REGISTERED':
-      return 'رقم الهاتف مسجل مسبقاً في JOVX.';
-    case 'PRIMARY_MEMBERSHIP_NOT_ACTIVE':
-      return 'العضوية الأساسية للعائلة غير فعالة حالياً.';
-    case 'FAMILY_INVITE_NOT_ACTIVE':
-      return 'دعوة العائلة لم تعد فعالة.';
-    case 'ACCOUNT_CREATE_FAILED':
-    case 'FAMILY_ACTIVATION_FAILED':
-      return 'تعذر تفعيل حساب فرد العائلة حالياً.';
-    case 'SESSION_MISSING':
-      return 'تم التحقق لكن تعذر إنشاء جلسة الدخول.';
-    case 'NETWORK_TIMEOUT':
-      return 'الاتصال بطيء. حاول مرة أخرى.';
-    case 'NETWORK_ERROR':
-      return 'تعذر الاتصال بالسيرفر. تحقق من الإنترنت.';
-    default:
-      return 'تعذر إكمال دخول فرد العائلة حالياً.';
-  }
 }
 
 String pinRecoveryErrorText(JovxApiException error) {
