@@ -644,6 +644,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       identifier: m.displayMemberNumber != '—'
                           ? m.displayMemberNumber
                           : m.phone,
+                      onPinChanged: () async {
+                        // Close the security screens first: sign-in replaces the home below them.
+                        Navigator.of(context).popUntil((route) => route.isFirst);
+                        await controller.logout();
+                        if (context.mounted) CustomerHomeNavigation.goLogin(context);
+                      },
                     ),
                   ),
                 ),

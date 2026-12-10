@@ -35,10 +35,10 @@ void main() {
     expect(source, contains("tooltip: obscureConfirmPin ? 'إظهار PIN' : 'إخفاء PIN'"));
   });
 
-  test('success view rotates and requires saving the recovery code', () {
-    expect(source, contains("'رمز الاسترداد السابق لم يعد صالحًا."));
-    expect(source, contains('ClipboardData(text: nextRecoveryCode)'));
-    expect(source, contains('if (!confirmedSaved)'));
+  test('success view keeps the printed recovery code and returns to sign-in', () {
+    expect(source, contains('JovxSecurityStrings.resetDoneNote'));
+    expect(source, isNot(contains('nextRecoveryCode')));
+    expect(source, isNot(contains('ClipboardData')));
     expect(source, contains("'العودة لتسجيل الدخول'"));
   });
 }

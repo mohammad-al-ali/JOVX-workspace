@@ -84,6 +84,7 @@ class AuthRepository {
   }
 
   /// Sets a new PIN with the member's recovery code. Called without a session.
+  /// The code stays valid; the answer repeats it only for older app versions.
   Future<RecoveryCodeResult> resetPin({
     required String identifier,
     required String recoveryCode,
@@ -94,19 +95,6 @@ class AuthRepository {
           body: spring.RecoverPinRequest(username: identifier, recoveryCode: recoveryCode, newPin: newPin),
         ),
       );
-
-  Future<RecoveryCodeResult> rotateRecoveryCode({
-    required String currentPin,
-  }) async {
-    if (await sessions.readMember() == null) {
-      throw JovxApiException('AUTH_REQUIRED');
-    }
-    return _issued(
-      (client) => client.recoveryCodeController.rotateRecoveryCode(
-        body: spring.RotateRecoveryCodeRequest(currentPin: currentPin),
-      ),
-    );
-  }
 
   Future<RecoveryCodeResult> _issued(
     Future<spring.IssuedRecoveryCode> Function(spring.JovxApi client) request,

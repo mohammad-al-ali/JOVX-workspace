@@ -426,8 +426,10 @@ class FamilySavingsHttpTest {
     verify(accounts).resetPin(eq(created), eq("135790"), any());
 
     String change = "{\"currentPin\":\"048291\",\"newPin\":\"135790\"}";
-    for (String role : List.of("MEMBER", "ADMIN", "PARTNER_EMPLOYEE"))
+    for (String role : List.of("ADMIN", "PARTNER_EMPLOYEE"))
       assertError(403, "FORBIDDEN", send("PUT", "/api/v1/account/pin", change, token(role)));
+    assertEquals(204, send("PUT", "/api/v1/account/pin", change, token("MEMBER")).statusCode(), "a member changes the own PIN");
+    clearInvocations(sessions);
     var changed = send("PUT", "/api/v1/account/pin", change, token("FAMILY_MEMBER"));
     assertEquals(204, changed.statusCode(), changed.body());
     verify(sessions).changeOwnPin(eq(actor), any(), eq("048291"), eq("135790"));

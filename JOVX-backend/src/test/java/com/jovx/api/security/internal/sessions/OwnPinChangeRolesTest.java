@@ -42,8 +42,8 @@ class OwnPinChangeRolesTest {
   }
 
   @Test
-  void aFamilyAccountAndAPartnerChangeTheirOwnPinAndAreSignedOut() {
-    for (String role : List.of("FAMILY_MEMBER", "PARTNER")) {
+  void aMemberAFamilyAccountAndAPartnerChangeTheirOwnPinAndAreSignedOut() {
+    for (String role : List.of("MEMBER", "FAMILY_MEMBER", "PARTNER")) {
       db.log.clear();
       serviceFor(role).changeOwnPin(account, session, "048291", "135790");
       assertEquals(1, db.writes("UPDATE users SET pin_hash=?").size(), role);
@@ -54,7 +54,7 @@ class OwnPinChangeRolesTest {
 
   @Test
   void noOtherRoleChangesItsPinThisWay() {
-    for (String role : List.of("MEMBER", "PARTNER_EMPLOYEE", "ADMIN", "SUPER_ADMIN", "ADMIN_EMPLOYEE")) {
+    for (String role : List.of("PARTNER_EMPLOYEE", "ADMIN", "SUPER_ADMIN", "ADMIN_EMPLOYEE")) {
       var refused = assertThrows(AuthFailure.class,
           () -> serviceFor(role).changeOwnPin(account, session, "048291", "135790"), role);
       assertEquals(403, refused.status());

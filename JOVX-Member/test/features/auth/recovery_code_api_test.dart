@@ -61,21 +61,6 @@ void main() {
     expect(sent(server.calls.single), {'username': 'JVX-000001', 'recoveryCode': 'old', 'newPin': 'new'});
   });
 
-  test('rotation needs a session and sends the current PIN', () async {
-    final server = _Server((_) => _json(200, {'recoveryCode': 'RC-DDDD-EEEE-FFFF'}));
-
-    await repository(server).rotateRecoveryCode(currentPin: 'pin');
-    expect(server.calls.single.path, '/api/v1/member/recovery-code/rotation');
-    expect(sent(server.calls.single), {'currentPin': 'pin'});
-
-    sessions.stored = null;
-    await expectLater(
-      repository(server).rotateRecoveryCode(currentPin: 'pin'),
-      throwsA(isA<JovxApiException>().having((e) => e.code, 'code', 'AUTH_REQUIRED')),
-    );
-    expect(server.calls, hasLength(1));
-  });
-
   test('a wrong recovery code surfaces the server code', () async {
     final server = _Server((_) => _json(400, {'code': 'INVALID_RECOVERY', 'status': 400}));
 

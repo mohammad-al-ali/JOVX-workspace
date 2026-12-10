@@ -1,6 +1,7 @@
 package com.jovx.api.security.internal.web;
 
 import com.jovx.api.security.internal.sessions.AuthSessionService;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.util.UUID;
@@ -11,14 +12,19 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.web.bind.annotation.*;
 
 /**
- * Own-PIN change. Approved for PARTNER and for a family account; employees' PINs stay owning-Partner-only
- * and a member changes the PIN through the recovery code.
+ * Own-PIN change. Approved for a member, a PARTNER and a family account; employees' PINs stay
+ * owning-Partner-only. A member who forgot the PIN resets it with the recovery code instead.
  */
 @RestController @Profile("local-postgres")
 public class AccountController {
     private final AuthSessionService sessions;
     public AccountController(AuthSessionService sessions){this.sessions=sessions;}
-    @PutMapping("/api/v1/account/pin") @ResponseStatus(HttpStatus.NO_CONTENT) @PreAuthorize("hasRole('PARTNER') or hasRole('FAMILY_MEMBER')")
+    @PutMapping("/api/v1/account/pin") @ResponseStatus(HttpStatus.NO_CONTENT) @PreAuthorize("hasRole('MEMBER') or hasRole('PARTNER') or hasRole('FAMILY_MEMBER')")
+    @Operation(summary="Change the signed-in account's own PIN",
+        description="For a member, a partner and a family account. Checks the current PIN, stores the new one and"
+            +" ends every session of the account, this one included: sign in again with the new PIN."
+            +" 400 CURRENT_PIN_INCORRECT, PIN_UNCHANGED, INVALID_PIN or INVALID_REQUEST; 423 ACCOUNT_LOCKED,"
+            +" with Retry-After (wrong current PINs count toward the login lockout); 403 FORBIDDEN for other roles.")
     public void changePin(JwtAuthenticationToken actor,@Valid @RequestBody PinChange body){
         sessions.changeOwnPin(UUID.fromString(actor.getName()),UUID.fromString(actor.getToken().getClaimAsString("sid")),body.currentPin(),body.newPin());
     }
