@@ -16,7 +16,6 @@ import '../../ads/presentation/sponsored_ad_destination.dart';
 import '../../ads/presentation/sponsored_ads_controller.dart';
 import '../../catalog/data/catalog_repository.dart';
 import '../../notifications/presentation/notification_bell.dart';
-import '../../partner_ratings/presentation/partner_rating_badge.dart';
 import '../data/partner_directory_repository.dart';
 import '../domain/partner_directory.dart';
 import '../domain/partner_experience_utils.dart';
