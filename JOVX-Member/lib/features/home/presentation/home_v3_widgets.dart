@@ -5,13 +5,10 @@ import '../../../core/widgets/jovx_brand_panel.dart';
 
 import '../../../core/network/jovx_image_headers.dart';
 import '../../../core/widgets/jovx_cached_network_image.dart';
-import '../../catalog/data/catalog_repository.dart';
-import '../../partners/presentation/partner_cover_template.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_typography.dart';
 import '../../../core/utils/jovx_currency.dart';
-import '../../../core/design/jovx_spacing.dart';
 
 class HomeV3Header extends StatelessWidget {
   final Widget notificationBell;

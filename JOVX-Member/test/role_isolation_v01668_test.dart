@@ -8,9 +8,12 @@ void main() {
     final source = File('lib/features/auth/data/api_member_auth_repository.dart')
         .readAsStringSync();
 
-    expect(source, contains("result.account?.role != 'MEMBER'"));
+    // The card holder's sign-in accepts only MEMBER; the role is checked, and any
+    // other session ended, before the session is stored.
+    expect(source, contains("accepted: 'MEMBER'"));
+    expect(source, contains('LoginFailureReason.notAMember'));
 
-    final guard = source.indexOf('LoginFailureReason.notAMember');
+    final guard = source.indexOf('if (role != accepted)');
     final write = source.indexOf('await _sessions.writeMember(');
     expect(guard, greaterThanOrEqualTo(0));
     expect(write, greaterThan(guard));

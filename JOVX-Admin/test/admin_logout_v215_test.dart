@@ -12,6 +12,7 @@ import 'package:jovx_admin_flutter/data/admin_repository.dart';
 import 'package:jovx_admin_flutter/features/auth/admin_auth_providers.dart';
 import 'package:jovx_admin_flutter/features/auth/admin_login_screen.dart';
 import 'package:jovx_admin_flutter/features/auth/data/admin_auth_repository.dart';
+import 'package:jovx_admin_flutter/features/device_unlock/domain/device_unlock.dart';
 import 'package:jovx_admin_flutter/features/shell/admin_shell.dart';
 
 class _Auth implements AdminAuthRepository {
@@ -25,6 +26,12 @@ class _Auth implements AdminAuthRepository {
       throw UnimplementedError();
   @override
   Future<void> signOut() async => signedIn = false;
+}
+
+/// The phone's own security, passing at once: the restored session opens.
+class _PassingDevice implements DeviceUnlock {
+  @override
+  Future<DeviceUnlockResult> unlock(String reason) async => DeviceUnlockResult.passed;
 }
 
 void main() {
@@ -43,7 +50,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [adminAuthRepositoryProvider.overrideWithValue(auth)],
-        child: MaterialApp(home: AdminRoot(repository: repo)),
+        child: MaterialApp(home: AdminRoot(repository: repo, deviceUnlock: _PassingDevice())),
       ),
     );
     await tester.pumpAndSettle();
