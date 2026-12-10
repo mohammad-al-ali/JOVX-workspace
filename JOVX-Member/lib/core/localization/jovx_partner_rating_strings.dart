@@ -56,4 +56,13 @@ abstract final class JovxPartnerRatingStrings {
   static const errorNetwork = 'تحقق من اتصالك بالإنترنت ثم حاول مرة أخرى.';
   static const errorRateLimited = 'محاولات كثيرة جداً. حاول لاحقاً.';
   static const errorGeneric = 'تعذر حفظ تقييمك. حاول مرة أخرى.';
+
+  // The partner's own ratings card ("my ratings").
+  static const ownTitle = 'تقييماتي';
+  static const ownEmptyTitle = 'لا توجد تقييمات بعد';
+  static const ownEmptySubtitle = 'ستظهر هنا تقييمات الأعضاء لمتجرك.';
+  static const ownLoadFailed = 'تعذر تحميل تقييماتك.';
+  static const ownSignedOut = 'انتهت الجلسة. سجّل الدخول مرة أخرى.';
+  static const ownForbidden = 'ليست لديك صلاحية عرض التقييمات.';
+  static const ownPartnerNotFound = 'لم نجد حساب الشريك.';
 }
