@@ -28,6 +28,7 @@ import 'home_discounts_section.dart';
 import 'home_featured_partners_controller.dart';
 import 'home_featured_partners_section.dart';
 import '../../partners/presentation/partners_screen.dart';
+import '../../store/presentation/store_screen.dart';
 import '../../../core/widgets/jovx_snack.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -371,7 +372,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       controller: controller,
                     ),
-                    HomeDiscountsSection(controller: discounts),
+                    HomeDiscountsSection(
+                      controller: discounts,
+                      onSeeAll: () {
+                        StoreScreen.biggestDiscountRequest.value = true;
+                        widget.onSelectTab?.call(2);
+                      },
+                    ),
                     HomeFeaturedPartnersSection(
                       controller: featuredPartners,
                       app: controller,

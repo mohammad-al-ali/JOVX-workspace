@@ -35,6 +35,12 @@ import 'store_screen_widgets.dart';
 /// the list to them with the heart beside the search box; the server keeps
 /// them. A guest who taps a heart is asked to sign in.
 class StoreScreen extends StatefulWidget {
+  /// Set to true to open the Store on every product ordered by the biggest
+  /// discount (Home's "view all" under "biggest discounts"). Clears the
+  /// search, category and other filters. The page turns it back to false
+  /// once done.
+  static final biggestDiscountRequest = ValueNotifier<bool>(false);
+
   final JovxController controller;
 
   /// The product list; the screen makes and owns one when none is given.
@@ -73,17 +79,35 @@ class _StoreScreenState extends State<StoreScreen> {
     widget.controller.addListener(_onAccountChanged);
     unawaited(ads.load());
     unawaited(store.open());
+    StoreScreen.biggestDiscountRequest.addListener(_requests);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       JovxPerformanceTelemetry.recordDuration(
         category: 'screen',
         name: 'store.first_frame',
         durationMs: _screenWatch.elapsedMilliseconds,
       );
+      // A request made before the page was first built.
+      _requests();
     });
+  }
+
+  /// Home's request: every product, biggest discount first.
+  void _requests() {
+    final request = StoreScreen.biggestDiscountRequest;
+    if (!mounted || !request.value) return;
+    request.value = false;
+    searchDebounce?.cancel();
+    search.clear();
+    if (scroll.hasClients) scroll.jumpTo(0);
+    setState(() {});
+    unawaited(
+      store.show(const StoreQuery(order: StoreOrder.biggestDiscount)),
+    );
   }
 
   @override
   void dispose() {
+    StoreScreen.biggestDiscountRequest.removeListener(_requests);
     searchDebounce?.cancel();
     widget.controller.removeListener(_onAccountChanged);
     scroll.dispose();
