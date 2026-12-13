@@ -27,7 +27,16 @@ class SponsoredAdsAdminScreen extends ConsumerStatefulWidget {
   /// Picks an image file; tests pass a fake.
   final Future<String?> Function()? pickImage;
 
-  const SponsoredAdsAdminScreen({super.key, this.clock, this.pickImage});
+  /// Crops a picked file; tests pass a fake.
+  final Future<String?> Function(BuildContext context, String sourcePath)?
+  cropImage;
+
+  const SponsoredAdsAdminScreen({
+    super.key,
+    this.clock,
+    this.pickImage,
+    this.cropImage,
+  });
 
   @override
   ConsumerState<SponsoredAdsAdminScreen> createState() =>
@@ -55,6 +64,7 @@ class _SponsoredAdsAdminScreenState
           campaign: campaign,
           clock: controller.clock,
           pickImage: widget.pickImage,
+          cropImage: widget.cropImage,
         ),
       ),
     );

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:jovx_api_client/jovx_api_client.dart';
 
@@ -116,17 +118,37 @@ final class ApiSponsoredAdsAdminRepository
       });
 
   @override
-  Future<AdCampaign> uploadImage(String campaignId, String filePath) =>
-      _call(() async {
-        final name = filePath.split(RegExp(r'[\\/]')).last;
-        final view = await _ads.uploadAdCampaignImage(
-          campaignId: campaignId,
-          body: FormData.fromMap({
-            'file': await MultipartFile.fromFile(filePath, filename: name),
-          }),
-        );
-        return _campaign(view);
-      });
+  Future<AdCampaign> uploadImage(
+    String campaignId,
+    String filePath, {
+    void Function(double progress)? onProgress,
+  }) => _call(() async {
+    final name = filePath.split(RegExp(r'[\\/]')).last;
+    final file = File(filePath);
+    final length = await file.length();
+    // The generated client takes no progress callback, so count the bytes as
+    // the request body reads them.
+    var sent = 0;
+    final stream = file.openRead().map((chunk) {
+      sent += chunk.length;
+      if (length > 0) onProgress?.call((sent / length).clamp(0.0, 1.0));
+      return chunk;
+    });
+    final view = await _ads.uploadAdCampaignImage(
+      campaignId: campaignId,
+      body: FormData.fromMap({
+        'file': MultipartFile.fromStream(
+          () => stream,
+          length,
+          filename: name,
+          contentType: DioMediaType('image', _isPng(name) ? 'png' : 'jpeg'),
+        ),
+      }),
+    );
+    return _campaign(view);
+  });
+
+  static bool _isPng(String name) => name.toLowerCase().endsWith('.png');
 
   @override
   Future<AdStats> stats(String campaignId) => _call(() async {

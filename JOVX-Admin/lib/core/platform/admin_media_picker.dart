@@ -62,4 +62,26 @@ class AdminMediaPicker {
       'height': height,
     });
   }
+
+  /// Crops [sourcePath] to the given rectangle and scales it to
+  /// [outputWidth] x [outputHeight] as a JPEG of at most 2 MB (ad pictures).
+  static Future<String?> cropAdImage({
+    required String sourcePath,
+    required double left,
+    required double top,
+    required double width,
+    required double height,
+    required int outputWidth,
+    required int outputHeight,
+  }) async {
+    return _channel.invokeMethod<String>('cropAdImage', {
+      'sourcePath': sourcePath,
+      'left': left,
+      'top': top,
+      'width': width,
+      'height': height,
+      'outputWidth': outputWidth,
+      'outputHeight': outputHeight,
+    });
+  }
 }

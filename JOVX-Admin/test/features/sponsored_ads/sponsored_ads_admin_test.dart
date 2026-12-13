@@ -127,7 +127,11 @@ class _Repo implements SponsoredAdsAdminRepository {
   Future<AdCampaign> setState(String campaignId, AdCampaignState state) async =>
       _campaign(campaignId, state: state);
   @override
-  Future<AdCampaign> uploadImage(String campaignId, String filePath) async {
+  Future<AdCampaign> uploadImage(
+    String campaignId,
+    String filePath, {
+    void Function(double progress)? onProgress,
+  }) async {
     uploaded.add((campaignId, filePath));
     return _campaign(campaignId);
   }
@@ -281,7 +285,11 @@ void main() {
           child: MaterialApp(
             home: Directionality(
               textDirection: TextDirection.rtl,
-              child: SponsoredAdsAdminScreen(clock: () => _now, pickImage: pick),
+              child: SponsoredAdsAdminScreen(
+                clock: () => _now,
+                pickImage: pick,
+                cropImage: (_, source) async => source,
+              ),
             ),
           ),
         ),

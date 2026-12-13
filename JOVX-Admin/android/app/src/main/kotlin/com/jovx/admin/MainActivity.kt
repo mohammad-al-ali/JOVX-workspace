@@ -61,6 +61,7 @@ class MainActivity : FlutterFragmentActivity() {
                 "pickVideo" -> openVideoPicker(result)
                 "cropPartnerImage" -> cropPartnerImage(call.arguments, result)
                 "cropProductImage" -> cropProductImage(call.arguments, result)
+                "cropAdImage" -> cropAdImage(call.arguments, result)
                 else -> result.notImplemented()
             }
         }
@@ -149,6 +150,68 @@ class MainActivity : FlutterFragmentActivity() {
             outputBitmap = finalBitmap
 
             val outFile = File(cacheDir, "jovx-grocery-product-${System.currentTimeMillis()}.jpg")
+            if (!jpegWithinLimit(finalBitmap, outFile, 90)) {
+                outFile.delete()
+                result.error("CROP_ENCODE_FAILED", "Cropped image could not be compressed below the upload limit.", null)
+                return
+            }
+            result.success(outFile.absolutePath)
+        } catch (error: Exception) {
+            result.error("CROP_FAILED", error.message, null)
+        } finally {
+            outputBitmap?.let { value -> if (value !== cropped && !value.isRecycled) value.recycle() }
+            cropped?.let { value -> if (value !== bitmap && !value.isRecycled) value.recycle() }
+            bitmap?.let { value -> if (!value.isRecycled) value.recycle() }
+        }
+    }
+
+    private fun cropAdImage(arguments: Any?, result: MethodChannel.Result) {
+        val args = arguments as? Map<*, *>
+        val sourcePath = args?.get("sourcePath") as? String
+        val left = (args?.get("left") as? Number)?.toDouble()
+        val top = (args?.get("top") as? Number)?.toDouble()
+        val width = (args?.get("width") as? Number)?.toDouble()
+        val height = (args?.get("height") as? Number)?.toDouble()
+        val outWidth = (args?.get("outputWidth") as? Number)?.toInt()
+        val outHeight = (args?.get("outputHeight") as? Number)?.toInt()
+
+        if (sourcePath.isNullOrBlank()) {
+            result.error("CROP_FILE_NOT_FOUND", "Source image path is missing.", null)
+            return
+        }
+        if (left == null || top == null || width == null || height == null ||
+            !left.isFinite() || !top.isFinite() || !width.isFinite() || !height.isFinite() ||
+            width <= 0.0 || height <= 0.0 ||
+            outWidth == null || outHeight == null || outWidth !in 1..2400 || outHeight !in 1..2400) {
+            result.error("CROP_INVALID", "Crop rectangle is invalid.", null)
+            return
+        }
+
+        val sourceFile = File(sourcePath)
+        if (!sourceFile.exists() || !sourceFile.isFile) {
+            result.error("CROP_FILE_NOT_FOUND", "Source image no longer exists.", null)
+            return
+        }
+
+        var bitmap: Bitmap? = null
+        var cropped: Bitmap? = null
+        var outputBitmap: Bitmap? = null
+        try {
+            val decoded = BitmapFactory.decodeFile(sourcePath)
+                ?: error("Unable to decode source image.")
+            bitmap = decoded
+
+            val cropLeft = left.roundToInt().coerceIn(0, decoded.width - 1)
+            val cropTop = top.roundToInt().coerceIn(0, decoded.height - 1)
+            val cropWidth = width.roundToInt().coerceAtLeast(1).coerceAtMost(decoded.width - cropLeft)
+            val cropHeight = height.roundToInt().coerceAtLeast(1).coerceAtMost(decoded.height - cropTop)
+
+            val croppedBitmap = Bitmap.createBitmap(decoded, cropLeft, cropTop, cropWidth, cropHeight)
+            cropped = croppedBitmap
+            val finalBitmap = Bitmap.createScaledBitmap(croppedBitmap, outWidth, outHeight, true)
+            outputBitmap = finalBitmap
+
+            val outFile = File(cacheDir, "jovx-ad-crop-${System.currentTimeMillis()}.jpg")
             if (!jpegWithinLimit(finalBitmap, outFile, 90)) {
                 outFile.delete()
                 result.error("CROP_ENCODE_FAILED", "Cropped image could not be compressed below the upload limit.", null)

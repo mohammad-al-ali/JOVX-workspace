@@ -191,7 +191,13 @@ abstract interface class SponsoredAdsAdminRepository {
   Future<AdCampaign> create(AdCampaignDraft draft, {required String requestId});
   Future<AdCampaign> update(String campaignId, AdCampaignDraft draft);
   Future<AdCampaign> setState(String campaignId, AdCampaignState state);
-  Future<AdCampaign> uploadImage(String campaignId, String filePath);
+
+  /// PUTs the file as multipart `file`; [onProgress] gets 0..1 as bytes go out.
+  Future<AdCampaign> uploadImage(
+    String campaignId,
+    String filePath, {
+    void Function(double progress)? onProgress,
+  });
 
   /// Views and clicks of the last 30 days.
   Future<AdStats> stats(String campaignId);
