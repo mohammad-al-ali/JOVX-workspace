@@ -186,16 +186,13 @@ void main() {
     Future<void> pump(
       WidgetTester tester,
       List<SponsoredAd> answer, {
-      bool carousel = false,
+      AdSlot slot = AdSlot.homeTop,
       double above = 0,
       AdImageBuilder? image,
       bool screenReader = false,
     }) async {
       repository = _Ads(answer);
-      controller = SponsoredAdsController(
-        AdSlot.homeTop,
-        repository: repository,
-      );
+      controller = SponsoredAdsController(slot, repository: repository);
       addTearDown(controller.dispose);
       opened = [];
       opens = true;
@@ -221,7 +218,6 @@ void main() {
                       SizedBox(height: above),
                       SponsoredAdBanner(
                         controller: controller,
-                        carousel: carousel,
                         imageBuilder: image ?? picture,
                         onOpen: (ad) async {
                           opened.add(ad);
@@ -387,7 +383,7 @@ void main() {
     testWidgets(
       'the carousel shows dots, turns by itself and counts each ad once',
       (tester) async {
-        await pump(tester, [_ad('1'), _ad('2'), _ad('3')], carousel: true);
+        await pump(tester, [_ad('1'), _ad('2'), _ad('3')]);
         expect(find.byType(AnimatedContainer), findsNWidgets(3));
         expect(find.text('إعلان 1'), findsOneWidget);
         await tester.pump(const Duration(seconds: 6));
@@ -400,23 +396,66 @@ void main() {
     testWidgets('the carousel does not turn by itself for screen readers', (
       tester,
     ) async {
-      await pump(
-        tester,
-        [_ad('1'), _ad('2')],
-        carousel: true,
-        screenReader: true,
-      );
+      await pump(tester, [_ad('1'), _ad('2')], screenReader: true);
       await tester.pump(const Duration(seconds: 13));
       await tester.pumpAndSettle();
       expect(find.text('إعلان 1'), findsOneWidget);
     });
 
-    testWidgets('outside the carousel only the first ad shows', (tester) async {
-      await pump(tester, [_ad('1'), _ad('2')]);
-      expect(find.text('إعلان 1'), findsOneWidget);
-      expect(find.text('إعلان 2'), findsNothing);
-      expect(find.byType(AnimatedContainer), findsNothing);
-    });
+    // Home, Store and the partners list share one widget, so every place
+    // swipes, turns by itself and shows dots.
+    for (final slot in AdSlot.values) {
+      testWidgets(
+        '${slot.wire}: several ads show dots and turn by themselves',
+        (tester) async {
+          await pump(tester, [_ad('1'), _ad('2')], slot: slot);
+          expect(find.byType(PageView), findsOneWidget);
+          expect(find.byType(AnimatedContainer), findsNWidgets(2));
+          expect(find.text('إعلان 1'), findsOneWidget);
+          await tester.pump(const Duration(seconds: 6));
+          await tester.pumpAndSettle();
+          expect(find.text('إعلان 2'), findsOneWidget);
+          expect(views(), [('1', AdEventKind.view), ('2', AdEventKind.view)]);
+        },
+      );
+
+      testWidgets('${slot.wire}: a swipe turns the page, RTL-correct, and a '
+          'tap opens the ad that shows', (tester) async {
+        await pump(tester, [_ad('1'), _ad('2')], slot: slot);
+        // In RTL the next ad comes from the left: drag towards the right.
+        await tester.drag(find.byType(PageView), const Offset(600, 0));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<PageView>(find.byType(PageView)).controller!.page,
+          1,
+        );
+        expect(views(), [('1', AdEventKind.view), ('2', AdEventKind.view)]);
+        await tester.tap(find.byKey(const ValueKey('sponsored-ad-2')));
+        await tester.pump();
+        expect(opened.map((ad) => ad.id), ['2']);
+        expect(clicks(), [('2', AdEventKind.click)]);
+        // A swipe the other way goes back to the first ad.
+        await tester.drag(find.byType(PageView), const Offset(-600, 0));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<PageView>(find.byType(PageView)).controller!.page,
+          0,
+        );
+      });
+
+      testWidgets('${slot.wire}: one ad shows alone, with no dots and no '
+          'pages', (tester) async {
+        await pump(tester, [_ad('1')], slot: slot);
+        expect(find.text('إعلان 1'), findsOneWidget);
+        expect(find.byType(PageView), findsNothing);
+        expect(find.byType(AnimatedContainer), findsNothing);
+        await tester.pump(const Duration(seconds: 13));
+        expect(find.text('إعلان 1'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('sponsored-ad-1')));
+        await tester.pump();
+        expect(opened.map((ad) => ad.id), ['1']);
+      });
+    }
   });
 
   test('a load answered after the screen closed changes nothing', () async {

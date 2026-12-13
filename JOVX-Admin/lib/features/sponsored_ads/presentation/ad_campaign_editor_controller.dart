@@ -1,14 +1,20 @@
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../domain/ad_image_spec.dart';
 import '../domain/sponsored_ads_admin.dart';
+import 'ad_image_strings.dart';
 import 'sponsored_ad_texts.dart';
 
 /// The state of one campaign page: a new campaign, or an existing one.
 class AdCampaignEditorController extends ChangeNotifier {
   final SponsoredAdsAdminRepository repository;
   final DateTime Function() clock;
+
+  /// Size in bytes of a picked file, or null when it cannot be read here.
+  final int? Function(String path) fileLength;
 
   AdCampaign? campaign;
   String title;
@@ -23,8 +29,17 @@ class AdCampaignEditorController extends ChangeNotifier {
   DateTime endDay;
   int priority;
 
-  /// A picked file not uploaded yet.
+  /// The cropped file not uploaded yet.
   String imagePath = '';
+
+  /// The file [imagePath] was cropped from, to adjust the crop again.
+  String imageSource = '';
+
+  /// 0..1 while the image goes up; null otherwise.
+  double? uploadProgress;
+
+  /// True from the first server call of a save until it ends.
+  bool savingCampaign = false;
   AdStats? stats;
   bool busy = false;
 
@@ -39,7 +54,9 @@ class AdCampaignEditorController extends ChangeNotifier {
     this.repository, {
     this.campaign,
     DateTime Function()? clock,
+    int? Function(String path)? fileLength,
   }) : clock = clock ?? DateTime.now,
+       fileLength = fileLength ?? _fileLength,
        title = campaign?.title ?? '',
        subtitle = campaign?.subtitle ?? '',
        places = {...?campaign?.places},
@@ -51,6 +68,46 @@ class AdCampaignEditorController extends ChangeNotifier {
              (clock ?? DateTime.now)().add(const Duration(days: 30)),
        ),
        priority = campaign?.priority ?? 50;
+
+  static int? _fileLength(String path) {
+    try {
+      return File(path).lengthSync();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The picture the campaign has now on the server, if any.
+  String get savedImageUrl => campaign?.imageUrl ?? '';
+  bool get hasPickedImage => imagePath.isNotEmpty;
+  bool get hasImage => hasPickedImage || savedImageUrl.isNotEmpty;
+
+  /// Takes a cropped file as the campaign's next picture. Refuses a file the
+  /// server would refuse anyway (empty or over 2 MB) with a clear text.
+  Future<bool> attachImage(String path, {String source = ''}) async {
+    final length = fileLength(path);
+    if (length != null && length <= 0) {
+      error = adFailureText(AdAdminFailure.imageUnreadable);
+      _notify();
+      return false;
+    }
+    if (length != null && length > AdImageSpec.maxBytes) {
+      error = adFailureText(AdAdminFailure.imageTooLarge);
+      _notify();
+      return false;
+    }
+    update(() {
+      imagePath = path;
+      imageSource = source;
+    });
+    return true;
+  }
+
+  /// Drops the picked file; the saved picture, if any, stays.
+  void discardPickedImage() => update(() {
+    imagePath = '';
+    imageSource = '';
+  });
 
   bool get isNew => campaign == null;
   bool get readOnly => campaign?.state == AdCampaignState.archived;
@@ -88,7 +145,6 @@ class AdCampaignEditorController extends ChangeNotifier {
 
   /// The local check before calling the server; null when it can be sent.
   String? check() {
-    final hasImage = imagePath.isNotEmpty || (campaign?.imageUrl ?? '').isNotEmpty;
     if (!hasImage) return 'اختر صورة للإعلان.';
     if (title.trim().isEmpty) return adFailureText(AdAdminFailure.invalidTitle);
     if (places.isEmpty) return adFailureText(AdAdminFailure.invalidPlacement);
@@ -125,6 +181,8 @@ class AdCampaignEditorController extends ChangeNotifier {
   }
 
   /// Creates or updates, then uploads a picked image. True when all worked.
+  /// When the campaign was saved but the upload failed, the campaign stays
+  /// open with the picked file, so another save only repeats the upload.
   Future<bool> save() async {
     final local = check();
     if (local != null) {
@@ -132,17 +190,49 @@ class AdCampaignEditorController extends ChangeNotifier {
       _notify();
       return false;
     }
-    return _run(() async {
+    busy = true;
+    error = null;
+    savingCampaign = true;
+    uploadProgress = null;
+    _notify();
+    var uploading = false;
+    try {
       final saved = campaign;
       campaign = saved == null
           ? await repository.create(draft(), requestId: requestId)
           : await repository.update(saved.id, draft());
+      savingCampaign = false;
       _notify();
       if (imagePath.isNotEmpty) {
-        campaign = await repository.uploadImage(campaign!.id, imagePath);
+        uploading = true;
+        uploadProgress = 0;
+        _notify();
+        campaign = await repository.uploadImage(
+          campaign!.id,
+          imagePath,
+          onProgress: (value) {
+            uploadProgress = value;
+            _notify();
+          },
+        );
         imagePath = '';
+        imageSource = '';
       }
-    });
+      return true;
+    } on AdAdminException catch (failure) {
+      final reason = adFailureText(failure.failure);
+      error = uploading ? AdImageStrings.savedButNoImage(reason) : reason;
+      return false;
+    } catch (_) {
+      final reason = adFailureText(AdAdminFailure.unknown);
+      error = uploading ? AdImageStrings.savedButNoImage(reason) : reason;
+      return false;
+    } finally {
+      busy = false;
+      savingCampaign = false;
+      uploadProgress = null;
+      _notify();
+    }
   }
 
   Future<bool> setState(AdCampaignState state) => _run(() async {

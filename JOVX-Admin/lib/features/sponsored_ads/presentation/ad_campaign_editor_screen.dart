@@ -5,6 +5,10 @@ import '../../../core/platform/admin_media_picker.dart';
 import '../../../core/theme/admin_tokens.dart';
 import '../domain/sponsored_ads_admin.dart';
 import 'ad_campaign_editor_controller.dart';
+import 'ad_image_crop_screen.dart';
+import 'ad_image_section.dart';
+import 'ad_image_strings.dart';
+import 'ad_preview.dart';
 import 'ad_target_picker.dart';
 import 'sponsored_ad_texts.dart';
 
@@ -16,12 +20,18 @@ class AdCampaignEditorScreen extends StatefulWidget {
   final DateTime Function()? clock;
   final Future<String?> Function()? pickImage;
 
+  /// Crops a picked file to the ad ratio and returns the cropped file's path,
+  /// or null when cancelled; tests pass a fake.
+  final Future<String?> Function(BuildContext context, String sourcePath)?
+  cropImage;
+
   const AdCampaignEditorScreen({
     super.key,
     required this.repository,
     this.campaign,
     this.clock,
     this.pickImage,
+    this.cropImage,
   });
 
   @override
@@ -43,13 +53,35 @@ class _AdCampaignEditorScreenState extends State<AdCampaignEditorScreen> {
   }
 
   Future<void> _pickImage() async {
+    final String? source;
     try {
-      final path = await (widget.pickImage ?? AdminMediaPicker.pickImage)();
-      if (path != null && path.isNotEmpty) c.update(() => c.imagePath = path);
+      source = await (widget.pickImage ?? AdminMediaPicker.pickImage)();
+    } on PlatformException catch (error) {
+      c.update(
+        () => c.error = error.code == 'PICKER_BUSY'
+            ? AdImageStrings.pickerBusy
+            : AdImageStrings.pickerUnavailable,
+      );
+      return;
     } catch (_) {
-      c.update(() => c.error = 'اختيار الصور غير متاح على هذا الجهاز.');
+      c.update(() => c.error = AdImageStrings.pickerUnavailable);
+      return;
     }
+    if (source == null || source.isEmpty || !mounted) return;
+    await _crop(source);
   }
+
+  /// Crops [source] to the ad ratio and takes the result as the next picture.
+  Future<void> _crop(String source) async {
+    final cropped = await (widget.cropImage ?? _openCrop)(context, source);
+    if (cropped == null || cropped.isEmpty) return;
+    await c.attachImage(cropped, source: source);
+  }
+
+  Future<String?> _openCrop(BuildContext context, String source) =>
+      Navigator.of(context).push<String>(
+        MaterialPageRoute(builder: (_) => AdImageCropScreen(sourcePath: source)),
+      );
 
   Future<void> _pickTarget() async {
     final product = c.target == AdTarget.product;
@@ -144,7 +176,11 @@ class _AdCampaignEditorScreenState extends State<AdCampaignEditorScreen> {
               if (c.readOnly)
                 const _Note('هذه الحملة مؤرشفة. تُعرض للاطلاع فقط.'),
               if (c.stats != null) _Note('${adStatsText(c.stats!)} في آخر 30 يوماً'),
-              _ImageBox(controller: c, onPick: _pickImage),
+              AdImageSection(
+                controller: c,
+                onPick: _pickImage,
+                onRecrop: () => _crop(c.imageSource),
+              ),
               const SizedBox(height: 12),
               TextFormField(
                 key: const Key('ad-title'),
@@ -174,6 +210,13 @@ class _AdCampaignEditorScreenState extends State<AdCampaignEditorScreen> {
                       ),
                     ),
                 ],
+              ),
+              AdPreviewList(
+                places: c.places,
+                title: c.title,
+                subtitle: c.subtitle,
+                pickedPath: c.imagePath,
+                savedUrl: c.savedImageUrl,
               ),
               const _Label('عند الضغط يفتح'),
               Wrap(
@@ -255,9 +298,22 @@ class _AdCampaignEditorScreenState extends State<AdCampaignEditorScreen> {
                   key: const Key('ad-save'),
                   onPressed: c.busy ? null : _save,
                   child: c.busy
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              c.savingCampaign
+                                  ? AdImageStrings.savingCampaign
+                                  : AdImageStrings.uploading(
+                                      ((c.uploadProgress ?? 0) * 100).round(),
+                                    ),
+                            ),
+                          ],
                         )
                       : const Text('حفظ'),
                 ),
@@ -295,53 +351,6 @@ class _AdCampaignEditorScreenState extends State<AdCampaignEditorScreen> {
       ),
     ),
   );
-}
-
-class _ImageBox extends StatelessWidget {
-  final AdCampaignEditorController controller;
-  final VoidCallback onPick;
-  const _ImageBox({required this.controller, required this.onPick});
-
-  @override
-  Widget build(BuildContext context) {
-    final saved = controller.campaign?.imageUrl ?? '';
-    final picked = controller.imagePath.isNotEmpty;
-    return InkWell(
-      key: const Key('ad-image'),
-      onTap: onPick,
-      borderRadius: BorderRadius.circular(12),
-      child: AspectRatio(
-        aspectRatio: 16 / 7,
-        child: Container(
-          decoration: BoxDecoration(
-            border: Border.all(color: AdminPalette.line),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: saved.isNotEmpty && !picked
-              ? AdThumbnail(saved, width: double.infinity, height: double.infinity)
-              : Center(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        picked ? Icons.check_circle_outline : Icons.add_photo_alternate_outlined,
-                        color: picked ? AdminPalette.success : AdminPalette.muted,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        picked
-                            ? 'اختيرت صورة، تُرفع عند الحفظ'
-                            : 'اختر صورة (JPG أو PNG حتى 2 ميغا)',
-                        style: const TextStyle(color: AdminPalette.muted),
-                      ),
-                    ],
-                  ),
-                ),
-        ),
-      ),
-    );
-  }
 }
 
 class _Label extends StatelessWidget {
