@@ -4,17 +4,24 @@ import '../domain/home_offer.dart';
 import '../../store/presentation/jovx_product_card.dart';
 import 'home_discount_card.dart';
 import 'home_discounts_controller.dart';
-import 'home_discounts_screen.dart';
 import 'home_offer_sheet.dart';
 import 'home_redesign_widgets.dart';
 import 'home_snap_strip.dart';
 import 'home_v3_widgets.dart';
 
 /// "Biggest discounts" on Home: the server's list as a strip swiped card by
-/// card, with dots and a link to every discount.
+/// card, with dots and a "view all" link.
 class HomeDiscountsSection extends StatelessWidget {
   final HomeDiscountsController controller;
-  const HomeDiscountsSection({super.key, required this.controller});
+
+  /// "View all": Home opens the Store ordered by the biggest discount (owner
+  /// request 2026-12-13). Without it the link is not shown.
+  final VoidCallback? onSeeAll;
+  const HomeDiscountsSection({
+    super.key,
+    required this.controller,
+    this.onSeeAll,
+  });
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -28,18 +35,11 @@ class HomeDiscountsSection extends StatelessWidget {
           HomeV3SectionTitle(
             title: 'أكبر الخصومات',
             icon: Icons.local_offer_outlined,
-            trailing: offers.isEmpty
+            trailing: offers.isEmpty || onSeeAll == null
                 ? null
                 : TextButton(
                     key: const Key('home-discounts-all'),
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => HomeDiscountsScreen(
-                          repository: controller.repository,
-                        ),
-                      ),
-                    ),
+                    onPressed: onSeeAll,
                     style: TextButton.styleFrom(
                       foregroundColor: homeCardForest,
                       visualDensity: VisualDensity.compact,
