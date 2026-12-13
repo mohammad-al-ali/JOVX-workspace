@@ -29,6 +29,7 @@ import 'widgets/partners_results_bar.dart';
 import 'widgets/partners_search_bar.dart';
 import 'widgets/partners_sort_sheet.dart';
 import 'widgets/partners_status_cards.dart';
+import 'widgets/partners_tier_sections.dart';
 import 'partner_favorite.dart';
 
 class PartnersScreen extends StatefulWidget {
@@ -460,7 +461,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
               sliver: SliverList(delegate: SliverChildListDelegate(header)),
             ),
-            if (!waiting && rows.isNotEmpty) ..._partnerGridSlivers(rows),
+            if (!waiting && rows.isNotEmpty) ..._partnerTierSlivers(rows),
             const SliverToBoxAdapter(child: SizedBox(height: 110)),
           ],
         ),
@@ -479,7 +480,38 @@ class _PartnersScreenState extends State<PartnersScreen> {
     return _entries[partner.id]?.distanceKm;
   }
 
-  List<Widget> _partnerGridSlivers(List<PartnerSummary> rows) {
+  /// The partners grid, cut into one block per tier with a heading between
+  /// them when the list comes grouped by tier (owner request 2026-12-13).
+  List<Widget> _partnerTierSlivers(List<PartnerSummary> rows) {
+    final groups = partnerTierGroups(
+      rows,
+      (partner) => _entries[partner.id]?.tier,
+    );
+    if (groups.length < 2) return _partnerGridSlivers(rows);
+    // One card height for every block, so the tiers line up the same.
+    final ratingLine = rows.any(
+      (partner) => (_entries[partner.id]?.ratingCount ?? 0) > 0,
+    );
+    return [
+      for (var i = 0; i < groups.length; i++) ...[
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(16, i == 0 ? 4 : 22, 16, 12),
+          sliver: SliverToBoxAdapter(
+            child: PartnersTierHeading(
+              key: ValueKey('partners-tier-${groups[i].tier?.name ?? 'other'}'),
+              tier: groups[i].tier,
+            ),
+          ),
+        ),
+        ..._partnerGridSlivers(groups[i].rows, ratingLine: ratingLine),
+      ],
+    ];
+  }
+
+  List<Widget> _partnerGridSlivers(
+    List<PartnerSummary> rows, {
+    bool? ratingLine,
+  }) {
     final contentWidth = MediaQuery.sizeOf(context).width - 32;
     final columns = contentWidth < 305 ? 1 : 2;
     final hasCenteredLastCard = columns == 2 && rows.length.isOdd;
@@ -491,13 +523,13 @@ class _PartnersScreenState extends State<PartnersScreen> {
     // The grid has one height for all its cards. The rating line is added to
     // it only when some partner shown is rated; unrated cards then keep the
     // line empty, and a grid without ratings stays as it was.
-    final ratingLine = rows.any(
-      (partner) => (_entries[partner.id]?.ratingCount ?? 0) > 0,
-    );
+    final withRatings =
+        ratingLine ??
+        rows.any((partner) => (_entries[partner.id]?.ratingCount ?? 0) > 0);
     final cardExtent = JovxPartnerCard.heightFor(
       cardWidth,
       scaler,
-      ratingLine: ratingLine,
+      ratingLine: withRatings,
     ).ceilToDouble();
 
     Widget partnerCard(PartnerSummary partner) {
@@ -512,7 +544,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
         tier: _entries[partner.id]?.tier,
         ratingAverage: _entries[partner.id]?.ratingAverage,
         ratingCount: _entries[partner.id]?.ratingCount ?? 0,
-        ratingLine: ratingLine,
+        ratingLine: withRatings,
         favorite: partnerIsFavorite(controller, partner.id),
         onFavoriteTap: partnerFavoriteAction(context, controller, partner.id),
         onTap: () => _openPartner(partner),

@@ -13,6 +13,12 @@ abstract final class JovxPartnersPageStrings {
   static const tierGold = 'ذهبي';
   static const tierSilver = 'فضي';
   static const tierBronze = 'برونزي';
+
+  // Headings between the tiers in the list.
+  static const tierSectionGold = 'الشركاء الذهبيون';
+  static const tierSectionSilver = 'الشركاء الفضيون';
+  static const tierSectionBronze = 'الشركاء البرونزيون';
+  static const tierSectionOthers = 'باقي الشركاء';
   static const openNow = 'مفتوح الآن';
   static const favoritesOnly = 'المفضلة فقط';
   static const apply = 'تطبيق';
