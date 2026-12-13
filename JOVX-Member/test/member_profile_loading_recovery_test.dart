@@ -32,6 +32,8 @@ class FakeSessions extends SessionStore {
     identity = session.accessToken;
   }
   @override
+  Future<StoredSession?> readPartner() async => null;
+  @override
   Future<void> clearPartner() async {}
   @override
   Future<void> clearMember() async {

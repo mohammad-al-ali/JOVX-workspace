@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_partner_auth_strings.dart';
 import '../../../core/network/jovx_api.dart';
 import 'package:jovx_flutter_clean/core/utils/jovx_currency.dart';
 
@@ -339,6 +340,7 @@ String partnerErrorText(Object error) {
 
   final code = error is JovxApiException ? error.code : error.toString();
   const messages = <String, String>{
+    'FEATURE_NOT_MIGRATED': JovxPartnerAuthStrings.featureNotMigrated,
     'PARTNER_MANAGER_REQUIRED': 'هذه العملية متاحة لمالك المتجر أو مديره فقط.',
     'JOVX_CASHIER_PRODUCT_SALE_REQUIRED': 'استخدم تأكيد شراء منتج من قائمة المنتجات.',
     'PARTNER_WALLET_INSUFFICIENT': 'رصيد محفظة الشريك غير كافٍ. اطلب من المالك شحن النقاط ثم أعد المحاولة.',

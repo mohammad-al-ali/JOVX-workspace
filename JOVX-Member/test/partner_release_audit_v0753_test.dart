@@ -2,15 +2,14 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('partner release audit keeps first-login hard gate and visual parity', () {
+  test('partner sign-in has no forced first-login PIN step any more', () {
     final login = File('lib/features/partner_mode/presentation/partner_login_screen.dart').readAsStringSync();
-    final setup = File('lib/features/partner_mode/presentation/partner_pin_setup_screen.dart').readAsStringSync();
     final repo = File('lib/features/partner_mode/data/partner_repository.dart').readAsStringSync();
     expect(login, contains('PartnerScreenIntro'));
-    expect(setup, contains('PartnerScreenIntro'));
-    expect(setup, contains('canPop: false'));
-    expect(repo, contains("data['requires_pin_change'] == true"));
-    expect(repo, contains('await sessions.clearPartner()'));
+    expect(login, isNot(contains('PartnerPinSetupScreen')));
+    expect(repo, isNot(contains('requires_pin_change')));
+    expect(repo, isNot(contains('setup_token')));
+    expect(File('lib/features/partner_mode/presentation/partner_pin_setup_screen.dart').existsSync(), isFalse);
   });
 
   test('partner order polling runs only while screen is active', () {

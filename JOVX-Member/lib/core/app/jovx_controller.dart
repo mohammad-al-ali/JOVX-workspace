@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../features/auth/data/api_member_auth_repository.dart';
 import '../../features/auth/domain/member_auth_repository.dart';
 import '../../features/catalog/data/catalog_repository.dart';
+import '../../features/partner_mode/data/api_partner_auth_repository.dart';
 import '../../features/experience/data/experience_repository.dart';
 import '../../features/daily_rewards/domain/daily_reward_models.dart';
 import '../../features/home/data/home_bootstrap_repository.dart';
@@ -680,7 +681,7 @@ class JovxController extends ChangeNotifier {
       }
       try {
         await Future.wait([
-          sessions.clearPartner(),
+          _endPartnerSession(),
           cache.clearMember(),
           memberPlaces.clear(),
           if (offlineCard != null) offlineCard!.wipe(),
@@ -703,6 +704,15 @@ class JovxController extends ChangeNotifier {
       _notifyAppGate();
       notifyListeners();
     }
+  }
+
+  /// A partner signed in on this phone ends with the member: its Spring session is
+  /// revoked on the server (best effort) and removed from the device.
+  Future<void> _endPartnerSession() async {
+    try {
+      await ApiPartnerAuthRepository(sessions: sessions).logout().timeout(const Duration(seconds: 3));
+    } catch (_) {}
+    await sessions.clearPartner();
   }
 
   bool get _savingsIsFresh {

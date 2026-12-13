@@ -2,16 +2,17 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../data/partner_repository.dart';
-import '../domain/partner_models.dart';
 import '../domain/partner_product_pricing.dart';
 import 'partner_dashboard_screen.dart';
 import 'partner_activation_screen.dart';
-import 'partner_pin_setup_screen.dart';
 import 'partner_store_orders_screen.dart';
 import 'partner_visual.dart';
 import '../services/partner_push_registration.dart';
 import '../services/partner_push_signal.dart';
 import '../../../core/design/jovx_spacing.dart';
+import '../../../core/localization/jovx_partner_auth_strings.dart';
+import '../../../core/storage/member_session_identity.dart';
+import '../domain/partner_auth_repository.dart';
 
 class PartnerLoginScreen extends StatefulWidget {
   final PartnerRepository? repository;
@@ -42,6 +43,12 @@ class _PartnerLoginScreenState extends State<PartnerLoginScreen> {
     try {
       final session = await repo.sessions.readPartner().timeout(const Duration(seconds: 3));
       if (session == null || !mounted) return;
+      if (!isSpringSession(session)) {
+        // Left by a build that signed partners in through the old server: the new
+        // server cannot use it, so the partner signs in again.
+        await repo.sessions.clearPartner();
+        return;
+      }
       final openOrders = PartnerPushSignal.takePendingOrdersOpen();
       final focusOrderId = openOrders ? PartnerPushSignal.takePendingOrderId() : null;
       Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => openOrders
@@ -64,11 +71,11 @@ class _PartnerLoginScreenState extends State<PartnerLoginScreen> {
     final cleanPhone = PartnerProductPricing.normalizeDigits(phone.text).replaceAll(RegExp(r'[\s-]'), '');
     final cleanPin = PartnerProductPricing.normalizeDigits(pin.text).trim();
     if (!RegExp(r'^(?:\+?963|0)?9\d{8}$').hasMatch(cleanPhone)) {
-      setState(() => error = 'أدخل رقم هاتف سوري صحيح، مثل 09XXXXXXXX.');
+      setState(() => error = JovxPartnerAuthStrings.invalidPhone);
       return;
     }
     if (!RegExp(r'^\d{6}$').hasMatch(cleanPin)) {
-      setState(() => error = 'PIN يجب أن يكون 6 أرقام.');
+      setState(() => error = JovxPartnerAuthStrings.invalidPin);
       return;
     }
 
@@ -78,32 +85,43 @@ class _PartnerLoginScreenState extends State<PartnerLoginScreen> {
       notice = '';
     });
     try {
-      final loginPhone = cleanPhone;
-      final firstLogin = await repo.login(loginPhone, cleanPin);
-      if (!firstLogin) {
-        unawaited(
-          PartnerPushRegistration.instance.requestPermissionAndRegister(repo),
-        );
-      }
+      await repo.auth.login(phone: cleanPhone, pin: cleanPin);
+      unawaited(
+        PartnerPushRegistration.instance.requestPermissionAndRegister(repo),
+      );
       if (!mounted) return;
-      final openOrders =
-          !firstLogin && PartnerPushSignal.takePendingOrdersOpen();
+      final openOrders = PartnerPushSignal.takePendingOrdersOpen();
       final focusOrderId = openOrders ? PartnerPushSignal.takePendingOrderId() : null;
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => firstLogin
-              ? PartnerPinSetupScreen(repository: repo, phone: loginPhone)
-              : openOrders
-                  ? PartnerStoreOrdersScreen(repository: repo, focusOrderId: focusOrderId)
-                  : PartnerDashboardScreen(repository: repo),
+          builder: (_) => openOrders
+              ? PartnerStoreOrdersScreen(repository: repo, focusOrderId: focusOrderId)
+              : PartnerDashboardScreen(repository: repo),
         ),
       );
-    } catch (e) {
-      if (mounted) setState(() => error = partnerErrorText(e));
+    } on PartnerLoginFailure catch (failure) {
+      if (mounted) setState(() => error = _failureText(failure));
+    } catch (_) {
+      if (mounted) setState(() => error = JovxPartnerAuthStrings.unknown);
     } finally {
       if (mounted) setState(() => busy = false);
     }
+  }
+
+  static String _failureText(PartnerLoginFailure failure) {
+    final wait = failure.retryAfter;
+    final minutes = wait == null ? null : (wait.inSeconds / 60).ceil().clamp(1, 1 << 20);
+    return switch (failure.reason) {
+      PartnerLoginFailureReason.invalidCredentials => JovxPartnerAuthStrings.invalidCredentials,
+      PartnerLoginFailureReason.locked => JovxPartnerAuthStrings.locked(minutes),
+      PartnerLoginFailureReason.rateLimited => JovxPartnerAuthStrings.rateLimited(minutes),
+      PartnerLoginFailureReason.notAPartner => JovxPartnerAuthStrings.notAPartner,
+      PartnerLoginFailureReason.network => JovxPartnerAuthStrings.network,
+      PartnerLoginFailureReason.sessionChanged ||
+      PartnerLoginFailureReason.unknown =>
+        JovxPartnerAuthStrings.unknown,
+    };
   }
 
   Future<void> _openActivation() async {
@@ -118,14 +136,14 @@ class _PartnerLoginScreenState extends State<PartnerLoginScreen> {
     phone.text = activatedPhone;
     setState(() {
       error = '';
-      notice = 'تم تفعيل الحساب. أدخل PIN الجديد لتسجيل الدخول.';
+      notice = JovxPartnerAuthStrings.activated;
     });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('دخول الشريك')),
+      appBar: AppBar(title: const Text(JovxPartnerAuthStrings.appBarTitle)),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -136,9 +154,9 @@ class _PartnerLoginScreenState extends State<PartnerLoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const PartnerScreenIntro(
-                    eyebrow: 'دخول الشريك',
-                    title: 'بوابة شريك JOVX',
-                    subtitle: 'أدخل رقم الهاتف ورمز الدخول. للحساب الجديد استخدم تفعيل الحساب أولًا.',
+                    eyebrow: JovxPartnerAuthStrings.introEyebrow,
+                    title: JovxPartnerAuthStrings.introTitle,
+                    subtitle: JovxPartnerAuthStrings.introSubtitle,
                     icon: Icons.storefront_rounded,
                   ),
                   const SizedBox(height: 20),
@@ -147,7 +165,7 @@ class _PartnerLoginScreenState extends State<PartnerLoginScreen> {
                     keyboardType: TextInputType.phone,
                     textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(
-                      labelText: 'رقم الهاتف',
+                      labelText: JovxPartnerAuthStrings.phoneLabel,
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -158,7 +176,7 @@ class _PartnerLoginScreenState extends State<PartnerLoginScreen> {
                     obscureText: true,
                     onSubmitted: (_) => _login(),
                     decoration: const InputDecoration(
-                      labelText: 'PIN',
+                      labelText: JovxPartnerAuthStrings.pinLabel,
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -190,7 +208,7 @@ class _PartnerLoginScreenState extends State<PartnerLoginScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.login),
-                    label: Text(busy ? 'جاري الدخول...' : 'دخول'),
+                    label: Text(busy ? JovxPartnerAuthStrings.signingIn : JovxPartnerAuthStrings.signIn),
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(54),
                     ),
@@ -200,7 +218,7 @@ class _PartnerLoginScreenState extends State<PartnerLoginScreen> {
                     key: const Key('partner-first-activation-button'),
                     onPressed: busy ? null : _openActivation,
                     icon: const Icon(Icons.how_to_reg_outlined),
-                    label: const Text('تفعيل حساب شريك لأول مرة'),
+                    label: const Text(JovxPartnerAuthStrings.activateFirstTime),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size.fromHeight(50),
                     ),

@@ -10,7 +10,12 @@ import '../../../core/config/jovx_config.dart';
 import '../../../core/network/jovx_api.dart';
 import '../../../core/network/jovx_endpoints.dart';
 import '../../../core/storage/session_store.dart';
+import '../../../core/storage/member_session_identity.dart';
+import '../domain/partner_auth_repository.dart';
 import '../domain/partner_models.dart';
+import '../domain/partner_workspace_repository.dart';
+import 'api_partner_auth_repository.dart';
+import 'api_partner_workspace_repository.dart';
 import 'partner_draft_store.dart';
 import '../domain/partner_profile_models.dart';
 import '../domain/partner_store_order_models.dart';
@@ -18,12 +23,25 @@ import '../domain/smart_merchant_models.dart';
 
 class PartnerRepository {
   final JovxApi api;
-  String? _firstLoginSetupToken;
   final SessionStore sessions;
+  final PartnerAuthRepository? _auth;
+  final PartnerWorkspaceRepository? _workspace;
 
-  PartnerRepository({JovxApi? api, SessionStore? sessions})
-      : api = api ?? JovxApi(),
-        sessions = sessions ?? SessionStore();
+  /// Sign-in, sign-out and the dashboard run on the Spring API; everything else
+  /// here still calls the legacy functions with a legacy session.
+  PartnerRepository({
+    JovxApi? api,
+    SessionStore? sessions,
+    PartnerAuthRepository? auth,
+    PartnerWorkspaceRepository? workspace,
+  })  : api = api ?? JovxApi(),
+        sessions = sessions ?? SessionStore(),
+        _auth = auth,
+        _workspace = workspace;
+
+  PartnerAuthRepository get auth => _auth ?? ApiPartnerAuthRepository(sessions: sessions);
+
+  PartnerWorkspaceRepository get workspace => _workspace ?? ApiPartnerWorkspaceRepository();
 
   StoredSession _session(dynamic value) {
     if (value is! Map) throw JovxApiException('SESSION_MISSING');
@@ -37,33 +55,10 @@ class PartnerRepository {
   Future<StoredSession> _requireSession() async {
     final session = await sessions.readPartner();
     if (session == null) throw JovxApiException('AUTH_REQUIRED');
+    // A Spring partner session is never sent to the legacy functions: this call
+    // belongs to a screen that has not moved to the Spring API yet.
+    if (isSpringSession(session)) throw JovxApiException('FEATURE_NOT_MIGRATED');
     return session;
-  }
-
-  Future<bool> login(String phone, String pin) async {
-    final sessionGeneration = sessions.partnerGeneration;
-    final data = await api.function(
-      JovxEndpoints.internalPartnerLogin,
-      body: {'phone': phone, 'pin': pin},
-    );
-    if (data['requires_pin_change'] == true) {
-      final token = (data['setup_token'] ?? '').toString();
-      if (token.isEmpty) throw JovxApiException('PIN_SETUP_TOKEN_MISSING');
-      _firstLoginSetupToken = token;
-      await sessions.clearPartner();
-      return true;
-    }
-    _firstLoginSetupToken = null;
-    final session = _session(data['session']);
-    await sessions.writePartner(
-      session,
-      expectedGeneration: sessionGeneration,
-    );
-    if (sessions.partnerGeneration != sessionGeneration ||
-        sessions.currentPartner?.accessToken != session.accessToken) {
-      throw JovxApiException('SESSION_CHANGED');
-    }
-    return false;
   }
 
   /// Activates a newly invited partner account and stores the returned session.
@@ -102,43 +97,14 @@ class PartnerRepository {
     return true;
   }
 
-  Future<bool> requiresPermanentPin() async =>
-      _firstLoginSetupToken != null && _firstLoginSetupToken!.isNotEmpty;
-
-  Future<void> setPermanentPin(String newPin) async {
-    final token = _firstLoginSetupToken;
-    if (token == null || token.isEmpty) {
-      throw JovxApiException('PIN_SETUP_TOKEN_MISSING');
-    }
-    await api.function(
-      JovxEndpoints.partnerFirstLoginPin,
-      body: {'setup_token': token, 'new_pin': newPin},
-    );
-    _firstLoginSetupToken = null;
-  }
-
+  /// The dashboard's data from the Spring API. The business statistics of the
+  /// legacy `partner-stats` have no Spring source here yet, so they stay unavailable.
   Future<PartnerDashboardData> dashboard({
     int transactionLimit = 12,
   }) async {
-    final session = await _requireSession();
-    final meData = await api.function(
-      JovxEndpoints.partnerMe,
-      method: 'GET', session: session, sessionRole: JovxSessionRole.partner,
-      query: {'limit': '${transactionLimit.clamp(3, 50)}'},
-    );
-    final me = PartnerMe.fromJson(meData);
-    if (!const {'owner','manager'}.contains(me.assignment.role)) return PartnerDashboardData(me: me, stats: const PartnerBusinessStats.empty(), statsAvailable: false);
-    try {
-      final statsData = await api.function(
-        JovxEndpoints.partnerStats,
-        method: 'GET', session: session, sessionRole: JovxSessionRole.partner,
-      );
-      return PartnerDashboardData(me: me, stats: PartnerBusinessStats.fromRows(statsData['rows'], me.assignment.partnerId));
-    } catch (_) {
-      return PartnerDashboardData(me: me, stats: const PartnerBusinessStats.empty(), statsAvailable: false);
-    }
+    final me = await workspace.load(transactionLimit: transactionLimit.clamp(3, 50));
+    return PartnerDashboardData(me: me, stats: const PartnerBusinessStats.empty(), statsAvailable: false);
   }
-
 
   Future<PartnerScanSession> verify(String token) async {
     final session = await _requireSession();
@@ -956,5 +922,5 @@ class PartnerRepository {
     );
   }
 
-  Future<void> logout() => sessions.clearPartner();
+  Future<void> logout() => auth.logout();
 }

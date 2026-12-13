@@ -56,5 +56,10 @@ final RegExp _springRefreshToken = RegExp(r'^r1\.[A-Za-z0-9_-]{43}$');
 /// member session or sent to the Spring server. Positive identification: only a
 /// session whose refresh token has the Spring shape qualifies; everything else
 /// (a Supabase JWT or opaque token, an empty value) does not.
-bool isSpringMemberSession(StoredSession session) =>
+bool isSpringMemberSession(StoredSession session) => isSpringSession(session);
+
+/// Whether [session] was issued by the Spring API (any role): its refresh token has the
+/// Spring shape. The partner slot uses the same test, so a Spring partner session is never
+/// sent to Supabase and a Supabase one is never sent to Spring.
+bool isSpringSession(StoredSession session) =>
     session.accessToken.isNotEmpty && _springRefreshToken.hasMatch(session.refreshToken);

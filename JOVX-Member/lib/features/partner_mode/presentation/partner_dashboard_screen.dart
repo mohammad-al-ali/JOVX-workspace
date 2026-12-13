@@ -216,9 +216,9 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen>
     try {
       final next = await widget.repository.productSalesSnapshot();
       if (mounted && !signingOut) setState(() => walletSnapshot = next);
-    } catch (_) {
+    } catch (e) {
       if (mounted && !signingOut)
-        setState(() => walletError = 'تعذر تحديث رصيد المحفظة.');
+        setState(() => walletError = _sectionError(e, 'تعذر تحديث رصيد المحفظة.'));
     } finally {
       if (mounted) setState(() => walletLoading = false);
     }
@@ -259,6 +259,10 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen>
     }
   }
 
+  /// A section still on the old server says so; any other failure keeps its own text.
+  String _sectionError(Object e, String fallback) =>
+      e is JovxApiException && e.code == 'FEATURE_NOT_MIGRATED' ? partnerErrorText(e) : fallback;
+
   Future<void> _loadActivity() async {
     if (activityLoading || signingOut) return;
     setState(() {
@@ -268,8 +272,8 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen>
     try {
       final next = await widget.repository.weeklyActivity();
       if (mounted) setState(() => activity = next);
-    } catch (_) {
-      if (mounted) setState(() => activityError = 'تعذر تحديث حصاد الأسبوع.');
+    } catch (e) {
+      if (mounted) setState(() => activityError = _sectionError(e, 'تعذر تحديث حصاد الأسبوع.'));
     } finally {
       if (mounted) setState(() => activityLoading = false);
     }
