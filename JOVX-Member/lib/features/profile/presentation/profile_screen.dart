@@ -16,7 +16,6 @@ import '../../../core/network/jovx_api.dart';
 import '../../../core/network/jovx_image_headers.dart';
 import '../../../core/widgets/jovx_cached_network_image.dart';
 import '../../../core/widgets/jovx_skeleton.dart';
-import '../../../core/widgets/jovx_v3_chrome.dart';
 import '../../../core/utils/jovx_member_presentation.dart';
 import '../../../core/platform/native_image_picker.dart';
 import '../../../core/design/jovx_colors.dart';
@@ -228,9 +227,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     // Profile is now opened as a standalone route instead of living inside
     // AppShell's Scaffold. Give the route its own Material surface so the
     // spaces around cards never fall back to the platform/route background.
+    // With a member the green panel runs under the status bar like Home's
+    // (owner request 2026-12-13) and pads its own content below it.
     return Scaffold(
       backgroundColor: JovxColors.softWhite,
-      body: SafeArea(child: content),
+      body: SafeArea(top: controller.member == null, child: content),
     );
   }
 
@@ -385,17 +386,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     final family = controller.isFamilyAccount;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 110),
+      padding: const EdgeInsets.only(bottom: 110),
       children: [
-        const Center(child: JovxWordmark(symbolSize: 23)),
-        const SizedBox(height: 14),
-        const JovxV3PageIntro(
-          title: 'حسابي',
-          subtitle: 'إدارة حسابك وبيانات العضوية',
-          padding: EdgeInsets.zero,
-        ),
-        const SizedBox(height: 10),
-        JovxBrandPanel(
+        JovxBrandTopPanel(
+          bar: JovxBrandBar(
+            title: 'حسابي',
+            start: Navigator.canPop(context)
+                ? JovxBrandCircleButton(
+                    tooltip: 'رجوع',
+                    onPressed: () => Navigator.maybePop(context),
+                    child: const BackButtonIcon(),
+                  )
+                : null,
+          ),
           child: Column(
             children: [
               Stack(
@@ -436,32 +439,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
                   if (!family)
-                  PositionedDirectional(
-                    end: -4,
-                    bottom: -4,
-                    child: CircleAvatar(
-                      radius: 14.5,
-                      backgroundColor: JovxColors.mintSoft,
-                      child: IconButton(
-                        padding: EdgeInsets.zero,
-                        tooltip: 'تغيير الصورة',
-                        onPressed: avatarBusy ? null : _showAvatarActions,
-                        icon: avatarBusy
-                            ? const SizedBox.square(
-                                dimension: 12,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
+                    PositionedDirectional(
+                      end: -4,
+                      bottom: -4,
+                      child: CircleAvatar(
+                        radius: 14.5,
+                        backgroundColor: JovxColors.mintSoft,
+                        child: IconButton(
+                          padding: EdgeInsets.zero,
+                          tooltip: 'تغيير الصورة',
+                          onPressed: avatarBusy ? null : _showAvatarActions,
+                          icon: avatarBusy
+                              ? const SizedBox.square(
+                                  dimension: 12,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: JovxColors.evergreen,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.camera_alt_outlined,
                                   color: JovxColors.evergreen,
+                                  size: 15,
                                 ),
-                              )
-                            : const Icon(
-                                Icons.camera_alt_outlined,
-                                color: JovxColors.evergreen,
-                                size: 15,
-                              ),
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
               const SizedBox(height: 6),
@@ -527,205 +530,230 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ],
           ),
         ),
-        if (avatarError.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          Text(
-            avatarError,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
-        ],
-        const SizedBox(height: 12),
-        const _ProfileSectionTitle(
-          title: 'قيمة العضوية',
-          subtitle: 'كل مزايا عضويتك بمكان واحد',
-        ),
-        const SizedBox(height: 9),
-        Card(
+        const SizedBox(height: 4),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ListTile(
-                leading: const _ProfileIcon(
-                  Icons.receipt_long_outlined,
-                  value: true,
+              if (avatarError.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  avatarError,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
-                title: const Text('توفيري وسجل العمليات'),
-                subtitle: Text('شاهد سجل التوفير والعمليات'),
-                trailing: const Icon(
-                  Icons.chevron_left,
-                  color: JovxColors.emerald,
-                ),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => SavingsScreen(controller: controller),
-                  ),
-                ),
+              ],
+              const SizedBox(height: 12),
+              const _ProfileSectionTitle(
+                title: 'قيمة العضوية',
+                subtitle: 'كل مزايا عضويتك بمكان واحد',
               ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const _ProfileIcon(Icons.stars_rounded, value: true),
-                title: const Text('النقاط والمكافآت'),
-                subtitle: Text('رصيدك وسجل النقاط والمكافآت'),
-                trailing: const Icon(
-                  Icons.chevron_left,
-                  color: JovxColors.emerald,
-                ),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        PointsScreen(controller: controller, historyOnly: true),
-                  ),
-                ),
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const _ProfileIcon(Icons.family_restroom),
-                title: const Text('العائلة'),
-                subtitle: Text(
-                  m.isFamily
-                      ? 'محفظة العائلة ومساهمتك الشخصية'
-                      : 'إدارة الأفراد وتفاصيل التوفير العائلي',
-                ),
-                trailing: const Icon(
-                  Icons.chevron_left,
-                  color: JovxColors.emerald,
-                ),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        FamilyScreen(
-                          isFamilyAccount: m.isFamily,
-                          memberNumber: m.memberNumber,
+              const SizedBox(height: 9),
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const _ProfileIcon(
+                        Icons.receipt_long_outlined,
+                        value: true,
+                      ),
+                      title: const Text('توفيري وسجل العمليات'),
+                      subtitle: Text('شاهد سجل التوفير والعمليات'),
+                      trailing: const Icon(
+                        Icons.chevron_left,
+                        color: JovxColors.emerald,
+                      ),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => SavingsScreen(controller: controller),
                         ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
-        const _ProfileSectionTitle(
-          title: 'الحساب',
-          subtitle: 'بياناتك، الأمان والخصوصية',
-        ),
-        const SizedBox(height: 9),
-        Card(
-          child: Column(
-            children: [
-              // A family account's details, PIN, location and support routes are
-              // the card holder's on the server; its own page is under "العائلة".
-              if (family) ...[
-                ListTile(
-                  key: const Key('profile-family-privacy'),
-                  leading: const _ProfileIcon(Icons.shield_outlined),
-                  title: const Text(JovxFamilyStrings.accountPrivacyTitle),
-                  subtitle: const Text(JovxFamilyStrings.accountPrivacySubtitle),
-                  trailing: const Icon(
-                    Icons.chevron_left,
-                    color: JovxColors.emerald,
-                  ),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          const PrivacyHubScreen(allowAccountDeletion: false),
+                      ),
                     ),
-                  ),
-                ),
-              ] else ...[
-              ListTile(
-                leading: const _ProfileIcon(Icons.manage_accounts_outlined),
-                title: const Text('بياناتي الشخصية'),
-                trailing: const Icon(
-                  Icons.chevron_left,
-                  color: JovxColors.emerald,
-                ),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        AccountDetailsScreen(controller: controller),
-                  ),
-                ),
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const _ProfileIcon(Icons.security_outlined),
-                title: const Text('الأمان والخصوصية'),
-                subtitle: const Text(
-                  'رمز PIN، الاسترداد، الخصوصية وحذف الحساب',
-                ),
-                trailing: const Icon(
-                  Icons.chevron_left,
-                  color: JovxColors.emerald,
-                ),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => AccountSecurityScreen(
-                      identifier: m.displayMemberNumber != '—'
-                          ? m.displayMemberNumber
-                          : m.phone,
-                      onPinChanged: () async {
-                        // Close the security screens first: sign-in replaces the home below them.
-                        Navigator.of(context).popUntil((route) => route.isFirst);
-                        await controller.logout();
-                        if (context.mounted) CustomerHomeNavigation.goLogin(context);
-                      },
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const _ProfileIcon(
+                        Icons.stars_rounded,
+                        value: true,
+                      ),
+                      title: const Text('النقاط والمكافآت'),
+                      subtitle: Text('رصيدك وسجل النقاط والمكافآت'),
+                      trailing: const Icon(
+                        Icons.chevron_left,
+                        color: JovxColors.emerald,
+                      ),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => PointsScreen(
+                            controller: controller,
+                            historyOnly: true,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const _ProfileIcon(Icons.family_restroom),
+                      title: const Text('العائلة'),
+                      subtitle: Text(
+                        m.isFamily
+                            ? 'محفظة العائلة ومساهمتك الشخصية'
+                            : 'إدارة الأفراد وتفاصيل التوفير العائلي',
+                      ),
+                      trailing: const Icon(
+                        Icons.chevron_left,
+                        color: JovxColors.emerald,
+                      ),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => FamilyScreen(
+                            isFamilyAccount: m.isFamily,
+                            memberNumber: m.memberNumber,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const Divider(height: 1),
-              const MemberLocationTile(
-                leading: _ProfileIcon(Icons.location_on_outlined),
+              const SizedBox(height: 18),
+              const _ProfileSectionTitle(
+                title: 'الحساب',
+                subtitle: 'بياناتك، الأمان والخصوصية',
               ),
-              ],
+              const SizedBox(height: 9),
+              Card(
+                child: Column(
+                  children: [
+                    // A family account's details, PIN, location and support routes are
+                    // the card holder's on the server; its own page is under "العائلة".
+                    if (family) ...[
+                      ListTile(
+                        key: const Key('profile-family-privacy'),
+                        leading: const _ProfileIcon(Icons.shield_outlined),
+                        title: const Text(
+                          JovxFamilyStrings.accountPrivacyTitle,
+                        ),
+                        subtitle: const Text(
+                          JovxFamilyStrings.accountPrivacySubtitle,
+                        ),
+                        trailing: const Icon(
+                          Icons.chevron_left,
+                          color: JovxColors.emerald,
+                        ),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const PrivacyHubScreen(
+                              allowAccountDeletion: false,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ] else ...[
+                      ListTile(
+                        leading: const _ProfileIcon(
+                          Icons.manage_accounts_outlined,
+                        ),
+                        title: const Text('بياناتي الشخصية'),
+                        trailing: const Icon(
+                          Icons.chevron_left,
+                          color: JovxColors.emerald,
+                        ),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                AccountDetailsScreen(controller: controller),
+                          ),
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const _ProfileIcon(Icons.security_outlined),
+                        title: const Text('الأمان والخصوصية'),
+                        subtitle: const Text(
+                          'رمز PIN، الاسترداد، الخصوصية وحذف الحساب',
+                        ),
+                        trailing: const Icon(
+                          Icons.chevron_left,
+                          color: JovxColors.emerald,
+                        ),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => AccountSecurityScreen(
+                              identifier: m.displayMemberNumber != '—'
+                                  ? m.displayMemberNumber
+                                  : m.phone,
+                              onPinChanged: () async {
+                                // Close the security screens first: sign-in replaces the home below them.
+                                Navigator.of(
+                                  context,
+                                ).popUntil((route) => route.isFirst);
+                                await controller.logout();
+                                if (context.mounted)
+                                  CustomerHomeNavigation.goLogin(context);
+                              },
+                            ),
+                          ),
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      const MemberLocationTile(
+                        leading: _ProfileIcon(Icons.location_on_outlined),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+              const _ProfileSectionTitle(
+                title: 'المساعدة',
+                subtitle: 'الدعم وخيارات المساعدة',
+              ),
+              const SizedBox(height: 9),
+              Card(
+                child: Column(
+                  children: [
+                    if (!family) ...[
+                      ListTile(
+                        leading: const _ProfileIcon(Icons.support_agent),
+                        title: const Text('خدمة العملاء'),
+                        trailing: const Icon(
+                          Icons.chevron_left,
+                          color: JovxColors.emerald,
+                        ),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const SupportScreen(),
+                          ),
+                        ),
+                      ),
+                      const Divider(height: 1),
+                    ],
+                    const AppUpdateTile(
+                      leading: _ProfileIcon(Icons.system_update_outlined),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  if (!await confirmLogout(context) || !context.mounted) return;
+                  await controller.logout();
+                  if (context.mounted) CustomerHomeNavigation.goLogin(context);
+                },
+                icon: const Icon(Icons.logout),
+                label: const Text('تسجيل الخروج'),
+              ),
             ],
           ),
-        ),
-        const SizedBox(height: 18),
-        const _ProfileSectionTitle(
-          title: 'المساعدة',
-          subtitle: 'الدعم وخيارات المساعدة',
-        ),
-        const SizedBox(height: 9),
-        Card(
-          child: Column(
-            children: [
-              if (!family) ...[
-              ListTile(
-                leading: const _ProfileIcon(Icons.support_agent),
-                title: const Text('خدمة العملاء'),
-                trailing: const Icon(
-                  Icons.chevron_left,
-                  color: JovxColors.emerald,
-                ),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const SupportScreen()),
-                ),
-              ),
-              const Divider(height: 1),
-              ],
-              const AppUpdateTile(
-                leading: _ProfileIcon(Icons.system_update_outlined),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
-        OutlinedButton.icon(
-          onPressed: () async {
-            if (!await confirmLogout(context) || !context.mounted) return;
-            await controller.logout();
-            if (context.mounted) CustomerHomeNavigation.goLogin(context);
-          },
-          icon: const Icon(Icons.logout),
-          label: const Text('تسجيل الخروج'),
         ),
       ],
     );

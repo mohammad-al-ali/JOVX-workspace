@@ -6,6 +6,7 @@ import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_spacing.dart';
 import '../../../core/localization/jovx_savings_history_strings.dart';
 import '../../../core/network/jovx_api.dart';
+import '../../../core/widgets/jovx_brand_panel.dart';
 import '../../../core/widgets/jovx_skeleton.dart';
 import '../data/api_savings_history_repository.dart';
 import '../data/savings_repository.dart';
@@ -118,27 +119,37 @@ class _SavingsScreenState extends State<SavingsScreen> {
   @override
   Widget build(BuildContext context) {
     final data = snapshot;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('تفاصيل التوفير'),
-        actions: [
-          IconButton(
-            tooltip: 'تحديث',
-            onPressed: refreshing ? null : _refreshAll,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
+    final bar = JovxBrandBar(
+      title: 'تفاصيل التوفير',
+      start: Navigator.canPop(context)
+          ? JovxBrandCircleButton(
+              tooltip: 'رجوع',
+              onPressed: () => Navigator.maybePop(context),
+              child: const BackButtonIcon(),
+            )
+          : null,
+      end: JovxBrandCircleButton(
+        tooltip: 'تحديث',
+        onPressed: refreshing ? null : _refreshAll,
+        child: const Icon(Icons.refresh),
       ),
+    );
+    final daysRemaining =
+        widget.controller?.member?.daysRemaining ?? data?.daysRemaining ?? 0;
+    return Scaffold(
       body: loading && data == null
-          ? const Padding(
-              padding: EdgeInsets.all(JovxSpacing.md),
-              child: Column(
-                children: [
-                  JovxSkeletonBar(height: 184, radius: 26),
-                  SizedBox(height: 14),
-                  JovxSkeletonBar(height: 132, radius: 20),
-                ],
-              ),
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                JovxBrandTopPanel(
+                  bar: bar,
+                  child: const JovxSkeletonBar(height: 150, radius: 20),
+                ),
+                const Padding(
+                  padding: EdgeInsets.all(JovxSpacing.md),
+                  child: JovxSkeletonBar(height: 132, radius: 20),
+                ),
+              ],
             )
           : RefreshIndicator(
               onRefresh: _refreshAll,
@@ -146,43 +157,56 @@ class _SavingsScreenState extends State<SavingsScreen> {
                 listenable: history,
                 builder: (context, _) => ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                  padding: EdgeInsets.fromLTRB(
+                    0,
+                    0,
+                    0,
+                    32 + MediaQuery.paddingOf(context).bottom,
+                  ),
                   children: [
-                    if (error.isNotEmpty) ...[
-                      _ErrorCard(message: error, onRetry: load),
-                      const SizedBox(height: 12),
-                    ],
-                    if (data != null) ...[
+                    if (data != null)
                       SavingsHero(
+                        bar: bar,
                         data: data,
-                        daysRemaining:
-                            widget.controller?.member?.daysRemaining ??
-                            data.daysRemaining,
+                        daysRemaining: daysRemaining,
+                      )
+                    else
+                      JovxBrandTopPanel(bar: bar, child: const SizedBox()),
+                    const SizedBox(height: 22),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (error.isNotEmpty) ...[
+                            _ErrorCard(message: error, onRetry: load),
+                            const SizedBox(height: 12),
+                          ],
+                          const _SectionHeader(),
+                          const SizedBox(height: 10),
+                          SavingsSearchBar(
+                            controller: search,
+                            onChanged: (text) {
+                              history.search(text);
+                              setState(() {});
+                            },
+                            onSubmitted: history.searchNow,
+                            onClear: _clearSearch,
+                            filterCount: history.query.filterCount,
+                            onFilter: _openFilters,
+                          ),
+                          const SizedBox(height: 8),
+                          SavingsResultsLine(
+                            query: history.query,
+                            matching: history.matching,
+                            loading: history.loading,
+                            onChanged: history.apply,
+                          ),
+                          const SizedBox(height: 10),
+                          ..._historyBody(),
+                        ],
                       ),
-                      const SizedBox(height: 22),
-                    ],
-                    const _SectionHeader(),
-                    const SizedBox(height: 10),
-                    SavingsSearchBar(
-                      controller: search,
-                      onChanged: (text) {
-                        history.search(text);
-                        setState(() {});
-                      },
-                      onSubmitted: history.searchNow,
-                      onClear: _clearSearch,
-                      filterCount: history.query.filterCount,
-                      onFilter: _openFilters,
                     ),
-                    const SizedBox(height: 8),
-                    SavingsResultsLine(
-                      query: history.query,
-                      matching: history.matching,
-                      loading: history.loading,
-                      onChanged: history.apply,
-                    ),
-                    const SizedBox(height: 10),
-                    ..._historyBody(),
                   ],
                 ),
               ),

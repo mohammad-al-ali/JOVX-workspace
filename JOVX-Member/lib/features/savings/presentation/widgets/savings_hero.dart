@@ -6,21 +6,25 @@ import '../../../../core/widgets/jovx_brand_stats.dart';
 import '../../domain/savings_models.dart';
 
 /// The green head of the savings page, in the Home card's style (owner
-/// decision 2026-12-08): the total, one band of figures and, for a family
+/// decisions 2026-12-08 and 2026-12-13: edge to edge with the top bar inside): the total, one band of figures and, for a family
 /// account, the household total on a gold bar.
 class SavingsHero extends StatelessWidget {
   final SavingsSnapshot data;
   final int daysRemaining;
+
+  /// The page's top bar, inside the green like on Home.
+  final Widget bar;
   const SavingsHero({
     super.key,
+    required this.bar,
     required this.data,
     required this.daysRemaining,
   });
 
   @override
-  Widget build(BuildContext context) => JovxBrandPanel(
+  Widget build(BuildContext context) => JovxBrandTopPanel(
     key: const Key('savings-hero'),
-    padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+    bar: bar,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
