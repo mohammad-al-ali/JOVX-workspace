@@ -741,28 +741,6 @@ class AdminRepository {
     );
   }
 
-  Future<Map<String, dynamic>> support({String status = ''}) => api.function(
-    'support-admin',
-    query: {if (status.isNotEmpty) 'status': status},
-  );
-  Future<Map<String, dynamic>> supportTicket(String id) =>
-      api.function('support-admin', query: {'ticket_id': id});
-  Future<void> supportAction(
-    String action,
-    String ticketId, {
-    String body = '',
-  }) async {
-    await api.function(
-      'support-admin',
-      method: 'POST',
-      body: {
-        'action': action,
-        'ticket_id': ticketId,
-        if (body.trim().isNotEmpty) 'body': body.trim(),
-      },
-    );
-  }
-
   Future<Map<String, dynamic>> membershipRenewals({int offset = 0}) =>
       api.function(
         'membership-renewal',

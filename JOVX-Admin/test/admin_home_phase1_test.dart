@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_admin_flutter/core/access/admin_capabilities.dart';
 import 'package:jovx_admin_flutter/core/network/admin_api.dart';
@@ -8,9 +9,14 @@ import 'package:jovx_admin_flutter/data/admin_repository.dart';
 import 'package:jovx_admin_flutter/features/dashboard/dashboard_screen.dart';
 import 'package:jovx_admin_flutter/features/dashboard/home_work_controller.dart';
 import 'package:jovx_admin_flutter/features/shell/admin_shell.dart';
+import 'package:jovx_admin_flutter/features/support/support_providers.dart';
+
+import 'features/support/support_fakes.dart';
 
 class HomeRepository implements AdminRepository {
-  int groceries = 0, stores = 0, tickets = 0, older = 0;
+  int groceries = 0, stores = 0, older = 0;
+  final supportTickets = FakeAdminSupportRepository();
+  int get tickets => supportTickets.listCalls;
   Completer<Map<String, dynamic>>? pending;
   bool fail = false;
   Map<String, dynamic> groceryData = {
@@ -88,12 +94,6 @@ class HomeRepository implements AdminRepository {
   }
 
   @override
-  Future<Map<String, dynamic>> support({String status = ''}) async {
-    tickets++;
-    return {'rows': []};
-  }
-
-  @override
   Future<Map<String, dynamic>> loadSection(
     String section, {
     String query = '',
@@ -111,16 +111,21 @@ Future<void> showHome(
   GlobalKey<DashboardScreenState>? key,
 }) async {
   await tester.pumpWidget(
-    MaterialApp(
-      theme: buildAdminTheme(),
-      home: Directionality(
-        textDirection: TextDirection.rtl,
-        child: Scaffold(
-          body: DashboardScreen(
-            key: key,
-            repository: repo,
-            capabilities: AdminCapabilities.forRole(role),
-            active: active,
+    ProviderScope(
+      overrides: [
+        adminSupportRepositoryProvider.overrideWithValue(repo.supportTickets),
+      ],
+      child: MaterialApp(
+        theme: buildAdminTheme(),
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: DashboardScreen(
+              key: key,
+              repository: repo,
+              capabilities: AdminCapabilities.forRole(role),
+              active: active,
+            ),
           ),
         ),
       ),
@@ -135,7 +140,10 @@ void main() {
     () async {
       final repo = HomeRepository()
         ..pending = Completer<Map<String, dynamic>>();
-      final controller = HomeWorkController(repo);
+      final controller = HomeWorkController(
+        repo,
+        support: () => repo.supportTickets,
+      );
       final first = controller.refresh(HomeWorkSection.grocery);
       final duplicate = controller.refresh(HomeWorkSection.grocery);
       final afterAction = controller.refresh(
@@ -155,7 +163,10 @@ void main() {
     'failure retains successful data; first failure has no snapshot',
     () async {
       final repo = HomeRepository()..fail = true;
-      final controller = HomeWorkController(repo);
+      final controller = HomeWorkController(
+        repo,
+        support: () => repo.supportTickets,
+      );
       await controller.refresh(HomeWorkSection.grocery);
       expect(controller.snapshots, isEmpty);
       expect(controller.errors, isNotEmpty);

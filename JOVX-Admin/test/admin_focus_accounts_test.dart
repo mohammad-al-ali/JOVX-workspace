@@ -16,10 +16,6 @@ class FocusLoginFixture extends CommerceWorkspaceFixture {
   Future<Map<String, dynamic>> orders({String section = 'all'}) async => {
     "orders": [],
   };
-  @override
-  Future<Map<String, dynamic>> support({String status = ""}) async => {
-    "rows": [],
-  };
 }
 
 class _Auth implements AdminAuthRepository {

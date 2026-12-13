@@ -3,6 +3,7 @@ import 'commerce_home_tasks.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/access/admin_capabilities.dart';
 import '../../core/focus/admin_focus.dart';
@@ -15,7 +16,8 @@ import '../../widgets/admin_weekly_records.dart';
 import '../../widgets/admin_widgets.dart';
 import '../grocery/grocery_admin_screen.dart';
 import '../store/store_admin_screen.dart';
-import '../support/support_admin_screen.dart';
+import '../support/presentation/support_ticket_screen.dart';
+import '../support/support_providers.dart';
 import 'home_work_controller.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -56,7 +58,10 @@ class DashboardScreenState extends State<DashboardScreen>
   @override
   void initState() {
     super.initState();
-    work = HomeWorkController(widget.repository)..addListener(_changed);
+    work = HomeWorkController(
+      widget.repository,
+      support: () => ProviderScope.containerOf(context, listen: false).read(adminSupportRepositoryProvider),
+    )..addListener(_changed);
     sections = HomeWorkSection.values
         .where((s) => widget.capabilities.allows(s.capability))
         .toList();
@@ -337,7 +342,6 @@ class DashboardScreenState extends State<DashboardScreen>
             await Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => SupportTicketScreen(
-                  repository: widget.repository,
                   ticketId: s(row['id']),
                 ),
               ),

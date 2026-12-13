@@ -7,6 +7,8 @@ import 'package:jovx_admin_flutter/features/commerce/commerce_hub_screen.dart';
 import 'package:jovx_admin_flutter/features/dashboard/dashboard_screen.dart';
 import 'package:jovx_admin_flutter/features/dashboard/home_work_controller.dart';
 import 'package:jovx_admin_flutter/features/store/jovx_product_editor_screen.dart';
+
+import 'features/support/support_fakes.dart';
 import 'admin_commerce_phase3_test.dart';
 
 class SeparateStoreFixture extends CommerceWorkspaceFixture {
@@ -63,7 +65,7 @@ class SeparateStoreFixture extends CommerceWorkspaceFixture {
 void main() {
   test('home queues keep separate snapshots and pagination', () async {
     final repo = SeparateStoreFixture();
-    final work = HomeWorkController(repo);
+    final work = HomeWorkController(repo, support: FakeAdminSupportRepository.new);
     await work.refresh(HomeWorkSection.store);
     await work.refresh(HomeWorkSection.generalStore);
     await work.loadOlderStoreOrders(HomeWorkSection.generalStore);

@@ -15,7 +15,9 @@ import 'package:jovx_admin_flutter/features/store/store_admin_screen.dart';
 import 'package:jovx_admin_flutter/features/store/jovx_product_editor_screen.dart';
 import 'package:jovx_admin_flutter/features/grocery/grocery_admin_screen.dart';
 import 'package:jovx_admin_flutter/widgets/admin_catalog_browser.dart';
+import 'package:jovx_admin_flutter/features/support/support_providers.dart';
 import 'admin_membership_phase2_test.dart';
+import 'features/support/support_fakes.dart';
 
 /// The Spring partners list, recording its calls in the fixture's `calls`.
 class CommerceWorkspaceFixture extends MemberWorkspaceFixture implements PartnersListRepository {
@@ -211,6 +213,7 @@ Future<void> showWorkspace(WidgetTester tester, Widget child) async {
           CommerceWorkspaceFixture.latest ?? CommerceWorkspaceFixture(),
         ),
         partnerRegistrationRepositoryProvider.overrideWithValue(_NoRegistration()),
+        adminSupportRepositoryProvider.overrideWithValue(FakeAdminSupportRepository()),
       ],
       child: MaterialApp(
         theme: buildAdminTheme(),

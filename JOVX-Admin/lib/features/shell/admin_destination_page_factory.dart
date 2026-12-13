@@ -19,7 +19,7 @@ import '../partners/partners_screen.dart';
 import '../points/points_control_screen.dart';
 import '../rewards/rewards_admin_screen.dart';
 import '../store/store_admin_screen.dart';
-import '../support/support_admin_screen.dart';
+import '../support/presentation/support_admin_screen.dart';
 import '../transactions/transactions_screen.dart';
 
 /// The only page builder for typed Admin destinations.
@@ -72,20 +72,17 @@ class AdminDestinationPageFactory {
       case AdminDestinationId.groceryManagement:
         return GroceryManagementScreen(repository: repository);
       case AdminDestinationId.supportAll:
-        return SupportAdminScreen(repository: repository);
+        return const SupportAdminScreen();
       case AdminDestinationId.supportWaiting:
-        return SupportAdminScreen(
-          repository: repository,
+        return const SupportAdminScreen(
           initialStatus: 'waiting_support',
         );
       case AdminDestinationId.supportWaitingMember:
-        return SupportAdminScreen(
-          repository: repository,
+        return const SupportAdminScreen(
           initialStatus: 'waiting_member',
         );
       case AdminDestinationId.supportClosed:
-        return SupportAdminScreen(
-          repository: repository,
+        return const SupportAdminScreen(
           initialStatus: 'closed',
         );
       case AdminDestinationId.members:

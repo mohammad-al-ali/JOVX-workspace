@@ -4,6 +4,9 @@ import '../../core/access/admin_capabilities.dart';
 import '../../core/network/admin_api.dart';
 import '../../core/utils/admin_utils.dart';
 import '../../data/admin_repository.dart';
+import '../support/domain/support.dart';
+import '../support/presentation/support_strings.dart';
+import '../support/presentation/support_ticket_rows.dart';
 
 enum HomeWorkSection {
   grocery('دكان الحارة', AdminCapability.groceryOperations),
@@ -20,8 +23,11 @@ enum HomeWorkSection {
 
 /// Independent snapshots: opening one section never fetches the other queues.
 class HomeWorkController extends ChangeNotifier {
-  HomeWorkController(this.repository);
+  HomeWorkController(this.repository, {required this.support});
   final AdminRepository repository;
+
+  /// Customer service on the Spring API; read only when the support queue is fetched.
+  final AdminSupportRepository Function() support;
   final snapshots = <HomeWorkSection, Map<String, dynamic>>{};
   final errors = <HomeWorkSection, String>{};
   final updatedAt = <HomeWorkSection, DateTime>{};
@@ -54,7 +60,7 @@ class HomeWorkController extends ChangeNotifier {
         HomeWorkSection.grocery => repository.groceryOrderOperations(),
         HomeWorkSection.store || HomeWorkSection.generalStore =>
           repository.orders(section: section.storeSection),
-        HomeWorkSection.support => repository.support(),
+        HomeWorkSection.support => _supportSnapshot(),
       };
       if (_disposed) return;
       snapshots[section] = data;
@@ -62,6 +68,8 @@ class HomeWorkController extends ChangeNotifier {
       updatedAt[section] = DateTime.now();
     } on AdminApiException catch (error) {
       errors[section] = adminErrorText(error);
+    } on SupportFailure catch (failure) {
+      errors[section] = const SupportStrings().failure(failure.kind);
     } catch (_) {
       errors[section] = 'تعذر الاتصال. حاول مرة أخرى.';
     } finally {
@@ -69,6 +77,11 @@ class HomeWorkController extends ChangeNotifier {
       _notify();
     }
   }
+
+  /// Every ticket, newest activity first, in the row shape of the other queues.
+  Future<Map<String, dynamic>> _supportSnapshot() async => {
+    'rows': [for (final ticket in await support().listTickets()) supportTicketRow(ticket)],
+  };
 
   Future<void> loadOlderStoreOrders([
     HomeWorkSection section = HomeWorkSection.store,

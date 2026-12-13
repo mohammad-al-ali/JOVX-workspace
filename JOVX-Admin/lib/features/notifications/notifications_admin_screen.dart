@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/admin_tokens.dart';
 import '../../core/utils/admin_utils.dart';
 import '../../data/admin_repository.dart';
 import '../../widgets/admin_widgets.dart';
 import '../../widgets/admin_weekly_records.dart';
+import '../support/presentation/support_ticket_rows.dart';
+import '../support/support_providers.dart';
 
 class NotificationsAdminScreen extends StatefulWidget {
   final AdminRepository repository;
@@ -667,8 +670,9 @@ class _NotificationDestinationPickerState
               .toList(growable: false);
           break;
         case 'support':
-          data = await widget.repository.support();
-          rows = mapList(data['rows']);
+          final support = ProviderScope.containerOf(context, listen: false).read(adminSupportRepositoryProvider);
+          final tickets = await support.listTickets();
+          rows = [for (final ticket in tickets) supportTicketRow(ticket)];
           break;
         default:
           rows = const [];
