@@ -6,9 +6,10 @@ import '../domain/sponsored_ads.dart';
 import 'sponsored_ads_controller.dart';
 
 /// Design 1 (owner choice 2026-12-04): a full-width picture with the title on
-/// a dark band and an "ad" label. Several ads turn by themselves with dots
-/// when [carousel] is set; otherwise only the first is shown. Nothing at all
-/// while the place has no ad.
+/// a dark band and an "ad" label. Several ads can be swiped and turn by
+/// themselves, with dots; this is the same on every place (Home, Store and the
+/// partners list). One ad shows alone, without dots. Nothing at all while the
+/// place has no ad.
 ///
 /// A view is counted when the shown ad's picture has loaded and at least half
 /// of the banner is on screen, in a tab that is showing; once per ad and
@@ -19,7 +20,6 @@ class SponsoredAdBanner extends StatefulWidget {
 
   /// Opens the ad's destination; returns whether a page was opened.
   final Future<bool> Function(SponsoredAd ad) onOpen;
-  final bool carousel;
   final double aspectRatio;
   final EdgeInsetsGeometry padding;
 
@@ -34,7 +34,6 @@ class SponsoredAdBanner extends StatefulWidget {
     super.key,
     required this.controller,
     required this.onOpen,
-    this.carousel = false,
     this.aspectRatio = 16 / 7,
     this.padding = EdgeInsets.zero,
     this.interval = const Duration(seconds: 6),
@@ -100,10 +99,7 @@ class _SponsoredAdBannerState extends State<SponsoredAdBanner> {
     _scheduleViewCheck();
   }
 
-  List<SponsoredAd> get _ads {
-    final ads = widget.controller.ads;
-    return widget.carousel || ads.isEmpty ? ads : [ads.first];
-  }
+  List<SponsoredAd> get _ads => widget.controller.ads;
 
   SponsoredAd? get _shown {
     final ads = _ads;
