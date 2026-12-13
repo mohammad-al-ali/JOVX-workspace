@@ -16,6 +16,10 @@ class FakeRenewalRepository extends RenewalRepository {
     'price_syp': 190000, 'preview_expires_at': '2027-05-15T10:00:00Z',
     'can_request': true, 'request': null,
   };
+  /// The staff WhatsApp number administration set; null hides the button.
+  String? contact = '+963944123456';
+  @override
+  Future<String?> renewalContact() async => contact;
   @override
   Future<Map<String, dynamic>> status() async => response;
   @override
@@ -42,7 +46,7 @@ void main() {
     final boundary = GlobalKey();
     await tester.pumpWidget(MaterialApp(theme: ThemeData(fontFamily: 'JovxQaArabic', colorSchemeSeed: const Color(0xFF0F3D32)),
       home: Directionality(textDirection: TextDirection.rtl, child: RepaintBoundary(key: boundary,
-        child: RenewalScreen(controller: controller, repository: repo)))));
+        child: RenewalScreen(controller: controller, repository: repo, openWhatsApp: (_) async => true)))));
     await tester.pumpAndSettle();
     expect(repo.calls, 0);
     expect(find.text('ستة أشهر إضافية'), findsOneWidget);

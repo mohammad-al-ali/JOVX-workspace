@@ -1,13 +1,20 @@
 import 'dart:math';
+import 'package:dio/dio.dart' show DioException;
+import 'package:jovx_api_client/jovx_api_client.dart' as spring;
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/network/api_error_bridge.dart';
+import '../../core/network/api_providers.dart';
 import '../../core/network/jovx_api.dart';
 import '../../core/storage/session_store.dart';
 
+/// The renewal request still goes to the legacy `membership-renewal` function
+/// (moving it to Spring is the next change); the WhatsApp number comes from Spring.
 class RenewalRepository {
   final JovxApi api;
   final SessionStore sessions;
-  RenewalRepository({JovxApi? api, SessionStore? sessions})
-      : api = api ?? JovxApi(), sessions = sessions ?? SessionStore();
+  final spring.JovxApi? _springApi;
+  RenewalRepository({JovxApi? api, SessionStore? sessions, spring.JovxApi? springApi})
+      : api = api ?? JovxApi(), sessions = sessions ?? SessionStore(), _springApi = springApi;
 
   Future<Map<String, dynamic>> status() => _call('GET', const {});
   Future<Map<String, dynamic>> request(Map<String, dynamic> quote) async {
@@ -34,6 +41,19 @@ class RenewalRepository {
     try { if (prefs.getString(storageKey) == key) await prefs.remove(storageKey); } catch (_) {}
     return result;
   }
+  /// The staff WhatsApp number for renewal (Spring `/member/renewal-contact`);
+  /// null while administration has set none, and then the button is hidden.
+  Future<String?> renewalContact() async {
+    if (await sessions.readMember() == null) throw JovxApiException('AUTH_REQUIRED');
+    final spring.JovxApi client = _springApi ?? appContainer.read(jovxApiProvider);
+    try {
+      final phone = (await client.renewalContactController.memberRenewalContact()).whatsappPhone?.trim();
+      return phone == null || phone.isEmpty ? null : phone;
+    } on DioException catch (error) {
+      throw legacyApiException(error);
+    }
+  }
+
   Future<Map<String, dynamic>> _call(String method, Map<String, dynamic> body) async {
     final session = await sessions.readMember();
     if (session == null) throw JovxApiException('AUTH_REQUIRED');

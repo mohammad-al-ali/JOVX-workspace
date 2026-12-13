@@ -1,22 +1,29 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/app/jovx_controller.dart';
+import '../../core/localization/jovx_renewal_strings.dart';
 import '../../core/network/jovx_api.dart';
 import '../../core/utils/jovx_currency.dart';
 import '../support/presentation/support_screen.dart';
 import 'renewal_repository.dart';
+import 'renewal_whatsapp.dart';
 import '../../core/widgets/jovx_dialogs.dart';
 import '../../core/design/jovx_spacing.dart';
 
 class RenewalScreen extends StatefulWidget {
   final JovxController controller;
   final RenewalRepository? repository;
-  const RenewalScreen({super.key, required this.controller, this.repository});
+  /// Opens the WhatsApp link; true when it opened. Tests pass their own.
+  final Future<bool> Function(Uri link)? openWhatsApp;
+  const RenewalScreen({super.key, required this.controller, this.repository, this.openWhatsApp});
   @override
   State<RenewalScreen> createState() => _RenewalScreenState();
 }
 class _RenewalScreenState extends State<RenewalScreen> {
   late final RenewalRepository repository = widget.repository ?? RenewalRepository();
   Map<String, dynamic>? data;
+  /// The staff number for renewal; null hides the request button (owner decision 2026-12-13).
+  String? staffPhone;
   bool loading = true;
   bool busy = false;
   String error = '';
@@ -26,13 +33,32 @@ class _RenewalScreenState extends State<RenewalScreen> {
     if (busy) return;
     setState(() { loading = true; error = ''; });
     try {
-      final result = await repository.status();
-      if (mounted) setState(() => data = result);
+      final results = await Future.wait<Object?>([repository.status(), _contact()]);
+      if (mounted) setState(() { data = results[0] as Map<String, dynamic>; staffPhone = results[1] as String?; });
     } on JovxApiException catch (e) {
       if (mounted) setState(() => error = renewalErrorText(e.code));
     } catch (_) {
       if (mounted) setState(() => error = 'تعذر تحميل تفاصيل التجديد. حاول التحديث.');
     } finally { if (mounted) setState(() => loading = false); }
+  }
+  /// A failure to read the number hides the button like a missing number.
+  Future<String?> _contact() async {
+    try { return await repository.renewalContact(); } catch (_) { return null; }
+  }
+  /// Opens WhatsApp to the staff member with the member's details typed in.
+  Future<void> contactOnWhatsApp() async {
+    final phone = staffPhone;
+    if (phone == null) return;
+    final link = RenewalWhatsAppMessage.link(phone, widget.controller.member);
+    var opened = false;
+    if (link != null) {
+      try {
+        opened = await (widget.openWhatsApp ?? (uri) => launchUrl(uri, mode: LaunchMode.externalApplication))(link);
+      } catch (_) {}
+    }
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(JovxRenewalStrings.whatsAppUnavailable(phone))));
+    }
   }
   String date(dynamic raw) {
     final d = DateTime.tryParse('$raw')?.toLocal();
@@ -49,6 +75,8 @@ class _RenewalScreenState extends State<RenewalScreen> {
       final result = await repository.request(quote);
       if (!mounted) return;
       setState(() { data = {...quote, 'request': result['request']}; error = ''; });
+      // Only a recorded request continues to WhatsApp.
+      await contactOnWhatsApp();
     } on JovxApiException catch (e) {
       if (mounted) setState(() => error = renewalErrorText(e.code));
     } catch (_) {
@@ -84,11 +112,14 @@ class _RenewalScreenState extends State<RenewalScreen> {
               const Text('إرسال الطلب لا يمدد العضوية ولا يخصم مبلغًا تلقائيًا.'),
             ]))),
             if (pending) const ListTile(leading: Icon(Icons.schedule), title: Text('طلبك بانتظار التحصيل واعتماد الإدارة')),
+            if (pending && staffPhone != null) OutlinedButton.icon(
+              onPressed: busy ? null : contactOnWhatsApp,
+              icon: const Icon(Icons.chat_outlined), label: const Text(JovxRenewalStrings.contactOnWhatsApp)),
             if (status == 'approved') ListTile(leading: const Icon(Icons.check_circle_outline),
               title: const Text('تم اعتماد التجديد'), subtitle: Text('الانتهاء المعتمد: ${date(request['new_expires_at'])}')),
             if (status == 'rejected') ListTile(title: const Text('لم يُعتمد طلب التجديد'), subtitle: Text('${request['review_note'] ?? ''}')),
             const SizedBox(height: 16),
-            if (!pending && quote['can_request'] == true) FilledButton.icon(
+            if (!pending && quote['can_request'] == true && staffPhone != null) FilledButton.icon(
               onPressed: busy || error.isNotEmpty ? null : submit,
               icon: const Icon(Icons.event_repeat), label: Text(busy ? 'جارٍ الإرسال…' : status == 'approved' ? 'طلب تجديد جديد' : 'طلب تجديد العضوية')),
             if (quote['can_request'] != true && !pending) const Text('التجديد غير متاح لهذه العضوية حاليًا. تواصل مع خدمة العملاء.'),

@@ -9,6 +9,8 @@ import '../../core/theme/admin_tokens.dart';
 import '../../core/utils/admin_utils.dart';
 import '../../data/admin_repository.dart';
 import '../../widgets/admin_widgets.dart';
+import '../renewal_contact/presentation/renewal_contact_screen.dart';
+import '../renewal_contact/presentation/renewal_contact_strings.dart';
 import 'oversight_v2_model.dart';
 import 'programs_v2_model.dart';
 
@@ -355,6 +357,22 @@ class _MoreScreenState extends State<MoreScreen> {
             const AdminSectionHeader(
               title: 'الحساب والإعدادات',
               subtitle: 'لا توجد أدوات تشغيل إضافية لهذا الدور.',
+            ),
+          ],
+          // The server enforces SUPER_ADMIN; this only hides the entry.
+          if (widget.capabilities.role == 'super_admin') ...[
+            const SizedBox(height: 14),
+            Card(
+              child: ListTile(
+                key: const Key('more-renewal-contact'),
+                leading: const Icon(Icons.chat_outlined),
+                title: const Text(RenewalContactStrings.title),
+                subtitle: const Text(RenewalContactStrings.subtitle),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const RenewalContactScreen()),
+                ),
+              ),
             ),
           ],
           const SizedBox(height: 18),
