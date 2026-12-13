@@ -130,6 +130,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('إعادة المحاولة'), findsOneWidget);
     repo.fail = false;
+    // The error message at the top of the screen leaves first: the card is
+    // as short as an ad now, so here it would sit over the button.
+    await tester.pump(const Duration(seconds: 7));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('إعادة المحاولة'));
     await tester.pumpAndSettle();
     expect(find.byType(DailyScratchScreen), findsOneWidget);

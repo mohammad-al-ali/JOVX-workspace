@@ -12,6 +12,9 @@ import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_spacing.dart';
 import '../../../core/widgets/jovx_snack.dart';
 
+/// The corner radius of the sponsored ad banner this card sits under.
+const double _adRadius = 16;
+
 class DailyRewardHomeCard extends StatefulWidget {
   final JovxController controller;
   final DailyRewardsRepository? repository;
@@ -279,92 +282,109 @@ class _DailyRewardHomeCardState extends State<DailyRewardHomeCard> {
         ));
     }
 
-    final content = Ink(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFFFFAEC), Color(0xFFFFE3AB)],
+    // The same frame as the sponsored ad above it on Home: full width, 16:7
+    // and 16 px corners (owner request 2026-12-13), so the content sits in
+    // one row: badge, text, action.
+    final content = AspectRatio(
+      aspectRatio: 16 / 7,
+      child: Ink(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFFFFAEC), Color(0xFFFFE3AB)],
+          ),
+          borderRadius: BorderRadius.circular(_adRadius),
+          border: Border.all(color: const Color(0xFFEACB8B)),
         ),
-        borderRadius: BorderRadius.circular(JovxRadii.xl),
-        border: Border.all(color: const Color(0xFFEACB8B)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 66,
-            height: 66,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                colors: [Color(0xFF287B59), JovxColors.evergreen],
+        child: Row(
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  colors: [Color(0xFF287B59), JovxColors.evergreen],
+                ),
+              ),
+              child: const Icon(
+                Icons.stars_rounded,
+                color: Color(0xFFFFE3A5),
+                size: 36,
               ),
             ),
-            child: const Icon(
-              Icons.stars_rounded,
-              color: Color(0xFFFFE3A5),
-              size: 43,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'امسح واربح',
-            textAlign: TextAlign.center,
-            style: JovxTypography.title.copyWith(
-              color: JovxColors.evergreen,
-              fontSize: 21,
-            ),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            subtitle,
-            textAlign: TextAlign.center,
-            style: JovxTypography.caption.copyWith(
-              color: const Color(0xFF635335),
-            ),
-          ),
-          if (!comingSoon) ...[
-            const SizedBox(height: 8),
-            Text(
-              completed
-                  ? 'تمت المحاولة اليوم'
-                  : disabled
-                  ? 'تحقق من حالة المكافأة'
-                  : 'امسح البطاقة واكتشف هديتك',
-              textAlign: TextAlign.center,
-              style: JovxTypography.caption.copyWith(
-                color: JovxColors.evergreen,
-              ),
-            ),
-          ],
-          const SizedBox(height: 16),
-          Container(
-            constraints: const BoxConstraints(minHeight: 48, minWidth: 160),
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            decoration: BoxDecoration(
-              color: JovxColors.evergreen,
-              borderRadius: BorderRadius.circular(JovxRadii.md),
-            ),
-            child: canTap
-                ? Text(
-                    actionLabel,
-                    textAlign: TextAlign.center,
-                    style: JovxTypography.buttonLabel.copyWith(
-                      color: Colors.white,
-                    ),
-                  )
-                : const SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      'امسح واربح',
+                      style: JovxTypography.title.copyWith(
+                        color: JovxColors.evergreen,
+                        fontSize: 20,
+                      ),
                     ),
                   ),
-          ),
-        ],
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: JovxTypography.caption.copyWith(
+                      color: const Color(0xFF635335),
+                    ),
+                  ),
+                  if (!comingSoon) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      completed
+                          ? 'تمت المحاولة اليوم'
+                          : disabled
+                          ? 'تحقق من حالة المكافأة'
+                          : 'امسح البطاقة واكتشف هديتك',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: JovxTypography.caption.copyWith(
+                        color: JovxColors.evergreen,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Container(
+              constraints: const BoxConstraints(minHeight: 44, minWidth: 84),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: JovxColors.evergreen,
+                borderRadius: BorderRadius.circular(JovxRadii.md),
+              ),
+              child: canTap
+                  ? Text(
+                      actionLabel,
+                      textAlign: TextAlign.center,
+                      style: JovxTypography.buttonLabel.copyWith(
+                        color: Colors.white,
+                      ),
+                    )
+                  : const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    ),
+            ),
+          ],
+        ),
       ),
     );
 
@@ -373,7 +393,7 @@ class _DailyRewardHomeCardState extends State<DailyRewardHomeCard> {
       child: InkWell(
         key: const ValueKey('daily-reward-action'),
         onTap: canTap ? _open : null,
-        borderRadius: BorderRadius.circular(JovxRadii.xl),
+        borderRadius: BorderRadius.circular(_adRadius),
         child: content,
       ),
     );
