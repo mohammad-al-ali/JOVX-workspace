@@ -36,6 +36,7 @@ import 'exports.dart'
         ReferenceDefaultsControllerClient,
         ReleaseControllerClient,
         RenewalContactControllerClient,
+        RenewalRequestControllerClient,
         RoleControllerClient,
         SalesControllerClient,
         SessionControllerClient,
@@ -128,6 +129,8 @@ final class JovxApi {
       clients.ReleaseControllerClient(_client);
   late final clients.RenewalContactControllerClient renewalContactController =
       clients.RenewalContactControllerClient(_client);
+  late final clients.RenewalRequestControllerClient renewalRequestController =
+      clients.RenewalRequestControllerClient(_client);
   late final clients.RoleControllerClient roleController =
       clients.RoleControllerClient(_client);
   late final clients.SalesControllerClient salesController =

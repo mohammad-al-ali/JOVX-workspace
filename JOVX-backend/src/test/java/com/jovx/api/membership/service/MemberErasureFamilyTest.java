@@ -1,5 +1,6 @@
 package com.jovx.api.membership.service;
 
+import com.jovx.api.membership.repository.RenewalRequestRepository;
 import static org.mockito.Mockito.*;
 
 import com.jovx.api.mediacleanup.api.ObjectDeletions;
@@ -31,7 +32,7 @@ class MemberErasureFamilyTest {
     when(repository.memberForUpdate(holder)).thenReturn(Optional.of(
         new Member(holder, "JVX-000001", UUID.randomUUID(), NOW.minusSeconds(3600), NOW.plusSeconds(3600))));
 
-    new MemberErasureService(repository, mock(ObjectDeletions.class), families).erase(holder, admin, NOW);
+    new MemberErasureService(repository, mock(ObjectDeletions.class), families, mock(RenewalRequestRepository.class)).erase(holder, admin, NOW);
 
     var order = inOrder(repository, families);
     order.verify(repository).memberForUpdate(holder);

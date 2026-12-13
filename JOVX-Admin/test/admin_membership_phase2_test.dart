@@ -10,6 +10,9 @@ import 'package:jovx_admin_flutter/features/members/member_management_hub.dart';
 import 'package:jovx_admin_flutter/features/members/members_screen.dart';
 import 'package:jovx_admin_flutter/features/members/membership_invite_dialog.dart';
 import 'package:jovx_admin_flutter/features/members/renewal_review_screen.dart';
+import 'package:jovx_admin_flutter/features/renewal_requests/presentation/renewal_request_providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'support/fake_renewal_requests.dart';
 
 class MemberWorkspaceFixture implements AdminRepository {
   @override
@@ -119,22 +122,6 @@ class MemberWorkspaceFixture implements AdminRepository {
   }
 
   @override
-  Future<Map<String, dynamic>> membershipRenewals({int offset = 0}) async {
-    renewals++;
-    return {'rows': []};
-  }
-
-  @override
-  Future<Map<String, dynamic>> memberRenewals(
-    String membershipId, {
-    String status = 'pending',
-    int offset = 0,
-  }) async {
-    lastMembership = membershipId;
-    return {'rows': []};
-  }
-
-  @override
   Future<Map<String, dynamic>> createActivationCode({
     String phone = '',
     int hours = 168,
@@ -166,20 +153,24 @@ class MemberWorkspaceFixture implements AdminRepository {
       throw StateError('Unexpected ${invocation.memberName}');
 }
 
+/// The Spring renewal requests every test screen reads.
+var renewalRequests = FakeRenewalRequests();
+
 Future<void> show(WidgetTester tester, Widget child) async {
   await tester.pumpWidget(
-    MaterialApp(
+    ProviderScope(overrides: [renewalRequestRepositoryProvider.overrideWithValue(renewalRequests)], child: MaterialApp(
       theme: buildAdminTheme(),
       home: Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(body: child),
       ),
-    ),
+    )),
   );
   await tester.pumpAndSettle();
 }
 
 void main() {
+  setUp(() => renewalRequests = FakeRenewalRequests());
   test('phone normalization accepts Arabic local numbers and rejects junk', () {
     expect(normalizeMemberPhone('٠٩٣٩٧٠٩٦٦٢'), '+963939709662');
     expect(normalizeMemberPhone('00963939709662'), '+963939709662');
@@ -214,7 +205,7 @@ void main() {
       expect(repo.applications, 1);
       await tester.tap(find.text('طلبات التجديد'));
       await tester.pumpAndSettle();
-      expect(repo.renewals, 1);
+      expect(renewalRequests.lists, 1);
       await tester.pumpWidget(const SizedBox());
       overview.dispose();
     },
@@ -296,7 +287,7 @@ void main() {
     await tester.tap(find.text('طلبات تجديد هذا العضو'));
     await tester.pumpAndSettle();
     expect(find.byType(RenewalReviewScreen), findsOneWidget);
-    expect(repo.lastMembership, 'member-1');
+    expect(renewalRequests.lastMemberNumber, 'JVX-000123');
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets(

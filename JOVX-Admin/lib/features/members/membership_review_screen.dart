@@ -165,7 +165,7 @@ class MembershipReviewScreenState
       appBar: widget.embedded ? null : AppBar(
         title: const Text('طلبات العضوية'),
         actions: [TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(
-          builder: (_) => RenewalReviewScreen(repository: widget.repository))), child: const Text('طلبات التجديد'))],
+          builder: (_) => const RenewalReviewScreen())), child: const Text('طلبات التجديد'))],
       ),
       body: Column(
         children: [

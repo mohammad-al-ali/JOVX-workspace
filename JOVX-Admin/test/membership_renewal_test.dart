@@ -11,29 +11,23 @@ import 'package:jovx_admin_flutter/core/state/admin_overview_controller.dart';
 import 'package:jovx_admin_flutter/features/members/member_management_hub.dart';
 import 'package:jovx_admin_flutter/features/members/renewal_review_screen.dart';
 import 'package:jovx_admin_flutter/features/members/member_management_v2_model.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:jovx_admin_flutter/features/renewal_requests/domain/renewal_request.dart';
+import 'package:jovx_admin_flutter/features/renewal_requests/presentation/renewal_request_providers.dart';
+import 'support/fake_renewal_requests.dart';
 
 class FakeRenewalAdmin extends Fake implements AdminRepository {
   @override
   Future<Map<String,dynamic>> searchMembers({String query = '', String status = 'all', int offset = 0}) async => {'rows': []};
   @override
   Future<Map<String,dynamic>> membershipApplications({String status = 'pending'}) async => {'rows': []};
-  int approvals = 0;
-  bool paid = false;
-  @override
-  Future<Map<String, dynamic>> membershipRenewals({int offset = 0}) async => {
-    'rows': approvals > 0 ? [] : [{'id': 'fixture-request', 'member_name': 'عضو اختبار',
-      'member_number': 'JVX-123456', 'price_syp': 190000, 'previous_expires_at': '2026-11-15T10:00:00Z', 'preview_expires_at': '2027-05-15T10:00:00Z'}],
-    'has_more': false,
-  };
-  @override
-  Future<Map<String, dynamic>> membershipRenewalHistory(String status, {int offset = 0}) async => {
-    'rows': [{'id':'history', 'member_name':'History Member', 'member_number':'JVX-123456', 'price_syp':190000, 'new_expires_at':'2027-05-15T10:00:00Z', 'review_note':'Reason'}], 'has_more':false,
-  };
-  @override
-  Future<void> reviewMembershipRenewal(String requestId, {required bool approve, required bool paymentConfirmed, String note = ''}) async {
-    approvals++; paid = paymentConfirmed;
-  }
 }
+
+FakeRenewalRequests requestsFixture() => FakeRenewalRequests(pending: [renewalRow()])
+  ..approved = [renewalRow(id: 'history', status: RenewalRequestStatus.approved, memberName: 'History Member',
+      reviewNote: 'إيصال 7', paymentMethod: RenewalPaymentMethod.transfer)]
+  ..rejected = [renewalRow(id: 'gone', status: RenewalRequestStatus.rejected, memberName: 'History Member', reviewNote: 'Reason')];
+
 void main() {
   setUpAll(() async {
     final font = File('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf');
@@ -66,14 +60,15 @@ void main() {
       'operation_counts': {'membership_pending': 0, 'membership_renewal_pending': 1},
     });
     final boundaryKey = GlobalKey();
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(ProviderScope(overrides: [renewalRequestRepositoryProvider.overrideWithValue(requestsFixture())],
+      child: MaterialApp(
       theme: ThemeData(fontFamily: 'JovxQaArabic', colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0F3D32))),
       builder: (context, child) => RepaintBoundary(key: boundaryKey, child: child!),
       home: Directionality(textDirection: TextDirection.rtl, child: Scaffold(body: MemberManagementHub(
         overview: overview, capabilities: AdminCapabilities.forRole('admin'),
         onOpenDestination: (_) async {},
       ))),
-    ));
+    )));
     await tester.pumpAndSettle();
     await tester.tap(find.text('طلبات العضوية'));
     await tester.pumpAndSettle();
@@ -101,17 +96,21 @@ void main() {
     tester.view.physicalSize = const Size(430, 940); tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize); addTearDown(tester.view.resetDevicePixelRatio);
     final boundary = GlobalKey();
-    final repo = FakeRenewalAdmin();
+    final repo = requestsFixture();
     await tester.pumpWidget(MaterialApp(theme: ThemeData(fontFamily: 'JovxQaArabic', colorSchemeSeed: const Color(0xFF0F3D32)),
       builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: RepaintBoundary(key: boundary, child: child!)),
-      home: RenewalReviewScreen(repository: repo)));
+      home: RenewalReviewScreen(requests: repo, memberNumber: 'JVX-123456')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('تحصيل وتجديد'));await tester.pumpAndSettle();
     final button = find.widgetWithText(FilledButton, 'تأكيد التحصيل والتجديد');
     expect(tester.widget<FilledButton>(button).onPressed, isNull);
-    expect(repo.approvals, 0);
+    expect(repo.approvals, isEmpty);
     expect(find.textContaining('الانتهاء المتوقع عند الاعتماد:'), findsOneWidget);
     await tester.tap(find.byType(CheckboxListTile));await tester.pumpAndSettle();
+    // Collected, but how is still unknown.
+    expect(tester.widget<FilledButton>(button).onPressed, isNull);
+    await tester.tap(find.byKey(const Key('renewal-method-transfer')));await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '  إيصال 7  ');await tester.pumpAndSettle();
     expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
     await tester.runAsync(() async {
       final image = await (boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage();
@@ -121,14 +120,33 @@ void main() {
       image.dispose();
     });
     await tester.tap(button);await tester.pumpAndSettle();
-    expect(repo.approvals, 1);expect(repo.paid, isTrue);
+    expect(repo.approvals, [('fixture-request', RenewalPaymentMethod.transfer, 'إيصال 7')]);
+    expect(repo.lastMemberNumber, 'JVX-123456');
+    expect(find.text('تم اعتماد التجديد.'), findsOneWidget);
     expect(find.text('لا توجد طلبات تجديد في هذه الحالة.'), findsOneWidget);
     await tester.tap(find.text('معتمدة')); await tester.pumpAndSettle();
     expect(find.text('History Member'), findsOneWidget);
+    expect(find.text('التحصيل: تحويل · إيصال 7'), findsOneWidget);
     expect(find.text('تحصيل وتجديد'), findsNothing);
     await tester.tap(find.text('مرفوضة')); await tester.pumpAndSettle();
     expect(find.text('سبب الرفض: Reason'), findsOneWidget);
     expect(find.text('رفض'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+  testWidgets('a reject needs a reason and a closed request shows the server error', (tester) async {
+    final repo = requestsFixture();
+    await tester.pumpWidget(MaterialApp(home: Directionality(textDirection: TextDirection.rtl,
+      child: RenewalReviewScreen(requests: repo))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('رفض'));await tester.pumpAndSettle();
+    final button = find.widgetWithText(FilledButton, 'رفض الطلب');
+    await tester.enterText(find.byType(TextField), 'لا');await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(button).onPressed, isNull);
+    repo.failWith = 'RENEWAL_REQUEST_CLOSED';
+    await tester.enterText(find.byType(TextField), 'لم يتم الدفع');await tester.pumpAndSettle();
+    await tester.tap(button);await tester.pumpAndSettle();
+    expect(repo.rejections, isEmpty);
+    expect(find.text('تمت مراجعة هذا الطلب مسبقًا. حدّث القائمة.'), findsOneWidget);
+    expect(find.text('عضو اختبار'), findsOneWidget);
   });
 }

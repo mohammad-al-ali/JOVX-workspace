@@ -7268,6 +7268,86 @@
         }
       }
     },
+    "/api/v1/member/renewal-requests" : {
+      "post" : {
+        "tags" : [ "renewal-request-controller" ],
+        "summary" : "Ask for a renewal of the card holder's own plan",
+        "description" : "Records the request only: nothing is charged and the term does not change until staff approve it. A retry with the same clientKey, or a new call while one is pending, returns that request. 409 RENEWAL_QUOTE_CHANGED when the expiry or price differ from what the member saw; 409 PLAN_UNAVAILABLE; 404 MEMBER_NOT_FOUND.",
+        "operationId" : "createRenewalRequest",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateRenewalRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RenewalRequestView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/recovery-code/rotation" : {
       "post" : {
         "tags" : [ "recovery-code-controller" ],
@@ -9162,6 +9242,184 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/StoreCategoryView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/renewal-requests/{requestId}/rejection" : {
+      "post" : {
+        "tags" : [ "renewal-request-controller" ],
+        "summary" : "Reject a renewal request with a reason",
+        "description" : "The member sees the reason. Repeating it returns the rejected request. 400 REASON_REQUIRED; 404 RENEWAL_REQUEST_NOT_FOUND; 409 RENEWAL_REQUEST_CLOSED.",
+        "operationId" : "rejectRenewalRequest",
+        "parameters" : [ {
+          "name" : "requestId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RejectRenewalRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminRenewalRequestView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/renewal-requests/{requestId}/approval" : {
+      "post" : {
+        "tags" : [ "renewal-request-controller" ],
+        "summary" : "Approve a paid renewal request",
+        "description" : "Renews like a direct renewal of the requested plan at its current price and records the payment. Repeating it returns the approved request. 404 RENEWAL_REQUEST_NOT_FOUND; 409 RENEWAL_REQUEST_CLOSED, PLAN_INACTIVE or REQUEST_ID_REUSED (a retry with another method).",
+        "operationId" : "approveRenewalRequest",
+        "parameters" : [ {
+          "name" : "requestId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ApproveRenewalRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminRenewalRequestView"
                 }
               }
             }
@@ -14779,6 +15037,76 @@
         }
       }
     },
+    "/api/v1/member/renewal" : {
+      "get" : {
+        "tags" : [ "renewal-request-controller" ],
+        "summary" : "Renewing the card holder's own plan: price, duration and the current request",
+        "description" : "request is the pending request, else the latest one, else null. 404 MEMBER_NOT_FOUND; 409 PLAN_UNAVAILABLE.",
+        "operationId" : "memberRenewalQuote",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RenewalQuote"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/renewal-contact" : {
       "get" : {
         "tags" : [ "renewal-contact-controller" ],
@@ -16109,6 +16437,108 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/MemberLocationReportView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/renewal-requests" : {
+      "get" : {
+        "tags" : [ "renewal-request-controller" ],
+        "summary" : "Renewal requests by status",
+        "description" : "status defaults to PENDING (oldest first); the others are newest first. memberNumber matches the whole number. limit 1..100 (default 30).",
+        "operationId" : "adminRenewalRequests",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "APPROVED", "REJECTED", "CANCELLED" ]
+          }
+        }, {
+          "name" : "memberNumber",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminRenewalRequestPage"
                 }
               }
             }
@@ -19591,6 +20021,71 @@
           }
         }
       },
+      "CreateRenewalRequest" : {
+        "type" : "object",
+        "properties" : {
+          "clientKey" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "expectedExpiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expectedPriceAmount" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "clientKey", "expectedExpiresAt", "expectedPriceAmount" ]
+      },
+      "RenewalRequestView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "APPROVED", "REJECTED", "CANCELLED" ]
+          },
+          "planName" : {
+            "type" : "string"
+          },
+          "priceAmount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "durationMonths" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "previousExpiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "requestedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "reviewedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "reviewNote" : {
+            "type" : [ "string", "null" ]
+          },
+          "newExpiresAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        }
+      },
       "RotateRecoveryCodeRequest" : {
         "type" : "object",
         "properties" : {
@@ -19974,6 +20469,116 @@
         },
         "required" : [ "name", "requestId" ]
       },
+      "RejectRenewalRequest" : {
+        "type" : "object",
+        "properties" : {
+          "note" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 3
+          }
+        },
+        "required" : [ "note" ]
+      },
+      "AdminRenewalRequestView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "APPROVED", "REJECTED", "CANCELLED" ]
+          },
+          "memberId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "memberNumber" : {
+            "type" : "string"
+          },
+          "memberName" : {
+            "type" : "string"
+          },
+          "memberPhone" : {
+            "type" : "string"
+          },
+          "planName" : {
+            "type" : "string"
+          },
+          "priceAmount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "durationMonths" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "previousExpiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "previewExpiresAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "For a pending request: the end if approved now."
+          },
+          "requestedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "reviewedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "reviewedByName" : {
+            "type" : [ "string", "null" ]
+          },
+          "reviewNote" : {
+            "type" : [ "string", "null" ]
+          },
+          "newExpiresAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "paymentMethod" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "CASH", "TRANSFER", "OTHER" ]
+          },
+          "paidAmount" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          }
+        }
+      },
+      "ApproveRenewalRequest" : {
+        "type" : "object",
+        "properties" : {
+          "payment" : {
+            "$ref" : "#/components/schemas/PaymentRequest"
+          }
+        },
+        "required" : [ "payment" ]
+      },
+      "PaymentRequest" : {
+        "type" : "object",
+        "properties" : {
+          "method" : {
+            "type" : "string",
+            "enum" : [ "CASH", "TRANSFER", "OTHER" ]
+          },
+          "reference" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "method" ]
+      },
       "CreateRatingReasonRequest" : {
         "type" : "object",
         "properties" : {
@@ -20203,21 +20808,6 @@
           }
         },
         "required" : [ "audience", "body", "requestId", "title" ]
-      },
-      "PaymentRequest" : {
-        "type" : "object",
-        "properties" : {
-          "method" : {
-            "type" : "string",
-            "enum" : [ "CASH", "TRANSFER", "OTHER" ]
-          },
-          "reference" : {
-            "type" : "string",
-            "maxLength" : 200,
-            "minLength" : 0
-          }
-        },
-        "required" : [ "method" ]
       },
       "SellMembershipRequest" : {
         "type" : "object",
@@ -21881,6 +22471,40 @@
           }
         }
       },
+      "RenewalQuote" : {
+        "type" : "object",
+        "properties" : {
+          "planName" : {
+            "type" : "string"
+          },
+          "priceAmount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "durationMonths" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "previewExpiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "canRequest" : {
+            "type" : "boolean"
+          },
+          "request" : {
+            "type" : [ "object", "null" ],
+            "$ref" : "#/components/schemas/RenewalRequestView"
+          }
+        }
+      },
       "MemberPurchases" : {
         "type" : "object",
         "properties" : {
@@ -22374,6 +22998,20 @@
           }
         },
         "required" : [ "cellSizeDegrees", "cells", "countGranularity", "generatedAt", "minimumCellCount", "suppressedMemberCount" ]
+      },
+      "AdminRenewalRequestPage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminRenewalRequestView"
+            }
+          },
+          "hasMore" : {
+            "type" : "boolean"
+          }
+        }
       },
       "PartnerSummary" : {
         "type" : "object",

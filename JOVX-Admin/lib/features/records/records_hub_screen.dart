@@ -89,7 +89,7 @@ class RecordsHubScreenState extends State<RecordsHubScreen> {
     _RecordGroup('membership', 'العضوية وخدمة العملاء', Icons.people_outline, [
       if(can(AdminCapability.membershipReview)) ...[
         _RecordLink('membership_applications', 'طلبات العضوية المقبولة والمرفوضة', 'قرارات تفعيل العضوية', () => MembershipReviewScreen(repository: widget.repository, historyOnly: true)),
-        _RecordLink('membership_renewals', 'طلبات التجديد المعتمدة والمرفوضة', 'القيمة والمدة وقرارات التجديد', () => RenewalReviewScreen(repository: widget.repository, historyOnly: true)),
+        _RecordLink('membership_renewals', 'طلبات التجديد المعتمدة والمرفوضة', 'القيمة والمدة وقرارات التجديد', () => const RenewalReviewScreen(historyOnly: true)),
       ],
       if(can(AdminCapability.membersRead)) _RecordLink('member_transactions', 'عمليات عضو', 'ابحث عن العضو ثم راجع العمليات المسجلة في ملفه', () => framed('السجلات · اختر العضو', MembersScreen(repository: widget.repository, recordsOnly: true))),
       if(can(AdminCapability.supportOperations)) _RecordLink('support_closed', 'محادثات خدمة العملاء المغلقة', 'الرسائل السابقة وتفاصيل المتابعة', () => orders('خدمة العملاء · المحادثات المغلقة', AdminFocus.membershipSupport)),

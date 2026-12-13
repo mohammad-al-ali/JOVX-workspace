@@ -147,19 +147,6 @@ class AdminRepository {
       'relation': relation,
     },
   );
-  Future<Map<String, dynamic>> memberRenewals(
-    String membershipId, {
-    String status = 'pending',
-    int offset = 0,
-  }) => api.function(
-    'admin-member-details',
-    query: {
-      'action': 'renewals',
-      'membership_id': membershipId,
-      'status': status,
-      'offset': '$offset',
-    },
-  );
   Future<Map<String, dynamic>> memberDetails(String membershipId) => api
       .function('admin-member-details', query: {'membership_id': membershipId});
 
@@ -759,41 +746,6 @@ class AdminRepository {
         'action': action,
         'ticket_id': ticketId,
         if (body.trim().isNotEmpty) 'body': body.trim(),
-      },
-    );
-  }
-
-  Future<Map<String, dynamic>> membershipRenewals({int offset = 0}) =>
-      api.function(
-        'membership-renewal',
-        query: {'action': 'list', 'offset': '$offset'},
-      );
-
-  Future<Map<String, dynamic>> membershipRenewalHistory(
-    String status, {
-    int offset = 0,
-  }) => api.function(
-    'membership-renewal',
-    query: {
-      'action': status == 'approved' ? 'list_approved' : 'list_rejected',
-      'offset': '$offset',
-    },
-  );
-
-  Future<void> reviewMembershipRenewal(
-    String requestId, {
-    required bool approve,
-    required bool paymentConfirmed,
-    String note = '',
-  }) async {
-    await api.function(
-      'membership-renewal',
-      method: 'POST',
-      body: {
-        'action': approve ? 'approve' : 'reject',
-        'request_id': requestId,
-        'payment_confirmed': paymentConfirmed,
-        'note': note,
       },
     );
   }

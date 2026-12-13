@@ -114,7 +114,7 @@ class AdminDestinationPageFactory {
           initialTabIndex: 1,
         );
       case AdminDestinationId.membershipRenewals:
-        return RenewalReviewScreen(repository: repository);
+        return const RenewalReviewScreen();
       case AdminDestinationId.membershipReview:
         return MembershipReviewScreen(repository: repository);
       case AdminDestinationId.partners:

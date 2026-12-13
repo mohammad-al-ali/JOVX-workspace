@@ -10,12 +10,13 @@ import 'package:jovx_flutter_clean/core/localization/jovx_renewal_strings.dart';
 import 'package:jovx_flutter_clean/core/network/jovx_api.dart';
 import 'package:jovx_flutter_clean/core/storage/session_store.dart';
 import 'package:jovx_flutter_clean/features/member/data/member_repository.dart';
+import 'package:jovx_flutter_clean/features/membership/renewal_models.dart';
 import 'package:jovx_flutter_clean/features/membership/renewal_repository.dart';
 import 'package:jovx_flutter_clean/features/membership/renewal_screen.dart';
 import 'package:jovx_flutter_clean/features/membership/renewal_whatsapp.dart';
 
-const _request = 'طلب تجديد العضوية';
-const _send = 'إرسال الطلب';
+const _request = JovxRenewalStrings.request;
+const _send = JovxRenewalStrings.confirmSend;
 
 MemberSnapshot _member() => MemberSnapshot(
       name: 'سارة أحمد',
@@ -43,16 +44,19 @@ class _Renewals extends RenewalRepository {
   @override
   Future<String?> renewalContact() async => contact;
   @override
-  Future<Map<String, dynamic>> status() async => {
-        'membership_id': 'm-1', 'expires_at': '2027-01-15T10:00:00Z', 'price_syp': 190000,
-        'preview_expires_at': '2027-07-15T10:00:00Z', 'can_request': true,
-        'request': pending ? {'status': 'pending', 'price_syp': 190000} : null,
-      };
+  Future<RenewalQuote> status() async => RenewalQuote(
+        planName: 'سنوية', priceAmount: 190000, currency: 'SYP', durationMonths: 6,
+        expiresAt: DateTime.utc(2027, 1, 15, 10), previewExpiresAt: DateTime.utc(2027, 7, 15, 10),
+        canRequest: !pending,
+        request: pending
+            ? const RenewalRequestInfo(id: 'r-1', status: RenewalRequestStatus.pending, priceAmount: 190000, currency: 'SYP')
+            : null,
+      );
   @override
-  Future<Map<String, dynamic>> request(Map<String, dynamic> quote) async {
+  Future<RenewalRequestInfo> request(RenewalQuote quote) async {
     requests++;
     if (failRequest) throw JovxApiException('NETWORK_TIMEOUT');
-    return {'request': {'status': 'pending', 'price_syp': 190000}};
+    return const RenewalRequestInfo(id: 'r-1', status: RenewalRequestStatus.pending, priceAmount: 190000, currency: 'SYP');
   }
 }
 
@@ -125,6 +129,23 @@ void main() {
 
     test('no number is null', () async {
       expect((await read({'whatsappPhone': null})).$1, isNull);
+    });
+
+    test('reads the quote and the pending request from Spring', () async {
+      final server = _Server({
+        'planName': 'سنوية', 'priceAmount': 190000, 'currency': 'SYP', 'durationMonths': 6,
+        'expiresAt': '2027-01-15T10:00:00Z', 'previewExpiresAt': '2027-07-15T10:00:00Z', 'canRequest': false,
+        'request': {'id': 'r-1', 'status': 'PENDING', 'planName': 'سنوية', 'priceAmount': 190000, 'currency': 'SYP',
+          'durationMonths': 6, 'previousExpiresAt': '2027-01-15T10:00:00Z', 'requestedAt': '2026-12-13T10:00:00Z',
+          'reviewedAt': null, 'reviewNote': null, 'newExpiresAt': null},
+      });
+      final dio = spring.createJovxDio(baseUrl: 'http://test', tokens: _NoTokens())..httpClientAdapter = server;
+      final quote = await RenewalRepository(sessions: _Sessions(), springApi: spring.JovxApi(dio)).status();
+      expect(server.paths.single, '/api/v1/member/renewal');
+      expect(quote.durationMonths, 6);
+      expect(quote.expiresAt, DateTime.utc(2027, 1, 15, 10));
+      expect(quote.canRequest, isFalse);
+      expect(quote.request!.pending, isTrue);
     });
   });
 

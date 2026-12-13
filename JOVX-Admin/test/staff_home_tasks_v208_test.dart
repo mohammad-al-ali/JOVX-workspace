@@ -4,6 +4,8 @@ import 'package:jovx_admin_flutter/core/access/admin_capabilities.dart';
 import 'package:jovx_admin_flutter/core/focus/admin_focus.dart';
 import 'package:jovx_admin_flutter/data/admin_repository.dart';
 import 'package:jovx_admin_flutter/features/dashboard/commerce_home_tasks.dart';
+import 'package:jovx_admin_flutter/features/renewal_requests/domain/renewal_request.dart';
+import 'support/fake_renewal_requests.dart';
 
 class ProfileTasksRepo implements AdminRepository {
   final calls = <String>[];
@@ -33,7 +35,6 @@ class ProfileTasksRepo implements AdminRepository {
   @override
   Future<Map<String, dynamic>> membershipApplications({String status = 'pending'}) async { calls.add('applications:$status'); return {'rows': [{'member_name': 'عضو'}]}; }
   @override
-  Future<Map<String, dynamic>> membershipRenewals({int offset = 0}) async { calls.add('renewals'); return {'rows': [], 'has_more': false}; }
   @override
   Future<Map<String, dynamic>> cards({String status = '', String query = ''}) async { calls.add('cards'); return {'rows': []}; }
 }
@@ -64,15 +65,21 @@ void main() {
   });
   test('SC4 loads pending work without downloading the cards directory', () async {
     final repo = ProfileTasksRepo();
-    final c = CommerceTasksController(repo, AdminCapabilities.forRole('super_admin'), focus: AdminFocus.membershipSupport);
+    final renewals = FakeRenewalRequests(pending: [renewalRow()]);
+    final c = CommerceTasksController(repo, AdminCapabilities.forRole('super_admin'), focus: AdminFocus.membershipSupport,
+        renewals: () => renewals);
     addTearDown(c.dispose);
     await c.refresh();
-    expect(repo.calls.toSet(), {'applications:pending', 'renewals'});
+    expect(repo.calls.toSet(), {'applications:pending'});
+    expect(renewals.lists, 1);
+    expect(renewals.lastStatus, RenewalRequestStatus.pending);
     expect(c.countRows(CommerceTaskSource.applications), 1);
+    expect(c.countRows(CommerceTaskSource.renewals), 1);
     repo.calls.clear();
     await c.afterVisit(AdminDestinationId.membershipRenewals);
-    expect(repo.calls, ['renewals']);
+    expect(renewals.lists, 2);
     await c.afterVisit(AdminDestinationId.cards);
-    expect(repo.calls, ['renewals']);
+    expect(renewals.lists, 2);
+    expect(repo.calls, isEmpty);
   });
 }
