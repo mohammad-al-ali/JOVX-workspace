@@ -461,8 +461,7 @@ class _MemberDetailsScreenState extends State<MemberDetailsScreen> {
                             context,
                             MaterialPageRoute(
                               builder: (_) => RenewalReviewScreen(
-                                repository: widget.repository,
-                                membershipId: widget.membershipId,
+                                memberNumber: s(m['member_number']),
                               ),
                             ),
                           );

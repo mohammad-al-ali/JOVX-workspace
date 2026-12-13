@@ -191,7 +191,6 @@ class MemberManagementHubState extends State<MemberManagementHub> {
               renewals
                   ? RenewalReviewScreen(
                       key: renewalsKey,
-                      repository: repository,
                       embedded: true,
                     )
                   : MembershipReviewScreen(

@@ -1,3 +1,6 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../renewal_requests/domain/renewal_request.dart';
+import '../renewal_requests/presentation/renewal_request_providers.dart';
 import '../members/membership_invite_dialog.dart';
 import '../../core/focus/admin_focus.dart';
 import 'package:flutter/material.dart';
@@ -20,9 +23,12 @@ Set<CommerceTaskSource> homeTaskSources(AdminFocus focus) => switch (focus) {
 
 /// Independent reads: a rewards outage must not hide pending product reviews.
 class CommerceTasksController extends ChangeNotifier {
-  CommerceTasksController(this.repository, this.capabilities, {this.focus = AdminFocus.commerce});
+  CommerceTasksController(this.repository, this.capabilities, {this.focus = AdminFocus.commerce, this.renewals});
   final AdminFocus focus;
   final AdminRepository repository;
+  /// Pending renewal requests on Spring; read lazily so a missing scope only
+  /// fails this one source.
+  final RenewalRequestRepository Function()? renewals;
   final AdminCapabilities capabilities;
   final data = <CommerceTaskSource, Map<String, dynamic>>{};
   final errors = <CommerceTaskSource, String>{};
@@ -96,7 +102,7 @@ class CommerceTasksController extends ChangeNotifier {
         CommerceTaskSource.groceryProducts => repository.groceryProducts(),
         CommerceTaskSource.groceryInventory => repository.groceryInventory(),
         CommerceTaskSource.applications => repository.membershipApplications(status: 'pending'),
-        CommerceTaskSource.renewals => repository.membershipRenewals(),
+        CommerceTaskSource.renewals => _pendingRenewals(),
       };
       if (_disposed) return;
       data[source] = result;
@@ -104,6 +110,11 @@ class CommerceTasksController extends ChangeNotifier {
     } catch (e) {
       if (!_disposed) errors[source] = e is AdminApiException ? adminErrorText(e) : 'تعذر تحميل هذه المهام.';
     }
+  }
+
+  Future<Map<String, dynamic>> _pendingRenewals() async {
+    final page = await renewals!().list();
+    return {'rows': [for (final row in page.items) {'id': row.id}], 'has_more': page.hasMore};
   }
 
   List<Map<String, dynamic>> get reviews => mapList(data[CommerceTaskSource.review]?['pending']);
@@ -156,7 +167,8 @@ class CommerceHomeTasksState extends State<CommerceHomeTasks> {
   @override
   void initState() {
     super.initState();
-    controller = CommerceTasksController(widget.repository, widget.capabilities, focus: widget.focus)..addListener(_changed);
+    controller = CommerceTasksController(widget.repository, widget.capabilities, focus: widget.focus,
+        renewals: () => ProviderScope.containerOf(context, listen: false).read(renewalRequestRepositoryProvider))..addListener(_changed);
     controller.refresh();
   }
   void _changed() { if (mounted) setState(() {}); }

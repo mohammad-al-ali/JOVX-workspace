@@ -4,6 +4,7 @@ import com.jovx.api.mediacleanup.api.ObjectDeletions;
 import com.jovx.api.membership.api.MembershipErasure;
 import com.jovx.api.membership.model.MembershipModels.Member;
 import com.jovx.api.membership.repository.MembershipRepository;
+import com.jovx.api.membership.repository.RenewalRequestRepository;
 import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -19,10 +20,13 @@ public class MemberErasureService implements MembershipErasure {
   private final ObjectDeletions deletions;
 
   private final FamilyAccountService families;
+  private final RenewalRequestRepository renewalRequests;
 
   public MemberErasureService(
-      MembershipRepository repository, ObjectDeletions deletions, FamilyAccountService families) {
+      MembershipRepository repository, ObjectDeletions deletions, FamilyAccountService families,
+      RenewalRequestRepository renewalRequests) {
     this.repository = repository; this.deletions = deletions; this.families = families;
+    this.renewalRequests = renewalRequests;
   }
 
   public void lockForErasure(UUID member) {
@@ -40,6 +44,7 @@ public class MemberErasureService implements MembershipErasure {
     // The family accounts go with their holder (owner decision 2026-11-29).
     families.closeAll(member, now);
     repository.eraseEventReasons(member);
+    renewalRequests.closeFor(member, now);
     repository.event(member, actor, DELETED, now);
     // Last: a deleted membership row accepts no further change.
     repository.eraseMember(member, now);

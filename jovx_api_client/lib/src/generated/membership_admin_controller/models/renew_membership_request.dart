@@ -2,7 +2,7 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
-import 'payment_request.dart';
+import '../../renewal_request_controller/models/payment_request.dart';
 
 part 'renew_membership_request.freezed.dart';
 part 'renew_membership_request.g.dart';
