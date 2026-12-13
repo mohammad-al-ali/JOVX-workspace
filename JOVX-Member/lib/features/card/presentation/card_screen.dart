@@ -11,7 +11,6 @@ import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../core/app/jovx_controller.dart';
-import '../../../core/brand/jovx_mark.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_shadows.dart';
 import '../../../core/design/jovx_typography.dart';
@@ -61,7 +60,9 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
       sessions: widget.controller.sessions,
       offlineCard: widget.controller.offlineCard,
     );
-    familyRepository = ApiFamilyRepository(sessions: widget.controller.sessions);
+    familyRepository = ApiFamilyRepository(
+      sessions: widget.controller.sessions,
+    );
     SessionManager.instance.addMemberIdentityListener(_accountChanged);
     WidgetsBinding.instance.addObserver(this);
     Future<void>.microtask(() => load(refresh: false));
@@ -158,11 +159,15 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
     if (mounted) setState(() {});
     try {
       if (widget.controller.member?.isFamily == true) {
-        final profile = await familyRepository.loadProfile().timeout(const Duration(seconds: 15));
+        final profile = await familyRepository.loadProfile().timeout(
+          const Duration(seconds: 15),
+        );
         if (!_isCurrent(epoch, owner)) return;
         familyProfile = profile;
       } else {
-        final overview = await familyRepository.loadOverview().timeout(const Duration(seconds: 15));
+        final overview = await familyRepository.loadOverview().timeout(
+          const Duration(seconds: 15),
+        );
         if (!_isCurrent(epoch, owner)) return;
         familyOverview = overview;
       }
@@ -289,68 +294,76 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
       backgroundColor: JovxColors.softWhite,
       child: ColoredBox(
         color: JovxColors.softWhite,
+        // The green card runs under the status bar like Home's
+        // (owner request 2026-12-13); the shell leaves this tab's top open.
         child: SafeArea(
+          top: false,
           bottom: false,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(18, 0, 18, 28),
+            padding: const EdgeInsets.only(bottom: 28),
             children: [
-              _CardTopHeader(
-                controller: widget.controller,
-                onProfileTap: widget.onSelectTab == null
-                    ? null
-                    : () => widget.onSelectTab!(4),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'بطاقتي',
-                textAlign: TextAlign.center,
-                style: JovxTypography.h2.copyWith(fontSize: 24),
-              ),
-              const SizedBox(height: 14),
-              _MembershipCardHero(
-                memberName: member.name,
-                memberNumber: member.displayMemberNumber,
-                planName: member.planNameAr,
-                expiresAt: member.expiresAt,
-                daysRemaining: member.daysRemaining,
-                membershipState: member.membershipState,
-                validQr: valid,
-                qrToken: current?.token ?? '',
-                qrRemainingSeconds: remaining,
-                loadingQr: busy,
-                onRefreshQr: load,
-                onCopyMemberNumber: () =>
-                    _copyMemberNumber(member.displayMemberNumber),
-              ),
-              const SizedBox(height: 14),
-              // Support tickets are the card holder's (`/member/support-tickets`).
-              if (!widget.controller.isFamilyAccount)
-                OutlinedButton.icon(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const SupportScreen()),
-                  ),
-                  icon: const Icon(Icons.support_agent_rounded),
-                  label: const Text('الدعم وخدمة العملاء'),
+              JovxBrandTopPanel(
+                bar: _CardTopHeader(
+                  controller: widget.controller,
+                  onProfileTap: widget.onSelectTab == null
+                      ? null
+                      : () => widget.onSelectTab!(4),
                 ),
-              if (error.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                _InlineError(message: error, onRetry: load),
-              ],
-              if (_familySectionRelevant(member)) ...[
-                const SizedBox(height: 18),
-                _FamilyOverviewCard(
+                child: _MembershipCardHero(
                   memberName: member.name,
-                  memberStatus: member.status,
-                  isPrimary: member.isPrimary,
-                  overview: familyOverview,
-                  profile: familyProfile,
-                  loading: familyLoading,
-                  error: familyError,
-                  onManage: _openFamily,
+                  memberNumber: member.displayMemberNumber,
+                  planName: member.planNameAr,
+                  expiresAt: member.expiresAt,
+                  daysRemaining: member.daysRemaining,
+                  membershipState: member.membershipState,
+                  validQr: valid,
+                  qrToken: current?.token ?? '',
+                  qrRemainingSeconds: remaining,
+                  loadingQr: busy,
+                  onRefreshQr: load,
+                  onCopyMemberNumber: () =>
+                      _copyMemberNumber(member.displayMemberNumber),
                 ),
-              ],
+              ),
+              const SizedBox(height: 14),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Support tickets are the card holder's (`/member/support-tickets`).
+                    if (!widget.controller.isFamilyAccount)
+                      OutlinedButton.icon(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const SupportScreen(),
+                          ),
+                        ),
+                        icon: const Icon(Icons.support_agent_rounded),
+                        label: const Text('الدعم وخدمة العملاء'),
+                      ),
+                    if (error.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      _InlineError(message: error, onRetry: load),
+                    ],
+                    if (_familySectionRelevant(member)) ...[
+                      const SizedBox(height: 18),
+                      _FamilyOverviewCard(
+                        memberName: member.name,
+                        memberStatus: member.status,
+                        isPrimary: member.isPrimary,
+                        overview: familyOverview,
+                        profile: familyProfile,
+                        loading: familyLoading,
+                        error: familyError,
+                        onManage: _openFamily,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -362,7 +375,8 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
     if (member.isFamily == true) return true;
     if ((member.familySlots as int) > 0) return true;
     final current = familyOverview;
-    return current != null && (current.accounts.isNotEmpty || current.slots > 0);
+    return current != null &&
+        (current.accounts.isNotEmpty || current.slots > 0);
   }
 }
 
@@ -374,13 +388,14 @@ class _CardTopHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return JovxV3BrandRow(
-      start: JovxV3CircleAction(
+    return JovxBrandBar(
+      start: JovxBrandCircleButton(
         tooltip: 'حسابي',
         onPressed: onProfileTap,
         child: const Icon(Icons.person_outline_rounded),
       ),
       end: NotificationBell(
+        onDark: true,
         controller: controller,
         initialLoadDelay: const Duration(milliseconds: 900),
       ),
@@ -421,8 +436,8 @@ class _MembershipCardHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final stateLabel = JovxMemberPresentation.stateLabel(membershipState);
 
-    return JovxBrandPanel(
-      padding: const EdgeInsets.all(JovxSpacing.md),
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 340;
@@ -489,8 +504,7 @@ class _MembershipCardHero extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const JovxWordmark(color: Colors.white, symbolSize: 24),
-                        SizedBox(height: compact ? 15 : 20),
+                        SizedBox(height: compact ? 4 : 8),
                         const JovxBrandLabel('الاسم'),
                         const SizedBox(height: 3),
                         Text(
@@ -726,7 +740,9 @@ class _FamilyOverviewCard extends StatelessWidget {
                 ),
                 label: Text(
                   isPrimary
-                      ? (slots > 0 && used >= slots ? JovxFamilyStrings.cardManage : JovxFamilyStrings.cardAdd)
+                      ? (slots > 0 && used >= slots
+                            ? JovxFamilyStrings.cardManage
+                            : JovxFamilyStrings.cardAdd)
                       : JovxFamilyStrings.cardDetails,
                 ),
               ),
@@ -749,8 +765,8 @@ class _FamilyOverviewCard extends StatelessWidget {
               error.isNotEmpty
                   ? error
                   : isPrimary
-                      ? JovxFamilyStrings.cardEmptyHolder
-                      : JovxFamilyStrings.cardEmptyMember,
+                  ? JovxFamilyStrings.cardEmptyHolder
+                  : JovxFamilyStrings.cardEmptyMember,
               textAlign: TextAlign.center,
               style: JovxTypography.caption,
             ),
@@ -759,7 +775,9 @@ class _FamilyOverviewCard extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               JovxFamilyStrings.seatsUsed(used, slots),
-              style: JovxTypography.caption.copyWith(fontWeight: FontWeight.w600),
+              style: JovxTypography.caption.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
         ],
@@ -772,7 +790,9 @@ class _FamilyOverviewCard extends StatelessWidget {
     if (isPrimary) {
       result.add(
         _FamilyPerson(
-          name: memberName.trim().isEmpty ? JovxFamilyStrings.cardHolderFallback : memberName,
+          name: memberName.trim().isEmpty
+              ? JovxFamilyStrings.cardHolderFallback
+              : memberName,
           status: memberStatus,
           primary: true,
         ),
@@ -789,7 +809,9 @@ class _FamilyOverviewCard extends StatelessWidget {
       }
       result.add(
         _FamilyPerson(
-          name: memberName.trim().isEmpty ? JovxFamilyStrings.youFallback : memberName,
+          name: memberName.trim().isEmpty
+              ? JovxFamilyStrings.youFallback
+              : memberName,
           status: memberStatus,
           primary: false,
         ),

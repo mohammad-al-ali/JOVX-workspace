@@ -21,6 +21,9 @@ import '../widgets/jovx_premium_bottom_nav.dart';
 /// The Home tab, whose page runs under the status bar.
 const homeTabIndex = 0;
 
+/// The card tab, whose green card also runs under the status bar.
+const cardTabIndex = 3;
+
 final GlobalKey<JovxAppShellState> jovxAppShellKey =
     GlobalKey<JovxAppShellState>();
 
@@ -209,7 +212,7 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
             );
           case 2:
             return StoreScreen(controller: widget.controller);
-          case 3:
+          case cardTabIndex:
             return CardScreen(
               controller: widget.controller,
               onSelectTab: _selectOrOpenProfile,
@@ -375,10 +378,11 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
             (i) => TickerMode(
               enabled: i == selected,
               child: RepaintBoundary(
-                // Home's green card runs under the status bar and pads its
-                // own content below it (owner request 2026-12-08).
+                // Home's and the card's green panels run under the status
+                // bar and pad their own content below it (owner requests
+                // 2026-12-08 and 2026-12-13).
                 child: SafeArea(
-                  top: i != homeTabIndex,
+                  top: i != homeTabIndex && i != cardTabIndex,
                   child: pages[i] ?? const SizedBox.shrink(),
                 ),
               ),
