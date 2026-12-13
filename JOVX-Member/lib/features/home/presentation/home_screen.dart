@@ -362,7 +362,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 16),
                     SponsoredAdBanner(
                       controller: homeAds,
-                      carousel: true,
                       padding: const EdgeInsets.only(bottom: 16),
                       onOpen: (ad) => openSponsoredAd(context, controller, ad),
                     ),
