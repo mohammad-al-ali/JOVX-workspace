@@ -117,7 +117,7 @@ abstract class RenewalContactControllerClient {
 
   /// Set or clear the staff WhatsApp number for membership renewal
   ///
-  /// SUPER_ADMIN only. Null or blank clears it, and the member app then hides the renewal button. The answer carries the stored E.164 form. 400 INVALID_PHONE_NUMBER or INVALID_REQUEST.
+  /// SUPER_ADMIN only. Null or blank clears it, and the member app then hides the renewal button. The number is typed with a country code (+ or 00), or as a Syrian number without one. The answer carries the stored E.164 form. 400 INVALID_PHONE_NUMBER or INVALID_REQUEST.
   @PUT('/api/v1/admin/settings/renewal-contact')
   @Headers({'Content-Type': 'application/json'})
   Future<RenewalContactView> updateRenewalContact({

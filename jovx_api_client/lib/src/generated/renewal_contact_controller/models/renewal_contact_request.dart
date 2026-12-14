@@ -12,6 +12,7 @@ part 'renewal_contact_request.g.dart';
   disallowUnrecognizedKeys: false,
 )
 class const RenewalContactRequest({
+  /// With a country code (+ or 00), or a Syrian number without one; null or blank clears it
   @JsonKey(includeIfNull: false) final String? whatsappPhone,
 
   @JsonKey(
