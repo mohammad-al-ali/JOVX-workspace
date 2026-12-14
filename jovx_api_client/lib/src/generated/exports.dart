@@ -109,6 +109,7 @@ export 'member_location_controller/member_location_controller_client.dart';
 export 'member_location_controller/models/member_location_view.dart';
 export 'member_location_controller/models/save_location_request.dart';
 export 'member_location_controller/models/saved_location_view.dart';
+export 'member_partner_controller/member_partner_controller_client.dart';
 export 'member_rating_controller/member_rating_controller_client.dart';
 export 'member_rating_controller/models/member_rating_view.dart';
 export 'member_rating_controller/models/rate_request.dart';

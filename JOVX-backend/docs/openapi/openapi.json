@@ -1517,6 +1517,148 @@
         }
       }
     },
+    "/api/v1/member/partners/{partnerId}/favourite" : {
+      "put" : {
+        "tags" : [ "member-partner-controller" ],
+        "summary" : "Mark a partner as a favourite of the signed-in account",
+        "description" : "Each MEMBER and each FAMILY_MEMBER account has its own favourites; the favourite is on the partner as a whole (all its stores) and there is no maximum. Marking a favourite again changes nothing, so a retry is safe. 404 PARTNER_NOT_FOUND for an unknown partner and for one members cannot see now (not active, or without an active store). 400 for a malformed id.",
+        "operationId" : "addPartnerFavourite",
+        "parameters" : [ {
+          "name" : "partnerId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "The partner is a favourite"
+          },
+          "404" : {
+            "description" : "PARTNER_NOT_FOUND",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "member-partner-controller" ],
+        "summary" : "Remove a partner from the favourites of the signed-in account",
+        "description" : "Always 204 for a signed-in account: afterwards the partner is not a favourite, whether it was one or not, also for a partner that is suspended or terminated by now and for an unknown id. A retry is safe.",
+        "operationId" : "removePartnerFavourite",
+        "parameters" : [ {
+          "name" : "partnerId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "The partner is not a favourite"
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/offline-code/device" : {
       "put" : {
         "tags" : [ "offline-code-controller" ],
@@ -14948,6 +15090,167 @@
         }
       }
     },
+    "/api/v1/member/stores" : {
+      "get" : {
+        "tags" : [ "member-partner-controller" ],
+        "summary" : "The stores directory for the signed-in account, with its favourites",
+        "description" : "GET /public/stores for a MEMBER or FAMILY_MEMBER account: the same filters, orders, paging and items, and every item carries favourite (whether this account marked the store's partner; every store of a favourite partner is a favourite). favouritesOnly=true keeps only the stores of the partners the account marked; every other filter and every sort still applies, the narrowing happens before the order and the paging (as tier and openNow do), and total counts the narrowed list. A favourite partner that is suspended or terminated, or whose stores are all inactive, is not listed. 400 INVALID_QUERY as on the public route.",
+        "operationId" : "memberStores",
+        "parameters" : [ {
+          "name" : "q",
+          "in" : "query",
+          "description" : "Search text, at most 100 characters.",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "cityId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "categoryId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "tier",
+          "in" : "query",
+          "description" : "FEATURED, GOLD, SILVER, BRONZE or REGULAR",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "DEFAULT, NEAREST, DISCOUNT_DESC or NAME",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "lat",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }, {
+          "name" : "lng",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "description" : "0 to 10000 (default 0)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "description" : "1 to 50 (default 20)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "openNow",
+          "in" : "query",
+          "description" : "true: only stores open now (Asia/Damascus); false or absent: no filter",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "name" : "favouritesOnly",
+          "in" : "query",
+          "description" : "true: only the stores of the partners this account marked.",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicStorePage"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "INVALID_QUERY",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/savings" : {
       "get" : {
         "tags" : [ "sales-controller" ],
@@ -21283,6 +21586,10 @@
           "ratingCount" : {
             "type" : [ "integer", "null" ],
             "format" : "int32"
+          },
+          "favourite" : {
+            "type" : "boolean",
+            "description" : "Whether the signed-in account marked the store's partner as a favourite (so every store of a favourite partner is one). Only GET /member/stores sends it; GET /public/stores leaves it out."
           }
         }
       },

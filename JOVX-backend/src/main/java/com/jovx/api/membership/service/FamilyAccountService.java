@@ -8,6 +8,7 @@ import com.jovx.api.membership.model.MembershipModels.*;
 import com.jovx.api.membership.repository.FamilyAccountRepository;
 import com.jovx.api.membership.repository.MembershipRepository;
 import com.jovx.api.notifications.api.NotificationErasure;
+import com.jovx.api.partners.api.PartnerFavouriteErasure;
 import com.jovx.api.ratings.api.RatingErasure;
 import com.jovx.api.security.api.*;
 import java.time.Clock;
@@ -45,17 +46,18 @@ public class FamilyAccountService {
   private final NotificationErasure notifications;
   private final RatingErasure ratings;
   private final ProductFavouriteErasure favourites;
+  private final PartnerFavouriteErasure partnerFavourites;
   private final TransactionTemplate tx;
   private final Clock clock;
 
   public FamilyAccountService(
       MembershipRepository repository, FamilyAccountRepository families, FamilyAccounts accounts,
       AccountDirectory directory, ActorAccess actors, ActionLimits limits, NotificationErasure notifications,
-      RatingErasure ratings, ProductFavouriteErasure favourites,
+      RatingErasure ratings, ProductFavouriteErasure favourites, PartnerFavouriteErasure partnerFavourites,
       @Qualifier("membershipTransactions") TransactionTemplate tx, Clock clock) {
     this.repository = repository; this.families = families; this.accounts = accounts; this.directory = directory;
     this.actors = actors; this.limits = limits; this.notifications = notifications; this.ratings = ratings;
-    this.favourites = favourites;
+    this.favourites = favourites; this.partnerFavourites = partnerFavourites;
     this.tx = tx; this.clock = clock;
   }
 
@@ -188,6 +190,8 @@ public class FamilyAccountService {
     ratings.eraseAccount(account);
     // Its product favourites go with it too.
     favourites.eraseAccount(account);
+    // And its partner favourites.
+    partnerFavourites.eraseAccount(account);
   }
 
   /** Always the current plan: after a renewal with fewer slots nothing is removed, but nothing can be added. */

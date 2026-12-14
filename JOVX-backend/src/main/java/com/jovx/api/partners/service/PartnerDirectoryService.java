@@ -64,6 +64,28 @@ public class PartnerDirectoryService {
   public PublicStorePage stores(
       String text, UUID cityId, UUID categoryId, String tier, String sort, Double lat, Double lng,
       Integer offset, Integer limit, String openNow) {
+    return list(null, false, text, cityId, categoryId, tier, sort, lat, lng, offset, limit, openNow);
+  }
+
+  /**
+   * {@link #stores} for a signed-in account, already authorized by the caller ({@link MemberPartnerService}): every
+   * item says whether the account marked its partner (all stores of a favourite partner are favourites), and
+   * favouritesOnly narrows the list to those stores before the order and the paging, as the tier and openNow filters
+   * do, so total counts the narrowed list. Everything else is the same.
+   *
+   * @param favourites the partners the account marked, whatever their status
+   */
+  PublicStorePage memberStores(
+      Set<UUID> favourites, boolean favouritesOnly, String text, UUID cityId, UUID categoryId, String tier,
+      String sort, Double lat, Double lng, Integer offset, Integer limit, String openNow) {
+    return list(Objects.requireNonNull(favourites), favouritesOnly, text, cityId, categoryId, tier, sort, lat, lng,
+        offset, limit, openNow);
+  }
+
+  /** viewerFavourites null: a guest, or a route that does not tell favourites; the flag is then left out. */
+  private PublicStorePage list(
+      Set<UUID> viewerFavourites, boolean favouritesOnly, String text, UUID cityId, UUID categoryId, String tier,
+      String sort, Double lat, Double lng, Integer offset, Integer limit, String openNow) {
     boolean onlyOpen = openNow(openNow);
     String q = text == null || text.isBlank() ? null : text.strip();
     if (q != null && (q.length() > MAX_TEXT || q.chars().anyMatch(c -> c < 0x20 || c == 0x7F))) throw invalid();
@@ -80,6 +102,8 @@ public class PartnerDirectoryService {
     var today = PartnerTiers.today(clock);
     var selling = q == null ? Set.<UUID>of() : products.storesSelling(q);
     var rows = rows(repository.directoryRows(q, cityId, categoryId, selling), today);
+    if (viewerFavourites != null && favouritesOnly)
+      rows = rows.stream().filter(r -> viewerFavourites.contains(r.partnerId())).toList();
     if (filter != null) {
       var wanted = rows.stream().filter(r -> "FEATURED".equals(filter) ? r.tier().featured()
           : r.tier() == PartnerTier.valueOf(filter)).toList();
@@ -107,7 +131,8 @@ public class PartnerDirectoryService {
           r.discountPercent(), r.tier().name(), r.tier().pointsPercent(), null, r.contactPhone(), r.cityId(),
           r.cityName(), r.addressName(), r.addressDetails(), r.latitude(), r.longitude(), r.description(),
           hours.getOrDefault(r.id(), List.of()), lat == null ? null : distance(r, lat, lng), r.partnerId(),
-          rating == null ? null : rating.average(), rating == null ? 0 : rating.count());
+          rating == null ? null : rating.average(), rating == null ? 0 : rating.count(),
+          viewerFavourites == null ? null : viewerFavourites.contains(r.partnerId()));
     }).toList();
     return new PublicStorePage(ordered.size(), from, size, today, items);
   }

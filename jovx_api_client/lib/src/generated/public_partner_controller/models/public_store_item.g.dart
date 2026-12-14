@@ -21,6 +21,7 @@ PublicStoreItem _$PublicStoreItemFromJson(Map<String, dynamic> json) {
       'cityName',
       'addressName',
       'hours',
+      'favourite',
     ],
   );
   return PublicStoreItem(
@@ -49,6 +50,7 @@ PublicStoreItem _$PublicStoreItemFromJson(Map<String, dynamic> json) {
     partnerId: json['partnerId'] as String?,
     ratingAverage: json['ratingAverage'] as num?,
     ratingCount: PublicStoreItem._read_ratingCount(json['ratingCount']),
+    favourite: json['favourite'] as bool?,
     additionalProperties:
         PublicStoreItem._extras(json, 'additionalProperties') == null
         ? const {}
@@ -85,4 +87,5 @@ Map<String, dynamic> _$PublicStoreItemToJson(PublicStoreItem instance) =>
       'partnerId': ?instance.partnerId,
       'ratingAverage': ?instance.ratingAverage,
       'ratingCount': ?PublicStoreItem._write_ratingCount(instance.ratingCount),
+      'favourite': ?instance.favourite,
     };
