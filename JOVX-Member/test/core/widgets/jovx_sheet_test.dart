@@ -146,7 +146,9 @@ void main() {
     await tester.tap(find.text('فتح'));
     await tester.pumpAndSettle();
 
-    expect(tester.widget<BottomSheet>(find.byType(BottomSheet)).backgroundColor,
-        Colors.amber);
+    expect(
+      tester.widget<BottomSheet>(find.byType(BottomSheet)).backgroundColor,
+      Colors.amber,
+    );
   });
 }

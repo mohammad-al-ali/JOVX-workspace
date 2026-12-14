@@ -39,10 +39,7 @@ void main() {
         await pump(tester, build(() {}));
 
         // The ink circle, not the hit area, defines the layout size.
-        expect(
-          tester.getSize(button),
-          const Size(40, 40),
-        );
+        expect(tester.getSize(button), const Size(40, 40));
       });
 
       testWidgets('takes a tap up to 48 px wide and 48 px high', (
@@ -50,9 +47,7 @@ void main() {
       ) async {
         var taps = 0;
         await pump(tester, build(() => taps++));
-        final center = tester.getCenter(
-          button,
-        );
+        final center = tester.getCenter(button);
         const reach = JovxComponentMetrics.touchTarget / 2;
 
         // Inside the 48 box, outside the 40 circle: each side.
@@ -115,7 +110,10 @@ void main() {
     // RTL: the start slot is at the right edge of the 18 px page padding.
     expect(rect.right, 800 - 18);
     // The row is 64 high: the circle is centred in it.
-    expect(rect.center.dy - tester.getRect(find.byType(JovxV3BrandRow)).center.dy, 0);
+    expect(
+      rect.center.dy - tester.getRect(find.byType(JovxV3BrandRow)).center.dy,
+      0,
+    );
 
     await tester.tapAt(rect.center + const Offset(0, 23));
     await tester.tapAt(rect.center + const Offset(0, -23));

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/design/jovx_colors.dart';
 import '../../../../core/localization/jovx_partners_page_strings.dart';
+import '../../../../core/widgets/jovx_sheet.dart';
 import '../../domain/partner_directory.dart';
 
 /// What the filter sheet sets. The tier and "open now" go to the server;
@@ -42,10 +43,8 @@ Future<PartnersFilterChoice?> showPartnersFilterSheet(
   BuildContext context, {
   required PartnersFilterChoice current,
   required bool showFavorites,
-}) => showModalBottomSheet<PartnersFilterChoice>(
+}) => showJovxSheet<PartnersFilterChoice>(
   context: context,
-  showDragHandle: true,
-  isScrollControlled: true,
   builder: (_) => _FilterSheet(initial: current, showFavorites: showFavorites),
 );
 
@@ -73,86 +72,84 @@ class _FilterSheetState extends State<_FilterSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              JovxPartnersPageStrings.filterTitle,
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 14),
-            const Text(
-              JovxPartnersPageStrings.tierTitle,
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final value in _tiers)
-                  ChoiceChip(
-                    key: ValueKey('partners-filter-tier-${value.name}'),
-                    label: Text(tierFilterLabel(value)),
-                    selected: tier == value,
-                    selectedColor: JovxColors.mintSoft,
-                    onSelected: (_) => setState(() => tier = value),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            JovxPartnersPageStrings.filterTitle,
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 14),
+          const Text(
+            JovxPartnersPageStrings.tierTitle,
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final value in _tiers)
+                ChoiceChip(
+                  key: ValueKey('partners-filter-tier-${value.name}'),
+                  label: Text(tierFilterLabel(value)),
+                  selected: tier == value,
+                  selectedColor: JovxColors.mintSoft,
+                  onSelected: (_) => setState(() => tier = value),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SwitchListTile.adaptive(
+            key: const Key('partners-filter-open-now'),
+            contentPadding: EdgeInsets.zero,
+            value: openNow,
+            onChanged: (value) => setState(() => openNow = value),
+            title: const Text(JovxPartnersPageStrings.openNow),
+            secondary: const Icon(Icons.schedule_rounded),
+          ),
+          if (widget.showFavorites)
             SwitchListTile.adaptive(
-              key: const Key('partners-filter-open-now'),
+              key: const Key('partners-filter-favorites'),
               contentPadding: EdgeInsets.zero,
-              value: openNow,
-              onChanged: (value) => setState(() => openNow = value),
-              title: const Text(JovxPartnersPageStrings.openNow),
-              secondary: const Icon(Icons.schedule_rounded),
+              value: favoritesOnly,
+              onChanged: (value) => setState(() => favoritesOnly = value),
+              title: const Text(JovxPartnersPageStrings.favoritesOnly),
+              secondary: const Icon(Icons.favorite_border_rounded),
             ),
-            if (widget.showFavorites)
-              SwitchListTile.adaptive(
-                key: const Key('partners-filter-favorites'),
-                contentPadding: EdgeInsets.zero,
-                value: favoritesOnly,
-                onChanged: (value) => setState(() => favoritesOnly = value),
-                title: const Text(JovxPartnersPageStrings.favoritesOnly),
-                secondary: const Icon(Icons.favorite_border_rounded),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  key: const Key('partners-filter-clear'),
+                  onPressed: () =>
+                      Navigator.pop(context, const PartnersFilterChoice()),
+                  child: const Text(JovxPartnersPageStrings.clearAll),
+                ),
               ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    key: const Key('partners-filter-clear'),
-                    onPressed: () =>
-                        Navigator.pop(context, const PartnersFilterChoice()),
-                    child: const Text(JovxPartnersPageStrings.clearAll),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 2,
-                  child: FilledButton(
-                    key: const Key('partners-filter-apply'),
-                    onPressed: () => Navigator.pop(
-                      context,
-                      PartnersFilterChoice(
-                        tier: tier,
-                        openNow: openNow,
-                        favoritesOnly: favoritesOnly,
-                      ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: FilledButton(
+                  key: const Key('partners-filter-apply'),
+                  onPressed: () => Navigator.pop(
+                    context,
+                    PartnersFilterChoice(
+                      tier: tier,
+                      openNow: openNow,
+                      favoritesOnly: favoritesOnly,
                     ),
-                    child: const Text(JovxPartnersPageStrings.apply),
                   ),
+                  child: const Text(JovxPartnersPageStrings.apply),
                 ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

@@ -46,7 +46,9 @@ void main() {
       ),
     );
     final mirrored = transforms.any(
-      (t) => t.transform.getColumn(0).x == -1.0 && t.transform.getColumn(1).y == 1.0,
+      (t) =>
+          t.transform.getColumn(0).x == -1.0 &&
+          t.transform.getColumn(1).y == 1.0,
     );
     return mirrored ? -glyphPoints : glyphPoints;
   }

@@ -105,7 +105,11 @@ void main() {
     final handle = tester.ensureSemantics();
     await pump(
       tester,
-      JovxErrorState(message: message, onRetry: () {}, retryLabel: 'حاول مجدداً'),
+      JovxErrorState(
+        message: message,
+        onRetry: () {},
+        retryLabel: 'حاول مجدداً',
+      ),
     );
 
     final node = tester.getSemantics(retrySemantics('حاول مجدداً'));

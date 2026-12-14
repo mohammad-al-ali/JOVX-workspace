@@ -82,7 +82,11 @@ class JovxErrorState extends StatelessWidget {
             ),
             const SizedBox(height: JovxSpacing.xxs),
           ],
-          Text(message, textAlign: TextAlign.center, style: JovxTypography.body),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: JovxTypography.body,
+          ),
           if (onRetry != null) ...[
             const SizedBox(height: JovxSpacing.sm),
             _filledRetry(),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/localization/jovx_partners_page_strings.dart';
+import '../../../../core/widgets/jovx_error_state.dart';
 import '../../../../core/widgets/jovx_skeleton.dart';
 
 class PartnersLoadingCard extends StatelessWidget {
@@ -46,25 +47,12 @@ class PartnersErrorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          children: [
-            const Icon(Icons.cloud_off_outlined, size: 36),
-            const SizedBox(height: 10),
-            Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 6),
-            Text(message, textAlign: TextAlign.center),
-            const SizedBox(height: 10),
-            FilledButton.icon(
-              onPressed: loading ? null : onRetry,
-              icon: const Icon(Icons.refresh),
-              label: const Text(JovxPartnersPageStrings.retry),
-            ),
-          ],
-        ),
-      ),
+    return JovxErrorState(
+      title: title,
+      message: message,
+      onRetry: onRetry,
+      retryEnabled: !loading,
+      retryLabel: JovxPartnersPageStrings.retry,
     );
   }
 }
