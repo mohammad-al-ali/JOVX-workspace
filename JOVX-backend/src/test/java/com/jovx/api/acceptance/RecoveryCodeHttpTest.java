@@ -261,7 +261,7 @@ class RecoveryCodeHttpTest {
 
     doThrow(new WeakPinException()).when(sessions).changeOwnPin(any(), any(), any(), eq(weakPin()));
     assertError(400, "PIN_TOO_WEAK", send("PUT", "/api/v1/account/pin",
-        "{\"currentPin\":\"" + OK_PIN + "\",\"newPin\":\"123456\"}", token("MEMBER")));
+        "{\"currentPin\":\"" + OK_PIN + "\",\"newPin\":\"" + weakPin() + "\"}", token("MEMBER")));
 
     // A malformed PIN never reaches the policy and keeps its own answer.
     assertError(400, "INVALID_REQUEST", send("POST", CLAIM, CLAIM_BODY.replace(OK_PIN, "12345"), null));
