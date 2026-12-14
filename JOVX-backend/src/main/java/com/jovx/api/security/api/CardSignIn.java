@@ -14,7 +14,8 @@ import java.util.UUID;
  */
 public interface CardSignIn {
     /**
-     * Signs the account in with its PIN. Fails with the API errors INVALID_CREDENTIALS (401: wrong PIN, no
+     * Signs the account in with its PIN. Only a MEMBER account signs in with a card: any other role (family
+     * account, partner, staff) fails like an unknown card, with no PIN check and nothing counted. Fails with the API errors INVALID_CREDENTIALS (401: wrong PIN, no
      * such account, wrong role or status, not eligible) or ACCOUNT_LOCKED (423, also for a right PIN while
      * locked; the lock is the same as the one phone sign-in sets).
      */

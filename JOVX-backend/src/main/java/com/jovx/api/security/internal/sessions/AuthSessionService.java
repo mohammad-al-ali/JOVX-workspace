@@ -81,7 +81,10 @@ public final class AuthSessionService implements com.jovx.api.security.api.Admin
             throw new IllegalStateException("Card sign-in must run outside a transaction");
         Outcome outcome = tx.execute(status -> {
             Account account = byId(accountId);
-            return account == null ? unknownAccount(CARD_USERNAME, pin) : signIn(account, pin, CARD_AUDIT_SUFFIX);
+            // Only a MEMBER signs in with a card, whatever eligibility policies other roles have: any other role
+            // fails like an unknown card, at the same cost, with no PIN check, counter or audit row.
+            if (account == null || !"MEMBER".equals(account.role())) return unknownAccount(CARD_USERNAME, pin);
+            return signIn(account, pin, CARD_AUDIT_SUFFIX);
         });
         return outcome.unwrap();
     }

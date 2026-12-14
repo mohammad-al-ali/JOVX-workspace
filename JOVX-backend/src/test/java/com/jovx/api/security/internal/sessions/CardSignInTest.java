@@ -39,6 +39,8 @@ class CardSignInTest {
   private int failed;
   private Instant lockedUntil;
   private boolean eligible = true;
+  /** Roles that have a LoginEligibility policy, like FAMILY_MEMBER and PARTNER have in production. */
+  private Set<String> supported = Set.of("MEMBER");
   private AuthSessionService service;
 
   @BeforeEach
@@ -57,7 +59,7 @@ class CardSignInTest {
     var signer = mock(JwtEncoder.class);
     when(signer.encode(any())).thenReturn(jwt);
     LoginEligibility policy = new LoginEligibility() {
-      public boolean supports(String r) { return "MEMBER".equals(r); }
+      public boolean supports(String r) { return supported.contains(r); }
       public boolean allowed(UUID id, String r) { return eligible; }
     };
     var settings = new AuthSettings(Duration.ofHours(1), Duration.ofDays(7), 5, Duration.ofMinutes(15),
@@ -188,6 +190,25 @@ class CardSignInTest {
     assertEquals(401, refused.status());
     assertEquals("INVALID_CREDENTIALS", refused.code());
     assertTrue(db.log.stream().noneMatch(l -> l.startsWith("INSERT INTO identity_sessions")));
+  }
+
+  @Test
+  void onlyAMemberSignsInWithACardEvenWhenAnotherRoleHasAnEligibilityPolicyAndTheRightPin() {
+    supported = Set.of("MEMBER", "FAMILY_MEMBER", "PARTNER");
+    for (String other : List.of("FAMILY_MEMBER", "PARTNER")) {
+      role = other;
+      db.log.clear();
+      var refused = refusedByCard(RIGHT);
+      assertEquals(401, refused.status(), other);
+      assertEquals("INVALID_CREDENTIALS", refused.code(), other);
+      assertTrue(db.log.stream().noneMatch(l -> l.startsWith("UPDATE") || l.startsWith("INSERT")), other + " writes nothing");
+    }
+    // The refusal costs the same hash as an unknown card and never checks the account's own PIN.
+    var checked = org.mockito.ArgumentCaptor.forClass(org.springframework.security.core.Authentication.class);
+    verify(authentication, times(2)).authenticate(checked.capture());
+    assertTrue(checked.getAllValues().stream().noneMatch(a -> PHONE.equals(a.getName())));
+    role = "MEMBER";
+    assertTrue(service.signInWithCard(account, RIGHT).ok(), "a MEMBER still signs in");
   }
 
   @Test

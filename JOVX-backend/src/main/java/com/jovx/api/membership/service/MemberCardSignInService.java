@@ -19,6 +19,10 @@ import org.springframework.stereotype.Service;
  * itself is the security module's. Only the member the card is assigned to signs in with it; a family
  * account has no card.
  *
+ * <p>Known gap: the card is read before the sign-in transaction, so a card suspended in between can still sign
+ * in once. Harmless: the account's own status is re-checked under its row lock, and the member can sign in by
+ * phone anyway.
+ *
  * <p>Deliberately no transaction: both reads are single statements, and the sign-in runs its own transaction
  * so that a wrong PIN stays counted although the request fails.
  */
