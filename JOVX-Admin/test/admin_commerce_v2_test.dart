@@ -58,9 +58,6 @@ void main() {
           CommerceHubAction.partnersDirectory,
           CommerceHubAction.storeProducts,
           CommerceHubAction.storeInventory,
-          CommerceHubAction.groceryProducts,
-          CommerceHubAction.groceryInventory,
-          CommerceHubAction.groceryManagement,
         ],
       );
     });

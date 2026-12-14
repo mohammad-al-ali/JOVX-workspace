@@ -20,18 +20,19 @@ void main() {
     }
   });
 
-  test('grocery and support notifications retain their destinations', () {
-    for (final entry in {
-      'grocery_orders': AdminDestinationId.groceryToday,
-      'grocery_today': AdminDestinationId.groceryToday,
-      'grocery_management': AdminDestinationId.groceryManagement,
-      'support_waiting': AdminDestinationId.supportWaiting,
-    }.entries) {
-      final payload = {'action_type': entry.key, 'order_id': 'order-1'};
+  test('grocery notifications land on the dashboard; support keeps its destination', () {
+    // Grocery is hidden (owner decision 2026-12-14); a link must not fail.
+    for (final token in ['grocery_orders', 'grocery_today', 'grocery_management']) {
+      final payload = {'action_type': token, 'order_id': 'order-1'};
       expect(AdminRouteIntent.isRetiredDeliveryPayload(payload), isFalse);
-      expect(AdminRouteIntent.fromPayload(payload).destination, entry.value);
-      expect(AdminRouteIntent.fromPayload(payload).entityId, 'order-1');
+      expect(AdminRouteIntent.fromPayload(payload).destination,
+          AdminDestinationId.dashboard);
     }
+    final support = {'action_type': 'support_waiting', 'order_id': 'order-1'};
+    expect(AdminRouteIntent.isRetiredDeliveryPayload(support), isFalse);
+    expect(AdminRouteIntent.fromPayload(support).destination,
+        AdminDestinationId.supportWaiting);
+    expect(AdminRouteIntent.fromPayload(support).entityId, 'order-1');
     expect(AdminRouteIntent.isRetiredDeliveryPayload({
       'kind': 'admin_delivery_attention',
     }), isTrue);

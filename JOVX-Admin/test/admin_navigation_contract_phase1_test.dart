@@ -39,10 +39,11 @@ void main() {
     test('admin keeps every existing Admin destination', () {
       final access = AdminCapabilities.forRole('admin');
       for (final destination in AdminDestinationId.values) {
+        // Grocery, daily rewards and draws are hidden (owner decision 2026-12-14).
         expect(
           AdminDestinationRegistry.canOpen(destination, access),
-          isTrue,
-          reason: '$destination must remain reachable for admin',
+          !AdminDestinationRegistry.isHidden(destination),
+          reason: '$destination reachability for admin',
         );
       }
     });
@@ -74,7 +75,9 @@ void main() {
         expect(wireIds.add(wireId), isTrue, reason: 'duplicate $wireId');
         expect(
           AdminRouteIntent.fromPayload({'destination_id': wireId}).destination,
-          destination,
+          AdminDestinationRegistry.isHidden(destination)
+              ? AdminDestinationId.dashboard
+              : destination,
           reason: wireId,
         );
       }
@@ -83,7 +86,7 @@ void main() {
     test('legacy action strings remain routable', () {
       final expected = <String, AdminDestinationId>{
         'store_orders': AdminDestinationId.storeOrders,
-        'grocery_orders': AdminDestinationId.groceryToday,
+        'grocery_orders': AdminDestinationId.dashboard, // hidden
         'delivery_ops': AdminDestinationId.dashboard,
         'delivery': AdminDestinationId.dashboard,
         'support': AdminDestinationId.supportAll,
@@ -94,7 +97,7 @@ void main() {
         'partners': AdminDestinationId.partners,
         'store': AdminDestinationId.storeProducts,
         'catalog': AdminDestinationId.storeProducts,
-        'grocery_admin': AdminDestinationId.groceryProducts,
+        'grocery_admin': AdminDestinationId.dashboard, // hidden
         'more': AdminDestinationId.moreHub,
       };
 
@@ -127,7 +130,7 @@ void main() {
           'action_type': 'grocery_admin',
           'tab': 'inventory',
         }).destination,
-        AdminDestinationId.groceryInventory,
+        AdminDestinationId.dashboard, // grocery is hidden
       );
       expect(
         AdminRouteIntent.fromPayload({
@@ -223,8 +226,8 @@ void main() {
         .widgetList<NavigationDestination>(find.byType(NavigationDestination))
         .map((destination) => destination.label)
         .toList();
-    expect(labels, ['الرئيسية', 'إدارة العضوية', 'السجلات']);
-    expect(labels, isNot(contains('إدارة المتجر')));
+    expect(labels, ['الرئيسية', 'الأعضاء', 'السجلات']);
+    expect(labels, isNot(contains('الشركاء والمتجر')));
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -250,7 +253,7 @@ void main() {
         .widgetList<NavigationDestination>(find.byType(NavigationDestination))
         .map((destination) => destination.label)
         .toList();
-    expect(labels.map((label)=>label.replaceAll('\n',' ')).toList(), ['الرئيسية', 'إدارة العضوية', 'إدارة المتجر', 'المكافآت', 'السجلات']);
+    expect(labels.map((label)=>label.replaceAll('\n',' ')).toList(), ['الرئيسية', 'الأعضاء', 'الشركاء والمتجر', 'المكافآت', 'السجلات']);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -259,9 +262,6 @@ void main() {
       'lib/features/shell/admin_shell.dart',
     ).readAsStringSync();
     final consumers = [
-      File(
-        'lib/features/operations/admin_operations_screen.dart',
-      ).readAsStringSync(),
       File(
         'lib/features/members/member_management_hub.dart',
       ).readAsStringSync(),
