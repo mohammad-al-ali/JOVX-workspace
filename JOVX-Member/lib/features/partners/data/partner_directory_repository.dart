@@ -40,24 +40,40 @@ class SpringPartnerDirectoryRepository
       DirectorySort.nearest => located ? 'NEAREST' : null,
       DirectorySort.discount => 'DISCOUNT_DESC',
     };
+    final tier = switch (filters.tier) {
+      DirectoryTierFilter.any => null,
+      DirectoryTierFilter.featured => 'FEATURED',
+      DirectoryTierFilter.gold => 'GOLD',
+      DirectoryTierFilter.silver => 'SILVER',
+      DirectoryTierFilter.bronze => 'BRONZE',
+    };
     try {
-      final answer = await _client.publicPartnerController.publicStores(
-        q: text.isEmpty ? null : text,
-        categoryId: filters.categoryId,
-        tier: switch (filters.tier) {
-          DirectoryTierFilter.any => null,
-          DirectoryTierFilter.featured => 'FEATURED',
-          DirectoryTierFilter.gold => 'GOLD',
-          DirectoryTierFilter.silver => 'SILVER',
-          DirectoryTierFilter.bronze => 'BRONZE',
-        },
-        sort: sort,
-        openNow: filters.openNow ? true : null,
-        lat: located ? latitude : null,
-        lng: located ? longitude : null,
-        offset: offset,
-        limit: pageSize,
-      );
+      // The favourites are the signed-in account's own: only its route can
+      // narrow to them. Everything else is the public list.
+      final answer = filters.favouritesOnly
+          ? await _client.memberPartnerController.memberStores(
+              q: text.isEmpty ? null : text,
+              categoryId: filters.categoryId,
+              tier: tier,
+              sort: sort,
+              openNow: filters.openNow ? true : null,
+              favouritesOnly: true,
+              lat: located ? latitude : null,
+              lng: located ? longitude : null,
+              offset: offset,
+              limit: pageSize,
+            )
+          : await _client.publicPartnerController.publicStores(
+              q: text.isEmpty ? null : text,
+              categoryId: filters.categoryId,
+              tier: tier,
+              sort: sort,
+              openNow: filters.openNow ? true : null,
+              lat: located ? latitude : null,
+              lng: located ? longitude : null,
+              offset: offset,
+              limit: pageSize,
+            );
       return DirectoryPage([
         for (final item in answer.items ?? const <spring.PublicStoreItem>[])
           ?_store(item),
@@ -65,9 +81,11 @@ class SpringPartnerDirectoryRepository
     } on DioException catch (error) {
       // A server from before the partner tiers release has no such route; it
       // answers 404, or 401/403 because unknown paths are not public there.
-      // The real route is public, so it never answers those.
+      // The real route is public, so it never answers those. The member's
+      // route does (a session that ended), and that is not "no directory".
       final status = error.response?.statusCode;
-      if (const {401, 403, 404, 405}.contains(status)) {
+      if (!filters.favouritesOnly &&
+          const {401, 403, 404, 405}.contains(status)) {
         throw const PartnerDirectoryUnavailable();
       }
       throw legacyApiException(error);

@@ -5,8 +5,8 @@ import '../../../../core/localization/jovx_partners_page_strings.dart';
 import '../../../../core/widgets/jovx_sheet.dart';
 import '../../domain/partner_directory.dart';
 
-/// What the filter sheet sets. The tier and "open now" go to the server;
-/// favorites are the member's own and are kept on the phone.
+/// What the filter sheet sets. All of it goes to the server: the tier, "open
+/// now", and the member's favorites, which the server keeps.
 class PartnersFilterChoice {
   final DirectoryTierFilter tier;
   final bool openNow;

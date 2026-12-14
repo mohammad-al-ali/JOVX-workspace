@@ -2,13 +2,10 @@
 import 'package:geolocator/geolocator.dart';
 
 import '../../catalog/data/catalog_repository.dart';
-import '../../experience/data/experience_repository.dart';
-import 'package:jovx_flutter_clean/core/utils/jovx_currency.dart';
 
 enum PartnerSmartFilter {
   all,
   nearby,
-  favorites,
   discount,
 }
 
@@ -126,7 +123,6 @@ double? partnerDistanceKm(
 List<PartnerSummary> partnerDiscoveryRows({
   required List<PartnerSummary> source,
   required PartnerSmartFilter filter,
-  required Set<String> favorites,
   required String query,
   required String category,
   required double? latitude,
@@ -153,15 +149,6 @@ List<PartnerSummary> partnerDiscoveryRows({
   }).toList();
 
   switch (filter) {
-    case PartnerSmartFilter.favorites:
-      rows = rows
-          .where((partner) => favorites.contains(partner.id))
-          .toList();
-      rows.sort(
-        (a, b) => a.name.compareTo(b.name),
-      );
-      break;
-
     case PartnerSmartFilter.discount:
       rows.sort((a, b) {
         final order = b.discount.compareTo(a.discount);
@@ -228,27 +215,6 @@ String partnerDistanceText(double km) {
 
   return '${km.toStringAsFixed(km < 10 ? 1 : 0)} كم';
 }
-
-String partnerVisitLabel(int visits) {
-  if (visits == 1) return 'زيارة واحدة';
-  if (visits == 2) return 'زيارتان';
-  if (visits >= 3 && visits <= 10) {
-    return '$visits زيارات';
-  }
-  return '$visits زيارة';
-}
-
-String partnerOperationLabel(int operations) {
-  if (operations <= 0) return '';
-  if (operations == 1) return 'عملية واحدة';
-  if (operations == 2) return 'عمليتان';
-  if (operations >= 3 && operations <= 10) {
-    return '$operations عمليات';
-  }
-  return '$operations عملية';
-}
-
-String partnerMoney(int value) => JovxCurrency.formatWithUnit(value);
 
 String partnerProfileSubtitle(PartnerSummary partner) {
   final description = _cleanText(partner.description);
@@ -356,13 +322,6 @@ bool _sameMeaning(String a, String b) {
   final right = normalize(b);
   if (left.isEmpty || right.isEmpty) return false;
   return left == right || left.contains(right) || right.contains(left);
-}
-
-PartnerStat? memberPartnerStat(
-  MemberExperience? experience,
-  String partnerId,
-) {
-  return experience?.statFor(partnerId);
 }
 
 int? _minutes(String value) {

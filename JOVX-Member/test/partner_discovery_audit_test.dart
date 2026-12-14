@@ -8,7 +8,7 @@ PartnerSummary partner({String category = 'خدمات', Map<String, dynamic> hou
 void main() {
   test('services alias and Arabic hamza/diacritics do not hide a matching partner', () {
     final rows = partnerDiscoveryRows(source: [partner()], filter: PartnerSmartFilter.all,
-      favorites: {}, query: 'اَلـامل', category: 'الخدمات', latitude: null, longitude: null);
+      query: 'اَلـامل', category: 'الخدمات', latitude: null, longitude: null);
     expect(rows.length, 1);
   });
   test('overnight opening is inherited from yesterday, not tonight', () {

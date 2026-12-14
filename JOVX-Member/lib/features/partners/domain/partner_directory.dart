@@ -118,12 +118,17 @@ class DirectoryFilters {
   final bool openNow;
   final DirectorySort sort;
 
+  /// Only the partners the signed-in account marked as favourites. The server
+  /// knows them, so this is asked of the member's route, not narrowed here.
+  final bool favouritesOnly;
+
   const DirectoryFilters({
     this.text = '',
     this.categoryId,
     this.tier = DirectoryTierFilter.any,
     this.openNow = false,
     this.sort = DirectorySort.recommended,
+    this.favouritesOnly = false,
   });
 
   /// Nothing asked: the whole list in the recommended order.
@@ -132,6 +137,7 @@ class DirectoryFilters {
       categoryId == null &&
       tier == DirectoryTierFilter.any &&
       !openNow &&
+      !favouritesOnly &&
       sort == DirectorySort.recommended;
 
   DirectoryFilters copyWith({
@@ -140,12 +146,14 @@ class DirectoryFilters {
     DirectoryTierFilter? tier,
     bool? openNow,
     DirectorySort? sort,
+    bool? favouritesOnly,
   }) => DirectoryFilters(
     text: text ?? this.text,
     categoryId: categoryId == null ? this.categoryId : categoryId(),
     tier: tier ?? this.tier,
     openNow: openNow ?? this.openNow,
     sort: sort ?? this.sort,
+    favouritesOnly: favouritesOnly ?? this.favouritesOnly,
   );
 
   @override
@@ -155,10 +163,12 @@ class DirectoryFilters {
       other.categoryId == categoryId &&
       other.tier == tier &&
       other.openNow == openNow &&
-      other.sort == sort;
+      other.sort == sort &&
+      other.favouritesOnly == favouritesOnly;
 
   @override
-  int get hashCode => Object.hash(text, categoryId, tier, openNow, sort);
+  int get hashCode =>
+      Object.hash(text, categoryId, tier, openNow, sort, favouritesOnly);
 }
 
 abstract interface class PartnerDirectoryRepository {

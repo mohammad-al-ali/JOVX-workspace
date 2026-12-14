@@ -13,7 +13,6 @@ import '../../../core/design/jovx_shadows.dart';
 import '../../../core/storage/jovx_disk_image_cache.dart';
 import '../../../core/widgets/jovx_cached_network_image.dart';
 import '../../catalog/data/catalog_repository.dart';
-import '../../experience/data/experience_repository.dart';
 import '../../partner_ratings/data/api_partner_ratings_repository.dart';
 import '../../partner_ratings/domain/partner_ratings_repository.dart';
 import '../../partner_ratings/presentation/partner_ratings_controller.dart';
@@ -25,6 +24,7 @@ import '../data/partner_products_source.dart';
 import '../domain/partner_directory.dart';
 import '../domain/partner_experience_utils.dart';
 import 'partner_cover_template.dart';
+import 'partner_favourites_controller.dart';
 import 'partner_tier_frame.dart';
 import 'partner_offer_card.dart';
 import 'partner_products_section.dart';
@@ -105,6 +105,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
   PartnerRatingsController? _ratings;
 
   JovxController get controller => widget.controller;
+  PartnerFavouritesController get favourites => controller.partnerFavourites;
   PartnerSummary get partner => widget.partner;
   double? get userLatitude => widget.userLatitude;
   double? get userLongitude => widget.userLongitude;
@@ -211,9 +212,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
   void _scheduleInitialData() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (controller.loggedIn && controller.experience == null) {
-        unawaited(controller.loadExperience());
-      }
+      if (controller.loggedIn) unawaited(favourites.load());
     });
   }
 
@@ -392,19 +391,18 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: controller,
+      animation: Listenable.merge([controller, favourites]),
       builder: (context, _) {
-        final favorite =
-            controller.experience?.favorites.contains(partner.id) == true;
-        final stat = memberPartnerStat(controller.experience, partner.id);
+        // The heart belongs to the Spring partner: a page opened without its
+        // id (a notification, an ad) has none.
+        final springId = widget.springPartnerId;
+        final favorite = springId == null || springId.isEmpty
+            ? null
+            : favourites.isFavourite(springId);
         final hasOfferValue = partner.benefitDescription.trim().isNotEmpty ||
             partner.offers.isNotEmpty ||
             partner.defaultDiscount > 0 ||
             partner.discount > 0;
-        final hasMemberValue =
-            controller.loggedIn && stat != null && stat.visits > 0;
-        final showFirstSavingHint =
-            controller.loggedIn && !hasMemberValue && hasOfferValue;
         final visibleBranches = _visibleBranches;
         final store = _products;
         final hasStore = store != null && (_hasProducts || _productsUnknown);
@@ -461,10 +459,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
                 if (_selectedTab == 0 || store == null || !hasStore)
                   ..._overviewSlivers(
                     context,
-                    stat: stat,
-                    hasMemberValue: hasMemberValue,
                     hasOfferValue: hasOfferValue,
-                    showFirstSavingHint: showFirstSavingHint,
                     visibleBranches: visibleBranches,
                   )
                 else
@@ -593,26 +588,17 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
 
   List<Widget> _overviewSlivers(
     BuildContext context, {
-    required PartnerStat? stat,
-    required bool hasMemberValue,
     required bool hasOfferValue,
-    required bool showFirstSavingHint,
     required List<PartnerBranch> visibleBranches,
   }) {
     final children = <Widget>[];
 
-    if (hasMemberValue) {
-      children.addAll([
-        const SizedBox(height: 10),
-        _memberValue(stat!),
-      ]);
-    }
     if (hasOfferValue) {
       children.addAll([
         const SizedBox(height: 14),
         _sectionTitle(context, 'خصمك هنا', Icons.local_offer_outlined),
         const SizedBox(height: 8),
-        ..._offerCards(showFirstSavingHint: showFirstSavingHint),
+        ..._offerCards(),
       ]);
     }
     if (partnerHasMeaningfulAbout(partner)) {
@@ -671,110 +657,10 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
     ];
   }
 
-  Widget _memberValue(
-    PartnerStat stat,
-  ) {
-    final operationLabel = partnerOperationLabel(stat.visits);
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 13,
-        vertical: 10,
-      ),
-      decoration: BoxDecoration(
-        color: _partnerAccent == null
-            ? JovxColors.mintSoft.withValues(alpha: .52)
-            : Color.lerp(JovxColors.white, _accentColor, .075),
-        borderRadius: BorderRadius.circular(JovxRadii.lg),
-        border: Border.all(
-          color: _partnerAccent == null
-              ? JovxColors.emerald.withValues(alpha: .12)
-              : _accentColor.withValues(alpha: .13),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: JovxColors.white,
-              borderRadius: BorderRadius.circular(JovxRadii.md),
-            ),
-            child: Icon(
-              Icons.workspace_premium_outlined,
-              color: _accentColor,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'قيمة عضويتك',
-                  style: TextStyle(
-                    color: JovxColors.gray,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Wrap(
-                  spacing: 5,
-                  runSpacing: 2,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      'وفّرت ${partnerMoney(stat.savings)}',
-                      style: const TextStyle(
-                        color: JovxColors.evergreen,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const Text(
-                      '·',
-                      style: TextStyle(
-                        color: JovxColors.warmAccent,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      operationLabel,
-                      style: const TextStyle(
-                        color: JovxColors.ink,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-                if (stat.lastVisitAt != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    'آخر عملية ${_date(stat.lastVisitAt!)}',
-                    style: const TextStyle(
-                      color: JovxColors.gray,
-                      fontSize: 9.8,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
+  /// [favorite] is null when the page has no Spring partner id: no heart.
   Widget _hero(
     BuildContext context,
-    bool favorite,
+    bool? favorite,
   ) {
     final distance = _partnerDistanceKm();
     final openStatus = _trustedOpenStatus();
@@ -846,27 +732,31 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
                     onTap: () => Navigator.maybePop(context),
                   ),
                 ),
-                PositionedDirectional(
-                  end: 10,
-                  top: 10,
-                  child: _HeroActionButton(
-                    tooltip: favorite
-                        ? 'إزالة من المفضلة'
-                        : 'إضافة إلى المفضلة',
-                    icon: favorite
-                        ? Icons.favorite_rounded
-                        : Icons.favorite_border_rounded,
-                    active: favorite,
-                    onTap: controller.loggedIn
-                        ? () async {
-                            final ok = await controller.toggleFavorite(partner.id);
-                            if (!ok && context.mounted && controller.experienceError.isNotEmpty) {
-                              showJovxSnack(context, controller.experienceError);
+                if (favorite != null)
+                  PositionedDirectional(
+                    end: 10,
+                    top: 10,
+                    child: _HeroActionButton(
+                      tooltip: favorite
+                          ? 'إزالة من المفضلة'
+                          : 'إضافة إلى المفضلة',
+                      icon: favorite
+                          ? Icons.favorite_rounded
+                          : Icons.favorite_border_rounded,
+                      active: favorite,
+                      onTap: favourites.signedIn
+                          ? () async {
+                              final outcome = await favourites.toggle(
+                                widget.springPartnerId!,
+                              );
+                              final error = outcome.error;
+                              if (error != null && context.mounted) {
+                                showJovxSnack(context, error);
+                              }
                             }
-                          }
-                        : () => _memberOnly(context),
+                          : () => _memberOnly(context),
+                    ),
                   ),
-                ),
                 if (partner.discount > 0)
                   PositionedDirectional(
                     start: 10,
@@ -1301,10 +1191,9 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
     return hasCoordinates || hasAddress;
   }
 
-  /// The discount cards, one per offer. With a single offer what it covers and
-  /// the first-use hint are part of its card; with several they follow on a
-  /// card of their own.
-  List<Widget> _offerCards({required bool showFirstSavingHint}) {
+  /// The discount cards, one per offer. With a single offer what it covers is
+  /// part of its card; with several it follows on a card of its own.
+  List<Widget> _offerCards() {
     final benefit = partner.benefitDescription.trim();
     final terms = benefit.isNotEmpty
         ? benefit
@@ -1328,7 +1217,6 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
           ),
           subtitle: subtitle(value),
           terms: terms,
-          showFirstSavingHint: showFirstSavingHint,
         ),
       ];
     }
@@ -1341,15 +1229,11 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
           partner.offers[i],
           subtitle: subtitle(partnerOfferValueLabel(partner.offers[i])),
           terms: single ? terms : null,
-          showFirstSavingHint: single && showFirstSavingHint,
         ),
       ],
       if (!single) ...[
         const SizedBox(height: 8),
-        PartnerOfferNotes(
-          terms: terms,
-          showFirstSavingHint: showFirstSavingHint,
-        ),
+        PartnerOfferNotes(terms: terms),
       ],
     ];
   }
@@ -1358,7 +1242,6 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
     PartnerOffer offer, {
     required String subtitle,
     required String? terms,
-    required bool showFirstSavingHint,
   }) {
     final branch = _offerBranch(offer);
     final uses = offer.usageLimitPerMember;
@@ -1399,7 +1282,6 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
           PartnerOfferFact('متاح حتى', _date(offer.endsAt!), ltr: true),
       ],
       terms: terms,
-      showFirstSavingHint: showFirstSavingHint,
     );
   }
 

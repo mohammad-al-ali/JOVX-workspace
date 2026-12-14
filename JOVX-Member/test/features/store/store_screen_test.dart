@@ -20,8 +20,6 @@ class _GuestController extends JovxController {
   @override
   Future<PublicCatalog?> loadCatalog({bool force = false}) async => null;
   @override
-  Future<void> loadExperience({bool force = false}) async {}
-  @override
   Future<void> refreshPointsBalance() async {}
   @override
   Future<void> refreshMember() async {}

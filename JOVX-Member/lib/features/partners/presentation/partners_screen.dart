@@ -32,6 +32,7 @@ import 'widgets/partners_sort_sheet.dart';
 import 'widgets/partners_status_cards.dart';
 import 'widgets/partners_tier_sections.dart';
 import 'partner_favorite.dart';
+import 'partner_favourites_controller.dart';
 
 class PartnersScreen extends StatefulWidget {
   final JovxController controller;
@@ -85,9 +86,6 @@ class _PartnersScreenState extends State<PartnersScreen> {
     widget.directoryRepository ?? const SpringPartnerDirectoryRepository(),
   )..addListener(_directoryChanged);
 
-  /// The member's favorites only; kept on the phone (the server does not
-  /// know them).
-  bool favoritesOnly = false;
   bool locating = false;
   Timer? _searchTimer;
   final _scroll = ScrollController();
@@ -106,6 +104,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
   Map<String, List<String>> _pageStoreIds = const {};
 
   JovxController get controller => widget.controller;
+  PartnerFavouritesController get favourites => controller.partnerFavourites;
   DirectoryFilters get filters => directory.filters;
 
   bool get _isTabShown =>
@@ -161,16 +160,14 @@ class _PartnersScreenState extends State<PartnersScreen> {
     if (mounted) setState(() {});
   }
 
-  /// Puts the page in [next]: that list, no search text, favorites off, no
-  /// folded section, at the top. Both a request from Home and the reset of the
-  /// page end here, so each is one change.
+  /// Puts the page in [next]: that list, no search text, no folded section, at
+  /// the top. [next] is the whole state of the filters, favorites included, so
+  /// the default filters turn the favorites switch off too. Both a request from
+  /// Home and the reset of the page end here, so each is one change.
   void _showOnly(DirectoryFilters next) {
     _searchTimer?.cancel();
     search.clear();
-    setState(() {
-      favoritesOnly = false;
-      _collapsed.clear();
-    });
+    setState(_collapsed.clear);
     if (_scroll.hasClients) _scroll.jumpTo(0);
     unawaited(directory.apply(next));
   }
@@ -212,7 +209,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
     try {
       await Future.wait([
         controller.loadCatalog(),
-        if (controller.loggedIn) controller.loadExperience(),
+        if (controller.loggedIn) favourites.load(),
       ]);
     } finally {
       JovxPerformanceTelemetry.recordDuration(
@@ -238,7 +235,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
   Future<void> _refresh() async {
     await Future.wait([
       controller.loadCatalog(force: true),
-      if (controller.loggedIn) controller.loadExperience(force: true),
+      if (controller.loggedIn) favourites.load(force: true),
       directory.load(
         latitude: controller.userLatitude,
         longitude: controller.userLongitude,
@@ -311,14 +308,16 @@ class _PartnersScreenState extends State<PartnersScreen> {
   PartnersFilterChoice get _choice => PartnersFilterChoice(
     tier: filters.tier,
     openNow: filters.openNow,
-    favoritesOnly: favoritesOnly,
+    favoritesOnly: filters.favouritesOnly,
   );
 
   Future<void> _showFilters() async {
     final choice = await showPartnersFilterSheet(
       context,
       current: _choice,
-      showFavorites: controller.loggedIn,
+      // The server narrows to the favorites, and only the directory's route
+      // can: the legacy list has no such filter.
+      showFavorites: controller.loggedIn && directory.ready,
     );
     if (choice == null || !mounted) return;
     _applyChoice(choice);
@@ -331,9 +330,14 @@ class _PartnersScreenState extends State<PartnersScreen> {
             filters.tier == DirectoryTierFilter.featured
         ? DirectoryTierFilter.featured
         : choice.tier;
-    setState(() => favoritesOnly = choice.favoritesOnly && controller.loggedIn);
     unawaited(
-      directory.apply(filters.copyWith(tier: tier, openNow: choice.openNow)),
+      directory.apply(
+        filters.copyWith(
+          tier: tier,
+          openNow: choice.openNow,
+          favouritesOnly: choice.favoritesOnly && controller.loggedIn,
+        ),
+      ),
     );
   }
 
@@ -406,27 +410,20 @@ class _PartnersScreenState extends State<PartnersScreen> {
       for (final entry in shown) entry.partner.id: entry,
     };
     _pageStoreIds = partnerPageStoreIds(everyone: everyone, shown: shown);
-    final favorites = controller.experience?.favorites ?? <String>{};
 
-    var rows = ready
-        ? [for (final entry in shown) entry.partner]
-        // No directory on the server: the legacy list, searched here.
-        : partnerDiscoveryRows(
-            source: _dedupePartners(legacy),
-            filter: PartnerSmartFilter.all,
-            favorites: favorites,
-            query: search.text,
-            category: JovxPartnersPageStrings.all,
-            latitude: controller.userLatitude,
-            longitude: controller.userLongitude,
-          );
-    if (favoritesOnly) {
-      rows = [
-        for (final partner in rows)
-          if (favorites.contains(partner.id)) partner,
-      ];
-    }
-    rows = _dedupePartners(rows);
+    final rows = _dedupePartners(
+      ready
+          ? [for (final entry in shown) entry.partner]
+          // No directory on the server: the legacy list, searched here.
+          : partnerDiscoveryRows(
+              source: _dedupePartners(legacy),
+              filter: PartnerSmartFilter.all,
+              query: search.text,
+              category: JovxPartnersPageStrings.all,
+              latitude: controller.userLatitude,
+              longitude: controller.userLongitude,
+            ),
+    );
 
     final waiting = ready && shownStores == null;
     final featuredCount = everyone.where((entry) => entry.tier != null).length;
@@ -615,21 +612,42 @@ class _PartnersScreenState extends State<PartnersScreen> {
     ).ceilToDouble();
 
     Widget partnerCard(PartnerSummary partner) {
-      return JovxPartnerCard(
-        key: ValueKey<String>('partner-card-${partner.id}'),
-        partner: partner,
-        discountPercent: partner.discount,
-        subtitle: JovxPartnerCard.subtitleFor(
-          partner.category,
-          _distanceOf(partner),
+      // The heart belongs to the Spring partner; a card without one has none.
+      final springId = _entries[partner.id]?.partnerId;
+      // Only the card's heart follows the favorites, not the whole page.
+      return ListenableBuilder(
+        listenable: favourites,
+        builder: (context, _) => JovxPartnerCard(
+          key: ValueKey<String>('partner-card-${partner.id}'),
+          partner: partner,
+          discountPercent: partner.discount,
+          subtitle: JovxPartnerCard.subtitleFor(
+            partner.category,
+            _distanceOf(partner),
+          ),
+          tier: _entries[partner.id]?.tier,
+          ratingAverage: _entries[partner.id]?.ratingAverage,
+          ratingCount: _entries[partner.id]?.ratingCount ?? 0,
+          ratingLine: withRatings,
+          favorite: springId == null
+              ? null
+              : partnerIsFavorite(favourites, springId),
+          onFavoriteTap: springId == null
+              ? null
+              : partnerFavoriteAction(
+                  context,
+                  favourites,
+                  springId,
+                  onChanged: (favourite) {
+                    // Switched off inside the list of favorites: the card
+                    // leaves it, as the Store's products do.
+                    if (!favourite && mounted) {
+                      directory.leaveFavourites(springId);
+                    }
+                  },
+                ),
+          onTap: () => _openPartner(partner),
         ),
-        tier: _entries[partner.id]?.tier,
-        ratingAverage: _entries[partner.id]?.ratingAverage,
-        ratingCount: _entries[partner.id]?.ratingCount ?? 0,
-        ratingLine: withRatings,
-        favorite: partnerIsFavorite(controller, partner.id),
-        onFavoriteTap: partnerFavoriteAction(context, controller, partner.id),
-        onTap: () => _openPartner(partner),
       );
     }
 
@@ -666,14 +684,15 @@ class _PartnersScreenState extends State<PartnersScreen> {
     ];
   }
 
-  void _openPartner(PartnerSummary partner) {
-    Navigator.push(
+  Future<void> _openPartner(PartnerSummary partner) async {
+    final springId = _entries[partner.id]?.partnerId;
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => PartnerDetailsScreen(
           controller: controller,
           partner: partner,
-          springPartnerId: _entries[partner.id]?.partnerId,
+          springPartnerId: springId,
           springStoreIds: _pageStoreIds[partner.id],
           tier: _entries[partner.id]?.tier,
           userLatitude: controller.userLatitude,
@@ -681,10 +700,17 @@ class _PartnersScreenState extends State<PartnersScreen> {
         ),
       ),
     );
+    // The heart on the partner's own page may have been switched off.
+    if (mounted &&
+        springId != null &&
+        favourites.loaded &&
+        !favourites.isFavourite(springId)) {
+      directory.leaveFavourites(springId);
+    }
   }
 
   Widget _emptyState() {
-    if (favoritesOnly) {
+    if (filters.favouritesOnly) {
       return const JovxEmptyState(
         icon: Icons.favorite_border_rounded,
         title: JovxPartnersPageStrings.favoritesEmptyTitle,

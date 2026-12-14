@@ -54,6 +54,8 @@ abstract final class JovxPartnersPageStrings {
   static const addFavorite = 'إضافة للمفضلة';
   static const removeFavorite = 'إزالة من المفضلة';
   static const signInForFavorites = 'سجّل دخولك حتى تعرض المفضلة.';
+  static const favoriteFailed = 'تعذر تحديث المفضلة. حاول مرة ثانية.';
+  static const favoritePartnerGone = 'هذا الشريك لم يعد متاحًا.';
 
   // States.
   static const loadFailedTitle = 'تعذر تحميل الشركاء';

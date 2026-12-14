@@ -13,6 +13,7 @@ import 'package:jovx_flutter_clean/core/storage/session_store.dart';
 import 'package:jovx_flutter_clean/features/auth/domain/member_auth_repository.dart';
 import 'package:jovx_flutter_clean/features/home/data/home_bootstrap_repository.dart';
 import 'package:jovx_flutter_clean/features/member/data/member_repository.dart';
+import 'package:jovx_flutter_clean/features/partners/domain/partner_favourites_repository.dart';
 import 'package:jovx_flutter_clean/features/savings/domain/savings_models.dart';
 
 /// A refresh token in the shape the Spring API issues.
@@ -142,9 +143,27 @@ class _Places implements MemberPlaceStore {
   Future<void> clear() async => cleared++;
 }
 
+/// The favourite partners the server keeps for each signed-in account.
+class _Hearts implements PartnerFavouritesRepository {
+  _Hearts(this.sessions);
+  final _Sessions sessions;
+  final byAccount = <String?, Set<String>>{};
+  int reads = 0;
+
+  @override
+  Future<Set<String>> ids() async {
+    reads++;
+    return {...?byAccount[sessions.stored?.accessToken]};
+  }
+
+  @override
+  Future<void> set(String partnerId, {required bool favourite}) async {}
+}
+
 class _Controller extends JovxController {
-  _Controller(_Sessions sessions, _Auth auth, _Members members, [MemberPlaceStore? places])
+  _Controller(_Sessions sessions, _Auth auth, _Members members, [MemberPlaceStore? places, PartnerFavouritesRepository? hearts])
       : super(
+          partnerFavouritesRepo: hearts ?? _Hearts(sessions),
           memberPlaces: places ?? _Places(),
           sessions: sessions,
           cache: _Cache(),
@@ -377,6 +396,77 @@ void main() {
         'This sign-in method is not available in this version yet.',
       );
       expect(const JovxEntryStrings(JovxAppLanguage.ku).signInMethodUnavailable, isNotEmpty);
+    });
+  });
+
+  group('partner favourites follow the signed-in account', () {
+    late _Hearts hearts;
+    late JovxController app;
+
+    setUp(() {
+      hearts = _Hearts(sessions)
+        ..byAccount[_springSession.accessToken] = {'holder-partner'}
+        ..byAccount[_familySession.accessToken] = {'family-partner'};
+      app = _Controller(sessions, auth, members, null, hearts);
+    });
+    tearDown(() => app.dispose());
+
+    test('the list is the signed-in account\'s own', () async {
+      expect(app.partnerFavourites.signedIn, isFalse);
+      await app.login('JVX-000042', '048291');
+      expect(app.partnerFavourites.signedIn, isTrue);
+      await app.partnerFavourites.load();
+      expect(app.partnerFavourites.isFavourite('holder-partner'), isTrue);
+      expect(hearts.reads, 1);
+      await app.logout();
+      expect(app.partnerFavourites.signedIn, isFalse);
+    });
+
+    test('signing out clears the hearts', () async {
+      await app.login('JVX-000042', '048291');
+      await app.partnerFavourites.load();
+      expect(app.partnerFavourites.loaded, isTrue);
+      await app.logout();
+      expect(app.partnerFavourites.ids, isEmpty);
+      expect(app.partnerFavourites.loaded, isFalse);
+    });
+
+    test('a family member signing in next never sees the holder\'s hearts', () async {
+      await app.login('JVX-000042', '048291');
+      await app.partnerFavourites.load();
+      await app.logout();
+
+      expect(await app.familyLogin('0911111111', '048291'), isTrue);
+      expect(
+        app.partnerFavourites.isFavourite('holder-partner'),
+        isFalse,
+        reason: 'not even before the family member\'s own list arrives',
+      );
+      await app.partnerFavourites.load();
+      expect(app.partnerFavourites.ids, {'family-partner'});
+      await app.logout();
+    });
+
+    test('another session accepted while signed in swaps the hearts too', () async {
+      await app.login('JVX-000042', '048291');
+      await app.partnerFavourites.load();
+      expect(app.partnerFavourites.ids, {'holder-partner'});
+
+      await app.acceptMemberSession(_familySession);
+      expect(app.partnerFavourites.isFavourite('holder-partner'), isFalse);
+      await app.partnerFavourites.load();
+      expect(app.partnerFavourites.ids, {'family-partner'});
+      await app.logout();
+    });
+
+    test('a session the server ended clears the hearts', () async {
+      await app.login('JVX-000042', '048291');
+      await app.partnerFavourites.load();
+      sessions.stored = null;
+      SessionManager.instance.clearMember();
+      await Future<void>.delayed(Duration.zero);
+      expect(app.loggedIn, isFalse);
+      expect(app.partnerFavourites.ids, isEmpty);
     });
   });
 
