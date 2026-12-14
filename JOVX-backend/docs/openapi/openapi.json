@@ -7767,6 +7767,196 @@
         }
       }
     },
+    "/api/v1/member/card-state" : {
+      "post" : {
+        "tags" : [ "member-card-sign-in-controller" ],
+        "summary" : "Which screen a scanned printed card opens",
+        "description" : "Public, before any PIN. state is NEW (not activated: set the first PIN with the claim), ACTIVATED (ask for the PIN), SUSPENDED (the card cannot sign in; phone sign-in still works) or UNKNOWN. UNKNOWN covers a malformed code, a code that does not exist, a card without a member and a deleted account, and these cannot be told apart. Nothing about the holder is revealed. 400 INVALID_REQUEST; 413 REQUEST_TOO_LARGE; 429 RATE_LIMITED (per IP address, with Retry-After).",
+        "operationId" : "cardState",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CardStateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CardStateView"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "RATE_LIMITED",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/member/card-login" : {
+      "post" : {
+        "tags" : [ "member-card-sign-in-controller" ],
+        "summary" : "Sign in with the scanned printed card and the PIN",
+        "description" : "Public. The answer is exactly the one of POST /api/v1/auth/login. Only the member the card is assigned to signs in this way; family accounts keep signing in by phone. A wrong PIN counts on the same lockout as a wrong PIN by phone, and a locked account is locked for both. 400 INVALID_REQUEST; 401 INVALID_CREDENTIALS (wrong PIN, or a card that is malformed, unknown, without a member, deleted or whose account was never activated; no difference between them); 409 CARD_SUSPENDED (the PIN is not checked and no attempt is counted); 413 REQUEST_TOO_LARGE; 423 ACCOUNT_LOCKED (Retry-After); 429 RATE_LIMITED (per IP address, with Retry-After).",
+        "operationId" : "cardLogin",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CardLoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LoginResult"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "INVALID_CREDENTIALS",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "CARD_SUSPENDED",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "423" : {
+            "description" : "ACCOUNT_LOCKED",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "RATE_LIMITED",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/cancellations/{cancellationId}/reject" : {
       "post" : {
         "tags" : [ "sales-controller" ],
@@ -20212,6 +20402,94 @@
           }
         }
       },
+      "CardStateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "cardCode" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "cardCode" ]
+      },
+      "CardStateView" : {
+        "type" : "object",
+        "properties" : {
+          "state" : {
+            "type" : "string",
+            "enum" : [ "NEW", "ACTIVATED", "SUSPENDED", "UNKNOWN" ]
+          }
+        },
+        "required" : [ "state" ]
+      },
+      "CardLoginRequest" : {
+        "type" : "object",
+        "properties" : {
+          "cardCode" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "pin" : {
+            "type" : "string",
+            "pattern" : "[0-9]{6}"
+          }
+        },
+        "required" : [ "cardCode", "pin" ]
+      },
+      "AccountView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "role" : {
+            "type" : "string"
+          }
+        }
+      },
+      "LoginResult" : {
+        "type" : "object",
+        "properties" : {
+          "ok" : {
+            "type" : "boolean"
+          },
+          "account" : {
+            "$ref" : "#/components/schemas/AccountView"
+          },
+          "session" : {
+            "$ref" : "#/components/schemas/TokenPair"
+          }
+        }
+      },
+      "TokenPair" : {
+        "type" : "object",
+        "properties" : {
+          "access_token" : {
+            "type" : "string"
+          },
+          "refresh_token" : {
+            "type" : "string"
+          },
+          "expires_in" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "expires_at" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "token_type" : {
+            "type" : "string"
+          },
+          "refresh_expires_at" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "CreateDeletionRequest" : {
         "type" : "object",
         "properties" : {
@@ -20283,58 +20561,6 @@
           }
         },
         "required" : [ "refresh_token" ]
-      },
-      "AccountView" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "role" : {
-            "type" : "string"
-          }
-        }
-      },
-      "LoginResult" : {
-        "type" : "object",
-        "properties" : {
-          "ok" : {
-            "type" : "boolean"
-          },
-          "account" : {
-            "$ref" : "#/components/schemas/AccountView"
-          },
-          "session" : {
-            "$ref" : "#/components/schemas/TokenPair"
-          }
-        }
-      },
-      "TokenPair" : {
-        "type" : "object",
-        "properties" : {
-          "access_token" : {
-            "type" : "string"
-          },
-          "refresh_token" : {
-            "type" : "string"
-          },
-          "expires_in" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "expires_at" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "token_type" : {
-            "type" : "string"
-          },
-          "refresh_expires_at" : {
-            "type" : "string",
-            "format" : "date-time"
-          }
-        }
       },
       "RecoverPinRequest" : {
         "type" : "object",
