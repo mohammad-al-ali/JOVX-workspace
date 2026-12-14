@@ -1131,6 +1131,56 @@ class PartnerJourneyTest {
         assertEquals("CARD_SUSPENDED",claim(code,phone,"048291").text("code"));
     }
 
+    String unclaimedMember(String root,String planId) throws Exception {
+        var sold=sell(root,UUID.randomUUID(),nextPhone(),stockCard(root),planId);
+        assertEquals(200,sold.status(),sold.json().toString());return sold.text("memberId");
+    }
+    List<String> memberIds(String query,String access) throws Exception {
+        var r=call("GET","/api/v1/admin/members"+query,null,access);
+        assertEquals(200,r.status(),r.json().toString());
+        var ids=new ArrayList<String>();for(var row:r.json())ids.add(row.path("id").asString());return ids;
+    }
+    /** Staff member list: the database pages and filters the whole member base (newest first), search and filters combine. */
+    @Test void memberListIsPagedAndFilteredOnTheServer() throws Exception {
+        String root=superAccess(),planId=plan(root,"قائمة "+UUID.randomUUID(),6,true),other=plan(root,"أخرى "+UUID.randomUUID(),6,true);
+        var a=claimedMember(root,planId);                    // activated, card fine, current
+        String b=unclaimedMember(root,planId);               // not activated, card fine, current
+        String c=unclaimedMember(root,planId);               // not activated, card suspended
+        String d=unclaimedMember(root,planId);               // not activated, expired
+        assertEquals(204,call("POST","/api/v1/admin/members/"+c+"/card/suspension",null,root).status());
+        jdbc.update("UPDATE members SET starts_at=CURRENT_TIMESTAMP - INTERVAL '200 days',expires_at=CURRENT_TIMESTAMP - INTERVAL '1 day' WHERE account_id=?",d);
+        String plan="?planId="+planId;
+        assertEquals(List.of(d,c,b,a.id()),memberIds(plan,root),"newest member first");
+        assertEquals(List.of(a.id()),memberIds(plan+"&activated=true",root));
+        assertEquals(List.of(d,c,b),memberIds(plan+"&activated=false",root));
+        assertEquals(List.of(c),memberIds(plan+"&cardStatus=SUSPENDED",root));
+        assertEquals(List.of(d,b,a.id()),memberIds(plan+"&cardStatus=ASSIGNED",root));
+        assertEquals(List.of(d),memberIds(plan+"&state=EXPIRED",root));
+        assertEquals(List.of(c,b,a.id()),memberIds(plan+"&state=ACTIVE",root));
+        assertEquals(List.of(c,b),memberIds(plan+"&state=ACTIVE&activated=false",root),"filters combine with AND");
+        assertEquals(List.of(b),memberIds(plan+"&state=ACTIVE&activated=false&cardStatus=ASSIGNED",root));
+        assertEquals(List.of(),memberIds("?planId="+other,root));
+        var number=call("GET","/api/v1/admin/members/"+b,null,root).text("memberNumber");
+        assertEquals(List.of(b),memberIds("?q="+number,root),"member number");
+        assertEquals(List.of(a.id()),memberIds("?q="+a.phone().substring(a.phone().length()-7),root),"phone");
+        assertEquals(List.of(),memberIds("?activated=false&q="+a.phone().substring(a.phone().length()-7),root),"q and filters combine");
+        assertEquals(List.of(a.id()),memberIds("?activated=true&q="+a.phone().substring(a.phone().length()-7),root));
+        assertEquals(List.of(),memberIds("?q=%25%25%25"+UUID.randomUUID(),root),"LIKE wildcards are literal; unmatched text lists nothing");
+        // Paging over the filtered set: no repeat, no skipped row, nothing past the end.
+        assertEquals(List.of(d,c),memberIds(plan+"&limit=2",root));
+        assertEquals(List.of(b,a.id()),memberIds(plan+"&limit=2&offset=2",root));
+        assertEquals(List.of(),memberIds(plan+"&limit=2&offset=4",root));
+        assertEquals(List.of(),memberIds(plan+"&offset=100000",root));
+        assertEquals(List.of(b),memberIds(plan+"&activated=false&state=ACTIVE&limit=1&offset=1",root));
+        assertEquals(400,call("GET","/api/v1/admin/members?limit=101",null,root).status());
+        assertEquals(400,call("GET","/api/v1/admin/members?offset=-1",null,root).status());
+        assertEquals(400,call("GET","/api/v1/admin/members?state=BOGUS",null,root).status());
+        assertEquals(400,call("GET","/api/v1/admin/members?planId=nope",null,root).status());
+        var row=call("GET","/api/v1/admin/members"+plan+"&limit=1",null,root).json().get(0);
+        assertEquals("EXPIRED",row.path("state").asString());assertFalse(row.path("claimed").asBoolean());
+        assertEquals("ASSIGNED",row.path("cardStatus").asString());
+    }
+
     @Test void onlySuperAdminOrAdminWithMemberManageSellsAndSearchesMembers() throws Exception {
         String root=superAccess(),planId=plan(root,"صلاحيات "+UUID.randomUUID(),6,true);
         var m=claimedMember(root,planId);
