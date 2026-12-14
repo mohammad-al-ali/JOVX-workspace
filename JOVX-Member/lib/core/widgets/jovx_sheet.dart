@@ -18,6 +18,9 @@ Future<T?> showJovxSheet<T>({
 }) => showModalBottomSheet<T>(
   context: context,
   isScrollControlled: true,
+  // Keeps a tall sheet off the status bar, the notch and the side cut-outs;
+  // the frame below handles the bottom and the keyboard.
+  useSafeArea: true,
   showDragHandle: true,
   backgroundColor: backgroundColor,
   builder: (sheetContext) => _JovxSheetFrame(builder: builder),

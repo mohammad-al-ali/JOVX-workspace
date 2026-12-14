@@ -151,4 +151,26 @@ void main() {
       Colors.amber,
     );
   });
+
+  testWidgets('a tall sheet stops below the status bar and keeps the bottom '
+      'inset once', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 600);
+    tester.view.viewPadding = const FakeViewPadding(top: 40, bottom: 30);
+    tester.view.padding = const FakeViewPadding(top: 40, bottom: 30);
+    addTearDown(tester.view.reset);
+
+    await openSheet(
+      tester,
+      onClosed: (_) {},
+      content: const SingleChildScrollView(
+        child: SizedBox(key: contentKey, height: 2000),
+      ),
+    );
+
+    final sheetRect = tester.getRect(find.byType(BottomSheet));
+    expect(sheetRect.top, greaterThanOrEqualTo(40));
+    // The viewport inside it ends 30 px above the screen bottom, once.
+    expect(tester.getRect(find.byType(SingleChildScrollView)).bottom, 600 - 30);
+  });
 }

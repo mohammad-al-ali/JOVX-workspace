@@ -14,7 +14,9 @@ enum JovxErrorLayout {
   card,
 
   /// One tinted row with a small retry button at its end: for an error above
-  /// content that is still usable (card page, notifications).
+  /// content that is still usable (card page, notifications). The message is
+  /// painted in the error colour when there is no title, and in grey under a
+  /// title.
   banner,
 
   /// No surface, centred in the space it gets, larger icon: the error of a
@@ -161,34 +163,19 @@ class JovxErrorState extends StatelessWidget {
 
   VoidCallback? get _handler => retryEnabled ? onRetry : null;
 
-  Widget _filledRetry() => _retrySemantics(
-    FilledButton.icon(
-      key: retryKey,
-      onPressed: _handler,
-      icon: const Icon(Icons.refresh),
-      label: Text(retryLabel),
-    ),
+  Widget _filledRetry() => FilledButton.icon(
+    key: retryKey,
+    onPressed: _handler,
+    icon: const Icon(Icons.refresh),
+    label: Text(retryLabel),
   );
 
-  Widget _bannerRetry() => _retrySemantics(
-    TextButton(
-      key: retryKey,
-      onPressed: _handler,
-      style: TextButton.styleFrom(
-        minimumSize: const Size.square(JovxComponentMetrics.touchTarget),
-      ),
-      child: Text(retryLabel),
+  Widget _bannerRetry() => TextButton(
+    key: retryKey,
+    onPressed: _handler,
+    style: TextButton.styleFrom(
+      minimumSize: const Size.square(JovxComponentMetrics.touchTarget),
     ),
-  );
-
-  /// The button speaks as one "retry" button, whichever look it has.
-  Widget _retrySemantics(Widget button) => Semantics(
-    container: true,
-    button: true,
-    enabled: _handler != null,
-    label: retryLabel,
-    onTap: _handler,
-    excludeSemantics: true,
-    child: button,
+    child: Text(retryLabel),
   );
 }

@@ -36,23 +36,20 @@ class JovxMinTapTarget extends SingleChildRenderObjectWidget {
 }
 
 class _RenderMinTapTarget extends RenderProxyBox {
-  _RenderMinTapTarget(this._minSize);
+  _RenderMinTapTarget(this.minSize);
 
-  double _minSize;
-  set minSize(double value) {
-    if (value == _minSize) return;
-    _minSize = value;
-    markNeedsLayout();
-  }
+  // Only hit testing reads it: no relayout or repaint is needed.
+  double minSize;
 
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
     if (super.hitTest(result, position: position)) return true;
     final target = child;
-    if (target == null) return false;
+    // A collapsed child has nothing to hand a tap to.
+    if (target == null || size.isEmpty) return false;
 
-    final slopX = math.max(0.0, (_minSize - size.width) / 2);
-    final slopY = math.max(0.0, (_minSize - size.height) / 2);
+    final slopX = math.max(0.0, (minSize - size.width) / 2);
+    final slopY = math.max(0.0, (minSize - size.height) / 2);
     final inMargin =
         position.dx >= -slopX &&
         position.dx < size.width + slopX &&

@@ -148,4 +148,51 @@ void main() {
     await tester.pump();
     expect(taps, 2);
   });
+
+  testWidgets('a zero-size child is neither hit nor a crash in the margin', (
+    tester,
+  ) async {
+    var taps = 0;
+    await pump(
+      tester,
+      JovxMinTapTarget(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => taps++,
+          child: const SizedBox.shrink(key: Key('collapsed')),
+        ),
+      ),
+    );
+
+    final at = tester.getCenter(find.byKey(const Key('collapsed')));
+    await tester.tapAt(at);
+    await tester.tapAt(at + const Offset(10, 0));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(taps, 0);
+  });
+
+  testWidgets('a child collapsed in one direction is not hit either', (
+    tester,
+  ) async {
+    var taps = 0;
+    await pump(
+      tester,
+      JovxMinTapTarget(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => taps++,
+          child: const SizedBox(key: Key('flat'), width: 30, height: 0),
+        ),
+      ),
+    );
+
+    final at = tester.getCenter(find.byKey(const Key('flat')));
+    await tester.tapAt(at + const Offset(0, 5));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(taps, 0);
+  });
 }

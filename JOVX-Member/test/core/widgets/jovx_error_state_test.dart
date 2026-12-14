@@ -28,11 +28,6 @@ void main() {
 
   const message = 'تحقق من الاتصال';
 
-  /// The widget that gives the retry button its one spoken label.
-  Finder retrySemantics(String label) => find.byWidgetPredicate(
-    (widget) => widget is Semantics && widget.properties.label == label,
-  );
-
   group('every layout', () {
     for (final layout in JovxErrorLayout.values) {
       testWidgets('$layout shows icon, title and message, and retries once', (
@@ -100,52 +95,63 @@ void main() {
     }
   });
 
-  testWidgets('the retry button is one labelled, enabled button for a screen '
-      'reader', (tester) async {
-    final handle = tester.ensureSemantics();
-    await pump(
-      tester,
-      JovxErrorState(
-        message: message,
-        onRetry: () {},
-        retryLabel: 'حاول مجدداً',
-      ),
-    );
+  group('what a screen reader gets from the plain retry button', () {
+    for (final layout in JovxErrorLayout.values) {
+      testWidgets('$layout: one labelled, enabled button with a tap action', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        await pump(
+          tester,
+          JovxErrorState(
+            layout: layout,
+            message: message,
+            onRetry: () {},
+            retryLabel: 'حاول مجدداً',
+          ),
+        );
 
-    final node = tester.getSemantics(retrySemantics('حاول مجدداً'));
-    expect(
-      node,
-      matchesSemantics(
-        label: 'حاول مجدداً',
-        isButton: true,
-        hasEnabledState: true,
-        isEnabled: true,
-        hasTapAction: true,
-      ),
-    );
-    handle.dispose();
-  });
+        expect(
+          tester.getSemantics(find.byKey(JovxErrorState.retryKey)),
+          isSemantics(
+            label: 'حاول مجدداً',
+            isButton: true,
+            hasEnabledState: true,
+            isEnabled: true,
+            hasTapAction: true,
+          ),
+        );
+        // Only one node speaks the label.
+        expect(find.bySemanticsLabel('حاول مجدداً'), findsOneWidget);
+        handle.dispose();
+      });
 
-  testWidgets('a disabled retry button says so to a screen reader', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    await pump(
-      tester,
-      JovxErrorState(message: message, onRetry: () {}, retryEnabled: false),
-    );
+      testWidgets('$layout: disabled while a reload runs, and says so', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        await pump(
+          tester,
+          JovxErrorState(
+            layout: layout,
+            message: message,
+            onRetry: () {},
+            retryEnabled: false,
+          ),
+        );
 
-    final node = tester.getSemantics(retrySemantics(JovxCommonStrings.retry));
-    expect(
-      node,
-      matchesSemantics(
-        label: JovxCommonStrings.retry,
-        isButton: true,
-        hasEnabledState: true,
-        isEnabled: false,
-      ),
-    );
-    handle.dispose();
+        expect(
+          tester.getSemantics(find.byKey(JovxErrorState.retryKey)),
+          isSemantics(
+            label: JovxCommonStrings.retry,
+            isButton: true,
+            hasEnabledState: true,
+            isEnabled: false,
+          ),
+        );
+        handle.dispose();
+      });
+    }
   });
 
   testWidgets('a custom icon and retry label replace the defaults', (
