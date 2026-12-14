@@ -135,6 +135,8 @@ JOVX_MIGRATION_PASSWORD
 | إعادة تعيين PIN العضو | `PUT /api/v1/admin/members/{id}/pin` | نفس الصلاحية |
 | الحسابات العائلية للعضو (عرض الحالية، وإزالة حساب مع سبب اختياري يُحفظ في سجل التدقيق ويُشعَر صاحب البطاقة) | `GET /api/v1/admin/members/{id}/family-accounts`، `POST .../family-accounts/{accountId}/removal` | نفس الصلاحية |
 | إنشاء الحساب بالبطاقة (أول PIN) | `POST /api/v1/member/claim` | عام، بحدود المحاولات نفسها للدخول |
+| حالة البطاقة بعد مسحها، قبل أي PIN: `NEW` أو `ACTIVATED` أو `SUSPENDED` أو `UNKNOWN` (لا اسم ولا هاتف) | `POST /api/v1/member/card-state` | عام، بحدود المحاولات نفسها للدخول (حاوية خاصة بها لكل IP) |
+| الدخول بالبطاقة والـ PIN، والجواب هو جواب `/auth/login` نفسه (البطاقة الموقوفة `409 CARD_SUSPENDED` دون فحص PIN، والخطأ يُحتسب على عدّاد القفل نفسه كالدخول بالهاتف) | `POST /api/v1/member/card-login` | عام، بحدود المحاولات نفسها للدخول (حاوية خاصة بها لكل IP) |
 | بيانات العضو وبطاقته | `GET /api/v1/member/me` | العضو |
 | تعديل تاريخ الميلاد أو مسحه (V18) | `PUT /api/v1/member/birth-date` | العضو |
 | رفع صورة العضو أو استبدالها (V19) | `PUT /api/v1/member/avatar` (جزء `file` في multipart) | العضو |

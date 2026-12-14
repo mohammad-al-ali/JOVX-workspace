@@ -1,5 +1,6 @@
 package com.jovx.api.security.internal.web;
 
+import com.jovx.api.security.api.LoginResult;
 import com.jovx.api.security.internal.sessions.AuthSessionService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -13,9 +14,9 @@ public class AuthController {
     private final AuthSessionService sessions;
     public AuthController(AuthSessionService sessions){this.sessions=sessions;}
     @PostMapping("/api/v1/auth/login")
-    public AuthSessionService.LoginResult login(@Valid @RequestBody Login body){return sessions.login(body.username(),body.password());}
+    public LoginResult login(@Valid @RequestBody Login body){return sessions.login(body.username(),body.password());}
     @PostMapping("/api/v1/auth/refresh")
-    public AuthSessionService.LoginResult refresh(@Valid @RequestBody Refresh body){return sessions.refresh(body.refreshToken());}
+    public LoginResult refresh(@Valid @RequestBody Refresh body){return sessions.refresh(body.refreshToken());}
     @PostMapping("/api/v1/auth/logout") @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(@Valid @RequestBody Refresh body){sessions.logout(body.refreshToken());}
     public record Login(@NotBlank @Size(max=64) String username,@NotNull @Pattern(regexp="[0-9]{6}") String password){

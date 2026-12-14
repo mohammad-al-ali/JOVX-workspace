@@ -12,6 +12,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
 final class AuthRequestFilter extends OncePerRequestFilter {
     /** Public card claim: same IP limits and payload bound as login. */
     static final String CLAIM="/api/v1/member/claim";
+    /** Public: which screen a scanned card opens. Own bucket, same IP limits and payload bound as login. */
+    static final String CARD_STATE="/api/v1/member/card-state";
+    /** Public: sign-in with the scanned card and the PIN. Own bucket, same IP limits and payload bound as login. */
+    static final String CARD_LOGIN="/api/v1/member/card-login";
     /** Public PIN reset with a recovery code: same IP limits and payload bound as login. */
     static final String PIN_RESET="/api/v1/auth/pin-reset";
     private final AttemptLimiter limiter;
@@ -19,10 +23,10 @@ final class AuthRequestFilter extends OncePerRequestFilter {
     @Override protected void doFilterInternal(HttpServletRequest request,HttpServletResponse response,FilterChain chain) throws ServletException,IOException {
         response.setHeader("Cache-Control","no-store");
         String path=request.getServletPath();
-        if(!"POST".equals(request.getMethod()) || !java.util.Set.of("/api/v1/auth/login","/api/v1/auth/refresh","/api/v1/auth/logout",CLAIM,PIN_RESET).contains(path)){
+        if(!"POST".equals(request.getMethod()) || !java.util.Set.of("/api/v1/auth/login","/api/v1/auth/refresh","/api/v1/auth/logout",CLAIM,CARD_STATE,CARD_LOGIN,PIN_RESET).contains(path)){
             forward(request,response,chain); return;
         }
-        try {limiter.consume(path.endsWith("login")?"login":CLAIM.equals(path)?"claim":PIN_RESET.equals(path)?"recovery":"token",request.getRemoteAddr());}
+        try {limiter.consume(bucket(path),request.getRemoteAddr());}
         catch(AuthFailure ex){error(response,ex.status(),ex.code(),ex.retrySeconds());return;}
         catch(DataAccessException ex){error(response,503,"AUTH_UNAVAILABLE",0);return;}
         byte[] bytes=request.getInputStream().readNBytes(4097);
@@ -39,6 +43,14 @@ final class AuthRequestFilter extends OncePerRequestFilter {
             }
             @Override public BufferedReader getReader(){return new BufferedReader(new InputStreamReader(getInputStream(),java.nio.charset.StandardCharsets.UTF_8));}
         },response,chain);
+    }
+    /** The card routes are checked first: "card-login" also ends with "login". */
+    private static String bucket(String path){
+        if(CARD_LOGIN.equals(path))return "card-login";
+        if(CARD_STATE.equals(path))return "card-state";
+        if(CLAIM.equals(path))return "claim";
+        if(PIN_RESET.equals(path))return "recovery";
+        return path.endsWith("login")?"login":"token";
     }
     private static void forward(HttpServletRequest request,HttpServletResponse response,FilterChain chain) throws ServletException,IOException {
         try {chain.doFilter(request,response);}

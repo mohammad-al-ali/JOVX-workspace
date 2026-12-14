@@ -125,6 +125,9 @@ public class LocalSessionSecurity {
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/ads","/api/v1/public/images/ads/*/*").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/public/ads/events").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/member/claim").permitAll()
+                // Sign-in by the scanned printed card (owner decision 2026-12-14): which screen the card opens, then the PIN.
+                // Both are rate limited by AuthRequestFilter like the claim, and POST so the card code is never in a URL.
+                .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/member/card-state","/api/v1/member/card-login").permitAll()
                 // Forgotten member PIN, proven by the recovery code (owner-approved plan); rate limited.
                 .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/auth/pin-reset").permitAll()
                 // Release pipeline (owner decision 2026-11-24): no user session; the releases module

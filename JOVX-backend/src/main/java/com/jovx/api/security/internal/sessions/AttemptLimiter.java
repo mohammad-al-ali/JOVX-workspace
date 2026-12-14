@@ -9,6 +9,9 @@ import org.springframework.jdbc.support.JdbcTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 public final class AttemptLimiter implements com.jovx.api.security.api.ActionLimits {
+    /** The public credential buckets that share the login limits (the others use the token limits). */
+    private static final java.util.Set<String> LOGIN_LIMIT_BUCKETS =
+        java.util.Set.of("login", "claim", "recovery", "card-state", "card-login");
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
     private final Clock clock;
@@ -19,7 +22,7 @@ public final class AttemptLimiter implements com.jovx.api.security.api.ActionLim
     }
     public void consume(String operation, String address) {
         // The public credential routes share the login limits, each in its own bucket.
-        boolean login = "login".equals(operation) || "claim".equals(operation) || "recovery".equals(operation);
+        boolean login = LOGIN_LIMIT_BUCKETS.contains(operation);
         int limit = login ? settings.loginIpLimit() : settings.tokenIpLimit();
         Duration window = login ? settings.loginIpWindow() : settings.tokenIpWindow();
         // Bounded cleanup is separate from the locked bucket transaction.

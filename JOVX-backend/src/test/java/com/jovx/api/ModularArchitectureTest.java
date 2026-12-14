@@ -26,7 +26,7 @@ class ModularArchitectureTest {
         // Public and rate limited: the recovery code is the proof (owner-approved plan).
         "RecoveryCodeController#recoverPin",
         "SessionController#session",
-        "MemberController#claim", "MemberController#publicPlans", "MemberController#avatarImage",
+        "MemberController#claim", "MemberCardSignInController#cardState", "MemberCardSignInController#cardLogin", "MemberController#publicPlans", "MemberController#avatarImage",
         "PublicPartnerController#partners", "ReferenceDefaultsController#publicDefaults",
         // Stores directory with tiers and Home featured partners: public like the catalog (owner decision 2026-12-01).
         "PublicPartnerController#stores", "PublicPartnerController#featuredPartners",

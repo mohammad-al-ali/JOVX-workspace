@@ -7,8 +7,9 @@ import 'package:dio/dio.dart'
 import 'package:retrofit/retrofit.dart'
     show RestApi, Extras, CancelRequest, POST, ParseErrorLogger, Body, Headers;
 
+import '../member_card_sign_in_controller/models/login_result.dart'
+    show LoginResult;
 import 'models/login.dart' show Login;
-import 'models/login_result.dart' show LoginResult;
 import 'models/refresh.dart' show Refresh;
 
 part 'auth_controller_client.g.dart';
