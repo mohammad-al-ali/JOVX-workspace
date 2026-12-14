@@ -184,6 +184,77 @@ class PinRecoveryServiceTest {
     assertFalse(new RecoveryCodes.Prepared("secret-code", "secret-hash").toString().contains("secret"));
   }
 
+  /** A weak new PIN: the code is still compared and the attempt counted; only the answer is the same either way. */
+  private AuthFailure weak(String code, String source) {
+    hashes.compared.clear();
+    db.log.clear();
+    db.queries.clear();
+    var failure = assertThrows(AuthFailure.class, () -> service.reset(PHONE, code, "123456", source));
+    assertEquals(400, failure.status());
+    assertEquals(0, failure.retrySeconds());
+    assertEquals(1, hashes.compared.size(), "the code is compared as for any other attempt");
+    assertTrue(db.writes("UPDATE users").isEmpty(), db.log.toString());
+    assertTrue(db.writes("identity_sessions").isEmpty(), db.log.toString());
+    assertTrue(db.writes("identity_recovery_codes").isEmpty(), db.log.toString());
+    assertFalse(String.join("\n", db.log).contains("123456"));
+    return failure;
+  }
+
+  @Test
+  void aWeakNewPinIsRefusedWithTheSameAnswerWhetherTheCodeWasRightOrWrong() {
+    var right = weak(CODE, HOME);
+    assertTrue(comparedWithTheStoredCode());
+    var wrong = weak(WRONG, ELSEWHERE);
+
+    assertEquals("PIN_TOO_WEAK", right.code());
+    assertEquals(right.code(), wrong.code(), "the refusal is not a way to learn whether the code was right");
+    assertEquals(right.status(), wrong.status());
+    verify(pins, never()).encode("123456");
+    // Both attempts were counted and nothing was released: a refused weak PIN is a spent attempt.
+    assertEquals(Map.of(sourceKey(HOME), 1, sourceKey(ELSEWHERE), 1, accountKey(), 2), taken);
+    assertTrue(event().contains("PIN_RECOVERY_FAILURE"));
+  }
+
+  @Test
+  void aWeakNewPinCannotGetAroundThePausedAddress() {
+    for (int i = 0; i < 5; i++) refused(PHONE, WRONG, ELSEWHERE);
+
+    var failure = weak(CODE, ELSEWHERE);
+    assertEquals("PIN_TOO_WEAK", failure.code());
+    assertFalse(comparedWithTheStoredCode(), "a paused address still meets the decoy, not the stored code");
+    assertTrue(event().contains("PIN_RECOVERY_LOCKED"));
+    assertEquals(5, taken.get(accountKey()), "a paused address takes nothing from the account's ceiling");
+  }
+
+  @Test
+  void aWeakNewPinForAnUnknownAccountOrAnAccountThatCannotRecoverIsTheSameAnswer() {
+    known = false;
+    assertEquals("PIN_TOO_WEAK", weak(CODE, HOME).code());
+    known = true;
+    status = "PENDING";
+    assertEquals("PIN_TOO_WEAK", weak(CODE, HOME).code());
+    assertFalse(comparedWithTheStoredCode());
+  }
+
+  @Test
+  void aNormalNewPinStillResetsAfterAWeakOneWasRefused() {
+    weak(CODE, HOME);
+    db.log.clear();
+    assertEquals(CODE, reset(PHONE, CODE, HOME).recoveryCode());
+    assertEquals(1, db.writes("UPDATE users SET pin_hash=?").size());
+    assertEquals(1, db.writes("UPDATE identity_sessions SET revoked_at").size());
+  }
+
+  @Test
+  void aMalformedNewPinIsStillTheMalformedErrorAndCostsNoAttempt() {
+    for (String malformed : List.of("12345", "1111111", "12345a", "")) {
+      var failure = assertThrows(AuthFailure.class, () -> service.reset(PHONE, CODE, malformed, HOME));
+      assertEquals("INVALID_PIN", failure.code(), malformed);
+    }
+    assertTrue(taken.isEmpty());
+    assertTrue(hashes.compared.isEmpty());
+  }
+
   @Test
   void theMemberNumberSharesThePhonesCounts() {
     refused("JVX-000001", WRONG);

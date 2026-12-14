@@ -2863,6 +2863,85 @@ class PartnerJourneyTest {
     }
 
     // ---- member recovery code (V23) ----
+    /** Weak PINs (owner decision 2026-12-14, see WeakPins): refused wherever a new PIN is set, with nothing written. */
+    @Test void aWeakPinIsRefusedWhereverANewPinIsSetAndNothingIsWritten() throws Exception {
+        String root=superAccess(),weak="123456";
+        // A new partner and a new employee: no account row at all.
+        String partnerPhone=nextPhone();var body=registration(partnerPhone);body.put("pin",weak);
+        var refusedPartner=call("POST","/api/v1/admin/partners",body,root);
+        assertEquals(400,refusedPartner.status());assertEquals("PIN_TOO_WEAK",refusedPartner.text("code"));
+        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE phone_e164=?",Integer.class,partnerPhone));
+        var owner=partner();String employeePhone=nextPhone();
+        var weakEmployee=employeeBody(employeePhone,Set.of(owner.created().text("storeId")),Set.of());weakEmployee.put("pin",weak);
+        var refusedEmployee=call("POST","/api/v1/partner/employees",weakEmployee,owner.access());
+        assertEquals(400,refusedEmployee.status());assertEquals("PIN_TOO_WEAK",refusedEmployee.text("code"));
+        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE phone_e164=?",Integer.class,employeePhone));
+        // An employee's PIN replaced, a partner's PIN reset by administration: the old PIN keeps working.
+        var employee=employee(owner,employeePhone,Set.of());assertEquals(201,employee.status());
+        var worker=login(employeePhone,EMPLOYEE_PIN);assertEquals(200,worker.status());
+        var employeePin=call("PUT","/api/v1/partner/employees/"+employee.text("userId")+"/pin",Map.of("pin",weak),owner.access());
+        assertEquals(400,employeePin.status());assertEquals("PIN_TOO_WEAK",employeePin.text("code"));
+        assertEquals(200,session(worker.access()).status(),"no session was ended");
+        String ownerAccount=owner.created().text("accountId");
+        String ownerPhone=jdbc.queryForObject("SELECT phone_e164 FROM users WHERE id=?",String.class,ownerAccount);
+        String ownerHash=jdbc.queryForObject("SELECT pin_hash FROM users WHERE id=?",String.class,ownerAccount);
+        var partnerPin=call("PUT",partnerPath(owner)+"/pin",Map.of("pin",weak),root);
+        assertEquals(400,partnerPin.status());assertEquals("PIN_TOO_WEAK",partnerPin.text("code"));
+        assertEquals(ownerHash,jdbc.queryForObject("SELECT pin_hash FROM users WHERE id=?",String.class,ownerAccount));
+        assertEquals(200,login(ownerPhone,"048291").status());
+
+        // A member: own change, recovery code, administration, and the card claim.
+        var m=claimedMember(root,plan(root,"رمز ضعيف "+UUID.randomUUID(),6,true));
+        var auth=login(m.phone(),"048291");
+        var before=jdbc.queryForMap("SELECT pin_hash,pin_changed_at,failed_pin_attempts,locked_until FROM users WHERE id=?",m.id());
+        var own=call("PUT","/api/v1/account/pin",Map.of("currentPin","048291","newPin",weak),auth.access());
+        assertEquals(400,own.status());assertEquals("PIN_TOO_WEAK",own.text("code"));
+        var recovered=resetPin(m.phone(),m.recoveryCode(),weak);
+        assertEquals(400,recovered.status());assertEquals("PIN_TOO_WEAK",recovered.text("code"));
+        var admin=call("PUT","/api/v1/admin/members/"+m.id()+"/pin",Map.of("pin",weak),root);
+        assertEquals(400,admin.status());assertEquals("PIN_TOO_WEAK",admin.text("code"));
+        assertEquals(before,jdbc.queryForMap("SELECT pin_hash,pin_changed_at,failed_pin_attempts,locked_until FROM users WHERE id=?",m.id()));
+        assertEquals(200,session(auth.access()).status(),"no session was ended");
+        assertEquals(0,authEvents(m.id(),"PIN_CHANGED"));
+        // A wrong current PIN with a weak new one is counted like any wrong attempt, and answered the same.
+        var counted=call("PUT","/api/v1/account/pin",Map.of("currentPin","246801","newPin",weak),auth.access());
+        assertEquals("PIN_TOO_WEAK",counted.text("code"));
+        assertEquals(1,jdbc.queryForObject("SELECT failed_pin_attempts FROM users WHERE id=?",Integer.class,m.id()));
+        // The family: the holder creating an account and replacing its PIN.
+        String family=nextPhone();
+        var weakFamily=call("POST","/api/v1/member/family-accounts",Map.of("requestId",UUID.randomUUID(),"name","سارة","phone",family,"pin",weak),login(m.phone(),"048291").access());
+        assertEquals(400,weakFamily.status());assertEquals("PIN_TOO_WEAK",weakFamily.text("code"));
+        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE phone_e164=?",Integer.class,family));
+        String holder=login(m.phone(),"048291").access();
+        var made=call("POST","/api/v1/member/family-accounts",Map.of("requestId",UUID.randomUUID(),"name","سارة","phone",family,"pin","135790"),holder);
+        assertEquals(201,made.status(),made.json().toString());
+        var familyPin=call("PUT","/api/v1/member/family-accounts/"+made.text("id")+"/pin",Map.of("pin",weak),holder);
+        assertEquals(400,familyPin.status());assertEquals("PIN_TOO_WEAK",familyPin.text("code"));
+        assertEquals(200,login(family,"135790").status());
+        var ownFamily=call("PUT","/api/v1/account/pin",Map.of("currentPin","135790","newPin",weak),login(family,"135790").access());
+        assertEquals("PIN_TOO_WEAK",ownFamily.text("code"));
+        // The first PIN at the card claim: the account stays unclaimed and the same card claims with a normal PIN.
+        String phone=nextPhone(),code=stockCard(root);
+        var sold=sell(root,UUID.randomUUID(),phone,code,plan(root,"رمز أول "+UUID.randomUUID(),6,true));assertEquals(200,sold.status());
+        var weakClaim=claim(code,phone,weak);
+        assertEquals(400,weakClaim.status());assertEquals("PIN_TOO_WEAK",weakClaim.text("code"));
+        assertEquals("PENDING",jdbc.queryForObject("SELECT status FROM users WHERE id=?",String.class,sold.text("memberId")));
+        assertEquals(200,claim(code,phone,"135790").status());
+        // A malformed PIN keeps its own answer.
+        assertEquals("INVALID_REQUEST",resetPin(m.phone(),m.recoveryCode(),"12345").text("code"));
+    }
+    /** R3: an account that already has a weak PIN keeps signing in and confirming it; it is never forced to change. */
+    @Test void anAccountWithAWeakStoredPinStillSignsInAndConfirmsItAndMayKeepIt() throws Exception {
+        String root=superAccess();var m=claimedMember(root,plan(root,"رمز قديم "+UUID.randomUUID(),6,true));
+        jdbc.update("UPDATE users SET pin_hash=? WHERE id=?",new com.jovx.api.security.internal.accounts.SixDigitPinEncoder().encode("111111"),m.id());
+        var auth=login(m.phone(),"111111");assertEquals(200,auth.status());
+        assertEquals(200,session(auth.access()).status());
+        // The current-PIN confirmation of a sensitive action accepts it: a wrong one is refused, the weak right one is not.
+        assertEquals("CURRENT_PIN_INCORRECT",askDeletion(auth.access(),"222222").text("code"));
+        var asked=askDeletion(auth.access(),"111111");assertEquals(200,asked.status(),asked.json().toString());
+        // Nothing forced a change: it still signs in.
+        assertEquals(200,login(m.phone(),"111111").status());
+    }
     Response resetPin(String username,String code,String newPin) throws Exception {
         return call("POST","/api/v1/auth/pin-reset",Map.of("username",username,"recoveryCode",code,"newPin",newPin),null);
     }

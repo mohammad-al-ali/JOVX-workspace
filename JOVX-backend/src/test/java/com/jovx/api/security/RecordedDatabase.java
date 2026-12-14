@@ -69,6 +69,9 @@ public final class RecordedDatabase {
     var result = mock(ResultSet.class);
     var metadata = mock(ResultSetMetaData.class);
     when(metadata.getColumnCount()).thenReturn(1);
+    // For queries that map rows by column name.
+    when(metadata.getColumnLabel(anyInt())).thenReturn("value");
+    when(metadata.getColumnName(anyInt())).thenReturn("value");
     when(result.getMetaData()).thenReturn(metadata);
     var cursor = new int[] {-1};
     when(result.next()).thenAnswer(i -> ++cursor[0] < data.size());

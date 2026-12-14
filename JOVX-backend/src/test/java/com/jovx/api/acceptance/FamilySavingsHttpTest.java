@@ -16,6 +16,7 @@ import com.jovx.api.points.repository.PointsRepository;
 import com.jovx.api.sales.repository.SalesRepository;
 import com.jovx.api.security.api.AccountDirectory;
 import com.jovx.api.security.api.FamilyAccounts;
+import com.jovx.api.security.api.WeakPinException;
 import com.jovx.api.security.internal.sessions.AttemptLimiter;
 import com.jovx.api.security.internal.sessions.AuthFailure;
 import com.jovx.api.security.internal.sessions.AuthSessionService;
@@ -433,6 +434,24 @@ class FamilySavingsHttpTest {
     var changed = send("PUT", "/api/v1/account/pin", change, token("FAMILY_MEMBER"));
     assertEquals(204, changed.statusCode(), changed.body());
     verify(sessions).changeOwnPin(eq(actor), any(), eq("048291"), eq("135790"));
+  }
+
+  @Test
+  void aWeakPinForAFamilyAccountIsItsOwnError() throws Exception {
+    aHolder();
+    String access = token("MEMBER");
+    when(accounts.create(anyString(), anyString(), eq("123456"))).thenThrow(new WeakPinException());
+    var created = send("POST", ACCOUNTS, body("\"Sara\"", "\"+12025550101\"", "\"123456\""), access);
+    assertError(400, "PIN_TOO_WEAK", created);
+    assertFalse(created.body().contains("INVALID_REQUEST"));
+    verify(families, never()).insert(any());
+
+    when(families.find(this.created)).thenReturn(Optional.of(new FamilyAccount(this.created, actor, UUID.randomUUID(), NOW, null)));
+    doThrow(new WeakPinException()).when(accounts).resetPin(eq(this.created), eq("123456"), any());
+    assertError(400, "PIN_TOO_WEAK", send("PUT", ACCOUNTS + "/" + this.created + "/pin", "{\"pin\":\"123456\"}", access));
+
+    // Malformed stays INVALID_REQUEST.
+    assertError(400, "INVALID_REQUEST", send("POST", ACCOUNTS, body("\"Sara\"", "\"+12025550101\"", "\"12345\""), access));
   }
 
   @Test

@@ -3,6 +3,7 @@ package com.jovx.api.acceptance;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -11,6 +12,7 @@ import com.jovx.api.membership.dto.MembershipDtos.ClaimRequest;
 import com.jovx.api.membership.dto.MembershipDtos.ClaimResult;
 import com.jovx.api.membership.service.MemberSelfService;
 import com.jovx.api.security.api.IssuedRecoveryCode;
+import com.jovx.api.security.api.WeakPinException;
 import com.jovx.api.security.internal.recovery.PinRecoveryService;
 import com.jovx.api.security.internal.sessions.AttemptLimiter;
 import com.jovx.api.security.internal.sessions.AuthFailure;
@@ -242,6 +244,29 @@ class RecoveryCodeHttpTest {
     when(members.claim(any(ClaimRequest.class)))
         .thenThrow(new DomainException(DomainException.Kind.CONFLICT, "ACCOUNT_ALREADY_CLAIMED"));
     assertError(409, "ACCOUNT_ALREADY_CLAIMED", send("POST", CLAIM, CLAIM_BODY, null));
+  }
+
+  /** A weak PIN is its own error, 400 PIN_TOO_WEAK, never the INVALID_REQUEST of a malformed one. */
+  @Test
+  void aWeakPinIsItsOwnErrorOnTheClaimTheResetAndTheOwnPinChange() throws Exception {
+    when(members.claim(any(ClaimRequest.class))).thenThrow(new WeakPinException());
+    var claim = send("POST", CLAIM, CLAIM_BODY.replace("048291", "123456"), null);
+    assertError(400, "PIN_TOO_WEAK", claim);
+    assertEquals("no-store", claim.headers().firstValue("Cache-Control").orElse(""));
+    verify(members).claim(argThat(r -> "123456".equals(r.pin())));
+
+    when(recovery.reset(any(), any(), eq("123456"), any())).thenThrow(new AuthFailure(400, "PIN_TOO_WEAK"));
+    assertError(400, "PIN_TOO_WEAK", send("POST", RESET, RESET_BODY.replace("135790", "123456"), null));
+
+    doThrow(new AuthFailure(400, "PIN_TOO_WEAK")).when(sessions).changeOwnPin(any(), any(), any(), eq("123456"));
+    assertError(400, "PIN_TOO_WEAK", send("PUT", "/api/v1/account/pin",
+        "{\"currentPin\":\"048291\",\"newPin\":\"123456\"}", token("MEMBER")));
+
+    // A malformed PIN never reaches the policy and keeps its own answer.
+    assertError(400, "INVALID_REQUEST", send("POST", CLAIM, CLAIM_BODY.replace("048291", "12345"), null));
+    assertError(400, "INVALID_REQUEST", send("POST", RESET, RESET_BODY.replace("135790", "12345"), null));
+    assertError(400, "INVALID_REQUEST", send("PUT", "/api/v1/account/pin",
+        "{\"currentPin\":\"048291\",\"newPin\":\"12345\"}", token("MEMBER")));
   }
 
   @Test
