@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.*;
 public class MemberPartnerController {
   private static final String FAVOURITE = "/api/v1/member/partners/{partnerId}/favourite";
   private static final String API_ERROR = "#/components/schemas/ApiError";
+  private static final String SEED = PublicPartnerController.SEED;
   private final MemberPartnerService partners;
 
   public MemberPartnerController(MemberPartnerService partners) {
@@ -49,7 +50,7 @@ public class MemberPartnerController {
       @RequestParam(required = false) UUID cityId,
       @RequestParam(required = false) UUID categoryId,
       @Parameter(description = "FEATURED, GOLD, SILVER, BRONZE or REGULAR") @RequestParam(required = false) String tier,
-      @Parameter(description = "DEFAULT, NEAREST, DISCOUNT_DESC or NAME") @RequestParam(required = false) String sort,
+      @Parameter(description = "DEFAULT, NEAREST, DISCOUNT_DESC, NAME or RANDOM (RANDOM needs seed)") @RequestParam(required = false) String sort,
       @RequestParam(required = false) Double lat,
       @RequestParam(required = false) Double lng,
       @Parameter(description = "0 to 10000 (default 0)") @RequestParam(required = false) Integer offset,
@@ -57,9 +58,11 @@ public class MemberPartnerController {
       @Parameter(description = "true: only stores open now (Asia/Damascus); false or absent: no filter",
           schema = @Schema(type = "boolean")) @RequestParam(required = false) String openNow,
       @Parameter(description = "true: only the stores of the partners this account marked.")
-      @RequestParam(required = false) Boolean favouritesOnly) {
+      @RequestParam(required = false) Boolean favouritesOnly,
+      @Parameter(description = SEED, schema = @Schema(type = "integer", format = "int32", minimum = "0",
+          maximum = "2147483647")) @RequestParam(required = false) String seed) {
     return partners.stores(id(a), sid(a), role(a), favouritesOnly, q, cityId, categoryId, tier, sort, lat, lng, offset,
-        limit, openNow);
+        limit, openNow, seed);
   }
 
   @GetMapping("/api/v1/member/partner-favourites")

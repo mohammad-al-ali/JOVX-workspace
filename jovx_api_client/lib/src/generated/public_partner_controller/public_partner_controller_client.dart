@@ -45,6 +45,7 @@ abstract class PublicPartnerControllerClient {
     int? offset,
     int? limit,
     bool? openNow,
+    int? seed,
   }) async {
     final _options = (options ?? Options()).copyWith(
       method: "GET",
@@ -66,6 +67,7 @@ abstract class PublicPartnerControllerClient {
         if (offset != null) "offset": offset,
         if (limit != null) "limit": limit,
         if (openNow != null) "openNow": openNow,
+        if (seed != null) "seed": seed,
       },
       cancelToken: cancelToken,
     );
@@ -74,7 +76,7 @@ abstract class PublicPartnerControllerClient {
 
   /// Stores directory with tiers
   ///
-  /// Public. Active stores of active partners. Without an explicit sort (also with q, cityId or categoryId) the order is gold, silver, bronze, then regular; inside each tier partners take daily turns (the same order for everyone during one Damascus day, shown in 'day') and a partner's stores stay together; regular partners are by name. An explicit sort (NEAREST, DISCOUNT_DESC, NAME) is kept exactly, with no tier priority. q matches the store name, the category name or a product name (Arabic normalization). tier: FEATURED (gold, silver, bronze), GOLD, SILVER, BRONZE or REGULAR. lat and lng come together; NEAREST needs both and distanceMeters is set whenever they are given. 400 INVALID_QUERY for a bad sort, tier, limit, offset, text longer than 100, one of lat/lng alone, or NEAREST without both. openNow=true keeps only the stores open at this moment in Asia/Damascus time, from their weekly hours: the opening time is included and the closing time is not; a closing time before the opening time passes midnight (open from opensAt until closesAt the next day, so just after midnight the previous day's late hours count); a closed day has no hours; a store with no hours entered is left out. opensAt equal to closesAt cannot be saved (INVALID_STORE_HOURS), so it never occurs. openNow combines with every other filter and sort, and total counts after it; absent or false filters nothing; any other value is 400 INVALID_QUERY. Stores of a hidden category are listed like any other. Each store carries its partner's id and rating (ratingAverage null and ratingCount 0 while the partner has no visible rating).
+  /// Public. Active stores of active partners. Without an explicit sort (also with q, cityId or categoryId) the order is gold, silver, bronze, then regular; inside each tier partners take daily turns (the same order for everyone during one Damascus day, shown in 'day') and a partner's stores stay together; regular partners are by name. An explicit sort (NEAREST, DISCOUNT_DESC, NAME) is kept exactly, with no tier priority. q matches the store name, the category name or a product name (Arabic normalization). tier: FEATURED (gold, silver, bronze), GOLD, SILVER, BRONZE or REGULAR. lat and lng come together; NEAREST needs both and distanceMeters is set whenever they are given. 400 INVALID_QUERY for a bad sort, tier, limit, offset, text longer than 100, one of lat/lng alone, or NEAREST without both. openNow=true keeps only the stores open at this moment in Asia/Damascus time, from their weekly hours: the opening time is included and the closing time is not; a closing time before the opening time passes midnight (open from opensAt until closesAt the next day, so just after midnight the previous day's late hours count); a closed day has no hours; a store with no hours entered is left out. opensAt equal to closesAt cannot be saved (INVALID_STORE_HOURS), so it never occurs. openNow combines with every other filter and sort, and total counts after it; absent or false filters nothing; any other value is 400 INVALID_QUERY. Stores of a hidden category are listed like any other. Each store carries its partner's id and rating (ratingAverage null and ratingCount 0 while the partner has no visible rating). sort=RANDOM (with seed) lists the partners in a pseudo-random order decided only by the seed and the partner id: no tier priority and no daily turn, a partner's stores stay together in name order, and the same seed over the same stores gives the same order on every call, so offset and limit page through one stable list; a new seed gives a new order. Every filter narrows the list first, as with the other sorts. RANDOM without seed, or a seed that is not an integer from 0 to 2147483647 (also with another sort, where it is otherwise ignored), is 400 INVALID_QUERY. The default order is unchanged.
   @GET('/api/v1/public/stores')
   Future<PublicStorePage> publicStores({
     @Extras()
@@ -100,7 +102,7 @@ abstract class PublicPartnerControllerClient {
     /// FEATURED, GOLD, SILVER, BRONZE or REGULAR
     @Query('tier') String? tier,
 
-    /// DEFAULT, NEAREST, DISCOUNT_DESC or NAME
+    /// DEFAULT, NEAREST, DISCOUNT_DESC, NAME or RANDOM (RANDOM needs seed)
     @Query('sort') String? sort,
     @Query('lat') num? lat,
     @Query('lng') num? lng,
@@ -113,6 +115,9 @@ abstract class PublicPartnerControllerClient {
 
     /// true: only stores open now (Asia/Damascus); false or absent: no filter
     @Query('openNow') bool? openNow,
+
+    /// Seed of sort=RANDOM: an integer from 0 to 2147483647 (31 bits). The same seed gives the same order, so keep one seed for all the pages of one visit and take a new one to reshuffle. Required with RANDOM; ignored with any other sort, but still checked for range.
+    @Query('seed') int? seed,
   });
   Future<PublicStoreCategoryList> _publicStoreCategoriesWithOptions({
     Map<String, Object?> extra = const {
@@ -337,6 +342,7 @@ class _PublicPartnerControllerClientWithOptions
     int? offset,
     int? limit,
     bool? openNow,
+    int? seed,
   }) {
     return options == null
         ? super.publicStores(
@@ -353,6 +359,7 @@ class _PublicPartnerControllerClientWithOptions
             offset: offset,
             limit: limit,
             openNow: openNow,
+            seed: seed,
           )
         : _publicStoresWithOptions(
             extra: extra,
@@ -368,6 +375,7 @@ class _PublicPartnerControllerClientWithOptions
             offset: offset,
             limit: limit,
             openNow: openNow,
+            seed: seed,
           );
   }
 

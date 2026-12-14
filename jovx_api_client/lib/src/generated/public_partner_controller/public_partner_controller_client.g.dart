@@ -50,6 +50,7 @@ class _PublicPartnerControllerClient extends PublicPartnerControllerClient {
     int? offset,
     int? limit,
     bool? openNow,
+    int? seed,
   }) async {
     final _extra = <String, dynamic>{};
     _extra.addAll(extra);
@@ -64,6 +65,7 @@ class _PublicPartnerControllerClient extends PublicPartnerControllerClient {
       r'offset': offset,
       r'limit': limit,
       r'openNow': openNow,
+      r'seed': seed,
     };
     queryParameters.removeWhere((k, v) => v == null);
     final _headers = <String, dynamic>{r'Accept': 'application/json'};

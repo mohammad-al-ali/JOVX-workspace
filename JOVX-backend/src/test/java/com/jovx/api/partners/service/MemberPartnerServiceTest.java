@@ -115,6 +115,30 @@ class MemberPartnerServiceTest {
   }
 
   @Test
+  void favouritesOnlyNarrowsFirstAndTheRandomOrderOfTheMarkedPartnersIsTheSameAsInTheFullShuffle() {
+    threePartners();
+    when(repository.partnersOf(MEMBER)).thenReturn(Set.of(PARTNER_A, PARTNER_C));
+
+    var full = service.stores(MEMBER, SESSION, "MEMBER", false, null, null, null, null, "RANDOM", null, null, null, null,
+        null, "9");
+    var only = service.stores(MEMBER, SESSION, "MEMBER", true, null, null, null, null, "RANDOM", null, null, null, null,
+        null, "9");
+
+    assertEquals(4, full.total());
+    assertEquals(3, only.total(), "narrowed before the order and the paging");
+    assertEquals(List.of(true, true, true), flags(only));
+    var partnersOfOnly = Set.of("ب 1", "ب 2", "ث");
+    assertEquals(names(full).stream().filter(partnersOfOnly::contains).toList(), names(only),
+        "the marked partners keep their relative order of the full shuffle");
+    var paged = service.stores(MEMBER, SESSION, "MEMBER", true, null, null, null, null, "RANDOM", null, null, 1, 1, null,
+        "9");
+    assertEquals(names(only).subList(1, 2), names(paged));
+    assertEquals(3, paged.total());
+    assertEquals("INVALID_QUERY", assertThrows(DomainException.class, () -> service.stores(MEMBER, SESSION, "MEMBER",
+        true, null, null, null, null, "RANDOM", null, null, null, null, null, null)).code());
+  }
+
+  @Test
   void aMemberWithoutFavouritesGetsAnEmptyListWhenAskingForThemOnly() {
     threePartners();
     var none = service.stores(MEMBER, SESSION, "MEMBER", true, null, null, null, null, null, null, null, null, null,

@@ -74,7 +74,7 @@ class PartnerFavouriteHttpTest {
   final UUID gold = UUID.randomUUID(), other = UUID.randomUUID();
   final String favourite = "/api/v1/member/partners/" + gold + "/favourite";
   final String ids = "/api/v1/member/partner-favourites";
-  final String list ="/api/v1/member/stores?sort=NAME&limit=50";
+  final String list = "/api/v1/member/stores?sort=NAME&limit=50";
 
   static TransactionTemplate noDatabaseTransactions() {
     return new TransactionTemplate(mock(PlatformTransactionManager.class));
@@ -257,6 +257,27 @@ class PartnerFavouriteHttpTest {
 
     assertStatus(400, send("GET", list + "&sort=CHEAPEST", token(holder, "MEMBER")));
     assertStatus(400, send("GET", list + "&favouritesOnly=maybe", token(holder, "MEMBER")));
+  }
+
+  @Test
+  void theMemberListShufflesBySeedAfterNarrowingAndRejectsABadSeed() throws Exception {
+    String random = "/api/v1/member/stores?limit=50&sort=RANDOM&seed=11";
+    var all = JSON.readTree(send("GET", random, token(holder, "MEMBER")).body());
+    assertEquals(3, all.path("total").asLong());
+    assertEquals(all, JSON.readTree(send("GET", random, token(holder, "MEMBER")).body()), "the same seed, the same list");
+    var only = JSON.readTree(send("GET", random + "&favouritesOnly=true", token(holder, "MEMBER")).body());
+    assertEquals(2, only.path("total").asLong(), "narrowed first");
+    assertEquals(Set.of("ب 1", "ب 2"), new HashSet<>(names(only)));
+    assertEquals(List.of(true, true), only.path("items").valueStream().map(i -> i.path("favourite").asBoolean()).toList());
+
+    for (String bad : List.of("sort=RANDOM", "sort=RANDOM&seed=-1", "sort=RANDOM&seed=2147483648", "sort=RANDOM&seed=abc",
+        "sort=NAME&seed=2147483648")) {
+      var response = send("GET", "/api/v1/member/stores?" + bad, token(holder, "MEMBER"));
+      assertStatus(400, response);
+      assertEquals("{\"code\":\"INVALID_QUERY\",\"status\":400}", response.body(), bad);
+    }
+    assertStatus(401, send("GET", random, null));
+    assertStatus(403, send("GET", random, token(employee, "PARTNER")));
   }
 
   @Test

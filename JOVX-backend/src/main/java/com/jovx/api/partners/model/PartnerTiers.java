@@ -79,6 +79,41 @@ public final class PartnerTiers {
     return sorted;
   }
 
+  /** The largest seed of the RANDOM sort: 31 bits, so every client (Flutter web included) holds it exactly. */
+  public static final long MAX_SEED = Integer.MAX_VALUE;
+
+  /**
+   * The RANDOM order (owner decision 2026-12-14): partners in a pseudo-random order decided only by the seed and the
+   * partner id, with no tier priority and no daily turn. A partner's stores stay together, in {@link #nameOrder()}.
+   * The same seed over the same rows gives the same list whatever order the rows arrive in, on every run and every
+   * server, so offset and limit page through one stable list. Two partners with the same key (practically never) are
+   * ordered by the partner id as text.
+   */
+  public static List<DirectoryStore> shuffled(List<DirectoryStore> rows, long seed) {
+    var keys = new HashMap<UUID, Long>();
+    for (var r : rows) keys.computeIfAbsent(r.partnerId(), p -> shuffleKey(seed, p));
+    var sorted = new ArrayList<>(rows);
+    sorted.sort(Comparator.<DirectoryStore>comparingLong(r -> keys.get(r.partnerId()))
+        .thenComparing(r -> r.partnerId().toString())
+        .thenComparing(nameOrder()));
+    return sorted;
+  }
+
+  /** The seed is mixed first, then each half of the id is folded in and mixed again. */
+  static long shuffleKey(long seed, UUID partner) {
+    long h = mix(seed);
+    h = mix(h ^ partner.getMostSignificantBits());
+    return mix(h ^ partner.getLeastSignificantBits());
+  }
+
+  /** The SplitMix64 finalizer (the increment first), so neighbouring inputs give unrelated outputs. */
+  static long mix(long x) {
+    long z = x + 0x9E3779B97F4A7C15L;
+    z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+    z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+    return z ^ (z >>> 31);
+  }
+
   /**
    * Store name in Arabic collation (diacritics and hamza forms do not split neighbours), then id. A fresh collator
    * per call because collators are not thread safe.

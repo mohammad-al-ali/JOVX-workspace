@@ -127,6 +127,7 @@ class _MemberPartnerControllerClient extends MemberPartnerControllerClient {
     int? limit,
     bool? openNow,
     bool? favouritesOnly,
+    int? seed,
   }) async {
     final _extra = <String, dynamic>{};
     _extra.addAll(extra);
@@ -142,6 +143,7 @@ class _MemberPartnerControllerClient extends MemberPartnerControllerClient {
       r'limit': limit,
       r'openNow': openNow,
       r'favouritesOnly': favouritesOnly,
+      r'seed': seed,
     };
     queryParameters.removeWhere((k, v) => v == null);
     final _headers = <String, dynamic>{r'Accept': 'application/json'};

@@ -162,6 +162,31 @@ class PartnerTierHttpTest {
   }
 
   @Test
+  void theRandomSortWithASeedKeepsOneStableOrderAndEveryStore() throws Exception {
+    var first = JSON.readTree(send("GET", STORES + "?sort=RANDOM&seed=7").body());
+    var again = JSON.readTree(send("GET", STORES + "?sort=RANDOM&seed=7").body());
+    assertEquals(4, first.get("total").asInt());
+    assertEquals(first.get("items"), again.get("items"), "the same seed gives the same list");
+    var names = new ArrayList<String>();
+    first.get("items").forEach(i -> names.add(i.get("name").asText()));
+    assertEquals(Set.of("ذهبي أ", "ذهبي ب", "فضي", "عادي"), new HashSet<>(names));
+    assertTrue(Math.abs(names.indexOf("ذهبي أ") - names.indexOf("ذهبي ب")) == 1, "a partner's stores stay together");
+    var paged = JSON.readTree(send("GET", STORES + "?sort=RANDOM&seed=7&limit=2&offset=2").body());
+    assertEquals(first.get("items").get(2), paged.get("items").get(0));
+    assertEquals(200, send("GET", STORES + "?sort=NAME&seed=0").statusCode(), "ignored with another sort");
+    assertEquals(200, send("GET", STORES + "?sort=RANDOM&seed=2147483647").statusCode());
+  }
+
+  @Test
+  void theRandomSortNeedsASeedInRange() throws Exception {
+    for (String bad : List.of("?sort=RANDOM", "?sort=RANDOM&seed=-1", "?sort=RANDOM&seed=2147483648", "?sort=RANDOM&seed=abc",
+        "?sort=RANDOM&seed=1.5", "?sort=RANDOM&seed=99999999999999999999", "?sort=NAME&seed=2147483648",
+        "?seed=-1", "?seed=x"))
+      assertError(400, "INVALID_QUERY", send("GET", STORES + bad));
+    verify(partnerRepository, never()).directoryRows(any(), any(), any(), any());
+  }
+
+  @Test
   void theTierFilterAndPagingReachTheService() throws Exception {
     var featured = JSON.readTree(send("GET", STORES + "?tier=FEATURED&limit=2&offset=1").body());
     assertEquals(3, featured.get("total").asInt());
