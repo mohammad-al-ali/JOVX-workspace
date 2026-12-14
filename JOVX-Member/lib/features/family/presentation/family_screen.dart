@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/localization/jovx_family_strings.dart';
+import '../../../core/widgets/jovx_brand_panel.dart';
 import '../../../core/widgets/jovx_skeleton.dart';
 import '../../../core/widgets/jovx_snack.dart';
 import '../data/api_family_repository.dart';
@@ -12,7 +13,13 @@ import 'family_widgets.dart';
 /// "العائلة": the card holder manages the family accounts and sees the household
 /// savings; a family account reads its own page. Everything comes from the Spring API.
 class FamilyScreen extends StatefulWidget {
-  const FamilyScreen({super.key, required this.isFamilyAccount, this.memberNumber = '', this.repository});
+  const FamilyScreen({
+    super.key,
+    required this.isFamilyAccount,
+    this.memberNumber = '',
+    this.repository,
+    this.openAdd = false,
+  });
 
   /// The signed-in account is a family account, not the card holder.
   final bool isFamilyAccount;
@@ -22,6 +29,10 @@ class FamilyScreen extends StatefulWidget {
 
   /// Replaced in tests.
   final FamilyRepository? repository;
+
+  /// The holder came here to add someone: the add form opens once the seats
+  /// are known, if one is free.
+  final bool openAdd;
 
   @override
   State<FamilyScreen> createState() => _FamilyScreenState();
@@ -40,7 +51,9 @@ class _FamilyScreenState extends State<FamilyScreen> {
   @override
   void initState() {
     super.initState();
-    _controller.load();
+    _controller.load().then((_) {
+      if (mounted && widget.openAdd && _canAdd) _openAdd();
+    });
   }
 
   @override
@@ -50,64 +63,114 @@ class _FamilyScreenState extends State<FamilyScreen> {
     super.dispose();
   }
 
+  /// The holder has a free seat and nothing else is being sent.
+  bool get _canAdd {
+    final o = _controller.overview;
+    return !widget.isFamilyAccount && o != null && o.slots > 0 && !o.full && !_controller.busy;
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = _controller;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(JovxFamilyStrings.title),
-        actions: [
-          IconButton(
-            tooltip: JovxFamilyStrings.refresh,
-            onPressed: c.refreshing ? null : () => c.load(refresh: true),
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
+    final bar = JovxBrandBar(
+      title: JovxFamilyStrings.title,
+      start: Navigator.canPop(context)
+          ? JovxBrandCircleButton(
+              tooltip: JovxFamilyStrings.back,
+              onPressed: () => Navigator.maybePop(context),
+              child: const BackButtonIcon(),
+            )
+          : null,
+      end: JovxBrandCircleButton(
+        tooltip: JovxFamilyStrings.refresh,
+        onPressed: c.refreshing ? null : () => c.load(refresh: true),
+        child: const Icon(Icons.refresh),
       ),
+    );
+    return Scaffold(
       body: c.loading
-          ? const Padding(
-              padding: EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  JovxSkeletonBar(height: 178, radius: 24),
-                  SizedBox(height: 16),
-                  JovxSkeletonBar(height: 94, radius: 20),
-                ],
-              ),
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                JovxBrandTopPanel(bar: bar, child: const JovxSkeletonBar(height: 150, radius: 20)),
+                const Padding(padding: EdgeInsets.all(16), child: JovxSkeletonBar(height: 94, radius: 20)),
+              ],
             )
           : RefreshIndicator(
               onRefresh: () => c.load(refresh: true),
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                padding: EdgeInsets.only(bottom: 32 + MediaQuery.paddingOf(context).bottom),
                 children: [
-                  if (c.loadError != null) _errorCard(c.loadError!),
-                  if (widget.isFamilyAccount) ..._familyAccountBody() else ..._holderBody(),
+                  _head(bar),
+                  const SizedBox(height: 18),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (c.loadError != null) _errorCard(c.loadError!),
+                        if (widget.isFamilyAccount) ..._familyAccountBody() else ..._holderBody(),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
     );
   }
 
+  /// The green head: the wallet once the page has its data, the bare bar otherwise.
+  Widget _head(Widget bar) {
+    final p = _controller.profile;
+    if (widget.isFamilyAccount) {
+      if (p == null) return JovxBrandTopPanel(bar: bar, child: const SizedBox());
+      return FamilyWalletPanel(
+        bar: bar,
+        isHolder: false,
+        wallet: _controller.wallet,
+        holderName: p.holderName,
+        memberNumber: p.holderMemberNumber,
+      );
+    }
+    if (_controller.overview == null) return JovxBrandTopPanel(bar: bar, child: const SizedBox());
+    return FamilyWalletPanel(
+      bar: bar,
+      isHolder: true,
+      wallet: _controller.wallet,
+      holderName: '',
+      memberNumber: widget.memberNumber,
+    );
+  }
+
   List<Widget> _holderBody() {
     final o = _controller.overview;
     if (o == null) return const [];
+    final muted = TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.45);
+    // Why nobody can be added, in words: a disabled button alone does not say.
+    final blocked = o.slots <= 0
+        ? JovxFamilyStrings.noSeats
+        : o.full
+        ? JovxFamilyStrings.seatsFull
+        : null;
     return [
-      FamilyWalletPanel(
-        isHolder: true,
-        wallet: _controller.wallet,
-        holderName: '',
-        memberNumber: widget.memberNumber,
-        used: o.used,
-        slots: o.slots,
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          const Expanded(
+            child: Text(JovxFamilyStrings.membersTitle, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          ),
+          if (o.slots > 0)
+            Text(
+              JovxFamilyStrings.seatsLeft(o.used, o.slots),
+              key: const Key('family-seats'),
+              style: muted.copyWith(fontWeight: FontWeight.w600),
+            ),
+        ],
       ),
-      const SizedBox(height: 18),
-      const Text(JovxFamilyStrings.membersTitle, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
       const SizedBox(height: 4),
-      Text(
-        JovxFamilyStrings.membersNote,
-        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.45),
-      ),
+      Text(JovxFamilyStrings.membersNote, style: muted),
       const SizedBox(height: 12),
       if (o.accounts.isEmpty)
         _empty()
@@ -116,26 +179,22 @@ class _FamilyScreenState extends State<FamilyScreen> {
           FamilyAccountCard(account: a, onResetPin: () => _resetPin(a), onRemove: () => _confirmRemove(a)),
       const SizedBox(height: 12),
       FilledButton.icon(
-        onPressed: o.slots <= 0 || o.full || _controller.busy ? null : _openAdd,
+        key: const Key('family-add'),
+        onPressed: _canAdd ? _openAdd : null,
         icon: const Icon(Icons.person_add_alt_1),
-        label: Text(o.full ? JovxFamilyStrings.seatsFull : JovxFamilyStrings.add),
+        label: const Text(JovxFamilyStrings.add),
       ),
+      if (blocked != null) ...[
+        const SizedBox(height: 8),
+        Text(blocked, key: const Key('family-add-blocked'), textAlign: TextAlign.center, style: muted),
+      ],
     ];
   }
 
   List<Widget> _familyAccountBody() {
     final p = _controller.profile;
     if (p == null) return const [];
-    return [
-      FamilyWalletPanel(
-        isHolder: false,
-        wallet: _controller.wallet,
-        holderName: p.holderName,
-        memberNumber: p.holderMemberNumber,
-      ),
-      const SizedBox(height: 18),
-      FamilyMemberInfo(profile: p),
-    ];
+    return [FamilyMemberInfo(profile: p)];
   }
 
   Widget _empty() {
@@ -183,12 +242,10 @@ class _FamilyScreenState extends State<FamilyScreen> {
     );
   }
 
-  Future<void> _openAdd() async {
-    await showDialog<bool>(
-      context: context,
-      builder: (_) => FamilyAddDialog(onSubmit: (name, phone, pin) => _controller.add(name: name, phone: phone, pin: pin)),
-    );
-  }
+  Future<void> _openAdd() => showFamilyAddSheet(
+    context,
+    onSubmit: (name, phone, pin) => _controller.add(name: name, phone: phone, pin: pin),
+  );
 
   Future<void> _resetPin(FamilyAccount account) async {
     final saved = await showDialog<bool>(

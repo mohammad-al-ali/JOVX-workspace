@@ -9,31 +9,34 @@ import '../../../core/utils/jovx_member_presentation.dart';
 import '../../../core/widgets/jovx_brand_panel.dart';
 import '../domain/family_repository.dart';
 
-/// The household wallet at the top of the screen. [holderName] and [memberNumber]
-/// are the card holder's (a family account reads them from its profile).
+/// The green head of the family page, in the Home card's style like the
+/// savings, account and card pages: edge to edge with the page's top [bar]
+/// inside it, then the household wallet. [holderName] and [memberNumber] are
+/// the card holder's (a family account reads them from its profile).
 class FamilyWalletPanel extends StatelessWidget {
   const FamilyWalletPanel({
     super.key,
+    required this.bar,
     required this.isHolder,
     required this.wallet,
     required this.holderName,
     required this.memberNumber,
-    this.used = 0,
-    this.slots = 0,
   });
 
+  /// The page's top bar, inside the green like on Home.
+  final Widget bar;
   final bool isHolder;
   final FamilyWallet? wallet;
   final String holderName;
   final String memberNumber;
-  final int used;
-  final int slots;
 
   @override
   Widget build(BuildContext context) {
     final w = wallet;
     final savings = isHolder ? w?.familySavings : w?.personalSavings;
-    return JovxBrandPanel(
+    return JovxBrandTopPanel(
+      key: const Key('family-head'),
+      bar: bar,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -103,12 +106,6 @@ class FamilyWalletPanel extends StatelessWidget {
                 textDirection: TextDirection.ltr,
                 style: const TextStyle(color: JovxColors.mintSoft, fontWeight: FontWeight.w700),
               ),
-              const Spacer(),
-              if (isHolder)
-                Text(
-                  JovxFamilyStrings.seats(used, slots),
-                  style: const TextStyle(color: JovxColors.mintSoft, fontWeight: FontWeight.w700),
-                ),
             ],
           ),
         ],
@@ -147,7 +144,8 @@ class _Metric extends StatelessWidget {
   }
 }
 
-/// One family account of the holder, with its menu (new PIN, removal).
+/// One family account of the holder, with its two actions in plain sight: a
+/// new PIN and removal.
 class FamilyAccountCard extends StatelessWidget {
   const FamilyAccountCard({super.key, required this.account, required this.onResetPin, required this.onRemove});
 
@@ -162,38 +160,64 @@ class FamilyAccountCard extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 11),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
-        child: Row(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        child: Column(
           children: [
-            CircleAvatar(
-              backgroundColor: JovxColors.emerald.withValues(alpha: .12),
-              child: const Icon(Icons.person_rounded, color: JovxColors.evergreen),
-            ),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    account.name.isEmpty ? JovxFamilyStrings.memberDefaultName : account.name,
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+            Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: JovxColors.emerald.withValues(alpha: .12),
+                  child: const Icon(Icons.person_rounded, color: JovxColors.evergreen),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        account.name.isEmpty ? JovxFamilyStrings.memberDefaultName : account.name,
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        JovxMemberPresentation.phone(account.phone),
+                        textDirection: TextDirection.ltr,
+                        style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
+                      ),
+                      if (added != null)
+                        Text(
+                          JovxFamilyStrings.addedOn('${added.day}/${added.month}/${added.year}'),
+                          style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 11),
+                        ),
+                    ],
                   ),
-                  const SizedBox(height: 2),
-                  Text(account.phone, textDirection: TextDirection.ltr, style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12)),
-                  if (added != null)
-                    Text(
-                      JovxFamilyStrings.addedOn('${added.day}/${added.month}/${added.year}'),
-                      style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 11),
-                    ),
-                ],
-              ),
+                ),
+              ],
             ),
-            PopupMenuButton<bool>(
-              tooltip: JovxFamilyStrings.memberMenu,
-              onSelected: (remove) => remove ? onRemove() : onResetPin(),
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: false, child: Text(JovxFamilyStrings.resetPin)),
-                PopupMenuItem(value: true, child: Text(JovxFamilyStrings.removeAction)),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: Key('family-reset-${account.id}'),
+                    onPressed: onResetPin,
+                    icon: const Icon(Icons.lock_reset_outlined, size: 18),
+                    label: const Text(JovxFamilyStrings.resetPin),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: Key('family-remove-${account.id}'),
+                    onPressed: onRemove,
+                    icon: const Icon(Icons.delete_outline, size: 18),
+                    label: const Text(JovxFamilyStrings.remove),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: scheme.error,
+                      side: BorderSide(color: scheme.error.withValues(alpha: .45)),
+                    ),
+                  ),
+                ),
               ],
             ),
           ],

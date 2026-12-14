@@ -192,6 +192,8 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
         builder: (_) => FamilyScreen(
           isFamilyAccount: widget.controller.member?.isFamily == true,
           memberNumber: widget.controller.member?.memberNumber ?? '',
+          // The holder's button here says "add": the form opens when a seat is free.
+          openAdd: widget.controller.member?.isFamily != true,
         ),
       ),
     );
