@@ -119,6 +119,7 @@ public class FamilyAccountService {
     if (wait > 0) throw DomainException.rateLimited("RATE_LIMITED", wait);
     return tx.execute(s -> {
       actors.requireRole(actor, sid, "MEMBER");
+      PinPolicy.requireAcceptableForCreation(r.pin());
       // The row lock orders two additions of one holder, so the slot count cannot be passed.
       Member holder = repository.memberForUpdate(actor).orElseThrow(FamilyAccountService::noMember);
       var earlier = families.byRequest(actor, r.requestId());
@@ -150,6 +151,7 @@ public class FamilyAccountService {
   public void resetPin(UUID actor, UUID sid, UUID account, FamilyPinRequest r) {
     tx.executeWithoutResult(s -> {
       actors.requireRole(actor, sid, "MEMBER");
+      PinPolicy.requireAcceptableForCreation(r.pin());
       repository.memberForUpdate(actor).orElseThrow(FamilyAccountService::noMember);
       families.find(account).filter(f -> f.holder().equals(actor) && f.removedAt() == null)
           .orElseThrow(() -> fail(Kind.NOT_FOUND, "FAMILY_ACCOUNT_NOT_FOUND"));

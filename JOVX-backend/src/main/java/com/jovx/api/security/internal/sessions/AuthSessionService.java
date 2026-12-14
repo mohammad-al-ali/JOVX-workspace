@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.jovx.api.security.api.LoginEligibility;
 import com.jovx.api.security.api.LoginIdentifier;
 import com.jovx.api.security.internal.accounts.InternationalPhone;
+import com.jovx.api.security.internal.accounts.SixDigitPinEncoder;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -188,9 +189,8 @@ public final class AuthSessionService implements com.jovx.api.security.api.Admin
      */
     public void changeOwnPin(UUID accountId, UUID sessionId, String currentPin, String newPin) {
         if (newPin == null || !newPin.matches("[0-9]{6}")) throw new AuthFailure(400, "INVALID_PIN");
-        // Answered only after the current PIN was checked and counted, and the same whether that check passed:
-        // the refusal neither skips the check nor tells whether it would have passed.
-        AuthFailure weak = AuthFailure.weakPinOrNull(newPin);
+        // Input validation like the check above (a weak PIN is PIN_TOO_WEAK): before anything is read, compared or counted.
+        SixDigitPinEncoder.validateForCreation(newPin);
         Outcome outcome = tx.execute(status -> {
             Account account = byId(accountId);
             Instant now = clock.instant();
@@ -203,10 +203,8 @@ public final class AuthSessionService implements com.jovx.api.security.api.Admin
                 Instant lockedUntil = attempts >= settings.maxPinAttempts() ? now.plus(settings.pinLockDuration()) : null;
                 jdbc.update("UPDATE users SET failed_pin_attempts=?,locked_until=? WHERE id=?", attempts, timestamp(lockedUntil), account.id().toString());
                 audit(account.id(), "PIN_CHANGE_FAILURE", sessionId);
-                if (weak != null) return Outcome.fail(weak);
                 return Outcome.fail(lockedUntil == null ? new AuthFailure(400, "CURRENT_PIN_INCORRECT") : locked(now, lockedUntil));
             }
-            if (weak != null) return Outcome.fail(weak); // nothing written, counters and sessions as they were
             if (pins.matches(newPin, account.hash())) return Outcome.fail(new AuthFailure(400, "PIN_UNCHANGED"));
             jdbc.update("UPDATE users SET pin_hash=?,pin_changed_at=?,failed_pin_attempts=0,locked_until=NULL WHERE id=?",
                 pins.encode(newPin), timestamp(now), account.id().toString());

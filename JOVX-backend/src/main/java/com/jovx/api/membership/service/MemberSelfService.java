@@ -46,6 +46,8 @@ public class MemberSelfService {
 
   /** A retry after a lost answer is ACCOUNT_ALREADY_CLAIMED. */
   public ClaimResult claim(ClaimRequest r) {
+    // Input validation: before the card is read, so a weak PIN says nothing about the card or the phone.
+    PinPolicy.requireAcceptableForCreation(r.pin());
     return tx.execute(s -> {
       String code = Terms.cardCode(r.cardCode());
       if (code == null) throw fail(Kind.INVALID, CLAIM_REJECTED);
