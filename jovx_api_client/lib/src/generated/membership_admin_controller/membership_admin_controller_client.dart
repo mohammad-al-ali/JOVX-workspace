@@ -136,6 +136,9 @@ abstract class MembershipAdminControllerClient {
     );
   }
 
+  /// Reset a member's PIN
+  ///
+  /// Replaces the PIN, clears the lockout, ends every session and retires the recovery code. 400 INVALID_REQUEST or PIN_TOO_WEAK (the chosen PIN is too easy to guess); 404 MEMBER_NOT_FOUND; 409 MEMBER_NOT_CLAIMED or TARGET_MUST_BE_MEMBER.
   @PUT('/api/v1/admin/members/{memberId}/pin')
   @Headers({'Content-Type': 'application/json'})
   Future<void> resetPin1({

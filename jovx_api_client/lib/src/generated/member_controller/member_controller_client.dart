@@ -272,7 +272,7 @@ abstract class MemberControllerClient {
 
   /// Set the first PIN with the physical card
   ///
-  /// The member keeps the recovery code printed with the card, and recoveryCode is null. Only a membership sold before cards carried a code gets its first one here, shown once. A repeated call is 409 ACCOUNT_ALREADY_CLAIMED. 400 CARD_CLAIM_REJECTED or INVALID_REQUEST; 409 CARD_SUSPENDED; 413 REQUEST_TOO_LARGE; 429 RATE_LIMITED.
+  /// The member keeps the recovery code printed with the card, and recoveryCode is null. Only a membership sold before cards carried a code gets its first one here, shown once. A repeated call is 409 ACCOUNT_ALREADY_CLAIMED. 400 CARD_CLAIM_REJECTED, PIN_TOO_WEAK (the chosen PIN is too easy to guess; the card is not claimed) or INVALID_REQUEST; 409 CARD_SUSPENDED; 413 REQUEST_TOO_LARGE; 429 RATE_LIMITED.
   @POST('/api/v1/member/claim')
   @Headers({'Content-Type': 'application/json'})
   Future<ClaimResult> claim({

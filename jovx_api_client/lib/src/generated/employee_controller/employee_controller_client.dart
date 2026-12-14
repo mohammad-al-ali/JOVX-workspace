@@ -188,6 +188,9 @@ abstract class EmployeeControllerClient {
     );
   }
 
+  /// Replace an employee's PIN
+  ///
+  /// Owning partner only; the employee's sessions end. Errors: 400 INVALID_REQUEST or PIN_TOO_WEAK (the chosen PIN is too easy to guess); 404 EMPLOYEE_NOT_FOUND.
   @PUT('/api/v1/partner/employees/{userId}/pin')
   @Headers({'Content-Type': 'application/json'})
   Future<void> pin({
@@ -338,6 +341,9 @@ abstract class EmployeeControllerClient {
     );
   }
 
+  /// Create an employee account
+  ///
+  /// Errors: 400 INVALID_REQUEST, INVALID_PHONE_NUMBER, INVALID_EMPLOYEE_STORE or PIN_TOO_WEAK (the chosen PIN is too easy to guess).
   @POST('/api/v1/partner/employees')
   @Headers({'Content-Type': 'application/json'})
   Future<EmployeeCreatedResponse> create1({

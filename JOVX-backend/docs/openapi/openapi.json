@@ -744,6 +744,8 @@
     "/api/v1/partner/employees/{userId}/pin" : {
       "put" : {
         "tags" : [ "employee-controller" ],
+        "summary" : "Replace an employee's PIN",
+        "description" : "Owning partner only; the employee's sessions end. Errors: 400 INVALID_REQUEST or PIN_TOO_WEAK (the chosen PIN is too easy to guess); 404 EMPLOYEE_NOT_FOUND.",
         "operationId" : "pin",
         "parameters" : [ {
           "name" : "userId",
@@ -1830,7 +1832,7 @@
       "put" : {
         "tags" : [ "family-account-controller" ],
         "summary" : "Give a family account a new PIN",
-        "description" : "For a forgotten PIN: the holder chooses six digits and hands them over. The account is signed out everywhere and its lockout ends. A family account that knows its PIN changes it itself with PUT /account/pin. 400 INVALID_REQUEST; 404 FAMILY_ACCOUNT_NOT_FOUND, also for a removed account and for another holder's.",
+        "description" : "For a forgotten PIN: the holder chooses six digits and hands them over. The account is signed out everywhere and its lockout ends. A family account that knows its PIN changes it itself with PUT /account/pin. 400 INVALID_REQUEST or PIN_TOO_WEAK (the chosen PIN is too easy to guess); 404 FAMILY_ACCOUNT_NOT_FOUND, also for a removed account and for another holder's.",
         "operationId" : "resetFamilyAccountPin",
         "parameters" : [ {
           "name" : "accountId",
@@ -3814,6 +3816,8 @@
     "/api/v1/admin/partners/{partnerId}/pin" : {
       "put" : {
         "tags" : [ "partner-management-controller" ],
+        "summary" : "Reset a partner's PIN",
+        "description" : "Replaces the PIN, clears the lockout and ends every session of the partner. Errors: 400 INVALID_REQUEST or PIN_TOO_WEAK (the chosen PIN is too easy to guess), 404 PARTNER_NOT_FOUND, 409 TARGET_MUST_BE_PARTNER.",
         "operationId" : "resetPin",
         "parameters" : [ {
           "name" : "partnerId",
@@ -4299,6 +4303,8 @@
     "/api/v1/admin/members/{memberId}/pin" : {
       "put" : {
         "tags" : [ "membership-admin-controller" ],
+        "summary" : "Reset a member's PIN",
+        "description" : "Replaces the PIN, clears the lockout, ends every session and retires the recovery code. 400 INVALID_REQUEST or PIN_TOO_WEAK (the chosen PIN is too easy to guess); 404 MEMBER_NOT_FOUND; 409 MEMBER_NOT_CLAIMED or TARGET_MUST_BE_MEMBER.",
         "operationId" : "resetPin_1",
         "parameters" : [ {
           "name" : "memberId",
@@ -5182,7 +5188,7 @@
       "put" : {
         "tags" : [ "account-controller" ],
         "summary" : "Change the signed-in account's own PIN",
-        "description" : "For a member, a partner and a family account. Checks the current PIN, stores the new one and ends every session of the account, this one included: sign in again with the new PIN. 400 CURRENT_PIN_INCORRECT, PIN_UNCHANGED, INVALID_PIN or INVALID_REQUEST; 423 ACCOUNT_LOCKED, with Retry-After (wrong current PINs count toward the login lockout); 403 FORBIDDEN for other roles.",
+        "description" : "For a member, a partner and a family account. Checks the current PIN, stores the new one and ends every session of the account, this one included: sign in again with the new PIN. 400 CURRENT_PIN_INCORRECT, PIN_UNCHANGED, PIN_TOO_WEAK (the new PIN is too easy to guess; it is answered after the current PIN was checked and counted, and the same whether that PIN was right), INVALID_PIN or INVALID_REQUEST; 423 ACCOUNT_LOCKED, with Retry-After (wrong current PINs count toward the login lockout); 403 FORBIDDEN for other roles.",
         "operationId" : "changePin",
         "requestBody" : {
           "content" : {
@@ -6492,6 +6498,8 @@
       },
       "post" : {
         "tags" : [ "employee-controller" ],
+        "summary" : "Create an employee account",
+        "description" : "Errors: 400 INVALID_REQUEST, INVALID_PHONE_NUMBER, INVALID_EMPLOYEE_STORE or PIN_TOO_WEAK (the chosen PIN is too easy to guess).",
         "operationId" : "create_1",
         "requestBody" : {
           "content" : {
@@ -7611,7 +7619,7 @@
       "post" : {
         "tags" : [ "family-account-controller" ],
         "summary" : "Create a sign-in account for a family member",
-        "description" : "The holder chooses the name, the phone and a six-digit PIN and hands them over; the account signs in with that phone and uses the holder's card. requestId makes retries safe: the same request returns the same account. 400 INVALID_REQUEST or INVALID_PHONE_NUMBER; 404 MEMBER_NOT_FOUND; 409 MEMBERSHIP_EXPIRED, FAMILY_SLOTS_FULL, PHONE_ALREADY_REGISTERED or REQUEST_ID_REUSED (the request id of an account that was removed since, or sent again with another phone: use a new id whenever the form changes); 429 RATE_LIMITED after 10 calls in 24 hours.",
+        "description" : "The holder chooses the name, the phone and a six-digit PIN and hands them over; the account signs in with that phone and uses the holder's card. requestId makes retries safe: the same request returns the same account. 400 INVALID_REQUEST, PIN_TOO_WEAK (the chosen PIN is too easy to guess) or INVALID_PHONE_NUMBER; 404 MEMBER_NOT_FOUND; 409 MEMBERSHIP_EXPIRED, FAMILY_SLOTS_FULL, PHONE_ALREADY_REGISTERED or REQUEST_ID_REUSED (the request id of an account that was removed since, or sent again with another phone: use a new id whenever the form changes); 429 RATE_LIMITED after 10 calls in 24 hours.",
         "operationId" : "createFamilyAccount",
         "requestBody" : {
           "content" : {
@@ -7691,7 +7699,7 @@
       "post" : {
         "tags" : [ "member-controller" ],
         "summary" : "Set the first PIN with the physical card",
-        "description" : "The member keeps the recovery code printed with the card, and recoveryCode is null. Only a membership sold before cards carried a code gets its first one here, shown once. A repeated call is 409 ACCOUNT_ALREADY_CLAIMED. 400 CARD_CLAIM_REJECTED or INVALID_REQUEST; 409 CARD_SUSPENDED; 413 REQUEST_TOO_LARGE; 429 RATE_LIMITED.",
+        "description" : "The member keeps the recovery code printed with the card, and recoveryCode is null. Only a membership sold before cards carried a code gets its first one here, shown once. A repeated call is 409 ACCOUNT_ALREADY_CLAIMED. 400 CARD_CLAIM_REJECTED, PIN_TOO_WEAK (the chosen PIN is too easy to guess; the card is not claimed) or INVALID_REQUEST; 409 CARD_SUSPENDED; 413 REQUEST_TOO_LARGE; 429 RATE_LIMITED.",
         "operationId" : "claim",
         "requestBody" : {
           "content" : {
@@ -8306,7 +8314,7 @@
       "post" : {
         "tags" : [ "recovery-code-controller" ],
         "summary" : "Reset a forgotten member PIN with the recovery code",
-        "description" : "Public and rate limited. username is the phone or member number. On success every session ends and the recovery code stays valid: it is the one printed with the card. recoveryCode in the answer repeats that same code for app versions that expect one; new clients ignore it. 400 INVALID_RECOVERY for every refusal (unknown account, wrong or missing code, account that cannot recover, recovery paused after repeated attempts); 400 INVALID_REQUEST for a malformed body or PIN; 503 RECOVERY_BUSY, with Retry-After, when too many resets are being checked at once.",
+        "description" : "Public and rate limited. username is the phone or member number. On success every session ends and the recovery code stays valid: it is the one printed with the card. recoveryCode in the answer repeats that same code for app versions that expect one; new clients ignore it. 400 INVALID_RECOVERY for every refusal (unknown account, wrong or missing code, account that cannot recover, recovery paused after repeated attempts); 400 PIN_TOO_WEAK when the new PIN is too easy to guess (answered after the code was checked and the attempt counted, and the same whether the code was right, so it says nothing about the code; the PIN is not changed); 400 INVALID_REQUEST for a malformed body or PIN; 503 RECOVERY_BUSY, with Retry-After, when too many resets are being checked at once.",
         "operationId" : "recoverPin",
         "requestBody" : {
           "content" : {
@@ -9739,6 +9747,8 @@
       },
       "post" : {
         "tags" : [ "partner-controller" ],
+        "summary" : "Register a partner with its first store",
+        "description" : "The account and the first store stay PENDING until activation. Errors: 400 INVALID_REQUEST, INVALID_PHONE_NUMBER, INVALID_LOCATION_OR_CATEGORY or PIN_TOO_WEAK (the chosen PIN is too easy to guess); 409 CONFLICT when the phone is already registered.",
         "operationId" : "create_2",
         "requestBody" : {
           "content" : {
