@@ -65,7 +65,7 @@ what they should see, and what to send back. The owner is not a DevOps specialis
 | Scratch and win | Not released (`JOVX_DAILY_SCRATCH` is false). Message: «امسح واربح قريباً. خلّيك قريب لتكون أول الرابحين» |
 | Bottom bar | Right to left: home, partners, **card** (centre), store, watch-and-earn. Tap the card = QR sheet; hold 600 ms = card details. |
 | Offline card code | Generated on the phone, works 7 days without internet, one device per member. |
-| Biggest discounts | Server ranks them: no category priority, featured partners first. Tapping a card opens a details sheet. |
+| Biggest discounts | Server ranks them (owner decision 2026-12-14): the 4 biggest-discount partners are always in, the other 4 places go to all remaining partners in daily turns, shown biggest discount first; no category rule; `featured` is always false. Tapping a card opens a details sheet. |
 | Discount strip | Swipes by finger or mouse, rests card by card, dots underneath. |
 | View all | Opens with the same first 8 in Home order, then the rest without repeats. Category chips stay; one category is biggest first. |
 | Featured partners | Replace "most viewed" on Home (2026-12-04): a swiped strip of up to 6 gold, silver, bronze partners from the server, hidden while there are none; "view all" opens the partners page on «مميزون». |
