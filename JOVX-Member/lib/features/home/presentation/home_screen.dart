@@ -374,12 +374,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       padding: const EdgeInsets.only(bottom: 16),
                       onOpen: (ad) => openSponsoredAd(context, controller, ad),
                     ),
-                    DailyRewardHomeCard(
-                      key: ValueKey(
-                        'daily-reward-${controller.sessions.memberIdentity}',
-                      ),
-                      controller: controller,
-                    ),
+                    const DailyRewardHomeCard(),
                     HomeDiscountsSection(
                       controller: discounts,
                       onSeeAll: () {

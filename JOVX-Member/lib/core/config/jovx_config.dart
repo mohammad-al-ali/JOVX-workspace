@@ -16,13 +16,5 @@ class JovxConfig {
     'JOVX_DUKKAN_EXPERIMENTAL',
     defaultValue: true,
   );
-
-  // "Scratch and win" is not released yet: the Home card stays visible but only
-  // announces that it is coming. Build with --dart-define=JOVX_DAILY_SCRATCH=true
-  // to turn the real flow back on.
-  static const dailyScratchReleased = bool.fromEnvironment(
-    'JOVX_DAILY_SCRATCH',
-    defaultValue: false,
-  );
 }
 

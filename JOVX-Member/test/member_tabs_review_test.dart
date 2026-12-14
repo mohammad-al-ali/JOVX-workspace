@@ -182,12 +182,20 @@ void main() {
     await closeShell(tester);
   });
 
-  testWidgets('grocery order push actions open nothing', (tester) async {
+  testWidgets('retired push actions open nothing', (tester) async {
     final shell = await pumpShell(tester);
     final context = tester.element(find.byType(AppShell));
     final controller = tester.widget<AppShell>(find.byType(AppShell)).controller;
 
-    for (final action in ['grocery_order', 'grocery_orders', 'order']) {
+    for (final action in [
+      'grocery_order',
+      'grocery_orders',
+      'order',
+      'prize',
+      'rewards',
+      'watch',
+      'rewarded_watch',
+    ]) {
       expect(
         await openNotificationPayload(context, controller, {
           'action_type': action,

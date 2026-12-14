@@ -1,5 +1,4 @@
 import '../../../core/utils/jovx_week.dart';
-import '../../../core/widgets/catalog_product_image.dart';
 import '../../../core/storage/session_store.dart';
 import 'package:flutter/material.dart';
 
@@ -8,14 +7,11 @@ import '../../../core/app/jovx_controller.dart';
 import '../../../core/widgets/jovx_skeleton.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
-import '../../daily_rewards/presentation/daily_prizes_screen.dart';
 import '../data/points_repository.dart';
 import '../domain/points_models.dart';
 import 'points_view_state.dart';
 import 'package:jovx_flutter_clean/core/utils/jovx_currency.dart';
-import '../../../core/widgets/jovx_dialogs.dart';
 import '../../../core/design/jovx_spacing.dart';
-import '../../../core/widgets/jovx_snack.dart';
 
 class PointsScreen extends StatefulWidget {
   final JovxController? controller;
@@ -50,7 +46,6 @@ class _PointsScreenState extends State<PointsScreen>
     if (historyRoute != null && historyRoute.isActive && mounted) {
       Navigator.of(context).removeRoute(historyRoute);
     }
-    redeemingProduct = '';
     _loadGeneration++;
     _requestRunning = false;
     snapshot = null;
@@ -63,7 +58,6 @@ class _PointsScreenState extends State<PointsScreen>
   bool loading = true;
   bool refreshing = false;
   String error = '';
-  String redeemingProduct = '';
 
   @override
   void initState() {
@@ -162,9 +156,6 @@ class _PointsScreenState extends State<PointsScreen>
         ),
       );
     }
-    final rewards =
-        data?.rewards.where((reward) => reward.pointsPrice > 0).toList() ??
-        const <PointsReward>[];
 
     return Scaffold(
       appBar: AppBar(
@@ -214,46 +205,6 @@ class _PointsScreenState extends State<PointsScreen>
                   ],
                   if (data != null) ...[
                     _pointsHero(data),
-                    const SizedBox(height: 22),
-                    _sectionHeader(
-                      'منتجات ومكافآت بالنقاط',
-                      _view(data).redemptionLabel,
-                      Icons.stars_rounded,
-                    ),
-                    const SizedBox(height: 10),
-                    if (rewards.isEmpty)
-                      _emptyRewards()
-                    else
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final scale =
-                              MediaQuery.textScalerOf(context).scale(14) / 14;
-                          final columns =
-                              constraints.maxWidth < 300 || scale > 1.3 ? 1 : 2;
-                          return Column(
-                            children: [
-                              for (var start = 0; start < rewards.length; start += columns) ...[
-                                if (start > 0) const SizedBox(height: 12),
-                                IntrinsicHeight(
-                                  child: Row(
-                                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                                    children: [
-                                      for (var offset = 0; offset < columns; offset++) ...[
-                                        if (offset > 0) const SizedBox(width: 12),
-                                        Expanded(
-                                          child: start + offset < rewards.length
-                                              ? _rewardCard(rewards[start + offset], data)
-                                              : const SizedBox.shrink(),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ],
-                          );
-                        },
-                      ),
                   ],
                 ],
               ),
@@ -377,12 +328,6 @@ class _PointsScreenState extends State<PointsScreen>
           view.earningLabel,
           view.storeEarning || view.partnerEarning,
           key: const Key('points-earning-state'),
-        ),
-        const SizedBox(height: 6),
-        _statusLine(
-          view.redemptionLabel,
-          view.redemptionBlock == null,
-          key: const Key('points-redemption-state'),
         ),
       ],
     );
@@ -806,25 +751,6 @@ class _PointsScreenState extends State<PointsScreen>
                       ],
                     ),
                   ),
-                  if (widget.historyOnly)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                      child: Card(
-                        child: ListTile(
-                          key: const Key('points-daily-prizes'),
-                          leading: const Icon(Icons.redeem),
-                          title: const Text('جوائزي اليومية'),
-                          subtitle: const Text('تفاصيل الجوائز ورموز الاستلام'),
-                          trailing: const Icon(Icons.chevron_left),
-                          onTap: () => Navigator.push(
-                            sheetContext,
-                            MaterialPageRoute(
-                              builder: (_) => const DailyPrizesScreen(),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
                   SizedBox(
                     height: 46,
                     child: ListView(
@@ -1042,238 +968,6 @@ class _PointsScreenState extends State<PointsScreen>
     );
   }
 
-  Widget _rewardCard(PointsReward reward, PointsSnapshot data) {
-    final price = reward.pointsPrice;
-    final collected = data.balance.clamp(0, price > 0 ? price : 0).toInt();
-    final missing = (price - collected).clamp(0, price > 0 ? price : 0).toInt();
-    final progress = price > 0
-        ? (collected / price).clamp(0.0, 1.0).toDouble()
-        : 0.0;
-    final reason = _view(
-      data,
-    ).rewardBlock(reward, busy: redeemingProduct.isNotEmpty);
-    return Container(
-      key: Key('reward-${reward.productCode}'),
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFE4E9E3)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AspectRatio(
-            aspectRatio: 1,
-            child: ColoredBox(
-              color: const Color(0xFFF3F2EB),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  CatalogProductImage(
-                    productCode: reward.productCode,
-                    imageUrl: reward.imageUrl,
-                    fit: BoxFit.contain,
-                    fallbackBuilder: _rewardFallback,
-                  ),
-                  PositionedDirectional(
-                    top: 10,
-                    start: 10,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: JovxColors.evergreen,
-                        borderRadius: BorderRadius.circular(JovxRadii.lg),
-                      ),
-                      child: const Text(
-                        'بالنقاط',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Expanded(child: Padding(
-            padding: const EdgeInsets.all(JovxSpacing.sm),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  height: MediaQuery.textScalerOf(context).scale(14) * 2.8,
-                  child: Text(
-                    reward.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: JovxColors.evergreen,
-                      fontSize: 14,
-                      height: 1.4,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  reward.sellerName.isEmpty
-                      ? 'مكافأة من متجر النقاط'
-                      : reward.sellerName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: JovxColors.gray,
-                    fontSize: 11,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '${_number(price)} نقطة',
-                  style: const TextStyle(
-                    color: JovxColors.evergreen,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'جمعت ${_number(collected)} من ${_number(price)}',
-                  style: const TextStyle(
-                    color: JovxColors.gray,
-                    fontSize: 11,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(JovxRadii.pill),
-                  child: LinearProgressIndicator(
-                    key: Key('reward-progress-${reward.productCode}'),
-                    value: progress,
-                    minHeight: 6,
-                    color: JovxColors.emerald,
-                    backgroundColor: JovxColors.mintSoft,
-                    semanticsLabel:
-                        'تقدم جمع نقاط المكافأة: ${_number(collected)} من ${_number(price)} نقطة',
-                    semanticsValue: (progress * 100).round().toString(),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  missing > 0
-                      ? 'تحتاج ${_number(missing)} نقطة'
-                      : 'اكتملت نقاط المكافأة',
-                  style: const TextStyle(
-                    color: JovxColors.evergreen,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                if (reason != null) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    reason,
-                    key: Key('reward-reason-${reward.productCode}'),
-                    style: const TextStyle(
-                      color: JovxColors.gray,
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
-                const Spacer(),
-                const SizedBox(height: 10),
-                FilledButton(
-                  key: Key('redeem-${reward.productCode}'),
-                  onPressed: reason == null ? () => _redeem(reward) : null,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: JovxColors.evergreen,
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(0, 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: redeemingProduct == reward.productCode
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Text(
-                          'استبدال',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                ),
-              ],
-            ),
-          )),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _redeem(PointsReward reward) async {
-    final account = _accountGeneration;
-    bool currentAccount() => mounted && account == _accountGeneration;
-    final data = snapshot;
-    if (data == null ||
-        _view(data).rewardBlock(reward, busy: redeemingProduct.isNotEmpty) !=
-            null)
-      return;
-    final approved = await showJovxConfirm(context, title: 'تأكيد الاستبدال', body: 'سيتم خصم ${_number(reward.pointsPrice)} نقطة مقابل ${reward.name}. العملية تسجل فوراً في محفظتك.', confirmText: 'تأكيد', cancelText: 'إلغاء');
-    if (approved != true || !currentAccount()) return;
-    final current = snapshot;
-    if (current == null ||
-        _view(current).rewardBlock(reward, busy: redeemingProduct.isNotEmpty) !=
-            null)
-      return;
-
-    setState(() => redeemingProduct = reward.productCode);
-    try {
-      final result = await repository.redeemStoreProduct(
-        productCode: reward.productCode,
-      );
-      if (!currentAccount()) return;
-      final orderNumber = (result['order_number'] ?? '').toString();
-      showJovxSnack(context, orderNumber.isEmpty
-                ? 'تم استبدال النقاط بنجاح.'
-                : 'تم الاستبدال بنجاح · الطلب $orderNumber');
-      await load(refresh: true);
-    } on JovxApiException catch (e) {
-      if (!currentAccount()) return;
-      showJovxSnack(context, pointsErrorText(e));
-    } catch (_) {
-      if (!currentAccount()) return;
-      showJovxSnack(context, 'تعذر تأكيد الاستبدال. حدّث الرصيد والسجل قبل المحاولة مجددًا.');
-    } finally {
-      if (currentAccount()) setState(() => redeemingProduct = '');
-    }
-  }
-
-  Widget _rewardFallback() {
-    return const DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-          colors: [JovxColors.mintSoft, Colors.white],
-        ),
-      ),
-      child: Center(
-        child: Icon(Icons.stars_rounded, color: JovxColors.emerald),
-      ),
-    );
-  }
-
   // Retained for the explicitly deferred V2 missions migration.
   // ignore: unused_element
   Widget _missionCard(PointsMission mission) {
@@ -1416,34 +1110,6 @@ class _PointsScreenState extends State<PointsScreen>
                   ),
                 ],
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _emptyRewards() {
-    return const Card(
-      child: Padding(
-        padding: EdgeInsets.all(22),
-        child: Column(
-          children: [
-            Icon(Icons.stars_rounded, color: JovxColors.emerald, size: 42),
-            SizedBox(height: 8),
-            Text(
-              'لا توجد منتجات أو مكافآت بالنقاط حالياً',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: JovxColors.evergreen,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            SizedBox(height: 5),
-            Text(
-              'عند إضافة مكافآت JOVX ستظهر هون تلقائياً.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: JovxColors.gray),
             ),
           ],
         ),

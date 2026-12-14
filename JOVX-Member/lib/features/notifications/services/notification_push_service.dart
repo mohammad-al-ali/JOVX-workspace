@@ -15,9 +15,7 @@ import '../../../core/config/jovx_config.dart';
 import '../../../core/router/app_shell.dart';
 import '../../partners/presentation/partner_details_screen.dart';
 import '../../profile/presentation/profile_screen.dart';
-import '../../rewards/presentation/my_rewards_screen.dart';
 import '../../savings/presentation/savings_screen.dart';
-import '../../store/presentation/store_member_gate.dart';
 import '../../store/presentation/store_screen.dart';
 import '../../support/presentation/support_screen.dart';
 import '../../partner_mode/data/partner_repository.dart';
@@ -899,18 +897,10 @@ Future<bool> openNotificationPayload(
     return _openShellTab(context, 2);
   }
 
-  if (action == 'prize' || action == 'rewards') {
-    if (!controller.loggedIn) {
-      await requireStoreMemberLogin(context, controller);
-      return true;
-    }
-    if (controller.member?.isFamily == true) return false;
-    unawaited(Navigator.push<void>(
-      context,
-      MaterialPageRoute(builder: (_) => const MyRewardsScreen()),
-    ));
-    return true;
-  }
+  // The scratch, daily prizes and "my rewards" pages are removed until they
+  // are rebuilt on Spring (owner, 2026-12-14): their push actions open the app
+  // where it is, and no page.
+  if (action == 'prize' || action == 'rewards') return false;
 
   if (action == 'savings') {
     unawaited(Navigator.push<void>(

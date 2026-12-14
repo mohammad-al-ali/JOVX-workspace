@@ -26,9 +26,7 @@ void main() {
     expect(snapshot.rows.last.isCredit, isTrue);
     expect(snapshot.hasMore, isFalse);
     expect(snapshot.balanceValueSyp, 0);
-    expect(snapshot.rewards, isEmpty);
     expect(snapshot.economy.statusKnown, isTrue);
-    expect(snapshot.economy.redemptionEnabled, isFalse);
   });
 
   test('a frozen balance is visible but not available', () {

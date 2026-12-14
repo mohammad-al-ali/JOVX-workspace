@@ -62,8 +62,8 @@ what they should see, and what to send back. The owner is not a DevOps specialis
 | Money | Whole SYP. The old "100 units = 1 SYP" rule is removed; no division by 100. |
 | Home header | Greeting rows removed. Savings panel is full-bleed at the top and keeps the JOVX logo. |
 | Savings card | Tabs "توفيري" (account owner only) and "توفير عائلتي" (whole family including me). Points row stays fixed under both. Straight capsule progress bar, full when savings reach the price paid for the card; hidden when there is no price. No "remaining amount" figure. |
-| Scratch and win | Not released (`JOVX_DAILY_SCRATCH` is false). Message: «امسح واربح قريباً. خلّيك قريب لتكون أول الرابحين» |
-| Bottom bar | Right to left: home, partners, **card** (centre), store, watch-and-earn. Tap the card = QR sheet; hold 600 ms = card details. |
+| Scratch and win | An announcement only (the scratch, daily prizes and "my rewards" pages were removed 2026-12-14); a tap says: «امسح واربح قريباً. خلّيك قريب لتكون أول الرابحين» |
+| Bottom bar | Right to left: home, partners, **card** (centre), store (the watch-and-earn tab is hidden since 2026-12-14). Tap the card = QR sheet; hold 600 ms = card details. |
 | Offline card code | Generated on the phone, works 7 days without internet, one device per member. |
 | Biggest discounts | Server ranks them: no category priority, featured partners first. Tapping a card opens a details sheet. |
 | Discount strip | Swipes by finger or mouse, rests card by card, dots underneath. |

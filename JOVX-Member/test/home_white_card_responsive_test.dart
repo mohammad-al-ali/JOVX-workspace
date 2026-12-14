@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
-import 'package:jovx_flutter_clean/features/daily_rewards/domain/daily_reward_models.dart';
 import 'package:jovx_flutter_clean/features/daily_rewards/presentation/daily_reward_home_card.dart';
 import 'package:jovx_flutter_clean/features/home/presentation/home_v3_widgets.dart';
 
@@ -63,26 +61,14 @@ void main() {
     expect(find.text('—'), findsOneWidget);
     expect(find.text('0 ل.س'), findsNothing);
   });
-  testWidgets('daily reward stays visible when program is disabled', (tester) async {
-    final controller = _SignedInController();
-    controller.dailyRewardStatus = const DailyRewardStatus(
-      eligible: true, programEnabled: false, available: false,
-      alreadyPlayed: false, reason: 'program_disabled',
-    );
-    addTearDown(controller.dispose);
-    await tester.pumpWidget(MaterialApp(home: Scaffold(
-      body: DailyRewardHomeCard(controller: controller, released: true),
+  testWidgets('the daily reward card stays visible as an announcement', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(
+      body: DailyRewardHomeCard(),
     )));
     expect(find.text('امسح واربح'), findsOneWidget);
-    expect(find.text('المكافآت اليومية غير متاحة حالياً'), findsOneWidget);
+    expect(find.text('شي حلو عم يتحضّر…'), findsOneWidget);
     expect(find.text('جرّب حظك'), findsNothing);
     expect(tester.takeException(), isNull);
   });
-
-}
-
-class _SignedInController extends JovxController {
-  @override
-  bool get loggedIn => true;
 }
 
