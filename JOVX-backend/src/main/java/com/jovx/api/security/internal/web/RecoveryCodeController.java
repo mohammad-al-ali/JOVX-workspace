@@ -46,7 +46,9 @@ public class RecoveryCodeController {
             +" answer repeats that same code for app versions that expect one; new clients ignore it."
             +" 400 INVALID_RECOVERY for every refusal (unknown account, wrong or"
             +" missing code, account that cannot recover, recovery paused after repeated attempts);"
-            +" 400 INVALID_REQUEST for a malformed body or PIN; 503 RECOVERY_BUSY, with Retry-After, when too"
+            +" 400 PIN_TOO_WEAK when the new PIN is too easy to guess (answered after the code was checked and the"
+            +" attempt counted, and the same whether the code was right, so it says nothing about the code; the PIN"
+            +" is not changed); 400 INVALID_REQUEST for a malformed body or PIN; 503 RECOVERY_BUSY, with Retry-After, when too"
             +" many resets are being checked at once.")
     @ApiResponse(responseCode="200",description="OK",useReturnTypeSchema=true)
     @ApiResponse(responseCode="413",description="REQUEST_TOO_LARGE: over 4 KB",

@@ -87,6 +87,10 @@ public class MembershipAdminController {
 
   @PutMapping("/api/v1/admin/members/{memberId}/pin")
   @ResponseStatus(HttpStatus.NO_CONTENT)
+  @Operation(summary = "Reset a member's PIN",
+      description = "Replaces the PIN, clears the lockout, ends every session and retires the recovery code."
+          + " 400 INVALID_REQUEST or PIN_TOO_WEAK (the chosen PIN is too easy to guess); 404 MEMBER_NOT_FOUND;"
+          + " 409 MEMBER_NOT_CLAIMED or TARGET_MUST_BE_MEMBER.")
   public void resetPin(JwtAuthenticationToken a, @PathVariable UUID memberId, @Valid @RequestBody ResetPinRequest body) {
     service.resetPin(id(a), sid(a), memberId, body.pin());
   }

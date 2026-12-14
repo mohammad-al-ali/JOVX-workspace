@@ -131,12 +131,12 @@ class SecurityPostgresTest {
 
     @Test void aPersonsNameAndPinHashAreStoredTogetherAndLeadingZeroStillAuthenticates() {
         var store=new JdbcAccountStore(source,encoder);var id=UUID.randomUUID();
-        store.create(id,"أحمد محمد","+12025550106",AccountRole.ADMIN,"012345");
+        store.create(id,"أحمد محمد","+12025550106",AccountRole.ADMIN,"048291");
         var row=jdbc.queryForMap("SELECT name,pin_hash FROM users WHERE id=?",id.toString());
-        assertEquals("أحمد محمد",row.get("name"));assertNotEquals("012345",row.get("pin_hash"));
-        assertTrue(encoder.matches("012345",(String)row.get("pin_hash")));
+        assertEquals("أحمد محمد",row.get("name"));assertNotEquals("048291",row.get("pin_hash"));
+        assertTrue(encoder.matches("048291",(String)row.get("pin_hash")));
         assertFalse(encoder.matches("12345",(String)row.get("pin_hash")));
-        assertThrows(IllegalArgumentException.class,()->store.create(UUID.randomUUID()," ","+12025550107",AccountRole.ADMIN,"012345"));
+        assertThrows(IllegalArgumentException.class,()->store.create(UUID.randomUUID()," ","+12025550107",AccountRole.ADMIN,"048291"));
     }
 
     @Test void migrationIsValidAndRepeatableWithoutReapplyingDdl() {
@@ -153,7 +153,7 @@ class SecurityPostgresTest {
 
     @Test void baselineRejectsInvalidStatesAndRoleLevelsWithoutLosingExistingAccounts() {
         UUID id=UUID.randomUUID();
-        new JdbcAccountStore(source,encoder).create(id,"Test person","+12025550108",AccountRole.ADMIN,"012345");
+        new JdbcAccountStore(source,encoder).create(id,"Test person","+12025550108",AccountRole.ADMIN,"048291");
         assertThrows(DataAccessException.class,()->jdbc.update("UPDATE users SET status='UNKNOWN' WHERE id=?",id.toString()));
         assertEquals("ACTIVE",jdbc.queryForObject("SELECT status FROM users WHERE id=?",String.class,id.toString()));
         assertThrows(DataAccessException.class,()->jdbc.update("INSERT INTO role_permissions(role_id,permission_id,level) VALUES (2,11,'ADMIN')"));
