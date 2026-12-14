@@ -35,7 +35,15 @@ class HomeScreen extends StatefulWidget {
   final JovxController controller;
   final ValueChanged<int>? onSelectTab;
 
-  const HomeScreen({super.key, required this.controller, this.onSelectTab});
+  /// The avatar button: opens the profile page (it is not a tab).
+  final VoidCallback? onOpenProfile;
+
+  const HomeScreen({
+    super.key,
+    required this.controller,
+    this.onSelectTab,
+    this.onOpenProfile,
+  });
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -322,7 +330,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       controller: controller,
                       initialLoadDelay: const Duration(milliseconds: 1100),
                     ),
-                    onProfileTap: () => widget.onSelectTab?.call(4),
+                    onProfileTap: widget.onOpenProfile,
                   ),
                   personalSavings: savings?.personalSavings ?? 0,
                   familySavings: savings?.totalSavings ?? 0,
@@ -366,16 +374,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       padding: const EdgeInsets.only(bottom: 16),
                       onOpen: (ad) => openSponsoredAd(context, controller, ad),
                     ),
-                    DailyRewardHomeCard(
-                      key: ValueKey(
-                        'daily-reward-${controller.sessions.memberIdentity}',
-                      ),
-                      controller: controller,
-                    ),
+                    const DailyRewardHomeCard(),
                     HomeDiscountsSection(
                       controller: discounts,
                       onSeeAll: () {
-                        StoreScreen.biggestDiscountRequest.value = true;
+                        StoreScreen.requestBiggestDiscount();
                         widget.onSelectTab?.call(2);
                       },
                     ),

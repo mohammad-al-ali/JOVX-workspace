@@ -25,12 +25,10 @@ Map<String, dynamic> pointsSnapshotJson({
     'frozen_balance': frozen ? total : 0,
     'membership_active': !frozen,
     'wallet_status': frozen ? 'frozen' : 'active',
-    'redemption_enabled': false,
     'economy': const {
       'enabled': true,
       'partner_purchase_enabled': true,
       'store_purchase_enabled': false,
-      'redemption_enabled': false,
       'daily_login_enabled': false,
     },
     'rows': [for (final entry in rows) _row(entry)],

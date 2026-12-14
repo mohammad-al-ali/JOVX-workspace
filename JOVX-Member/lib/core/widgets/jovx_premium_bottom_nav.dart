@@ -8,11 +8,13 @@ import '../design/jovx_component_metrics.dart';
 import '../design/jovx_motion.dart';
 import '../design/jovx_typography.dart';
 
-/// The member shell's bar: four tabs around a raised card button.
+/// The member shell's bar: three tabs around a raised card button.
 ///
 /// In a right-to-left screen, home and partners sit to the right of the card
-/// button, the store and "watch and earn" to its left. A tap on the card button
-/// and a hold on it do different things; a ring fills while it is held.
+/// button, the store to its left, centred in its half and as wide as the
+/// others. The two halves have the same width, so the button stays in the
+/// middle. A tap on the card button and a hold on it do different things; a
+/// ring fills while it is held.
 class JovxPremiumBottomNav extends StatelessWidget {
   /// How far the card button's ring reaches above the white bar. The widget is
   /// this much taller than the bar, and that strip is transparent.
@@ -44,11 +46,6 @@ class JovxPremiumBottomNav extends StatelessWidget {
     _NavItem('الشركاء', Icons.handshake_outlined, Icons.handshake_rounded),
     _NavItem('المتجر', Icons.storefront_outlined, Icons.storefront_rounded),
     _NavItem('بطاقتي', Icons.qr_code_2_outlined, Icons.qr_code_2_rounded),
-    _NavItem(
-      'شاهد واربح',
-      Icons.ondemand_video_outlined,
-      Icons.play_circle_fill_rounded,
-    ),
   ];
 
   @override
@@ -57,7 +54,8 @@ class JovxPremiumBottomNav extends StatelessWidget {
     final inset = bottom > 0 ? bottom : 6.0;
     final barHeight = 6 + JovxComponentMetrics.navHeight + inset;
 
-    Widget tab(int index) => Expanded(
+    Widget tab(int index, {int flex = 1}) => Expanded(
+      flex: flex,
       child: _NavTab(
         item: _items[index],
         selected: index == selectedIndex,
@@ -95,11 +93,18 @@ class JovxPremiumBottomNav extends StatelessWidget {
             height: JovxComponentMetrics.navHeight,
             child: Row(
               children: [
-                tab(0),
-                tab(1),
+                Expanded(child: Row(children: [tab(0), tab(1)])),
                 const SizedBox(width: _CardButton.width),
-                tab(2),
-                tab(4),
+                // The store keeps the width of the other tabs, centred in its half.
+                Expanded(
+                  child: Row(
+                    children: [
+                      const Spacer(),
+                      tab(2, flex: 2),
+                      const Spacer(),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),

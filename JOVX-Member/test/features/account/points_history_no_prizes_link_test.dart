@@ -19,17 +19,15 @@ void main() {
     }
   }
 
-  testWidgets('points and rewards opened from the account offers the daily prizes', (tester) async {
-    await open(tester, historyOnly: true);
+  // The daily prizes page was removed until it is rebuilt on Spring (owner,
+  // 2026-12-14): the history no longer links to it from either entry.
+  for (final historyOnly in [true, false]) {
+    testWidgets('the points history has no daily prizes link (historyOnly: $historyOnly)', (tester) async {
+      await open(tester, historyOnly: historyOnly);
 
-    expect(find.byKey(const Key('points-daily-prizes')), findsOneWidget);
-    expect(find.text('جوائزي اليومية'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('the points store history is unchanged', (tester) async {
-    await open(tester, historyOnly: false);
-
-    expect(find.byKey(const Key('points-daily-prizes')), findsNothing);
-  });
+      expect(find.byKey(const Key('points-daily-prizes')), findsNothing);
+      expect(find.text('جوائزي اليومية'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

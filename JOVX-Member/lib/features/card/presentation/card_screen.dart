@@ -29,9 +29,11 @@ import '../../../core/design/jovx_spacing.dart';
 
 class CardScreen extends StatefulWidget {
   final JovxController controller;
-  final ValueChanged<int>? onSelectTab;
 
-  const CardScreen({super.key, required this.controller, this.onSelectTab});
+  /// The avatar button: opens the profile page.
+  final VoidCallback? onOpenProfile;
+
+  const CardScreen({super.key, required this.controller, this.onOpenProfile});
 
   @override
   State<CardScreen> createState() => _CardScreenState();
@@ -306,9 +308,7 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
               JovxBrandTopPanel(
                 bar: _CardTopHeader(
                   controller: widget.controller,
-                  onProfileTap: widget.onSelectTab == null
-                      ? null
-                      : () => widget.onSelectTab!(4),
+                  onProfileTap: widget.onOpenProfile,
                 ),
                 child: _MembershipCardHero(
                   memberName: member.name,

@@ -41,6 +41,10 @@ class StoreScreen extends StatefulWidget {
   /// once done.
   static final biggestDiscountRequest = ValueNotifier<bool>(false);
 
+  /// Asks the Store to open on the biggest discounts. The caller then selects
+  /// the Store tab: Home's "view all" and the push action `offers` do both.
+  static void requestBiggestDiscount() => biggestDiscountRequest.value = true;
+
   final JovxController controller;
 
   /// The product list; the screen makes and owns one when none is given.

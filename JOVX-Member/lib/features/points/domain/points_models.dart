@@ -1,7 +1,6 @@
 
 class PointsEconomy {
   final bool enabled;
-  final bool redemptionEnabled;
   final bool dailyLoginEnabled;
   final int dailyLoginPoints;
   final bool partnerPurchaseEnabled;
@@ -11,7 +10,6 @@ class PointsEconomy {
 
   const PointsEconomy({
     required this.enabled,
-    required this.redemptionEnabled,
     required this.dailyLoginEnabled,
     required this.dailyLoginPoints,
     required this.partnerPurchaseEnabled,
@@ -23,14 +21,13 @@ class PointsEconomy {
   factory PointsEconomy.fromJson(Map<String, dynamic> json) {
     return PointsEconomy(
       enabled: json['enabled'] == true,
-      redemptionEnabled: json['redemption_enabled'] == true,
       dailyLoginEnabled: json['daily_login_enabled'] == true,
       dailyLoginPoints: (json['daily_login_points'] as num?)?.toInt() ?? 1,
       partnerPurchaseEnabled: json['partner_purchase_enabled'] == true,
       storePurchaseEnabled: json['store_purchase_enabled'] == true,
       dailyMemberPointsCap: (json['daily_member_points_cap'] as num?)?.toInt() ?? 0,
       statusKnown: ['enabled', 'store_purchase_enabled',
-        'partner_purchase_enabled', 'redemption_enabled']
+        'partner_purchase_enabled']
           .every((key) => json[key] is bool),
     );
   }
@@ -112,41 +109,6 @@ class PointsEntry {
   }
 }
 
-class PointsReward {
-  final String productCode;
-  final String name;
-  final String category;
-  final int pointsPrice;
-  final int stockQty;
-  final String fulfillment;
-  final String sellerName;
-  final String imageUrl;
-
-  const PointsReward({
-    required this.productCode,
-    required this.name,
-    required this.category,
-    required this.pointsPrice,
-    required this.stockQty,
-    required this.fulfillment,
-    required this.sellerName,
-    required this.imageUrl,
-  });
-
-  factory PointsReward.fromJson(Map<String, dynamic> json) {
-    return PointsReward(
-      productCode: (json['product_code'] ?? '').toString(),
-      name: (json['name'] ?? '').toString(),
-      category: (json['category'] ?? '').toString(),
-      pointsPrice: (json['points_price'] as num?)?.toInt() ?? 0,
-      stockQty: (json['stock_qty'] as num?)?.toInt() ?? 0,
-      fulfillment: (json['fulfillment'] ?? '').toString(),
-      sellerName: (json['seller_name'] ?? '').toString(),
-      imageUrl: (json['image_url'] ?? '').toString(),
-    );
-  }
-}
-
 class PointsMission {
   final String id;
   final String title;
@@ -193,8 +155,6 @@ class PointsSnapshot {
   final PointsRule rule;
   final PointsSummary summary;
   final List<PointsEntry> rows;
-  final List<PointsReward> rewards;
-  final bool redemptionEnabled;
   final bool membershipActive;
   final String walletStatus;
   final int balanceValueSyp;
@@ -213,8 +173,6 @@ class PointsSnapshot {
     required this.rule,
     required this.summary,
     required this.rows,
-    required this.rewards,
-    required this.redemptionEnabled,
     required this.membershipActive,
     required this.walletStatus,
     required this.balanceValueSyp,
@@ -242,11 +200,6 @@ class PointsSnapshot {
           .whereType<Map>()
           .map((e) => PointsEntry.fromJson(Map<String, dynamic>.from(e)))
           .toList(),
-      rewards: (json['rewards'] as List? ?? const [])
-          .whereType<Map>()
-          .map((e) => PointsReward.fromJson(Map<String, dynamic>.from(e)))
-          .toList(),
-      redemptionEnabled: json['redemption_enabled'] == true,
       membershipActive: json['membership_active'] != false,
       walletStatus: (json['wallet_status'] ?? 'active').toString(),
       balanceValueSyp: (json['balance_value_syp'] as num?)?.toInt() ?? 0,

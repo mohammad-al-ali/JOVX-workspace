@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'package:jovx_flutter_clean/features/store/presentation/dukan_coming_soon_card.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -17,9 +16,8 @@ void main(){testWidgets('render actual IBM nested homepage card',(t)async{
  await t.pumpWidget(MaterialApp(theme:JovxPremiumTheme.light,home:Directionality(textDirection:TextDirection.rtl,child:RepaintBoundary(key:key,child:Scaffold(body:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
   const HomeV3Header(notificationBell:Icon(Icons.notifications_none)),
   const HomeSavingsCard(personalSavings:125000,familySavings:412500,cardPrice:190000,pointsBalance:1850,hasActivity:true,loading:false,unavailable:false,stale:false),
- const SizedBox(height:12), DukanComingSoonCard(onPressed: () {}),
  ])))))));
- await t.runAsync(() async {await precacheImage(const AssetImage('assets/visual_identity/dukan_al_hara_banner_v01742.webp'),key.currentContext!);});
+ await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds:200)));
  await t.pump(const Duration(seconds:2));expect(t.takeException(),isNull);
  if(Platform.environment['HOME_PREVIEW']=='1')await t.runAsync(()async{
   final image=await (key.currentContext!.findRenderObject() as RenderRepaintBoundary).toImage(pixelRatio:2);

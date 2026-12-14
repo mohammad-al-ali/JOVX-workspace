@@ -13,15 +13,14 @@ import 'package:jovx_flutter_clean/features/points/presentation/points_screen.da
 import 'package:jovx_flutter_clean/features/points/presentation/points_view_state.dart';
 
 Map<String, dynamic> fixture({bool enabled = true, bool store = true,
-    bool partner = false, bool redemption = true, bool active = true,
-    bool family = false, int balance = 79, int stock = 9}) => {
+    bool partner = false, bool active = true,
+    bool family = false, int balance = 79}) => {
   'balance': balance, 'balance_value_syp': balance * 100,
   'available_balance': active ? balance : 0, 'membership_active': active,
   'wallet_status': active ? 'active' : 'frozen',
   'membership_kind': family ? 'family' : 'primary', 'wallet_shared': family,
-  'redemption_enabled': enabled && redemption && active && !family,
   'economy': {'enabled': enabled, 'store_purchase_enabled': store,
-    'partner_purchase_enabled': partner, 'redemption_enabled': redemption,
+    'partner_purchase_enabled': partner,
     'daily_login_enabled': true, 'daily_login_points': 1},
   'rule': {'syp_per_point': 10000, 'redemption_syp_per_point': 100},
   'summary': {'earned_total': 279, 'spent_total': 200, 'entries': 12},
@@ -34,9 +33,6 @@ Map<String, dynamic> fixture({bool enabled = true, bool store = true,
       'source_type': 'STORE_REWARD_REDEMPTION',
       'created_at': '2026-09-14T09:10:00'},
   ],
-  'rewards': [{'product_code': 'voucher', 'name': 'قسيمة JOVX بقيمة 200 ل.س',
-    'seller_name': 'JOVX', 'points_price': 200, 'stock_qty': stock,
-    'fulfillment': 'digital'}],
 };
 
 class FakePointsRepository extends PointsRepository {
@@ -44,7 +40,6 @@ class FakePointsRepository extends PointsRepository {
   Object? failure;
   Completer<PointsSnapshot>? pending;
   int reads = 0;
-  int redemptions = 0;
   FakePointsRepository(Map<String, dynamic> json) : value = PointsSnapshot.fromJson(json);
   @override
   Future<PointsSnapshot> load() async {
@@ -52,11 +47,6 @@ class FakePointsRepository extends PointsRepository {
     if (failure != null) throw failure!;
     if (pending != null) return pending!.future;
     return value;
-  }
-  @override
-  Future<Map<String, dynamic>> redeemStoreProduct({required String productCode, int qty = 1}) async {
-    redemptions++;
-    return {'order_number': 'TEST'};
   }
 }
 
@@ -87,11 +77,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> rewardVisible(WidgetTester tester) async {
-    await tester.scrollUntilVisible(find.byKey(const Key('redeem-voucher')), 280,
-      scrollable: find.byType(Scrollable).first);
-    await tester.pumpAndSettle();
-  }
 
   Future<void> capture(WidgetTester tester, GlobalKey key, String name) async {
     await tester.runAsync(() async {
@@ -103,28 +88,24 @@ void main() {
     });
   }
 
-  test('all rollout combinations separate earning sources from redemption', () {
+  test('all rollout combinations give the earning label', () {
     for (final enabled in [false, true]) {
       for (final store in [false, true]) {
         for (final partner in [false, true]) {
-          for (final redemption in [false, true]) {
-            final view = PointsViewState(PointsSnapshot.fromJson(fixture(
-              enabled: enabled, store: store, partner: partner, redemption: redemption)));
-            expect(view.storeEarning, enabled && store);
-            expect(view.partnerEarning, enabled && partner);
-            expect(view.redemptionBlock == null, enabled && redemption);
-            expect(view.earningLabel.contains('متوقفة'), !(enabled && (store || partner)));
-          }
+          final view = PointsViewState(PointsSnapshot.fromJson(fixture(
+            enabled: enabled, store: store, partner: partner)));
+          expect(view.storeEarning, enabled && store);
+          expect(view.partnerEarning, enabled && partner);
+          expect(view.earningLabel.contains('متوقفة'), !(enabled && (store || partner)));
         }
       }
     }
   });
 
-  test('missing settings are unknown, not a false pause or an open redemption', () {
+  test('missing settings are unknown, not a false pause', () {
     final json = fixture()..remove('economy');
     final view = PointsViewState(PointsSnapshot.fromJson(json));
     expect(view.earningLabel, 'تعذر التحقق من حالة كسب النقاط');
-    expect(view.rewardBlock(view.data.rewards.single), isNotNull);
   });
 
   test('seller snapshot fills empty aliases without rescaling public points', () {
@@ -155,47 +136,11 @@ void main() {
     await tester.tap(find.byTooltip('إغلاق'));
     await tester.pumpAndSettle();
     await capture(tester, key, 'points-v01763-balance-ledger');
-    await rewardVisible(tester);
-    expect(find.text('جمعت 79 من 200'), findsOneWidget);
-    expect(find.text('تحتاج 121 نقطة'), findsOneWidget);
-    expect(tester.widget<LinearProgressIndicator>(find.byKey(const Key('reward-progress-voucher'))).value, .395);
-    expect(tester.widget<FilledButton>(find.byKey(const Key('redeem-voucher'))).onPressed, isNull);
-    expect(find.text('رصيدك غير كافٍ للاستبدال'), findsOneWidget);
-    await capture(tester, key, 'points-v01763-reward');
     expect(tester.takeException(), isNull);
   });
 
-  for (final scenario in <String, Map<String, dynamic>>{
-    'الاستبدال لصاحب العضوية الأساسية فقط': fixture(balance: 300, family: true),
-    'جدّد عضويتك لاستخدام النقاط': fixture(balance: 300, active: false),
-    'نفدت المكافأة حاليًا': fixture(balance: 300, stock: 0),
-    'الاستبدال متوقف مؤقتًا': fixture(balance: 300, redemption: false),
-  }.entries) {
-    testWidgets('disabled reward explains ${scenario.key}', (tester) async {
-      await mount(tester, FakePointsRepository(scenario.value));
-      await rewardVisible(tester);
-      expect(tester.widget<Text>(find.byKey(const Key('reward-reason-voucher'))).data, scenario.key);
-      expect(tester.widget<FilledButton>(find.byKey(const Key('redeem-voucher'))).onPressed, isNull);
-      expect(find.text('جمعت 200 من 200'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-  }
-
-  testWidgets('enough points enable confirmation without sending on cancel', (tester) async {
-    final repository = FakePointsRepository(fixture(balance: 200));
-    await mount(tester, repository);
-    await rewardVisible(tester);
-    expect(tester.widget<FilledButton>(find.byKey(const Key('redeem-voucher'))).onPressed, isNotNull);
-    await tester.tap(find.byKey(const Key('redeem-voucher')));
-    await tester.pumpAndSettle();
-    expect(find.text('تأكيد الاستبدال'), findsOneWidget);
-    await tester.tap(find.text('إلغاء'));
-    await tester.pumpAndSettle();
-    expect(repository.redemptions, 0);
-  });
-
-  testWidgets('refresh replaces paused flags and failed refresh blocks stale redemption', (tester) async {
-    final repository = FakePointsRepository(fixture(balance: 200, store: false, redemption: false));
+  testWidgets('refresh replaces paused flags and a failed refresh shows the error', (tester) async {
+    final repository = FakePointsRepository(fixture(balance: 200, store: false));
     await mount(tester, repository);
     await tester.tap(find.byTooltip('تفاصيل النقاط'));
     await tester.pumpAndSettle();
@@ -213,11 +158,7 @@ void main() {
     repository.failure = JovxApiException('NETWORK_ERROR');
     await tester.tap(find.byTooltip('تحديث'));
     await tester.pumpAndSettle();
-    await rewardVisible(tester);
-    expect(tester.widget<Text>(find.byKey(const Key('reward-reason-voucher'))).data,
-      'حدّث الصفحة للتحقق من إتاحة الاستبدال');
-    expect(tester.widget<FilledButton>(find.byKey(const Key('redeem-voucher'))).onPressed, isNull);
-    expect(repository.redemptions, 0);
+    expect(find.text('تعذر الاتصال بالسيرفر. تحقق من الإنترنت.'), findsOneWidget);
   });
 
   testWidgets('resuming refreshes live flags and disposal ignores pending response', (tester) async {
@@ -242,11 +183,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('320px and enlarged text keep full reward and ledger readable', (tester) async {
+  testWidgets('320px and enlarged text keep the balance and ledger readable', (tester) async {
     final key = GlobalKey();
     await mount(tester, FakePointsRepository(fixture()), width: 320, scale: 1.6, boundary: key);
-    expect(tester.takeException(), isNull);
-    await rewardVisible(tester);
     expect(tester.takeException(), isNull);
     await capture(tester, key, 'points-v01763-large-text');
   });
