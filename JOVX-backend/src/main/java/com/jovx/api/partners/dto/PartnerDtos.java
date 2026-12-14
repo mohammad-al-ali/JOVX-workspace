@@ -1,5 +1,6 @@
 package com.jovx.api.partners.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.jovx.api.partners.model.PartnerModels.*;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
@@ -227,7 +228,11 @@ public final class PartnerDtos {
       @Schema(types = {"integer", "null"}) Integer distanceMeters,
       @Schema(types = {"string", "null"}, format = "uuid") UUID partnerId,
       @Schema(types = {"number", "null"}) BigDecimal ratingAverage,
-      @Schema(types = {"integer", "null"}, format = "int32") Integer ratingCount) {}
+      @Schema(types = {"integer", "null"}, format = "int32") Integer ratingCount,
+      @JsonInclude(JsonInclude.Include.NON_NULL)
+      @Schema(description = "Whether the signed-in account marked the store's partner as a favourite (so every store"
+          + " of a favourite partner is one). Only GET /member/stores sends it; GET /public/stores leaves it out.")
+      Boolean favourite) {}
 
   /** day: the Damascus date that decides the daily order of featured partners. */
   public record PublicStorePage(

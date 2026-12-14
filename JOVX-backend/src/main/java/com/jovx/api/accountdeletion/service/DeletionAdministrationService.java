@@ -9,6 +9,7 @@ import com.jovx.api.catalog.api.ProductFavouriteErasure;
 import com.jovx.api.membership.api.MembershipErasure;
 import com.jovx.api.memberlocation.api.LocationErasure;
 import com.jovx.api.notifications.api.NotificationErasure;
+import com.jovx.api.partners.api.PartnerFavouriteErasure;
 import com.jovx.api.points.api.PointsForfeiture;
 import com.jovx.api.sales.api.SalesErasure;
 import com.jovx.api.ratings.api.RatingErasure;
@@ -47,17 +48,19 @@ public class DeletionAdministrationService {
   private final LocationErasure locations;
   private final RatingErasure ratings;
   private final ProductFavouriteErasure favourites;
+  private final PartnerFavouriteErasure partnerFavourites;
   private final TransactionTemplate tx;
   private final Clock clock;
 
   public DeletionAdministrationService(AccountDeletionRepository repository, AdministrationAccess access,
       AccountDirectory directory, MemberAccountErasure accounts, MembershipErasure membership, PointsForfeiture points,
       NotificationErasure notifications, SalesErasure sales, SupportErasure support, LocationErasure locations,
-      RatingErasure ratings, ProductFavouriteErasure favourites,
+      RatingErasure ratings, ProductFavouriteErasure favourites, PartnerFavouriteErasure partnerFavourites,
       @Qualifier("accountDeletionTransactions") TransactionTemplate tx, Clock clock) {
     this.repository = repository; this.access = access; this.directory = directory; this.accounts = accounts;
     this.membership = membership; this.points = points; this.notifications = notifications; this.sales = sales;
     this.support = support; this.locations = locations; this.ratings = ratings; this.favourites = favourites;
+    this.partnerFavourites = partnerFavourites;
     this.tx = tx; this.clock = clock;
   }
 
@@ -130,6 +133,8 @@ public class DeletionAdministrationService {
       ratings.eraseAccount(member);
       // Likewise the member's own product favourites.
       favourites.eraseAccount(member);
+      // And the member's own partner favourites.
+      partnerFavourites.eraseAccount(member);
       var completed = request.completed(actor, now);
       repository.update(completed);
       return new Completion(view(completed), picture);

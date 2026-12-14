@@ -85,6 +85,25 @@ class MigrationGuardTest {
       assertTrue(sql.contains(needed), "V36 does not contain: " + needed);
   }
 
+  /**
+   * The member stores list reads {@code partner_favourites} for every page, and account deletion and family account
+   * removal delete from it: without V40 those three fail.
+   */
+  @Test
+  void thePartnerFavouritesMigrationV40IsPresentAndCarriesWhatTheCodeReads() throws Exception {
+    var found = migrations().stream().filter(r -> Objects.requireNonNull(r.getFilename()).startsWith("V40__")).toList();
+    assertEquals(1, found.size(),
+        "V40__partner_favourites.sql is missing from src/main/resources/db/postgresql: the member stores list,"
+            + " account deletion and family account removal need it, and `backend-migrate` must apply it before"
+            + " this code reaches main");
+    var sql = new String(found.getFirst().getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+    for (String needed : List.of(
+        "SET LOCAL lock_timeout", "CREATE TABLE \"partner_favourites\"", "\"account_id\"", "\"partner_id\"",
+        "\"created_at\"", "PRIMARY KEY (\"account_id\",\"partner_id\")", "REFERENCES \"partner_owners\" (\"id\")",
+        "CREATE INDEX \"partner_favourites_ix_partner\""))
+      assertTrue(sql.contains(needed), "V40 does not contain: " + needed);
+  }
+
   /** The ads module reads and writes only V34 tables: without them every ad route fails. */
   @Test
   void theAdsMigrationV34IsPresentAndCarriesWhatTheCodeReads() throws Exception {

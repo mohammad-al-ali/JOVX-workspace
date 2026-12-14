@@ -60,6 +60,7 @@ class FamilyAdminHttpTest {
   /** Its own module and table; the removal only has to call it. */
   @MockitoBean com.jovx.api.ratings.api.RatingErasure ratings;
   @MockitoBean com.jovx.api.catalog.api.ProductFavouriteErasure favourites;
+  @MockitoBean com.jovx.api.partners.api.PartnerFavouriteErasure partnerFavourites;
   @MockitoBean AuthSessionService sessions;
   @MockitoBean AttemptLimiter limiter;
   @MockitoBean MembershipRepository memberships;
@@ -231,6 +232,7 @@ class FamilyAdminHttpTest {
     verify(notifications).eraseAccount(sara);
     verify(ratings).eraseAccount(sara);
     verify(favourites).eraseAccount(sara);
+    verify(partnerFavourites).eraseAccount(sara);
     verify(memberships).event(eq(holder), eq(staff), eq("FAMILY_ACCOUNT_REMOVED"), eq("not the family's phone"), any());
     verify(notifications).notify(eq(holder), eq("FAMILY_ACCOUNT_REMOVED"), anyString(), anyString(), eq(Map.of()), any());
 
