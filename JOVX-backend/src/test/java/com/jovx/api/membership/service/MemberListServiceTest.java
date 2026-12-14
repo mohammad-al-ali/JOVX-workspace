@@ -163,7 +163,7 @@ class MemberListServiceTest {
     when(directory.pending("MEMBER")).thenReturn(pending);
     var filter = asked(new MemberListFilter("ahmad", MembershipState.ACTIVE, false, CardStatus.ASSIGNED, gold.id()),
         40, 20);
-    assertEquals(new MemberFilter(null, hits, MembershipState.ACTIVE, NOW, gold.id(), CardStatus.ASSIGNED, false,
+    assertEquals(new MemberFilter("ahmad", hits, MembershipState.ACTIVE, NOW, gold.id(), CardStatus.ASSIGNED, false,
         pending), filter);
   }
 

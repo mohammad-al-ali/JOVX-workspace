@@ -2,6 +2,7 @@ package com.jovx.api.acceptance;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -153,15 +154,111 @@ class MemberListHttpTest {
   }
 
 
+  /** Two members: the row the database returns for the page. */
+  void aPageOfOneMember() {
+    var row = new Member(holder, "JVX-000001", planId, NOW.minus(Duration.ofDays(30)), NOW.plus(Duration.ofDays(30)));
+    when(memberships.memberPage(any(), anyInt(), anyInt())).thenReturn(List.of(row));
+    when(memberships.plans(false)).thenReturn(List.of(new Plan(planId, "Family", 1900, "SYP", 12, 2, true)));
+    when(memberships.cardsOf(any())).thenReturn(Map.of());
+    when(directory.summaries(any())).thenReturn(Map.of(holder,
+        new AccountDirectory.AccountSummary(holder, "Ahmad", "+12025550100", "ACTIVE", NOW)));
+  }
+
+  MemberFilter lastFilter(int offset, int limit) {
+    var captured = org.mockito.ArgumentCaptor.forClass(MemberFilter.class);
+    verify(memberships).memberPage(captured.capture(), eq(offset), eq(limit));
+    return captured.getValue();
+  }
+
   @Test
-  void probe() throws Exception {
-    String access = token("SUPER_ADMIN");
-    for (String path : List.of("/api/v1/admin/partners?status=BOGUS", "/api/v1/admin/partners?limit=101",
-        "/api/v1/admin/partners?limit=abc", "/api/v1/admin/partners?q=" + "a".repeat(101),
-        LIST + "?state=BOGUS", LIST + "?limit=101", LIST + "?limit=abc", LIST + "?activated=maybe",
-        LIST + "?planId=x", LIST + "?cardStatus=IN_STOCK", LIST + "?offset=-1", LIST + "?q=" + "a".repeat(101))) {
-      var r = send("GET", path, null, access);
-      System.out.println("PROBE " + path.substring(0, Math.min(60, path.length())) + " -> " + r.statusCode() + " " + r.body());
+  void theListNeedsASession() throws Exception {
+    assertEquals(401, send("GET", LIST, null, null).statusCode());
+    verifyNoInteractions(memberships, directory);
+  }
+
+  @Test
+  void onlySuperAdminOrMemberManageReachesTheList() throws Exception {
+    for (String role : List.of("MEMBER", "FAMILY_MEMBER", "PARTNER", "PARTNER_EMPLOYEE", "ADMIN", "ADMIN_EMPLOYEE"))
+      assertError(403, "FORBIDDEN", send("GET", LIST, null, token(role)));
+    for (String role : List.of("ADMIN", "ADMIN_EMPLOYEE"))
+      assertError(403, "FORBIDDEN", send("GET", LIST + "?state=ACTIVE", null, token(role, "support.manage", "partner.create")));
+    verifyNoInteractions(memberships, directory);
+  }
+
+  @Test
+  void thePermissionIsCheckedAgainInsideTheService() throws Exception {
+    doThrow(new AuthFailure(403, "FORBIDDEN")).when(sessions).require(any(), any(), any());
+    assertError(403, "FORBIDDEN", send("GET", LIST, null, token("ADMIN", "member.manage")));
+    verify(sessions).require(eq(staff), any(), eq("member.manage"));
+    verifyNoInteractions(memberships);
+  }
+
+  @Test
+  void withoutParametersTheAnswerIsTheFiftyNewestAsAJsonArray() throws Exception {
+    aPageOfOneMember();
+    for (String access : List.of(token("SUPER_ADMIN"), token("ADMIN", "member.manage"))) {
+      var response = send("GET", LIST, null, access);
+      assertEquals(200, response.statusCode(), response.body());
+      assertTrue(response.body().startsWith("[{\"id\":\"" + holder + "\",\"memberNumber\":\"JVX-000001\","
+          + "\"name\":\"Ahmad\",\"phone\":\"+12025550100\",\"planName\":\"Family\",\"expiresAt\":\""), response.body());
+      assertTrue(response.body().contains("\"state\":\"ACTIVE\",\"claimed\":true"), response.body());
     }
+    verify(sessions, times(2)).require(eq(staff), any(), eq("member.manage"));
+    var filter = lastFilterOfTwo(0, 50);
+    assertEquals(new MemberFilter(null, null, null, filter.now(), null, null, null, null), filter);
+    verify(directory, never()).searchAll(any(), any());
+    verify(directory, never()).pending(any());
+  }
+
+  MemberFilter lastFilterOfTwo(int offset, int limit) {
+    var captured = org.mockito.ArgumentCaptor.forClass(MemberFilter.class);
+    verify(memberships, times(2)).memberPage(captured.capture(), eq(offset), eq(limit));
+    return captured.getValue();
+  }
+
+  @Test
+  void everyParameterReachesTheService() throws Exception {
+    aPageOfOneMember();
+    var hits = Set.of(sara);
+    var pending = Set.of(UUID.randomUUID());
+    when(directory.searchAll("MEMBER", "ahmad")).thenReturn(hits);
+    when(directory.pending("MEMBER")).thenReturn(pending);
+    String path = LIST + "?q=ahmad&state=EXPIRED&activated=false&cardStatus=SUSPENDED&planId=" + planId
+        + "&offset=40&limit=20";
+    var response = send("GET", path, null, token("SUPER_ADMIN"));
+    assertEquals(200, response.statusCode(), response.body());
+    var filter = lastFilter(40, 20);
+    assertEquals(new MemberFilter("ahmad", hits, MembershipState.EXPIRED, filter.now(), planId, CardStatus.SUSPENDED,
+        false, pending), filter);
+  }
+
+  @Test
+  void anOffsetBeyondTheEndIsAnEmptyArray() throws Exception {
+    when(memberships.memberPage(any(), anyInt(), anyInt())).thenReturn(List.of());
+    var response = send("GET", LIST + "?offset=1000000", null, token("SUPER_ADMIN"));
+    assertEquals(200, response.statusCode(), response.body());
+    assertEquals("[]", response.body());
+  }
+
+  @Test
+  void theLimitEdgesAreAccepted() throws Exception {
+    when(memberships.memberPage(any(), anyInt(), anyInt())).thenReturn(List.of());
+    assertEquals(200, send("GET", LIST + "?limit=1", null, token("SUPER_ADMIN")).statusCode());
+    assertEquals(200, send("GET", LIST + "?limit=100&offset=0", null, token("SUPER_ADMIN")).statusCode());
+  }
+
+  /** The same answers as GET /api/v1/admin/partners gives for the same mistakes. */
+  @Test
+  void invalidValuesAreRefusedWithTheSame400AsThePartnersList() throws Exception {
+    String access = token("SUPER_ADMIN");
+    for (String bad : List.of("limit=0", "limit=101", "limit=-5", "offset=-1", "state=BOGUS", "state=active",
+        "cardStatus=IN_STOCK", "cardStatus=BOGUS", "q=" + "a".repeat(101)))
+      assertError(400, "Validation failure", send("GET", LIST + "?" + bad, null, access));
+    for (String bad : List.of("limit=abc", "offset=abc", "activated=maybe", "planId=not-a-uuid"))
+      assertError(400, "INVALID_REQUEST", send("GET", LIST + "?" + bad, null, access));
+    // Partners behaves identically for the same two kinds of mistake.
+    assertError(400, "Validation failure", send("GET", "/api/v1/admin/partners?limit=101", null, access));
+    assertError(400, "INVALID_REQUEST", send("GET", "/api/v1/admin/partners?limit=abc", null, access));
+    verifyNoInteractions(memberships, directory);
   }
 }
