@@ -122,7 +122,7 @@ abstract class RecoveryCodeControllerClient {
 
   /// Reset a forgotten member PIN with the recovery code
   ///
-  /// Public and rate limited. username is the phone or member number. On success every session ends and the recovery code stays valid: it is the one printed with the card. recoveryCode in the answer repeats that same code for app versions that expect one; new clients ignore it. 400 INVALID_RECOVERY for every refusal (unknown account, wrong or missing code, account that cannot recover, recovery paused after repeated attempts); 400 INVALID_REQUEST for a malformed body or PIN; 503 RECOVERY_BUSY, with Retry-After, when too many resets are being checked at once.
+  /// Public and rate limited. username is the phone or member number. On success every session ends and the recovery code stays valid: it is the one printed with the card. recoveryCode in the answer repeats that same code for app versions that expect one; new clients ignore it. 400 INVALID_RECOVERY for every refusal (unknown account, wrong or missing code, account that cannot recover, recovery paused after repeated attempts); 400 PIN_TOO_WEAK when the new PIN is too easy to guess (answered like a malformed PIN, before anything is checked, so it costs no attempt and says nothing about the code); 400 INVALID_REQUEST for a malformed body or PIN; 503 RECOVERY_BUSY, with Retry-After, when too many resets are being checked at once.
   @POST('/api/v1/auth/pin-reset')
   @Headers({'Content-Type': 'application/json'})
   Future<IssuedRecoveryCode> recoverPin({

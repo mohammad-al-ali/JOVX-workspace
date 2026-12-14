@@ -113,6 +113,11 @@ public class PartnerManagementController {
   @PutMapping("/api/v1/admin/partners/{partnerId}/pin")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @PreAuthorize(ADMIN_PIN)
+  @io.swagger.v3.oas.annotations.Operation(
+      summary = "Reset a partner's PIN",
+      description = "Replaces the PIN, clears the lockout and ends every session of the partner."
+          + " Errors: 400 INVALID_REQUEST or PIN_TOO_WEAK (the chosen PIN is too easy to guess), 404 PARTNER_NOT_FOUND,"
+          + " 409 TARGET_MUST_BE_PARTNER.")
   public void resetPin(
       JwtAuthenticationToken actor,
       @PathVariable UUID partnerId,

@@ -75,7 +75,7 @@ abstract class FamilyAccountControllerClient {
 
   /// Give a family account a new PIN
   ///
-  /// For a forgotten PIN: the holder chooses six digits and hands them over. The account is signed out everywhere and its lockout ends. A family account that knows its PIN changes it itself with PUT /account/pin. 400 INVALID_REQUEST; 404 FAMILY_ACCOUNT_NOT_FOUND, also for a removed account and for another holder's.
+  /// For a forgotten PIN: the holder chooses six digits and hands them over. The account is signed out everywhere and its lockout ends. A family account that knows its PIN changes it itself with PUT /account/pin. 400 INVALID_REQUEST or PIN_TOO_WEAK (the chosen PIN is too easy to guess); 404 FAMILY_ACCOUNT_NOT_FOUND, also for a removed account and for another holder's.
   @PUT('/api/v1/member/family-accounts/{accountId}/pin')
   @Headers({'Content-Type': 'application/json'})
   Future<void> resetFamilyAccountPin({
@@ -184,7 +184,7 @@ abstract class FamilyAccountControllerClient {
 
   /// Create a sign-in account for a family member
   ///
-  /// The holder chooses the name, the phone and a six-digit PIN and hands them over; the account signs in with that phone and uses the holder's card. requestId makes retries safe: the same request returns the same account. 400 INVALID_REQUEST or INVALID_PHONE_NUMBER; 404 MEMBER_NOT_FOUND; 409 MEMBERSHIP_EXPIRED, FAMILY_SLOTS_FULL, PHONE_ALREADY_REGISTERED or REQUEST_ID_REUSED (the request id of an account that was removed since, or sent again with another phone: use a new id whenever the form changes); 429 RATE_LIMITED after 10 calls in 24 hours.
+  /// The holder chooses the name, the phone and a six-digit PIN and hands them over; the account signs in with that phone and uses the holder's card. requestId makes retries safe: the same request returns the same account. 400 INVALID_REQUEST, PIN_TOO_WEAK (the chosen PIN is too easy to guess) or INVALID_PHONE_NUMBER; 404 MEMBER_NOT_FOUND; 409 MEMBERSHIP_EXPIRED, FAMILY_SLOTS_FULL, PHONE_ALREADY_REGISTERED or REQUEST_ID_REUSED (the request id of an account that was removed since, or sent again with another phone: use a new id whenever the form changes); 429 RATE_LIMITED after 10 calls in 24 hours.
   @POST('/api/v1/member/family-accounts')
   @Headers({'Content-Type': 'application/json'})
   Future<FamilyAccountView> createFamilyAccount({

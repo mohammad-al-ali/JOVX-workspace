@@ -1,5 +1,6 @@
 package com.jovx.api.acceptance;
 
+import static com.jovx.api.security.TestPins.*;
 import static org.junit.jupiter.api.Assertions.*;
 import com.jovx.api.security.internal.accounts.*;
 import java.net.URI;
@@ -38,6 +39,8 @@ class PartnerJourneyTest {
     // Four digits after +1202555 (202-555-0120 onwards): a fifth digit is not a valid number and fails the call.
     static final AtomicInteger PHONE=new AtomicInteger(120);
     static final JsonMapper JSON=JsonMapper.builder().build();
+    /** The PIN the journeys give an employee at creation; a weak PIN would be refused (see WeakPins). */
+    static final String EMPLOYEE_PIN=OK_PIN_2;
     static final Instant START=Instant.now().truncatedTo(ChronoUnit.SECONDS);
     static final TestClock TIME=new TestClock();
     static DriverManagerDataSource source;
@@ -117,7 +120,7 @@ class PartnerJourneyTest {
     record Person(UUID id,String phone){}
     Person account(AccountRole role){
         var person=new Person(UUID.randomUUID(),String.format("+1202555%04d",PHONE.getAndIncrement()));
-        accounts.create(person.id(),"Test person",person.phone(),role,"048291");return person;
+        accounts.create(person.id(),"Test person",person.phone(),role,OK_PIN);return person;
     }
     record Response(int status,JsonNode json,HttpHeaders headers) {
         String text(String field){return json.path(field).asString();}
@@ -132,14 +135,14 @@ class PartnerJourneyTest {
         var r=client.send(builder.build(),HttpResponse.BodyHandlers.ofString());
         return new Response(r.statusCode(),r.body().isBlank()?JSON.nullNode():JSON.readTree(r.body()),r.headers());
     }
-    Response login(Person person) throws Exception {return login(person.phone(),"048291");}
+    Response login(Person person) throws Exception {return login(person.phone(),OK_PIN);}
     Response login(String phone,String pin) throws Exception {return call("POST","/api/v1/auth/login",Map.of("username",phone,"password",pin),null);}
     Response refresh(String refresh) throws Exception {return call("POST","/api/v1/auth/refresh",Map.of("refresh_token",refresh),null);}
     Response session(String access) throws Exception {return call("GET","/api/v1/session",null,access);}
     String superAccess() throws Exception {var r=login(account(AccountRole.SUPER_ADMIN));assertEquals(200,r.status());return r.access();}
     Map<String,Object> registration(String phone){
         var body=new LinkedHashMap<String,Object>();
-        body.put("userName","أحمد");body.put("storeName","مطعم أحمد");body.put("categoryId",CATEGORY);body.put("phone",phone);body.put("pin","048291");
+        body.put("userName","أحمد");body.put("storeName","مطعم أحمد");body.put("categoryId",CATEGORY);body.put("phone",phone);body.put("pin",OK_PIN);
         body.put("discountPercent",10);body.put("cityId",CITY);body.put("addressId",ADDRESS);
         return body;
     }
@@ -165,13 +168,13 @@ class PartnerJourneyTest {
         body.put("cityId",city.text("id"));body.put("addressId",address.text("id"));body.put("categoryId",category.text("id"));
         var registration=call("POST","/api/v1/admin/partners",body,root);
         assertEquals(201,registration.status());assertEquals("PENDING",registration.text("status"));
-        assertEquals(401,login(phone,"048291").status());
-        activate(root,registration);assertEquals(200,login(phone,"048291").status());
+        assertEquals(401,login(phone,OK_PIN).status());
+        activate(root,registration);assertEquals(200,login(phone,OK_PIN).status());
     }
     @Test void referenceWritesRequireAdministrationCreateGrantAndRevocationIsImmediate() throws Exception {
         String root=superAccess();var admin=login(account(AccountRole.ADMIN));var owner=partner();
         String employeePhone=nextPhone();assertEquals(201,employee(owner,employeePhone,Set.of()).status());
-        String employeeToken=login(employeePhone,"012345").access();
+        String employeeToken=login(employeePhone,EMPLOYEE_PIN).access();
         var bodies=Map.of("cities",Map.of("name","ممنوع"),"categories",Map.of("name","ممنوع"),"addresses",Map.of("name","ممنوع","cityId",CITY.toString()));
         for(var entry:bodies.entrySet()){
             String path="/api/v1/reference-data/"+entry.getKey();
@@ -233,10 +236,10 @@ class PartnerJourneyTest {
         assertEquals(400,rejected.status());
         assertEquals("INVALID_PHONE_NUMBER",rejected.text("code"));
         assertFalse(rejected.json().toString().contains("912312312"));
-        assertFalse(rejected.json().toString().contains("048291"));
+        assertFalse(rejected.json().toString().contains(OK_PIN));
         assertEquals(users,jdbc.queryForObject("SELECT COUNT(*) FROM users",Integer.class));
         assertEquals(partners,jdbc.queryForObject("SELECT COUNT(*) FROM partner_owners",Integer.class));
-        var invalidLogin=login("+963912312312","048291");
+        var invalidLogin=login("+963912312312",OK_PIN);
         assertEquals(401,invalidLogin.status());
         assertEquals("INVALID_CREDENTIALS",invalidLogin.text("code"));
         body.put("phone",nextPhone());
@@ -245,10 +248,10 @@ class PartnerJourneyTest {
     @Test void adminCreatesPendingPartnerWhoCanOnlyLoginAfterExplicitActivation() throws Exception {
         String admin=superAccess(),phone=nextPhone();
         var created=create(admin,phone); assertEquals(201,created.status());assertEquals("PENDING",created.text("status"));
-        assertFalse(created.json().toString().contains("048291"));
-        assertEquals(401,login(phone,"048291").status());
+        assertFalse(created.json().toString().contains(OK_PIN));
+        assertEquals(401,login(phone,OK_PIN).status());
         activate(admin,created);activate(admin,created);
-        var signedIn=login(phone,"048291");assertEquals(200,signedIn.status());
+        var signedIn=login(phone,OK_PIN);assertEquals(200,signedIn.status());
         assertEquals("PARTNER",signedIn.json().path("account").path("role").asString());
         var context=call("GET","/api/v1/partner/context",null,signedIn.access());
         assertEquals(200,context.status());assertEquals(created.text("partnerId"),context.text("partnerId"));
@@ -301,7 +304,7 @@ class PartnerJourneyTest {
         String second=insertStore(created.text("partnerId"),"صيدلية","ACTIVE");
         insertStore(created.text("partnerId"),"موقوف","SUSPENDED");
         var other=create(admin,nextPhone());activate(admin,other);
-        var context=call("GET","/api/v1/partner/context",null,login(phone,"048291").access());
+        var context=call("GET","/api/v1/partner/context",null,login(phone,OK_PIN).access());
         assertEquals(200,context.status());assertEquals(2,context.json().path("stores").size(),"active stores only");
         assertTrue(context.json().toString().contains(second));assertFalse(context.json().toString().contains(other.text("storeId")));
     }
@@ -361,7 +364,7 @@ class PartnerJourneyTest {
     }
     @Test void roleInjectionUnsupportedRolesAndOversizedRequestsCannotAuthenticate() throws Exception {
         var person=account(AccountRole.ADMIN);
-        assertEquals(400,call("POST","/api/v1/auth/login",Map.of("username",person.phone(),"password","048291","role","SUPER_ADMIN"),null).status());
+        assertEquals(400,call("POST","/api/v1/auth/login",Map.of("username",person.phone(),"password",OK_PIN,"role","SUPER_ADMIN"),null).status());
         assertEquals(413,call("POST","/api/v1/auth/login"," ".repeat(4097),null).status());
         assertEquals(401,login(account(AccountRole.MEMBER)).status());
         assertEquals(401,login(account(AccountRole.PARTNER_EMPLOYEE)).status()); // Employee affiliation policy is intentionally not guessed.
@@ -369,17 +372,17 @@ class PartnerJourneyTest {
         assertTrue(auth.headers().allValues("set-cookie").isEmpty());
     }
     @Test void requestRateLimitIsEnforcedAndRecoversAfterConfiguredWindow() throws Exception {
-        for(int i=0;i<25;i++)assertEquals(401,login("not-a-phone","048291").status());
-        var limited=login("not-a-phone","048291");assertEquals(429,limited.status());
+        for(int i=0;i<25;i++)assertEquals(401,login("not-a-phone",OK_PIN).status());
+        var limited=login("not-a-phone",OK_PIN);assertEquals(429,limited.status());
         assertTrue(limited.headers().firstValue("Retry-After").isPresent());
-        TIME.advance(Duration.ofMinutes(15));assertEquals(401,login("not-a-phone","048291").status());
+        TIME.advance(Duration.ofMinutes(15));assertEquals(401,login("not-a-phone",OK_PIN).status());
     }
     @Test void databaseOutageIsNotReportedAsWrongPinAndDoesNotLeakSql() throws Exception {
         var person=account(AccountRole.ADMIN);
         jdbc.execute("ALTER TABLE identity_auth_rate_limits RENAME TO test_unavailable_rate_limits");
         try{
             var result=login(person);assertEquals(503,result.status());
-            assertFalse(result.json().toString().contains("SELECT"));assertFalse(result.json().toString().contains("048291"));
+            assertFalse(result.json().toString().contains("SELECT"));assertFalse(result.json().toString().contains(OK_PIN));
         }finally{jdbc.execute("ALTER TABLE test_unavailable_rate_limits RENAME TO identity_auth_rate_limits");}
     }
     @Test void protectedRequestDatabaseOutageIsNotMistakenForAnExpiredLogin() throws Exception {
@@ -442,10 +445,10 @@ class PartnerJourneyTest {
     record Partner(String access,Response created){}
     Partner partner() throws Exception {
         String admin=superAccess(),phone=nextPhone();var created=create(admin,phone);assertEquals(201,created.status());activate(admin,created);
-        var auth=login(phone,"048291");assertEquals(200,auth.status());return new Partner(auth.access(),created);
+        var auth=login(phone,OK_PIN);assertEquals(200,auth.status());return new Partner(auth.access(),created);
     }
     Map<String,Object> employeeBody(String phone,Set<String> branches,Set<String> permissions){
-        var body=new LinkedHashMap<String,Object>();body.put("name","موظف اختبار");body.put("phone",phone);body.put("pin","012345");
+        var body=new LinkedHashMap<String,Object>();body.put("name","موظف اختبار");body.put("phone",phone);body.put("pin",EMPLOYEE_PIN);
         body.put("storeIds",branches);body.put("permissions",permissions);return body;
     }
     Response employee(Partner owner,String phone,Set<String> permissions) throws Exception {
@@ -515,9 +518,9 @@ class PartnerJourneyTest {
     @Test void partnerCreatesActiveNamedEmployeeWithNoAutomaticPermissions() throws Exception {
         var owner=partner();String phone=nextPhone();var created=employee(owner,phone,Set.of());assertEquals(201,created.status());
         assertEquals("PARTNER_EMPLOYEE",created.text("role"));assertEquals("ACTIVE",created.text("status"));
-        var auth=login(phone,"012345");assertEquals(200,auth.status());
+        var auth=login(phone,EMPLOYEE_PIN);assertEquals(200,auth.status());
         assertEquals(Set.of("ROLE_PARTNER_EMPLOYEE"),authorities(auth.access()));
-        assertFalse(created.json().toString().contains("012345"));
+        assertFalse(created.json().toString().contains(EMPLOYEE_PIN));
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM user_permissions WHERE user_id=?",Integer.class,created.text("userId")));
         assertEquals("موظف اختبار",jdbc.queryForObject("SELECT name FROM users WHERE id=?",String.class,created.text("userId")));
         assertEquals(403,create(auth.access(),nextPhone()).status());
@@ -525,7 +528,7 @@ class PartnerJourneyTest {
     }
     @Test void ownerExplicitlyGrantsAndRevokesEmployeeAccessWithoutChangingGlobalRole() throws Exception {
         var owner=partner();String phone=nextPhone();var created=employee(owner,phone,Set.of());
-        var auth=login(phone,"012345");int before=jdbc.queryForObject("SELECT COUNT(*) FROM role_permissions",Integer.class);
+        var auth=login(phone,EMPLOYEE_PIN);int before=jdbc.queryForObject("SELECT COUNT(*) FROM role_permissions",Integer.class);
         assertEquals(204,employeeGrants(owner.access(),created.text("userId"),Set.of("sale.confirm","catalog.read")).status());
         assertTrue(authorities(auth.access()).containsAll(Set.of("sale.confirm","catalog.read")));
         assertEquals(204,employeeGrants(owner.access(),created.text("userId"),Set.of()).status());
@@ -538,7 +541,7 @@ class PartnerJourneyTest {
         var owner=partner();String a=nextPhone(),b=nextPhone();
         var first=employee(owner,a,Set.of("sale.confirm"));assertEquals(201,first.status());
         assertEquals(201,employee(owner,b,Set.of()).status());
-        var authA=login(a,"012345");var authB=login(b,"012345");String root=superAccess();
+        var authA=login(a,EMPLOYEE_PIN);var authB=login(b,EMPLOYEE_PIN);String root=superAccess();
         assertTrue(authorities(authA.access()).contains("sale.confirm"));assertFalse(authorities(authB.access()).contains("sale.confirm"));
         assertEquals(204,roleGrants(root,"PARTNER_EMPLOYEE",Set.of()).status());
         assertFalse(authorities(authA.access()).contains("sale.confirm"));
@@ -586,7 +589,7 @@ class PartnerJourneyTest {
     }
     @Test void removingDelegatorsPermissionRemovesDelegatedAccessImmediately() throws Exception {
         var owner=partner();String phone=nextPhone();assertEquals(201,employee(owner,phone,Set.of("sale.confirm")).status());
-        var auth=login(phone,"012345");assertTrue(authorities(auth.access()).contains("sale.confirm"));
+        var auth=login(phone,EMPLOYEE_PIN);assertTrue(authorities(auth.access()).contains("sale.confirm"));
         String root=superAccess();
         assertEquals(204,roleGrants(root,"PARTNER",Set.of("employee.create","employee.permissions.manage")).status());
         assertFalse(authorities(auth.access()).contains("sale.confirm"));
@@ -698,22 +701,22 @@ class PartnerJourneyTest {
         var early=call("PUT","/api/v1/admin/partners/"+created.text("partnerId")+"/stores/"+extra.text("storeId")+"/status",Map.of("status","SUSPENDED"),root);
         assertEquals(409,early.status());assertEquals("STORE_PENDING_ACTIVATION",early.text("code"));
         activate(root,created);
-        var context=call("GET","/api/v1/partner/context",null,login(phone,"048291").access());
+        var context=call("GET","/api/v1/partner/context",null,login(phone,OK_PIN).access());
         assertEquals(2,context.json().path("stores").size());
     }
     @Test void suspendingEveryStoreBlocksItsEmployeesButTheOwnerStillLogsIn() throws Exception {
         var owner=partner();String phone=nextPhone();assertEquals(201,employee(owner,phone,Set.of()).status());
-        var worker=login(phone,"012345");assertEquals(200,worker.status());
+        var worker=login(phone,EMPLOYEE_PIN);assertEquals(200,worker.status());
         String status="/api/v1/partner/stores/"+owner.created().text("storeId")+"/status";
         assertEquals(204,call("PUT",status,Map.of("status","SUSPENDED"),owner.access()).status());
         assertEquals(204,call("PUT",status,Map.of("status","SUSPENDED"),owner.access()).status());
-        assertEquals(401,session(worker.access()).status());assertEquals(401,login(phone,"012345").status());
+        assertEquals(401,session(worker.access()).status());assertEquals(401,login(phone,EMPLOYEE_PIN).status());
         assertEquals(200,session(owner.access()).status());
         String ownerPhone=jdbc.queryForObject("SELECT phone_e164 FROM users WHERE id=?",String.class,owner.created().text("accountId"));
-        var again=login(ownerPhone,"048291");assertEquals(200,again.status(),"an active partner may log in with every store suspended");
+        var again=login(ownerPhone,OK_PIN);assertEquals(200,again.status(),"an active partner may log in with every store suspended");
         assertEquals(0,call("GET","/api/v1/partner/context",null,again.access()).json().path("stores").size());
         assertEquals(204,call("PUT",status,Map.of("status","ACTIVE"),again.access()).status());
-        assertEquals(200,login(phone,"012345").status());
+        assertEquals(200,login(phone,EMPLOYEE_PIN).status());
     }
     @Test void weeklyHoursAllowOvernightAndRejectAnIncompleteWeek() throws Exception {
         String root=superAccess();var owner=partner();var other=partner();
@@ -741,52 +744,52 @@ class PartnerJourneyTest {
     }
     @Test void partnerChangesOwnPinWithCurrentPinAndEveryOldTokenStops() throws Exception {
         String root=superAccess(),phone=nextPhone();var created=create(root,phone);activate(root,created);
-        var auth=login(phone,"048291");String path="/api/v1/account/pin";
-        var wrong=call("PUT",path,Map.of("currentPin","111111","newPin","222222"),auth.access());
+        var auth=login(phone,OK_PIN);String path="/api/v1/account/pin";
+        var wrong=call("PUT",path,Map.of("currentPin",OK_PIN_6,"newPin",OK_PIN_5),auth.access());
         assertEquals(400,wrong.status());assertEquals("CURRENT_PIN_INCORRECT",wrong.text("code"));
         assertEquals(200,session(auth.access()).status());
-        var same=call("PUT",path,Map.of("currentPin","048291","newPin","048291"),auth.access());
+        var same=call("PUT",path,Map.of("currentPin",OK_PIN,"newPin",OK_PIN),auth.access());
         assertEquals(400,same.status());assertEquals("PIN_UNCHANGED",same.text("code"));
-        assertEquals(400,call("PUT",path,Map.of("currentPin","048291","newPin","12345"),auth.access()).status());
-        assertEquals(204,call("PUT",path,Map.of("currentPin","048291","newPin","739104"),auth.access()).status());
+        assertEquals(400,call("PUT",path,Map.of("currentPin",OK_PIN,"newPin","12345"),auth.access()).status());
+        assertEquals(204,call("PUT",path,Map.of("currentPin",OK_PIN,"newPin",OK_PIN_3),auth.access()).status());
         assertEquals(401,session(auth.access()).status());assertEquals(401,refresh(auth.refresh()).status());
-        assertEquals(401,login(phone,"048291").status());assertEquals(200,login(phone,"739104").status());
+        assertEquals(401,login(phone,OK_PIN).status());assertEquals(200,login(phone,OK_PIN_3).status());
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM identity_auth_events WHERE action='PIN_CHANGED' AND account_id=?",Integer.class,created.text("accountId")));
     }
     @Test void administrationResetsAForgottenPartnerPinOnlyWithTheResetGrant() throws Exception {
         String root=superAccess();var owner=partner();var admin=login(account(AccountRole.ADMIN));
         String path=partnerPath(owner)+"/pin",account=owner.created().text("accountId");
         String phone=jdbc.queryForObject("SELECT phone_e164 FROM users WHERE id=?",String.class,account);
-        assertEquals(403,call("PUT",path,Map.of("pin","553311"),owner.access()).status());
+        assertEquals(403,call("PUT",path,Map.of("pin",OK_PIN_4),owner.access()).status());
         assertEquals(204,roleGrants(root,"ADMIN",Set.of("partner.create","partner.store.manage")).status());
-        assertEquals(403,call("PUT",path,Map.of("pin","553311"),admin.access()).status(),"partner.create does not imply reset");
+        assertEquals(403,call("PUT",path,Map.of("pin",OK_PIN_4),admin.access()).status(),"partner.create does not imply reset");
         assertEquals(204,roleGrants(root,"ADMIN",Set.of("partner.pin.reset")).status());
         assertEquals(400,call("PUT",path,Map.of("pin","12345"),admin.access()).status());
-        assertEquals(404,call("PUT","/api/v1/admin/partners/"+UUID.randomUUID()+"/pin",Map.of("pin","553311"),root).status());
-        var done=call("PUT",path,Map.of("pin","553311"),admin.access());
-        assertEquals(204,done.status());assertFalse(String.valueOf(done.json()).contains("553311"));
+        assertEquals(404,call("PUT","/api/v1/admin/partners/"+UUID.randomUUID()+"/pin",Map.of("pin",OK_PIN_4),root).status());
+        var done=call("PUT",path,Map.of("pin",OK_PIN_4),admin.access());
+        assertEquals(204,done.status());assertFalse(String.valueOf(done.json()).contains(OK_PIN_4));
         assertEquals(401,session(owner.access()).status(),"reset ends every session");
-        assertEquals(401,login(phone,"048291").status());assertEquals(200,login(phone,"553311").status());
+        assertEquals(401,login(phone,OK_PIN).status());assertEquals(200,login(phone,OK_PIN_4).status());
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM partner_events WHERE action='PIN_RESET' AND partner_id=?",Integer.class,owner.created().text("partnerId")));
     }
     @Test void onlyPartnerAccountsUseOwnPinChange() throws Exception {
         String root=superAccess();var owner=partner();String phone=nextPhone();employee(owner,phone,Set.of());
-        var body=Map.of("currentPin","012345","newPin","222333");
-        assertEquals(403,call("PUT","/api/v1/account/pin",body,login(phone,"012345").access()).status());
-        assertEquals(403,call("PUT","/api/v1/account/pin",Map.of("currentPin","048291","newPin","222333"),root).status());
+        var body=Map.of("currentPin",EMPLOYEE_PIN,"newPin",OK_PIN_8);
+        assertEquals(403,call("PUT","/api/v1/account/pin",body,login(phone,EMPLOYEE_PIN).access()).status());
+        assertEquals(403,call("PUT","/api/v1/account/pin",Map.of("currentPin",OK_PIN,"newPin",OK_PIN_8),root).status());
         assertEquals(401,call("PUT","/api/v1/account/pin",body,null).status());
     }
     @Test void aMemberChangesTheOwnPinWithTheCurrentOneAndKeepsThePrintedCode() throws Exception {
         String root=superAccess();var m=claimedMember(root,plan(root,"تغيير الرمز "+UUID.randomUUID(),6,true));
-        var auth=login(m.phone(),"048291");String path="/api/v1/account/pin";
-        var wrong=call("PUT",path,Map.of("currentPin","111111","newPin","222222"),auth.access());
+        var auth=login(m.phone(),OK_PIN);String path="/api/v1/account/pin";
+        var wrong=call("PUT",path,Map.of("currentPin",OK_PIN_6,"newPin",OK_PIN_5),auth.access());
         assertEquals(400,wrong.status());assertEquals("CURRENT_PIN_INCORRECT",wrong.text("code"));
-        assertEquals("PIN_UNCHANGED",call("PUT",path,Map.of("currentPin","048291","newPin","048291"),auth.access()).text("code"));
-        assertEquals(204,call("PUT",path,Map.of("currentPin","048291","newPin","739104"),auth.access()).status());
+        assertEquals("PIN_UNCHANGED",call("PUT",path,Map.of("currentPin",OK_PIN,"newPin",OK_PIN),auth.access()).text("code"));
+        assertEquals(204,call("PUT",path,Map.of("currentPin",OK_PIN,"newPin",OK_PIN_3),auth.access()).status());
         assertEquals(401,session(auth.access()).status());assertEquals(401,refresh(auth.refresh()).status());
-        assertEquals(401,login(m.phone(),"048291").status());assertEquals(200,login(m.phone(),"739104").status());
+        assertEquals(401,login(m.phone(),OK_PIN).status());assertEquals(200,login(m.phone(),OK_PIN_3).status());
         assertEquals(1,authEvents(m.id(),"PIN_CHANGED"));
-        assertEquals(200,resetPin(m.phone(),m.recoveryCode(),"135790").status(),"the printed code still resets the PIN");
+        assertEquals(200,resetPin(m.phone(),m.recoveryCode(),OK_PIN_2).status(),"the printed code still resets the PIN");
     }
     @Test void ownerSuspendsReactivatesAndChangesEmployeePin() throws Exception {
         var owner=partner();var other=partner();String phone=nextPhone();
@@ -794,22 +797,22 @@ class PartnerJourneyTest {
         var list=call("GET","/api/v1/partner/employees",null,owner.access());
         assertEquals(200,list.status());assertEquals(1,list.json().size());
         var view=list.json().get(0);assertEquals("ACTIVE",view.path("status").asString());assertEquals("موظف اختبار",view.path("name").asString());
-        assertTrue(view.path("permissions").toString().contains("sale.confirm"));assertFalse(list.json().toString().contains("012345"));
+        assertTrue(view.path("permissions").toString().contains("sale.confirm"));assertFalse(list.json().toString().contains(EMPLOYEE_PIN));
         assertEquals(0,call("GET","/api/v1/partner/employees",null,other.access()).json().size());
-        var worker=login(phone,"012345");String base="/api/v1/partner/employees/"+user;
+        var worker=login(phone,EMPLOYEE_PIN);String base="/api/v1/partner/employees/"+user;
         assertEquals(403,call("PUT",base+"/status",Map.of("status","SUSPENDED"),worker.access()).status());
         assertEquals(404,call("PUT",base+"/status",Map.of("status","SUSPENDED"),other.access()).status());
         assertEquals(204,call("PUT",base+"/status",Map.of("status","SUSPENDED"),owner.access()).status());
-        assertEquals(401,session(worker.access()).status());assertEquals(401,login(phone,"012345").status());
+        assertEquals(401,session(worker.access()).status());assertEquals(401,login(phone,EMPLOYEE_PIN).status());
         assertEquals("SUSPENDED",call("GET","/api/v1/partner/employees",null,owner.access()).json().get(0).path("status").asString());
         assertEquals(204,call("PUT",base+"/status",Map.of("status","ACTIVE"),owner.access()).status());
         assertEquals(401,session(worker.access()).status());
-        worker=login(phone,"012345");assertEquals(200,worker.status());
-        assertEquals(404,call("PUT",base+"/pin",Map.of("pin","555666"),other.access()).status());
+        worker=login(phone,EMPLOYEE_PIN);assertEquals(200,worker.status());
+        assertEquals(404,call("PUT",base+"/pin",Map.of("pin",OK_PIN_7),other.access()).status());
         assertEquals(400,call("PUT",base+"/pin",Map.of("pin","55566"),owner.access()).status());
-        assertEquals(204,call("PUT",base+"/pin",Map.of("pin","555666"),owner.access()).status());
-        assertEquals(401,session(worker.access()).status());assertEquals(401,login(phone,"012345").status());
-        assertEquals(200,login(phone,"555666").status());
+        assertEquals(204,call("PUT",base+"/pin",Map.of("pin",OK_PIN_7),owner.access()).status());
+        assertEquals(401,session(worker.access()).status());assertEquals(401,login(phone,EMPLOYEE_PIN).status());
+        assertEquals(200,login(phone,OK_PIN_7).status());
     }
     @Test void ownerReassignsEmployeeStoresAcrossOwnStoresOnly() throws Exception {
         var owner=partner();var other=partner();String phone=nextPhone();String user=employee(owner,phone,Set.of()).text("userId");
@@ -820,7 +823,7 @@ class PartnerJourneyTest {
         assertEquals(400,call("PUT",base,Map.of("storeIds",Set.of(other.created().text("storeId"))),owner.access()).status());
         assertEquals(400,call("PUT",base,Map.of("storeIds",Set.of()),owner.access()).status());
         assertEquals(List.of(second.text("storeId")),jdbc.queryForList("SELECT store_id FROM partner_employee_stores WHERE user_id=?",String.class,user));
-        assertEquals(200,login(phone,"012345").status());
+        assertEquals(200,login(phone,EMPLOYEE_PIN).status());
     }
 
     // ---- App releases and in-app update policy (approved 2026-11-17) ----
@@ -925,7 +928,7 @@ class PartnerJourneyTest {
     @Test void pipelinePublishesOnlyTheCurrentManifestAsOptionalAndNeverRevivesAWithdrawnBuild() throws Exception {
         resetReleases();
         if(jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE id=?",Integer.class,CI_ACTOR.toString())==0)
-            accounts.create(CI_ACTOR,"Release pipeline",nextPhone(),AccountRole.ADMIN,"048291");
+            accounts.create(CI_ACTOR,"Release pipeline",nextPhone(),AccountRole.ADMIN,OK_PIN);
         manifest(301);
         for(String bad:new String[]{null,"","wrong","t".repeat(39),CI_TOKEN+"t"}){
             var refused=ciPublish("member",bad);
@@ -988,7 +991,7 @@ class PartnerJourneyTest {
     SoldMember claimedMember(String root,String planId) throws Exception {
         String phone=nextPhone(),code=stockCard(root);
         var sold=sell(root,UUID.randomUUID(),phone,code,planId);assertEquals(200,sold.status(),sold.json().toString());
-        var claimed=claim(code,phone,"048291");assertEquals(200,claimed.status(),claimed.json().toString());
+        var claimed=claim(code,phone,OK_PIN);assertEquals(200,claimed.status(),claimed.json().toString());
         assertTrue(claimed.json().path("recoveryCode").isNull(),"the member keeps the code printed with the card");
         return new SoldMember(sold.text("memberId"),phone,code,printedRecovery(code));
     }
@@ -999,29 +1002,29 @@ class PartnerJourneyTest {
         var sold=sell(root,UUID.randomUUID(),phone,code,planId);
         assertEquals(200,sold.status(),sold.json().toString());
         String number=sold.text("memberNumber");
-        assertEquals(401,login(number,"048291").status(),"no PIN before the card claim");
-        assertEquals(200,claim(code,phone,"048291").status());
+        assertEquals(401,login(number,OK_PIN).status(),"no PIN before the card claim");
+        assertEquals(200,claim(code,phone,OK_PIN).status());
 
-        var byNumber=login(number,"048291");
+        var byNumber=login(number,OK_PIN);
         assertEquals(200,byNumber.status(),byNumber.json().toString());
         assertEquals(sold.text("memberId"),byNumber.json().path("account").path("id").asString());
         assertEquals("MEMBER",byNumber.json().path("account").path("role").asString());
         assertEquals(number,call("GET","/api/v1/member/me",null,byNumber.access()).text("memberNumber"));
-        assertEquals(200,login(number.toLowerCase(Locale.ROOT).replace("-"," "),"048291").status(),"typed loosely");
+        assertEquals(200,login(number.toLowerCase(Locale.ROOT).replace("-"," "),OK_PIN).status(),"typed loosely");
 
-        var unknown=login("JVX-99999999","048291");
+        var unknown=login("JVX-99999999",OK_PIN);
         assertEquals(401,unknown.status());
         var wrong=login(number,"048292");
         assertEquals(401,wrong.status());
         assertEquals(unknown.text("code"),wrong.text("code"),"unknown number and wrong PIN are indistinguishable");
-        assertEquals(401,login("not a number","048291").status());
+        assertEquals(401,login("not a number",OK_PIN).status());
 
         // The first wrong PIN above counts: number and phone share one per-account counter.
         Response last=wrong;
         for(int i=0;i<10 && last.status()!=423;i++)last=login(i%2==0?phone:number,"048292");
         assertEquals(423,last.status(),"wrong PINs through either identifier lock the same account");
-        assertEquals(423,login(number,"048291").status());
-        assertEquals(423,login(phone,"048291").status());
+        assertEquals(423,login(number,OK_PIN).status());
+        assertEquals(423,login(phone,OK_PIN).status());
     }
 
     @Test void soldMemberClaimsPinWithTheCardThenLogsInAndGetsAShortLivedQr() throws Exception {
@@ -1037,14 +1040,14 @@ class PartnerJourneyTest {
         assertEquals(200,replay.status());assertEquals(sold.text("memberId"),replay.text("memberId"),"a retried sale returns the first result");
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM membership_payments WHERE member_account_id=?",Integer.class,sold.text("memberId")));
 
-        assertEquals(401,login(phone,"048291").status(),"no PIN before the card claim");
-        assertEquals("CARD_CLAIM_REJECTED",claim(code,nextPhone(),"048291").text("code"),"phone must match the seller's record");
-        assertEquals("CARD_CLAIM_REJECTED",claim("UNKNOWN-CARD-1",phone,"048291").text("code"));
-        assertEquals(200,claim(code,phone,"048291").status());
-        var again=claim(code,phone,"112233");
+        assertEquals(401,login(phone,OK_PIN).status(),"no PIN before the card claim");
+        assertEquals("CARD_CLAIM_REJECTED",claim(code,nextPhone(),OK_PIN).text("code"),"phone must match the seller's record");
+        assertEquals("CARD_CLAIM_REJECTED",claim("UNKNOWN-CARD-1",phone,OK_PIN).text("code"));
+        assertEquals(200,claim(code,phone,OK_PIN).status());
+        var again=claim(code,phone,OK_PIN_9);
         assertEquals(409,again.status());assertEquals("ACCOUNT_ALREADY_CLAIMED",again.text("code"));
 
-        var member=login(phone,"048291");
+        var member=login(phone,OK_PIN);
         assertEquals(200,member.status());assertEquals("MEMBER",member.json().path("account").path("role").asString());
         var me=call("GET","/api/v1/member/me",null,member.access());
         assertEquals(200,me.status());assertEquals("ACTIVE",me.text("state"));assertTrue(me.json().path("canShowQr").asBoolean());
@@ -1073,7 +1076,7 @@ class PartnerJourneyTest {
         assertEquals(second,instantOf(renewed,"expiresAt"),"remaining days are kept");
 
         TIME.instant=second.plus(Duration.ofDays(3));
-        var member=login(m.phone(),"048291");
+        var member=login(m.phone(),OK_PIN);
         assertEquals(200,member.status(),"an expired member still logs in");
         assertEquals("EXPIRED",call("GET","/api/v1/member/me",null,member.access()).text("state"));
         var qr=call("POST","/api/v1/member/scan-token",null,member.access());
@@ -1110,7 +1113,7 @@ class PartnerJourneyTest {
     @Test void suspendedCardStopsTheQrButNotTheLoginAndAdministrationResetsThePin() throws Exception {
         String root=superAccess(),planId=plan(root,"إيقاف "+UUID.randomUUID(),6,true);
         var m=claimedMember(root,planId);
-        var member=login(m.phone(),"048291");
+        var member=login(m.phone(),OK_PIN);
         assertEquals(200,call("POST","/api/v1/member/scan-token",null,member.access()).status());
         assertEquals(204,call("POST","/api/v1/admin/members/"+m.id()+"/card/suspension",null,root).status());
         assertEquals(409,call("POST","/api/v1/admin/members/"+m.id()+"/card/suspension",null,root).status());
@@ -1118,23 +1121,23 @@ class PartnerJourneyTest {
         assertEquals("CARD_NOT_ACTIVE",call("POST","/api/v1/member/scan-token",null,member.access()).text("code"));
         assertEquals("SUSPENDED",call("GET","/api/v1/member/me",null,member.access()).json().path("card").path("status").asString());
 
-        assertEquals(204,call("PUT","/api/v1/admin/members/"+m.id()+"/pin",Map.of("pin","553311"),root).status());
+        assertEquals(204,call("PUT","/api/v1/admin/members/"+m.id()+"/pin",Map.of("pin",OK_PIN_4),root).status());
         assertEquals(401,call("GET","/api/v1/member/me",null,member.access()).status(),"reset ends every session");
-        assertEquals(401,login(m.phone(),"048291").status());
-        assertEquals(200,login(m.phone(),"553311").status());
+        assertEquals(401,login(m.phone(),OK_PIN).status());
+        assertEquals(200,login(m.phone(),OK_PIN_4).status());
 
         String phone=nextPhone(),code=stockCard(root);
         String unclaimed=sell(root,UUID.randomUUID(),phone,code,planId).text("memberId");
-        var refused=call("PUT","/api/v1/admin/members/"+unclaimed+"/pin",Map.of("pin","553311"),root);
+        var refused=call("PUT","/api/v1/admin/members/"+unclaimed+"/pin",Map.of("pin",OK_PIN_4),root);
         assertEquals(409,refused.status());assertEquals("MEMBER_NOT_CLAIMED",refused.text("code"));
         assertEquals(204,call("POST","/api/v1/admin/members/"+unclaimed+"/card/suspension",null,root).status());
-        assertEquals("CARD_SUSPENDED",claim(code,phone,"048291").text("code"));
+        assertEquals("CARD_SUSPENDED",claim(code,phone,OK_PIN).text("code"));
     }
 
     @Test void onlySuperAdminOrAdminWithMemberManageSellsAndSearchesMembers() throws Exception {
         String root=superAccess(),planId=plan(root,"صلاحيات "+UUID.randomUUID(),6,true);
         var m=claimedMember(root,planId);
-        var admin=login(account(AccountRole.ADMIN));var owner=partner();var member=login(m.phone(),"048291");
+        var admin=login(account(AccountRole.ADMIN));var owner=partner();var member=login(m.phone(),OK_PIN);
         for(String token:List.of(admin.access(),owner.access(),member.access()))
             assertEquals(403,call("GET","/api/v1/admin/members",null,token).status());
         assertEquals(401,call("GET","/api/v1/admin/members",null,null).status());
@@ -1163,10 +1166,10 @@ class PartnerJourneyTest {
         var sold=sell(root,UUID.randomUUID(),phone,code,planId);assertEquals(200,sold.status(),sold.json().toString());
         String id=sold.text("memberId");
         TIME.advance(Duration.ofHours(1));
-        assertEquals(200,claim(code,phone,"048291").status());
+        assertEquals(200,claim(code,phone,OK_PIN).status());
         Instant claimed=TIME.instant(),expires=instantOf(sold,"expiresAt");
 
-        var member=login(phone,"048291");
+        var member=login(phone,OK_PIN);
         var me=call("GET","/api/v1/member/me",null,member.access());
         assertEquals(200,me.status(),me.json().toString());
         assertEquals(phone,me.text("phone"));
@@ -1188,7 +1191,7 @@ class PartnerJourneyTest {
         for(var expected:Map.of(expires.minus(Duration.ofDays(1)).minusSeconds(1),2,expires.minus(Duration.ofDays(1)),1,
                 expires.minusSeconds(1),1,expires,0,expires.plus(Duration.ofDays(2)),0).entrySet()){
             TIME.instant=expected.getKey();
-            var later=call("GET","/api/v1/member/me",null,login(phone,"048291").access());
+            var later=call("GET","/api/v1/member/me",null,login(phone,OK_PIN).access());
             assertEquals(expected.getValue(),later.json().path("daysRemaining").asInt(),expected.getKey().toString());
             assertEquals(expected.getValue()==0?"EXPIRED":"ACTIVE",later.text("state"));
         }
@@ -1197,7 +1200,7 @@ class PartnerJourneyTest {
     @Test void memberSetsChangesAndClearsTheBirthDateAndOnlyRealChangesAreAudited() throws Exception {
         String root=superAccess(),planId=plan(root,"ميلاد "+UUID.randomUUID(),6,true);
         var m=claimedMember(root,planId);var other=claimedMember(root,planId);
-        String access=login(m.phone(),"048291").access();
+        String access=login(m.phone(),OK_PIN).access();
 
         assertEquals(204,birthDate(access,born("1990-05-17")).status());
         assertEquals("1990-05-17",call("GET","/api/v1/member/me",null,access).text("birthDate"));
@@ -1220,7 +1223,7 @@ class PartnerJourneyTest {
 
     @Test void birthDateOutsideTheAllowedRangeOrMalformedIsRefusedAndKeepsTheStoredValue() throws Exception {
         String root=superAccess(),planId=plan(root,"حدود "+UUID.randomUUID(),6,true);
-        var m=claimedMember(root,planId);String access=login(m.phone(),"048291").access();
+        var m=claimedMember(root,planId);String access=login(m.phone(),OK_PIN).access();
         LocalDate today=LocalDate.ofInstant(TIME.instant(),com.jovx.api.membership.model.MembershipModels.DAMASCUS);
         assertEquals(204,birthDate(access,born(today.minusYears(120).toString())).status(),"exactly 120 years");
         assertEquals(204,birthDate(access,born(today.minusDays(1).toString())).status(),"yesterday");
@@ -1248,7 +1251,7 @@ class PartnerJourneyTest {
         for(String token:List.of(root,admin.access(),owner.access()))
             assertEquals(403,birthDate(token,born("1990-05-17")).status());
         assertNull(storedBirthDate(m.id()));
-        String old=login(m.phone(),"048291").access();login(m.phone(),"048291");
+        String old=login(m.phone(),OK_PIN).access();login(m.phone(),OK_PIN);
         assertEquals(401,birthDate(old,born("1990-05-17")).status(),"a replaced session cannot write");
         assertNull(storedBirthDate(m.id()));
     }
@@ -1272,7 +1275,7 @@ class PartnerJourneyTest {
     @Test void memberUploadsReplacesAndDeletesTheirPicture() throws Exception {
         String root=superAccess(),planId=plan(root,"صورة "+UUID.randomUUID(),6,true);
         var m=claimedMember(root,planId);var other=claimedMember(root,planId);
-        String access=login(m.phone(),"048291").access();
+        String access=login(m.phone(),OK_PIN).access();
 
         var first=avatar(access,png(2400,2400));
         assertEquals(200,first.status(),first.json().toString());
@@ -1303,7 +1306,7 @@ class PartnerJourneyTest {
 
     @Test void pictureUploadsAreLimitedPerDayAndSurviveConcurrency() throws Exception {
         String root=superAccess(),planId=plan(root,"حد الصور "+UUID.randomUUID(),6,true);
-        var m=claimedMember(root,planId);String access=login(m.phone(),"048291").access();
+        var m=claimedMember(root,planId);String access=login(m.phone(),OK_PIN).access();
         var pool=Executors.newFixedThreadPool(4);
         try {
             var results=new ArrayList<Future<Response>>();
@@ -1326,7 +1329,7 @@ class PartnerJourneyTest {
         assertEquals(409,limited.status());assertEquals("AVATAR_CHANGE_LIMIT",limited.text("code"));
         assertNull(avatarKey(m.id()));
         TIME.advance(Duration.ofHours(24).plusSeconds(1));
-        assertEquals(200,avatar(login(m.phone(),"048291").access(),png(40,40)).status());
+        assertEquals(200,avatar(login(m.phone(),OK_PIN).access(),png(40,40)).status());
     }
 
     @Test void onlyTheMemberCanChangeAPicture() throws Exception {
@@ -1338,7 +1341,7 @@ class PartnerJourneyTest {
             assertEquals(403,avatar(token,png(40,40)).status());
             assertEquals(403,call("DELETE","/api/v1/member/avatar",null,token).status());
         }
-        String old=login(m.phone(),"048291").access();login(m.phone(),"048291");
+        String old=login(m.phone(),OK_PIN).access();login(m.phone(),OK_PIN);
         assertEquals(401,avatar(old,png(40,40)).status(),"a replaced session cannot write");
         assertNull(avatarKey(m.id()));
     }
@@ -1514,7 +1517,7 @@ class PartnerJourneyTest {
         assertEquals(owner.created().text("partnerId"),mine.text("partnerId"));
         assertEquals(owner.created().text("storeId"),mine.json().path("stores").get(0).path("id").asString());
         assertEquals(0,mine.json().path("permissions").size());
-        var staff=login(phone,"012345");
+        var staff=login(phone,EMPLOYEE_PIN);
         var theirs=call("GET","/api/v1/partner/workspace",null,staff.access());
         assertEquals(200,theirs.status());assertFalse(theirs.json().path("owner").asBoolean());
         assertEquals(1,theirs.json().path("stores").size());
@@ -1535,7 +1538,7 @@ class PartnerJourneyTest {
         String viewer=nextPhone(),payer=nextPhone();
         assertEquals(201,employee(owner,viewer,Set.of("wallet.read")).status());
         assertEquals(201,employee(owner,payer,Set.of("wallet.read","wallet.topup.request")).status());
-        var v=login(viewer,"012345");var p=login(payer,"012345");
+        var v=login(viewer,EMPLOYEE_PIN);var p=login(payer,EMPLOYEE_PIN);
         var seen=call("GET","/api/v1/partner/wallet",null,v.access());
         assertEquals(200,seen.status());assertEquals(partnerId,seen.text("partnerId"));
         assertFalse(seen.json().path("canRequestTopup").asBoolean());assertFalse(seen.json().path("canRequestRefund").asBoolean());
@@ -1727,10 +1730,10 @@ class PartnerJourneyTest {
         String burger=named(root,owner,"برغر مفضل",10000,900,null,true);
         String juice=named(root,owner,"عصير عادي",5000,100,null,true);
         String pending=named(root,owner,"منتج معلّق",1000,20,null,false);
-        var m=claimedMember(root,plan(root,"مفضلة "+UUID.randomUUID(),6,true));String member=login(m.phone(),"048291").access();
+        var m=claimedMember(root,plan(root,"مفضلة "+UUID.randomUUID(),6,true));String member=login(m.phone(),OK_PIN).access();
         String saraPhone=nextPhone();
-        var made=call("POST","/api/v1/member/family-accounts",Map.of("requestId",UUID.randomUUID(),"name","سارة","phone",saraPhone,"pin","135790"),member);
-        assertEquals(201,made.status(),made.json().toString());String sara=login(saraPhone,"135790").access();
+        var made=call("POST","/api/v1/member/family-accounts",Map.of("requestId",UUID.randomUUID(),"name","سارة","phone",saraPhone,"pin",OK_PIN_2),member);
+        assertEquals(201,made.status(),made.json().toString());String sara=login(saraPhone,OK_PIN_2).access();
         String list="/api/v1/member/products?storeId="+store,mine=list+"&favouritesOnly=true",favourite="/api/v1/member/products/%s/favourite";
 
         // Guests and partners have no favourites; the public list stays open and carries no flag.
@@ -2045,7 +2048,7 @@ class PartnerJourneyTest {
         String reader=nextPhone(),writer=nextPhone();
         assertEquals(201,employee(owner,reader,Set.of("catalog.read")).status());
         assertEquals(201,employee(owner,writer,Set.of("catalog.read","catalog.submit")).status());
-        var r=login(reader,"012345");var w=login(writer,"012345");
+        var r=login(reader,EMPLOYEE_PIN);var w=login(writer,EMPLOYEE_PIN);
         String store="/api/v1/partner/stores/"+owner.created().text("storeId")+"/products";
         assertEquals(200,call("GET",store,null,r.access()).status());
         assertEquals(403,call("POST",store,Map.of("requestId",UUID.randomUUID(),"product",productBody(1000,null,20,false,null)),r.access()).status());
@@ -2063,8 +2066,8 @@ class PartnerJourneyTest {
         var stocked=call("POST","/api/v1/admin/member-cards/batches",Map.of("batchLabel","PDF417","codes",List.of(code)),root);
         assertEquals(1,stocked.json().path("added").asInt(),stocked.json().toString());
         assertEquals(200,sell(root,UUID.randomUUID(),phone,code,planId).status());
-        assertEquals(200,claim(code,phone,"048291").status());
-        assertEquals(200,login(phone,"048291").status());
+        assertEquals(200,claim(code,phone,OK_PIN).status());
+        assertEquals(200,login(phone,OK_PIN).status());
     }
 
     @Test void aCardNotInStockIsRecordedAtTheSaleButASoldCardStaysRefused() throws Exception {
@@ -2076,7 +2079,7 @@ class PartnerJourneyTest {
         assertEquals("بيع مباشر",jdbc.queryForObject("SELECT batch_label FROM member_cards WHERE code=?",String.class,code));
         var again=sell(root,UUID.randomUUID(),nextPhone(),code,planId);
         assertEquals(409,again.status());assertEquals("CARD_NOT_AVAILABLE",again.text("code"));
-        assertEquals(200,claim(code,phone,"048291").status());
+        assertEquals(200,claim(code,phone,OK_PIN).status());
     }
 
     // ---- point of sale (plan decisions 6-17, 39-41, 70-73) ----
@@ -2092,7 +2095,7 @@ class PartnerJourneyTest {
     @Autowired com.jovx.api.membership.service.MembershipReminders reminders;
     @Test void membersHearAboutTheirMembershipAndMayMuteAKindForPushOnly() throws Exception {
         String root=superAccess();String planId=plan(root,"تذكير "+UUID.randomUUID(),6,true);
-        var m=claimedMember(root,planId);var member=login(m.phone(),"048291");
+        var m=claimedMember(root,planId);var member=login(m.phone(),OK_PIN);
         assertFalse(kind(inbox(member.access()),"MEMBERSHIP_RENEWED").isMissingNode(),"the sale greets the member");
 
         var prefs=call("GET","/api/v1/notifications/preferences",null,member.access());
@@ -2126,7 +2129,7 @@ class PartnerJourneyTest {
     }
     @Test void administrationMessagesMembersKeepsAHistoryAndOldNotificationsAreCleanedUp() throws Exception {
         String root=superAccess();var m=claimedMember(root,plan(root,"رسالة "+UUID.randomUUID(),6,true));
-        var member=login(m.phone(),"048291");var owner=partner();
+        var member=login(m.phone(),OK_PIN);var owner=partner();
         var admin=login(account(AccountRole.ADMIN));
         Map<String,Object> body=new HashMap<>(Map.of("requestId",UUID.randomUUID(),"audience","MEMBERS","title","عرض","body","خصم إضافي اليوم"));
         assertEquals(403,call("POST","/api/v1/admin/messages",body,admin.access()).status());
@@ -2151,7 +2154,7 @@ class PartnerJourneyTest {
     @Test void suspendingAPartnerStopsItsTeamAtOnceAndTerminationIsFinalAndSuperAdminOnly() throws Exception {
         String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
         String ownerPhone=jdbc.queryForObject("SELECT phone_e164 FROM users WHERE id=?",String.class,owner.created().text("accountId"));
-        String staffPhone=nextPhone();employee(owner,staffPhone,Set.of("member.scan"));var staff=login(staffPhone,"012345");
+        String staffPhone=nextPhone();employee(owner,staffPhone,Set.of("member.scan"));var staff=login(staffPhone,EMPLOYEE_PIN);
         var admin=login(account(AccountRole.ADMIN));String path=partnerPath(owner)+"/status";
         assertEquals(204,roleGrants(root,"ADMIN",Set.of("partner.create")).status());
         assertEquals(403,call("PUT",path,Map.of("status","SUSPENDED","reason","مخالفة"),admin.access()).status(),"partner.create does not suspend");
@@ -2160,26 +2163,26 @@ class PartnerJourneyTest {
         assertEquals(204,call("PUT",path,Map.of("status","SUSPENDED","reason","مخالفة"),admin.access()).status());
         assertEquals(401,session(owner.access()).status(),"the partner stops at once");
         assertEquals(401,session(staff.access()).status(),"and so does its team");
-        assertEquals(401,login(ownerPhone,"048291").status());
+        assertEquals(401,login(ownerPhone,OK_PIN).status());
         var detail=call("GET",partnerPath(owner),null,admin.access());
         assertEquals("SUSPENDED",detail.text("status"));assertEquals("مخالفة",detail.text("statusReason"));
         assertEquals(0,call("GET","/api/v1/public/products?storeId="+owner.created().text("storeId"),null,null).json().path("total").asLong());
 
         assertEquals(204,call("PUT",path,Map.of("status","ACTIVE"),admin.access()).status());
-        assertEquals(200,login(ownerPhone,"048291").status(),"reactivation restores login");
+        assertEquals(200,login(ownerPhone,OK_PIN).status(),"reactivation restores login");
 
         assertEquals(403,call("POST",partnerPath(owner)+"/termination",Map.of("reason","إغلاق"),admin.access()).status());
         assertEquals(400,call("POST",partnerPath(owner)+"/termination",Map.of("reason"," "),root).status());
         assertEquals(204,call("POST",partnerPath(owner)+"/termination",Map.of("reason","إغلاق نهائي"),root).status());
         assertEquals("PARTNER_TERMINATED",call("PUT",path,Map.of("status","ACTIVE"),admin.access()).text("code"));
-        assertEquals(401,login(ownerPhone,"048291").status());
+        assertEquals(401,login(ownerPhone,OK_PIN).status());
         assertEquals("TERMINATED",jdbc.queryForObject("SELECT status FROM partner_owners WHERE id=?",String.class,partnerId));
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM partner_events WHERE partner_id=? AND action='PARTNER_TERMINATED'",Integer.class,partnerId));
     }
     @Test void administrationSeesAPartnerTeamAndOnlyItLiftsItsOwnSuspension() throws Exception {
         String root=superAccess();var owner=partner();String staffPhone=nextPhone();
         String staffId=employee(owner,staffPhone,Set.of("member.scan")).text("userId");
-        var staff=login(staffPhone,"012345");var admin=login(account(AccountRole.ADMIN));
+        var staff=login(staffPhone,EMPLOYEE_PIN);var admin=login(account(AccountRole.ADMIN));
         String list=partnerPath(owner)+"/employees",status=list+"/"+staffId+"/status";
         assertEquals(403,call("GET",list,null,admin.access()).status());
         assertEquals(204,roleGrants(root,"ADMIN",Set.of("partner.store.manage")).status());
@@ -2194,7 +2197,7 @@ class PartnerJourneyTest {
         var refused=call("PUT","/api/v1/partner/employees/"+staffId+"/status",Map.of("status","ACTIVE"),owner.access());
         assertEquals(409,refused.status());assertEquals("EMPLOYEE_SUSPENDED_BY_ADMINISTRATION",refused.text("code"));
         assertEquals(204,call("PUT",status,Map.of("status","ACTIVE"),admin.access()).status());
-        assertEquals(200,login(staffPhone,"012345").status());
+        assertEquals(200,login(staffPhone,EMPLOYEE_PIN).status());
         assertFalse(call("GET","/api/v1/partner/employees",null,owner.access()).json().get(0).path("suspendedByAdministration").asBoolean());
     }
     @Test void thePointsReportShowsWhatEachPartnerBoughtGaveAndRefundedInThePeriod() throws Exception {
@@ -2204,7 +2207,7 @@ class PartnerJourneyTest {
         String product=approvedProduct(root,owner,10000,200,null);
         String kept=sellProducts(owner.access(),UUID.randomUUID(),scanMember(owner.access(),owner,m.code()).text("scanId"),product,2).text("id");
         String undone=sellProducts(owner.access(),UUID.randomUUID(),scanMember(owner.access(),owner,m.code()).text("scanId"),product,1).text("id");
-        var member=login(m.phone(),"048291");
+        var member=login(m.phone(),OK_PIN);
         String req=call("POST","/api/v1/partner/sales/"+undone+"/cancellation",Map.of(),owner.access()).json().path("cancellation").path("id").asString();
         assertEquals(200,call("POST","/api/v1/member/cancellations/"+req+"/accept",null,member.access()).status());
         String refund=walletPost("/api/v1/partner/wallet/refunds",owner.access(),1000,UUID.randomUUID(),"CASH").text("id");
@@ -2237,7 +2240,7 @@ class PartnerJourneyTest {
         var m=claimedMember(root,plan(root,"إلغاء "+UUID.randomUUID(),6,true));
         String product=approvedProduct(root,owner,10000,200,5);
         walletPost("/api/v1/admin/wallets/"+partnerId+"/topups",root,10000,UUID.randomUUID(),"CASH");
-        var member=login(m.phone(),"048291");
+        var member=login(m.phone(),OK_PIN);
         var sale=sellProducts(owner.access(),UUID.randomUUID(),scanMember(owner.access(),owner,m.code()).text("scanId"),product,2);
         String saleId=sale.text("id");
         assertEquals(9600,walletBalance(partnerId));assertEquals(400,memberPoints(m.id()));assertEquals("COMPLETED",sale.text("status"));
@@ -2253,7 +2256,7 @@ class PartnerJourneyTest {
 
         String request=requestId(asked);
         var other=claimedMember(root,plan(root,"آخر "+UUID.randomUUID(),6,true));
-        assertEquals(404,call("POST","/api/v1/member/cancellations/"+request+"/accept",null,login(other.phone(),"048291").access()).status());
+        assertEquals(404,call("POST","/api/v1/member/cancellations/"+request+"/accept",null,login(other.phone(),OK_PIN).access()).status());
         assertEquals(403,call("POST","/api/v1/member/cancellations/"+request+"/accept",null,owner.access()).status());
 
         var done=call("POST","/api/v1/member/cancellations/"+request+"/accept",null,member.access());
@@ -2283,9 +2286,9 @@ class PartnerJourneyTest {
         String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
         var m=claimedMember(root,plan(root,"مهلة "+UUID.randomUUID(),6,true));
         walletPost("/api/v1/admin/wallets/"+partnerId+"/topups",root,100000,UUID.randomUUID(),"CASH");
-        var member=login(m.phone(),"048291");
+        var member=login(m.phone(),OK_PIN);
         String cashierPhone=nextPhone();assertEquals(201,employee(owner,cashierPhone,Set.of("member.scan","sale.confirm","sale.free")).status());
-        var cashier=login(cashierPhone,"012345");
+        var cashier=login(cashierPhone,EMPLOYEE_PIN);
         String product=approvedProduct(root,owner,10000,200,null);
 
         String ownerSale=sellProducts(owner.access(),UUID.randomUUID(),scanMember(owner.access(),owner,m.code()).text("scanId"),product,1).text("id");
@@ -2304,9 +2307,9 @@ class PartnerJourneyTest {
         assertEquals(100,memberPoints(m.id()));
 
         TIME.advance(Duration.ofHours(24).plusMinutes(1));
-        member=login(m.phone(),"048291");
+        member=login(m.phone(),OK_PIN);
         String ownerPhone=jdbc.queryForObject("SELECT phone_e164 FROM users WHERE id=?",String.class,owner.created().text("accountId"));
-        owner=new Partner(login(ownerPhone,"048291").access(),owner.created());
+        owner=new Partner(login(ownerPhone,OK_PIN).access(),owner.created());
         var waiting=call("GET","/api/v1/member/cancellations",null,member.access());
         assertEquals(200,waiting.status());
         assertEquals(0,waiting.json().size(),"the member's 24 hours passed");
@@ -2325,7 +2328,7 @@ class PartnerJourneyTest {
     }
     @Test void theRecipientReportsEachEventOnceAndCleanupRemovesThemWithTheNotification() throws Exception {
         String root=superAccess();var m=claimedMember(root,plan(root,"أحداث "+UUID.randomUUID(),6,true));
-        var member=login(m.phone(),"048291");var owner=partner();
+        var member=login(m.phone(),OK_PIN);var owner=partner();
         String id=kind(inbox(member.access()),"MEMBERSHIP_RENEWED").path("id").asString();
         long opened=eventCount(root,"opened"),clicked=eventCount(root,"clicked"),arrived=eventCount(root,"destinationOpened");
         long unread=inbox(member.access()).path("unread").asLong();
@@ -2361,7 +2364,7 @@ class PartnerJourneyTest {
     }
     @Test void concurrentReportsOfOneEventKeepOneRow() throws Exception {
         String root=superAccess();var m=claimedMember(root,plan(root,"تزامن "+UUID.randomUUID(),6,true));
-        var member=login(m.phone(),"048291");
+        var member=login(m.phone(),OK_PIN);
         String id=kind(inbox(member.access()),"MEMBERSHIP_RENEWED").path("id").asString();
         var pool=Executors.newFixedThreadPool(4);
         try {
@@ -2381,7 +2384,7 @@ class PartnerJourneyTest {
     @Test void aSaleNotifiesTheMemberInTheSameTransactionAndTheSwitchStopsIt() throws Exception {
         String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
         var m=claimedMember(root,plan(root,"إشعار "+UUID.randomUUID(),6,true));
-        var member=login(m.phone(),"048291");
+        var member=login(m.phone(),OK_PIN);
         String product=approvedProduct(root,owner,10000,200,null);
         // The membership sale already greeted the member; read it so only sale notifications count below.
         assertEquals(204,call("POST","/api/v1/notifications/read-all",null,member.access()).status());
@@ -2419,7 +2422,7 @@ class PartnerJourneyTest {
             call("PUT","/api/v1/admin/notification-settings",Map.of("changes",List.of(Map.of("kind","SALE_RECEIPT","enabled",true))),root);
         }
         String employeePhone=nextPhone();employee(owner,employeePhone,Set.of("member.scan"));
-        assertEquals(403,call("GET","/api/v1/notifications",null,login(employeePhone,"012345").access()).status(),"employees get no notifications");
+        assertEquals(403,call("GET","/api/v1/notifications",null,login(employeePhone,EMPLOYEE_PIN).access()).status(),"employees get no notifications");
     }
     @Test void partnerHearsAboutReviewsWalletDecisionsLowBalanceAndAdministrationMessages() throws Exception {
         String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
@@ -2467,7 +2470,7 @@ class PartnerJourneyTest {
         var m=claimedMember(root,plan(root,"نقطة بيع "+UUID.randomUUID(),6,true));
         String product=approvedProduct(root,owner,10000,200,5);
         assertEquals(201,walletPost("/api/v1/admin/wallets/"+partnerId+"/topups",root,10000,UUID.randomUUID(),"CASH").status());
-        var member=login(m.phone(),"048291");
+        var member=login(m.phone(),OK_PIN);
         String token=call("POST","/api/v1/member/scan-token",null,member.access()).text("token");
 
         var scan=scanMember(owner.access(),owner,token);
@@ -2519,7 +2522,7 @@ class PartnerJourneyTest {
     List<String> purchaseIds(JsonNode page){var ids=new ArrayList<String>();page.path("items").forEach(i->ids.add(i.path("id").asString()));return ids;}
     @Test void theMemberSearchesHisPurchasesByStoreAndProductNameInDamascusDaysAndSortsThem() throws Exception {
         String root=superAccess();var a=partner();var b=partner();
-        var m=claimedMember(root,plan(root,"بحث "+UUID.randomUUID(),6,true));var member=login(m.phone(),"048291");
+        var m=claimedMember(root,plan(root,"بحث "+UUID.randomUUID(),6,true));var member=login(m.phone(),OK_PIN);
         for(var owner:List.of(a,b))
             assertEquals(201,walletPost("/api/v1/admin/wallets/"+owner.created().text("partnerId")+"/topups",root,1000000,UUID.randomUUID(),"CASH").status());
         String product=approvedProduct(root,b,10000,200,null);
@@ -2565,7 +2568,7 @@ class PartnerJourneyTest {
         assertEquals(400,refused.status());assertEquals("INVALID_PERIOD",refused.text("code"));
         assertEquals("INVALID_QUERY",call("GET","/api/v1/member/purchases?sort=PRICE",null,member.access()).text("code"));
         var other=claimedMember(root,plan(root,"بحث آخر "+UUID.randomUUID(),6,true));
-        var theirs=JSON.readTree(purchasesQuery(login(other.phone(),"048291").access(),q));
+        var theirs=JSON.readTree(purchasesQuery(login(other.phone(),OK_PIN).access(),q));
         assertEquals(0,theirs.path("matching").asLong(),"only the reader's own sales");
     }
     @Test void freeSaleKeepsTheMinimumDiscountAndPointsAndAShortWalletChangesNothing() throws Exception {
@@ -2628,7 +2631,7 @@ class PartnerJourneyTest {
         assertEquals(201,walletPost("/api/v1/admin/wallets/"+partnerId+"/topups",root,5000,UUID.randomUUID(),"CASH").status());
         String phone=nextPhone();
         assertEquals(201,employee(owner,phone,Set.of("member.scan","sale.confirm","sale.read.own")).status());
-        String cashier=login(phone,"012345").access();
+        String cashier=login(phone,EMPLOYEE_PIN).access();
 
         var context=call("GET","/api/v1/partner/sales/context",null,cashier);
         assertEquals(200,context.status());
@@ -2655,7 +2658,7 @@ class PartnerJourneyTest {
         var stranger=partner();
         assertEquals(404,scanMember(stranger.access(),owner,m.code()).status(),"another partner's store is not found");
         assertEquals(0,call("GET","/api/v1/partner/sales",null,stranger.access()).json().size());
-        var member=login(m.phone(),"048291");
+        var member=login(m.phone(),OK_PIN);
         assertEquals(403,call("GET","/api/v1/partner/sales",null,member.access()).status());
     }
 
@@ -2754,13 +2757,13 @@ class PartnerJourneyTest {
     Response deletionStep(String access,String id,String step) throws Exception {return call("POST","/api/v1/admin/account-deletions/"+id+"/"+step,null,access);}
     int rows(String sql,Object... args){return jdbc.queryForObject(sql,Integer.class,args);}
     String processingDeletion(String root,SoldMember m) throws Exception {
-        var asked=askDeletion(login(m.phone(),"048291").access(),"048291");assertEquals(200,asked.status(),asked.json().toString());
+        var asked=askDeletion(login(m.phone(),OK_PIN).access(),OK_PIN);assertEquals(200,asked.status(),asked.json().toString());
         assertEquals(200,deletionStep(root,asked.text("id"),"processing").status());return asked.text("id");
     }
 
     @Test void aMemberAsksToBeDeletedAndAdministrationProcessesTheRequest() throws Exception {
         String root=superAccess(),planId=plan(root,"حذف "+UUID.randomUUID(),6,true);
-        var m=claimedMember(root,planId);String access=login(m.phone(),"048291").access();
+        var m=claimedMember(root,planId);String access=login(m.phone(),OK_PIN).access();
         assertTrue(call("GET","/api/v1/member/account-deletion",null,access).json().path("request").isNull());
 
         var wrong=askDeletion(access,"000000");
@@ -2768,11 +2771,11 @@ class PartnerJourneyTest {
         assertEquals(1,rows("SELECT failed_pin_attempts FROM users WHERE id=?",m.id()),"counted although the call failed");
         assertEquals(1,rows("SELECT COUNT(*) FROM identity_auth_events WHERE account_id=? AND action='PIN_VERIFY_FAILURE'",m.id()));
 
-        var first=askDeletion(access,"048291");
+        var first=askDeletion(access,OK_PIN);
         assertEquals(200,first.status(),first.json().toString());
         assertTrue(first.text("requestRef").matches("DEL-[0-9]{6,}"));assertEquals("PENDING",first.text("status"));
         assertEquals(0,rows("SELECT failed_pin_attempts FROM users WHERE id=?",m.id()));
-        assertEquals(first.text("id"),askDeletion(access,"048291").text("id"),"an open request is returned");
+        assertEquals(first.text("id"),askDeletion(access,OK_PIN).text("id"),"an open request is returned");
         assertThrows(org.springframework.dao.DuplicateKeyException.class,()->jdbc.update(
             "INSERT INTO account_deletion_requests(id,request_ref,member_account_id,status,source,requested_at,updated_at)"
                 +" VALUES (?,?,?,'PENDING','APP',LOCALTIMESTAMP,LOCALTIMESTAMP)",
@@ -2783,7 +2786,7 @@ class PartnerJourneyTest {
         }
 
         TIME.advance(Duration.ofSeconds(1));
-        var second=askDeletion(access,"048291");
+        var second=askDeletion(access,OK_PIN);
         assertNotEquals(first.text("id"),second.text("id"));
         assertEquals(second.text("id"),call("GET","/api/v1/member/account-deletion",null,access).json().path("request").path("id").asString());
 
@@ -2812,7 +2815,7 @@ class PartnerJourneyTest {
         assertEquals("DELETION_REQUEST_CLOSED",deletionStep(admin,first.text("id"),"processing").text("code"));
         assertEquals("DELETION_REQUEST_NOT_FOUND",deletionStep(admin,UUID.randomUUID().toString(),"completion").text("code"));
         TIME.advance(Duration.ofSeconds(1));
-        var third=askDeletion(access,"048291");
+        var third=askDeletion(access,OK_PIN);
         assertEquals("PENDING",third.text("status"));assertNotEquals(second.text("id"),third.text("id"));
         assertEquals(204,roleGrants(root,"ADMIN",Set.of()).status());
         assertEquals(403,deletionStep(admin,third.text("id"),"processing").status(),"revocation affects existing tokens");
@@ -2821,12 +2824,12 @@ class PartnerJourneyTest {
 
     @Test void wrongPinsOnTheDeletionRequestLockTheAccountLikeLogin() throws Exception {
         String root=superAccess();var m=claimedMember(root,plan(root,"قفل الحذف "+UUID.randomUUID(),6,true));
-        String access=login(m.phone(),"048291").access();
+        String access=login(m.phone(),OK_PIN).access();
         Response last=askDeletion(access,"000000");
         for(int i=0;i<10 && last.status()!=423;i++)last=askDeletion(access,"000000");
         assertEquals(423,last.status());assertEquals("ACCOUNT_LOCKED",last.text("code"));
-        assertEquals(423,askDeletion(access,"048291").status(),"a locked account cannot proceed");
-        assertEquals(423,login(m.phone(),"048291").status(),"the same lock as login");
+        assertEquals(423,askDeletion(access,OK_PIN).status(),"a locked account cannot proceed");
+        assertEquals(423,login(m.phone(),OK_PIN).status(),"the same lock as login");
         assertEquals(0,rows("SELECT COUNT(*) FROM account_deletion_requests WHERE member_account_id=?",m.id()));
         assertEquals(200,session(access).status(),"the signed-in session survives");
     }
@@ -2838,7 +2841,7 @@ class PartnerJourneyTest {
         String number=jdbc.queryForObject("SELECT member_number FROM members WHERE account_id=?",String.class,m.id());
         String product=approvedProduct(root,owner,10000,200,10);
         assertEquals(201,walletPost("/api/v1/admin/wallets/"+partnerId+"/topups",root,10000,UUID.randomUUID(),"CASH").status());
-        var member=login(m.phone(),"048291");String access=member.access();
+        var member=login(m.phone(),OK_PIN);String access=member.access();
         assertEquals(204,birthDate(access,born("1990-05-17")).status());
         assertEquals(200,avatar(access,png(40,40)).status());String picture=avatarKey(m.id());
         assertEquals(204,call("PUT","/api/v1/devices/token",Map.of("token","device-"+m.id(),"platform","ANDROID"),access).status());
@@ -2851,7 +2854,7 @@ class PartnerJourneyTest {
         TIME.advance(Duration.ofHours(1));
         String openScan=scanMember(owner.access(),owner,m.code()).text("scanId");
         String id=processingDeletion(root,m);
-        var last=login(m.phone(),"048291");access=last.access();
+        var last=login(m.phone(),OK_PIN);access=last.access();
         String reported=inbox(access).path("items").path(0).path("id").asString();
         assertEquals(204,event(access,reported,"OPENED",null).status());
 
@@ -2887,9 +2890,9 @@ class PartnerJourneyTest {
 
         // Nothing can sign in, claim, find, renew, reset, scan or sell to the deleted account.
         assertEquals(401,session(access).status());assertEquals(401,refresh(last.refresh()).status());
-        assertEquals(401,login(m.phone(),"048291").status());assertEquals(401,login(number,"048291").status());
-        assertEquals("CARD_CLAIM_REJECTED",claim(m.code(),m.phone(),"048291").text("code"));
-        assertEquals("INVALID_RECOVERY",resetPin(m.phone(),m.recoveryCode(),"246802").text("code"));
+        assertEquals(401,login(m.phone(),OK_PIN).status());assertEquals(401,login(number,OK_PIN).status());
+        assertEquals("CARD_CLAIM_REJECTED",claim(m.code(),m.phone(),OK_PIN).text("code"));
+        assertEquals("INVALID_RECOVERY",resetPin(m.phone(),m.recoveryCode(),OK_PIN_6).text("code"));
         assertEquals("MEMBER_SCAN_INVALID",scanMember(owner.access(),owner,m.code()).text("code"));
         assertEquals("MEMBER_SCAN_INVALID",scanMember(owner.access(),owner,qr).text("code"));
         long wallet=walletBalance(partnerId);
@@ -2900,7 +2903,7 @@ class PartnerJourneyTest {
         assertEquals("MEMBER_NOT_FOUND",call("GET",admin,null,root).text("code"));
         assertEquals("MEMBER_NOT_FOUND",call("POST",admin+"/renewals",Map.of("requestId",UUID.randomUUID(),"planId",planId,
             "payment",Map.of("method","CASH")),root).text("code"));
-        assertEquals("MEMBER_NOT_FOUND",call("PUT",admin+"/pin",Map.of("pin","111111"),root).text("code"));
+        assertEquals("MEMBER_NOT_FOUND",call("PUT",admin+"/pin",Map.of("pin",OK_PIN_5),root).text("code"));
         assertEquals("MEMBER_NOT_FOUND",call("POST",admin+"/card/suspension",null,root).text("code"));
         for(var found:call("GET","/api/v1/admin/members?query="+number,null,root).json())
             assertNotEquals(m.id(),found.path("id").asString());
@@ -2924,8 +2927,8 @@ class PartnerJourneyTest {
         assertEquals("CARD_NOT_AVAILABLE",sell(root,UUID.randomUUID(),m.phone(),m.code(),planId).text("code"));
         String code=stockCard(root);var resold=sell(root,UUID.randomUUID(),m.phone(),code,planId);
         assertEquals(200,resold.status(),resold.json().toString());assertNotEquals(m.id(),resold.text("memberId"));
-        assertEquals(200,claim(code,m.phone(),"135790").status());
-        var fresh=login(m.phone(),"135790");assertEquals(200,fresh.status());
+        assertEquals(200,claim(code,m.phone(),OK_PIN_2).status());
+        var fresh=login(m.phone(),OK_PIN_2);assertEquals(200,fresh.status());
         assertTrue(call("GET","/api/v1/member/account-deletion",null,fresh.access()).json().path("request").isNull());
         assertEquals(0,memberPoints(resold.text("memberId")));
     }
@@ -2978,8 +2981,8 @@ class PartnerJourneyTest {
         var pool=Executors.newFixedThreadPool(4);
         try {
             var m=claimedMember(root,plan(root,"سباق الإلغاء "+UUID.randomUUID(),6,true));
-            String access=login(m.phone(),"048291").access();
-            String id=askDeletion(access,"048291").text("id");
+            String access=login(m.phone(),OK_PIN).access();
+            String id=askDeletion(access,OK_PIN).text("id");
             var cancel=pool.submit(()->call("POST","/api/v1/member/account-deletion/cancellation",null,access));
             var processing=pool.submit(()->deletionStep(root,id,"processing"));
             var statuses=List.of(cancel.get(30,TimeUnit.SECONDS).status(),processing.get(30,TimeUnit.SECONDS).status());
@@ -2995,6 +2998,89 @@ class PartnerJourneyTest {
     }
 
     // ---- member recovery code (V23) ----
+    /** Weak PINs (owner decision 2026-12-14, see WeakPins): refused wherever a new PIN is set, with nothing written. */
+    @Test void aWeakPinIsRefusedWhereverANewPinIsSetAndNothingIsWritten() throws Exception {
+        String root=superAccess(),weak=weakPin();
+        // A new partner and a new employee: no account row at all.
+        String partnerPhone=nextPhone();var body=registration(partnerPhone);body.put("pin",weak);
+        var refusedPartner=call("POST","/api/v1/admin/partners",body,root);
+        assertEquals(400,refusedPartner.status());assertEquals("PIN_TOO_WEAK",refusedPartner.text("code"));
+        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE phone_e164=?",Integer.class,partnerPhone));
+        var owner=partner();String employeePhone=nextPhone();
+        var weakEmployee=employeeBody(employeePhone,Set.of(owner.created().text("storeId")),Set.of());weakEmployee.put("pin",weak);
+        var refusedEmployee=call("POST","/api/v1/partner/employees",weakEmployee,owner.access());
+        assertEquals(400,refusedEmployee.status());assertEquals("PIN_TOO_WEAK",refusedEmployee.text("code"));
+        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE phone_e164=?",Integer.class,employeePhone));
+        // An employee's PIN replaced, a partner's PIN reset by administration: the old PIN keeps working.
+        var employee=employee(owner,employeePhone,Set.of());assertEquals(201,employee.status());
+        var worker=login(employeePhone,EMPLOYEE_PIN);assertEquals(200,worker.status());
+        var employeePin=call("PUT","/api/v1/partner/employees/"+employee.text("userId")+"/pin",Map.of("pin",weak),owner.access());
+        assertEquals(400,employeePin.status());assertEquals("PIN_TOO_WEAK",employeePin.text("code"));
+        assertEquals(200,session(worker.access()).status(),"no session was ended");
+        String ownerAccount=owner.created().text("accountId");
+        String ownerPhone=jdbc.queryForObject("SELECT phone_e164 FROM users WHERE id=?",String.class,ownerAccount);
+        String ownerHash=jdbc.queryForObject("SELECT pin_hash FROM users WHERE id=?",String.class,ownerAccount);
+        var partnerPin=call("PUT",partnerPath(owner)+"/pin",Map.of("pin",weak),root);
+        assertEquals(400,partnerPin.status());assertEquals("PIN_TOO_WEAK",partnerPin.text("code"));
+        assertEquals(ownerHash,jdbc.queryForObject("SELECT pin_hash FROM users WHERE id=?",String.class,ownerAccount));
+        assertEquals(200,login(ownerPhone,OK_PIN).status());
+
+        // A member: own change, recovery code, administration, and the card claim.
+        var m=claimedMember(root,plan(root,"رمز ضعيف "+UUID.randomUUID(),6,true));
+        var auth=login(m.phone(),OK_PIN);
+        var before=jdbc.queryForMap("SELECT pin_hash,pin_changed_at,failed_pin_attempts,locked_until FROM users WHERE id=?",m.id());
+        var own=call("PUT","/api/v1/account/pin",Map.of("currentPin",OK_PIN,"newPin",weak),auth.access());
+        assertEquals(400,own.status());assertEquals("PIN_TOO_WEAK",own.text("code"));
+        var recovered=resetPin(m.phone(),m.recoveryCode(),weak);
+        assertEquals(400,recovered.status());assertEquals("PIN_TOO_WEAK",recovered.text("code"));
+        assertEquals(0,authEvents(m.id(),"PIN_RECOVERY_FAILURE"),"a weak PIN is validation: no attempt, no audit row");
+        var admin=call("PUT","/api/v1/admin/members/"+m.id()+"/pin",Map.of("pin",weak),root);
+        assertEquals(400,admin.status());assertEquals("PIN_TOO_WEAK",admin.text("code"));
+        assertEquals(before,jdbc.queryForMap("SELECT pin_hash,pin_changed_at,failed_pin_attempts,locked_until FROM users WHERE id=?",m.id()));
+        assertEquals(200,session(auth.access()).status(),"no session was ended");
+        assertEquals(0,authEvents(m.id(),"PIN_CHANGED"));
+        // A weak new PIN is input validation: with a wrong current PIN it is answered the same and costs no attempt.
+        var uncounted=call("PUT","/api/v1/account/pin",Map.of("currentPin",OK_PIN_5,"newPin",weak),auth.access());
+        assertEquals("PIN_TOO_WEAK",uncounted.text("code"));
+        assertEquals(0,jdbc.queryForObject("SELECT failed_pin_attempts FROM users WHERE id=?",Integer.class,m.id()));
+        assertEquals(0,authEvents(m.id(),"PIN_CHANGE_FAILURE"));
+        // The family: the holder creating an account and replacing its PIN.
+        String family=nextPhone();
+        var weakFamily=call("POST","/api/v1/member/family-accounts",Map.of("requestId",UUID.randomUUID(),"name","سارة","phone",family,"pin",weak),login(m.phone(),OK_PIN).access());
+        assertEquals(400,weakFamily.status());assertEquals("PIN_TOO_WEAK",weakFamily.text("code"));
+        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE phone_e164=?",Integer.class,family));
+        String holder=login(m.phone(),OK_PIN).access();
+        var made=call("POST","/api/v1/member/family-accounts",Map.of("requestId",UUID.randomUUID(),"name","سارة","phone",family,"pin",OK_PIN_2),holder);
+        assertEquals(201,made.status(),made.json().toString());
+        var familyPin=call("PUT","/api/v1/member/family-accounts/"+made.text("id")+"/pin",Map.of("pin",weak),holder);
+        assertEquals(400,familyPin.status());assertEquals("PIN_TOO_WEAK",familyPin.text("code"));
+        assertEquals(200,login(family,OK_PIN_2).status());
+        var ownFamily=call("PUT","/api/v1/account/pin",Map.of("currentPin",OK_PIN_2,"newPin",weak),login(family,OK_PIN_2).access());
+        assertEquals("PIN_TOO_WEAK",ownFamily.text("code"));
+        // The first PIN at the card claim: the account stays unclaimed and the same card claims with a normal PIN.
+        String phone=nextPhone(),code=stockCard(root);
+        var sold=sell(root,UUID.randomUUID(),phone,code,plan(root,"رمز أول "+UUID.randomUUID(),6,true));assertEquals(200,sold.status());
+        var weakClaim=claim(code,phone,weak);
+        assertEquals(400,weakClaim.status());assertEquals("PIN_TOO_WEAK",weakClaim.text("code"));
+        assertEquals("PENDING",jdbc.queryForObject("SELECT status FROM users WHERE id=?",String.class,sold.text("memberId")));
+        var unknownCard=claim("JVXC-NO-SUCH-CARD",phone,weak);
+        assertEquals("PIN_TOO_WEAK",unknownCard.text("code"),"answered before the card is looked up, for any card");
+        assertEquals(200,claim(code,phone,OK_PIN_2).status());
+        // A malformed PIN keeps its own answer.
+        assertEquals("INVALID_REQUEST",resetPin(m.phone(),m.recoveryCode(),weak.substring(1)).text("code"));
+    }
+    /** R3: an account that already has a weak PIN keeps signing in and confirming it; it is never forced to change. */
+    @Test void anAccountWithAWeakStoredPinStillSignsInAndConfirmsItAndMayKeepIt() throws Exception {
+        String root=superAccess();var m=claimedMember(root,plan(root,"رمز قديم "+UUID.randomUUID(),6,true));
+        jdbc.update("UPDATE users SET pin_hash=? WHERE id=?",new com.jovx.api.security.internal.accounts.SixDigitPinEncoder().encode(weakPin()),m.id());
+        var auth=login(m.phone(),weakPin());assertEquals(200,auth.status());
+        assertEquals(200,session(auth.access()).status());
+        // The current-PIN confirmation of a sensitive action accepts it: a wrong one is refused, the weak right one is not.
+        assertEquals("CURRENT_PIN_INCORRECT",askDeletion(auth.access(),OK_PIN_5).text("code"));
+        var asked=askDeletion(auth.access(),weakPin());assertEquals(200,asked.status(),asked.json().toString());
+        // Nothing forced a change: it still signs in.
+        assertEquals(200,login(m.phone(),weakPin()).status());
+    }
     Response resetPin(String username,String code,String newPin) throws Exception {
         return call("POST","/api/v1/auth/pin-reset",Map.of("username",username,"recoveryCode",code,"newPin",newPin),null);
     }
@@ -3010,49 +3096,49 @@ class PartnerJourneyTest {
         String hash=jdbc.queryForObject("SELECT code_hash FROM identity_recovery_codes WHERE account_id=?",String.class,m.id());
         assertTrue(hash.startsWith("{bcrypt}"));assertFalse(hash.contains(m.recoveryCode()));
         assertEquals(1,authEvents(m.id(),"RECOVERY_CODE_REGISTERED"));assertEquals(0,authEvents(m.id(),"RECOVERY_CODE_ISSUED"));
-        var signedIn=login(m.phone(),"048291");
+        var signedIn=login(m.phone(),OK_PIN);
         // Locked out of the PIN: the code is the way back in.
         Response last=login(m.phone(),"000000");
         for(int i=0;i<10 && last.status()!=423;i++)last=login(m.phone(),"000000");
         assertEquals(423,last.status());
         String number=jdbc.queryForObject("SELECT member_number FROM members WHERE account_id=?",String.class,m.id());
 
-        var done=resetPin(number,m.recoveryCode().toLowerCase(Locale.ROOT).replace("-"," "),"135790");
+        var done=resetPin(number,m.recoveryCode().toLowerCase(Locale.ROOT).replace("-"," "),OK_PIN_2);
         assertEquals(200,done.status(),done.json().toString());
         assertEquals(m.recoveryCode(),done.text("recoveryCode"),"the same code, for older app versions");
         assertEquals(hash,jdbc.queryForObject("SELECT code_hash FROM identity_recovery_codes WHERE account_id=?",String.class,m.id()),"not replaced");
         assertEquals(401,session(signedIn.access()).status());assertEquals(401,refresh(signedIn.refresh()).status());
-        assertEquals(401,login(m.phone(),"048291").status());assertEquals(200,login(m.phone(),"135790").status());
+        assertEquals(401,login(m.phone(),OK_PIN).status());assertEquals(200,login(m.phone(),OK_PIN_2).status());
         assertEquals(1,authEvents(m.id(),"PIN_RECOVERY_SUCCESS"));
-        assertEquals(200,resetPin(m.phone(),m.recoveryCode(),"246802").status(),"the printed code works again");
-        assertEquals(200,login(m.phone(),"246802").status());assertEquals(2,authEvents(m.id(),"PIN_RECOVERY_SUCCESS"));
+        assertEquals(200,resetPin(m.phone(),m.recoveryCode(),OK_PIN_6).status(),"the printed code works again");
+        assertEquals(200,login(m.phone(),OK_PIN_6).status());assertEquals(2,authEvents(m.id(),"PIN_RECOVERY_SUCCESS"));
         assertEquals(1,rows("SELECT COUNT(*) FROM identity_recovery_codes WHERE account_id=?",m.id()));
     }
 
     @Test void wrongRecoveryCodesPauseThatSourceButNeverThePinLogin() throws Exception {
         String root=superAccess();var m=claimedMember(root,plan(root,"محاولات "+UUID.randomUUID(),6,true));
         for(int i=0;i<5;i++){
-            var r=resetPin(m.phone(),WRONG_RECOVERY,"135790");
+            var r=resetPin(m.phone(),WRONG_RECOVERY,OK_PIN_2);
             assertEquals(400,r.status());assertEquals("INVALID_RECOVERY",r.text("code"));
         }
         assertEquals(5,authEvents(m.id(),"PIN_RECOVERY_FAILURE"),"kept although the calls failed");
-        assertEquals("INVALID_RECOVERY",resetPin(m.phone(),m.recoveryCode(),"135790").text("code"),"paused");
+        assertEquals("INVALID_RECOVERY",resetPin(m.phone(),m.recoveryCode(),OK_PIN_2).text("code"),"paused");
         assertEquals(1,authEvents(m.id(),"PIN_RECOVERY_LOCKED"));
         assertEquals(0,rows("SELECT failed_pin_attempts FROM users WHERE id=?",m.id()));
-        assertEquals(200,login(m.phone(),"048291").status(),"the PIN login is untouched");
+        assertEquals(200,login(m.phone(),OK_PIN).status(),"the PIN login is untouched");
         TIME.advance(Duration.ofMinutes(15).plusSeconds(1));
-        assertEquals(200,resetPin(m.phone(),m.recoveryCode(),"135790").status());
+        assertEquals(200,resetPin(m.phone(),m.recoveryCode(),OK_PIN_2).status());
     }
 
     @Test void rotationIsLimitedPerMember() throws Exception {
         String root=superAccess();var m=claimedMember(root,plan(root,"حد التدوير "+UUID.randomUUID(),6,true));
-        String access=login(m.phone(),"048291").access();
-        for(int i=0;i<5;i++)assertEquals(200,rotateRecovery(access,"048291").status());
-        var limited=rotateRecovery(access,"048291");
+        String access=login(m.phone(),OK_PIN).access();
+        for(int i=0;i<5;i++)assertEquals(200,rotateRecovery(access,OK_PIN).status());
+        var limited=rotateRecovery(access,OK_PIN);
         assertEquals(429,limited.status());assertEquals("RATE_LIMITED",limited.text("code"));
         assertTrue(limited.headers().firstValue("Retry-After").isPresent());
         TIME.advance(Duration.ofHours(1).plusSeconds(1));
-        assertEquals(200,rotateRecovery(access,"048291").status());
+        assertEquals(200,rotateRecovery(access,OK_PIN).status());
     }
 
     @Test void everyRefusedRecoveryLooksTheSame() throws Exception {
@@ -3061,41 +3147,41 @@ class PartnerJourneyTest {
         String unclaimedPhone=nextPhone();
         assertEquals(200,sell(root,UUID.randomUUID(),unclaimedPhone,stockCard(root),planId).status());
         var answers=new ArrayList<Response>();
-        answers.add(resetPin(nextPhone(),m.recoveryCode(),"135790"));
-        answers.add(resetPin("JVX-99999999",m.recoveryCode(),"135790"));
-        answers.add(resetPin(owner.phone(),m.recoveryCode(),"135790"));
-        answers.add(resetPin(unclaimedPhone,m.recoveryCode(),"135790"));
-        answers.add(resetPin(m.phone(),"not a code","135790"));
+        answers.add(resetPin(nextPhone(),m.recoveryCode(),OK_PIN_2));
+        answers.add(resetPin("JVX-99999999",m.recoveryCode(),OK_PIN_2));
+        answers.add(resetPin(owner.phone(),m.recoveryCode(),OK_PIN_2));
+        answers.add(resetPin(unclaimedPhone,m.recoveryCode(),OK_PIN_2));
+        answers.add(resetPin(m.phone(),"not a code",OK_PIN_2));
         jdbc.update("UPDATE users SET status='SUSPENDED' WHERE id=?",m.id());
-        answers.add(resetPin(m.phone(),m.recoveryCode(),"135790"));
+        answers.add(resetPin(m.phone(),m.recoveryCode(),OK_PIN_2));
         jdbc.update("UPDATE users SET status='ACTIVE' WHERE id=?",m.id());
         for(var r:answers){assertEquals(400,r.status());assertEquals(answers.getFirst().json(),r.json());}
         assertEquals("INVALID_RECOVERY",answers.getFirst().text("code"));
-        assertEquals(200,login(m.phone(),"048291").status(),"nothing changed");
-        assertEquals(200,resetPin(m.phone(),m.recoveryCode(),"135790").status());
+        assertEquals(200,login(m.phone(),OK_PIN).status(),"nothing changed");
+        assertEquals(200,resetPin(m.phone(),m.recoveryCode(),OK_PIN_2).status());
     }
 
     @Test void membersRotateWithTheirPinAndAnAdministrativeResetRetiresTheCode() throws Exception {
         String root=superAccess();var m=claimedMember(root,plan(root,"تدوير "+UUID.randomUUID(),6,true));
         // As for a member who claimed before recovery codes existed.
         jdbc.update("DELETE FROM identity_recovery_codes WHERE account_id=?",m.id());
-        String access=login(m.phone(),"048291").access();
+        String access=login(m.phone(),OK_PIN).access();
         var wrong=rotateRecovery(access,"000000");
         assertEquals("CURRENT_PIN_INCORRECT",wrong.text("code"));
         assertEquals(1,rows("SELECT failed_pin_attempts FROM users WHERE id=?",m.id()));
         assertEquals(0,rows("SELECT COUNT(*) FROM identity_recovery_codes WHERE account_id=?",m.id()));
-        var first=rotateRecovery(access,"048291");assertEquals(200,first.status(),first.json().toString());
-        var second=rotateRecovery(access,"048291");assertEquals(200,second.status());
+        var first=rotateRecovery(access,OK_PIN);assertEquals(200,first.status(),first.json().toString());
+        var second=rotateRecovery(access,OK_PIN);assertEquals(200,second.status());
         assertEquals(2,authEvents(m.id(),"RECOVERY_CODE_ROTATED"));
-        assertEquals("INVALID_RECOVERY",resetPin(m.phone(),first.text("recoveryCode"),"135790").text("code"),"replaced");
-        assertEquals(403,rotateRecovery(partner().access(),"048291").status());
+        assertEquals("INVALID_RECOVERY",resetPin(m.phone(),first.text("recoveryCode"),OK_PIN_2).text("code"),"replaced");
+        assertEquals(403,rotateRecovery(partner().access(),OK_PIN).status());
 
-        assertEquals(204,call("PUT","/api/v1/admin/members/"+m.id()+"/pin",Map.of("pin","553311"),root).status());
+        assertEquals(204,call("PUT","/api/v1/admin/members/"+m.id()+"/pin",Map.of("pin",OK_PIN_4),root).status());
         assertEquals(0,rows("SELECT COUNT(*) FROM identity_recovery_codes WHERE account_id=?",m.id()));
         assertEquals(1,authEvents(m.id(),"RECOVERY_CODE_REVOKED"));
-        assertEquals("INVALID_RECOVERY",resetPin(m.phone(),second.text("recoveryCode"),"135790").text("code"));
-        assertEquals(401,rotateRecovery(access,"048291").status(),"the reset ended the session");
-        assertEquals(200,rotateRecovery(login(m.phone(),"553311").access(),"553311").status());
+        assertEquals("INVALID_RECOVERY",resetPin(m.phone(),second.text("recoveryCode"),OK_PIN_2).text("code"));
+        assertEquals(401,rotateRecovery(access,OK_PIN).status(),"the reset ended the session");
+        assertEquals(200,rotateRecovery(login(m.phone(),OK_PIN_4).access(),OK_PIN_4).status());
     }
 
     @Test void oneRecoveryCodeUsedConcurrentlySetsOneOfThePins() throws Exception {
@@ -3104,13 +3190,13 @@ class PartnerJourneyTest {
         try {
             var barrier=new java.util.concurrent.CyclicBarrier(2);
             var results=new ArrayList<Future<Response>>();
-            for(String pin:List.of("135790","246802"))
+            for(String pin:List.of(OK_PIN_2,OK_PIN_6))
                 results.add(pool.submit(()->{barrier.await(5,TimeUnit.SECONDS);return resetPin(m.phone(),m.recoveryCode(),pin);}));
             var statuses=new ArrayList<Integer>();
             for(var f:results)statuses.add(f.get(30,TimeUnit.SECONDS).status());
             assertEquals(List.of(200,200),statuses,"the code is not used up, so both resets happen one after the other");
             assertEquals(2,authEvents(m.id(),"PIN_RECOVERY_SUCCESS"));
-            assertEquals(1,List.of("135790","246802").stream().filter(pin->{try{return login(m.phone(),pin).status()==200;}catch(Exception e){throw new IllegalStateException(e);}}).count());
+            assertEquals(1,List.of(OK_PIN_2,OK_PIN_6).stream().filter(pin->{try{return login(m.phone(),pin).status()==200;}catch(Exception e){throw new IllegalStateException(e);}}).count());
         } finally {pool.shutdownNow();}
     }
 
@@ -3128,8 +3214,8 @@ class PartnerJourneyTest {
 
     @Test void aMemberAndSupportHoldAConversationAndTheReplyIsNotified() throws Exception {
         String root=superAccess(),planId=plan(root,"دعم "+UUID.randomUUID(),6,true);
-        var m=claimedMember(root,planId);String access=login(m.phone(),"048291").access();
-        var otherMember=claimedMember(root,planId);String other=login(otherMember.phone(),"048291").access();
+        var m=claimedMember(root,planId);String access=login(m.phone(),OK_PIN).access();
+        var otherMember=claimedMember(root,planId);String other=login(otherMember.phone(),OK_PIN).access();
 
         UUID request=UUID.randomUUID();
         var opened=openTicket(access,request,"  البطاقة  ","سطر أول\r\nسطر ثان");
@@ -3211,7 +3297,7 @@ class PartnerJourneyTest {
 
     @Test void openTicketsAndMessagesAreLimitedEvenUnderConcurrency() throws Exception {
         String root=superAccess();var m=claimedMember(root,plan(root,"حدود الدعم "+UUID.randomUUID(),6,true));
-        String access=login(m.phone(),"048291").access();
+        String access=login(m.phone(),OK_PIN).access();
         var pool=Executors.newFixedThreadPool(6);
         try {
             var results=new ArrayList<Future<Response>>();
@@ -3251,7 +3337,7 @@ class PartnerJourneyTest {
 
     @Test void theMemberAndSupportWritingAtOnceDoNotDeadlock() throws Exception {
         String root=superAccess();var m=claimedMember(root,plan(root,"تزامن الدعم "+UUID.randomUUID(),6,true));
-        String access=login(m.phone(),"048291").access();
+        String access=login(m.phone(),OK_PIN).access();
         String id=openTicket(access,UUID.randomUUID(),"تزامن","نص").json().path("ticket").path("id").asString();
         var pool=Executors.newFixedThreadPool(2);
         try {
@@ -3268,7 +3354,7 @@ class PartnerJourneyTest {
 
     @Test void openingATicketWhileTheMembershipIsRenewedDoesNotDeadlock() throws Exception {
         String root=superAccess(),planId=plan(root,"تجديد ودعم "+UUID.randomUUID(),6,true);
-        var m=claimedMember(root,planId);String access=login(m.phone(),"048291").access();
+        var m=claimedMember(root,planId);String access=login(m.phone(),OK_PIN).access();
         var pool=Executors.newFixedThreadPool(2);
         try {
             for(int round=0;round<15;round++){
@@ -3291,11 +3377,11 @@ class PartnerJourneyTest {
         var person=account(AccountRole.ADMIN);
         assertEquals(204,roleGrants(root,"ADMIN",Set.of("support.manage")).status());
         String agent=login(person).access();
-        assertEquals(201,openTicket(login(kept.phone(),"048291").access(),UUID.randomUUID(),"باقية","نص").status());
+        assertEquals(201,openTicket(login(kept.phone(),OK_PIN).access(),UUID.randomUUID(),"باقية","نص").status());
         var pool=Executors.newFixedThreadPool(2);
         try {
             for(int round=0;round<5;round++){
-                var m=claimedMember(root,planId);String access=login(m.phone(),"048291").access();
+                var m=claimedMember(root,planId);String access=login(m.phone(),OK_PIN).access();
                 String id=openTicket(access,UUID.randomUUID(),"خاص","نص خاص").json().path("ticket").path("id").asString();
                 assertEquals(201,answerTicket(root,SUPPORT_ADMIN,id,UUID.randomUUID(),"رد").status());
                 String deletion=processingDeletion(root,m);
@@ -3347,7 +3433,7 @@ class PartnerJourneyTest {
 
     @Test void theWeeklyInboxPagesByCursorWithoutLosingMicrosecondsAndCountsAllWeeks() throws Exception {
         String root=superAccess();var m=claimedMember(root,plan(root,"أسبوع "+UUID.randomUUID(),6,true));
-        String access=login(m.phone(),"048291").access();
+        String access=login(m.phone(),OK_PIN).access();
         jdbc.update("DELETE FROM notification_outbox WHERE notification_id IN (SELECT id FROM notifications WHERE account_id=?)",m.id());
         jdbc.update("DELETE FROM notifications WHERE account_id=?",m.id());
         var week=com.jovx.api.notifications.model.NotificationModels.Week.of(0,TIME.instant());
@@ -3376,14 +3462,14 @@ class PartnerJourneyTest {
         assertEquals(week.start().toString(),before.path("weekEnd").asString());
 
         var other=claimedMember(root,plan(root,"أسبوع آخر "+UUID.randomUUID(),6,true));
-        var theirs=call("GET",WEEKLY+"?weekOffset=1",null,login(other.phone(),"048291").access()).json();
+        var theirs=call("GET",WEEKLY+"?weekOffset=1",null,login(other.phone(),OK_PIN).access()).json();
         assertEquals(0,theirs.path("items").size(),"only the recipient's own");
         assertEquals(200,call("GET",WEEKLY,null,partner().access()).status());
     }
     @Test void switchedOffCategoriesAndQuietHoursHoldOnlyThePush() throws Exception {
         String root=superAccess(),planId=plan(root,"هدوء "+UUID.randomUUID(),6,true);
         var owner=partner();String partnerId=owner.created().text("partnerId");
-        var m=claimedMember(root,planId);String access=login(m.phone(),"048291").access();
+        var m=claimedMember(root,planId);String access=login(m.phone(),OK_PIN).access();
         assertEquals(403,call("GET",PUSH_SETTINGS,null,owner.access()).status());
         var defaults=call("GET",PUSH_SETTINGS,null,access);assertEquals(200,defaults.status(),defaults.json().toString());
         assertTrue(defaults.json().path("support").asBoolean());
@@ -3439,7 +3525,7 @@ class PartnerJourneyTest {
     }
     @Test void readingASupportConversationReadsTheNotificationsOfTheRepliesShown() throws Exception {
         String root=superAccess();var m=claimedMember(root,plan(root,"قراءة "+UUID.randomUUID(),6,true));
-        String access=login(m.phone(),"048291").access();
+        String access=login(m.phone(),OK_PIN).access();
         String ticket=openTicket(access,UUID.randomUUID(),"أولى","نص").json().path("ticket").path("id").asString();
         String second=openTicket(access,UUID.randomUUID(),"ثانية","نص").json().path("ticket").path("id").asString();
         var replies=new ArrayList<String>();
@@ -3460,7 +3546,7 @@ class PartnerJourneyTest {
     }
     @Test void devicesKeepVersionAndLocaleAndDeletionRemovesThePushSettings() throws Exception {
         String root=superAccess();var m=claimedMember(root,plan(root,"جهاز "+UUID.randomUUID(),6,true));
-        String access=login(m.phone(),"048291").access(),token="device-"+UUID.randomUUID();
+        String access=login(m.phone(),OK_PIN).access(),token="device-"+UUID.randomUUID();
         assertEquals(204,call("PUT","/api/v1/devices/token",Map.of("token",token,"platform","ANDROID","appVersion","1.4.0","locale","ar"),access).status());
         assertEquals(1,rows("SELECT COUNT(*) FROM device_tokens WHERE token=? AND app_version='1.4.0' AND locale='ar'",token));
         assertEquals(204,call("PUT","/api/v1/devices/token",Map.of("token",token,"platform","ANDROID"),access).status());
@@ -3489,7 +3575,7 @@ class PartnerJourneyTest {
 
     @Test void onlyTheLatestNewerLocationIsKeptAndNoResponseReturnsIt() throws Exception {
         String root=superAccess(),planId=plan(root,"موقع "+UUID.randomUUID(),6,true);
-        var m=claimedMember(root,planId);String access=login(m.phone(),"048291").access();
+        var m=claimedMember(root,planId);String access=login(m.phone(),OK_PIN).access();
         assertTrue(call("GET",LOCATION,null,access).json().path("location").isNull());
 
         var first=saveLocation(access,33.513807,36.276528,TIME.instant());
@@ -3530,7 +3616,7 @@ class PartnerJourneyTest {
 
     @Test void aDelayedSaveCannotUndoARemoval() throws Exception {
         String root=superAccess();var m=claimedMember(root,plan(root,"سحب الموقع "+UUID.randomUUID(),6,true));
-        String access=login(m.phone(),"048291").access();
+        String access=login(m.phone(),OK_PIN).access();
         Instant inFlight=TIME.instant().plusSeconds(90);
         for(int i=0;i<2;i++){
             assertEquals(204,call("DELETE",LOCATION,null,access).status(),"also with nothing stored");
@@ -3547,7 +3633,7 @@ class PartnerJourneyTest {
 
     @Test void concurrentSavesLeaveTheNewestCapture() throws Exception {
         String root=superAccess();var m=claimedMember(root,plan(root,"تزامن الموقع "+UUID.randomUUID(),6,true));
-        String access=login(m.phone(),"048291").access();
+        String access=login(m.phone(),OK_PIN).access();
         var pool=Executors.newFixedThreadPool(6);
         try {
             var results=new ArrayList<Future<Response>>();
@@ -3563,7 +3649,7 @@ class PartnerJourneyTest {
         var saved=new ArrayList<SoldMember>();
         for(int i=0;i<7;i++){
             var m=claimedMember(root,planId);saved.add(m);
-            assertEquals(200,saveLocation(login(m.phone(),"048291").access(),-0.05-i*0.001,36.25,TIME.instant()).status());
+            assertEquals(200,saveLocation(login(m.phone(),OK_PIN).access(),-0.05-i*0.001,36.25,TIME.instant()).status());
         }
         assertEquals(204,call("POST","/api/v1/admin/members/"+saved.get(0).id()+"/card/suspension",null,root).status());
         var person=account(AccountRole.ADMIN);String admin=login(person).access();
@@ -3587,7 +3673,7 @@ class PartnerJourneyTest {
 
         // Four remain countable, but today's report does not move.
         jdbc.update("UPDATE users SET status='SUSPENDED' WHERE id=?",saved.get(1).id());
-        var leaving=saved.get(2);String access=login(leaving.phone(),"048291").access();
+        var leaving=saved.get(2);String access=login(leaving.phone(),OK_PIN).access();
         assertEquals(204,call("DELETE",LOCATION,null,access).status());
         assertEquals(200,deletionStep(root,processingDeletion(root,leaving),"completion").status());
         assertEquals(0,rows("SELECT COUNT(*) FROM member_locations WHERE member_account_id=?",leaving.id()));
@@ -3619,13 +3705,13 @@ class PartnerJourneyTest {
     record Shop(String phone,Response created){}
     Shop shop() throws Exception {String admin=superAccess(),phone=nextPhone();var created=create(admin,phone);assertEquals(201,created.status());activate(admin,created);return new Shop(phone,created);}
     Response offlineScan(Shop shop,String code) throws Exception {
-        var auth=login(shop.phone(),"048291");assertEquals(200,auth.status());return scanMember(auth.access(),new Partner(auth.access(),shop.created()),code);
+        var auth=login(shop.phone(),OK_PIN);assertEquals(200,auth.status());return scanMember(auth.access(),new Partner(auth.access(),shop.created()),code);
     }
     void assertRefused(Response scan,String why){assertEquals(400,scan.status(),why);assertEquals("MEMBER_SCAN_INVALID",scan.text("code"),why);}
 
     @Test void aPhoneEnrolledOnlineShowsCodesThatEachBuyOnceAroundTheirTimeStep() throws Exception {
         String root=superAccess();var shop=shop();var m=claimedMember(root,plan(root,"دون اتصال "+UUID.randomUUID(),6,true));
-        var member=login(m.phone(),"048291");
+        var member=login(m.phone(),OK_PIN);
         var device=enrolPhone(member.access(),UUID.randomUUID());
         assertEquals(200,device.status(),device.json().toString());
         assertTrue(device.text("deviceId").matches("[0-9a-f]{16}"));assertEquals(30,device.json().path("stepSeconds").asInt());
@@ -3657,8 +3743,8 @@ class PartnerJourneyTest {
 
         // Two partners, one code at the same moment: one of them buys.
         TIME.advance(Duration.ofSeconds(30));String raced=offlineCode(device,TIME.instant());var other=shop();
-        var auth=login(shop.phone(),"048291");var till=new Partner(auth.access(),shop.created());
-        var otherAuth=login(other.phone(),"048291");var otherTill=new Partner(otherAuth.access(),other.created());
+        var auth=login(shop.phone(),OK_PIN);var till=new Partner(auth.access(),shop.created());
+        var otherAuth=login(other.phone(),OK_PIN);var otherTill=new Partner(otherAuth.access(),other.created());
         var barrier=new CyclicBarrier(2);
         try(var executor=Executors.newFixedThreadPool(2)){
             var a=executor.submit(()->{barrier.await(5,TimeUnit.SECONDS);return scanMember(till.access(),till,raced);});
@@ -3669,7 +3755,7 @@ class PartnerJourneyTest {
     }
     @Test void thePhoneStopsSevenDaysAfterItLastReportedAndNeverPassesTheMembershipEnd() throws Exception {
         String root=superAccess();var shop=shop();String planId=plan(root,"سبعة أيام "+UUID.randomUUID(),6,true);
-        var m=claimedMember(root,planId);var member=login(m.phone(),"048291");
+        var m=claimedMember(root,planId);var member=login(m.phone(),OK_PIN);
         var device=enrolPhone(member.access(),UUID.randomUUID());assertEquals(200,device.status(),device.json().toString());
 
         TIME.advance(Duration.ofDays(6));
@@ -3686,7 +3772,7 @@ class PartnerJourneyTest {
 
         // Back online: a new sign-in and a new enrolment of the same installation, without a second notification.
         UUID installation=UUID.randomUUID();
-        var again=login(m.phone(),"048291");
+        var again=login(m.phone(),OK_PIN);
         assertEquals("OFFLINE_DEVICE_NOT_ENROLLED",reportPhone(again.access(),device).text("code"));
         var second=enrolPhone(again.access(),installation);assertEquals(200,second.status());
         long heard=enrolNotices(again.access());
@@ -3717,7 +3803,7 @@ class PartnerJourneyTest {
     }
     @Test void signingOutSigningInElsewhereAPinChangeAndACardSuspensionEndThePhone() throws Exception {
         String root=superAccess();var shop=shop();var m=claimedMember(root,plan(root,"إبطال "+UUID.randomUUID(),6,true));
-        var member=login(m.phone(),"048291");
+        var member=login(m.phone(),OK_PIN);
         var device=enrolPhone(member.access(),UUID.randomUUID());assertEquals(200,device.status(),device.json().toString());
         assertEquals(201,offlineScan(shop,offlineCode(device,TIME.instant())).status());
 
@@ -3725,36 +3811,36 @@ class PartnerJourneyTest {
         TIME.advance(Duration.ofSeconds(30));
         assertRefused(offlineScan(shop,offlineCode(device,TIME.instant())),"signed out");
 
-        var second=login(m.phone(),"048291");var phone=enrolPhone(second.access(),UUID.randomUUID());assertEquals(200,phone.status());
+        var second=login(m.phone(),OK_PIN);var phone=enrolPhone(second.access(),UUID.randomUUID());assertEquals(200,phone.status());
         assertEquals(2,enrolNotices(second.access()),"another installation is news");
-        var elsewhere=login(m.phone(),"048291");
+        var elsewhere=login(m.phone(),OK_PIN);
         assertRefused(offlineScan(shop,offlineCode(phone,TIME.instant())),"a sign-in elsewhere replaced this one");
         assertEquals("OFFLINE_DEVICE_NOT_ENROLLED",reportPhone(elsewhere.access(),phone).text("code"),"another sign-in cannot keep it alive");
 
         var third=enrolPhone(elsewhere.access(),UUID.randomUUID());assertEquals(200,third.status());
-        assertEquals(204,call("PUT","/api/v1/admin/members/"+m.id()+"/pin",Map.of("pin","112233"),root).status());
+        assertEquals(204,call("PUT","/api/v1/admin/members/"+m.id()+"/pin",Map.of("pin",OK_PIN_9),root).status());
         assertRefused(offlineScan(shop,offlineCode(third,TIME.instant())),"the PIN was reset");
 
-        var fourth=enrolPhone(login(m.phone(),"112233").access(),UUID.randomUUID());assertEquals(200,fourth.status());
+        var fourth=enrolPhone(login(m.phone(),OK_PIN_9).access(),UUID.randomUUID());assertEquals(200,fourth.status());
         assertEquals(201,offlineScan(shop,offlineCode(fourth,TIME.instant())).status());
         assertEquals(204,call("POST","/api/v1/admin/members/"+m.id()+"/card/suspension",null,root).status());
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM member_offline_devices WHERE holder_account_id=?",Integer.class,m.id()));
         TIME.advance(Duration.ofSeconds(30));
         assertRefused(offlineScan(shop,offlineCode(fourth,TIME.instant())),"the card is suspended");
-        assertEquals("CARD_NOT_ACTIVE",enrolPhone(login(m.phone(),"112233").access(),UUID.randomUUID()).text("code"));
+        assertEquals("CARD_NOT_ACTIVE",enrolPhone(login(m.phone(),OK_PIN_9).access(),UUID.randomUUID()).text("code"));
 
         // Ten enrolments in 24 hours for one sign-in.
-        var busy=claimedMember(root,plan(root,"حد "+UUID.randomUUID(),6,true));String access=login(busy.phone(),"048291").access();
+        var busy=claimedMember(root,plan(root,"حد "+UUID.randomUUID(),6,true));String access=login(busy.phone(),OK_PIN).access();
         for(int i=0;i<10;i++)assertEquals(200,enrolPhone(access,UUID.randomUUID()).status());
         var limited=enrolPhone(access,UUID.randomUUID());
         assertEquals(429,limited.status());assertEquals("RATE_LIMITED",limited.text("code"));assertTrue(limited.headers().firstValue("Retry-After").isPresent());
     }
     @Test void aFamilyAccountBuysOfflineWithItsOwnPhoneUntilItIsRemoved() throws Exception {
         String root=superAccess();var shop=shop();var m=claimedMember(root,plan(root,"عائلة دون اتصال "+UUID.randomUUID(),6,true));
-        var holder=login(m.phone(),"048291");String saraPhone=nextPhone();
-        var made=call("POST","/api/v1/member/family-accounts",Map.of("requestId",UUID.randomUUID(),"name","سارة","phone",saraPhone,"pin","135790"),holder.access());
+        var holder=login(m.phone(),OK_PIN);String saraPhone=nextPhone();
+        var made=call("POST","/api/v1/member/family-accounts",Map.of("requestId",UUID.randomUUID(),"name","سارة","phone",saraPhone,"pin",OK_PIN_2),holder.access());
         assertEquals(201,made.status(),made.json().toString());String saraId=made.text("id");
-        var sara=login(saraPhone,"135790");assertEquals(200,sara.status(),sara.json().toString());
+        var sara=login(saraPhone,OK_PIN_2);assertEquals(200,sara.status(),sara.json().toString());
         assertEquals("FAMILY_MEMBER",sara.json().path("account").path("role").asString());
 
         var holders=enrolPhone(holder.access(),UUID.randomUUID());assertEquals(200,holders.status(),holders.json().toString());
@@ -3773,10 +3859,10 @@ class PartnerJourneyTest {
         assertNull(jdbc.queryForObject("SELECT buyer_account_id FROM sale_scans WHERE id=?",String.class,own.text("scanId")));
 
         // The holder resets her PIN: her sign-in is withdrawn, and the phone with it.
-        assertEquals(204,call("PUT","/api/v1/member/family-accounts/"+saraId+"/pin",Map.of("pin","246802"),holder.access()).status());
+        assertEquals(204,call("PUT","/api/v1/member/family-accounts/"+saraId+"/pin",Map.of("pin",OK_PIN_6),holder.access()).status());
         TIME.advance(Duration.ofSeconds(30));
         assertRefused(offlineScan(shop,offlineCode(saras,TIME.instant())),"the family PIN was reset");
-        var back=enrolPhone(login(saraPhone,"246802").access(),UUID.randomUUID());assertEquals(200,back.status(),back.json().toString());
+        var back=enrolPhone(login(saraPhone,OK_PIN_6).access(),UUID.randomUUID());assertEquals(200,back.status(),back.json().toString());
         assertEquals(201,offlineScan(shop,offlineCode(back,TIME.instant())).status());
 
         assertEquals(204,call("DELETE","/api/v1/member/family-accounts/"+saraId,null,holder.access()).status());
@@ -4067,10 +4153,10 @@ class PartnerJourneyTest {
     }
     @Test void membersAndFamilyAccountsRateAPartnerThePublicSeesItAndTheOwnerHearsOfNewStars() throws Exception {
         String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
-        var m=claimedMember(root,plan(root,"تقييم "+UUID.randomUUID(),6,true));var holder=login(m.phone(),"048291");
+        var m=claimedMember(root,plan(root,"تقييم "+UUID.randomUUID(),6,true));var holder=login(m.phone(),OK_PIN);
         String saraPhone=nextPhone();
-        var made=call("POST","/api/v1/member/family-accounts",Map.of("requestId",UUID.randomUUID(),"name","سارة","phone",saraPhone,"pin","135790"),holder.access());
-        assertEquals(201,made.status(),made.json().toString());String sara=login(saraPhone,"135790").access();
+        var made=call("POST","/api/v1/member/family-accounts",Map.of("requestId",UUID.randomUUID(),"name","سارة","phone",saraPhone,"pin",OK_PIN_2),holder.access());
+        assertEquals(201,made.status(),made.json().toString());String sara=login(saraPhone,OK_PIN_2).access();
 
         assertEquals("RATING_NOT_FOUND",call("GET","/api/v1/member/partners/"+partnerId+"/rating",null,holder.access()).text("code"));
         assertEquals("REASON_REQUIRED",rate(holder.access(),partnerId,2,null).text("code"));
@@ -4130,7 +4216,7 @@ class PartnerJourneyTest {
     @Test void aDelegatedEmployeeReadsTheRatingsOfItsOwnPartnerOnly() throws Exception {
         String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
         assertEquals("PARTNER",jdbc.queryForObject("SELECT level FROM permissions WHERE id=48 AND \"key\"='partner.ratings.view' AND delegable_to_employee",String.class));
-        var m=claimedMember(root,plan(root,"تقييم موظف "+UUID.randomUUID(),6,true));String access=login(m.phone(),"048291").access();
+        var m=claimedMember(root,plan(root,"تقييم موظف "+UUID.randomUUID(),6,true));String access=login(m.phone(),OK_PIN).access();
         assertEquals(200,rate(access,partnerId,3,BAD_SERVICE).status());
 
         String withPhone=nextPhone(),withoutPhone=nextPhone();
@@ -4140,22 +4226,22 @@ class PartnerJourneyTest {
         assertEquals(201,employee(other,otherPhone,Set.of("partner.ratings.view")).status());
 
         var asOwner=call("GET","/api/v1/partner/ratings",null,owner.access());
-        var asEmployee=call("GET","/api/v1/partner/ratings",null,login(withPhone,"012345").access());
+        var asEmployee=call("GET","/api/v1/partner/ratings",null,login(withPhone,EMPLOYEE_PIN).access());
         assertEquals(200,asEmployee.status(),asEmployee.json().toString());
         assertEquals(asOwner.json(),asEmployee.json(),"the same summary and list as the owner");
         assertEquals(1,asEmployee.json().path("count").asInt());
-        assertEquals(403,call("GET","/api/v1/partner/ratings",null,login(withoutPhone,"012345").access()).status());
+        assertEquals(403,call("GET","/api/v1/partner/ratings",null,login(withoutPhone,EMPLOYEE_PIN).access()).status());
 
-        var elsewhere=call("GET","/api/v1/partner/ratings",null,login(otherPhone,"012345").access());
+        var elsewhere=call("GET","/api/v1/partner/ratings",null,login(otherPhone,EMPLOYEE_PIN).access());
         assertEquals(200,elsewhere.status());assertEquals(other.created().text("partnerId"),elsewhere.text("partnerId"));
         assertEquals(0,elsewhere.json().path("count").asInt(),"another partner's employee sees its own partner, never this one");
 
-        var staff=login(withPhone,"012345");
+        var staff=login(withPhone,EMPLOYEE_PIN);
         assertEquals(405,call("PUT","/api/v1/partner/ratings",Map.of(),staff.access()).status(),"read-only: the route has no write method");
     }
     @Test void administrationHidesAndRestoresWithAnAuditAndManagesTheReasons() throws Exception {
         String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
-        var m=claimedMember(root,plan(root,"إخفاء "+UUID.randomUUID(),6,true));String access=login(m.phone(),"048291").access();
+        var m=claimedMember(root,plan(root,"إخفاء "+UUID.randomUUID(),6,true));String access=login(m.phone(),OK_PIN).access();
         assertEquals(200,rate(access,partnerId,1,BAD_SERVICE).status());
         String ratingId=jdbc.queryForObject("SELECT id FROM partner_ratings WHERE partner_id=?",String.class,partnerId).strip();
         var admin=login(account(AccountRole.ADMIN));
@@ -4210,7 +4296,7 @@ class PartnerJourneyTest {
     @Test void completingAnAccountDeletionErasesTheMembersRatings() throws Exception {
         String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
         var m=claimedMember(root,plan(root,"حذف تقييم "+UUID.randomUUID(),6,true));
-        assertEquals(200,rate(login(m.phone(),"048291").access(),partnerId,1,BAD_SERVICE).status());
+        assertEquals(200,rate(login(m.phone(),OK_PIN).access(),partnerId,1,BAD_SERVICE).status());
         String ratingId=jdbc.queryForObject("SELECT id FROM partner_ratings WHERE account_id=?",String.class,m.id()).strip();
         // A hide history of three rows: the cascade removes it with the rating.
         String base="/api/v1/admin/partner-ratings/"+ratingId;
@@ -4227,7 +4313,7 @@ class PartnerJourneyTest {
     }
     @Test void twoSimultaneousFirstRatingsOfOneAccountStoreOneRowAndNotifyOnce() throws Exception {
         String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
-        var m=claimedMember(root,plan(root,"تزامن تقييم "+UUID.randomUUID(),6,true));String access=login(m.phone(),"048291").access();
+        var m=claimedMember(root,plan(root,"تزامن تقييم "+UUID.randomUUID(),6,true));String access=login(m.phone(),OK_PIN).access();
         var gate=new CountDownLatch(1);
         try(var pool=Executors.newFixedThreadPool(2)){
             var a=pool.submit(()->{gate.await();return rate(access,partnerId,5,null);});
@@ -4241,7 +4327,7 @@ class PartnerJourneyTest {
     }
     @Test void aFloodOfRatingChangesIsRefusedAfterTwentyAnHour() throws Exception {
         String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
-        var m=claimedMember(root,plan(root,"حد تقييم "+UUID.randomUUID(),6,true));String access=login(m.phone(),"048291").access();
+        var m=claimedMember(root,plan(root,"حد تقييم "+UUID.randomUUID(),6,true));String access=login(m.phone(),OK_PIN).access();
         for(int i=0;i<20;i++){TIME.advance(Duration.ofSeconds(1));assertEquals(200,rate(access,partnerId,i%2==0?5:4,null).status(),"change "+i);}
         assertEquals(200,rate(access,partnerId,4,null).status(),"the stored rating again uses no place");
         var refused=rate(access,partnerId,5,null);

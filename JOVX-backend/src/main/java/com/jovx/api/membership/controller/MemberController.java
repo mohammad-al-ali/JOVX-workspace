@@ -42,7 +42,8 @@ public class MemberController {
       description = "The member keeps the recovery code printed with the card, and recoveryCode is null. Only a"
           + " membership sold before cards carried a code gets its first one here, shown once. A repeated call"
           + " is 409 ACCOUNT_ALREADY_CLAIMED."
-          + " 400 CARD_CLAIM_REJECTED or INVALID_REQUEST; 409 CARD_SUSPENDED; 413 REQUEST_TOO_LARGE;"
+          + " 400 CARD_CLAIM_REJECTED, PIN_TOO_WEAK (the chosen PIN is too easy to guess; answered before the card is looked up) or"
+          + " INVALID_REQUEST; 409 CARD_SUSPENDED; 413 REQUEST_TOO_LARGE;"
           + " 429 RATE_LIMITED.")
   @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
   public ClaimResult claim(@Valid @RequestBody ClaimRequest body) {

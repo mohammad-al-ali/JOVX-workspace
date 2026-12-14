@@ -7,6 +7,7 @@ import com.jovx.api.security.api.LoginResult;
 import com.jovx.api.security.api.LoginResult.AccountView;
 import com.jovx.api.security.api.LoginResult.TokenPair;
 import com.jovx.api.security.internal.accounts.InternationalPhone;
+import com.jovx.api.security.internal.accounts.SixDigitPinEncoder;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -224,6 +225,8 @@ public final class AuthSessionService implements com.jovx.api.security.api.Admin
      */
     public void changeOwnPin(UUID accountId, UUID sessionId, String currentPin, String newPin) {
         if (newPin == null || !newPin.matches("[0-9]{6}")) throw new AuthFailure(400, "INVALID_PIN");
+        // Input validation like the check above (a weak PIN is PIN_TOO_WEAK): before anything is read, compared or counted.
+        SixDigitPinEncoder.validateForCreation(newPin);
         Outcome outcome = tx.execute(status -> {
             Account account = byId(accountId);
             Instant now = clock.instant();

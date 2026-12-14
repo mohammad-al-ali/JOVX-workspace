@@ -244,6 +244,9 @@ abstract class PartnerControllerClient {
     );
   }
 
+  /// Register a partner with its first store
+  ///
+  /// The account and the first store stay PENDING until activation. Errors: 400 INVALID_REQUEST, INVALID_PHONE_NUMBER, INVALID_LOCATION_OR_CATEGORY or PIN_TOO_WEAK (the chosen PIN is too easy to guess); 409 CONFLICT when the phone is already registered.
   @POST('/api/v1/admin/partners')
   @Headers({'Content-Type': 'application/json'})
   Future<PartnerCreatedResponse> create2({

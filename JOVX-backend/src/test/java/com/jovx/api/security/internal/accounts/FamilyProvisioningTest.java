@@ -1,5 +1,6 @@
 package com.jovx.api.security.internal.accounts;
 
+import static com.jovx.api.security.TestPins.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -23,25 +24,25 @@ class FamilyProvisioningTest {
 
   @Test
   void theAccountIsActiveWithTheHashedPinAndTheFamilyRole() {
-    when(pins.encode("048291")).thenReturn("{bcrypt}pin");
+    when(pins.encode(OK_PIN)).thenReturn("{bcrypt}pin");
 
-    UUID id = tx.execute(s -> family.create("  Sara ", "+1 202 555 0101", "048291"));
+    UUID id = tx.execute(s -> family.create("  Sara ", "+1 202 555 0101", OK_PIN));
 
     var inserts = db.writes("INSERT INTO users");
     assertEquals(1, inserts.size());
     assertTrue(inserts.getFirst().contains("'ACTIVE'"));
     assertTrue(inserts.getFirst().endsWith("[" + id + ", Sara, +12025550101, {bcrypt}pin, FAMILY_MEMBER]"),
         inserts.getFirst());
-    assertFalse(String.join("\n", db.log).contains("048291"));
+    assertFalse(String.join("\n", db.log).contains(OK_PIN));
     assertEquals("commit", db.log.getLast());
   }
 
   @Test
   void malformedInputWritesNothing() {
-    assertThrows(IllegalArgumentException.class, () -> tx.execute(s -> family.create(" ", "+12025550101", "048291")));
+    assertThrows(IllegalArgumentException.class, () -> tx.execute(s -> family.create(" ", "+12025550101", OK_PIN)));
     assertThrows(IllegalArgumentException.class, () -> tx.execute(s -> family.create("Sara", "+12025550101", "12345")));
     assertThrows(InternationalPhone.InvalidPhoneNumber.class,
-        () -> tx.execute(s -> family.create("Sara", "12345", "048291")));
+        () -> tx.execute(s -> family.create("Sara", "12345", OK_PIN)));
     assertTrue(db.writes("INSERT").isEmpty());
   }
 
@@ -49,14 +50,14 @@ class FamilyProvisioningTest {
   void aPhoneInUseIsToldApart() {
     db.updates = sql -> { throw new DuplicateKeyException("users_phone"); };
     assertThrows(FamilyAccounts.PhoneAlreadyRegistered.class,
-        () -> tx.execute(s -> family.create("Sara", "+12025550101", "048291")));
+        () -> tx.execute(s -> family.create("Sara", "+12025550101", OK_PIN)));
     assertEquals("rollback", db.log.getLast());
   }
 
   @Test
   void aMissingFamilyRoleIsNotAnsweredWithAnAccount() {
     db.updates = sql -> 0;
-    assertThrows(IllegalStateException.class, () -> tx.execute(s -> family.create("Sara", "+12025550101", "048291")));
+    assertThrows(IllegalStateException.class, () -> tx.execute(s -> family.create("Sara", "+12025550101", OK_PIN)));
     assertEquals("rollback", db.log.getLast());
   }
 
@@ -72,9 +73,9 @@ class FamilyProvisioningTest {
   @Test
   void aResetStoresTheNewPinEndsTheLockoutAndSignsTheAccountOut() {
     UUID id = UUID.randomUUID();
-    when(pins.encode("135790")).thenReturn("{bcrypt}new");
+    when(pins.encode(OK_PIN_2)).thenReturn("{bcrypt}new");
 
-    tx.executeWithoutResult(s -> family.resetPin(id, "135790", NOW));
+    tx.executeWithoutResult(s -> family.resetPin(id, OK_PIN_2, NOW));
 
     var stored = db.writes("UPDATE users SET pin_hash=?");
     assertEquals(1, stored.size());
@@ -82,13 +83,13 @@ class FamilyProvisioningTest {
     assertTrue(stored.getFirst().contains("status='ACTIVE'"));
     assertTrue(stored.getFirst().endsWith(id + ", FAMILY_MEMBER]"), stored.getFirst());
     assertEquals(1, db.writes("UPDATE identity_sessions SET revoked_at").size());
-    assertFalse(String.join("\n", db.log).contains("135790"));
+    assertFalse(String.join("\n", db.log).contains(OK_PIN_2));
 
     db.updates = sql -> 0;
-    assertThrows(IllegalStateException.class, () -> tx.executeWithoutResult(s -> family.resetPin(id, "135790", NOW)),
+    assertThrows(IllegalStateException.class, () -> tx.executeWithoutResult(s -> family.resetPin(id, OK_PIN_2, NOW)),
         "an account of another role, or a closed one");
     assertThrows(IllegalArgumentException.class, () -> tx.executeWithoutResult(s -> family.resetPin(id, "12345", NOW)));
-    assertThrows(IllegalStateException.class, () -> family.resetPin(id, "135790", NOW), "outside a transaction");
+    assertThrows(IllegalStateException.class, () -> family.resetPin(id, OK_PIN_2, NOW), "outside a transaction");
   }
 
   @Test
@@ -110,7 +111,7 @@ class FamilyProvisioningTest {
 
   @Test
   void bothCommandsNeedTheCallersTransaction() {
-    assertThrows(IllegalStateException.class, () -> family.create("Sara", "+12025550101", "048291"));
+    assertThrows(IllegalStateException.class, () -> family.create("Sara", "+12025550101", OK_PIN));
     assertThrows(IllegalStateException.class, () -> family.close(UUID.randomUUID(), NOW));
     assertTrue(db.log.isEmpty());
   }

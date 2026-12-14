@@ -23,6 +23,10 @@ public class EmployeeController {
 
   @PostMapping("/api/v1/partner/employees")
   @ResponseStatus(HttpStatus.CREATED)
+  @io.swagger.v3.oas.annotations.Operation(
+      summary = "Create an employee account",
+      description = "Errors: 400 INVALID_REQUEST, INVALID_PHONE_NUMBER, INVALID_EMPLOYEE_STORE or PIN_TOO_WEAK"
+          + " (the chosen PIN is too easy to guess).")
   public EmployeeCreatedResponse create(
       JwtAuthenticationToken actor, @Valid @RequestBody CreateEmployeeRequest body) {
     return employees.create(id(actor), sid(actor), body);
@@ -53,6 +57,10 @@ public class EmployeeController {
 
   @PutMapping("/api/v1/partner/employees/{userId}/pin")
   @ResponseStatus(HttpStatus.NO_CONTENT)
+  @io.swagger.v3.oas.annotations.Operation(
+      summary = "Replace an employee's PIN",
+      description = "Owning partner only; the employee's sessions end. Errors: 400 INVALID_REQUEST or PIN_TOO_WEAK"
+          + " (the chosen PIN is too easy to guess); 404 EMPLOYEE_NOT_FOUND.")
   public void pin(
       JwtAuthenticationToken actor,
       @PathVariable UUID userId,

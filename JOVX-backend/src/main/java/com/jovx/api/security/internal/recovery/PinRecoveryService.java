@@ -107,6 +107,9 @@ public class PinRecoveryService {
      */
     public IssuedRecoveryCode reset(String identifier, String typedCode, String newPin, String clientAddress) {
         if (newPin == null || !newPin.matches("[0-9]{6}")) throw new AuthFailure(400, "INVALID_PIN");
+        // Input validation like the check above: it depends only on what was typed, so it is answered before the
+        // permit, the attempt counters, the audit and the code comparison, and says nothing about the code.
+        SixDigitPinEncoder.validateForCreation(newPin);
         String code = RecoveryCodeFormat.normalize(typedCode);
         // Before anything is read or counted: a busy answer says nothing and costs the caller no attempt.
         if (!acquire()) throw new AuthFailure(503, "RECOVERY_BUSY", BUSY_RETRY_SECONDS);

@@ -29,6 +29,11 @@ public class PartnerController {
   @PostMapping("/api/v1/admin/partners")
   @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize("hasRole('SUPER_ADMIN') or hasAuthority('partner.create')")
+  @io.swagger.v3.oas.annotations.Operation(
+      summary = "Register a partner with its first store",
+      description = "The account and the first store stay PENDING until activation."
+          + " Errors: 400 INVALID_REQUEST, INVALID_PHONE_NUMBER, INVALID_LOCATION_OR_CATEGORY or PIN_TOO_WEAK"
+          + " (the chosen PIN is too easy to guess); 409 CONFLICT when the phone is already registered.")
   public PartnerCreatedResponse create(
       JwtAuthenticationToken actor, @Valid @RequestBody RegisterPartnerRequest command) {
     return registration.create(UUID.fromString(actor.getName()), sid(actor), command);

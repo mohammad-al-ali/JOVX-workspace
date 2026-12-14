@@ -58,7 +58,7 @@ abstract class AccountControllerClient {
 
   /// Change the signed-in account's own PIN
   ///
-  /// For a member, a partner and a family account. Checks the current PIN, stores the new one and ends every session of the account, this one included: sign in again with the new PIN. 400 CURRENT_PIN_INCORRECT, PIN_UNCHANGED, INVALID_PIN or INVALID_REQUEST; 423 ACCOUNT_LOCKED, with Retry-After (wrong current PINs count toward the login lockout); 403 FORBIDDEN for other roles.
+  /// For a member, a partner and a family account. Checks the current PIN, stores the new one and ends every session of the account, this one included: sign in again with the new PIN. 400 CURRENT_PIN_INCORRECT, PIN_UNCHANGED, PIN_TOO_WEAK (the new PIN is too easy to guess; answered like a malformed PIN, before anything is checked, and costs no attempt), INVALID_PIN or INVALID_REQUEST; 423 ACCOUNT_LOCKED, with Retry-After (wrong current PINs count toward the login lockout); 403 FORBIDDEN for other roles.
   @PUT('/api/v1/account/pin')
   @Headers({'Content-Type': 'application/json'})
   Future<void> changePin({

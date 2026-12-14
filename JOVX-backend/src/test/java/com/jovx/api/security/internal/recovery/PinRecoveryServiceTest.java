@@ -1,5 +1,6 @@
 package com.jovx.api.security.internal.recovery;
 
+import static com.jovx.api.security.TestPins.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -81,7 +82,7 @@ class PinRecoveryServiceTest {
       if (sql.contains("FROM identity_recovery_codes")) return known && stored != null ? List.<Object[]>of(new Object[] {stored}) : List.of();
       return List.of();
     };
-    when(pins.encode("135790")).thenAnswer(i -> {
+    when(pins.encode(OK_PIN_2)).thenAnswer(i -> {
       outsideTransactions();
       return "{bcrypt}new-pin";
     });
@@ -112,7 +113,7 @@ class PinRecoveryServiceTest {
   }
 
   private IssuedRecoveryCode reset(String identifier, String code, String source) {
-    return service.reset(identifier, code, "135790", source);
+    return service.reset(identifier, code, OK_PIN_2, source);
   }
 
   private void refused(String identifier, String code, String source) {
@@ -177,11 +178,81 @@ class PinRecoveryServiceTest {
     for (String line : db.log) {
       String withoutHashes = line.replace(STORED, "")
           .replace("{bcrypt}new-pin", "");
-      for (String secret : List.of(CODE, next.recoveryCode(), "135790"))
+      for (String secret : List.of(CODE, next.recoveryCode(), OK_PIN_2))
         assertFalse(withoutHashes.contains(secret), line);
     }
     assertFalse(next.toString().contains(next.recoveryCode()));
     assertFalse(new RecoveryCodes.Prepared("secret-code", "secret-hash").toString().contains("secret"));
+  }
+
+  /** Nothing was looked up, reserved, compared, hashed, written or audited: the refusal came first. */
+  private void nothingHappened() {
+    assertTrue(db.queries.isEmpty(), "nothing is read: " + db.queries);
+    assertTrue(db.log.isEmpty(), "nothing is written or audited: " + db.log);
+    assertTrue(hashes.compared.isEmpty(), "no code is compared");
+    assertTrue(taken.isEmpty(), "no attempt is reserved");
+    verifyNoInteractions(attempts);
+    verify(pins, never()).encode(anyString());
+  }
+
+  private void weakIsRefusedFirst(PinRecoveryService service, String identifier, String code, String source) {
+    db.log.clear();
+    db.queries.clear();
+    var failure = assertThrows(WeakPinException.class, () -> service.reset(identifier, code, weakPin(), source));
+    assertEquals("PIN_TOO_WEAK", failure.getMessage());
+    nothingHappened();
+  }
+
+  @Test
+  void aWeakNewPinIsRefusedFirstWhetherTheCodeIsRightWrongOrUnknown() {
+    weakIsRefusedFirst(service, PHONE, CODE, HOME);
+    weakIsRefusedFirst(service, PHONE, WRONG, HOME);
+    weakIsRefusedFirst(service, "+12025550199", CODE, HOME);
+    weakIsRefusedFirst(service, PHONE, "not a code", HOME);
+  }
+
+  @Test
+  void aWeakNewPinNeedsNoPermitSoItIsNotAnsweredBusyAndCostsNothingWhenPaused() {
+    // No permit at all: with none available a normal PIN is told to wait, a weak one is still refused as weak.
+    var saturated = service(0);
+    var busy = assertThrows(AuthFailure.class, () -> saturated.reset(PHONE, CODE, OK_PIN_2, HOME));
+    assertEquals("RECOVERY_BUSY", busy.code());
+    weakIsRefusedFirst(saturated, PHONE, CODE, HOME);
+
+    // A paused address and a spent account ceiling change nothing either.
+    for (int i = 0; i < 5; i++) refused(PHONE, WRONG, ELSEWHERE);
+    var before = Map.copyOf(taken);
+    hashes.compared.clear();
+    db.log.clear();
+    db.queries.clear();
+    var failure = assertThrows(WeakPinException.class, () -> service.reset(PHONE, CODE, weakPin(), ELSEWHERE));
+    assertEquals("PIN_TOO_WEAK", failure.getMessage());
+    assertEquals(before, Map.copyOf(taken), "no attempt is taken");
+    assertTrue(db.log.isEmpty() && db.queries.isEmpty() && hashes.compared.isEmpty());
+  }
+
+  @Test
+  void aWeakAttemptLeavesTheGuessBudgetExactlyAsItWas() {
+    for (int i = 0; i < 20; i++) weakIsRefusedFirst(service, PHONE, CODE, HOME);
+    assertNotNull(reset(PHONE, CODE, HOME), "the owner's recovery is not affected");
+  }
+
+  @Test
+  void aNormalNewPinStillResetsAfterAWeakOneWasRefused() {
+    weakIsRefusedFirst(service, PHONE, CODE, HOME);
+    assertEquals(CODE, reset(PHONE, CODE, HOME).recoveryCode());
+    assertEquals(1, db.writes("UPDATE users SET pin_hash=?").size());
+    assertEquals(1, db.writes("UPDATE identity_sessions SET revoked_at").size());
+  }
+
+  @Test
+  void aMalformedNewPinIsStillTheMalformedErrorAndCostsNoAttempt() {
+    String weak = weakPin();
+    for (String malformed : List.of(weak.substring(1), weak + "0", weak.substring(1) + "a", "")) {
+      var failure = assertThrows(AuthFailure.class, () -> service.reset(PHONE, CODE, malformed, HOME));
+      assertEquals("INVALID_PIN", failure.code(), malformed);
+    }
+    nothingHappened();
   }
 
   @Test
@@ -373,26 +444,26 @@ class PinRecoveryServiceTest {
   @Test
   void rotationChecksThePinThenTheSessionThenStoresANewCode() {
     var order = new ArrayList<String>();
-    doAnswer(i -> order.add("pin after " + db.log.size())).when(ownPin).verifyOwnPin(member, session, "048291");
+    doAnswer(i -> order.add("pin after " + db.log.size())).when(ownPin).verifyOwnPin(member, session, OK_PIN);
     doAnswer(i -> order.add("session after " + db.log.size())).when(actors).requireRole(member, session, "MEMBER");
 
-    var first = service.rotate(member, session, "048291");
+    var first = service.rotate(member, session, OK_PIN);
     assertEquals(List.of("pin after 0", "session after 0"), order);
     assertTrue(db.log.get(0).startsWith("INSERT INTO identity_recovery_codes"));
     assertTrue(db.log.get(0).contains("ON CONFLICT (account_id) DO UPDATE"));
     assertTrue(db.log.get(0).contains("{bcrypt}H(" + first.recoveryCode() + ")"));
     assertTrue(db.log.get(1).contains("RECOVERY_CODE_ROTATED") && db.log.get(1).contains(session.toString()));
     assertEquals("commit", db.log.get(2));
-    assertNotEquals(first, service.rotate(member, session, "048291"), "a retry issues another code");
+    assertNotEquals(first, service.rotate(member, session, OK_PIN), "a retry issues another code");
   }
 
   @Test
   void aMemberRotatesOnlyAFewTimesAnHour() {
-    for (int i = 0; i < 5; i++) service.rotate(member, session, "048291");
+    for (int i = 0; i < 5; i++) service.rotate(member, session, OK_PIN);
     db.log.clear();
     clearInvocations(ownPin);
 
-    var limited = assertThrows(AuthFailure.class, () -> service.rotate(member, session, "048291"));
+    var limited = assertThrows(AuthFailure.class, () -> service.rotate(member, session, OK_PIN));
 
     assertEquals(429, limited.status());
     assertEquals("RATE_LIMITED", limited.code());
@@ -400,18 +471,18 @@ class PinRecoveryServiceTest {
     verify(attempts, times(6)).reserve("recovery-rotation:" + member, 5, Duration.ofHours(1));
     verifyNoInteractions(ownPin);
     assertTrue(db.log.isEmpty());
-    assertNotNull(service.rotate(UUID.randomUUID(), session, "048291"), "another member has their own count");
+    assertNotNull(service.rotate(UUID.randomUUID(), session, OK_PIN), "another member has their own count");
   }
 
   @Test
   void aRefusedPinOrSessionIssuesNothing() {
     doThrow(new AuthFailure(423, "ACCOUNT_LOCKED", 60)).when(ownPin).verifyOwnPin(any(), any(), any());
-    assertEquals("ACCOUNT_LOCKED", assertThrows(AuthFailure.class, () -> service.rotate(member, session, "048291")).code());
+    assertEquals("ACCOUNT_LOCKED", assertThrows(AuthFailure.class, () -> service.rotate(member, session, OK_PIN)).code());
     verifyNoInteractions(actors);
     assertTrue(db.log.isEmpty());
     org.mockito.Mockito.reset(ownPin);
     doThrow(AuthFailure.invalid()).when(actors).requireRole(any(), any(), any());
-    assertThrows(AuthFailure.class, () -> service.rotate(member, session, "048291"));
+    assertThrows(AuthFailure.class, () -> service.rotate(member, session, OK_PIN));
     assertEquals(List.of("rollback"), db.log);
   }
 

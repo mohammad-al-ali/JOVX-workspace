@@ -1,5 +1,6 @@
 package com.jovx.api.security.internal.sessions;
 
+import static com.jovx.api.security.TestPins.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.jovx.api.security.internal.accounts.AccountRole;
@@ -129,7 +130,7 @@ class SessionCleanupPostgresTest {
     private String account() {
         UUID id = UUID.randomUUID();
         String phone = "+1202555" + String.format("%04d", PHONES.incrementAndGet());
-        new JdbcAccountStore(source, new SixDigitPinEncoder()).create(id, "Test person", phone, AccountRole.MEMBER, "048291");
+        new JdbcAccountStore(source, new SixDigitPinEncoder()).create(id, "Test person", phone, AccountRole.MEMBER, OK_PIN);
         return id.toString();
     }
 
