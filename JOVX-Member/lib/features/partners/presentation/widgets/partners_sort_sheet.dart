@@ -6,17 +6,15 @@ import '../../../../core/widgets/jovx_sheet.dart';
 import '../../domain/partner_directory.dart';
 
 String sortLabel(DirectorySort sort) => switch (sort) {
-  DirectorySort.recommended => JovxPartnersPageStrings.sortRecommended,
+  DirectorySort.recommended => JovxPartnersPageStrings.sortAll,
   DirectorySort.nearest => JovxPartnersPageStrings.sortNearest,
   DirectorySort.discount => JovxPartnersPageStrings.sortDiscount,
-  DirectorySort.name => JovxPartnersPageStrings.sortName,
 };
 
 IconData sortIcon(DirectorySort sort) => switch (sort) {
   DirectorySort.recommended => Icons.auto_awesome_rounded,
   DirectorySort.nearest => Icons.near_me_outlined,
   DirectorySort.discount => Icons.percent_rounded,
-  DirectorySort.name => Icons.sort_by_alpha_rounded,
 };
 
 /// The chosen order, or null when the sheet was closed.

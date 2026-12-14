@@ -93,15 +93,16 @@ class StoreCategory {
   });
 }
 
-/// How the server orders the stores.
+/// How the server orders the stores. The page offers exactly these three, in
+/// this order (owner decision 2026-12-14).
 enum DirectorySort {
-  /// Gold, silver, bronze, then regular, with daily turns inside each tier.
+  /// The server's own order ("الكل" in the sheet): gold, silver, bronze, then
+  /// regular, with daily turns inside each tier. Nothing is sent for it.
   recommended,
 
   /// Needs the member's location.
   nearest,
   discount,
-  name,
 }
 
 /// Which tiers the list keeps.
