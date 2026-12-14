@@ -44,11 +44,11 @@ class TopDiscountsTest {
     return offers;
   }
 
-  /** The turn places of a day, written out again: {@code places} partners of the ring from floorMod(day * TURN_SLOTS, n), wrapping. */
+  /** The turn places of a day, written out again: {@code places} partners of the ring from floorMod(day * places, n), wrapping. */
   static List<Integer> turnWindow(List<Integer> ring, int places, long day) {
     int n = ring.size();
     var window = new ArrayList<Integer>();
-    for (int i = 0; i < Math.min(places, n); i++) window.add(ring.get((int) Math.floorMod(day * TURN_SLOTS + i, (long) n)));
+    for (int i = 0; i < Math.min(places, n); i++) window.add(ring.get((int) Math.floorMod(day * places + i, (long) n)));
     return window;
   }
 
@@ -163,6 +163,50 @@ class TopDiscountsTest {
       }
       assertEquals(remaining, counts.size(), "everybody had a turn, from day " + start);
       assertTrue(counts.values().stream().allMatch(c -> c == each), "each " + each + " times: " + counts);
+    }
+  }
+
+  @Test
+  void everyRemainingPartnerGetsTheSameNumberOfTurnsWhateverTheRingSize() {
+    for (int size = 1; size <= 20; size++) {
+      final int n = size;
+      var offers = ladder(1, TOP_SLOTS + n);
+      for (long start : new long[] {0, 13, -7}) {
+        var counts = new TreeMap<Integer, Integer>();
+        for (long day = start; day < start + n; day++) {
+          var turn = partners(TopDiscounts.select(List.of(offers), day)).stream().filter(p -> p > TOP_SLOTS).toList();
+          assertEquals(Math.min(TURN_SLOTS, n), turn.size(), "n=" + n + " day " + day);
+          turn.forEach(p -> counts.merge(p, 1, Integer::sum));
+        }
+        assertEquals(n, counts.size(), "n=" + n + ": nobody is left out, from day " + start);
+        assertTrue(counts.values().stream().allMatch(c -> c == Math.min(TURN_SLOTS, n)), "n=" + n + " " + counts);
+      }
+    }
+  }
+
+  @Test
+  void aLaterPoolThatFillsFewerTurnPlacesStillTilesItsRingAndLeavesNobodyOut() {
+    for (int cityTurns = 1; cityTurns < TURN_SLOTS; cityTurns++) {
+      int places = TURN_SLOTS - cityTurns; // the turn places left for the other cities
+      var city = new ArrayList<Offer>();
+      for (int i = 0; i < TOP_SLOTS + cityTurns; i++) city.add(offer(50 + i, 50 + i, 6 + i)); // weak: fixed places, then the city's turns
+      for (int n : new int[] {places, TURN_SLOTS + places, 4, 6, 7, 8, 9, 12}) {
+        var elsewhere = ladder(1, n);
+        for (long start : new long[] {0, 5, -3}) {
+          var counts = new TreeMap<Integer, Integer>();
+          for (long day = start; day < start + n; day++) {
+            var shown = partners(TopDiscounts.select(List.of(city, elsewhere), day));
+            assertEquals(shown.size(), new HashSet<>(shown).size(), "no partner twice");
+            assertEquals(city.size(), shown.stream().filter(p -> p >= 50).count(), "all the city's partners stay");
+            var other = shown.stream().filter(p -> p < 50).toList();
+            assertEquals(Math.min(places, n), other.size(), "cityTurns=" + cityTurns + " n=" + n + " day " + day);
+            other.forEach(p -> counts.merge(p, 1, Integer::sum));
+          }
+          assertEquals(n, counts.size(), "cityTurns=" + cityTurns + " n=" + n + ": nobody is left out " + counts);
+          assertTrue(counts.values().stream().allMatch(c -> c == Math.min(places, n)),
+              "cityTurns=" + cityTurns + " n=" + n + " from day " + start + ": " + counts);
+        }
+      }
     }
   }
 

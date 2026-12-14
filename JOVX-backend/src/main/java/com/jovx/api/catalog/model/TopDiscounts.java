@@ -18,8 +18,10 @@ import java.util.*;
  *   <li>The other {@link #TURN_SLOTS} places go in turns to all the remaining partners: every day
  *       {@link #TURN_SLOTS} other partners enter, until every remaining partner has had a turn, then the
  *       turns start again. No eligible partner is left out. The remaining partners are ordered by partner
- *       id text and the day takes a window of that ring: it starts at index
- *       {@code floorMod(day * TURN_SLOTS, n)} ({@code n} = remaining partners) and wraps round.
+ *       id text and the day takes a window of that ring: {@code p} places (the turn places that pool
+ *       fills: {@link #TURN_SLOTS} when no earlier pool took one) starting at index
+ *       {@code floorMod(day * p, n)} ({@code n} = remaining partners), wrapping round. The step is {@code p}, so
+ *       consecutive days tile the ring and each partner gets the same number of turns.
  *   <li>The chosen products are shown from the biggest discount to the smallest, fixed and rotating mixed.
  *   <li>The member's city comes first: the pools are in priority order (the member's city, then every other
  *       city) and a later pool only fills the places the earlier ones left: for each pool, first the fixed
@@ -102,12 +104,12 @@ public final class TopDiscounts {
     return List.copyOf(best.values());
   }
 
-  /** {@code places} entries of the ring starting at {@code floorMod(day * TURN_SLOTS, n)}, wrapping round; all of them when n <= places. */
+  /** {@code places} entries of the ring starting at {@code floorMod(day * places, n)}, wrapping round: the step is the number of places filled, so consecutive days tile the ring. All of them when n <= places. */
   private static List<Offer> window(List<Offer> ring, int places, long day) {
     int n = ring.size();
     if (n == 0 || places <= 0) return List.of();
     int count = Math.min(places, n);
-    int start = (int) Math.floorMod(day * TURN_SLOTS, (long) n);
+    int start = (int) Math.floorMod(day * (long) places, (long) n);
     var chosen = new ArrayList<Offer>(count);
     for (int i = 0; i < count; i++) chosen.add(ring.get((start + i) % n));
     return chosen;
