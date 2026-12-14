@@ -53,7 +53,7 @@ public class RenewalContactService {
     });
   }
 
-  /** Null or blank clears; anything else must be a valid international number (400 INVALID_PHONE_NUMBER). */
+  /** Null or blank clears; anything else must be a valid number with a country code, or a Syrian number without one (400 INVALID_PHONE_NUMBER). */
   static String normalized(String typed) {
     return typed == null || typed.isBlank() ? null : PhoneNumbers.normalize(typed);
   }

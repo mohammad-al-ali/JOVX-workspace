@@ -20,8 +20,14 @@ class RenewalContactServiceTest {
   }
 
   @Test
+  void aNumberWithoutACountryCodeIsSyrian() {
+    for (String typed : new String[] {"0944123456", "944123456", "963944123456", "0944 123 456"})
+      assertEquals("+963944123456", RenewalContactService.normalized(typed), typed);
+  }
+
+  @Test
   void aNumberWithoutCountryOrOutsideItsPlanIsRefused() {
-    for (String bad : new String[] {"0944123456", "+963 12", "+0963944123456", "+963944123456x", "phone"})
+    for (String bad : new String[] {"2025550101", "0944123", "+963 12", "+0963944123456", "+963944123456x", "phone"})
       assertThrows(IllegalArgumentException.class, () -> RenewalContactService.normalized(bad), bad);
   }
 }

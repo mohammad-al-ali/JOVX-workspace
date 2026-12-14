@@ -35,6 +35,7 @@ public class RenewalContactController {
   @PreAuthorize("hasRole('SUPER_ADMIN')")
   @Operation(summary = "Set or clear the staff WhatsApp number for membership renewal",
       description = "SUPER_ADMIN only. Null or blank clears it, and the member app then hides the renewal button."
+          + " The number is typed with a country code (+ or 00), or as a Syrian number without one."
           + " The answer carries the stored E.164 form. 400 INVALID_PHONE_NUMBER or INVALID_REQUEST.")
   public RenewalContactView updateRenewalContact(JwtAuthenticationToken a, @Valid @RequestBody RenewalContactRequest body) {
     return service.update(id(a), sid(a), body);

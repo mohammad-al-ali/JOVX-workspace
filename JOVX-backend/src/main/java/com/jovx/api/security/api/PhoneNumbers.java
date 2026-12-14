@@ -9,7 +9,10 @@ import com.jovx.api.security.internal.accounts.InternationalPhone;
 public final class PhoneNumbers {
     private PhoneNumbers() { }
 
-    /** E.164 form ({@code +9639…}); spaces, dashes, brackets, dots and a leading {@code 00} are accepted. */
+    /**
+     * E.164 form ({@code +9639…}); spaces, dashes, brackets, dots and a leading {@code 00} are accepted.
+     * A number typed without a country code is a Syrian number (owner decision 2026-12-14).
+     */
     public static String normalize(String input) {
         return InternationalPhone.normalize(input);
     }

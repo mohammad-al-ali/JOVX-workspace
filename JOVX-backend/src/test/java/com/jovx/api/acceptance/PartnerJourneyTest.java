@@ -4607,4 +4607,89 @@ class PartnerJourneyTest {
         assertEquals(400,call("POST","/api/v1/member/card-login",Map.of("cardCode","JVXC-1","pin","12345"),null).status());
         assertEquals(401,call("GET","/api/v1/member/card-state",null,null).status());
     }
+
+    // ---- a phone typed without a country code is a Syrian number (owner decision 2026-12-14) ----
+    /** Syrian mobiles +963944xxxxxx: 944 is assigned, and six digits make a valid number. */
+    static final AtomicInteger SYRIAN=new AtomicInteger(100000);
+    String nextSyrian(){return "+963944"+SYRIAN.getAndIncrement();}
+    /** The five ways a member types one Syrian number, plus one with separators. */
+    static List<String> spellings(String e164){
+        String national=e164.substring(4);
+        return List.of(e164,"00"+e164.substring(1),"0"+national,national,e164.substring(1),"0"+national.substring(0,3)+" "+national.substring(3,6)+" "+national.substring(6));
+    }
+    UUID syrianAccount(AccountRole role,String phone){UUID id=UUID.randomUUID();accounts.create(id,"Test person",phone,role,"048291");return id;}
+
+    @Test void signInWorksWithEverySpellingOfTheStoredSyrianPhone() throws Exception {
+        String phone=nextSyrian();UUID id=syrianAccount(AccountRole.SUPER_ADMIN,phone);
+        for(String typed:spellings(phone)){
+            var r=login(typed,"048291");
+            assertEquals(200,r.status(),typed+" "+r.json());
+            assertEquals(id.toString(),r.json().path("account").path("id").asString(),typed);
+        }
+        assertEquals(401,login("2025550101","048291").status(),"a foreign number without its country code is not a sign-in");
+    }
+
+    @Test void wrongPinsInDifferentSpellingsCountOnOneLockoutCounter() throws Exception {
+        String phone=nextSyrian();UUID id=syrianAccount(AccountRole.SUPER_ADMIN,phone);
+        var typed=spellings(phone);
+        for(int i=0;i<4;i++){
+            assertEquals(401,login(typed.get(i),"000000").status(),typed.get(i));
+            assertEquals(i+1,rows("SELECT failed_pin_attempts FROM users WHERE id=?",id.toString()),"one counter, whatever the spelling");
+        }
+        assertEquals(423,login(typed.get(4),"000000").status());
+        assertEquals(423,login(typed.get(5),"048291").status(),"the right PIN does not pass the lock, in any spelling");
+        assertEquals(5,rows("SELECT failed_pin_attempts FROM users WHERE id=?",id.toString()));
+        assertEquals(1,rows("SELECT COUNT(*) FROM users WHERE phone_e164=?",phone));
+    }
+
+    @Test void theCardIsClaimedWithTheLocalFormAndTheSaleRefusesTheSameNumberTypedAnotherWay() throws Exception {
+        String root=superAccess(),planId=plan(root,"محلي "+UUID.randomUUID(),6,true),phone=nextSyrian(),national=phone.substring(4),code=stockCard(root);
+        UUID request=UUID.randomUUID();
+        var sold=sell(root,request,"0"+national,code,planId);
+        assertEquals(200,sold.status(),sold.json().toString());
+        assertEquals(phone,jdbc.queryForObject("SELECT phone_e164 FROM users WHERE id=?",String.class,sold.text("memberId")),"stored as E.164");
+        assertEquals(200,sell(root,request,national,code,planId).status(),"the same sale retried with another spelling is the same sale");
+        var duplicate=sell(root,UUID.randomUUID(),"00"+phone.substring(1),stockCard(root),planId);
+        assertEquals(409,duplicate.status());assertEquals("PHONE_ALREADY_REGISTERED",duplicate.text("code"));
+
+        var other=claim(code,"0"+nextSyrian().substring(4),"048291");
+        assertEquals(400,other.status());assertEquals("CARD_CLAIM_REJECTED",other.text("code"),"another number does not claim the card");
+        var claimed=claim(code,"0"+national,"048291");
+        assertEquals(200,claimed.status(),claimed.json().toString());
+        for(String typed:spellings(phone))assertEquals(200,login(typed,"048291").status(),typed);
+        // The member number still signs in, loosely typed.
+        String number=sold.text("memberNumber");
+        assertEquals(200,login(number,"048291").status());
+        assertEquals(200,login(number.toLowerCase(Locale.ROOT).replace("-"," "),"048291").status());
+    }
+
+    @Test void aForgottenPinIsResetWithThePhoneTypedLocally() throws Exception {
+        String root=superAccess(),planId=plan(root,"استرداد محلي "+UUID.randomUUID(),6,true),phone=nextSyrian(),national=phone.substring(4),code=stockCard(root);
+        assertEquals(200,sell(root,UUID.randomUUID(),phone,code,planId).status());
+        assertEquals(200,claim(code,"0"+national,"048291").status());
+        var done=resetPin("0"+national,printedRecovery(code),"135790");
+        assertEquals(200,done.status(),done.json().toString());
+        assertEquals(200,login(national,"135790").status());
+        assertEquals(400,resetPin("2025550101",printedRecovery(code),"246802").status(),"a foreign number without its country code recovers nothing");
+    }
+
+    @Test void aFamilyAccountTypedLocallyIsStoredAsE164AndTheSameNumberAnotherWayIsRefused() throws Exception {
+        String root=superAccess();var m=claimedMember(root,plan(root,"عائلة محلية "+UUID.randomUUID(),6,true));String member=login(m.phone(),"048291").access();
+        String phone=nextSyrian(),national=phone.substring(4);
+        var made=call("POST","/api/v1/member/family-accounts",Map.of("requestId",UUID.randomUUID(),"name","سارة","phone","0"+national,"pin","135790"),member);
+        assertEquals(201,made.status(),made.json().toString());
+        assertEquals(phone,jdbc.queryForObject("SELECT phone_e164 FROM users WHERE id=?",String.class,made.text("id")));
+        var duplicate=call("POST","/api/v1/member/family-accounts",Map.of("requestId",UUID.randomUUID(),"name","منى","phone",phone.substring(1),"pin","135790"),member);
+        assertEquals(409,duplicate.status());assertEquals("PHONE_ALREADY_REGISTERED",duplicate.text("code"));
+        assertEquals(200,login(national,"135790").status());
+    }
+
+    @Test void aPartnerTypedLocallyIsStoredAsE164AndTheSameNumberAnotherWayConflicts() throws Exception {
+        String root=superAccess();String phone=nextSyrian(),national=phone.substring(4);
+        var created=create(root,"0"+national);
+        assertEquals(201,created.status(),created.json().toString());
+        assertEquals(phone,jdbc.queryForObject("SELECT phone_e164 FROM users WHERE id=?",String.class,created.text("accountId")),"stored as E.164");
+        var again=create(root,"00"+phone.substring(1));
+        assertEquals(409,again.status(),again.json().toString());assertEquals("CONFLICT",again.text("code"));
+    }
 }

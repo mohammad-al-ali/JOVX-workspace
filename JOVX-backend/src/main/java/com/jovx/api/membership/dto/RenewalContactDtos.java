@@ -10,5 +10,8 @@ public final class RenewalContactDtos {
   public record RenewalContactView(@Schema(types = {"string", "null"}) String whatsappPhone) {}
 
   /** Null or blank clears the number (the member app then hides the renewal button). */
-  public record RenewalContactRequest(@Schema(types = {"string", "null"}) @Size(max = 64) String whatsappPhone) {}
+  public record RenewalContactRequest(
+      @Schema(types = {"string", "null"},
+          description = "With a country code (+ or 00), or a Syrian number without one; null or blank clears it")
+          @Size(max = 64) String whatsappPhone) {}
 }

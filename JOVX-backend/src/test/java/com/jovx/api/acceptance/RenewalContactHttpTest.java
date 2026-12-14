@@ -178,6 +178,12 @@ class RenewalContactHttpTest {
     assertEquals("{\"whatsappPhone\":\"+963944123456\"}", saved.body());
     verify(repository).saveWhatsappPhone(eq("+963944123456"), eq(actor), any());
     verify(sessions, atLeastOnce()).requireRole(eq(actor), any(), eq("SUPER_ADMIN"));
+    // Owner decision 2026-12-14: typed without a country code it is a Syrian number.
+    for (String local : List.of("0944123456", "944 123 456", "963944123456")) {
+      var again = send("PUT", ADMIN, body(local), access);
+      assertStatus(200, again);
+      assertEquals("{\"whatsappPhone\":\"+963944123456\"}", again.body());
+    }
 
     when(repository.whatsappPhone()).thenReturn(Optional.of("+963944123456"));
     assertEquals("{\"whatsappPhone\":\"+963944123456\"}", send("GET", ADMIN, null, access).body());
@@ -193,7 +199,7 @@ class RenewalContactHttpTest {
   @Test
   void anInvalidNumberStoresNothing() throws Exception {
     String access = token("SUPER_ADMIN");
-    for (String bad : List.of("0944123456", "+963 12", "phone"))
+    for (String bad : List.of("2025550101", "+963 12", "phone", "0944123", "+963 0944 1234567"))
       assertError(400, "INVALID_PHONE_NUMBER", send("PUT", ADMIN, body(bad), access));
     assertError(400, "INVALID_REQUEST", send("PUT", ADMIN, body("1".repeat(65)), access));
     assertError(400, "INVALID_REQUEST", send("PUT", ADMIN, "{", access));
