@@ -178,6 +178,19 @@ class MemberCardSignInHttpTest {
     assertTrue(byCard.body().contains("\"refresh_expires_at\""), byCard.body());
   }
 
+  /** The apps parse this exact shape; it was this string before the sign-in by card existed. */
+  static final String SESSION_JSON = "{\"ok\":true,\"account\":{\"id\":\"11111111-2222-3333-4444-555555555555\",\"role\":\"MEMBER\"},"
+      + "\"session\":{\"access_token\":\"access\",\"refresh_token\":\"refresh\",\"expires_in\":86400,\"expires_at\":1797240000,"
+      + "\"token_type\":\"bearer\",\"refresh_expires_at\":\"2026-12-21T00:00:00Z\"}}";
+
+  @Test
+  void theSessionJsonIsPinnedByteForByte() throws Exception {
+    when(cards.login(any(CardLoginRequest.class))).thenReturn(SESSION);
+    when(sessions.login("+12025550100", "048291")).thenReturn(SESSION);
+    assertEquals(SESSION_JSON, send("POST", "/api/v1/auth/login", PHONE_BODY, null).body());
+    assertEquals(SESSION_JSON, send("POST", LOGIN, LOGIN_BODY, null).body());
+  }
+
   @Test
   void theLoginBucketsAreUnchanged() throws Exception {
     when(sessions.login(any(), any())).thenReturn(SESSION);
