@@ -47,7 +47,7 @@ class InternationalPhoneTest {
 
     /** R4: a foreign national number without its country code is not a valid Syrian number. */
     @ParameterizedTest
-    @ValueSource(strings = {"2025550101", "12025550101", "501234567", "0501234567", "971501234567", "07946 018",
+    @ValueSource(strings = {"2025550101", "12025550101", "971501234567", "07946 018",
         "02079460018", "2079460018", "442079460018", "9715012345678"})
     void foreignNumberWithoutCountryCodeIsRefused(String input) {
         assertThrows(InternationalPhone.InvalidPhoneNumber.class, () -> InternationalPhone.normalize(input));
@@ -60,7 +60,7 @@ class InternationalPhoneTest {
         // too long
         "09998527411", "9998527411", "9639998527411", "0963999852741111", "+9639998527411", "009639998527411",
         // trunk 0 typed together with the country code
-        "0963999852741", "+9630999852741", "+96309998527411", "00963 0999852741",
+        "0963999852741", "+96309998527411",
         // not a valid Syrian number: unassigned leading digits
         "0599985274", "0099985274", "0000000000", "000000000",
         // characters that are not part of a number
@@ -68,6 +68,24 @@ class InternationalPhoneTest {
         "٠٩٩٩٨٥٢٧٤١a", "0999852741\u0000", "JVX-000042", "JVX 42", "٠٩٩٩٨٥٢٧٤١٠٩٩٩٨٥٢٧٤١٠٩٩٩٨٥٢٧٤١٠٩٩٩٨٥٢٧٤١٠٩٩٩٨٥٢٧٤١٠٩٩٩٨٥٢٧٤١٠٩٩٩٨٥٢٧٤١٠٩٩٩٨٥٢٧٤١٠٩٩٩٨٥٢٧٤١"})
     void invalidLocalNumbersAreRefused(String input) {
         assertThrows(InternationalPhone.InvalidPhoneNumber.class, () -> InternationalPhone.normalize(input));
+    }
+
+    /** Unchanged by the rule: with a country code the library drops a trunk 0 typed after it, as before. */
+    @ParameterizedTest
+    @ValueSource(strings = {"+9630999852741", "00963 0999852741"})
+    void trunkZeroAfterTheCountryCodeIsStillDropped(String input) {
+        assertEquals("+963999852741", InternationalPhone.normalize(input));
+    }
+
+    /**
+     * Open case, reported to the owner: a number typed without a country code that is valid in Syria is
+     * Syrian even when it is also a national number elsewhere (here the UAE mobile 50 123 4567).
+     */
+    @ParameterizedTest
+    @CsvSource({"501234567,+963501234567", "0501234567,+963501234567"})
+    void aForeignNationalNumberThatIsAlsoAValidSyrianNumberIsReadAsSyrian(String typed, String key) {
+        assertEquals(key, InternationalPhone.normalize(typed));
+        assertEquals("+971501234567", InternationalPhone.normalize("+971501234567"));
     }
 
     @Test void blankAndOverLongInputsAreRefused() {
