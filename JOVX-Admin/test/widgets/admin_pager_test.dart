@@ -5,8 +5,13 @@ import 'package:jovx_admin_flutter/widgets/admin_pager.dart';
 import 'admin_widgets_harness.dart';
 
 void main() {
+  Finder button(String tooltip) => find.ancestor(
+    of: find.byTooltip(tooltip),
+    matching: find.byType(IconButton),
+  );
+
   bool enabled(WidgetTester tester, String tooltip) =>
-      tester.widget<IconButton>(find.byTooltip(tooltip)).onPressed != null;
+      tester.widget<IconButton>(button(tooltip)).onPressed != null;
 
   Future<void> pump(
     WidgetTester tester, {
@@ -53,8 +58,8 @@ void main() {
       onPrevious: () => calls.add('prev'),
       onNext: () => calls.add('next'),
     );
-    await tester.tap(find.byTooltip('الصفحة التالية'));
-    await tester.tap(find.byTooltip('الصفحة السابقة'));
+    await tester.tap(button('الصفحة التالية'));
+    await tester.tap(button('الصفحة السابقة'));
     expect(calls, ['next', 'prev']);
   });
 
@@ -74,12 +79,12 @@ void main() {
     tester,
   ) async {
     await pump(tester, page: 2, hasNext: true);
-    final previous = tester.getCenter(find.byTooltip('الصفحة السابقة'));
-    final next = tester.getCenter(find.byTooltip('الصفحة التالية'));
+    final previous = tester.getCenter(button('الصفحة السابقة'));
+    final next = tester.getCenter(button('الصفحة التالية'));
     expect(previous.dx, greaterThan(next.dx));
     expect(
       find.descendant(
-        of: find.byTooltip('الصفحة السابقة'),
+        of: button('الصفحة السابقة'),
         matching: find.byIcon(Icons.chevron_right),
       ),
       findsOneWidget,
@@ -88,12 +93,12 @@ void main() {
 
   testWidgets('LTR mirrors it', (tester) async {
     await pump(tester, page: 2, hasNext: true, direction: TextDirection.ltr);
-    final previous = tester.getCenter(find.byTooltip('الصفحة السابقة'));
-    final next = tester.getCenter(find.byTooltip('الصفحة التالية'));
+    final previous = tester.getCenter(button('الصفحة السابقة'));
+    final next = tester.getCenter(button('الصفحة التالية'));
     expect(previous.dx, lessThan(next.dx));
     expect(
       find.descendant(
-        of: find.byTooltip('الصفحة السابقة'),
+        of: button('الصفحة السابقة'),
         matching: find.byIcon(Icons.chevron_left),
       ),
       findsOneWidget,
@@ -103,7 +108,7 @@ void main() {
   testWidgets('buttons are at least 48 by 48', (tester) async {
     await pump(tester, page: 2, hasNext: true);
     for (final tooltip in ['الصفحة السابقة', 'الصفحة التالية']) {
-      final size = tester.getSize(find.byTooltip(tooltip));
+      final size = tester.getSize(button(tooltip));
       expect(size.width, greaterThanOrEqualTo(48));
       expect(size.height, greaterThanOrEqualTo(48));
     }
