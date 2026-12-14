@@ -19,6 +19,10 @@ abstract final class JovxPartnersPageStrings {
   static const tierSectionSilver = 'الشركاء الفضيون';
   static const tierSectionBronze = 'الشركاء البرونزيون';
   static const tierSectionOthers = 'باقي الشركاء';
+  static const tierSectionExpanded = 'مفتوح';
+  static const tierSectionCollapsed = 'مطوي';
+  static const tierSectionCollapseHint = 'اضغط لطي القسم';
+  static const tierSectionExpandHint = 'اضغط لفتح القسم';
   static const openNow = 'مفتوح الآن';
   static const favoritesOnly = 'المفضلة فقط';
   static const apply = 'تطبيق';
@@ -27,10 +31,9 @@ abstract final class JovxPartnersPageStrings {
 
   // Sort.
   static const sortTitle = 'ترتيب الشركاء';
-  static const sortRecommended = 'الأنسب';
+  static const sortAll = 'الكل';
   static const sortNearest = 'الأقرب';
-  static const sortDiscount = 'أعلى خصم';
-  static const sortName = 'الاسم';
+  static const sortDiscount = 'الأعلى خصم';
   static const locating = 'نحدد موقعك';
 
   // Results line.

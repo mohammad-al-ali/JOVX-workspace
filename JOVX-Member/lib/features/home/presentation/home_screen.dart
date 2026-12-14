@@ -388,7 +388,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       catalogPartners: partnerSource,
                       onPartnerTap: _openPartner,
                       onSeeAll: () {
-                        PartnersScreen.showAllRequest.value = true;
+                        PartnersScreen.showFeaturedRequest.value = true;
                         widget.onSelectTab?.call(1);
                       },
                     ),

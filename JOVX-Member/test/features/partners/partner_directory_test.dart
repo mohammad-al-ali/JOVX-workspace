@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +16,7 @@ import 'package:jovx_flutter_clean/features/partners/domain/partner_directory.da
 import 'package:jovx_flutter_clean/features/partners/presentation/partner_directory_controller.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/partner_tier_frame.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/partners_screen.dart';
+import 'package:jovx_flutter_clean/features/partners/presentation/widgets/partners_category_rail.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/jovx_partner_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -210,8 +213,6 @@ class _Directory implements PartnerDirectoryRepository {
         );
       case DirectorySort.discount:
         found.sort((a, b) => b.discountPercent.compareTo(a.discountPercent));
-      case DirectorySort.name:
-        found.sort((a, b) => a.name.compareTo(b.name));
       default:
     }
     return DirectoryPage(found, total: found.length);
@@ -227,6 +228,11 @@ class _Directory implements PartnerDirectoryRepository {
 }
 
 class _GuestController extends JovxController {
+  bool signedIn = false;
+
+  @override
+  bool get loggedIn => signedIn;
+
   @override
   Future<PublicCatalog?> loadCatalog({bool force = false}) async => null;
   @override
@@ -769,6 +775,8 @@ void main() {
       double width = 390,
       double textScale = 1,
       (double, double)? location,
+      ValueListenable<int>? activeTab,
+      bool signedIn = false,
     }) async {
       tester.platformDispatcher.textScaleFactorTestValue = textScale;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -790,7 +798,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      final controller = _GuestController();
+      final controller = _GuestController()..signedIn = signedIn;
       addTearDown(controller.dispose);
       if (location != null)
         controller.setLocalLocation(location.$1, location.$2);
@@ -802,6 +810,7 @@ void main() {
               body: PartnersScreen(
                 controller: controller,
                 directoryRepository: repo,
+                activeTab: activeTab,
               ),
             ),
           ),
@@ -1043,38 +1052,6 @@ void main() {
       }
     }
 
-    testWidgets(
-      'a request from Home opens the whole list in the server order',
-      (tester) async {
-        addTearDown(() => PartnersScreen.showAllRequest.value = false);
-        await pump(
-          tester,
-          _Directory([
-            DirectoryPage([
-              _store('g', tier: PartnerTier.gold),
-              _store('s', tier: PartnerTier.silver),
-              _store('r'),
-            ], total: 3),
-          ]),
-        );
-        // The member had narrowed the list to the featured partners.
-        await tester.tap(find.text('مميزون'));
-        await tester.pump(const Duration(milliseconds: 400));
-        expect(find.text('متجر r'), findsNothing);
-
-        PartnersScreen.showAllRequest.value = true;
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
-        final names = tester
-            .widgetList<Text>(find.textContaining('متجر '))
-            .map((text) => text.data)
-            .toList();
-        expect(names, ['متجر g', 'متجر s', 'متجر r']);
-        expect(PartnersScreen.showAllRequest.value, isFalse);
-        expect(tester.takeException(), isNull);
-      },
-    );
-
     List<String?> shownNames(WidgetTester tester) => tester
         .widgetList<Text>(
           find.descendant(
@@ -1208,7 +1185,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const Key('partners-sort')),
-          matching: find.text('الأنسب'),
+          matching: find.text('الكل'),
         ),
         findsOneWidget,
       );
@@ -1221,7 +1198,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const Key('partners-sort')),
-          matching: find.text('أعلى خصم'),
+          matching: find.text('الأعلى خصم'),
         ),
         findsOneWidget,
       );
@@ -1265,6 +1242,618 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    group('home requests, reset and tier sections', () {
+      const gold = PartnerTier.gold;
+
+      DirectoryStore food(
+        String id, {
+        PartnerTier? tier,
+        double discount = 10,
+      }) => _store(id, tier: tier, category: 'الطعام', discount: discount);
+
+      /// Gold g1..g3 (odd), silver s1, regular r1, r2 (health, food).
+      _Directory sections({Map<String, List<DirectoryStore>>? searches}) =>
+          _Directory(
+            [
+              DirectoryPage([
+                food('g1', tier: gold, discount: 30),
+                food('g2', tier: gold, discount: 20),
+                food('g3', tier: gold, discount: 5),
+                food('s1', tier: PartnerTier.silver, discount: 15),
+                _store('r1', category: 'الصحة', discount: 40),
+                food('r2', discount: 1),
+              ], total: 6),
+            ],
+            categoryList: const [
+              StoreCategory(id: 'الطعام', name: 'مطاعم', storeCount: 5),
+              StoreCategory(id: 'الصحة', name: 'صيدليات', storeCount: 1),
+            ],
+            searches: searches ?? const {},
+          );
+
+      Finder card(String id) =>
+          find.byKey(ValueKey<String>('partner-card-$id'));
+      Finder heading(String tier) =>
+          find.byKey(ValueKey('partners-tier-$tier'));
+
+      Finder sortLabelOf(String label) => find.descendant(
+        of: find.byKey(const Key('partners-sort')),
+        matching: find.text(label),
+      );
+
+      PartnersChip selectedChip(WidgetTester tester) => tester
+          .widget<PartnersCategoryRail>(find.byType(PartnersCategoryRail))
+          .selected;
+
+      double scrollOffset(WidgetTester tester) => tester
+          .widget<CustomScrollView>(find.byType(CustomScrollView))
+          .controller!
+          .offset;
+
+      String searchText(WidgetTester tester) => tester
+          .widget<TextField>(find.byKey(const Key('partners-search')))
+          .controller!
+          .text;
+
+      Future<void> settle(WidgetTester tester) async {
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+
+      Future<void> chooseSort(WidgetTester tester, DirectorySort sort) async {
+        await tester.tap(find.byKey(const Key('partners-sort')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(ValueKey('partners-sort-${sort.name}')));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> search(WidgetTester tester, String text) async {
+        await tester.enterText(find.byKey(const Key('partners-search')), text);
+        await tester.pump(PartnersScreen.searchPause);
+        await tester.pump();
+      }
+
+      NavigatorState navigator(WidgetTester tester) =>
+          tester.state<NavigatorState>(find.byType(Navigator).first);
+
+      Future<void> openAndCloseAnotherPage(WidgetTester tester) async {
+        unawaited(
+          navigator(tester).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const Scaffold(body: Text('صفحة الشريك')),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('صفحة الشريك'), findsOneWidget);
+        navigator(tester).pop();
+        await tester.pumpAndSettle();
+        expect(find.text('صفحة الشريك'), findsNothing);
+      }
+
+      /// The page in a state far from the original one: the food chip, the
+      /// discount order and a search text.
+      Future<_Directory> narrowed(
+        WidgetTester tester,
+        ValueNotifier<int> tab, {
+        bool signedIn = false,
+      }) async {
+        final repo = sections(
+          searches: {
+            'برغر': [food('r2'), food('g1', tier: gold)],
+          },
+        );
+        await pump(tester, repo, activeTab: tab, signedIn: signedIn);
+        await tester.tap(find.byKey(const ValueKey('partners-chip-الطعام')));
+        await settle(tester);
+        await chooseSort(tester, DirectorySort.discount);
+        await search(tester, 'برغر');
+        expect(repo.applied.last.$1.categoryId, 'الطعام');
+        expect(repo.applied.last.$1.sort, DirectorySort.discount);
+        expect(repo.applied.last.$1.text, 'برغر');
+        return repo;
+      }
+
+      void expectOriginalState(WidgetTester tester, _Directory repo) {
+        expect(selectedChip(tester), const AllPartnersChip());
+        expect(sortLabelOf('الكل'), findsOneWidget);
+        expect(searchText(tester), isEmpty);
+        expect(scrollOffset(tester), 0);
+        // The whole list, in the server's order, with every section open.
+        expect(
+          shownNames(tester),
+          ['g1', 'g2', 'g3', 's1', 'r1', 'r2'].map((id) => 'متجر $id'),
+        );
+      }
+
+      // D1.
+      testWidgets(
+        'Home\'s "view all" of the featured partners opens «مميزون» with the '
+        'default order and no search',
+        (tester) async {
+          addTearDown(() => PartnersScreen.showFeaturedRequest.value = false);
+          final tab = ValueNotifier<int>(1);
+          addTearDown(tab.dispose);
+          final repo = await narrowed(tester, tab);
+
+          PartnersScreen.showFeaturedRequest.value = true;
+          await settle(tester);
+
+          expect(PartnersScreen.showFeaturedRequest.value, isFalse);
+          expect(
+            repo.applied.last.$1,
+            const DirectoryFilters(tier: DirectoryTierFilter.featured),
+          );
+          expect(selectedChip(tester), const FeaturedPartnersChip());
+          expect(sortLabelOf('الكل'), findsOneWidget);
+          expect(searchText(tester), isEmpty);
+          expect(shownNames(tester), [
+            'متجر g1',
+            'متجر g2',
+            'متجر g3',
+            'متجر s1',
+          ]);
+          expect(tester.takeException(), isNull);
+        },
+      );
+
+      testWidgets('Home\'s request also turns favorites-only off', (
+        tester,
+      ) async {
+        addTearDown(() => PartnersScreen.showFeaturedRequest.value = false);
+        await pump(tester, sections(), signedIn: true);
+        await tester.tap(find.byKey(const Key('partners-filter')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('partners-filter-favorites')));
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('partners-filter-apply')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('partners-active-favorites')),
+          findsOneWidget,
+        );
+        expect(find.text('المفضلة فاضية حالياً'), findsOneWidget);
+
+        PartnersScreen.showFeaturedRequest.value = true;
+        await settle(tester);
+        expect(
+          find.byKey(const Key('partners-active-favorites')),
+          findsNothing,
+        );
+        expect(find.text('المفضلة فاضية حالياً'), findsNothing);
+        expect(shownNames(tester), hasLength(4));
+      });
+
+      // D2.1.
+      testWidgets('leaving the Partners tab and coming back finds the original '
+          'state', (tester) async {
+        final tab = ValueNotifier<int>(1);
+        addTearDown(tab.dispose);
+        final repo = await narrowed(tester, tab, signedIn: true);
+        // A favorites switch too, and a scrolled page.
+        await tester.tap(find.byKey(const Key('partners-filter')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('partners-filter-favorites')));
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('partners-filter-apply')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('partners-active-favorites')),
+          findsOneWidget,
+        );
+        final before = repo.applied.length;
+
+        tab.value = 2; // Store tab.
+        await tester.pump();
+        tab.value = 1;
+        await settle(tester);
+
+        expectOriginalState(tester, repo);
+        expect(
+          find.byKey(const Key('partners-active-favorites')),
+          findsNothing,
+        );
+        // The default filters need no request: the whole list is in memory.
+        expect(repo.applied, hasLength(before));
+        expect(repo.asked, hasLength(1));
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('the page goes back to the top when it resets', (
+        tester,
+      ) async {
+        final tab = ValueNotifier<int>(1);
+        addTearDown(tab.dispose);
+        final repo = _Directory([
+          DirectoryPage([
+            for (var i = 0; i < 24; i++)
+              _store('p${i.toString().padLeft(2, '0')}'),
+          ], total: 24),
+        ]);
+        await pump(tester, repo, activeTab: tab);
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
+        await tester.pump();
+        expect(scrollOffset(tester), greaterThan(300));
+
+        tab.value = 0;
+        await tester.pump();
+        tab.value = 1;
+        await settle(tester);
+        expect(scrollOffset(tester), 0);
+        expect(find.text('متجر p00'), findsOneWidget);
+      });
+
+      testWidgets('another tab changing does nothing while Partners stays '
+          'shown', (tester) async {
+        final tab = ValueNotifier<int>(1);
+        addTearDown(tab.dispose);
+        final repo = await narrowed(tester, tab);
+        tab.value = 1; // Same tab: no change event.
+        await settle(tester);
+        expect(repo.applied.last.$1.text, 'برغر');
+        expect(selectedChip(tester), const CategoryPartnersChip('الطعام'));
+      });
+
+      testWidgets('a Home request made while the page is parked, then the tab '
+          'switch, ends in the requested state', (tester) async {
+        addTearDown(() => PartnersScreen.showFeaturedRequest.value = false);
+        final tab = ValueNotifier<int>(1);
+        addTearDown(tab.dispose);
+        final repo = await narrowed(tester, tab);
+        tab.value = 0; // The member goes Home: the page resets.
+        await settle(tester);
+        final before = repo.applied.length;
+
+        // What Home does: the request first, then the tab.
+        PartnersScreen.showFeaturedRequest.value = true;
+        tab.value = 1;
+        await settle(tester);
+
+        expect(selectedChip(tester), const FeaturedPartnersChip());
+        expect(sortLabelOf('الكل'), findsOneWidget);
+        expect(shownNames(tester), [
+          'متجر g1',
+          'متجر g2',
+          'متجر g3',
+          'متجر s1',
+        ]);
+        // One request for the featured list, none for anything else.
+        expect(repo.applied.skip(before).map((a) => a.$1), [
+          const DirectoryFilters(tier: DirectoryTierFilter.featured),
+        ]);
+        expect(PartnersScreen.showFeaturedRequest.value, isFalse);
+      });
+
+      testWidgets('the tab switch first and the Home request right after also '
+          'end in the requested state', (tester) async {
+        addTearDown(() => PartnersScreen.showNearestRequest.value = false);
+        final tab = ValueNotifier<int>(1);
+        addTearDown(tab.dispose);
+        final repo = _Directory([
+          DirectoryPage([
+            _store('far', distance: 9000, tier: gold),
+            _store('none'),
+            _store('near', distance: 1200),
+          ], total: 3),
+        ]);
+        await pump(tester, repo, activeTab: tab, location: (33.5, 36.3));
+        tab.value = 2;
+        await tester.pump();
+        final before = repo.applied.length;
+
+        tab.value = 1;
+        PartnersScreen.showNearestRequest.value = true;
+        await settle(tester);
+
+        expect(repo.applied.skip(before).map((a) => a.$1), [
+          const DirectoryFilters(sort: DirectorySort.nearest),
+        ]);
+        expect(shownNames(tester), ['متجر near', 'متجر far', 'متجر none']);
+        expect(sortLabelOf('الأقرب'), findsOneWidget);
+      });
+
+      testWidgets('a request made before the page was built is kept, and the '
+          'later reset does not repeat it', (tester) async {
+        addTearDown(() => PartnersScreen.showFeaturedRequest.value = false);
+        PartnersScreen.showFeaturedRequest.value = true;
+        final tab = ValueNotifier<int>(1);
+        addTearDown(tab.dispose);
+        final repo = sections();
+        await pump(tester, repo, activeTab: tab);
+        expect(selectedChip(tester), const FeaturedPartnersChip());
+        // Asked once by the request, and again when the list came (the
+        // controller repeats filters chosen before it): the same filters.
+        expect(repo.applied.map((a) => a.$1).toSet(), {
+          const DirectoryFilters(tier: DirectoryTierFilter.featured),
+        });
+        expect(PartnersScreen.showFeaturedRequest.value, isFalse);
+      });
+
+      // D2.2.
+      testWidgets('«الكل» clears the chip and the sort, and leaves the search '
+          'alone', (tester) async {
+        final repo = sections(
+          searches: {
+            'برغر': [food('r2'), food('g1', tier: gold)],
+          },
+        );
+        await pump(tester, repo, location: (33.5, 36.3));
+        await chooseSort(tester, DirectorySort.nearest);
+        await tester.tap(find.byKey(const ValueKey('partners-chip-الطعام')));
+        await settle(tester);
+        // A category keeps the order, as before.
+        expect(repo.applied.last.$1.sort, DirectorySort.nearest);
+        await search(tester, 'برغر');
+        expect(repo.applied.last.$1.sort, DirectorySort.nearest);
+
+        await tester.tap(find.byKey(const Key('partners-chip-all')));
+        await settle(tester);
+        expect(
+          repo.applied.last.$1,
+          const DirectoryFilters(text: 'برغر', sort: DirectorySort.recommended),
+        );
+        expect(searchText(tester), 'برغر');
+        expect(sortLabelOf('الكل'), findsOneWidget);
+        expect(selectedChip(tester), const AllPartnersChip());
+      });
+
+      testWidgets(
+        '«الكل» after Home\'s nearby partners shows the default order '
+        'again',
+        (tester) async {
+          addTearDown(() => PartnersScreen.showNearestRequest.value = false);
+          final repo = _Directory([
+            DirectoryPage([
+              _store('far', distance: 9000, tier: gold),
+              _store('none'),
+              _store('near', distance: 1200),
+            ], total: 3),
+          ]);
+          await pump(tester, repo, location: (33.5, 36.3));
+          PartnersScreen.showNearestRequest.value = true;
+          await settle(tester);
+          expect(shownNames(tester), ['متجر near', 'متجر far', 'متجر none']);
+          final before = repo.applied.length;
+
+          await tester.tap(find.byKey(const Key('partners-chip-all')));
+          await settle(tester);
+          expect(shownNames(tester), ['متجر far', 'متجر none', 'متجر near']);
+          expect(sortLabelOf('الكل'), findsOneWidget);
+          // Back at the default filters: nothing to ask the server.
+          expect(repo.applied, hasLength(before));
+        },
+      );
+
+      testWidgets('a category chip and «مميزون» keep the chosen order', (
+        tester,
+      ) async {
+        final repo = sections();
+        await pump(tester, repo);
+        await chooseSort(tester, DirectorySort.discount);
+        await tester.tap(find.byKey(const Key('partners-chip-featured')));
+        await settle(tester);
+        expect(repo.applied.last.$1.sort, DirectorySort.discount);
+        expect(repo.applied.last.$1.tier, DirectoryTierFilter.featured);
+        await tester.tap(find.byKey(const ValueKey('partners-chip-الطعام')));
+        await settle(tester);
+        expect(repo.applied.last.$1.sort, DirectorySort.discount);
+        expect(repo.applied.last.$1.categoryId, 'الطعام');
+      });
+
+      // D2.3.
+      testWidgets('opening a page over this one and coming back changes '
+          'nothing', (tester) async {
+        final tab = ValueNotifier<int>(1);
+        addTearDown(tab.dispose);
+        final repo = await narrowed(tester, tab);
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -80));
+        await tester.pump();
+        final offset = scrollOffset(tester);
+        final asked = repo.asked.length;
+        final applied = repo.applied.length;
+        final names = shownNames(tester);
+
+        await openAndCloseAnotherPage(tester);
+
+        expect(repo.asked, hasLength(asked));
+        expect(repo.applied, hasLength(applied));
+        expect(selectedChip(tester), const CategoryPartnersChip('الطعام'));
+        expect(sortLabelOf('الأعلى خصم'), findsOneWidget);
+        expect(searchText(tester), 'برغر');
+        expect(shownNames(tester), names);
+        expect(scrollOffset(tester), offset);
+      });
+
+      // D3.
+      testWidgets('the sort sheet lists «الكل», «الأقرب», «الأعلى خصم» and '
+          'nothing else', (tester) async {
+        expect(DirectorySort.values, [
+          DirectorySort.recommended,
+          DirectorySort.nearest,
+          DirectorySort.discount,
+        ]);
+        await pump(tester, sections());
+        await tester.tap(find.byKey(const Key('partners-sort')));
+        await tester.pumpAndSettle();
+        final tiles = tester.widgetList<ListTile>(find.byType(ListTile));
+        expect(tiles.map((tile) => (tile.title! as Text).data), [
+          'الكل',
+          'الأقرب',
+          'الأعلى خصم',
+        ]);
+        expect(find.text('الاسم'), findsNothing);
+        expect(find.text('الأنسب'), findsNothing);
+      });
+
+      // D4.
+      testWidgets('a tier heading folds and opens only its own cards', (
+        tester,
+      ) async {
+        await pump(tester, sections());
+        for (final id in ['g1', 'g2', 'g3', 's1', 'r1', 'r2']) {
+          expect(card(id), findsOneWidget);
+        }
+        final grids = find.byType(SliverGrid).evaluate().length;
+
+        await tester.tap(heading('gold'));
+        await tester.pumpAndSettle();
+        for (final id in ['g1', 'g2', 'g3']) {
+          expect(card(id), findsNothing);
+        }
+        for (final id in ['s1', 'r1', 'r2']) {
+          expect(card(id), findsOneWidget);
+        }
+        // No grid is kept for the folded section.
+        expect(find.byType(SliverGrid), findsNWidgets(grids - 1));
+        expect(heading('gold'), findsOneWidget);
+
+        await tester.tap(heading('gold'));
+        await tester.pumpAndSettle();
+        for (final id in ['g1', 'g2', 'g3', 's1', 'r1', 'r2']) {
+          expect(card(id), findsOneWidget);
+        }
+        expect(find.byType(SliverGrid), findsNWidgets(grids));
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('the heading is a 48 high button with an arrow turning '
+          'half a round, in right-to-left', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await pump(tester, sections());
+        final goldHeading = heading('gold');
+        expect(tester.getSize(goldHeading).height, greaterThanOrEqualTo(48));
+        expect(
+          Directionality.of(tester.element(goldHeading)),
+          TextDirection.rtl,
+        );
+
+        AnimatedRotation arrowOf(Finder h) => tester.widget<AnimatedRotation>(
+          find.descendant(
+            of: h,
+            matching: find.byKey(const Key('partners-tier-arrow')),
+          ),
+        );
+        final icon = tester.widget<Icon>(
+          find.descendant(
+            of: find.descendant(
+              of: goldHeading,
+              matching: find.byKey(const Key('partners-tier-arrow')),
+            ),
+            matching: find.byType(Icon),
+          ),
+        );
+        // The chevron the app's expandable tiles use; vertical, so no mirror.
+        expect(icon.icon, Icons.expand_more_rounded);
+        expect(arrowOf(goldHeading).turns, 0.5);
+        // Right to left: the arrow is at the left end, the title right of it.
+        expect(
+          tester
+              .getCenter(find.byKey(const Key('partners-tier-arrow')).first)
+              .dx,
+          lessThan(tester.getCenter(find.text('الشركاء الذهبيون')).dx),
+        );
+
+        var data = tester.getSemantics(goldHeading);
+        expect(data.label, 'الشركاء الذهبيون');
+        expect(data.value, 'مفتوح');
+        expect(data.hint, 'اضغط لطي القسم');
+        expect(data.flagsCollection.isExpanded, ui.Tristate.isTrue);
+        expect(data.flagsCollection.isButton, isTrue);
+
+        await tester.tap(goldHeading);
+        await tester.pumpAndSettle();
+        expect(arrowOf(goldHeading).turns, 0);
+        // The other arrows did not move.
+        expect(arrowOf(heading('silver')).turns, 0.5);
+        data = tester.getSemantics(goldHeading);
+        expect(data.value, 'مطوي');
+        expect(data.hint, 'اضغط لفتح القسم');
+        expect(data.flagsCollection.isExpanded, ui.Tristate.isFalse);
+        semantics.dispose();
+      });
+
+      testWidgets('the heading works with the keyboard', (tester) async {
+        await pump(tester, sections());
+        final inner = find.descendant(
+          of: heading('silver'),
+          matching: find.text('الشركاء الفضيون'),
+        );
+        Focus.of(tester.element(inner)).requestFocus();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(card('s1'), findsNothing);
+        expect(card('g1'), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.pumpAndSettle();
+        expect(card('s1'), findsOneWidget);
+      });
+
+      testWidgets('an odd section keeps its last card centered, section by '
+          'section', (tester) async {
+        await pump(tester, sections());
+        final centre = tester.getSize(find.byType(CustomScrollView)).width / 2;
+        // Gold has three cards: the third sits alone in the middle. Silver
+        // and the others have their own rows.
+        expect(tester.getCenter(card('g3')).dx, closeTo(centre, 1));
+        expect(tester.getCenter(card('s1')).dx, closeTo(centre, 1));
+        expect(tester.getCenter(card('g1')).dx, isNot(closeTo(centre, 20)));
+
+        await tester.tap(heading('silver'));
+        await tester.pumpAndSettle();
+        expect(tester.getCenter(card('g3')).dx, closeTo(centre, 1));
+        expect(tester.getCenter(card('r1')).dx, isNot(closeTo(centre, 20)));
+        expect(card('s1'), findsNothing);
+      });
+
+      testWidgets('a folded section stays folded after opening another page '
+          'and coming back', (tester) async {
+        await pump(tester, sections());
+        await tester.tap(heading('gold'));
+        await tester.pumpAndSettle();
+        expect(card('g1'), findsNothing);
+
+        await openAndCloseAnotherPage(tester);
+        expect(card('g1'), findsNothing);
+        expect(card('s1'), findsOneWidget);
+      });
+
+      testWidgets('folded sections are forgotten when the chip changes and '
+          'when the page resets', (tester) async {
+        final tab = ValueNotifier<int>(1);
+        addTearDown(tab.dispose);
+        await pump(tester, sections(), activeTab: tab);
+        await tester.tap(heading('gold'));
+        await tester.pumpAndSettle();
+        expect(card('g1'), findsNothing);
+
+        // Another chip, then back: the sections start open again.
+        await tester.tap(find.byKey(const Key('partners-chip-featured')));
+        await settle(tester);
+        expect(card('g1'), findsOneWidget);
+        await tester.tap(heading('gold'));
+        await tester.pumpAndSettle();
+        expect(card('g1'), findsNothing);
+        await tester.tap(find.byKey(const Key('partners-chip-all')));
+        await settle(tester);
+        expect(card('g1'), findsOneWidget);
+
+        // Tapping the chip already on does not forget them.
+        await tester.tap(heading('silver'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('partners-chip-all')));
+        await settle(tester);
+        expect(card('s1'), findsNothing);
+
+        // The reset forgets them.
+        tab.value = 2;
+        await tester.pump();
+        tab.value = 1;
+        await settle(tester);
+        expect(card('s1'), findsOneWidget);
+      });
+    });
 
     testWidgets('without the directory there is no featured chip', (
       tester,

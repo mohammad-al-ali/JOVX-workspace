@@ -20,6 +20,10 @@ import '../widgets/jovx_premium_bottom_nav.dart';
 /// The Home tab, whose page runs under the status bar.
 const homeTabIndex = 0;
 
+/// The partners tab: its page goes back to its original state when this tab
+/// is left.
+const partnersTabIndex = 1;
+
 /// The card tab, whose green card also runs under the status bar.
 const cardTabIndex = 3;
 
@@ -208,10 +212,12 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
               onSelectTab: _select,
               onOpenProfile: openProfile,
             );
-          case 1:
+          case partnersTabIndex:
             return PartnersScreen(
               controller: widget.controller,
               listenToController: false,
+              activeTab: activeIndex,
+              tabIndex: partnersTabIndex,
             );
           case 2:
             return StoreScreen(controller: widget.controller);

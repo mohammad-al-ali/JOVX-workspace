@@ -12,9 +12,9 @@ void main() {
     expect(shell, contains('onOpenProfile: openProfile'));
     expect(home, contains('onProfileTap: widget.onOpenProfile'));
     // Both partner sections of Home open the partners tab (1): nearby sorted
-    // by nearest, featured on the whole list.
+    // by nearest, featured on the «مميزون» chip.
     expect(home, contains('PartnersScreen.showNearestRequest.value = true;'));
-    expect(home, contains('PartnersScreen.showAllRequest.value = true;'));
+    expect(home, contains('PartnersScreen.showFeaturedRequest.value = true;'));
     expect(home, contains('widget.onSelectTab?.call(1)'));
   });
 

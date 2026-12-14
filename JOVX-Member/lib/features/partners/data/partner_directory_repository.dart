@@ -39,7 +39,6 @@ class SpringPartnerDirectoryRepository
       DirectorySort.recommended => null,
       DirectorySort.nearest => located ? 'NEAREST' : null,
       DirectorySort.discount => 'DISCOUNT_DESC',
-      DirectorySort.name => 'NAME',
     };
     try {
       final answer = await _client.publicPartnerController.publicStores(

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../../../core/app/jovx_controller.dart';
@@ -39,17 +40,25 @@ class PartnersScreen extends StatefulWidget {
   /// The Spring stores directory; tests pass their own.
   final PartnerDirectoryRepository? directoryRepository;
 
-  /// Set to true to open the page on the whole list in the server's order
-  /// (Home's "view all" of the featured partners: the gold partners shown there
-  /// come first, then the other gold, silver, bronze and regular partners).
-  /// Clears the search, the chips and the filters. The page turns it back to
-  /// false once done.
-  static final showAllRequest = ValueNotifier<bool>(false);
+  /// Set to true to open the page on the «مميزون» chip (Home's "view all" of
+  /// the featured partners), in the default order. Clears the search, the
+  /// filters and the favorites switch. The page turns it back to false once
+  /// done.
+  static final showFeaturedRequest = ValueNotifier<bool>(false);
 
   /// Set to true, once the member's location is known, to open the page on
   /// the whole list sorted by nearest (Home's "nearby partners"). The page
   /// turns it back to false once done.
   static final showNearestRequest = ValueNotifier<bool>(false);
+
+  /// The tab shown now, when the page sits in the shell's tabs. The page goes
+  /// back to its original state when this leaves [tabIndex] (owner decision
+  /// 2026-12-14); a page opened over it does not change it. Null: the page is
+  /// not in tabs and never resets itself.
+  final ValueListenable<int>? activeTab;
+
+  /// The index of the partners tab in [activeTab].
+  final int tabIndex;
 
   /// How long the typing must pause before the server is asked.
   static const searchPause = Duration(milliseconds: 350);
@@ -59,6 +68,8 @@ class PartnersScreen extends StatefulWidget {
     required this.controller,
     this.listenToController = true,
     this.directoryRepository,
+    this.activeTab,
+    this.tabIndex = 1,
   });
 
   @override
@@ -79,6 +90,16 @@ class _PartnersScreenState extends State<PartnersScreen> {
   bool favoritesOnly = false;
   bool locating = false;
   Timer? _searchTimer;
+  final _scroll = ScrollController();
+
+  /// The tier sections the member folded (null: the regular partners). Kept
+  /// while the member stays on the page; forgotten when the page resets or
+  /// the chip changes.
+  final Set<PartnerTier?> _collapsed = {};
+
+  /// Whether the page's tab was the shown one at the last change.
+  late bool _tabShown;
+  bool _handlingRequest = false;
 
   /// Every directory entry seen, by partner id, for the cards.
   Map<String, DirectoryEntry> _entries = const {};
@@ -87,11 +108,16 @@ class _PartnersScreenState extends State<PartnersScreen> {
   JovxController get controller => widget.controller;
   DirectoryFilters get filters => directory.filters;
 
+  bool get _isTabShown =>
+      widget.activeTab == null || widget.activeTab!.value == widget.tabIndex;
+
   @override
   void initState() {
     super.initState();
-    PartnersScreen.showAllRequest.addListener(_requests);
+    _tabShown = _isTabShown;
+    PartnersScreen.showFeaturedRequest.addListener(_requests);
     PartnersScreen.showNearestRequest.addListener(_requests);
+    widget.activeTab?.addListener(_tabChanged);
     _screenWatch.start();
     unawaited(ads.load());
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -109,9 +135,21 @@ class _PartnersScreenState extends State<PartnersScreen> {
   }
 
   @override
+  void didUpdateWidget(covariant PartnersScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.activeTab != widget.activeTab) {
+      oldWidget.activeTab?.removeListener(_tabChanged);
+      widget.activeTab?.addListener(_tabChanged);
+      _tabShown = _isTabShown;
+    }
+  }
+
+  @override
   void dispose() {
-    PartnersScreen.showAllRequest.removeListener(_requests);
+    PartnersScreen.showFeaturedRequest.removeListener(_requests);
     PartnersScreen.showNearestRequest.removeListener(_requests);
+    widget.activeTab?.removeListener(_tabChanged);
+    _scroll.dispose();
     _searchTimer?.cancel();
     directory.dispose();
     ads.dispose();
@@ -123,21 +161,50 @@ class _PartnersScreenState extends State<PartnersScreen> {
     if (mounted) setState(() {});
   }
 
-  /// Home's requests: the whole list, or the whole list sorted by nearest.
-  void _requests() {
-    if (!mounted) return;
-    final nearest = PartnersScreen.showNearestRequest;
-    final all = PartnersScreen.showAllRequest;
-    if (!nearest.value && !all.value) return;
-    final sort = nearest.value
-        ? DirectorySort.nearest
-        : DirectorySort.recommended;
-    nearest.value = false;
-    all.value = false;
+  /// Puts the page in [next]: that list, no search text, favorites off, no
+  /// folded section, at the top. Both a request from Home and the reset of the
+  /// page end here, so each is one change.
+  void _showOnly(DirectoryFilters next) {
     _searchTimer?.cancel();
     search.clear();
-    setState(() => favoritesOnly = false);
-    unawaited(directory.apply(DirectoryFilters(sort: sort)));
+    setState(() {
+      favoritesOnly = false;
+      _collapsed.clear();
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    unawaited(directory.apply(next));
+  }
+
+  /// Home's requests: the featured partners, or the whole list sorted by
+  /// nearest. They are answered at once, also while the page is parked in
+  /// another tab, so the tab switch that comes with them finds the requested
+  /// state already there (and the page resets only when it is left, never when
+  /// it is entered).
+  void _requests() {
+    if (!mounted || _handlingRequest) return;
+    final nearest = PartnersScreen.showNearestRequest;
+    final featured = PartnersScreen.showFeaturedRequest;
+    if (!nearest.value && !featured.value) return;
+    final next = nearest.value
+        ? const DirectoryFilters(sort: DirectorySort.nearest)
+        : const DirectoryFilters(tier: DirectoryTierFilter.featured);
+    // Turning the flags off tells this listener again.
+    _handlingRequest = true;
+    nearest.value = false;
+    featured.value = false;
+    _handlingRequest = false;
+    _showOnly(next);
+  }
+
+  /// The page leaving its tab: back to the original state (chip «الكل», the
+  /// default order, no search, favorites off, at the top), so the member finds
+  /// it so when coming back. Nothing is asked of the server for the default
+  /// filters: the directory already holds the whole list.
+  void _tabChanged() {
+    final shown = _isTabShown;
+    final left = _tabShown && !shown;
+    _tabShown = shown;
+    if (left && mounted) _showOnly(const DirectoryFilters());
   }
 
   Future<void> _loadInitial() async {
@@ -218,11 +285,16 @@ class _PartnersScreenState extends State<PartnersScreen> {
     final tier = filters.tier == DirectoryTierFilter.featured
         ? DirectoryTierFilter.any
         : filters.tier;
+    // Another chip is another list: its sections start open.
+    if (chip != _chip) setState(_collapsed.clear);
     unawaited(
       directory.apply(switch (chip) {
+        // «الكل» is also the default order; the search and the favorites
+        // switch stay as they are.
         AllPartnersChip() => filters.copyWith(
           categoryId: () => null,
           tier: tier,
+          sort: DirectorySort.recommended,
         ),
         FeaturedPartnersChip() => filters.copyWith(
           categoryId: () => null,
@@ -455,6 +527,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
       child: RefreshIndicator(
         onRefresh: _refresh,
         child: CustomScrollView(
+          controller: _scroll,
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             SliverPadding(
@@ -495,18 +568,27 @@ class _PartnersScreenState extends State<PartnersScreen> {
     return [
       for (var i = 0; i < groups.length; i++) ...[
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(16, i == 0 ? 4 : 22, 16, 12),
+          // The heading is a 48 high button, so it needs less room around.
+          padding: EdgeInsets.fromLTRB(16, i == 0 ? 0 : 14, 16, 4),
           sliver: SliverToBoxAdapter(
             child: PartnersTierHeading(
               key: ValueKey('partners-tier-${groups[i].tier?.name ?? 'other'}'),
               tier: groups[i].tier,
+              expanded: !_collapsed.contains(groups[i].tier),
+              onToggle: () => _toggleTier(groups[i].tier),
             ),
           ),
         ),
-        ..._partnerGridSlivers(groups[i].rows, ratingLine: ratingLine),
+        // A folded section builds no cards at all.
+        if (!_collapsed.contains(groups[i].tier))
+          ..._partnerGridSlivers(groups[i].rows, ratingLine: ratingLine),
       ],
     ];
   }
+
+  void _toggleTier(PartnerTier? tier) => setState(() {
+    if (!_collapsed.remove(tier)) _collapsed.add(tier);
+  });
 
   List<Widget> _partnerGridSlivers(
     List<PartnerSummary> rows, {

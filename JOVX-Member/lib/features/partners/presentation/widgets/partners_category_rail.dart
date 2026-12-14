@@ -13,15 +13,34 @@ sealed class PartnersChip {
 
 class AllPartnersChip extends PartnersChip {
   const AllPartnersChip();
+
+  @override
+  bool operator ==(Object other) => other is AllPartnersChip;
+
+  @override
+  int get hashCode => (AllPartnersChip).hashCode;
 }
 
 class FeaturedPartnersChip extends PartnersChip {
   const FeaturedPartnersChip();
+
+  @override
+  bool operator ==(Object other) => other is FeaturedPartnersChip;
+
+  @override
+  int get hashCode => (FeaturedPartnersChip).hashCode;
 }
 
 class CategoryPartnersChip extends PartnersChip {
   final String categoryId;
   const CategoryPartnersChip(this.categoryId);
+
+  @override
+  bool operator ==(Object other) =>
+      other is CategoryPartnersChip && other.categoryId == categoryId;
+
+  @override
+  int get hashCode => Object.hash(CategoryPartnersChip, categoryId);
 }
 
 /// One row of chips: "all", "featured" (when some partner has a tier), then
