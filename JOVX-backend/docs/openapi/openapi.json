@@ -10594,13 +10594,69 @@
     "/api/v1/admin/members" : {
       "get" : {
         "tags" : [ "membership-admin-controller" ],
+        "summary" : "List members, newest first, one page at a time",
+        "description" : "Filters are optional and combine with AND: q (name, phone or member number), state (ACTIVE while the expiry is in the future, EXPIRED from the expiry instant on), activated (true once the member has set a first PIN with the card), cardStatus (ASSIGNED or SUSPENDED) and planId. Order is newest member first, then by id, so pages never repeat or skip a row. The page is offset/limit (default 0/50, limit 1..100); ask for limit+1 rows to know whether a next page exists. Without parameters the answer is the 50 newest members. 400 for an invalid value.",
         "operationId" : "members",
         "parameters" : [ {
           "name" : "q",
           "in" : "query",
           "required" : false,
           "schema" : {
-            "type" : "string"
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        }, {
+          "name" : "state",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "ACTIVE|EXPIRED"
+          }
+        }, {
+          "name" : "activated",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "name" : "cardStatus",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "ASSIGNED|SUSPENDED"
+          }
+        }, {
+          "name" : "planId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50,
+            "maximum" : 100,
+            "minimum" : 1
           }
         } ],
         "responses" : {
