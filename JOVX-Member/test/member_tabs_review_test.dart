@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +9,8 @@ import 'package:jovx_flutter_clean/core/router/app_shell.dart';
 import 'package:jovx_flutter_clean/core/widgets/jovx_premium_bottom_nav.dart';
 import 'package:jovx_flutter_clean/features/catalog/data/catalog_repository.dart';
 import 'package:jovx_flutter_clean/features/card/presentation/card_screen.dart';
+import 'package:jovx_flutter_clean/features/notifications/services/notification_push_service.dart';
+import 'package:jovx_flutter_clean/features/store/presentation/store_screen.dart';
 import 'package:jovx_flutter_clean/features/profile/presentation/profile_screen.dart';
 
 class GuestController extends JovxController {
@@ -64,7 +68,7 @@ void main() {
     final controller = GuestController();
     addTearDown(controller.dispose);
     await tester.pumpWidget(
-      MaterialApp(home: AppShell(controller: controller)),
+      MaterialApp(home: AppShell(key: jovxAppShellKey, controller: controller)),
     );
     await tester.pump(const Duration(seconds: 1));
     return tester.state<JovxAppShellState>(find.byType(AppShell));
@@ -151,6 +155,49 @@ void main() {
     expect(find.byType(ProfileScreen), findsNothing);
     expect(shell.currentIndex, 2);
     expect(tester.takeException(), isNull);
+    await closeShell(tester);
+  });
+
+  testWidgets('the offers push action opens the Store by biggest discount', (
+    tester,
+  ) async {
+    final shell = await pumpShell(tester);
+    final context = tester.element(find.byType(AppShell));
+    final controller = tester.widget<AppShell>(find.byType(AppShell)).controller;
+
+    bool? opened;
+    unawaited(
+      openNotificationPayload(context, controller, {'action_type': 'offers'})
+          .then((value) => opened = value),
+    );
+    // The shell's tab request settles on fake-async timers.
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    expect(opened, isTrue);
+    expect(shell.currentIndex, 2);
+    // The Store took the request, as it does for Home's "view all".
+    expect(StoreScreen.biggestDiscountRequest.value, isFalse);
+    await closeShell(tester);
+  });
+
+  testWidgets('grocery order push actions open nothing', (tester) async {
+    final shell = await pumpShell(tester);
+    final context = tester.element(find.byType(AppShell));
+    final controller = tester.widget<AppShell>(find.byType(AppShell)).controller;
+
+    for (final action in ['grocery_order', 'grocery_orders', 'order']) {
+      expect(
+        await openNotificationPayload(context, controller, {
+          'action_type': action,
+        }),
+        isFalse,
+        reason: action,
+      );
+    }
+    expect(shell.currentIndex, homeTabIndex);
+    expect(find.byType(ProfileScreen), findsNothing);
     await closeShell(tester);
   });
 

@@ -383,7 +383,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     HomeDiscountsSection(
                       controller: discounts,
                       onSeeAll: () {
-                        StoreScreen.biggestDiscountRequest.value = true;
+                        StoreScreen.requestBiggestDiscount();
                         widget.onSelectTab?.call(2);
                       },
                     ),

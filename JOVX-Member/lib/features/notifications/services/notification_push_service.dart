@@ -13,13 +13,12 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../../../core/app/jovx_controller.dart';
 import '../../../core/config/jovx_config.dart';
 import '../../../core/router/app_shell.dart';
-import '../../offers/presentation/offers_screen.dart';
 import '../../partners/presentation/partner_details_screen.dart';
 import '../../profile/presentation/profile_screen.dart';
 import '../../rewards/presentation/my_rewards_screen.dart';
 import '../../savings/presentation/savings_screen.dart';
 import '../../store/presentation/store_member_gate.dart';
-import '../../grocery/presentation/grocery_orders_screen.dart';
+import '../../store/presentation/store_screen.dart';
 import '../../support/presentation/support_screen.dart';
 import '../../partner_mode/data/partner_repository.dart';
 import '../../partner_mode/presentation/partner_login_screen.dart';
@@ -763,7 +762,7 @@ Future<bool> openNotificationPayload(
   if (action.isEmpty) {
     action = switch (kind) {
       'order_status' => 'order',
-      'delivery_status' => (payload['source_type'] ?? '').toString() == 'grocery' ? 'grocery_orders' : 'order',
+      'delivery_status' => 'order',
       'reward_won' => 'prize',
       'support_reply' => 'support',
       _ => '',
@@ -894,11 +893,10 @@ Future<bool> openNotificationPayload(
       }());
       return tabOpened;
     }
-    unawaited(Navigator.push<void>(
-      context,
-      MaterialPageRoute(builder: (_) => OffersScreen(controller: controller)),
-    ));
-    return true;
+    // No partner given: the same page as Home's "view all" under "biggest
+    // discounts" (the old Offers page is retired, owner 2026-12-14).
+    StoreScreen.requestBiggestDiscount();
+    return _openShellTab(context, 2);
   }
 
   if (action == 'prize' || action == 'rewards') {
@@ -947,21 +945,15 @@ Future<bool> openNotificationPayload(
   // its product codes are not the server's, so the Store itself opens.
   if (action == 'product') return _openShellTab(context, 2);
 
-  if (action == 'grocery_order' || action == 'grocery_orders') {
-    if (!controller.loggedIn) {
-      await requireStoreMemberLogin(context, controller);
-      return true;
-    }
-    unawaited(Navigator.push<void>(
-      context,
-      MaterialPageRoute(builder: (_) => const GroceryOrdersScreen()),
-    ));
-    return true;
-  }
-
-  // The old Store orders page is retired with its cart (owner, 2026-12-07):
+  // The old Store orders page is retired with its cart (owner, 2026-12-07), and
+  // the grocery orders page with the grocery store (owner, 2026-12-14):
   // an order notification opens the app where it is, and no page.
-  if (action == 'order' || action == 'orders') return false;
+  if (action == 'order' ||
+      action == 'orders' ||
+      action == 'grocery_order' ||
+      action == 'grocery_orders') {
+    return false;
+  }
 
   return false;
 }
