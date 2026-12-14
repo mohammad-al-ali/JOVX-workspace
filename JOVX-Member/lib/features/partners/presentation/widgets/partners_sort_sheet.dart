@@ -12,7 +12,7 @@ String sortLabel(DirectorySort sort) => switch (sort) {
 };
 
 IconData sortIcon(DirectorySort sort) => switch (sort) {
-  DirectorySort.recommended => Icons.auto_awesome_rounded,
+  DirectorySort.recommended => Icons.grid_view_rounded,
   DirectorySort.nearest => Icons.near_me_outlined,
   DirectorySort.discount => Icons.percent_rounded,
 };

@@ -5,7 +5,7 @@ import '../../../../core/localization/jovx_partners_page_strings.dart';
 import '../../../../core/widgets/jovx_search_row.dart';
 import '../../domain/partner_directory.dart';
 
-/// The partners search box with the filter button beside it, in the shared
+/// The partners search box with the favourites heart beside it, in the shared
 /// [JovxSearchRow] the Store uses too.
 class PartnersSearchBar extends StatelessWidget {
   final TextEditingController controller;
@@ -13,9 +13,13 @@ class PartnersSearchBar extends StatelessWidget {
   final VoidCallback onSubmitted;
   final VoidCallback onClear;
 
-  /// How many filters of the sheet are on; shown on the button.
-  final int filterCount;
-  final VoidCallback onFilter;
+  /// The list is narrowed to the member's favourites.
+  final bool favouritesOnly;
+
+  /// Null where the page offers no favourites to open (the legacy list, when
+  /// the server has no directory): the heart is then left out, as the Store
+  /// does on a partner's own page.
+  final VoidCallback? onFavourites;
 
   const PartnersSearchBar({
     super.key,
@@ -23,8 +27,8 @@ class PartnersSearchBar extends StatelessWidget {
     required this.onChanged,
     required this.onSubmitted,
     required this.onClear,
-    required this.filterCount,
-    required this.onFilter,
+    required this.favouritesOnly,
+    required this.onFavourites,
   });
 
   @override
@@ -38,14 +42,16 @@ class PartnersSearchBar extends StatelessWidget {
     onClear: onClear,
     maxLength: PartnerDirectoryRepository.maxQueryLength,
     actions: [
-      JovxSearchAction(
-        key: const Key('partners-filter'),
-        icon: Icons.tune_rounded,
-        tooltip: JovxPartnersPageStrings.filter,
-        onTap: onFilter,
-        selected: filterCount > 0,
-        count: filterCount,
-      ),
+      if (onFavourites case final open?)
+        JovxSearchAction(
+          key: const Key('partners-favourites'),
+          icon: favouritesOnly
+              ? Icons.favorite_rounded
+              : Icons.favorite_border_rounded,
+          tooltip: JovxPartnersPageStrings.favoritesOnly,
+          onTap: open,
+          selected: favouritesOnly,
+        ),
     ],
   );
 }

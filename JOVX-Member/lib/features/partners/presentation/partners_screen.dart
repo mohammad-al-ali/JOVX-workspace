@@ -10,6 +10,7 @@ import '../../../core/localization/jovx_partner_search_strings.dart';
 import '../../../core/localization/jovx_partners_page_strings.dart';
 import '../../../core/location/jovx_location.dart';
 import '../../../core/widgets/jovx_empty_state.dart';
+import '../../../core/widgets/jovx_error_state.dart';
 import '../../../core/widgets/jovx_v3_chrome.dart';
 import '../../ads/domain/sponsored_ads.dart';
 import '../../ads/presentation/sponsored_ad_banner.dart';
@@ -17,6 +18,7 @@ import '../../ads/presentation/sponsored_ad_destination.dart';
 import '../../ads/presentation/sponsored_ads_controller.dart';
 import '../../catalog/data/catalog_repository.dart';
 import '../../notifications/presentation/notification_bell.dart';
+import '../../store/presentation/store_member_gate.dart';
 import '../data/partner_directory_repository.dart';
 import '../domain/partner_directory.dart';
 import '../domain/partner_experience_utils.dart';
@@ -24,7 +26,6 @@ import 'partner_details_screen.dart';
 import 'jovx_partner_card.dart';
 import 'partner_directory_controller.dart';
 import 'widgets/partners_category_rail.dart';
-import 'widgets/partners_filter_sheet.dart';
 import 'widgets/partners_map_sheet.dart';
 import 'widgets/partners_results_bar.dart';
 import 'widgets/partners_search_bar.dart';
@@ -40,6 +41,11 @@ class PartnersScreen extends StatefulWidget {
 
   /// The Spring stores directory; tests pass their own.
   final PartnerDirectoryRepository? directoryRepository;
+
+  /// The page's list, when the owner of the page keeps it (tests, to give it a
+  /// clock and a random source). It is then not disposed here, and
+  /// [directoryRepository] is not used.
+  final PartnerDirectoryController? directoryController;
 
   /// Set to true to open the page on the «مميزون» chip (Home's "view all" of
   /// the featured partners), in the default order. Clears the search, the
@@ -64,11 +70,15 @@ class PartnersScreen extends StatefulWidget {
   /// How long the typing must pause before the server is asked.
   static const searchPause = Duration(milliseconds: 350);
 
+  /// The next page is asked for when the list comes this near its end.
+  static const loadAheadPixels = 600.0;
+
   const PartnersScreen({
     super.key,
     required this.controller,
     this.listenToController = true,
     this.directoryRepository,
+    this.directoryController,
     this.activeTab,
     this.tabIndex = 1,
   });
@@ -82,9 +92,11 @@ class _PartnersScreenState extends State<PartnersScreen> {
   final search = TextEditingController();
   final ads = SponsoredAdsController(AdSlot.partnersList);
 
-  late final PartnerDirectoryController directory = PartnerDirectoryController(
-    widget.directoryRepository ?? const SpringPartnerDirectoryRepository(),
-  )..addListener(_directoryChanged);
+  late final PartnerDirectoryController directory =
+      widget.directoryController ??
+      PartnerDirectoryController(
+        widget.directoryRepository ?? const SpringPartnerDirectoryRepository(),
+      );
 
   bool locating = false;
   Timer? _searchTimer;
@@ -99,9 +111,11 @@ class _PartnersScreenState extends State<PartnersScreen> {
   late bool _tabShown;
   bool _handlingRequest = false;
 
-  /// Every directory entry seen, by partner id, for the cards.
+  /// The directory entries of the cards on screen, by card id.
   Map<String, DirectoryEntry> _entries = const {};
-  Map<String, List<String>> _pageStoreIds = const {};
+
+  /// A check for the next page is already queued for after this frame.
+  bool _pageCheckQueued = false;
 
   JovxController get controller => widget.controller;
   PartnerFavouritesController get favourites => controller.partnerFavourites;
@@ -113,6 +127,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
   @override
   void initState() {
     super.initState();
+    directory.addListener(_directoryChanged);
     _tabShown = _isTabShown;
     PartnersScreen.showFeaturedRequest.addListener(_requests);
     PartnersScreen.showNearestRequest.addListener(_requests);
@@ -150,25 +165,67 @@ class _PartnersScreenState extends State<PartnersScreen> {
     widget.activeTab?.removeListener(_tabChanged);
     _scroll.dispose();
     _searchTimer?.cancel();
-    directory.dispose();
+    directory.removeListener(_directoryChanged);
+    if (widget.directoryController == null) directory.dispose();
     ads.dispose();
     search.dispose();
     super.dispose();
   }
 
   void _directoryChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    // A page that arrived may leave the list short of the screen: look again
+    // once it is laid out. Only a change of the list does this, never a fold.
+    if (!_pageCheckQueued) {
+      _pageCheckQueued = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _pageCheckQueued = false;
+        _askForNextPage(fromScroll: false);
+      });
+    }
   }
 
-  /// Puts the page in [next]: that list, no search text, no folded section, at
-  /// the top. [next] is the whole state of the filters, favorites included, so
-  /// the default filters turn the favorites switch off too. Both a request from
-  /// Home and the reset of the page end here, so each is one change.
-  void _showOnly(DirectoryFilters next) {
+  /// Asks for the next page when the member is near the end of the list. A
+  /// page that failed waits for the member's retry instead, and a folded tier
+  /// stops the list from asking by itself (a short list of folded cards would
+  /// otherwise load every page): the member's scrolling still can.
+  void _askForNextPage({required bool fromScroll, ScrollMetrics? metrics}) {
+    if (!mounted || !directory.hasMore) return;
+    if (directory.loading || directory.loadingMore || directory.moreFailed) {
+      return;
+    }
+    if (!fromScroll && _collapsed.isNotEmpty) return;
+    final ScrollMetrics? at =
+        metrics ??
+        (_scroll.hasClients && _scroll.position.hasContentDimensions
+            ? _scroll.position
+            : null);
+    if (at == null || at.extentAfter >= PartnersScreen.loadAheadPixels) return;
+    unawaited(directory.loadMore());
+  }
+
+  bool _scrolled(ScrollNotification notification) {
+    if (notification.depth == 0 && notification.metrics.axis == Axis.vertical) {
+      _askForNextPage(fromScroll: true, metrics: notification.metrics);
+    }
+    return false;
+  }
+
+  /// Puts the page at the top with no search text and no folded section.
+  void _resetPage() {
     _searchTimer?.cancel();
     search.clear();
     setState(_collapsed.clear);
     if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  /// Puts the page in [next]: that list, no search text, no folded section, at
+  /// the top. [next] is the whole state of the filters, favorites included, so
+  /// the default filters turn the favorites switch off too. Home's requests
+  /// end here.
+  void _showOnly(DirectoryFilters next) {
+    _resetPage();
     unawaited(directory.apply(next));
   }
 
@@ -194,14 +251,21 @@ class _PartnersScreenState extends State<PartnersScreen> {
   }
 
   /// The page leaving its tab: back to the original state (chip «الكل», the
-  /// default order, no search, favorites off, at the top), so the member finds
-  /// it so when coming back. Nothing is asked of the server for the default
-  /// filters: the directory already holds the whole list.
+  /// random order, no search, favorites off, at the top), so the member finds
+  /// it so when coming back. Nothing is asked of the server then; coming back
+  /// after more than five seconds asks for the list again.
   void _tabChanged() {
     final shown = _isTabShown;
     final left = _tabShown && !shown;
+    final entered = !_tabShown && shown;
     _tabShown = shown;
-    if (left && mounted) _showOnly(const DirectoryFilters());
+    if (!mounted) return;
+    if (left) {
+      _resetPage();
+      directory.leave();
+    } else if (entered) {
+      unawaited(directory.resume());
+    }
   }
 
   Future<void> _loadInitial() async {
@@ -221,8 +285,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
     }
   }
 
-  /// The whole directory for the member's location; filters chosen meanwhile
-  /// are asked again by the controller once it has come.
+  /// The first page of the list for the member's location.
   void _loadDirectory() {
     unawaited(
       directory.load(
@@ -239,6 +302,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
       directory.load(
         latitude: controller.userLatitude,
         longitude: controller.userLongitude,
+        refresh: true,
       ),
       ads.load(),
     ]);
@@ -278,65 +342,41 @@ class _PartnersScreenState extends State<PartnersScreen> {
   }
 
   void _chipSelected(PartnersChip chip) {
-    // "Featured" is a chip; leaving it drops it, a tier of the sheet stays.
-    final tier = filters.tier == DirectoryTierFilter.featured
-        ? DirectoryTierFilter.any
-        : filters.tier;
     // Another chip is another list: its sections start open.
     if (chip != _chip) setState(_collapsed.clear);
     unawaited(
       directory.apply(switch (chip) {
-        // «الكل» is also the default order; the search and the favorites
-        // switch stay as they are.
+        // «الكل» is also the default sort; the search and the favorites
+        // heart stay as they are.
         AllPartnersChip() => filters.copyWith(
           categoryId: () => null,
-          tier: tier,
+          tier: DirectoryTierFilter.any,
           sort: DirectorySort.recommended,
         ),
         FeaturedPartnersChip() => filters.copyWith(
           categoryId: () => null,
           tier: DirectoryTierFilter.featured,
         ),
+        // A category replaces «مميزون»: a chip is one list.
         CategoryPartnersChip(:final categoryId) => filters.copyWith(
           categoryId: () => categoryId,
-          tier: tier,
+          tier: DirectoryTierFilter.any,
         ),
       }),
     );
   }
 
-  PartnersFilterChoice get _choice => PartnersFilterChoice(
-    tier: filters.tier,
-    openNow: filters.openNow,
-    favoritesOnly: filters.favouritesOnly,
-  );
-
-  Future<void> _showFilters() async {
-    final choice = await showPartnersFilterSheet(
-      context,
-      current: _choice,
-      // The server narrows to the favorites, and only the directory's route
-      // can: the legacy list has no such filter.
-      showFavorites: controller.loggedIn && directory.ready,
-    );
-    if (choice == null || !mounted) return;
-    _applyChoice(choice);
-  }
-
-  void _applyChoice(PartnersFilterChoice choice) {
-    // The sheet has no "featured": the chip stays as it was.
-    final tier =
-        choice.tier == DirectoryTierFilter.any &&
-            filters.tier == DirectoryTierFilter.featured
-        ? DirectoryTierFilter.featured
-        : choice.tier;
+  /// The heart beside the search box: the list narrows to the favorites and
+  /// back. A guest is asked to sign in, as in the Store.
+  Future<void> _toggleFavourites() async {
+    if (!controller.loggedIn) {
+      await requireStoreMemberLogin(context, controller);
+      return;
+    }
+    if (!mounted) return;
     unawaited(
       directory.apply(
-        filters.copyWith(
-          tier: tier,
-          openNow: choice.openNow,
-          favouritesOnly: choice.favoritesOnly && controller.loggedIn,
-        ),
+        filters.copyWith(favouritesOnly: !filters.favouritesOnly),
       ),
     );
   }
@@ -398,18 +438,13 @@ class _PartnersScreenState extends State<PartnersScreen> {
     }
 
     final ready = directory.ready;
-    final everyone = ready
-        ? directoryEntries(directory.stores, legacy)
-        : const <DirectoryEntry>[];
     final shownStores = directory.shown;
+    // Every store loaded so far, so a later page's store of a partner already
+    // shown joins its card, and the cards keep their places.
     final shown = ready && shownStores != null
         ? directoryEntries(shownStores, legacy)
         : const <DirectoryEntry>[];
-    _entries = {
-      for (final entry in everyone) entry.partner.id: entry,
-      for (final entry in shown) entry.partner.id: entry,
-    };
-    _pageStoreIds = partnerPageStoreIds(everyone: everyone, shown: shown);
+    _entries = {for (final entry in shown) entry.partner.id: entry};
 
     final rows = _dedupePartners(
       ready
@@ -426,8 +461,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
     );
 
     final waiting = ready && shownStores == null;
-    final featuredCount = everyone.where((entry) => entry.tier != null).length;
-    final choice = _choice;
+    final featuredCount = directory.featuredCount;
 
     final header = <Widget>[
       JovxV3BrandRow(end: NotificationBell(controller: controller)),
@@ -437,39 +471,21 @@ class _PartnersScreenState extends State<PartnersScreen> {
         onChanged: _searchChanged,
         onSubmitted: _runSearch,
         onClear: _clearSearch,
-        filterCount: choice.count,
-        onFilter: _showFilters,
+        favouritesOnly: filters.favouritesOnly,
+        // Only the directory's route knows the favorites: the legacy list has
+        // no such filter.
+        onFavourites: ready ? _toggleFavourites : null,
       ),
       if (ready) ...[
         const SizedBox(height: 10),
         PartnersCategoryRail(
           categories: directory.categories,
           selected: _chip,
-          allCount: everyone.length,
-          featuredCount: featuredCount == 0 ? null : featuredCount,
+          allCount: directory.allCount,
+          featuredCount: featuredCount == null || featuredCount == 0
+              ? null
+              : featuredCount,
           onSelected: _chipSelected,
-        ),
-      ],
-      if (choice.count > 0) ...[
-        const SizedBox(height: 8),
-        PartnersActiveFilters(
-          choice: choice,
-          onRemoveTier: () => _applyChoice(
-            PartnersFilterChoice(
-              openNow: choice.openNow,
-              favoritesOnly: choice.favoritesOnly,
-            ),
-          ),
-          onRemoveOpenNow: () => _applyChoice(
-            PartnersFilterChoice(
-              tier: choice.tier,
-              favoritesOnly: choice.favoritesOnly,
-            ),
-          ),
-          onRemoveFavorites: () => _applyChoice(
-            PartnersFilterChoice(tier: choice.tier, openNow: choice.openNow),
-          ),
-          onClearAll: () => _applyChoice(const PartnersFilterChoice()),
         ),
       ],
       SponsoredAdBanner(
@@ -480,7 +496,11 @@ class _PartnersScreenState extends State<PartnersScreen> {
       const SizedBox(height: 6),
       if (ready || catalog != null)
         PartnersResultsBar(
-          count: waiting ? null : rows.length,
+          // The server counts stores and a card is a partner, so the number
+          // of partners is known only once the whole list is loaded.
+          count: waiting || (ready && !directory.fullyLoaded)
+              ? null
+              : rows.length,
           sort: filters.sort,
           locating: locating,
           // Only the server sorts; the legacy list keeps its order.
@@ -493,15 +513,15 @@ class _PartnersScreenState extends State<PartnersScreen> {
           ),
         ),
       const SizedBox(height: 6),
-      if (waiting && directory.resultsFailed)
+      if (waiting && directory.listFailed)
         PartnersErrorCard(
           key: const Key('partners-search-failed'),
           title: filters.text.trim().isEmpty
               ? JovxPartnersPageStrings.loadFailedTitle
               : JovxPartnerSearchStrings.failedTitle,
           message: JovxPartnerSearchStrings.failedMessage,
-          loading: directory.resultsLoading,
-          onRetry: () => directory.apply(filters),
+          loading: directory.loading,
+          onRetry: directory.retry,
         )
       else if (waiting)
         const PartnersLoadingCard(key: Key('partners-search-loading'))
@@ -515,7 +535,8 @@ class _PartnersScreenState extends State<PartnersScreen> {
           loading: controller.catalogLoading,
           onRetry: () => controller.loadCatalog(force: true),
         )
-      else if (rows.isEmpty)
+      // A favorites list may run empty while the server still has more.
+      else if (rows.isEmpty && !(ready && directory.hasMore))
         _emptyState(),
     ];
 
@@ -523,17 +544,46 @@ class _PartnersScreenState extends State<PartnersScreen> {
       color: JovxColors.softWhite,
       child: RefreshIndicator(
         onRefresh: _refresh,
-        child: CustomScrollView(
-          controller: _scroll,
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-              sliver: SliverList(delegate: SliverChildListDelegate(header)),
-            ),
-            if (!waiting && rows.isNotEmpty) ..._partnerTierSlivers(rows),
-            const SliverToBoxAdapter(child: SizedBox(height: 110)),
-          ],
+        child: NotificationListener<ScrollNotification>(
+          onNotification: _scrolled,
+          child: CustomScrollView(
+            controller: _scroll,
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                sliver: SliverList(delegate: SliverChildListDelegate(header)),
+              ),
+              if (!waiting && rows.isNotEmpty) ..._partnerTierSlivers(rows),
+              if (ready && !waiting) _moreRow(),
+              const SliverToBoxAdapter(child: SizedBox(height: 110)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Under the last card: a small spinner while a page loads, a retry when it
+  /// failed, nothing when everything is loaded.
+  Widget _moreRow() {
+    if (directory.moreFailed) {
+      return SliverToBoxAdapter(
+        child: _MoreFailed(onRetry: () => unawaited(directory.loadMore())),
+      );
+    }
+    if (!directory.loadingMore) {
+      return const SliverToBoxAdapter(child: SizedBox.shrink());
+    }
+    return const SliverToBoxAdapter(
+      child: Padding(
+        padding: EdgeInsets.only(top: 16),
+        child: Center(
+          child: SizedBox.square(
+            key: Key('partners-more-loading'),
+            dimension: 26,
+            child: CircularProgressIndicator(strokeWidth: 2.5),
+          ),
         ),
       ),
     );
@@ -553,11 +603,15 @@ class _PartnersScreenState extends State<PartnersScreen> {
   /// The partners grid, cut into one block per tier with a heading between
   /// them when the list comes grouped by tier (owner request 2026-12-13).
   List<Widget> _partnerTierSlivers(List<PartnerSummary> rows) {
-    final groups = partnerTierGroups(
-      rows,
-      (partner) => _entries[partner.id]?.tier,
-    );
-    if (groups.length < 2) return _partnerGridSlivers(rows);
+    // Only the server's default order comes grouped by tier. The random list,
+    // the nearest and the discount orders mix them: no headings there, and the
+    // groups are not even computed.
+    final groups = directory.ready && filters.isTierOrdered
+        ? partnerTierGroups(rows, (partner) => _entries[partner.id]?.tier)
+        : <PartnerTierGroup<PartnerSummary>>[];
+    if (groups.length < 2) {
+      return _partnerGridSlivers(rows, centerLast: !directory.hasMore);
+    }
     // One card height for every block, so the tiers line up the same.
     final ratingLine = rows.any(
       (partner) => (_entries[partner.id]?.ratingCount ?? 0) > 0,
@@ -578,7 +632,13 @@ class _PartnersScreenState extends State<PartnersScreen> {
         ),
         // A folded section builds no cards at all.
         if (!_collapsed.contains(groups[i].tier))
-          ..._partnerGridSlivers(groups[i].rows, ratingLine: ratingLine),
+          ..._partnerGridSlivers(
+            groups[i].rows,
+            ratingLine: ratingLine,
+            // Only the last section can still grow with the next page: a lone
+            // last card would jump into its row when the page arrives.
+            centerLast: i < groups.length - 1 || !directory.hasMore,
+          ),
       ],
     ];
   }
@@ -590,10 +650,11 @@ class _PartnersScreenState extends State<PartnersScreen> {
   List<Widget> _partnerGridSlivers(
     List<PartnerSummary> rows, {
     bool? ratingLine,
+    required bool centerLast,
   }) {
     final contentWidth = MediaQuery.sizeOf(context).width - 32;
     final columns = contentWidth < 305 ? 1 : 2;
-    final hasCenteredLastCard = columns == 2 && rows.length.isOdd;
+    final hasCenteredLastCard = centerLast && columns == 2 && rows.length.isOdd;
     final gridCount = hasCenteredLastCard ? rows.length - 1 : rows.length;
     final cardWidth = JovxPartnerCard.widthFor(
       MediaQuery.sizeOf(context).width,
@@ -693,7 +754,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
           controller: controller,
           partner: partner,
           springPartnerId: springId,
-          springStoreIds: _pageStoreIds[partner.id],
+          springStoreIds: _entries[partner.id]?.storeIds,
           tier: _entries[partner.id]?.tier,
           userLatitude: controller.userLatitude,
           userLongitude: controller.userLongitude,
@@ -745,4 +806,25 @@ List<PartnerSummary> _dedupePartners(List<PartnerSummary> rows) {
     out.add(partner);
   }
   return out;
+}
+
+/// The row under the cards when a later page failed: the message and a retry,
+/// in the compact form of [JovxErrorState].
+class _MoreFailed extends StatelessWidget {
+  final VoidCallback onRetry;
+  const _MoreFailed({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      key: const Key('partners-more-failed'),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: JovxErrorState(
+        layout: JovxErrorLayout.banner,
+        message: JovxPartnersPageStrings.moreFailed,
+        retryLabel: JovxPartnersPageStrings.retry,
+        onRetry: onRetry,
+      ),
+    );
+  }
 }

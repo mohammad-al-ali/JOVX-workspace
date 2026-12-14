@@ -1,91 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/design/jovx_colors.dart';
-import '../../../../core/design/jovx_radius.dart';
 import '../../../../core/localization/jovx_partners_page_strings.dart';
 import '../../domain/partner_directory.dart';
-import 'partners_filter_sheet.dart';
 import 'partners_sort_sheet.dart';
-
-/// The filters of the sheet that are on, each removable, and "clear all".
-class PartnersActiveFilters extends StatelessWidget {
-  final PartnersFilterChoice choice;
-  final VoidCallback onRemoveTier;
-  final VoidCallback onRemoveOpenNow;
-  final VoidCallback onRemoveFavorites;
-  final VoidCallback onClearAll;
-
-  const PartnersActiveFilters({
-    super.key,
-    required this.choice,
-    required this.onRemoveTier,
-    required this.onRemoveOpenNow,
-    required this.onRemoveFavorites,
-    required this.onClearAll,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final tier = PartnersFilterChoice.tierOfSheet(choice.tier);
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        if (tier != DirectoryTierFilter.any)
-          _Removable(
-            key: const Key('partners-active-tier'),
-            label: tierFilterLabel(tier),
-            onRemove: onRemoveTier,
-          ),
-        if (choice.openNow)
-          _Removable(
-            key: const Key('partners-active-open-now'),
-            label: JovxPartnersPageStrings.openNow,
-            onRemove: onRemoveOpenNow,
-          ),
-        if (choice.favoritesOnly)
-          _Removable(
-            key: const Key('partners-active-favorites'),
-            label: JovxPartnersPageStrings.favoritesOnly,
-            onRemove: onRemoveFavorites,
-          ),
-        if (choice.count > 1)
-          TextButton(
-            key: const Key('partners-active-clear'),
-            onPressed: onClearAll,
-            child: const Text(JovxPartnersPageStrings.clearAll),
-          ),
-      ],
-    );
-  }
-}
-
-class _Removable extends StatelessWidget {
-  final String label;
-  final VoidCallback onRemove;
-
-  const _Removable({super.key, required this.label, required this.onRemove});
-
-  @override
-  Widget build(BuildContext context) => InputChip(
-    label: Text(label),
-    labelStyle: const TextStyle(
-      fontSize: 12,
-      fontWeight: FontWeight.w600,
-      color: JovxColors.evergreen,
-    ),
-    backgroundColor: JovxColors.mintSoft,
-    side: BorderSide.none,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(JovxRadii.pill),
-    ),
-    visualDensity: VisualDensity.compact,
-    deleteIconColor: JovxColors.evergreen,
-    deleteButtonTooltipMessage: JovxPartnersPageStrings.removeFilter,
-    onDeleted: onRemove,
-  );
-}
 
 /// "N partners", then the order and the map.
 class PartnersResultsBar extends StatelessWidget {

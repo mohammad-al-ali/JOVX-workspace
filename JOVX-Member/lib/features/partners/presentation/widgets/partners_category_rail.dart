@@ -48,7 +48,9 @@ class CategoryPartnersChip extends PartnersChip {
 class PartnersCategoryRail extends StatelessWidget {
   final List<StoreCategory> categories;
   final PartnersChip selected;
-  final int allCount;
+
+  /// Null shows no number: it is not known.
+  final int? allCount;
 
   /// Null hides the chip: no partner is gold, silver or bronze.
   final int? featuredCount;
@@ -78,7 +80,7 @@ class PartnersCategoryRail extends StatelessWidget {
         _Chip(
           key: const Key('partners-chip-featured'),
           label: JovxPartnersPageStrings.featured,
-          count: featuredCount!,
+          count: featuredCount,
           icon: const Icon(Icons.workspace_premium_rounded, size: 16),
           selected: selected is FeaturedPartnersChip,
           onTap: () => onSelected(const FeaturedPartnersChip()),
@@ -111,7 +113,7 @@ class PartnersCategoryRail extends StatelessWidget {
 
 class _Chip extends StatelessWidget {
   final String label;
-  final int count;
+  final int? count;
   final Widget icon;
   final bool selected;
   final VoidCallback onTap;
@@ -164,24 +166,26 @@ class _Chip extends StatelessWidget {
                     fontSize: 12,
                   ),
                 ),
-                const SizedBox(width: 5),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? JovxColors.white.withValues(alpha: .18)
-                        : JovxColors.mintSoft,
-                    borderRadius: BorderRadius.circular(JovxRadii.pill),
-                  ),
-                  child: Text(
-                    '$count',
-                    style: TextStyle(
-                      color: foreground,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
+                if (count case final number?) ...[
+                  const SizedBox(width: 5),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? JovxColors.white.withValues(alpha: .18)
+                          : JovxColors.mintSoft,
+                      borderRadius: BorderRadius.circular(JovxRadii.pill),
+                    ),
+                    child: Text(
+                      '$number',
+                      style: TextStyle(
+                        color: foreground,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
+                ],
               ],
             ),
           ),

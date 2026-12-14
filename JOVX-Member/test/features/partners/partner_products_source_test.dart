@@ -59,6 +59,8 @@ class _Directory implements directory.PartnerDirectoryRepository {
     double? latitude,
     double? longitude,
     int offset = 0,
+    int? limit,
+    int? seed,
     directory.DirectoryFilters filters = const directory.DirectoryFilters(),
   }) async {
     asked.add(offset);

@@ -684,6 +684,8 @@ class _Directory implements PartnerDirectoryRepository {
     double? latitude,
     double? longitude,
     int offset = 0,
+    int? limit,
+    int? seed,
     DirectoryFilters filters = const DirectoryFilters(),
   }) async {
     final index = calls++;

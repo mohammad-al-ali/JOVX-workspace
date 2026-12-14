@@ -11,6 +11,7 @@ import '../domain/partner_directory.dart';
 /// the Home featured partners (`GET /public/home/featured-partners`).
 class SpringPartnerDirectoryRepository
     implements PartnerDirectoryRepository, FeaturedPartnersRepository {
+  /// The most stores the server sends in one page.
   static const pageSize = 50;
 
   /// The server sends at most 6 featured partners.
@@ -29,24 +30,30 @@ class SpringPartnerDirectoryRepository
     double? latitude,
     double? longitude,
     int offset = 0,
+    int? limit,
+    int? seed,
     DirectoryFilters filters = const DirectoryFilters(),
   }) async {
     final located = latitude != null && longitude != null;
     final text = filters.text.trim();
+    if (seed != null && (seed < 0 || seed > DirectoryFilters.maxSeed)) {
+      throw RangeError.range(seed, 0, DirectoryFilters.maxSeed, 'seed');
+    }
+    // The random order belongs to the page's original state alone, and needs
+    // the seed of its listing: anything else is the server's own order.
+    final random = filters.isRandomListing && seed != null;
     // The server refuses NEAREST without a location; the screen asks for one
     // first, and without it the default order stands.
     final sort = switch (filters.sort) {
-      DirectorySort.recommended => null,
+      DirectorySort.recommended => random ? 'RANDOM' : null,
       DirectorySort.nearest => located ? 'NEAREST' : null,
       DirectorySort.discount => 'DISCOUNT_DESC',
     };
     final tier = switch (filters.tier) {
       DirectoryTierFilter.any => null,
       DirectoryTierFilter.featured => 'FEATURED',
-      DirectoryTierFilter.gold => 'GOLD',
-      DirectoryTierFilter.silver => 'SILVER',
-      DirectoryTierFilter.bronze => 'BRONZE',
     };
+    final size = (limit ?? pageSize).clamp(1, pageSize);
     try {
       // The favourites are the signed-in account's own: only its route can
       // narrow to them. Everything else is the public list.
@@ -56,23 +63,22 @@ class SpringPartnerDirectoryRepository
               categoryId: filters.categoryId,
               tier: tier,
               sort: sort,
-              openNow: filters.openNow ? true : null,
               favouritesOnly: true,
               lat: located ? latitude : null,
               lng: located ? longitude : null,
               offset: offset,
-              limit: pageSize,
+              limit: size,
             )
           : await _client.publicPartnerController.publicStores(
               q: text.isEmpty ? null : text,
               categoryId: filters.categoryId,
               tier: tier,
               sort: sort,
-              openNow: filters.openNow ? true : null,
+              seed: random ? seed : null,
               lat: located ? latitude : null,
               lng: located ? longitude : null,
               offset: offset,
-              limit: pageSize,
+              limit: size,
             );
       return DirectoryPage([
         for (final item in answer.items ?? const <spring.PublicStoreItem>[])
