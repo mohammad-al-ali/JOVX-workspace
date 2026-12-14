@@ -682,10 +682,8 @@ class _PartnersScreenState extends State<PartnersScreen> {
           key: ValueKey<String>('partner-card-${partner.id}'),
           partner: partner,
           discountPercent: partner.discount,
-          subtitle: JovxPartnerCard.subtitleFor(
-            partner.category,
-            _distanceOf(partner),
-          ),
+          subtitle: partner.category.trim(),
+          distanceKm: _distanceOf(partner),
           tier: _entries[partner.id]?.tier,
           ratingAverage: _entries[partner.id]?.ratingAverage,
           ratingCount: _entries[partner.id]?.ratingCount ?? 0,

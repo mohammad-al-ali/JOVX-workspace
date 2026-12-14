@@ -30,6 +30,7 @@ FeaturedPartner _partner(
   String? partnerId,
   double? average,
   int ratings = 0,
+  int? distanceMeters,
 }) =>
     FeaturedPartner(
       store: DirectoryStore(
@@ -41,6 +42,7 @@ FeaturedPartner _partner(
         partnerId: partnerId,
         ratingAverage: average,
         ratingCount: ratings,
+        distanceMeters: distanceMeters,
       ),
       storeCount: stores,
     );
@@ -312,6 +314,25 @@ void main() {
     // without a location).
     expect(find.text('الطعام'), findsNWidgets(3));
     expect(find.text('20%'), findsNWidgets(3));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a card that knows the distance shows it as a capsule', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _Featured([
+        _partner('g', PartnerTier.gold, distanceMeters: 1200),
+        _partner('s', PartnerTier.silver, distanceMeters: 850),
+        _partner('b', PartnerTier.bronze),
+      ]),
+    );
+    expect(find.byKey(const Key('partner-card-distance')), findsNWidgets(2));
+    expect(find.text('يبعد 1.2 كم'), findsOneWidget);
+    expect(find.text('يبعد 850 م'), findsOneWidget);
+    // The line under the name stays the category.
+    expect(find.text('الطعام'), findsNWidgets(3));
     expect(tester.takeException(), isNull);
   });
 

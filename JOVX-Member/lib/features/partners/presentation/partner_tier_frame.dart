@@ -67,12 +67,21 @@ class PartnerTierFramePainter extends CustomPainter {
     Color(0xFFD6DCE1),
   ];
 
+  /// How much bigger than the small-card design the ornaments are drawn on a
+  /// picture of [size].
+  static double ornamentScale(Size size) =>
+      (size.shortestSide / 110).clamp(.8, 1.4);
+
+  /// How far down from the top of a picture of [size] the gold crown reaches,
+  /// so a badge can sit below it.
+  static double crownBottom(Size size) => 14 * ornamentScale(size);
+
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     // The designs were drawn on a 110 px tall picture; bigger pictures get
     // slightly bigger ornaments, never smaller than on a small card.
-    final s = (size.shortestSide / 110).clamp(.8, 1.4);
+    final s = ornamentScale(size);
     final rect = Offset.zero & size;
     switch (tier) {
       case PartnerTier.bronze:
