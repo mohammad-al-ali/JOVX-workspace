@@ -6,6 +6,8 @@ import 'package:jovx_flutter_clean/features/home/presentation/home_featured_part
 import 'package:jovx_flutter_clean/features/partner_ratings/presentation/partner_rating_badge.dart';
 import 'package:jovx_flutter_clean/features/partners/domain/featured_partners.dart';
 import 'package:jovx_flutter_clean/features/partners/domain/partner_directory.dart';
+import 'package:jovx_flutter_clean/features/partners/domain/partner_favourites_repository.dart';
+import 'package:jovx_flutter_clean/features/partners/presentation/partner_favourites_controller.dart';
 
 class _Featured implements FeaturedPartnersRepository {
   _Featured(this.answer, {this.fails = false});
@@ -43,6 +45,22 @@ FeaturedPartner _partner(
       storeCount: stores,
     );
 
+/// The server's hearts of the signed-in account.
+class _Hearts implements PartnerFavouritesRepository {
+  _Hearts(this.marked);
+  final Set<String> marked;
+  final sets = <(String, bool)>[];
+
+  @override
+  Future<Set<String>> ids() async => {...marked};
+
+  @override
+  Future<void> set(String partnerId, {required bool favourite}) async {
+    sets.add((partnerId, favourite));
+    favourite ? marked.add(partnerId) : marked.remove(partnerId);
+  }
+}
+
 PartnerSummary _legacy(String id, String name) => PartnerSummary(
   id: 'legacy-$id',
   slug: id,
@@ -68,6 +86,7 @@ Future<HomeFeaturedPartnersController> _pump(
   VoidCallback? onSeeAll,
   double width = 390,
   double textScale = 1,
+  PartnerFavouritesController? favourites,
 }) async {
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -87,6 +106,7 @@ Future<HomeFeaturedPartnersController> _pump(
             children: [
               HomeFeaturedPartnersSection(
                 controller: controller,
+                favourites: favourites,
                 catalogPartners: legacy,
                 onPartnerTap: onTap ?? (_, _, _) {},
                 onSeeAll: onSeeAll ?? () {},
@@ -101,7 +121,130 @@ Future<HomeFeaturedPartnersController> _pump(
   return controller;
 }
 
+Future<PartnerFavouritesController> _loaded(
+  _Hearts server, {
+  String? account = 'member',
+}) async {
+  final favourites = PartnerFavouritesController(
+    repository: server,
+    account: () => account,
+  );
+  addTearDown(favourites.dispose);
+  await favourites.load();
+  return favourites;
+}
+
 void main() {
+  group('hearts', () {
+    Finder heartOf(String id) => find.descendant(
+      of: find.byKey(ValueKey('home-featured-$id')),
+      matching: find.byKey(const Key('partner-card-favorite')),
+    );
+
+    bool filled(WidgetTester tester, String id) =>
+        tester
+            .widget<Icon>(
+              find.descendant(of: heartOf(id), matching: find.byType(Icon)),
+            )
+            .icon ==
+        Icons.favorite_rounded;
+
+    testWidgets('each heart follows the favourite partner ids', (
+      tester,
+    ) async {
+      final favourites = await _loaded(_Hearts({'spring-s'}));
+      await _pump(
+        tester,
+        _Featured([
+          _partner('g', PartnerTier.gold, partnerId: 'spring-g'),
+          _partner('s', PartnerTier.silver, partnerId: 'spring-s'),
+        ]),
+        favourites: favourites,
+      );
+      expect(filled(tester, 'g'), isFalse);
+      expect(filled(tester, 's'), isTrue);
+    });
+
+    testWidgets('a tap goes through the controller and the heart turns', (
+      tester,
+    ) async {
+      final server = _Hearts({});
+      final favourites = await _loaded(server);
+      await _pump(
+        tester,
+        _Featured([_partner('g', PartnerTier.gold, partnerId: 'spring-g')]),
+        favourites: favourites,
+      );
+      await tester.tap(heartOf('g'));
+      await tester.pump();
+      expect(filled(tester, 'g'), isTrue);
+      await tester.pump();
+      expect(server.sets, [('spring-g', true)]);
+      expect(favourites.isFavourite('spring-g'), isTrue);
+
+      await tester.tap(heartOf('g'));
+      await tester.pump();
+      await tester.pump();
+      expect(server.sets.last, ('spring-g', false));
+      expect(filled(tester, 'g'), isFalse);
+    });
+
+    testWidgets('the hearts follow a list that arrives later', (tester) async {
+      final server = _Hearts({'spring-g'});
+      final favourites = PartnerFavouritesController(
+        repository: server,
+        account: () => 'member',
+      );
+      addTearDown(favourites.dispose);
+      await _pump(
+        tester,
+        _Featured([_partner('g', PartnerTier.gold, partnerId: 'spring-g')]),
+        favourites: favourites,
+      );
+      expect(filled(tester, 'g'), isFalse);
+      await favourites.load();
+      await tester.pump();
+      expect(filled(tester, 'g'), isTrue);
+    });
+
+    testWidgets('a guest sees the hearts but cannot press them', (tester) async {
+      final server = _Hearts({'spring-g'});
+      final favourites = await _loaded(server, account: null);
+      await _pump(
+        tester,
+        _Featured([_partner('g', PartnerTier.gold, partnerId: 'spring-g')]),
+        favourites: favourites,
+      );
+      expect(heartOf('g'), findsOneWidget);
+      expect(filled(tester, 'g'), isFalse);
+      expect(tester.widget<InkWell>(heartOf('g')).onTap, isNull);
+      expect(server.sets, isEmpty);
+    });
+
+    testWidgets('a partner the server sent without its Spring id has no heart',
+        (tester) async {
+      final favourites = await _loaded(_Hearts({}));
+      await _pump(
+        tester,
+        _Featured([
+          _partner('g', PartnerTier.gold, partnerId: 'spring-g'),
+          _partner('s', PartnerTier.silver),
+        ]),
+        favourites: favourites,
+      );
+      expect(heartOf('g'), findsOneWidget);
+      expect(heartOf('s'), findsNothing);
+    });
+
+    testWidgets('without the favourites there are no hearts', (tester) async {
+      await _pump(
+        tester,
+        _Featured([_partner('g', PartnerTier.gold, partnerId: 'spring-g')]),
+      );
+      expect(find.byKey(const Key('partner-card-favorite')), findsNothing);
+    });
+  });
+
   testWidgets('three partners swipe like the discounts strip, with dots', (
     tester,
   ) async {

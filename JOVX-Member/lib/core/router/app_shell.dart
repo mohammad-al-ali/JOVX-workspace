@@ -168,20 +168,18 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
         controller.member,
         controller.dailyRewardStatus,
         controller.pointsBalance,
-        controller.experience,
         controller.catalog,
         controller.catalogLoading,
         controller.catalogError,
         controller.userLatitude,
         controller.userLongitude,
       ),
-      // Partners also consumes member experience/favorites.
+      // The hearts follow the partner favourites on their own.
       1 => (
         controller.loggedIn,
         controller.catalog,
         controller.catalogLoading,
         controller.catalogError,
-        controller.experience,
         controller.userLatitude,
         controller.userLongitude,
       ),

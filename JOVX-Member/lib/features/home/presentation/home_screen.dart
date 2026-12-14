@@ -100,6 +100,8 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       if (!mounted) return;
       if (!widget.controller.loggedIn) return;
+      // The featured partners' hearts: one small read, once the page shows.
+      unawaited(widget.controller.partnerFavourites.load());
       // Home V2 paints the shell immediately, then resolves one coherent
       // savings snapshot after first frame so network work never competes
       // with session restore or catalog SWR.
@@ -112,10 +114,7 @@ class _HomeScreenState extends State<HomeScreen> {
       unawaited(
         Future<void>.delayed(const Duration(milliseconds: 1800), () async {
           if (mounted && widget.controller.loggedIn) {
-            await Future.wait<void>([
-              widget.controller.loadExperience(),
-              widget.controller.refreshPointsBalance(),
-            ]);
+            await widget.controller.refreshPointsBalance();
           }
         }),
       );
@@ -156,7 +155,7 @@ class _HomeScreenState extends State<HomeScreen> {
       changed = true;
       if (widget.controller.loggedIn) {
         unawaited(_loadSavingsSnapshot());
-        unawaited(widget.controller.loadExperience());
+        unawaited(widget.controller.partnerFavourites.load());
         unawaited(widget.controller.refreshPointsBalance());
       }
     }
@@ -181,7 +180,8 @@ class _HomeScreenState extends State<HomeScreen> {
       homeAds.load(),
       widget.controller.refreshMember(),
       widget.controller.refreshPointsBalance(),
-      widget.controller.loadExperience(force: true),
+      if (widget.controller.loggedIn)
+        widget.controller.partnerFavourites.load(force: true),
       widget.controller.loadCatalog(force: true).then<void>((_) {}),
     ]);
     if (!mounted) return;
@@ -384,7 +384,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     HomeFeaturedPartnersSection(
                       controller: featuredPartners,
-                      app: controller,
+                      favourites: controller.partnerFavourites,
                       catalogPartners: partnerSource,
                       onPartnerTap: _openPartner,
                       onSeeAll: () {

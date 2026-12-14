@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:jovx_flutter_clean/features/catalog/data/catalog_repository.dart';
-import 'package:jovx_flutter_clean/features/experience/data/experience_repository.dart';
 import 'package:jovx_flutter_clean/features/partners/domain/partner_experience_utils.dart';
 
 PartnerSummary partner({
@@ -94,7 +93,7 @@ void main() {
     );
   });
 
-  test('smart discovery sorts favorites and highest discount', () {
+  test('smart discovery sorts by the highest discount', () {
     final rows = [
       partner(
         id: 'a',
@@ -113,25 +112,9 @@ void main() {
       ),
     ];
 
-    final favorites = partnerDiscoveryRows(
-      source: rows,
-      filter: PartnerSmartFilter.favorites,
-      favorites: {'c'},
-      query: '',
-      category: 'الكل',
-      latitude: null,
-      longitude: null,
-    );
-
-    expect(
-      favorites.map((e) => e.id).toList(),
-      ['c'],
-    );
-
     final discount = partnerDiscoveryRows(
       source: rows,
       filter: PartnerSmartFilter.discount,
-      favorites: const {},
       query: '',
       category: 'الكل',
       latitude: null,
@@ -142,13 +125,6 @@ void main() {
       discount.map((e) => e.id).toList(),
       ['b', 'c', 'a'],
     );
-  });
-
-  test('partner operations use transaction-focused Arabic labels', () {
-    expect(partnerOperationLabel(1), 'عملية واحدة');
-    expect(partnerOperationLabel(2), 'عمليتان');
-    expect(partnerOperationLabel(3), '3 عمليات');
-    expect(partnerOperationLabel(12), '12 عملية');
   });
 
   test('partner profile subtitle prefers useful short business text', () {
@@ -219,25 +195,5 @@ void main() {
     );
     expect(partnerOfferValueLabel(cashOffer), r'5$');
     expect(partnerOfferDisplayTitle(cashOffer), 'على علبة الزيت');
-  });
-
-  test('member experience parses full partner value', () {
-    final stat = PartnerStat.fromJson({
-      'partner_id': 'p1',
-      'partner_name': 'SIWA CAFE',
-      'visits_count': 3,
-      'gross_total_syp': 2300862,
-      'savings_total_syp': 460172,
-      'last_visit_at': '2026-08-14T12:00:00Z',
-      'month_visits_count': 2,
-      'month_savings_syp': 300000,
-    });
-
-    expect(stat.partnerName, 'SIWA CAFE');
-    expect(stat.visits, 3);
-    expect(stat.savings, 460172);
-    expect(stat.monthVisits, 2);
-    expect(stat.monthSavings, 300000);
-    expect(stat.lastVisitAt, isNotNull);
   });
 }

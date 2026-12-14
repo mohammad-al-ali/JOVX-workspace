@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/app/jovx_controller.dart';
 import '../../catalog/data/catalog_repository.dart';
 import '../../partners/domain/featured_partners.dart';
 import '../../partners/domain/partner_directory.dart';
 import '../../partners/presentation/jovx_partner_card.dart';
 import '../../partners/presentation/partner_favorite.dart';
+import '../../partners/presentation/partner_favourites_controller.dart';
 import 'home_featured_partners_controller.dart';
 import 'home_redesign_widgets.dart';
 import 'home_snap_strip.dart';
@@ -31,13 +31,14 @@ class HomeFeaturedPartnersSection extends StatelessWidget {
   onPartnerTap;
   final VoidCallback onSeeAll;
 
-  /// The signed-in member's favourites; null hides the hearts.
-  final JovxController? app;
+  /// The signed-in member's favourite partners; null hides the hearts. A card
+  /// whose partner has no Spring id shows no heart either.
+  final PartnerFavouritesController? favourites;
 
   const HomeFeaturedPartnersSection({
     super.key,
     required this.controller,
-    this.app,
+    this.favourites,
     required this.catalogPartners,
     required this.onPartnerTap,
     required this.onSeeAll,
@@ -45,7 +46,7 @@ class HomeFeaturedPartnersSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([controller, ?app]),
+    listenable: Listenable.merge([controller, ?favourites]),
     builder: (context, _) {
       final featured = controller.partners;
       if (featured.isEmpty) return const SizedBox.shrink();
@@ -109,7 +110,9 @@ class HomeFeaturedPartnersSection extends StatelessWidget {
     DirectoryEntry entry,
     bool ratingLine,
   ) {
-    final app = this.app;
+    final favourites = this.favourites;
+    final springId = item.store.partnerId;
+    final hasHeart = favourites != null && springId != null;
     final partner = entry.partner;
     return JovxPartnerCard(
       key: ValueKey('home-featured-${item.store.id}'),
@@ -120,10 +123,10 @@ class HomeFeaturedPartnersSection extends StatelessWidget {
       ratingAverage: item.store.ratingAverage,
       ratingCount: item.store.ratingCount,
       ratingLine: ratingLine,
-      favorite: app == null ? null : partnerIsFavorite(app, partner.id),
-      onFavoriteTap: app == null
-          ? null
-          : partnerFavoriteAction(context, app, partner.id),
+      favorite: hasHeart ? partnerIsFavorite(favourites, springId) : null,
+      onFavoriteTap: hasHeart
+          ? partnerFavoriteAction(context, favourites, springId)
+          : null,
       onTap: () => onPartnerTap(partner, item.store.partnerId, item.store.tier),
     );
   }

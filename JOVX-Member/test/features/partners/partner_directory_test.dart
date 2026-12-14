@@ -12,7 +12,10 @@ import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
 import 'package:jovx_flutter_clean/features/catalog/data/catalog_repository.dart';
 import 'package:jovx_flutter_clean/features/partner_ratings/presentation/partner_rating_badge.dart';
 import 'package:jovx_flutter_clean/features/partners/data/partner_directory_repository.dart';
+import 'package:jovx_flutter_clean/core/network/jovx_api.dart'
+    show JovxApiException;
 import 'package:jovx_flutter_clean/features/partners/domain/partner_directory.dart';
+import 'package:jovx_flutter_clean/features/partners/domain/partner_favourites_repository.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/partner_directory_controller.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/partner_tier_frame.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/partners_screen.dart';
@@ -141,6 +144,7 @@ class _Directory implements PartnerDirectoryRepository {
     this.searchFails = false,
     this.categoryList = const [],
     this.open = const {},
+    this.favouritePartners = const {},
   });
   final List<DirectoryPage> pages;
   final bool unavailable;
@@ -152,6 +156,10 @@ class _Directory implements PartnerDirectoryRepository {
 
   /// Ids of the stores open now.
   final Set<String> open;
+
+  /// The Spring partners the signed-in account marked: the server keeps only
+  /// their stores when the favorites are asked for.
+  final Set<String> favouritePartners;
 
   /// When set, a filtered request waits for the completer of its text.
   Map<String, Completer<void>>? holds;
@@ -200,7 +208,9 @@ class _Directory implements PartnerDirectoryRepository {
               DirectoryTierFilter.silver => store.tier == PartnerTier.silver,
               DirectoryTierFilter.bronze => store.tier == PartnerTier.bronze,
             } &&
-            (!filters.openNow || open.contains(store.id)))
+            (!filters.openNow || open.contains(store.id)) &&
+            (!filters.favouritesOnly ||
+                favouritePartners.contains(store.partnerId)))
           store,
     ];
     final located = latitude != null && longitude != null;
@@ -227,7 +237,41 @@ class _Directory implements PartnerDirectoryRepository {
   }
 }
 
+/// A server with no favourites, so a page test never reaches the network.
+class _NoFavourites implements PartnerFavouritesRepository {
+  @override
+  Future<Set<String>> ids() async => const {};
+  @override
+  Future<void> set(String partnerId, {required bool favourite}) async {}
+}
+
+/// The server's hearts of one account, recording what the page asks.
+class _Hearts implements PartnerFavouritesRepository {
+  _Hearts(this.marked);
+  final Set<String> marked;
+  final sets = <(String, bool)>[];
+  int reads = 0;
+  Object? failWith;
+
+  @override
+  Future<Set<String>> ids() async {
+    reads++;
+    return {...marked};
+  }
+
+  @override
+  Future<void> set(String partnerId, {required bool favourite}) async {
+    sets.add((partnerId, favourite));
+    final error = failWith;
+    if (error != null) throw error;
+    favourite ? marked.add(partnerId) : marked.remove(partnerId);
+  }
+}
+
 class _GuestController extends JovxController {
+  _GuestController([PartnerFavouritesRepository? favourites])
+    : super(partnerFavouritesRepo: favourites ?? _NoFavourites());
+
   bool signedIn = false;
 
   @override
@@ -235,8 +279,6 @@ class _GuestController extends JovxController {
 
   @override
   Future<PublicCatalog?> loadCatalog({bool force = false}) async => null;
-  @override
-  Future<void> loadExperience({bool force = false}) async {}
   @override
   Future<void> refreshPointsBalance() async {}
   @override
@@ -422,6 +464,102 @@ void main() {
     test('an older server has no featured partners', () async {
       final (repository, _) = _api((_) => (404, {'code': 'NOT_FOUND'}));
       expect(await repository.featured(), isEmpty);
+    });
+
+    test('the favorites are asked of the member\'s route, with every other '
+        'filter', () async {
+      final (repository, server) = _api(
+        (_) => (200, {'total': 0, 'offset': 0, 'limit': 50, 'items': []}),
+      );
+      await repository.stores(
+        latitude: 33.5,
+        longitude: 36.3,
+        filters: const DirectoryFilters(
+          text: ' غسالة ',
+          categoryId: 'c-1',
+          tier: DirectoryTierFilter.gold,
+          openNow: true,
+          sort: DirectorySort.discount,
+          favouritesOnly: true,
+        ),
+      );
+      final request = server.requests.single;
+      expect(request.path, '/api/v1/member/stores');
+      expect(request.queryParameters, {
+        'q': 'غسالة',
+        'categoryId': 'c-1',
+        'tier': 'GOLD',
+        'sort': 'DISCOUNT_DESC',
+        'openNow': true,
+        'favouritesOnly': true,
+        'lat': 33.5,
+        'lng': 36.3,
+        'offset': 0,
+        'limit': 50,
+      });
+    });
+
+    test('the favorites in the server\'s default order send no sort', () async {
+      final (repository, server) = _api(
+        (_) => (200, {'total': 0, 'offset': 0, 'limit': 50, 'items': []}),
+      );
+      await repository.stores(
+        filters: const DirectoryFilters(favouritesOnly: true),
+      );
+      final query = server.requests.single.queryParameters;
+      expect(query['favouritesOnly'], true);
+      expect(query.containsKey('sort'), isFalse);
+    });
+
+    test('without the favorites the public route is used, and it is never '
+        'told about them', () async {
+      final (repository, server) = _api(
+        (_) => (200, {'total': 0, 'offset': 0, 'limit': 50, 'items': []}),
+      );
+      await repository.stores(
+        filters: const DirectoryFilters(tier: DirectoryTierFilter.gold),
+      );
+      final request = server.requests.single;
+      expect(request.path, '/api/v1/public/stores');
+      expect(request.queryParameters.containsKey('favouritesOnly'), isFalse);
+    });
+
+    test('the favorites list keeps the page and total of the member\'s route',
+        () async {
+      final (repository, _) = _api(
+        (_) => (
+          200,
+          {
+            'total': 1,
+            'offset': 0,
+            'limit': 50,
+            'items': [
+              {..._item('a'), 'partnerId': 'p-a', 'favourite': true},
+            ],
+          },
+        ),
+      );
+      final page = await repository.stores(
+        filters: const DirectoryFilters(favouritesOnly: true),
+      );
+      expect(page.total, 1);
+      expect(page.items.single.partnerId, 'p-a');
+    });
+
+    test('a session that ended on the favorites route is a failure, not "no '
+        'directory"', () async {
+      final (repository, _) = _api((_) => (401, {'code': 'UNAUTHENTICATED'}));
+      await expectLater(
+        repository.stores(filters: const DirectoryFilters(favouritesOnly: true)),
+        throwsA(
+          isA<JovxApiException>().having((e) => e.code, 'code', 'AUTH_REQUIRED'),
+        ),
+      );
+      // The public route still reads 401 as an older server.
+      await expectLater(
+        repository.stores(),
+        throwsA(isA<PartnerDirectoryUnavailable>()),
+      );
     });
 
     test('sends no location when only half of it is known', () async {
@@ -750,6 +888,69 @@ void main() {
       },
     );
 
+    test('the favorites switch is part of the filters', () {
+      const filters = DirectoryFilters();
+      expect(filters.isDefault, isTrue);
+      final mine = filters.copyWith(favouritesOnly: true);
+      expect(mine.favouritesOnly, isTrue);
+      expect(mine.isDefault, isFalse);
+      expect(mine, isNot(filters));
+      expect(mine, const DirectoryFilters(favouritesOnly: true));
+      expect(mine.hashCode, const DirectoryFilters(favouritesOnly: true).hashCode);
+      expect(mine.copyWith(text: 'x').favouritesOnly, isTrue);
+      expect(mine.copyWith(favouritesOnly: false), filters);
+    });
+
+    test('the favorites are the server\'s list, and reset leaves them', () async {
+      final repository = _Directory(
+        [
+          DirectoryPage([
+            _store('a', partnerId: 'p-a'),
+            _store('b', partnerId: 'p-b'),
+          ], total: 2),
+        ],
+        favouritePartners: {'p-b'},
+      );
+      final controller = PartnerDirectoryController(repository);
+      await controller.load();
+      await controller.apply(const DirectoryFilters(favouritesOnly: true));
+      expect(repository.applied.last.$1.favouritesOnly, isTrue);
+      expect(controller.shown!.map((s) => s.id), ['b']);
+
+      await controller.reset();
+      expect(controller.filters.favouritesOnly, isFalse);
+      expect(controller.shown!.map((s) => s.id), ['a', 'b']);
+    });
+
+    test('a partner switched off leaves the favorites list only', () async {
+      final repository = _Directory(
+        [
+          DirectoryPage([
+            _store('a1', partnerId: 'p-a'),
+            _store('a2', partnerId: 'p-a'),
+            _store('b', partnerId: 'p-b'),
+          ], total: 3),
+        ],
+        favouritePartners: {'p-a', 'p-b'},
+      );
+      final controller = PartnerDirectoryController(repository);
+      await controller.load();
+      controller.leaveFavourites('p-a');
+      expect(controller.shown!.map((s) => s.id), ['a1', 'a2', 'b']);
+
+      await controller.apply(const DirectoryFilters(favouritesOnly: true));
+      expect(controller.shown!.map((s) => s.id), ['a1', 'a2', 'b']);
+      controller.leaveFavourites('p-a');
+      expect(controller.shown!.map((s) => s.id), ['b']);
+      expect(
+        repository.applied,
+        hasLength(1),
+        reason: 'the list is not asked for again',
+      );
+      controller.leaveFavourites('unknown');
+      expect(controller.shown!.map((s) => s.id), ['b']);
+    });
+
     test('reset shows the whole list in the server order', () async {
       final repository = _Directory([
         DirectoryPage([
@@ -769,7 +970,7 @@ void main() {
   });
 
   group('partners page', () {
-    Future<void> pump(
+    Future<_GuestController> pump(
       WidgetTester tester,
       PartnerDirectoryRepository repo, {
       double width = 390,
@@ -777,6 +978,7 @@ void main() {
       (double, double)? location,
       ValueListenable<int>? activeTab,
       bool signedIn = false,
+      PartnerFavouritesRepository? favourites,
     }) async {
       tester.platformDispatcher.textScaleFactorTestValue = textScale;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -798,7 +1000,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      final controller = _GuestController()..signedIn = signedIn;
+      final controller = _GuestController(favourites)..signedIn = signedIn;
       addTearDown(controller.dispose);
       if (location != null)
         controller.setLocalLocation(location.$1, location.$2);
@@ -818,6 +1020,7 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
+      return controller;
     }
 
     testWidgets('the featured chip shows gold, then silver, then bronze', (
@@ -1852,6 +2055,222 @@ void main() {
         tab.value = 1;
         await settle(tester);
         expect(card('s1'), findsOneWidget);
+      });
+    });
+
+    group('partner hearts', () {
+      Finder heartOf(String cardId) => find.descendant(
+        of: find.byKey(ValueKey<String>('partner-card-$cardId')),
+        matching: find.byKey(const Key('partner-card-favorite')),
+      );
+
+      bool filled(WidgetTester tester, String cardId) => tester
+          .widget<Icon>(
+            find.descendant(of: heartOf(cardId), matching: find.byType(Icon)),
+          )
+          .icon ==
+          Icons.favorite_rounded;
+
+      VoidCallback? onTapOf(WidgetTester tester, String cardId) =>
+          tester.widget<InkWell>(heartOf(cardId)).onTap;
+
+      _Directory directory({Set<String> favouritePartners = const {}}) =>
+          _Directory(
+            [
+              DirectoryPage([
+                _store('a', partnerId: 'p-a'),
+                _store('b', partnerId: 'p-b'),
+                _store('c', partnerId: 'p-c'),
+              ], total: 3),
+            ],
+            favouritePartners: favouritePartners,
+          );
+
+      testWidgets('a heart shows what the account marked, by the Spring id',
+          (tester) async {
+        final hearts = _Hearts({'p-b'});
+        await pump(tester, directory(), signedIn: true, favourites: hearts);
+        expect(filled(tester, 'a'), isFalse);
+        expect(filled(tester, 'b'), isTrue);
+        expect(filled(tester, 'c'), isFalse);
+        expect(hearts.reads, 1);
+      });
+
+      testWidgets('tapping a heart goes through the controller to the server',
+          (tester) async {
+        final hearts = _Hearts({'p-b'});
+        final app = await pump(
+          tester,
+          directory(),
+          signedIn: true,
+          favourites: hearts,
+        );
+        await tester.tap(heartOf('a'));
+        await tester.pump();
+        expect(filled(tester, 'a'), isTrue, reason: 'turns at once');
+        await tester.pump();
+        expect(hearts.sets, [('p-a', true)]);
+        expect(app.partnerFavourites.isFavourite('p-a'), isTrue);
+
+        await tester.tap(heartOf('b'));
+        await tester.pump();
+        await tester.pump();
+        expect(hearts.sets.last, ('p-b', false));
+        expect(filled(tester, 'b'), isFalse);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('a refusal turns the heart back and says so', (tester) async {
+        final hearts = _Hearts({})..failWith = JovxApiException('HTTP_500');
+        await pump(tester, directory(), signedIn: true, favourites: hearts);
+        await tester.tap(heartOf('a'));
+        await tester.pump();
+        await tester.pump();
+        expect(filled(tester, 'a'), isFalse);
+        expect(find.text('تعذر تحديث المفضلة. حاول مرة ثانية.'), findsOneWidget);
+        await tester.pumpAndSettle(const Duration(seconds: 6));
+      });
+
+      testWidgets('a guest sees the hearts but cannot press them', (
+        tester,
+      ) async {
+        final hearts = _Hearts({'p-a'});
+        await pump(tester, directory(), favourites: hearts);
+        expect(heartOf('a'), findsOneWidget);
+        expect(filled(tester, 'a'), isFalse, reason: 'a guest has no hearts');
+        expect(onTapOf(tester, 'a'), isNull);
+        expect(hearts.reads, 0);
+        expect(hearts.sets, isEmpty);
+      });
+
+      testWidgets('a card without a Spring partner has no heart', (
+        tester,
+      ) async {
+        final repo = _Directory([
+          DirectoryPage([
+            _store('a', partnerId: 'p-a'),
+            // An older server sends no partner id.
+            _store('b'),
+          ], total: 2),
+        ]);
+        await pump(tester, repo, signedIn: true, favourites: _Hearts({}));
+        expect(heartOf('a'), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('partner-card-b')), findsOne);
+        expect(heartOf('b'), findsNothing);
+      });
+
+      testWidgets('the favorites switch asks the server and shows only what it '
+          'answered', (tester) async {
+        // The phone's own list says p-c; the server's answer is p-a: the page
+        // shows the server's answer, with no filtering of its own.
+        final repo = directory(favouritePartners: {'p-a'});
+        await pump(
+          tester,
+          repo,
+          signedIn: true,
+          favourites: _Hearts({'p-c'}),
+        );
+        await tester.tap(find.byKey(const Key('partners-filter')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('partners-filter-favorites')));
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('partners-filter-apply')));
+        await tester.pumpAndSettle();
+
+        expect(repo.applied.last.$1.favouritesOnly, isTrue);
+        expect(shownNames(tester), ['متجر a']);
+        expect(
+          find.byKey(const Key('partners-active-favorites')),
+          findsOneWidget,
+        );
+
+        // Removing the filter from its chip asks for the whole list again.
+        await tester.tap(
+          find.descendant(
+            of: find.byKey(const Key('partners-active-favorites')),
+            matching: find.byTooltip('إزالة الفلتر'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('partners-active-favorites')),
+          findsNothing,
+        );
+        expect(shownNames(tester), ['متجر a', 'متجر b', 'متجر c']);
+      });
+
+      testWidgets('the favorites switch is not offered to a guest', (
+        tester,
+      ) async {
+        await pump(tester, directory());
+        await tester.tap(find.byKey(const Key('partners-filter')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('partners-filter-favorites')),
+          findsNothing,
+        );
+      });
+
+      testWidgets('switching a heart off inside the favorites list takes the '
+          'card out of it, without asking the server again', (tester) async {
+        final repo = directory(favouritePartners: {'p-a', 'p-b'});
+        final hearts = _Hearts({'p-a', 'p-b'});
+        await pump(tester, repo, signedIn: true, favourites: hearts);
+        await tester.tap(find.byKey(const Key('partners-filter')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('partners-filter-favorites')));
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('partners-filter-apply')));
+        await tester.pumpAndSettle();
+        expect(shownNames(tester), ['متجر a', 'متجر b']);
+        final asked = repo.applied.length;
+
+        await tester.tap(heartOf('a'));
+        await tester.pumpAndSettle();
+        expect(hearts.sets, [('p-a', false)]);
+        expect(shownNames(tester), ['متجر b']);
+        expect(repo.applied, hasLength(asked));
+
+        // A refused removal keeps the card.
+        hearts.failWith = JovxApiException('HTTP_500');
+        await tester.tap(heartOf('b'));
+        await tester.pump();
+        await tester.pump();
+        expect(shownNames(tester), ['متجر b']);
+        expect(filled(tester, 'b'), isTrue);
+        await tester.pumpAndSettle(const Duration(seconds: 6));
+      });
+
+      testWidgets('the page reset turns the favorites switch off with the '
+          'rest of the filters', (tester) async {
+        final tab = ValueNotifier<int>(1);
+        addTearDown(tab.dispose);
+        final repo = directory(favouritePartners: {'p-a'});
+        await pump(
+          tester,
+          repo,
+          signedIn: true,
+          favourites: _Hearts({'p-a'}),
+          activeTab: tab,
+        );
+        await tester.tap(find.byKey(const Key('partners-filter')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('partners-filter-favorites')));
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('partners-filter-apply')));
+        await tester.pumpAndSettle();
+        expect(shownNames(tester), ['متجر a']);
+
+        tab.value = 2;
+        await tester.pump();
+        tab.value = 1;
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(
+          find.byKey(const Key('partners-active-favorites')),
+          findsNothing,
+        );
+        expect(shownNames(tester), ['متجر a', 'متجر b', 'متجر c']);
       });
     });
 

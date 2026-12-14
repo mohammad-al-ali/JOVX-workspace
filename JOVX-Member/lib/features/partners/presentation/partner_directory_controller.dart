@@ -140,6 +140,22 @@ class PartnerDirectoryController extends ChangeNotifier {
     }
   }
 
+  /// A partner stopped being a favourite while the list of favourites is shown:
+  /// its stores leave the list, as the server's list would no longer have
+  /// them. Nothing is asked again, so the list does not jump while the member
+  /// looks at it; the next request brings the server's own.
+  void leaveFavourites(String springPartnerId) {
+    final shown = results;
+    if (!filters.favouritesOnly || shown == null) return;
+    final kept = [
+      for (final store in shown)
+        if (store.partnerId != springPartnerId) store,
+    ];
+    if (kept.length == shown.length) return;
+    results = List.unmodifiable(kept);
+    _notify();
+  }
+
   /// Changes only the search text.
   Future<void> search(String text) => apply(filters.copyWith(text: text));
 

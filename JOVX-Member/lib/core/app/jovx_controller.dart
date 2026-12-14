@@ -7,13 +7,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../features/auth/data/api_member_auth_repository.dart';
 import '../../features/auth/domain/member_auth_repository.dart';
 import '../../features/catalog/data/catalog_repository.dart';
-import '../../features/experience/data/experience_repository.dart';
 import '../../features/daily_rewards/domain/daily_reward_models.dart';
 import '../../features/home/data/home_bootstrap_repository.dart';
 import '../../features/member/data/member_repository.dart';
 import '../../features/points/data/points_repository.dart';
 import '../../features/member_location/data/device_member_place.dart';
 import '../../features/member_location/domain/member_place.dart';
+import '../../features/partners/data/spring_partner_favourites_repository.dart';
+import '../../features/partners/domain/partner_favourites_repository.dart';
+import '../../features/partners/presentation/partner_favourites_controller.dart';
 import '../../features/savings/data/savings_repository.dart';
 import '../../features/savings/domain/savings_models.dart';
 import '../network/jovx_api.dart';
@@ -33,7 +35,7 @@ class JovxController extends ChangeNotifier {
     MemberRepository? memberRepo,
     HomeBootstrapRepository? homeBootstrapRepo,
     PointsRepository? pointsRepo,
-    ExperienceRepository? experienceRepo,
+    PartnerFavouritesRepository? partnerFavouritesRepo,
     SavingsRepository? savingsRepo,
     this.offlineCard,
     MemberAuthRepository? memberAuth,
@@ -44,9 +46,12 @@ class JovxController extends ChangeNotifier {
         memberRepo = memberRepo ?? MemberRepository(),
         homeBootstrapRepo = homeBootstrapRepo ?? HomeBootstrapRepository(),
         pointsRepo = pointsRepo ?? PointsRepository(sessions: sessions),
-        experienceRepo = experienceRepo ?? ExperienceRepository(sessions: sessions),
         savingsRepo = savingsRepo ?? SavingsRepository(sessions: sessions),
         auth = memberAuth ?? ApiMemberAuthRepository(sessions: sessions) {
+    partnerFavourites = PartnerFavouritesController(
+      repository: partnerFavouritesRepo ?? const SpringPartnerFavouritesRepository(),
+      account: _signedInAccount,
+    );
     SessionManager.instance.addMemberIdentityListener(_onMemberIdentityChanged);
   }
 
@@ -60,7 +65,12 @@ class JovxController extends ChangeNotifier {
   final HomeBootstrapRepository homeBootstrapRepo;
   final PointsRepository pointsRepo;
   final CatalogRepository catalogRepo = CatalogRepository();
-  final ExperienceRepository experienceRepo;
+
+  /// The signed-in account's favourite partners, for every heart in the app.
+  /// Cleared whenever the member session ends or changes hands; the screens
+  /// that draw hearts read the new account's list when they open, and Home
+  /// again when the account changes under it.
+  late final PartnerFavouritesController partnerFavourites;
   final SavingsRepository savingsRepo;
 
   /// Offline card codes. Null where they are not available (web, tests).
@@ -91,12 +101,10 @@ class JovxController extends ChangeNotifier {
 
   String error = '';
   String catalogError = '';
-  String experienceError = '';
 
   MemberSnapshot? member;
   DailyRewardStatus? dailyRewardStatus;
   PublicCatalog? catalog;
-  MemberExperience? experience;
   SavingsSnapshot? savingsSnapshot;
   bool savingsRefreshing = false;
   String savingsError = '';
@@ -123,19 +131,21 @@ class JovxController extends ChangeNotifier {
   int? _memberRefreshInFlightEpoch;
   int _memberLoadEpoch = 0;
   bool _disposed = false;
-  int _experienceRevision = 0;
-  bool _favoriteBusy = false;
   Future<PublicCatalog?>? _catalogLoadInFlight;
   DateTime? _catalogLastFetchedAt;
 
   static const Duration _catalogFreshness = Duration(minutes: 10);
-  Future<void>? _experienceLoadInFlight;
   Future<SavingsSnapshot?>? _savingsRefreshInFlight;
   DateTime? _savingsLastFetchedAt;
 
   static const Duration _savingsFreshness = Duration(minutes: 2);
 
   bool get loggedIn => _memberSessionAvailable;
+
+  /// Who the favourites belong to: the signed-in account, null for a guest or
+  /// when nobody is signed in.
+  String? _signedInAccount() =>
+      loggedIn ? (sessions.memberIdentity ?? '') : null;
 
   /// The signed-in account is a family account (role `FAMILY_MEMBER`), not the
   /// card holder: routes the server keeps for card holders are not offered.
@@ -622,7 +632,6 @@ class JovxController extends ChangeNotifier {
     savingsError = '';
     _savingsLastFetchedAt = null;
     _authoritativePointsBalance = null;
-    experience = null;
     guest = false;
     error = JovxEntryStrings(appLanguage).sessionExpired;
     unawaited(cache.clearMember());
@@ -697,7 +706,7 @@ class JovxController extends ChangeNotifier {
       savingsError = '';
       _savingsLastFetchedAt = null;
       _authoritativePointsBalance = null;
-      experience = null;
+      partnerFavourites.clear();
       guest = false;
       error = '';
       _notifyAppGate();
@@ -764,12 +773,8 @@ class JovxController extends ChangeNotifier {
   void _invalidateMemberLoad() {
     _memberLoadEpoch++;
     _pointsRefreshEpoch++;
-    _experienceRevision++;
-    _experienceLoadInFlight = null;
     _savingsRefreshInFlight = null;
-    experience = null;
-    experienceError = '';
-    _favoriteBusy = false;
+    partnerFavourites.clear();
     savingsRefreshing = false;
     memberRefreshing = false;
     memberLoadError = '';
@@ -877,82 +882,12 @@ class JovxController extends ChangeNotifier {
     }
   }
 
-  Future<void> loadExperience({bool force = false}) async {
-    if (!loggedIn) return;
-    if (experience != null && !force) return;
-
-    final inFlight = _experienceLoadInFlight;
-    if (inFlight != null) return inFlight;
-
-    final future = _loadExperienceNow();
-    _experienceLoadInFlight = future;
-    try {
-      await future;
-    } finally {
-      if (identical(_experienceLoadInFlight, future)) {
-        _experienceLoadInFlight = null;
-      }
-    }
-  }
-
-  Future<void> _loadExperienceNow() async {
-    final epoch = _memberLoadEpoch;
-    final identity = sessions.memberIdentity;
-    final generation = sessions.memberGeneration;
-    final revision = _experienceRevision;
-    try {
-      final result = await experienceRepo.load().timeout(const Duration(seconds: 15));
-      if (!_sameAccount(epoch, identity, generation) || revision != _experienceRevision) return;
-      experience = result;
-      notifyListeners();
-    } catch (_) {
-      // Keep the last successful experience snapshot in memory.
-    }
-  }
-
-  Future<bool> toggleFavorite(String partnerId) async {
-    if (!loggedIn) {
-      experienceError = 'تسجيل الدخول مطلوب لإدارة المفضلة.';
-      notifyListeners();
-      return false;
-    }
-    if (_favoriteBusy || _disposed) return false;
-    final epoch = _memberLoadEpoch;
-    final identity = sessions.memberIdentity;
-    final generation = sessions.memberGeneration;
-    _favoriteBusy = true;
-    _experienceRevision++;
-    final current = experience?.favorites ?? <String>{};
-    final target = !current.contains(partnerId);
-    experienceError = '';
-
-    try {
-      final next = await experienceRepo.setFavorite(partnerId, target).timeout(const Duration(seconds: 15));
-      if (!_sameAccount(epoch, identity, generation)) return false;
-      _experienceRevision++;
-      experience = MemberExperience(
-        favorites: next,
-        partnerStats: experience?.partnerStats ?? const [],
-        monthSavings: experience?.monthSavings ?? 0,
-        monthEntries: experience?.monthEntries ?? 0,
-      );
-      notifyListeners();
-      return true;
-    } catch (_) {
-      if (!_sameAccount(epoch, identity, generation)) return false;
-      experienceError = 'تعذر تحديث المفضلة حالياً. حاول مرة أخرى.';
-      notifyListeners();
-      return false;
-    } finally {
-      if (_sameAccount(epoch, identity, generation)) _favoriteBusy = false;
-    }
-  }
-
   @override
   void dispose() {
     _disposed = true;
     SessionManager.instance.removeMemberIdentityListener(_onMemberIdentityChanged);
     _invalidateMemberLoad();
+    partnerFavourites.dispose();
     languageNotifier.dispose();
     appGateNotifier.dispose();
     super.dispose();

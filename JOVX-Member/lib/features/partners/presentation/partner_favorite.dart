@@ -1,24 +1,31 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/app/jovx_controller.dart';
 import '../../../core/widgets/jovx_snack.dart';
+import 'partner_favourites_controller.dart';
 
-/// Whether the member has the partner among the favourites.
-bool partnerIsFavorite(JovxController app, String partnerId) =>
-    app.experience?.favorites.contains(partnerId) == true;
+/// Whether the signed-in account marked the partner as a favourite.
+/// [springPartnerId] is the partner's id on the Spring API; a card that has
+/// none shows no heart and never asks.
+bool partnerIsFavorite(
+  PartnerFavouritesController favourites,
+  String springPartnerId,
+) => favourites.isFavourite(springPartnerId);
 
 /// The heart's action on a partner card: null while signed out, so the heart
-/// shows but cannot be pressed. A refusal from the server is shown.
+/// shows but cannot be pressed. A refusal from the server is shown; when the
+/// server accepted, [onChanged] hears the heart's new state.
 VoidCallback? partnerFavoriteAction(
   BuildContext context,
-  JovxController app,
-  String partnerId,
-) {
-  if (!app.loggedIn) return null;
+  PartnerFavouritesController favourites,
+  String springPartnerId, {
+  ValueChanged<bool>? onChanged,
+}) {
+  if (!favourites.signedIn) return null;
   return () async {
-    final ok = await app.toggleFavorite(partnerId);
-    if (!ok && context.mounted && app.experienceError.isNotEmpty) {
-      showJovxSnack(context, app.experienceError);
-    }
+    final outcome = await favourites.toggle(springPartnerId);
+    final error = outcome.error;
+    if (error != null && context.mounted) showJovxSnack(context, error);
+    final favourite = outcome.favourite;
+    if (favourite != null) onChanged?.call(favourite);
   };
 }
