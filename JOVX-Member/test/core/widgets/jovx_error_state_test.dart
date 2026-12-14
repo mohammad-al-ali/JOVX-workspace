@@ -17,13 +17,21 @@ void main() {
       home: Directionality(
         textDirection: direction,
         child: Scaffold(
-          body: Padding(padding: const EdgeInsets.all(16), child: child),
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: SizedBox(width: double.infinity, child: child),
+          ),
         ),
       ),
     ),
   );
 
   const message = 'تحقق من الاتصال';
+
+  /// The widget that gives the retry button its one spoken label.
+  Finder retrySemantics(String label) => find.byWidgetPredicate(
+    (widget) => widget is Semantics && widget.properties.label == label,
+  );
 
   group('every layout', () {
     for (final layout in JovxErrorLayout.values) {
@@ -100,7 +108,7 @@ void main() {
       JovxErrorState(message: message, onRetry: () {}, retryLabel: 'حاول مجدداً'),
     );
 
-    final node = tester.getSemantics(find.bySemanticsLabel('حاول مجدداً'));
+    final node = tester.getSemantics(retrySemantics('حاول مجدداً'));
     expect(
       node,
       matchesSemantics(
@@ -123,9 +131,7 @@ void main() {
       JovxErrorState(message: message, onRetry: () {}, retryEnabled: false),
     );
 
-    final node = tester.getSemantics(
-      find.bySemanticsLabel(JovxCommonStrings.retry),
-    );
+    final node = tester.getSemantics(retrySemantics(JovxCommonStrings.retry));
     expect(
       node,
       matchesSemantics(

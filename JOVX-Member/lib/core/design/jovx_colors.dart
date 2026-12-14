@@ -36,4 +36,22 @@ abstract final class JovxColors {
   static const paleCanvas = Color(0xFFF8F9F6);
 
   static const softGray = Color(0xFFF1F5F3);
+
+  // Brand panel family: the colours of the Home savings card, shared by every
+  // green panel so they read as one family (owner decision 2026-12-08).
+  /// Text and icons on a green panel.
+  static const brandCream = Color(0xFFFFF9EE);
+  static const brandGold = Color(0xFFE8C66B);
+  static const brandForest = Color(0xFF07543B);
+
+  /// Text and icons on [brandGold].
+  static const onBrandGold = Color(0xFF063E2D);
+
+  /// The two ends of the green panel gradient; the middle is [evergreen].
+  static const brandGreenLight = Color(0xFF207A59);
+  static const brandGreenDeep = Color(0xFF092C27);
+
+  /// A round cream-on-green button: its fill and its ring.
+  static const brandCreamFill = Color(0x24FFF9EE);
+  static const brandCreamRing = Color(0x40FFF9EE);
 }

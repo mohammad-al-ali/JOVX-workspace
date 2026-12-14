@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jovx_flutter_clean/core/widgets/jovx_brand_stats.dart';
+import 'package:jovx_flutter_clean/core/widgets/order_week_selector.dart';
 
 /// Which way a directional Material icon is really drawn under RTL.
 ///
@@ -123,6 +125,72 @@ void main() {
         await drawnDirection(tester, Icons.chevron_left, TextDirection.ltr, -1),
         -1,
       );
+    });
+  });
+
+  /// The direction an [Icon] found by [finder] is drawn: its glyph direction
+  /// times the mirror applied by the `Icon` widget.
+  int drawn(WidgetTester tester, Finder finder, int glyphPoints) {
+    final mirrored = tester
+        .widgetList<Transform>(
+          find.descendant(of: finder, matching: find.byType(Transform)),
+        )
+        .any((t) => t.transform.getColumn(0).x == -1.0);
+    return mirrored ? -glyphPoints : glyphPoints;
+  }
+
+  group('the widgets in core point the right way under RTL', () {
+    testWidgets('week selector: previous faces the start (right), next the '
+        'end (left)', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: OrderWeekSelector(offset: 1, onChanged: (_) {}),
+            ),
+          ),
+        ),
+      );
+      final previous = find.descendant(
+        of: find.byTooltip('الأسبوع السابق'),
+        matching: find.byType(Icon),
+      );
+      final next = find.descendant(
+        of: find.byTooltip('الأسبوع التالي'),
+        matching: find.byType(Icon),
+      );
+
+      // Previous sits at the right (the start); next at the left.
+      expect(
+        tester.getCenter(previous).dx,
+        greaterThan(tester.getCenter(next).dx),
+      );
+      expect(drawn(tester, previous, -1), 1, reason: 'previous points right');
+      expect(drawn(tester, next, 1), -1, reason: 'next points left');
+    });
+
+    testWidgets('the gold bar of a green panel points left, to "forward"', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: JovxBrandGoldBar(
+                icon: Icons.stars,
+                label: 'نقاطي',
+                value: '10',
+                onTap: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      final chevron = find.byIcon(Icons.chevron_right);
+      expect(chevron, findsOneWidget);
+      expect(drawn(tester, chevron.first, 1), -1);
     });
   });
 }

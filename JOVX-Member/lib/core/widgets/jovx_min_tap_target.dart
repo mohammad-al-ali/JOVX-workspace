@@ -10,9 +10,11 @@ import '../design/jovx_component_metrics.dart';
 /// asks for, and a tap that lands in the margin around it, up to [minSize],
 /// goes to the child.
 ///
-/// The margin only exists where the parent has room: a parent hit-tests only
-/// inside its own bounds, so a control at the very edge of its parent gets no
-/// margin on that side.
+/// The margin only exists where the ancestors have room: an ancestor
+/// hit-tests only inside its own bounds, so a control at the very edge of its
+/// parent gets no margin on that side. Put this widget outside a `Tooltip`,
+/// `Semantics` or `MouseRegion` that wraps the control: those are as small as
+/// the control and would cut the margin off.
 class JovxMinTapTarget extends SingleChildRenderObjectWidget {
   const JovxMinTapTarget({
     super.key,

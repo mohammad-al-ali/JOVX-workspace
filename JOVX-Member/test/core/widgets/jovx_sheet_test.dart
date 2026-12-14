@@ -47,8 +47,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  setUp(() {});
-
   testWidgets('the sheet has a drag handle and scroll control', (tester) async {
     await openSheet(tester, onClosed: (_) {});
 
@@ -84,6 +82,7 @@ void main() {
   testWidgets('the content stays above the system bar', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(800, 600);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 34);
     tester.view.padding = const FakeViewPadding(bottom: 34);
     addTearDown(tester.view.reset);
 
@@ -95,7 +94,9 @@ void main() {
   testWidgets('the content is lifted above the keyboard once', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(800, 600);
-    tester.view.padding = const FakeViewPadding(bottom: 34);
+    // As on a phone: with the keyboard up, the system bar is under it, so
+    // `padding` is 0 while `viewPadding` keeps the bar.
+    tester.view.viewPadding = const FakeViewPadding(bottom: 34);
     tester.view.viewInsets = const FakeViewPadding(bottom: 250);
     addTearDown(tester.view.reset);
 

@@ -17,13 +17,14 @@ class OrderWeekSelector extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Column(children: [
+        // chevron_left / chevron_right face the start / the end: Flutter mirrors them in RTL.
         Row(children: [
-          IconButton(tooltip: 'الأسبوع السابق', onPressed: busy || offset >= 5200 ? null : () => onChanged(offset + 1), icon: const Icon(Icons.chevron_right)),
+          IconButton(tooltip: 'الأسبوع السابق', onPressed: busy || offset >= 5200 ? null : () => onChanged(offset + 1), icon: const Icon(Icons.chevron_left)),
           Expanded(child: Column(children: [
             Text(offset == 0 ? 'هذا الأسبوع · السبت إلى الجمعة' : 'سجل الأسبوع · السبت إلى الجمعة', style: const TextStyle(fontWeight: FontWeight.w700)),
             Text('${date(start)} — ${date(end)}', textDirection: TextDirection.ltr, style: Theme.of(context).textTheme.bodySmall),
           ])),
-          IconButton(tooltip: 'الأسبوع التالي', onPressed: busy || offset == 0 ? null : () => onChanged(offset - 1), icon: const Icon(Icons.chevron_left)),
+          IconButton(tooltip: 'الأسبوع التالي', onPressed: busy || offset == 0 ? null : () => onChanged(offset - 1), icon: const Icon(Icons.chevron_right)),
         ]),
         if (offset == 0 && showActiveOrdersHint) Text('يشمل الطلبات السابقة التي لم تكتمل بعد', style: Theme.of(context).textTheme.bodySmall),
       ]),

@@ -10,7 +10,10 @@ void main() {
       home: Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          body: Padding(padding: const EdgeInsets.all(16), child: child),
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: SizedBox(width: double.infinity, child: child),
+          ),
         ),
       ),
     ),

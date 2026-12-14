@@ -179,6 +179,7 @@ class JovxErrorState extends StatelessWidget {
 
   /// The button speaks as one "retry" button, whichever look it has.
   Widget _retrySemantics(Widget button) => Semantics(
+    container: true,
     button: true,
     enabled: _handler != null,
     label: retryLabel,
