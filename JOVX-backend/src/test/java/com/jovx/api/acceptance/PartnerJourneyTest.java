@@ -4340,4 +4340,137 @@ class PartnerJourneyTest {
             moveStore(evening,CATEGORY.toString());moveStore(noHours,CATEGORY.toString());
         }
     }
+
+    // ---- sign in by the scanned printed card (owner decision 2026-12-14) ----
+    Response cardState(String code) throws Exception {return call("POST","/api/v1/member/card-state",Map.of("cardCode",code),null);}
+    Response cardLogin(String code,String pin) throws Exception {return call("POST","/api/v1/member/card-login",Map.of("cardCode",code,"pin",pin),null);}
+    int failedAttempts(String account){return jdbc.queryForObject("SELECT failed_pin_attempts FROM users WHERE id=?",Integer.class,account);}
+    static Set<String> names(JsonNode node){var names=new TreeSet<String>();node.propertyNames().forEach(names::add);return names;}
+
+    @Test void theScannedCardOpensTheScreenOfItsStateAndTheRightPinSignsTheMemberIn() throws Exception {
+        String root=superAccess(),planId=plan(root,"بطاقة دخول "+UUID.randomUUID(),6,true),phone=nextPhone(),code=stockCard(root);
+        // Not recognised: in stock (no member), not in the table, malformed. One answer.
+        for(String unknown:List.of(code,"UNKNOWN-CARD-9","a b"))
+            {var r=cardState(unknown);assertEquals(200,r.status(),r.json().toString());assertEquals("UNKNOWN",r.text("state"),unknown);assertEquals(Set.of("state"),names(r.json()),"nothing else is revealed");}
+        var noMember=cardLogin(code,"048291");var noSuchCard=cardLogin("UNKNOWN-CARD-9","048291");var malformed=cardLogin("a b","048291");
+        for(var r:List.of(noMember,noSuchCard,malformed)){assertEquals(401,r.status());assertEquals("INVALID_CREDENTIALS",r.text("code"));}
+
+        var sold=sell(root,UUID.randomUUID(),phone,code,planId);assertEquals(200,sold.status(),sold.json().toString());
+        assertEquals("NEW",cardState(code).text("state"));
+        assertEquals(401,cardLogin(code,"048291").status(),"no PIN before the card claim");
+        assertEquals(0,failedAttempts(sold.text("memberId")),"nothing to count before the claim");
+        assertEquals(200,claim(code,phone,"048291").status());
+        assertEquals("ACTIVATED",cardState(" "+code+" ").text("state"));
+
+        var byCard=cardLogin(code,"048291");
+        assertEquals(200,byCard.status(),byCard.json().toString());
+        var byPhone=login(phone,"048291");assertEquals(200,byPhone.status());
+        assertEquals(names(byPhone.json()),names(byCard.json()),"the same JSON as /auth/login");
+        assertEquals(names(byPhone.json().path("account")),names(byCard.json().path("account")));
+        assertEquals(names(byPhone.json().path("session")),names(byCard.json().path("session")));
+        assertEquals(sold.text("memberId"),byCard.json().path("account").path("id").asString());
+        assertEquals("MEMBER",byCard.json().path("account").path("role").asString());
+        assertEquals("no-store",byCard.headers().firstValue("Cache-Control").orElse(""));
+        var byCardAgain=cardLogin(code,"048291");assertEquals(200,byCardAgain.status());
+        var me=call("GET","/api/v1/member/me",null,byCardAgain.access());
+        assertEquals(200,me.status(),me.json().toString());assertEquals(sold.text("memberNumber"),me.text("memberNumber"));
+        assertEquals(401,call("GET","/api/v1/member/me",null,byCard.access()).status(),"a newer sign-in ends the older session, as by phone");
+        assertEquals(2,jdbc.queryForObject("SELECT COUNT(*) FROM identity_auth_events WHERE account_id=? AND action='LOGIN_SUCCESS_CARD'",Integer.class,sold.text("memberId")),"the audit trail says it came through the card");
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM identity_auth_events WHERE account_id=? AND action='LOGIN_SUCCESS'",Integer.class,sold.text("memberId")));
+
+        var wrong=cardLogin(code,"048292");
+        assertEquals(401,wrong.status());assertEquals(noSuchCard.text("code"),wrong.text("code"),"a wrong PIN looks like an unknown card");
+        assertEquals(Set.of("code","status"),names(wrong.json()));assertEquals(noSuchCard.json(),wrong.json());
+        assertEquals(1,failedAttempts(sold.text("memberId")));
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM identity_auth_events WHERE account_id=? AND action='LOGIN_FAILURE_CARD'",Integer.class,sold.text("memberId")));
+        assertEquals(200,cardLogin(code,"048291").status());assertEquals(0,failedAttempts(sold.text("memberId")),"a right PIN clears the counter");
+
+        // The same rules as by phone: an expired membership still signs in, a withdrawn account does not.
+        TIME.advance(Duration.ofDays(400));
+        var expired=cardLogin(code,"048291");assertEquals(200,expired.status(),expired.json().toString());
+        assertEquals("EXPIRED",call("GET","/api/v1/member/me",null,expired.access()).text("state"));
+    }
+
+    @Test void aSuspendedCardIsRefusedBeforeAnyPinCheckAndCountsNothingButPhoneSignInStillWorks() throws Exception {
+        String root=superAccess(),planId=plan(root,"إيقاف الدخول "+UUID.randomUUID(),6,true);
+        var m=claimedMember(root,planId);
+        assertEquals(204,call("POST","/api/v1/admin/members/"+m.id()+"/card/suspension",null,root).status());
+        assertEquals("SUSPENDED",cardState(m.code()).text("state"));
+        for(String pin:List.of("048291","000000","000000","000000","000000","000000","000000")){
+            var r=cardLogin(m.code(),pin);assertEquals(409,r.status(),pin);assertEquals("CARD_SUSPENDED",r.text("code"));
+        }
+        assertEquals(0,failedAttempts(m.id()),"no attempt counted, however many PINs");
+        assertNull(jdbc.queryForObject("SELECT locked_until FROM users WHERE id=?",java.sql.Timestamp.class,m.id()));
+        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM identity_auth_events WHERE account_id=? AND action LIKE '%_CARD'",Integer.class,m.id()));
+        var byPhone=login(m.phone(),"048291");
+        assertEquals(200,byPhone.status(),"signing in by phone is unchanged");
+        // A suspended card of an account never activated is also suspended, not new.
+        String phone=nextPhone(),code=stockCard(root);var sold=sell(root,UUID.randomUUID(),phone,code,planId);
+        assertEquals("NEW",cardState(code).text("state"));
+        assertEquals(204,call("POST","/api/v1/admin/members/"+sold.text("memberId")+"/card/suspension",null,root).status());
+        assertEquals("SUSPENDED",cardState(code).text("state"));
+        assertEquals("CARD_SUSPENDED",cardLogin(code,"048291").text("code"));
+    }
+
+    @Test void wrongPinsByCardAndByPhoneCountOnOneCounterAndALockedAccountIsLockedForBoth() throws Exception {
+        String root=superAccess(),planId=plan(root,"قفل البطاقة "+UUID.randomUUID(),6,true);
+        // By card first, then the right PIN by phone and by card: both locked.
+        var m=claimedMember(root,planId);
+        for(int i=0;i<4;i++)assertEquals(401,cardLogin(m.code(),"000000").status());
+        var locked=cardLogin(m.code(),"000000");
+        assertEquals(423,locked.status());assertEquals("ACCOUNT_LOCKED",locked.text("code"));assertTrue(locked.headers().firstValue("Retry-After").isPresent());
+        var byPhone=login(m.phone(),"048291");assertEquals(423,byPhone.status());assertEquals("ACCOUNT_LOCKED",byPhone.text("code"));
+        assertEquals(423,cardLogin(m.code(),"048291").status());
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM identity_auth_events WHERE account_id=? AND action='LOGIN_LOCKED_CARD'",Integer.class,m.id()));
+        TIME.advance(Duration.ofMinutes(15));
+        assertEquals(200,login(m.phone(),"048291").status(),"the lock ends on time, for both");
+        assertEquals(200,cardLogin(m.code(),"048291").status());
+
+        // By phone first, then the right PIN by card; and a count that is split between the two ways.
+        var n=claimedMember(root,planId);
+        for(int i=0;i<4;i++)assertEquals(401,login(n.phone(),"000000").status());
+        assertEquals(423,login(n.phone(),"000000").status());
+        var refused=cardLogin(n.code(),"048291");assertEquals(423,refused.status());assertEquals("ACCOUNT_LOCKED",refused.text("code"));
+        assertEquals("ACTIVATED",cardState(n.code()).text("state"),"the state is not the lock: the app opens the PIN screen and learns it there");
+        var o=claimedMember(root,planId);
+        assertEquals(401,cardLogin(o.code(),"000000").status());assertEquals(401,login(o.phone(),"000000").status());
+        assertEquals(401,cardLogin(o.code(),"000000").status());assertEquals(401,login(o.phone(),"000000").status());
+        assertEquals(4,failedAttempts(o.id()));
+        assertEquals(423,cardLogin(o.code(),"000000").status(),"the fifth wrong PIN, whichever way it was typed, locks");
+        assertEquals(423,login(o.phone(),"048291").status());
+    }
+
+    @Test void aFamilyAccountCannotBeReachedThroughTheHoldersCard() throws Exception {
+        String root=superAccess(),planId=plan(root,"عائلة وبطاقة "+UUID.randomUUID(),6,true);
+        var m=claimedMember(root,planId);var holder=login(m.phone(),"048291");String saraPhone=nextPhone();
+        var made=call("POST","/api/v1/member/family-accounts",Map.of("requestId",UUID.randomUUID(),"name","سارة","phone",saraPhone,"pin","135790"),holder.access());
+        assertEquals(201,made.status(),made.json().toString());String saraId=made.text("id");
+        // The card is the holder's: Sara's PIN does not open it, and it never opens Sara.
+        var withSarasPin=cardLogin(m.code(),"135790");assertEquals(401,withSarasPin.status());assertEquals("INVALID_CREDENTIALS",withSarasPin.text("code"));
+        assertEquals(0,failedAttempts(saraId),"Sara's counter is not touched");
+        var withHoldersPin=cardLogin(m.code(),"048291");assertEquals(200,withHoldersPin.status());
+        assertEquals(m.id(),withHoldersPin.json().path("account").path("id").asString());assertEquals("MEMBER",withHoldersPin.json().path("account").path("role").asString());
+        assertEquals(saraId,jdbc.queryForObject("SELECT id FROM users WHERE phone_e164=?",String.class,saraPhone));
+        assertNotEquals(saraId,withHoldersPin.json().path("account").path("id").asString());
+        // Sara keeps signing in by phone; her phone is no card code.
+        var sara=login(saraPhone,"135790");assertEquals(200,sara.status());assertEquals("FAMILY_MEMBER",sara.json().path("account").path("role").asString());
+        assertEquals("UNKNOWN",cardState(saraPhone).text("state"));assertEquals("UNKNOWN",cardState(saraId).text("state"));
+        assertEquals(401,cardLogin(saraId,"135790").status());
+    }
+
+    @Test void thePublicCardRoutesHaveTheirOwnRateLimitBuckets() throws Exception {
+        for(int i=0;i<25;i++)assertEquals(401,cardLogin("UNKNOWN-CARD-9","048291").status());
+        var limited=cardLogin("UNKNOWN-CARD-9","048291");
+        assertEquals(429,limited.status());assertEquals("RATE_LIMITED",limited.text("code"));assertTrue(limited.headers().firstValue("Retry-After").isPresent());
+        assertEquals(401,login("not-a-phone","048291").status(),"phone sign-in has its own bucket");
+        assertEquals("UNKNOWN",cardState("UNKNOWN-CARD-9").text("state"),"so has the state route");
+        for(int i=0;i<24;i++)assertEquals(200,cardState("UNKNOWN-CARD-9").status());
+        assertEquals(429,cardState("UNKNOWN-CARD-9").status());
+        assertEquals(400,call("POST","/api/v1/member/claim",Map.of("cardCode","UNKNOWN-CARD-9","phone","+12025550100","pin","048291"),null).status(),"the claim bucket is untouched");
+        TIME.advance(Duration.ofMinutes(15));
+        assertEquals(401,cardLogin("UNKNOWN-CARD-9","048291").status());assertEquals(200,cardState("UNKNOWN-CARD-9").status());
+        var tooLarge=call("POST","/api/v1/member/card-state","{\"cardCode\":\""+"A".repeat(5000)+"\"}",null);assertEquals(413,tooLarge.status());
+        assertEquals(400,call("POST","/api/v1/member/card-login",Map.of("cardCode","JVXC-1","pin","12345"),null).status());
+        assertEquals(401,call("GET","/api/v1/member/card-state",null,null).status());
+    }
 }
