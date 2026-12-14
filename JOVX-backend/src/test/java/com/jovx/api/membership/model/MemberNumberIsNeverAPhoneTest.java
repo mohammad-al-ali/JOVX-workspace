@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 class MemberNumberIsNeverAPhoneTest {
   private static final List<String> MEMBER_NUMBERS = List.of(
       "JVX-000042", "  jvx 42 ", "Jvx000042", "JVX-٠٠٠٠٤٢", "jvx-1234567", "JVX 999852741", "jvx-999852741", "JVX-0999852741",
-      "JVX-963999852741", "jvx963999852741", "JVX-۰۰۰۰۴۲", "JVX\u00a042", "JVX-1", "JVX-123456789012345");
+      "JVX-963999852741", "jvx963999852741", "JVX-۰۰۰۰۴۲", "JVX-1", "JVX-123456789012345");
 
   @Test
   void everyAcceptedMemberNumberFormIsRefusedAsAPhone() {

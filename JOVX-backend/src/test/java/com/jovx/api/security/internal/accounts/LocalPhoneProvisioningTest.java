@@ -77,7 +77,7 @@ class LocalPhoneProvisioningTest {
     assertEquals(KEY, storedPhone(0));
     assertThrows(DuplicateKeyException.class, () -> store.create(UUID.randomUUID(), "Employee", "963999852741", AccountRole.PARTNER_EMPLOYEE, "048291"));
     store.create(UUID.randomUUID(), "Employee", "0944123456", AccountRole.PARTNER_EMPLOYEE, "048291");
-    assertEquals("+963944123456", storedPhone(1));
+    assertEquals("+963944123456", storedPhone(db.writes("INSERT INTO users").size() - 1), "the refused insert was logged before it");
   }
 
   @Test
