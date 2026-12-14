@@ -1882,14 +1882,21 @@ class PartnerJourneyTest {
         assertEquals(List.of("مفضل "+token+" ب"),names(call("GET",list+"&favouritesOnly=true",null,sara)));
         assertEquals(Set.of(false),new HashSet<>(storeFlags(call("GET",list,null,member)).entrySet().stream().filter(e->e.getKey().endsWith(" ب")).map(Map.Entry::getValue).toList()),"the holder did not mark what the family account did");
 
-        // Favourites keep every filter, the paging and the explicit orders.
-        var paged=call("GET",mine+"&limit=1&offset=2",null,member);
-        assertEquals(3,paged.json().path("total").asLong());assertEquals(List.of("مفضل "+token+" ج"),names(paged));
-        assertEquals(List.of("مفضل "+token+" ج"),names(call("GET",mine+"&q="+enc("مفضل "+token+" ج"),null,member)));
-        assertEquals(3,call("GET",list.replace("sort=NAME","sort=DISCOUNT_DESC")+"&favouritesOnly=true",null,member).json().path("total").asLong());
-        assertEquals(0,call("GET",mine+"&tier=GOLD",null,member).json().path("total").asLong());
-        for(String bad:List.of("&sort=CHEAPEST","&limit=51","&offset=-1","&tier=PLATINUM")){
-            var refused=call("GET",mine+bad,null,member);
+        // Favourites keep every filter, the paging and the explicit orders. Each URL below states every parameter once
+        // (a repeated query parameter would be read as the first value, or joined with a comma for text).
+        String stores="/api/v1/member/stores?favouritesOnly=true",found=enc("مفضل "+token);
+        var seen=new HashSet<String>();
+        for(int at=0;at<3;at++){
+            var page=call("GET",stores+"&q="+found+"&sort=NAME&limit=1&offset="+at,null,member);
+            assertEquals(200,page.status(),page.json().toString());
+            assertEquals(3,page.json().path("total").asLong());assertEquals(1,page.json().path("items").size());seen.addAll(names(page));
+        }
+        assertEquals(Set.of("مفضل "+token+" أ","مفضل "+token+" أ فرع","مفضل "+token+" ج"),seen,"the pages of one favourite store each cover the favourites");
+        assertEquals(List.of("مفضل "+token+" ج"),names(call("GET",stores+"&q="+enc("مفضل "+token+" ج"),null,member)),"a narrower search");
+        assertEquals(3,call("GET",stores+"&q="+found+"&sort=DISCOUNT_DESC",null,member).json().path("total").asLong());
+        assertEquals(0,call("GET",stores+"&q="+found+"&tier=GOLD",null,member).json().path("total").asLong());
+        for(String bad:List.of("sort=CHEAPEST","limit=51","offset=-1","tier=PLATINUM")){
+            var refused=call("GET",stores+"&"+bad,null,member);
             assertEquals(400,refused.status(),bad);assertEquals("INVALID_QUERY",refused.text("code"),bad);
         }
 

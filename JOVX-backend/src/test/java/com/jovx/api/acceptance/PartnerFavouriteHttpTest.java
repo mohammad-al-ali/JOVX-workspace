@@ -225,6 +225,21 @@ class PartnerFavouriteHttpTest {
   }
 
   @Test
+  void eachBadValueAloneIsInvalidQueryAndARepeatedParameterIsReadAsItsFirstValue() throws Exception {
+    String base = "/api/v1/member/stores?favouritesOnly=true";
+    for (String bad : List.of("limit=51", "limit=0", "offset=-1", "offset=10001", "sort=CHEAPEST", "tier=PLATINUM", "openNow=yes")) {
+      var response = send("GET", base + "&" + bad, token(holder, "MEMBER"));
+      assertStatus(400, response);
+      assertEquals("{\"code\":\"INVALID_QUERY\",\"status\":400}", response.body(), bad);
+    }
+    // A repeated parameter binds its first value (and joins text values with a comma): limit=50 wins over limit=51.
+    // The journey cases therefore state every parameter exactly once.
+    assertStatus(200, send("GET", base + "&limit=50&limit=51", token(holder, "MEMBER")));
+    assertStatus(400, send("GET", base + "&limit=51&limit=50", token(holder, "MEMBER")));
+    assertStatus(200, send("GET", base + "&limit=1&offset=2", token(holder, "MEMBER")));
+  }
+
+  @Test
   void thePublicStoresListIsUnchangedAndCarriesNoFavouriteFlag() throws Exception {
     var response = send("GET", "/api/v1/public/stores?sort=NAME&limit=50", null);
     assertStatus(200, response);
