@@ -65,7 +65,7 @@ what they should see, and what to send back. The owner is not a DevOps specialis
 | Scratch and win | An announcement only (the scratch, daily prizes and "my rewards" pages were removed 2026-12-14); a tap says: «امسح واربح قريباً. خلّيك قريب لتكون أول الرابحين» |
 | Bottom bar | Right to left: home, partners, **card** (centre), store (the watch-and-earn tab is hidden since 2026-12-14). Tap the card = QR sheet; hold 600 ms = card details. |
 | Offline card code | Generated on the phone, works 7 days without internet, one device per member. |
-| Biggest discounts | Server ranks them: no category priority, featured partners first. Tapping a card opens a details sheet. |
+| Biggest discounts | Server ranks them (owner decision 2026-12-14): the 4 biggest-discount partners are always in, the other 4 places go to all remaining partners in daily turns, shown biggest discount first; no category rule; `featured` is always false. Tapping a card opens a details sheet. |
 | Discount strip | Swipes by finger or mouse, two cards at a time (two stay in view, so each swipe shows two new products; the last rest is the end of the strip), dots underneath count those rests: 8 products give 4 dots. A quick flick moves one rest, never more. The featured-partners strip still moves one card at a time. |
 | View all | Opens with the same first 8 in Home order, then the rest without repeats. Category chips stay; one category is biggest first. |
 | Featured partners | Replace "most viewed" on Home (2026-12-04): a swiped strip of up to 6 gold, silver, bronze partners from the server, hidden while there are none; "view all" opens the partners page on «مميزون». |

@@ -20,16 +20,16 @@ import java.time.ZoneId;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
-import java.util.function.Predicate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
 /**
  * The Home "Biggest discounts" list for members and guests, ranked here so the apps show it as it is
- * (rules: {@link TopDiscounts}). Offers of the asked city come first; slots that city cannot fill are
- * filled from the other cities. The order follows the calendar day in Syria and is computed from what is
- * eligible now, so a product that sells out or a new partner can change it during the day.
+ * (rules: {@link TopDiscounts}). Offers of the asked city come first; places that city cannot fill are
+ * filled from the other cities. The partners in turn follow the calendar day in Syria and are computed
+ * from what is eligible now, so a product that sells out or a new partner can change the list during the
+ * day. Featured partners are not wired: {@code featured} is always false.
  *
  * <p>The eligible candidates come from the shared cache ({@link TopDiscountCache}: dropped on every
  * change, at most one hour old otherwise, one entry per Syrian day). Without the cache, or while it does
@@ -49,8 +49,6 @@ public class TopDiscountService {
   private final Clock clock;
   private final BigDecimal floorPercent;
   private final String floorKey;
-  /** Featured partners do not exist yet: their lookup plugs in here, the slot rules are already in place. */
-  private final Predicate<UUID> featuredPartner = partner -> false;
   private final ReentrantLock loading = new ReentrantLock();
 
   public TopDiscountService(CatalogRepository repository, PartnerLookup partners, ImageStore images,
@@ -63,7 +61,7 @@ public class TopDiscountService {
     this.floorKey = floorPercent.stripTrailingZeros().toPlainString();
   }
 
-  /** limit: 1 to 8, the first slots of the same list; an unknown city or one without offers gets every city. */
+  /** limit: 1 to {@link TopDiscounts#SLOTS}, the first places of the same list; an unknown city or one without offers gets every city. */
   public TopDiscountList topDiscounts(UUID cityId, Integer limit) {
     int size = limit == null ? TopDiscounts.SLOTS : limit;
     if (size < 1 || size > TopDiscounts.SLOTS) throw new DomainException(Kind.INVALID, "INVALID_QUERY");
@@ -129,13 +127,14 @@ public class TopDiscountService {
     for (var c : candidates) {
       byProduct.put(c.productId(), c);
       (c.cityId().equals(cityId) ? inCity : elsewhere)
-          .add(new Offer(c.productId(), c.partnerId(), c.categoryId(), c.priceAmount(), c.memberPriceAmount()));
+          .add(new Offer(c.productId(), c.partnerId(), c.priceAmount(), c.memberPriceAmount()));
     }
-    return TopDiscounts.select(List.of(inCity, elsewhere), featuredPartner, day).stream().map(pick -> {
-      var c = byProduct.get(pick.offer().productId());
+    return TopDiscounts.select(List.of(inCity, elsewhere), day).stream().map(offer -> {
+      var c = byProduct.get(offer.productId());
       return new TopDiscountItem(c.productId(), c.name(), c.storeId(), c.storeName(), c.categoryId(), c.categoryName(),
           c.priceAmount(), c.memberPriceAmount(), c.currency(), TopDiscounts.percent(c.priceAmount(), c.memberPriceAmount()),
-          c.points(), c.imageKeys().stream().map(images::publicUrl).toList(), pick.featured());
+          c.points(), c.imageKeys().stream().map(images::publicUrl).toList(),
+          false /* featured partners are not wired: see TopDiscounts */);
     }).toList();
   }
 }

@@ -7,6 +7,7 @@ import static org.mockito.Mockito.*;
 
 import com.jovx.api.catalog.dto.CatalogDtos.TopDiscountItem;
 import com.jovx.api.catalog.model.CatalogModels.*;
+import com.jovx.api.catalog.model.TopDiscounts;
 import com.jovx.api.catalog.repository.CatalogRepository;
 import com.jovx.api.common.DomainException;
 import com.jovx.api.common.cache.InMemorySharedCache;
@@ -99,9 +100,28 @@ class TopDiscountServiceTest {
   void theCityComesFirstAndOtherCitiesFillTheRest() {
     offer("حلب القوي", ALEPPO, SWEETS, 1000, 400);
     offer("دمشق", DAMASCUS, DRINKS, 1000, 900);
-    assertEquals(List.of("دمشق", "حلب القوي"), names(DAMASCUS, null));
+    assertEquals(List.of("حلب القوي", "دمشق"), names(DAMASCUS, null), "both fit; the list is shown biggest discount first");
     assertEquals(List.of("حلب القوي", "دمشق"), names(null, null), "without a city only the discount counts");
     assertEquals(names(null, null), names(UUID.randomUUID(), null), "a city without offers gets every city");
+  }
+
+  @Test
+  void aCityWithManyPartnersKeepsThemAheadOfStrongerPartnersElsewhere() {
+    int cityPartners = TopDiscounts.TOP_SLOTS + 1; // the fixed places and one turn place
+    for (int i = 0; i < cityPartners; i++) offer("دمشق " + i, DAMASCUS, SWEETS, 1000, 900 - i); // 10% and more
+    for (int i = 0; i < TopDiscounts.SLOTS * 2; i++) offer("حلب " + i, ALEPPO, DRINKS, 1000, 400 - i); // 60% and more
+
+    var inDamascus = names(DAMASCUS, null);
+
+    assertEquals(TopDiscounts.SLOTS, inDamascus.size());
+    assertEquals(cityPartners, inDamascus.stream().filter(n -> n.startsWith("دمشق")).count(), "all of the city's partners are in");
+    assertEquals(TopDiscounts.SLOTS - cityPartners, inDamascus.stream().filter(n -> n.startsWith("حلب")).count(),
+        "elsewhere only fills the turn places the city left");
+    assertTrue(inDamascus.subList(0, TopDiscounts.SLOTS - cityPartners).stream().allMatch(n -> n.startsWith("حلب")),
+        "shown biggest discount first, so Aleppo's 60% comes before the city's 10%");
+    var anywhere = names(null, null);
+    assertEquals(TopDiscounts.TOP_SLOTS, anywhere.stream().limit(TopDiscounts.TOP_SLOTS).filter(n -> n.startsWith("حلب")).count(),
+        "without a city the biggest discounts take the fixed places");
   }
 
   @Test
@@ -109,12 +129,22 @@ class TopDiscountServiceTest {
     offer("أ", DAMASCUS, SWEETS, 1000, 500);
     offer("ب", DAMASCUS, DRINKS, 1000, 600);
     assertEquals(List.of("أ"), names(null, 1));
-    assertEquals(List.of("أ", "ب"), names(null, 8));
-    for (Integer bad : List.of(0, 9, -1)) {
+    assertEquals(List.of("أ", "ب"), names(null, TopDiscounts.SLOTS));
+    for (Integer bad : List.of(0, TopDiscounts.SLOTS + 1, -1)) {
       var refused = assertThrows(DomainException.class, () -> service.topDiscounts(null, bad));
       assertEquals("INVALID_QUERY", refused.code());
       assertEquals(DomainException.Kind.INVALID, refused.kind());
     }
+  }
+
+  @Test
+  void limitIsAPrefixOfTheSameListForEveryValue() {
+    for (int i = 0; i < TopDiscounts.SLOTS + 5; i++) offer("شريك " + i, i % 2 == 0 ? DAMASCUS : ALEPPO, SWEETS, 1000, 500 + i);
+    var full = names(DAMASCUS, null);
+    assertEquals(TopDiscounts.SLOTS, full.size());
+    assertEquals(full, names(DAMASCUS, TopDiscounts.SLOTS));
+    for (int limit = 1; limit <= TopDiscounts.SLOTS; limit++)
+      assertEquals(full.subList(0, limit), names(DAMASCUS, limit), "limit " + limit);
   }
 
   @Test
@@ -185,17 +215,29 @@ class TopDiscountServiceTest {
 
   @Test
   void theDailyTurnFollowsTheSyrianCalendarDay() {
-    offer("الأقوى", DAMASCUS, UUID.randomUUID(), 1000, 100);
-    offer("الثاني", DAMASCUS, UUID.randomUUID(), 1000, 200);
-    for (int i = 0; i < 9; i++) offer("فئة " + i, DAMASCUS, UUID.randomUUID(), 1000, 700);
+    for (int i = 0; i < TopDiscounts.TOP_SLOTS; i++) offer("قوي " + i, DAMASCUS, SWEETS, 1000, 100 + i * 10);
+    int ring = TopDiscounts.TURN_SLOTS * 3; // every other partner is shown one day in three
+    for (int i = 0; i < ring; i++) offer("عادي " + i, DAMASCUS, DRINKS, 1000, 900);
     clock.now = Instant.parse("2026-11-30T09:00:00Z");
     var morning = names(null, null);
     clock.now = Instant.parse("2026-11-30T20:59:00Z");
-    assertEquals(morning, names(null, null), "the same order all day");
-    clock.now = Instant.parse("2026-11-30T21:00:00Z");
-    var nextDay = names(null, null);
-    assertEquals(morning.subList(0, 2), nextDay.subList(0, 2));
-    assertEquals(morning.subList(3, 8), nextDay.subList(2, 7), "every rotating category moved up one slot");
+    assertEquals(morning, names(null, null), "the same list all day");
+
+    var turns = new TreeMap<String, Integer>();
+    var previous = new HashSet<String>();
+    for (int day = 0; day < 3; day++) {
+      clock.now = Instant.parse("2026-11-30T21:00:00Z").plus(Duration.ofDays(day)); // midnight in Syria: a new day
+      var shown = names(null, null);
+      assertEquals(TopDiscounts.SLOTS, shown.size());
+      assertEquals(TopDiscounts.TOP_SLOTS, shown.stream().filter(n -> n.startsWith("قوي")).count(), "the biggest discounts stay every day");
+      var today = new HashSet<>(shown.stream().filter(n -> n.startsWith("عادي")).toList());
+      assertEquals(TopDiscounts.TURN_SLOTS, today.size());
+      assertTrue(Collections.disjoint(previous, today), "other partners enter every day");
+      today.forEach(n -> turns.merge(n, 1, Integer::sum));
+      previous = today;
+    }
+    assertEquals(ring, turns.size(), "every partner had a turn within the three days");
+    assertTrue(turns.values().stream().allMatch(c -> c == 1));
   }
 
   @Test

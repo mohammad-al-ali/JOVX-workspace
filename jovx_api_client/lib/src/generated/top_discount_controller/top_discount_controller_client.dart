@@ -55,7 +55,7 @@ abstract class TopDiscountControllerClient {
 
   /// Home: biggest discounts
   ///
-  /// Public. Up to 8 products in display order, already ranked: show them as they are. Ranked by discount percent (ties: the larger saving); only visible, in-stock products at or above the minimum percent (5 by default); at most one product per partner; categories take daily turns, so the order is the same for everyone during one day (Syria time) while the offers do not change. Offers of cityId come first and slots that city cannot fill come from other cities. Changes to products, stores and partners normally show at once; the answer is never older than the cache expiry (one hour by default). 400 INVALID_QUERY when limit is outside 1-8.
+  /// Public. Up to 8 products, already ranked: show them as they are, biggest discount first. Only visible, in-stock products at or above the minimum percent (5 by default) count, and each partner appears once, with its biggest discount. 4 places are fixed for the partners with the biggest discounts; the other 4 go in daily turns to all the remaining partners until every one had a turn, then the turns start again, so the list is the same for everyone during one day (Syria time) while the offers do not change. Partners of cityId come first and places that city cannot fill go to partners of other cities. Changes to products, stores and partners normally show at once; the answer is never older than the cache expiry (one hour by default). 400 INVALID_QUERY when limit is outside 1-8.
   @GET('/api/v1/public/home/top-discounts')
   Future<TopDiscountList> topDiscounts({
     @Extras()
@@ -76,7 +76,7 @@ abstract class TopDiscountControllerClient {
     /// The member's city; without it, or when it has no offers, every city counts.
     @Query('cityId') String? cityId,
 
-    /// 1 to 8 (default 8): the first slots of the same list.
+    /// 1 to 8 (default 8): the first places of the same list.
     @Query('limit') int? limit,
   });
 }

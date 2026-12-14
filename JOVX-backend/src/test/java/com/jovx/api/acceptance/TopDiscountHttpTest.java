@@ -149,8 +149,9 @@ class TopDiscountHttpTest {
     assertEquals("{\"items\":[" + drinks + "," + sweets + "]}", everywhere.body(), "40% before 17.5%");
 
     var inCity = send("GET", TOP + "?cityId=" + CITY);
-    assertEquals("{\"items\":[" + sweets + "," + drinks + "]}", inCity.body(), "the city first, the rest fills up");
-    assertEquals("{\"items\":[" + sweets + "]}", send("GET", TOP + "?cityId=" + CITY + "&limit=1").body());
+    assertEquals("{\"items\":[" + drinks + "," + sweets + "]}", inCity.body(),
+        "two partners fit in the list whatever the city; the list is always shown biggest discount first");
+    assertEquals("{\"items\":[" + drinks + "]}", send("GET", TOP + "?cityId=" + CITY + "&limit=1").body(), "the first place of the same list");
     assertEquals(everywhere.body(), send("GET", TOP + "?cityId=" + UUID.randomUUID() + "&limit=8").body());
 
     verify(repository, atLeastOnce()).topOffers(List.of(near.id(), far.id()),
