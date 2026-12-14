@@ -4385,7 +4385,8 @@ class PartnerJourneyTest {
         var duplicate=sell(root,UUID.randomUUID(),"00"+phone.substring(1),stockCard(root),planId);
         assertEquals(409,duplicate.status());assertEquals("PHONE_ALREADY_REGISTERED",duplicate.text("code"));
 
-        assertEquals(401,claim(code,"0"+national.substring(0,8)+"0","048291").status(),"another number does not claim the card");
+        var other=claim(code,"0"+nextSyrian().substring(4),"048291");
+        assertEquals(400,other.status());assertEquals("CARD_CLAIM_REJECTED",other.text("code"),"another number does not claim the card");
         var claimed=claim(code,"0"+national,"048291");
         assertEquals(200,claimed.status(),claimed.json().toString());
         for(String typed:spellings(phone))assertEquals(200,login(typed,"048291").status(),typed);
@@ -4420,7 +4421,7 @@ class PartnerJourneyTest {
         String root=superAccess();String phone=nextSyrian(),national=phone.substring(4);
         var created=create(root,"0"+national);
         assertEquals(201,created.status(),created.json().toString());
-        assertEquals(phone,jdbc.queryForObject("SELECT phone_e164 FROM users WHERE phone_e164=?",String.class,phone));
+        assertEquals(phone,jdbc.queryForObject("SELECT phone_e164 FROM users WHERE id=?",String.class,created.text("accountId")),"stored as E.164");
         var again=create(root,"00"+phone.substring(1));
         assertEquals(409,again.status(),again.json().toString());assertEquals("CONFLICT",again.text("code"));
     }

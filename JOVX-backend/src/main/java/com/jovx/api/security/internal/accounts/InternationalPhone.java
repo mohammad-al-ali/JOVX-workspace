@@ -34,6 +34,8 @@ public final class InternationalPhone {
             int digit = Character.digit(c, 10);
             if (digit >= 0) digits.append(digit);
             else if (c == '+') digits.append(c);
+            // Direction marks, zero-width characters and the like come along with a pasted number; they carry no digit.
+            else if (Character.getType(c) == Character.FORMAT) continue;
             else if (!(Character.isWhitespace(c) || Character.isSpaceChar(c) || c == '-' || c == '(' || c == ')' || c == '.')) throw invalid();
         }
         String value = digits.toString();
@@ -45,7 +47,8 @@ public final class InternationalPhone {
         try {
             var number = PHONES.parse(value, withCountryCode ? "ZZ" : DEFAULT_REGION);
             if (number.hasExtension() || !PHONES.isValidNumber(number)) throw invalid();
-            // Without a country code the answer can only be a Syrian number.
+            // Cannot fail today (the library only strips the default region's own code). It stays so that changing
+            // DEFAULT_REGION or the parsing can never let another country through without a country code.
             if (!withCountryCode && number.getCountryCode() != PHONES.getCountryCodeForRegion(DEFAULT_REGION)) throw invalid();
             return PHONES.format(number, PhoneNumberUtil.PhoneNumberFormat.E164);
         } catch (NumberParseException ex) {

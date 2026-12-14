@@ -8,7 +8,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class InternationalPhoneTest {
     @ParameterizedTest
-    @ValueSource(strings = {"+12025550101", "+1 (202) 555-0101", "0012025550101", "+١٢٠٢٥٥٥٠١٠١", " +۱۲۰۲۵۵۵۰۱۰۱ ", "+1 202.555.0101"})
+    @ValueSource(strings = {"+12025550101", "+1 (202) 555-0101", "0012025550101", "+١٢٠٢٥٥٥٠١٠١", " +۱۲۰۲۵۵۵۰۱۰۱ ", "+1\u00a0202.555.0101"})
     void equivalentInternationalInputsResolveToOneKey(String input) {
         assertEquals("+12025550101", InternationalPhone.normalize(input));
     }
@@ -17,7 +17,7 @@ class InternationalPhoneTest {
     @ParameterizedTest
     @ValueSource(strings = {"+963999852741", "00963999852741", "0999852741", "999852741", "963999852741",
         "+963 999 852 741", "+963-999-852-741", "00 963 999 852 741", "0999 852 741", "099-985-2741", "(099) 985.2741",
-        "999 852 741", "963 999 852 741", " 0999852741 ", "0999852741 ", "+٩٦٣٩٩٩٨٥٢٧٤١", "٠٩٩٩٨٥٢٧٤١", "٩٩٩٨٥٢٧٤١",
+        "999 852 741", "963 999 852 741", " 0999852741 ", "0999852741\u00a0", "+٩٦٣٩٩٩٨٥٢٧٤١", "٠٩٩٩٨٥٢٧٤١", "٩٩٩٨٥٢٧٤١",
         "۰۹۹۹۸۵۲۷۴۱", "٩٦٣٩٩٩٨٥٢٧٤١", "٠٠٩٦٣٩٩٩٨٥٢٧٤١"})
     void everySpellingOfOneSyrianMobileResolvesToOneKey(String input) {
         assertEquals("+963999852741", InternationalPhone.normalize(input));
@@ -86,6 +86,28 @@ class InternationalPhoneTest {
     void aForeignNationalNumberThatIsAlsoAValidSyrianNumberIsReadAsSyrian(String typed, String key) {
         assertEquals(key, InternationalPhone.normalize(typed));
         assertEquals("+971501234567", InternationalPhone.normalize("+971501234567"));
+    }
+
+    /** Direction marks and other format characters ride along when a number is pasted; they never change the number. */
+    @ParameterizedTest
+    @ValueSource(strings = {"\u200f0999852741", "0999852741\u200f", "099985\u200e2741", "\u202a0999852741\u202c",
+        "\u2066999852741\u2069", "\u200f+963999852741", "+963999852741\u200e", "+963\u200f999\u200e852741", "\u202b+963 999 852 741\u202c",
+        "00963999852741\u200f", "\u200b0999852741", "\ufeff0999852741", "\u202d0999852741\u202e", "\u200f٠٩٩٩٨٥٢٧٤١\u200f", "963999852741\u200e"})
+    void invisibleFormatCharactersAreIgnored(String input) {
+        assertEquals("+963999852741", InternationalPhone.normalize(input));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\u200f", "\u200e\u200f\u202a\u202c", "\u200b\ufeff", "\u2066\u2069 \u200f"})
+    void aStringOfOnlyInvisibleCharactersIsRefused(String input) {
+        assertThrows(InternationalPhone.InvalidPhoneNumber.class, () -> InternationalPhone.normalize(input));
+    }
+
+    @Test void theLengthCapCountsTheRawInputIncludingInvisibleCharacters() {
+        String padded = "0999852741" + "\u200f".repeat(54);
+        assertEquals(64, padded.length());
+        assertEquals("+963999852741", InternationalPhone.normalize(padded));
+        assertThrows(InternationalPhone.InvalidPhoneNumber.class, () -> InternationalPhone.normalize(padded + "\u200f"));
     }
 
     @Test void blankAndOverLongInputsAreRefused() {
