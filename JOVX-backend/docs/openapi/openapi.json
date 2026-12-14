@@ -5188,7 +5188,7 @@
       "put" : {
         "tags" : [ "account-controller" ],
         "summary" : "Change the signed-in account's own PIN",
-        "description" : "For a member, a partner and a family account. Checks the current PIN, stores the new one and ends every session of the account, this one included: sign in again with the new PIN. 400 CURRENT_PIN_INCORRECT, PIN_UNCHANGED, PIN_TOO_WEAK (the new PIN is too easy to guess; it is answered after the current PIN was checked and counted, and the same whether that PIN was right), INVALID_PIN or INVALID_REQUEST; 423 ACCOUNT_LOCKED, with Retry-After (wrong current PINs count toward the login lockout); 403 FORBIDDEN for other roles.",
+        "description" : "For a member, a partner and a family account. Checks the current PIN, stores the new one and ends every session of the account, this one included: sign in again with the new PIN. 400 CURRENT_PIN_INCORRECT, PIN_UNCHANGED, PIN_TOO_WEAK (the new PIN is too easy to guess; answered like a malformed PIN, before anything is checked, and costs no attempt), INVALID_PIN or INVALID_REQUEST; 423 ACCOUNT_LOCKED, with Retry-After (wrong current PINs count toward the login lockout); 403 FORBIDDEN for other roles.",
         "operationId" : "changePin",
         "requestBody" : {
           "content" : {
@@ -7699,7 +7699,7 @@
       "post" : {
         "tags" : [ "member-controller" ],
         "summary" : "Set the first PIN with the physical card",
-        "description" : "The member keeps the recovery code printed with the card, and recoveryCode is null. Only a membership sold before cards carried a code gets its first one here, shown once. A repeated call is 409 ACCOUNT_ALREADY_CLAIMED. 400 CARD_CLAIM_REJECTED, PIN_TOO_WEAK (the chosen PIN is too easy to guess; the card is not claimed) or INVALID_REQUEST; 409 CARD_SUSPENDED; 413 REQUEST_TOO_LARGE; 429 RATE_LIMITED.",
+        "description" : "The member keeps the recovery code printed with the card, and recoveryCode is null. Only a membership sold before cards carried a code gets its first one here, shown once. A repeated call is 409 ACCOUNT_ALREADY_CLAIMED. 400 CARD_CLAIM_REJECTED, PIN_TOO_WEAK (the chosen PIN is too easy to guess; answered before the card is looked up) or INVALID_REQUEST; 409 CARD_SUSPENDED; 413 REQUEST_TOO_LARGE; 429 RATE_LIMITED.",
         "operationId" : "claim",
         "requestBody" : {
           "content" : {
@@ -8314,7 +8314,7 @@
       "post" : {
         "tags" : [ "recovery-code-controller" ],
         "summary" : "Reset a forgotten member PIN with the recovery code",
-        "description" : "Public and rate limited. username is the phone or member number. On success every session ends and the recovery code stays valid: it is the one printed with the card. recoveryCode in the answer repeats that same code for app versions that expect one; new clients ignore it. 400 INVALID_RECOVERY for every refusal (unknown account, wrong or missing code, account that cannot recover, recovery paused after repeated attempts); 400 PIN_TOO_WEAK when the new PIN is too easy to guess (answered after the code was checked and the attempt counted, and the same whether the code was right, so it says nothing about the code; the PIN is not changed); 400 INVALID_REQUEST for a malformed body or PIN; 503 RECOVERY_BUSY, with Retry-After, when too many resets are being checked at once.",
+        "description" : "Public and rate limited. username is the phone or member number. On success every session ends and the recovery code stays valid: it is the one printed with the card. recoveryCode in the answer repeats that same code for app versions that expect one; new clients ignore it. 400 INVALID_RECOVERY for every refusal (unknown account, wrong or missing code, account that cannot recover, recovery paused after repeated attempts); 400 PIN_TOO_WEAK when the new PIN is too easy to guess (answered like a malformed PIN, before anything is checked, so it costs no attempt and says nothing about the code); 400 INVALID_REQUEST for a malformed body or PIN; 503 RECOVERY_BUSY, with Retry-After, when too many resets are being checked at once.",
         "operationId" : "recoverPin",
         "requestBody" : {
           "content" : {
