@@ -9,8 +9,9 @@ import 'home_redesign_widgets.dart';
 import 'home_snap_strip.dart';
 import 'home_v3_widgets.dart';
 
-/// "Biggest discounts" on Home: the server's list as a strip swiped card by
-/// card, with dots and a "view all" link.
+/// "Biggest discounts" on Home: the server's list as a strip with two cards in
+/// view, swiped two cards at a time so each swipe shows two new products, with
+/// dots and a "view all" link.
 class HomeDiscountsSection extends StatelessWidget {
   final HomeDiscountsController controller;
 
@@ -81,6 +82,7 @@ class HomeDiscountsSection extends StatelessWidget {
       ).clamp(0.0, c.maxWidth);
       return HomeSnapStrip(
         itemWidth: width,
+        itemsPerSwipe: 2,
         children: [
           for (final offer in offers)
             HomeDiscountCard.offer(

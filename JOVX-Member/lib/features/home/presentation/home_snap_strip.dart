@@ -6,12 +6,19 @@ import 'package:flutter/material.dart';
 import 'home_redesign_widgets.dart';
 
 /// Equal-width cards swiped sideways, by finger or mouse. Every swipe comes to
-/// rest on a card, and the dots underneath show which rest position this is.
+/// rest on the leading edge of a card, [itemsPerSwipe] cards after the last
+/// rest position (one card by default), or on the end of the strip. The dots
+/// underneath show which rest position this is; one rest position has no dots.
 class HomeSnapStrip extends StatefulWidget {
   static const spacing = 10.0;
 
   final double itemWidth;
   final List<Widget> children;
+
+  /// How many cards one swipe moves: the rest positions are every this many
+  /// cards, and a fling moves exactly one rest position. The last rest
+  /// position is always the end of the strip.
+  final int itemsPerSwipe;
 
   /// Key of the scrolling row, for tests that drag it.
   final Key scrollKey;
@@ -20,8 +27,9 @@ class HomeSnapStrip extends StatefulWidget {
     super.key,
     required this.itemWidth,
     required this.children,
+    this.itemsPerSwipe = 1,
     this.scrollKey = const Key('home-discounts-strip'),
-  });
+  }) : assert(itemsPerSwipe >= 1);
 
   @override
   State<HomeSnapStrip> createState() => _HomeSnapStripState();
@@ -34,7 +42,10 @@ class _HomeSnapStripState extends State<HomeSnapStrip> {
   int _stops = 1;
   int _current = 0;
 
-  double get _extent => widget.itemWidth + HomeSnapStrip.spacing;
+  /// The distance between two rest positions: `itemsPerSwipe` cards and their
+  /// gaps.
+  double get _extent =>
+      widget.itemsPerSwipe * (widget.itemWidth + HomeSnapStrip.spacing);
 
   @override
   void dispose() {
@@ -45,7 +56,7 @@ class _HomeSnapStripState extends State<HomeSnapStrip> {
   bool _measure(ScrollMetrics metrics) {
     final end = metrics.maxScrollExtent;
     // The last position is the end of the strip, which need not be a whole
-    // card away from the one before.
+    // step away from the one before.
     final stops = end <= 1 ? 1 : (end / _extent - .01).ceil() + 1;
     final current = stops > 1 && metrics.pixels >= end - 1
         ? stops - 1
@@ -128,7 +139,8 @@ class _HomeSnapStripState extends State<HomeSnapStrip> {
   );
 }
 
-/// Ends every swipe on a card's leading edge, or on the end of the strip.
+/// Ends every swipe on a rest position (a card's leading edge, every `extent`
+/// pixels), or on the end of the strip.
 class _SnapPhysics extends ScrollPhysics {
   final double extent;
   const _SnapPhysics(this.extent, {super.parent});

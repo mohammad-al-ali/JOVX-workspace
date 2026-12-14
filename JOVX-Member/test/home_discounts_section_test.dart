@@ -111,13 +111,17 @@ Map<String, Object?> _item(String id, int percent) => {
   return (HomeDiscountsRepository(api: spring.JovxApi(dio)), server);
 }
 
-Widget _app(Widget child, {double textScale = 1}) => MaterialApp(
+Widget _app(
+  Widget child, {
+  double textScale = 1,
+  TextDirection direction = TextDirection.rtl,
+}) => MaterialApp(
   theme: JovxPremiumTheme.light,
   builder: (context, page) => MediaQuery(
     data: MediaQuery.of(
       context,
     ).copyWith(textScaler: TextScaler.linear(textScale)),
-    child: Directionality(textDirection: TextDirection.rtl, child: page!),
+    child: Directionality(textDirection: direction, child: page!),
   ),
   home: Scaffold(
     body: SingleChildScrollView(
@@ -214,13 +218,19 @@ void main() {
     expect(find.byType(HomeOfferSheet), findsNothing);
   });
 
-  Future<void> openStrip(WidgetTester t, int offers) async {
+  Future<void> openStrip(
+    WidgetTester t,
+    int offers, {
+    TextDirection direction = TextDirection.rtl,
+  }) async {
     phone(t);
     final repository = _Repository()
       ..topOffers = [for (var i = 0; i < offers; i++) _offer('o$i', 50 - i)];
     final controller = HomeDiscountsController(repository: repository);
     addTearDown(controller.dispose);
-    await t.pumpWidget(_app(HomeDiscountsSection(controller: controller)));
+    await t.pumpWidget(
+      _app(HomeDiscountsSection(controller: controller), direction: direction),
+    );
     await controller.load();
     await t.pumpAndSettle();
   }
@@ -237,62 +247,187 @@ void main() {
   Finder activeDot(int index) =>
       find.byKey(Key('home-strip-dot-active-$index'));
 
-  for (final device in [PointerDeviceKind.touch, PointerDeviceKind.mouse]) {
-    testWidgets('a ${device.name} swipe rests on a card and moves the dot', (
-      t,
-    ) async {
-      await openStrip(t, 8);
-      // Eight cards, two and a bit visible: seven places to rest.
-      expect(activeDot(0), findsOneWidget);
-      expect(find.byKey(const Key('home-strip-dot-6')), findsOneWidget);
-      expect(find.byKey(const Key('home-strip-dot-7')), findsNothing);
+  Finder dot(int index) => find.byKey(Key('home-strip-dot-$index'));
 
-      // The strip starts at the right, so dragging rightwards goes forward.
-      final strip = find.byKey(const Key('home-discounts-strip'));
-      Future<void> drag(double dx) async {
-        await t.drag(strip, Offset(dx, 0), kind: device);
-        await t.pumpAndSettle();
-      }
+  Finder card(int index) => find.byKey(ValueKey('home-discount-o$index'));
 
-      Future<void> flick(double dx) async {
-        await t.fling(strip, Offset(dx, 0), 800, deviceKind: device);
-        await t.pumpAndSettle();
-      }
+  Finder strip() => find.byKey(const Key('home-discounts-strip'));
 
-      // One card and the gap: the Store grid's card width on this screen.
-      final step =
-          JovxProductCard.widthFor(
+  /// One rest position: two cards and their two gaps, the Store grid's card
+  /// width on this screen.
+  double stepOf(WidgetTester t) =>
+      2 *
+      (JovxProductCard.widthFor(
             t.view.physicalSize.width / t.view.devicePixelRatio - 32,
           ) +
-          HomeSnapStrip.spacing;
+          HomeSnapStrip.spacing);
 
-      // A slow drag short of half a card goes back; past half moves on.
-      await drag(60);
-      expect(position(t).pixels, closeTo(0, 1));
-      await drag(130);
+  /// Whether card [index] starts at the strip's leading edge (the right one in
+  /// Arabic, the left one in English).
+  bool atLeadingEdge(WidgetTester t, int index, TextDirection direction) {
+    final edge = direction == TextDirection.rtl
+        ? t.getRect(card(index)).right - t.getRect(strip()).right
+        : t.getRect(card(index)).left - t.getRect(strip()).left;
+    return edge.abs() < 1;
+  }
+
+  /// Swipes forward ([forward]) or back by a drag, or by a quick fling.
+  Future<void> drag(
+    WidgetTester t,
+    double dx,
+    TextDirection direction, {
+    PointerDeviceKind device = PointerDeviceKind.touch,
+    bool forward = true,
+  }) async {
+    // The strip starts at its leading edge: forward is rightwards in Arabic.
+    final sign = (direction == TextDirection.rtl ? 1 : -1) * (forward ? 1 : -1);
+    await t.drag(strip(), Offset(sign * dx, 0), kind: device);
+    await t.pumpAndSettle();
+  }
+
+  Future<void> fling(
+    WidgetTester t,
+    double dx,
+    TextDirection direction, {
+    PointerDeviceKind device = PointerDeviceKind.touch,
+    bool forward = true,
+    double velocity = 800,
+  }) async {
+    final sign = (direction == TextDirection.rtl ? 1 : -1) * (forward ? 1 : -1);
+    await t.fling(strip(), Offset(sign * dx, 0), velocity, deviceKind: device);
+    await t.pumpAndSettle();
+  }
+
+  for (final direction in TextDirection.values) {
+    for (final device in [PointerDeviceKind.touch, PointerDeviceKind.mouse]) {
+      testWidgets('a ${device.name} swipe moves two cards, $direction', (
+        t,
+      ) async {
+        await openStrip(t, 8, direction: direction);
+        // Eight cards, two and a bit visible: four places to rest.
+        expect(activeDot(0), findsOneWidget);
+        expect(dot(3), findsOneWidget);
+        expect(dot(4), findsNothing);
+        expect(find.byType(HomeDiscountCard), findsNWidgets(8));
+        final step = stepOf(t);
+
+        // A slow drag short of half a step goes back; past half moves two
+        // cards on, the third card at the leading edge.
+        await drag(t, 60, direction, device: device);
+        expect(position(t).pixels, closeTo(0, 1));
+        await drag(t, step / 2 + 30, direction, device: device);
+        expect(position(t).pixels, closeTo(step, 1));
+        expect(atLeadingEdge(t, 2, direction), isTrue);
+        expect(activeDot(1), findsOneWidget);
+
+        // A quick flick moves two cards more, however short: cards 5 and 6.
+        await fling(t, 60, direction, device: device);
+        expect(position(t).pixels, closeTo(step * 2, 1));
+        expect(atLeadingEdge(t, 4, direction), isTrue);
+        expect(activeDot(2), findsOneWidget);
+
+        // Swiping back returns two cards, by a flick or by a drag.
+        await fling(t, 60, direction, device: device, forward: false);
+        expect(position(t).pixels, closeTo(step, 1));
+        expect(atLeadingEdge(t, 2, direction), isTrue);
+        expect(activeDot(1), findsOneWidget);
+        await drag(t, step / 2 + 30, direction, device: device, forward: false);
+        expect(position(t).pixels, closeTo(0, 1));
+        expect(atLeadingEdge(t, 0, direction), isTrue);
+        expect(activeDot(0), findsOneWidget);
+
+        // A long swipe stops at the end, on the last dot.
+        await drag(t, 3000, direction, device: device);
+        expect(position(t).pixels, closeTo(position(t).maxScrollExtent, 1));
+        expect(activeDot(3), findsOneWidget);
+        // Back from the end is one rest position, two cards.
+        await fling(t, 60, direction, device: device, forward: false);
+        expect(position(t).pixels, closeTo(step * 2, 1));
+        expect(activeDot(2), findsOneWidget);
+        expect(t.takeException(), isNull);
+      });
+    }
+
+    testWidgets('a fling never skips a rest position, $direction', (t) async {
+      await openStrip(t, 8, direction: direction);
+      final step = stepOf(t);
+      final end = position(t).maxScrollExtent;
+      final stops = [0.0, step, step * 2, end];
+      for (var i = 1; i < stops.length; i++) {
+        await fling(t, 100, direction, velocity: 6000);
+        expect(position(t).pixels, closeTo(stops[i], 1), reason: 'forward $i');
+        expect(activeDot(i), findsOneWidget);
+      }
+      for (var i = stops.length - 2; i >= 0; i--) {
+        await fling(t, 100, direction, forward: false, velocity: 6000);
+        expect(position(t).pixels, closeTo(stops[i], 1), reason: 'back $i');
+        expect(activeDot(i), findsOneWidget);
+      }
+    });
+
+    testWidgets('seven cards rest on 0, 2, 4 and the end, $direction', (
+      t,
+    ) async {
+      await openStrip(t, 7, direction: direction);
+      final step = stepOf(t);
+      expect(activeDot(0), findsOneWidget);
+      expect(dot(3), findsOneWidget);
+      expect(dot(4), findsNothing);
+
+      await fling(t, 60, direction);
       expect(position(t).pixels, closeTo(step, 1));
-      expect(activeDot(1), findsOneWidget);
-
-      // A quick flick moves one card, however short.
-      await flick(60);
+      expect(atLeadingEdge(t, 2, direction), isTrue);
+      await fling(t, 60, direction);
       expect(position(t).pixels, closeTo(step * 2, 1));
-      expect(activeDot(2), findsOneWidget);
-      await flick(-60);
-      expect(position(t).pixels, closeTo(step, 1));
-      expect(activeDot(1), findsOneWidget);
-
-      // A long swipe stops at the end, on the last dot.
-      await drag(2000);
+      expect(atLeadingEdge(t, 4, direction), isTrue);
+      await fling(t, 60, direction);
+      // The end of the strip: the last two cards are in view.
       expect(position(t).pixels, closeTo(position(t).maxScrollExtent, 1));
-      expect(activeDot(6), findsOneWidget);
+      expect(activeDot(3), findsOneWidget);
+      final view = t.getRect(strip());
+      expect(view.contains(t.getRect(card(6)).center), isTrue);
+      expect(view.contains(t.getRect(card(5)).center), isTrue);
+      expect(view.contains(t.getRect(card(4)).center), isFalse);
       expect(t.takeException(), isNull);
+    });
+
+    testWidgets('three cards have two rest positions, $direction', (t) async {
+      await openStrip(t, 3, direction: direction);
+      expect(activeDot(0), findsOneWidget);
+      expect(dot(1), findsOneWidget);
+      expect(dot(2), findsNothing);
+
+      await fling(t, 60, direction);
+      expect(position(t).pixels, closeTo(position(t).maxScrollExtent, 1));
+      expect(activeDot(1), findsOneWidget);
+      await fling(t, 60, direction, forward: false);
+      expect(position(t).pixels, closeTo(0, 1));
+      expect(activeDot(0), findsOneWidget);
+    });
+
+    testWidgets('cards that all fit need no dots, $direction', (t) async {
+      await openStrip(t, 2, direction: direction);
+      expect(activeDot(0), findsNothing);
+      expect(dot(1), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Semantics && (w.properties.label ?? '').contains('من'),
+        ),
+        findsNothing,
+      );
     });
   }
 
-  testWidgets('cards that all fit need no dots', (t) async {
-    await openStrip(t, 2);
-    expect(activeDot(0), findsNothing);
-    expect(find.byKey(const Key('home-strip-dot-1')), findsNothing);
+  testWidgets('the dots are announced by rest position, not by card', (
+    t,
+  ) async {
+    await openStrip(t, 8);
+    Finder label(String text) => find.byWidgetPredicate(
+      (w) => w is Semantics && w.properties.label == text,
+    );
+    expect(label('الموضع 1 من 4'), findsOneWidget);
+    await fling(t, 60, TextDirection.rtl);
+    expect(label('الموضع 2 من 4'), findsOneWidget);
   });
 
   testWidgets('a failure can be retried and an empty list says so', (t) async {
