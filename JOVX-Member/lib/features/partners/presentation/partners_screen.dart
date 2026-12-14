@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart' show TileLayer;
 
 import '../../../core/app/jovx_controller.dart';
 import '../../../core/design/jovx_colors.dart';
@@ -22,6 +23,7 @@ import '../../store/presentation/store_member_gate.dart';
 import '../data/partner_directory_repository.dart';
 import '../domain/partner_directory.dart';
 import '../domain/partner_experience_utils.dart';
+import '../domain/partner_map.dart';
 import 'partner_details_screen.dart';
 import 'jovx_partner_card.dart';
 import 'partner_directory_controller.dart';
@@ -34,6 +36,7 @@ import 'widgets/partners_status_cards.dart';
 import 'widgets/partners_tier_sections.dart';
 import 'partner_favorite.dart';
 import 'partner_favourites_controller.dart';
+import 'partners_map_controller.dart';
 
 class PartnersScreen extends StatefulWidget {
   final JovxController controller;
@@ -46,6 +49,9 @@ class PartnersScreen extends StatefulWidget {
   /// clock and a random source). It is then not disposed here, and
   /// [directoryRepository] is not used.
   final PartnerDirectoryController? directoryController;
+
+  /// Replaces the OpenStreetMap tiles of the map sheet, in tests.
+  final TileLayer? mapTiles;
 
   /// Set to true to open the page on the «مميزون» chip (Home's "view all" of
   /// the featured partners), in the default order. Clears the search, the
@@ -79,6 +85,7 @@ class PartnersScreen extends StatefulWidget {
     this.listenToController = true,
     this.directoryRepository,
     this.directoryController,
+    this.mapTiles,
     this.activeTab,
     this.tabIndex = 1,
   });
@@ -505,12 +512,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
           locating: locating,
           // Only the server sorts; the legacy list keeps its order.
           onSort: ready ? _showSort : null,
-          onMap: () => showPartnersMap(
-            context,
-            controller: controller,
-            partners: rows,
-            onOpen: _openPartner,
-          ),
+          onMap: () => _showMap(rows),
         ),
       const SizedBox(height: 6),
       if (waiting && directory.listFailed)
@@ -743,8 +745,72 @@ class _PartnersScreenState extends State<PartnersScreen> {
     ];
   }
 
-  Future<void> _openPartner(PartnerSummary partner) async {
-    final springId = _entries[partner.id]?.partnerId;
+  /// The map of the stores. With the directory it is every store of the
+  /// filters, asked for page by page when the sheet opens (the list on the page
+  /// is only the pages loaded so far); without it (a server with no directory)
+  /// the legacy partners' branches of [rows], the only places there are.
+  void _showMap(List<PartnerSummary> rows) {
+    final legacy = controller.catalog?.partners ?? const <PartnerSummary>[];
+    final latitude = controller.userLatitude;
+    final longitude = controller.userLongitude;
+    final map = directory.ready
+        ? PartnersMapController.reading(
+            (cancelled) => loadAllDirectoryStores(
+              directory.repository,
+              filters: directory.filters,
+              latitude: latitude,
+              longitude: longitude,
+              cancelled: cancelled,
+            ),
+          )
+        : PartnersMapController.fixed(_legacyMapStores(rows));
+    unawaited(
+      showPartnersMap(
+        context,
+        map: map,
+        title: JovxPartnersPageStrings.mapTitle,
+        userLatitude: latitude,
+        userLongitude: longitude,
+        tiles: widget.mapTiles,
+        onOpen: (store) {
+          // The partner of the store, with all its stores the map knows.
+          for (final entry in directoryEntries(map.stores, legacy)) {
+            if (entry.stores.any((item) => item.id == store.id)) {
+              unawaited(_openPartner(entry.partner, entry: entry));
+              return;
+            }
+          }
+        },
+      ),
+    );
+  }
+
+  /// The old catalog's branches that have coordinates, as stores, for a server
+  /// without a directory.
+  static List<DirectoryStore> _legacyMapStores(List<PartnerSummary> rows) => [
+    for (final partner in rows)
+      for (final (index, branch) in partner.branches.indexed)
+        if (validCoordinates(branch.latitude, branch.longitude))
+          DirectoryStore(
+            id: branch.id.isNotEmpty ? branch.id : '${partner.id}#$index',
+            name: partner.name,
+            category: partner.category,
+            discountPercent: partner.discount,
+            cityName: branch.city,
+            addressName: branch.address,
+            latitude: branch.latitude,
+            longitude: branch.longitude,
+          ),
+  ];
+
+  /// Opens [partner]; [entry] is its card when the member did not come from
+  /// one of the shown cards (the map).
+  Future<void> _openPartner(
+    PartnerSummary partner, {
+    DirectoryEntry? entry,
+  }) async {
+    entry ??= _entries[partner.id];
+    final springId = entry?.partnerId;
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -752,8 +818,8 @@ class _PartnersScreenState extends State<PartnersScreen> {
           controller: controller,
           partner: partner,
           springPartnerId: springId,
-          springStoreIds: _entries[partner.id]?.storeIds,
-          tier: _entries[partner.id]?.tier,
+          springStores: entry?.stores,
+          tier: entry?.tier,
           userLatitude: controller.userLatitude,
           userLongitude: controller.userLongitude,
         ),

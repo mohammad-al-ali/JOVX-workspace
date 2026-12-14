@@ -61,6 +61,24 @@ class DirectoryStore {
 
   double? get distanceKm =>
       distanceMeters == null ? null : distanceMeters! / 1000;
+
+  /// The server placed the store on the map: both coordinates are there and
+  /// are a real place on the earth.
+  bool get hasLocation =>
+      latitude != null &&
+      longitude != null &&
+      latitude!.isFinite &&
+      longitude!.isFinite &&
+      latitude! >= -90 &&
+      latitude! <= 90 &&
+      longitude! >= -180 &&
+      longitude! <= 180;
+
+  /// City and address as one line, empty when the store has neither.
+  String get placeLabel => [
+    cityName,
+    addressName,
+  ].where((part) => part.trim().isNotEmpty).join(' — ');
 }
 
 class DirectoryPage {
@@ -218,8 +236,10 @@ class DirectoryEntry {
   final double? ratingAverage;
   final int ratingCount;
 
-  /// The Spring stores shown as this one card, in the server's order.
-  final List<String> storeIds;
+  /// The Spring stores shown as this one card, in the server's order. They are
+  /// the source of every place of the partner (address, coordinates,
+  /// distance); the legacy [partner]'s branches are only its old catalog data.
+  final List<DirectoryStore> stores;
 
   const DirectoryEntry({
     required this.partner,
@@ -228,8 +248,17 @@ class DirectoryEntry {
     this.partnerId,
     this.ratingAverage,
     this.ratingCount = 0,
-    this.storeIds = const [],
+    this.stores = const [],
   });
+
+  /// The ids of [stores].
+  List<String> get storeIds => [for (final store in stores) store.id];
+
+  /// The stores the server placed on the map.
+  List<DirectoryStore> get locatedStores => [
+    for (final store in stores)
+      if (store.hasLocation) store,
+  ];
 }
 
 /// Turns directory stores into grid entries, in the server's order.
@@ -271,7 +300,7 @@ List<DirectoryEntry> directoryEntries(
         partnerId: store.partnerId,
         ratingAverage: store.ratingAverage,
         ratingCount: store.ratingCount,
-        storeIds: [store.id],
+        stores: [store],
       );
       continue;
     }
@@ -302,7 +331,7 @@ List<DirectoryEntry> directoryEntries(
       ratingCount: ambiguous
           ? 0
           : (kept ? earlier.ratingCount : store.ratingCount),
-      storeIds: [...earlier.storeIds, store.id],
+      stores: [...earlier.stores, store],
     );
   }
   return entries.values.toList(growable: false);

@@ -29,6 +29,16 @@ abstract final class JovxPartnersPageStrings {
   static const map = 'الخريطة';
   static const mapTitle = 'شركاء JOVX على الخريطة';
   static const mapEmpty = 'عناوين الخريطة غير مضافة لهؤلاء الشركاء بعد.';
+  static const mapLoading = 'نحمّل مواقع الشركاء';
+  static const mapFailedTitle = 'تعذر تحميل مواقع الشركاء';
+  static const mapOpenPartner = 'فتح الشريك';
+  static const mapYourLocation = 'موقعك';
+  static const mapAttribution = '© OpenStreetMap contributors';
+  static String mapTruncated(int shown) =>
+      'عرضنا أول $shown متجر فقط. ضيّق البحث لتشوف الباقي.';
+
+  /// The partner page's button that opens the map on its stores.
+  static const showOnMap = 'عرض على الخريطة';
 
   static String partnersCount(int count) => switch (count) {
     0 => 'لا يوجد شركاء',
