@@ -189,6 +189,100 @@ class PartnerDirectoryServiceTest {
     verifyNoInteractions(repository);
   }
 
+  // ---- sort=RANDOM with a seed ----
+
+  /** Ten partners, one store each, the tiers mixed (partner 1 to 3 gold, 4 and 5 silver, 6 bronze, the rest regular). */
+  void tenPartners() {
+    for (int p = 1; p <= 10; p++) {
+      String tier = p <= 3 ? "GOLD" : p <= 5 ? "SILVER" : p == 6 ? "BRONZE" : null;
+      store("متجر " + p, p, tier, tier == null ? null : TODAY.plusDays(30), "10", 0.1);
+    }
+  }
+
+  private List<String> random(String tier, String seed, Integer offset, Integer limit) {
+    return names(service.stores(null, null, null, tier, "RANDOM", null, null, offset, limit, null, seed));
+  }
+
+  @Test
+  void theRandomSortPagesThroughOneStableListForOneSeed() {
+    tenPartners();
+    var all = random(null, "5", null, 50);
+    assertEquals(10, all.size());
+    assertEquals(10, new HashSet<>(all).size());
+    var joined = new ArrayList<String>();
+    for (int offset = 0; offset < 12; offset += 3) joined.addAll(random(null, "5", offset, 3));
+    assertEquals(all, joined, "pages of 3 give the whole list, with no repeat and no gap");
+    assertEquals(10, service.stores(null, null, null, null, "RANDOM", null, null, 3, 3, null, "5").total());
+    assertNotEquals(all, random(null, "6", null, 50), "another seed, another order");
+    assertEquals(TODAY, service.stores(null, null, null, null, "RANDOM", null, null, null, null, null, "5").day());
+  }
+
+  @Test
+  void theRandomSortHasNoTierPriority() {
+    tenPartners();
+    var tiers = new HashSet<String>();
+    for (int seed = 0; seed < 30; seed++)
+      tiers.add(service.stores(null, null, null, null, "RANDOM", null, null, 0, 1, null, String.valueOf(seed))
+          .items().getFirst().tier());
+    assertTrue(tiers.size() >= 3, "the first store comes from several tiers: " + tiers);
+  }
+
+  @Test
+  void theRandomSortKeepsEveryFilterAndStillMixesTheTiersOfFeatured() {
+    tenPartners();
+    var firstTiers = new HashSet<String>();
+    for (int seed = 0; seed < 30; seed++) {
+      var page = service.stores(null, null, null, "FEATURED", "RANDOM", null, null, null, null, null,
+          String.valueOf(seed));
+      assertEquals(6, page.total(), "only the featured partners, counted after the filter");
+      assertTrue(page.items().stream().noneMatch(i -> "REGULAR".equals(i.tier())));
+      firstTiers.add(page.items().getFirst().tier());
+    }
+    assertTrue(firstTiers.size() >= 2, "gold is not always first: " + firstTiers);
+    assertEquals(1, service.stores(null, null, null, "BRONZE", "RANDOM", null, null, null, null, null, "1").total());
+  }
+
+  @Test
+  void theRandomSortNeedsASeedFromZeroToTwoToThe31stMinusOne() {
+    tenPartners();
+    invalid(() -> service.stores(null, null, null, null, "RANDOM", null, null, null, null, null, null));
+    invalid(() -> service.stores(null, null, null, null, "RANDOM", null, null, null, null, null, " "));
+    invalid(() -> service.stores(null, null, null, null, "RANDOM", null, null, null, null, null, "-1"));
+    invalid(() -> service.stores(null, null, null, null, "RANDOM", null, null, null, null, null, "2147483648"));
+    invalid(() -> service.stores(null, null, null, null, "RANDOM", null, null, null, null, null, "abc"));
+    invalid(() -> service.stores(null, null, null, null, "RANDOM", null, null, null, null, null, "1.5"));
+    invalid(() -> service.stores(null, null, null, null, "RANDOM", null, null, null, null, null, "99999999999999999999"));
+    invalid(() -> service.stores(null, null, null, null, "RANDOM", null, null, null, null, null, "٣"));
+    // A seed given with another sort is ignored, but still has to be in range.
+    invalid(() -> service.stores(null, null, null, null, "NAME", null, null, null, null, null, "-1"));
+    invalid(() -> service.stores(null, null, null, null, null, null, null, null, null, null, "2147483648"));
+    verifyNoInteractions(repository);
+    assertEquals(10, service.stores(null, null, null, null, "RANDOM", null, null, null, null, null, "0").total());
+    assertEquals(10, service.stores(null, null, null, null, "RANDOM", null, null, null, null, null, "2147483647").total());
+  }
+
+  @Test
+  void aSeedIsIgnoredByEveryOtherSortAndTheDefaultOrderIsUnchanged() {
+    sample();
+    for (String sort : new String[] {"DISCOUNT_DESC", "NAME", null}) {
+      assertEquals(names(service.stores(null, null, null, null, sort, null, null, null, null)),
+          names(service.stores(null, null, null, null, sort, null, null, null, null, null, "123")), String.valueOf(sort));
+    }
+    var page = service.stores(null, null, null, null, null, null, null, null, null, null, "123");
+    assertEquals(List.of("GOLD", "GOLD", "SILVER", "BRONZE", "REGULAR", "REGULAR"),
+        page.items().stream().map(PublicStoreItem::tier).toList());
+  }
+
+  @Test
+  void aPartnersStoresStayTogetherWhenShuffled() {
+    sample();
+    store("ذهبي 1 فرع", 1, "GOLD", TODAY.plusDays(40), "5", 0.4);
+    for (int seed = 0; seed < 20; seed++) {
+      var list = random(null, String.valueOf(seed), null, 50);
+      assertEquals(list.indexOf("ذهبي 1") + 1, list.indexOf("ذهبي 1 فرع"), "seed " + seed);
+    }
+  }
+
   @Test
   void aHundredCharactersOfTextAreAllowed() {
     service.stores("x".repeat(100), null, null, null, null, null, null, null, null);

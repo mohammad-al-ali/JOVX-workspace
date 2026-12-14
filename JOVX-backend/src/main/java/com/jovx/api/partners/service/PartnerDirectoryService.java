@@ -48,7 +48,7 @@ public class PartnerDirectoryService {
   /**
    * The public stores list. DEFAULT sort, and any search, city or category filter without an explicit sort, show
    * gold, silver, bronze, then regular, with daily turns inside each tier. An explicit sort (NEAREST,
-   * DISCOUNT_DESC, NAME) is kept exactly, with no tier priority and no turns.
+   * DISCOUNT_DESC, NAME, RANDOM) is kept exactly, with no tier priority and no turns.
    */
   public PublicStorePage stores(
       String text, UUID cityId, UUID categoryId, String tier, String sort, Double lat, Double lng,
@@ -64,7 +64,18 @@ public class PartnerDirectoryService {
   public PublicStorePage stores(
       String text, UUID cityId, UUID categoryId, String tier, String sort, Double lat, Double lng,
       Integer offset, Integer limit, String openNow) {
-    return list(null, false, text, cityId, categoryId, tier, sort, lat, lng, offset, limit, openNow);
+    return stores(text, cityId, categoryId, tier, sort, lat, lng, offset, limit, openNow, null);
+  }
+
+  /**
+   * As above, with the seed of the RANDOM sort: an integer from 0 to 2147483647 given as text. RANDOM needs it; with
+   * any other sort it is ignored but must still be in range. A missing, out of range or non-integer seed where it is
+   * needed or given is INVALID_QUERY.
+   */
+  public PublicStorePage stores(
+      String text, UUID cityId, UUID categoryId, String tier, String sort, Double lat, Double lng,
+      Integer offset, Integer limit, String openNow, String seed) {
+    return list(null, false, text, cityId, categoryId, tier, sort, lat, lng, offset, limit, openNow, seed);
   }
 
   /**
@@ -77,22 +88,24 @@ public class PartnerDirectoryService {
    */
   PublicStorePage memberStores(
       Set<UUID> favourites, boolean favouritesOnly, String text, UUID cityId, UUID categoryId, String tier,
-      String sort, Double lat, Double lng, Integer offset, Integer limit, String openNow) {
+      String sort, Double lat, Double lng, Integer offset, Integer limit, String openNow, String seed) {
     return list(Objects.requireNonNull(favourites), favouritesOnly, text, cityId, categoryId, tier, sort, lat, lng,
-        offset, limit, openNow);
+        offset, limit, openNow, seed);
   }
 
   /** viewerFavourites null: a guest, or a route that does not tell favourites; the flag is then left out. */
   private PublicStorePage list(
       Set<UUID> viewerFavourites, boolean favouritesOnly, String text, UUID cityId, UUID categoryId, String tier,
-      String sort, Double lat, Double lng, Integer offset, Integer limit, String openNow) {
+      String sort, Double lat, Double lng, Integer offset, Integer limit, String openNow, String seedText) {
     boolean onlyOpen = openNow(openNow);
     String q = text == null || text.isBlank() ? null : text.strip();
     if (q != null && (q.length() > MAX_TEXT || q.chars().anyMatch(c -> c < 0x20 || c == 0x7F))) throw invalid();
     String filter = tier == null || tier.isBlank() ? null : tier;
     if (filter != null && !Set.of("FEATURED", "GOLD", "SILVER", "BRONZE", "REGULAR").contains(filter)) throw invalid();
     String order = sort == null || sort.isBlank() ? "DEFAULT" : sort;
-    if (!Set.of("DEFAULT", "NEAREST", "DISCOUNT_DESC", "NAME").contains(order)) throw invalid();
+    if (!Set.of("DEFAULT", "NEAREST", "DISCOUNT_DESC", "NAME", "RANDOM").contains(order)) throw invalid();
+    Long seed = seed(seedText);
+    if ("RANDOM".equals(order) && seed == null) throw invalid();
     if ((lat == null) != (lng == null)) throw invalid();
     if (lat != null && (lat.isNaN() || lng.isNaN() || Math.abs(lat) > 90 || Math.abs(lng) > 180)) throw invalid();
     if ("NEAREST".equals(order) && lat == null) throw invalid();
@@ -120,6 +133,7 @@ public class PartnerDirectoryService {
           Comparator.nullsLast(Comparator.naturalOrder())));
       case "DISCOUNT_DESC" -> sorted(rows, Comparator.comparing(DirectoryStore::discountPercent).reversed());
       case "NAME" -> sorted(rows, PartnerTiers.nameOrder());
+      case "RANDOM" -> PartnerTiers.shuffled(rows, seed);
       default -> PartnerTiers.order(rows, today.toEpochDay());
     };
     var page = ordered.stream().skip(from).limit(size).toList();
@@ -185,6 +199,15 @@ public class PartnerDirectoryService {
   private static Integer distance(DirectoryStore r, Double lat, Double lng) {
     if (lat == null || r.latitude() == null || r.longitude() == null) return null;
     return PartnerTiers.haversine(lat, lng, r.latitude().doubleValue(), r.longitude().doubleValue());
+  }
+
+  /** Null when absent or blank; otherwise digits only, 0 to 2147483647, or INVALID_QUERY. */
+  private static Long seed(String value) {
+    if (value == null || value.isBlank()) return null;
+    if (!value.matches("[0-9]{1,10}")) throw invalid();
+    long seed = Long.parseLong(value);
+    if (seed > PartnerTiers.MAX_SEED) throw invalid();
+    return seed;
   }
 
   /** "true" or "false" exactly (or nothing); anything else is INVALID_QUERY. */

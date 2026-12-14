@@ -23,6 +23,11 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @Profile("local-postgres")
 public class PublicPartnerController {
+  /** The seed parameter of the stores routes, shared with the member route. */
+  static final String SEED = "Seed of sort=RANDOM: an integer from 0 to 2147483647 (31 bits). The same seed gives the"
+      + " same order, so keep one seed for all the pages of one visit and take a new one to reshuffle. Required with"
+      + " RANDOM; ignored with any other sort, but still checked for range.";
+
   private final PartnerDirectoryService directory;
   private final StoreCategoryService categories;
 
@@ -63,7 +68,13 @@ public class PublicPartnerController {
           + " openNow combines with every other filter and sort, and total counts after it; absent or false filters"
           + " nothing; any other value is 400 INVALID_QUERY. Stores of a hidden category are listed like any other."
           + " Each store carries its partner's id and rating (ratingAverage null and"
-          + " ratingCount 0 while the partner has no visible rating).")
+          + " ratingCount 0 while the partner has no visible rating)."
+          + " sort=RANDOM (with seed) lists the partners in a pseudo-random order decided only by the seed and the"
+          + " partner id: no tier priority and no daily turn, a partner's stores stay together in name order, and the"
+          + " same seed over the same stores gives the same order on every call, so offset and limit page through one"
+          + " stable list; a new seed gives a new order. Every filter narrows the list first, as with the other sorts."
+          + " RANDOM without seed, or a seed that is not an integer from 0 to 2147483647 (also with another sort,"
+          + " where it is otherwise ignored), is 400 INVALID_QUERY. The default order is unchanged.")
   @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
   @ApiResponse(responseCode = "400", description = "INVALID_QUERY",
       content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ApiError")))
@@ -72,14 +83,16 @@ public class PublicPartnerController {
       @RequestParam(required = false) UUID cityId,
       @RequestParam(required = false) UUID categoryId,
       @Parameter(description = "FEATURED, GOLD, SILVER, BRONZE or REGULAR") @RequestParam(required = false) String tier,
-      @Parameter(description = "DEFAULT, NEAREST, DISCOUNT_DESC or NAME") @RequestParam(required = false) String sort,
+      @Parameter(description = "DEFAULT, NEAREST, DISCOUNT_DESC, NAME or RANDOM (RANDOM needs seed)") @RequestParam(required = false) String sort,
       @RequestParam(required = false) Double lat,
       @RequestParam(required = false) Double lng,
       @Parameter(description = "0 to 10000 (default 0)") @RequestParam(required = false) Integer offset,
       @Parameter(description = "1 to 50 (default 20)") @RequestParam(required = false) Integer limit,
       @Parameter(description = "true: only stores open now (Asia/Damascus); false or absent: no filter",
-          schema = @Schema(type = "boolean")) @RequestParam(required = false) String openNow) {
-    return directory.stores(q, cityId, categoryId, tier, sort, lat, lng, offset, limit, openNow);
+          schema = @Schema(type = "boolean")) @RequestParam(required = false) String openNow,
+      @Parameter(description = SEED, schema = @Schema(type = "integer", format = "int32", minimum = "0",
+          maximum = "2147483647")) @RequestParam(required = false) String seed) {
+    return directory.stores(q, cityId, categoryId, tier, sort, lat, lng, offset, limit, openNow, seed);
   }
 
   @GetMapping("/api/v1/public/store-categories")

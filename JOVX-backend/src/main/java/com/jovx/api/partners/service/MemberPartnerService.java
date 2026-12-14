@@ -42,10 +42,18 @@ public class MemberPartnerService {
    */
   public PublicStorePage stores(UUID actor, UUID sid, String role, Boolean favouritesOnly, String text, UUID cityId,
       UUID categoryId, String tier, String sort, Double lat, Double lng, Integer offset, Integer limit, String openNow) {
+    return stores(actor, sid, role, favouritesOnly, text, cityId, categoryId, tier, sort, lat, lng, offset, limit,
+        openNow, null);
+  }
+
+  /** As above, with the seed of the RANDOM sort (see {@link PartnerDirectoryService#stores}). */
+  public PublicStorePage stores(UUID actor, UUID sid, String role, Boolean favouritesOnly, String text, UUID cityId,
+      UUID categoryId, String tier, String sort, Double lat, Double lng, Integer offset, Integer limit, String openNow,
+      String seed) {
     // The account row is locked only for the check, not while the list is read.
     tx.executeWithoutResult(s -> requireShopper(actor, sid, role));
     return directory.memberStores(repository.partnersOf(actor), Boolean.TRUE.equals(favouritesOnly), text, cityId,
-        categoryId, tier, sort, lat, lng, offset, limit, openNow);
+        categoryId, tier, sort, lat, lng, offset, limit, openNow, seed);
   }
 
   /**

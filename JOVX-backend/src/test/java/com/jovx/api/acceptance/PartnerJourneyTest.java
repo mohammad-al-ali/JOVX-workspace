@@ -4000,6 +4000,16 @@ class PartnerJourneyTest {
         assertEquals(400,call("GET","/api/v1/public/home/featured-partners?limit=7",null,null).status());
         assertEquals(400,call("GET","/api/v1/public/stores?sort=NEAREST",null,null).status());
 
+        // The RANDOM sort: one stable order per seed (paging cuts it), no tier priority needed, a seed is required.
+        var shuffled=call("GET","/api/v1/public/stores?sort=RANDOM&seed=3&limit=50",null,null);
+        assertEquals(200,shuffled.status(),shuffled.json().toString());
+        assertEquals(storeIds(shuffled),storeIds(call("GET","/api/v1/public/stores?sort=RANDOM&seed=3&limit=50",null,null)),"the same seed, the same order");
+        assertEquals(storeIds(shuffled).subList(1,2),storeIds(call("GET","/api/v1/public/stores?sort=RANDOM&seed=3&limit=1&offset=1",null,null)));
+        for(String bad:List.of("sort=RANDOM","sort=RANDOM&seed=-1","sort=RANDOM&seed=2147483648","sort=RANDOM&seed=x","seed=2147483648")){
+            var refused=call("GET","/api/v1/public/stores?"+bad,null,null);
+            assertEquals(400,refused.status(),bad);assertEquals("INVALID_QUERY",refused.text("code"),bad);
+        }
+
         var byName=call("GET","/api/v1/public/stores?sort=NAME&limit=50",null,null);
         assertEquals(200,byName.status());
         assertEquals(storeIds(byName).size(),storeIds(byName).stream().distinct().count(),"no store twice");
