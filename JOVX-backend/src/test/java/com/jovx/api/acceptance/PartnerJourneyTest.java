@@ -1855,7 +1855,7 @@ class PartnerJourneyTest {
                 assertTrue(item.path("discountPercent").asInt()>=5,query);assertFalse(item.path("featured").asBoolean());
                 if(item.path("storeId").asString().equals(store))mine.add(item);
             }
-            assertEquals(1,mine.size(),"95% is the strongest eligible discount there is "+query);
+            assertEquals(1,mine.size(),"95% is the strongest eligible discount there is, so this partner holds one of the fixed places of its pool "+query);
             assertEquals("خصم قوي 95",mine.getFirst().path("name").asString(),"not the sold-out or the pending 99%");
             assertEquals(1000,mine.getFirst().path("memberPriceAmount").asLong());assertEquals(20000,mine.getFirst().path("priceAmount").asLong());
             assertEquals(95,mine.getFirst().path("discountPercent").asInt());assertEquals(400,mine.getFirst().path("points").asLong());
