@@ -4,6 +4,9 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../core/network/api_providers.dart';
 import '../../../core/theme/admin_tokens.dart';
+import '../../../widgets/admin_error_view.dart';
+import '../../../widgets/admin_loading_view.dart';
+import '../../../widgets/admin_page_scaffold.dart';
 import '../../../widgets/admin_widgets.dart';
 import '../../partners/partner_edit_screen.dart'
     show BranchLocationPickerScreen;
@@ -82,55 +85,48 @@ class _StoreLocationsScreenState extends ConsumerState<StoreLocationsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(StoreLocationsStrings.title(widget.partnerName)),
-    ),
+  Widget build(BuildContext context) => AdminPageScaffold(
+    title: StoreLocationsStrings.title(widget.partnerName),
+    onRefresh: controller.load,
     body: ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
         final stores = controller.stores;
         if (controller.loading && stores.isEmpty) {
-          return const Center(child: CircularProgressIndicator());
+          return const AdminLoadingView();
         }
         if (controller.failed && stores.isEmpty) {
-          return Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(StoreLocationsStrings.loadFailed),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: controller.load,
-                  child: const Text(StoreLocationsStrings.retry),
-                ),
-              ],
-            ),
+          return AdminErrorView(
+            message: StoreLocationsStrings.loadFailed,
+            onRetry: controller.load,
           );
         }
         if (stores.isEmpty) {
           return const Center(child: Text(StoreLocationsStrings.empty));
         }
-        return RefreshIndicator(
-          onRefresh: controller.load,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-            children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(4, 0, 4, 8),
-                child: Text(
-                  StoreLocationsStrings.hint,
-                  style: TextStyle(color: AdminPalette.muted, fontSize: 12),
-                ),
+        return ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: AdminPageScaffold.listPadding,
+          children: [
+            const Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                AdminSpace.xxs,
+                0,
+                AdminSpace.xxs,
+                AdminSpace.xs,
               ),
-              for (final store in stores)
-                _StoreTile(
-                  store: store,
-                  saving: controller.saving == store.id,
-                  onTap: controller.saving == null ? () => _edit(store) : null,
-                ),
-            ],
-          ),
+              child: Text(
+                StoreLocationsStrings.hint,
+                style: AdminText.caption,
+              ),
+            ),
+            for (final store in stores)
+              _StoreTile(
+                store: store,
+                saving: controller.saving == store.id,
+                onTap: controller.saving == null ? () => _edit(store) : null,
+              ),
+          ],
         );
       },
     ),
@@ -168,7 +164,7 @@ class _StoreTile extends StatelessWidget {
           status.isEmpty ? store.name : '${store.name} · $status',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w700),
+          style: AdminText.itemTitle,
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -181,8 +177,7 @@ class _StoreTile extends StatelessWidget {
                   : StoreLocationsStrings.noLocation,
               key: ValueKey('store-location-point-${store.id}'),
               textDirection: store.hasLocation ? TextDirection.ltr : null,
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
+              style: AdminText.bodyStrong.copyWith(
                 color: store.hasLocation ? AdminPalette.ink : AdminPalette.gold,
               ),
             ),

@@ -8,7 +8,6 @@ abstract final class StoreLocationsStrings {
       'اضغط متجراً لتحديد موقعه على الخريطة؛ بالموقع يرى الأعضاء المسافة ويُرتَّب المتجر في «الأقرب».';
   static const noLocation = 'بلا موقع';
   static const loadFailed = 'تعذر تحميل المتاجر من الخادم الجديد.';
-  static const retry = 'إعادة المحاولة';
   static const empty = 'لا متاجر لهذا الشريك على الخادم الجديد.';
   static const saved = 'حُفظ موقع المتجر.';
   static const suspended = 'موقوف';
