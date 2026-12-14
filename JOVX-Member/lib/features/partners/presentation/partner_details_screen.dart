@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart' show TileLayer;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/app/jovx_controller.dart';
@@ -10,6 +11,7 @@ import '../../../core/network/jovx_image_headers.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_shadows.dart';
+import '../../../core/localization/jovx_partners_page_strings.dart';
 import '../../../core/storage/jovx_disk_image_cache.dart';
 import '../../../core/widgets/jovx_cached_network_image.dart';
 import '../../catalog/data/catalog_repository.dart';
@@ -25,6 +27,8 @@ import '../domain/partner_directory.dart';
 import '../domain/partner_experience_utils.dart';
 import 'partner_cover_template.dart';
 import 'partner_favourites_controller.dart';
+import 'partners_map_controller.dart';
+import 'widgets/partners_map_sheet.dart';
 import 'partner_tier_frame.dart';
 import 'partner_offer_card.dart';
 import 'partner_products_section.dart';
@@ -50,14 +54,24 @@ class PartnerDetailsScreen extends StatefulWidget {
   final PartnerRatingsRepository? ratingsRepository;
 
   /// The partner's stores on the Spring API, when the caller knows them (the
-  /// directory does). Null makes the page look them up in the directory.
-  final List<String>? springStoreIds;
+  /// partners page and its map do). They are where the page reads the
+  /// partner's places from: address, coordinates and the server's distance.
+  /// Null (a notification, an ad, Home) makes the page look their ids up in
+  /// the directory for the products, and keep the old catalog's branches for
+  /// the places, as before.
+  final List<DirectoryStore>? springStores;
 
   /// Replaces the API-backed products of the partner in tests.
   final StoreProductsSource? productsSource;
 
   /// Replaces the API-backed directory the stores are looked up in, in tests.
   final PartnerDirectoryRepository? directory;
+
+  /// Replaces the OpenStreetMap tiles of the partner's map, in tests.
+  final TileLayer? mapTiles;
+
+  /// Replaces opening a link outside the app (directions, call), in tests.
+  final Future<bool> Function(Uri uri)? launchUri;
 
   const PartnerDetailsScreen({
     super.key,
@@ -68,9 +82,11 @@ class PartnerDetailsScreen extends StatefulWidget {
     this.springPartnerId,
     this.tier,
     this.ratingsRepository,
-    this.springStoreIds,
+    this.springStores,
     this.productsSource,
     this.directory,
+    this.mapTiles,
+    this.launchUri,
   });
 
   @override
@@ -157,12 +173,13 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
   Future<void> _openProducts() async {
     var source = widget.productsSource;
     if (source == null) {
-      final stores =
-          widget.springStoreIds ??
-          await partnerStoreIds(
-            partner,
-            widget.directory ?? const SpringPartnerDirectoryRepository(),
-          );
+      final known = widget.springStores;
+      final stores = known != null
+          ? [for (final store in known) store.id]
+          : await partnerStoreIds(
+              partner,
+              widget.directory ?? const SpringPartnerDirectoryRepository(),
+            );
       if (!mounted || stores.isEmpty) return;
       source = PartnerProductsSource.of(stores);
     }
@@ -616,6 +633,14 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
           context,
           visibleBranches.length == 1 ? 'الموقع' : 'الموقع والفروع',
           Icons.location_on_outlined,
+          trailing: _canShowOnMap
+              ? TextButton.icon(
+                  key: const Key('partner-show-on-map'),
+                  onPressed: _showOnMap,
+                  icon: const Icon(Icons.map_outlined, size: 18),
+                  label: const Text(JovxPartnersPageStrings.showOnMap),
+                )
+              : null,
         ),
         const SizedBox(height: 8),
         ...visibleBranches.map((branch) => _branchCard(context, branch)),
@@ -904,7 +929,19 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
     );
   }
 
+  /// How far the partner is: the server's distance to the nearest of its
+  /// stores when the page has the partner's Spring stores (null when the
+  /// server had no location to measure from), the phone's own measure to the
+  /// old catalog's branches only for a page without Spring stores.
   double? _partnerDistanceKm() {
+    if (_springStores.isNotEmpty) {
+      final meters = [
+        for (final store in _springStores) ?store.distanceMeters,
+      ];
+      return meters.isEmpty
+          ? null
+          : meters.reduce((a, b) => a < b ? a : b) / 1000;
+    }
     final lat = userLatitude ??
         controller.userLatitude;
     final lng = userLongitude ??
@@ -1020,8 +1057,57 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
     );
   }
 
+  List<DirectoryStore> get _springStores =>
+      widget.springStores ?? const <DirectoryStore>[];
+
+  /// A Spring store as the page's place row.
+  static PartnerBranch _branchOfStore(DirectoryStore store) => PartnerBranch(
+    id: store.id,
+    name: store.name,
+    city: store.cityName,
+    address: store.addressName,
+    latitude: store.hasLocation ? store.latitude : null,
+    longitude: store.hasLocation ? store.longitude : null,
+  );
+
+  /// The partner's places: its Spring stores when the page has them, else the
+  /// old catalog's branches.
+  List<PartnerBranch> get _placeBranches => _springStores.isNotEmpty
+      ? [for (final store in _springStores) _branchOfStore(store)]
+      : partner.branches;
+
   List<PartnerBranch> get _visibleBranches =>
-      partner.branches.where(_branchHasDisplayValue).toList();
+      _placeBranches.where(_branchHasDisplayValue).toList();
+
+  /// The store directions go to: the nearest by the server's distance, or the
+  /// first when there is no distance; only stores with coordinates count.
+  DirectoryStore? _directionsStore() {
+    DirectoryStore? best;
+    for (final store in _springStores) {
+      if (!store.hasLocation) continue;
+      final nearer =
+          best == null ||
+          (store.distanceMeters != null &&
+              (best.distanceMeters == null ||
+                  store.distanceMeters! < best.distanceMeters!));
+      if (nearer) best = store;
+    }
+    return best;
+  }
+
+  bool get _canShowOnMap => _springStores.any((store) => store.hasLocation);
+
+  Future<void> _showOnMap() => showPartnersMap(
+    context,
+    map: PartnersMapController.fixed([
+      for (final store in _springStores)
+        if (store.hasLocation) store,
+    ]),
+    title: partner.name,
+    userLatitude: userLatitude ?? controller.userLatitude,
+    userLongitude: userLongitude ?? controller.userLongitude,
+    tiles: widget.mapTiles,
+  );
 
   bool _branchHasDisplayValue(PartnerBranch branch) {
     final hasCoordinates =
@@ -1155,6 +1241,10 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
   }
 
   PartnerBranch? _preferredBranch() {
+    // The server's coordinates first; the old catalog's branch only when no
+    // Spring store of the partner has any.
+    final store = _directionsStore();
+    if (store != null) return _branchOfStore(store);
     final navigable = partner.branches.where(_branchCanNavigate).toList();
     if (navigable.isEmpty) return null;
 
@@ -1501,30 +1591,14 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
     BuildContext context,
     PartnerBranch branch,
   ) async {
-    final hasCoordinates =
-        branch.latitude != null && branch.longitude != null;
-
-    final query = hasCoordinates
-        ? '${branch.latitude},${branch.longitude}'
-        : [
-            partner.name,
-            branch.city,
-            branch.address,
-          ].where((e) => e.trim().isNotEmpty).join(' ');
-
-    final uri = Uri.https(
-      'www.google.com',
-      '/maps/search/',
-      {
-        'api': '1',
-        'query': query,
-      },
-    );
-
-    await _launch(context, uri);
+    await _launch(context, partnerDirectionsUri(partner.name, branch));
   }
 
   double? _branchDistanceKm(PartnerBranch branch) {
+    // A Spring store has the server's distance, or none.
+    for (final store in _springStores) {
+      if (store.id == branch.id) return store.distanceKm;
+    }
     final lat = userLatitude ??
         controller.userLatitude;
     final lng = userLongitude ??
@@ -1570,10 +1644,11 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
     Uri uri,
   ) async {
     try {
-      final ok = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-      );
+      final ok = await (widget.launchUri?.call(uri) ??
+          launchUrl(
+            uri,
+            mode: LaunchMode.externalApplication,
+          ));
       if (!ok && context.mounted) {
         _launchError(context);
       }
@@ -1595,8 +1670,9 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
   Widget _sectionTitle(
     BuildContext context,
     String title,
-    IconData icon,
-  ) {
+    IconData icon, {
+    Widget? trailing,
+  }) {
     return Row(
       children: [
         Container(
@@ -1616,16 +1692,24 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
           ),
         ),
         const SizedBox(width: 8),
-        Text(
-          title,
-          style: Theme.of(context)
-              .textTheme
-              .titleMedium
-              ?.copyWith(
-                color: JovxColors.evergreen,
-                fontWeight: FontWeight.w700,
-              ),
+        Flexible(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(
+                  color: JovxColors.evergreen,
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
         ),
+        if (trailing != null) ...[
+          const Spacer(),
+          Flexible(child: trailing),
+        ],
       ],
     );
   }

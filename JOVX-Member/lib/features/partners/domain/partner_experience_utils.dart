@@ -207,6 +207,24 @@ List<PartnerSummary> partnerDiscoveryRows({
   return rows;
 }
 
+/// The Google Maps link of the partner's [branch]: its coordinates when it has
+/// them (all the link carries, never the member's position), else the partner's
+/// name with the branch's city and address as a text search.
+Uri partnerDirectionsUri(String partnerName, PartnerBranch branch) {
+  final hasCoordinates = branch.latitude != null && branch.longitude != null;
+  final query = hasCoordinates
+      ? '${branch.latitude},${branch.longitude}'
+      : [
+          partnerName,
+          branch.city,
+          branch.address,
+        ].where((e) => e.trim().isNotEmpty).join(' ');
+  return Uri.https('www.google.com', '/maps/search/', {
+    'api': '1',
+    'query': query,
+  });
+}
+
 String partnerDistanceText(double km) {
   if (km < 1) {
     final meters = (km * 1000).round();

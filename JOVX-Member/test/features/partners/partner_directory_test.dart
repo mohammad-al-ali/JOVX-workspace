@@ -6,6 +6,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart'
+    show FlutterMap, TileCoordinates, TileLayer, TileProvider;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_api_client/jovx_api_client.dart' as spring;
 import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
@@ -18,7 +20,9 @@ import 'package:jovx_flutter_clean/features/partners/domain/partner_directory.da
 import 'package:jovx_flutter_clean/features/partners/domain/partner_favourites_repository.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/partner_directory_controller.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/partner_tier_frame.dart';
+import 'package:jovx_flutter_clean/features/partners/presentation/partner_details_screen.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/partners_screen.dart';
+import 'package:jovx_flutter_clean/features/partners/presentation/widgets/partners_map_sheet.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/widgets/partners_category_rail.dart';
 import 'package:jovx_flutter_clean/core/widgets/jovx_error_state.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/jovx_partner_card.dart';
@@ -133,6 +137,22 @@ PartnerSummary _legacy(
         longitude: null,
       ),
   ],
+);
+
+/// Map tiles that draw nothing and ask no network.
+class _NoTiles extends TileProvider {
+  @override
+  ImageProvider getImage(TileCoordinates coordinates, TileLayer options) =>
+      MemoryImage(
+        base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+        ),
+      );
+}
+
+TileLayer _tiles() => TileLayer(
+  urlTemplate: 'https://tiles.test/{z}/{x}/{y}.png',
+  tileProvider: _NoTiles(),
 );
 
 /// One request the page made.
@@ -1715,6 +1735,7 @@ void main() {
               body: PartnersScreen(
                 controller: controller,
                 directoryController: listing,
+                mapTiles: _tiles(),
                 activeTab: activeTab,
               ),
             ),
@@ -3155,6 +3176,223 @@ void main() {
         expect(entries, hasLength(44));
         expect(entries.first.storeIds, ['s00', 's30']);
         expect(countLine(tester).data, '44 شريكاً');
+      });
+
+      group('the map', () {
+        PartnersMapSheet sheet(WidgetTester tester) =>
+            tester.widget<PartnersMapSheet>(find.byType(PartnersMapSheet));
+
+        Future<void> openMap(WidgetTester tester) async {
+          await tester.tap(find.byKey(const Key('partners-map')));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 100));
+          // The map fits its camera on its first frame.
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+
+        Finder pin(String id) => find.byKey(ValueKey('partners-map-pin-$id'));
+
+        testWidgets('asks for every store of the filters, not only the pages '
+            'loaded, in the default order with the same location', (
+          tester,
+        ) async {
+          final repo = forty5();
+          await pump(tester, repo, location: (33.5, 36.3));
+          // Only the first page of 20 is on the page.
+          expect(listing.shown, hasLength(20));
+          await listing.apply(const DirectoryFilters(sort: DirectorySort.nearest));
+          await settle(tester);
+          final before = repo.calls.length;
+
+          await openMap(tester);
+          final asked = repo.calls.skip(before).toList();
+          expect(asked, hasLength(1), reason: '45 stores fit one page of 50');
+          expect(asked.single.offset, 0);
+          expect(asked.single.limit, 50);
+          expect(asked.single.filters.sort, DirectorySort.recommended);
+          expect((asked.single.latitude, asked.single.longitude), (33.5, 36.3));
+          expect(sheet(tester).map.stores, hasLength(45));
+          // The page itself kept its own list.
+          expect(listing.shown, hasLength(20));
+          expect(listing.filters.sort, DirectorySort.nearest);
+          // One pin per store (all at one place: one camera, all built).
+          expect(find.byType(FlutterMap), findsOneWidget);
+          expect(find.byIcon(Icons.location_on), findsNWidgets(45));
+          expect(tester.takeException(), isNull);
+        });
+
+        testWidgets('keeps the search and category of the page', (tester) async {
+          final repo = forty5(
+            searches: {
+              'شاورما': [_store('hit')],
+            },
+          );
+          await pump(tester, repo);
+          await listing.search('شاورما');
+          await tester.pump(const Duration(milliseconds: 400));
+          await settle(tester);
+          final before = repo.calls.length;
+
+          await openMap(tester);
+          final asked = repo.calls.skip(before).toList();
+          expect(asked.single.filters.text, 'شاورما');
+          expect(sheet(tester).map.stores.map((s) => s.id), ['hit']);
+        });
+
+        testWidgets('pins sit on the Spring coordinates, not the old '
+            'branch\'s, and a partner with two stores has two pins', (
+          tester,
+        ) async {
+          final repo = _Directory([
+            DirectoryPage([
+              DirectoryStore(
+                id: 's1',
+                name: 'متجر s1',
+                latitude: 33.5,
+                longitude: 36.3,
+              ),
+              DirectoryStore(
+                id: 's2',
+                name: 'متجر s2',
+                latitude: 33.5,
+                longitude: 36.3,
+              ),
+            ], total: 2),
+          ]);
+          // The old catalog has both as branches of one partner, with pins in
+          // another country, or none.
+          final legacy = [
+            PartnerSummary(
+              id: 'p1',
+              slug: 'p1',
+              name: 'مطعم',
+              category: 'الطعام',
+              discount: 5,
+              imageUrl: '',
+              description: '',
+              location: '',
+              featured: false,
+              branches: const [
+                PartnerBranch(
+                  id: 's1',
+                  name: 'x',
+                  city: '',
+                  address: '',
+                  latitude: 10,
+                  longitude: 10,
+                ),
+                PartnerBranch(
+                  id: 's2',
+                  name: 'y',
+                  city: '',
+                  address: '',
+                  latitude: null,
+                  longitude: null,
+                ),
+              ],
+            ),
+          ];
+          await pump(tester, repo, legacy: legacy);
+          await openMap(tester);
+          expect(pin('s1'), findsOneWidget);
+          expect(pin('s2'), findsOneWidget);
+          expect(find.byIcon(Icons.location_on), findsNWidgets(2));
+        });
+
+        testWidgets('«فتح الشريك» opens the partner with all its stores, also '
+            'ones on a page not loaded', (tester) async {
+          // 45 stores; the partner's two are far from each other and from
+          // the rest, so their pins can be tapped.
+          final far = {'s30': (35.0, 38.0), 's31': (31.0, 34.0)};
+          final repo = _Directory([
+            DirectoryPage([
+              for (var i = 0; i < 45; i++)
+                DirectoryStore(
+                  id: 's$i',
+                  name: 'متجر s$i',
+                  latitude: far['s$i']?.$1 ?? 33.0,
+                  longitude: far['s$i']?.$2 ?? 36.0,
+                ),
+            ], total: 45),
+          ]);
+          final legacy = [
+            _legacy('p-multi', 'متجر s30', branches: ['s30', 's31']),
+          ];
+          await pump(tester, repo, legacy: legacy);
+          expect(listing.shown!.map((s) => s.id), isNot(contains('s30')));
+          await openMap(tester);
+
+          await tester.tap(pin('s30'));
+          await tester.pump();
+          await tester.tap(find.byKey(const Key('partners-map-open')));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 500));
+          final page = tester.widget<PartnerDetailsScreen>(
+            find.byType(PartnerDetailsScreen),
+          );
+          expect(page.partner.id, 'p-multi');
+          expect(page.springStores!.map((s) => s.id), ['s30', 's31']);
+        });
+
+        testWidgets('a server without the directory shows the legacy '
+            'partners\' branches that have a pin', (tester) async {
+          final repo = _Directory(const [], unavailable: true);
+          final legacy = [
+            PartnerSummary(
+              id: 'p1',
+              slug: 'p1',
+              name: 'مطعم',
+              category: 'الطعام',
+              discount: 5,
+              imageUrl: '',
+              description: '',
+              location: '',
+              featured: false,
+              branches: const [
+                PartnerBranch(
+                  id: 'b1',
+                  name: 'x',
+                  city: 'دمشق',
+                  address: 'المزة',
+                  latitude: 33.5,
+                  longitude: 36.3,
+                ),
+                PartnerBranch(
+                  id: 'b2',
+                  name: 'y',
+                  city: '',
+                  address: '',
+                  latitude: null,
+                  longitude: null,
+                ),
+              ],
+            ),
+          ];
+          await pump(tester, repo, legacy: legacy);
+          expect(listing.ready, isFalse);
+          await openMap(tester);
+          expect(pin('b1'), findsOneWidget);
+          expect(pin('b2'), findsNothing);
+          await tester.tap(pin('b1'));
+          await tester.pump();
+          expect(find.text('دمشق — المزة'), findsOneWidget);
+        });
+
+        testWidgets('a failing read shows the error, and retry asks again', (
+          tester,
+        ) async {
+          final repo = forty5();
+          await pump(tester, repo);
+          repo.failOffsets.add(0);
+          await openMap(tester);
+          expect(find.byKey(const Key('partners-map-failed')), findsOneWidget);
+
+          await tester.tap(find.byKey(const Key('jovx-error-retry')));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 100));
+          expect(find.byKey(const Key('partners-map-failed')), findsNothing);
+          expect(find.byType(FlutterMap), findsOneWidget);
+        });
       });
 
       testWidgets('the number of partners shows only once the whole list is '
