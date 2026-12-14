@@ -25,6 +25,17 @@ final class JdbcAccountDirectory implements AccountDirectory {
         return result;
     }
     public List<UUID> search(String role,String text,int limit){
+        return find(role,text,Math.max(1,Math.min(limit,100)));
+    }
+    public Set<UUID> searchAll(String role,String text){
+        return new LinkedHashSet<>(find(role,text,null));
+    }
+    public Set<UUID> pending(String role){
+        return new LinkedHashSet<>(jdbc.query("SELECT u.id FROM users u JOIN roles r ON r.id=u.role_id WHERE r.\"key\"=? AND u.status='PENDING'",
+            (r,i)->UUID.fromString(r.getString(1).strip()),role));
+    }
+    /** Newest first; a null limit means every match. */
+    private List<UUID> find(String role,String text,Integer limit){
         if(text==null || text.isBlank()) return List.of();
         String name=text.strip().toLowerCase(Locale.ROOT).replace("\\","\\\\").replace("%","\\%").replace("_","\\_");
         String digits=text.replaceAll("[^0-9]","");
@@ -32,10 +43,10 @@ final class JdbcAccountDirectory implements AccountDirectory {
         if(digits.startsWith("00")) digits=digits.substring(2);
         else if(digits.startsWith("0")) digits=digits.substring(1);
         String phone=digits.length()>=3?"%"+digits+"%":null;
-        return jdbc.query("""
+        String sql="""
             SELECT u.id FROM users u JOIN roles r ON r.id=u.role_id
             WHERE r.\"key\"=? AND u.status<>'DELETED' AND (lower(u.name) LIKE ? ESCAPE '\\' OR (CAST(? AS varchar) IS NOT NULL AND u.phone_e164 LIKE ?))
-            ORDER BY u.created_at DESC LIMIT ?
-            """,(r,i)->UUID.fromString(r.getString(1)),role,"%"+name+"%",phone,phone,Math.max(1,Math.min(limit,100)));
+            ORDER BY u.created_at DESC""" + (limit==null?"":" LIMIT "+limit);
+        return jdbc.query(sql,(r,i)->UUID.fromString(r.getString(1).strip()),role,"%"+name+"%",phone,phone);
     }
 }

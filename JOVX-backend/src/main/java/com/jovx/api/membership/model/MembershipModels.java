@@ -2,6 +2,7 @@ package com.jovx.api.membership.model;
 
 import java.time.*;
 import java.time.temporal.ChronoUnit;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -25,6 +26,21 @@ public final class MembershipModels {
       UUID id, String name, long priceAmount, String currency, int durationMonths, int familySlots, boolean active) {}
 
   public record Member(UUID accountId, String memberNumber, UUID planId, Instant startsAt, Instant expiresAt) {}
+
+  /** What staff narrow the member list by; null parts do not filter. Combined with AND. */
+  public record MemberListFilter(
+      String query, MembershipState state, Boolean activated, CardStatus cardStatus, UUID planId) {}
+
+  /**
+   * What the staff member list asks of the database. Every part is optional (null) and parts combine with AND.
+   * Identity facts (name, phone, activation) belong to the security module, so they arrive as account-id sets:
+   * {@code identityMatches} (null without a search text) are the accounts whose name or phone matches it, and
+   * {@code pending} (null unless filtering on activation) are the member accounts that have not been activated.
+   * {@code number} is the sanitized part of the search text that can match a member number.
+   */
+  public record MemberFilter(
+      String number, Set<UUID> identityMatches, MembershipState state, Instant now, UUID planId,
+      CardStatus card, Boolean activated, Set<UUID> pending) {}
 
   public record Card(
       UUID id, String code, String batch, CardStatus status, UUID member,

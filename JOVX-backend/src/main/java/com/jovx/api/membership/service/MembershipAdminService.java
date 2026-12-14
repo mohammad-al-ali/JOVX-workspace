@@ -20,6 +20,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Profile("local-postgres")
 public class MembershipAdminService {
   static final String PERMISSION = "member.manage";
+  /** The role key the security module gives member accounts. */
+  private static final String MEMBER_ROLE = "MEMBER";
   /** Batch label of cards recorded at the moment of sale, without prior stock registration. */
   static final String DIRECT_SALE_BATCH = "بيع مباشر";
   private final MembershipRepository repository;
@@ -224,24 +226,37 @@ public class MembershipAdminService {
 
   // ---- reads ----
 
-  public List<MemberSummary> search(UUID actor, UUID sid, String query) {
+  /** Rows a page returns when the caller does not ask (what the unpaged list returned before paging existed). */
+  public static final int DEFAULT_PAGE = 50;
+  /** The most rows one page may hold, as for the partners list. */
+  public static final int MAX_PAGE = 100;
+  /** Only members with a card can have these (an IN_STOCK card has no member). */
+  private static final Set<CardStatus> MEMBER_CARD_STATUSES = EnumSet.of(CardStatus.ASSIGNED, CardStatus.SUSPENDED);
+
+  /**
+   * One page of members, newest first. Search text, membership state, activation, card status and plan combine
+   * with AND and are applied by the database over the whole member base, so a page is a slice of the filtered
+   * set, never a filtered slice. Name and phone live in the security module: its matching accounts (and, for the
+   * activation filter, its pending accounts) come back as id sets that the member query then intersects with.
+   */
+  public List<MemberSummary> search(UUID actor, UUID sid, MemberListFilter criteria, int offset, int limit) {
+    if (offset < 0 || limit < 1 || limit > MAX_PAGE) throw fail(Kind.INVALID, "INVALID_REQUEST");
+    if (criteria.cardStatus() != null && !MEMBER_CARD_STATUSES.contains(criteria.cardStatus()))
+      throw fail(Kind.INVALID, "INVALID_REQUEST");
     return tx.execute(s -> {
       access.require(actor, sid, PERMISSION);
-      List<Member> found;
-      if (query == null || query.isBlank()) found = repository.recentMembers(50);
-      else {
-        var byNumber = repository.membersByNumber(query.strip(), 50);
-        var byAccount = repository.members(directory.search("MEMBER", query, 50));
-        var merged = new LinkedHashMap<UUID, Member>();
-        for (var m : byNumber) merged.put(m.accountId(), m);
-        for (var m : byAccount) merged.putIfAbsent(m.accountId(), m);
-        found = new ArrayList<>(merged.values());
-      }
+      Instant now = clock.instant();
+      String text = criteria.query() == null || criteria.query().isBlank() ? null : criteria.query().strip();
+      var filter = new MemberFilter(
+          text == null ? null : numberPart(text),
+          text == null ? null : directory.searchAll(MEMBER_ROLE, text),
+          criteria.state(), now, criteria.planId(), criteria.cardStatus(), criteria.activated(),
+          criteria.activated() == null ? null : directory.pending(MEMBER_ROLE));
+      var found = repository.memberPage(filter, offset, limit);
       var ids = found.stream().map(Member::accountId).toList();
       var people = directory.summaries(ids);
       var cards = repository.cardsOf(ids);
       var plans = planNames();
-      Instant now = clock.instant();
       return found.stream().map(m -> {
         var who = people.get(m.accountId());
         var card = cards.get(m.accountId());
@@ -251,6 +266,12 @@ public class MembershipAdminService {
             card == null ? null : card.status());
       }).toList();
     });
+  }
+
+  /** The characters a member number is made of; null when the text has none (a name in Arabic, say). */
+  private static String numberPart(String text) {
+    String part = text.replaceAll("[^A-Za-z0-9-]", "");
+    return part.isEmpty() ? null : part;
   }
 
   public MemberDetail detail(UUID actor, UUID sid, UUID memberId) {

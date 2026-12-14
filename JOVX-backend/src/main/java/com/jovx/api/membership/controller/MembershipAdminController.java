@@ -1,10 +1,11 @@
 package com.jovx.api.membership.controller;
 
 import com.jovx.api.membership.dto.MembershipDtos.*;
-import com.jovx.api.membership.model.MembershipModels.CardStatus;
+import com.jovx.api.membership.model.MembershipModels.*;
 import com.jovx.api.membership.service.MembershipAdminService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
 import java.util.*;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
@@ -53,8 +54,25 @@ public class MembershipAdminController {
   }
 
   @GetMapping("/api/v1/admin/members")
-  public List<MemberSummary> members(JwtAuthenticationToken a, @RequestParam(required = false) String q) {
-    return service.search(id(a), sid(a), q);
+  @Operation(summary = "List members, newest first, one page at a time",
+      description = "Filters are optional and combine with AND: q (name, phone or member number), state"
+          + " (ACTIVE while the expiry is in the future, EXPIRED from the expiry instant on), activated (true once"
+          + " the member has set a first PIN with the card), cardStatus (ASSIGNED or SUSPENDED) and planId."
+          + " Order is newest member first, then by id, so pages never repeat or skip a row. The page is"
+          + " offset/limit (default 0/50, limit 1..100); ask for limit+1 rows to know whether a next page exists."
+          + " Without parameters the answer is the 50 newest members. 400 for an invalid value.")
+  public List<MemberSummary> members(
+      JwtAuthenticationToken a,
+      @RequestParam(required = false) @Size(max = 100) String q,
+      @RequestParam(required = false) @Pattern(regexp = "ACTIVE|EXPIRED") String state,
+      @RequestParam(required = false) Boolean activated,
+      @RequestParam(required = false) @Pattern(regexp = "ASSIGNED|SUSPENDED") String cardStatus,
+      @RequestParam(required = false) UUID planId,
+      @RequestParam(defaultValue = "0") @Min(0) int offset,
+      @RequestParam(defaultValue = "50") @Min(1) @Max(100) int limit) {
+    var filter = new MemberListFilter(q, state == null ? null : MembershipState.valueOf(state), activated,
+        cardStatus == null ? null : CardStatus.valueOf(cardStatus), planId);
+    return service.search(id(a), sid(a), filter, offset, limit);
   }
 
   @PostMapping("/api/v1/admin/members")

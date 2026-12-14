@@ -24,6 +24,8 @@ public final class MembershipRepository {
       "id,name_ar,price_amount,currency,duration_months,family_slots,active";
   private static final String MEMBER_COLUMNS =
       "account_id,member_number,plan_id,starts_at,expires_at";
+  /** One array parameter of account ids, compared as the char(36) column itself so its primary key can be used. */
+  private static final String ACCOUNT_ARRAY = "CAST(? AS char(36)[])";
   private static final String NOT_DELETED = "deleted_at IS NULL";
   private static final String CARD_COLUMNS =
       "id,code,batch_label,status,member_account_id,registered_at,assigned_at,suspended_at";
@@ -201,12 +203,6 @@ public final class MembershipRepository {
         (r, i) -> UUID.fromString(r.getString(1).strip()), number));
   }
 
-  public List<Member> membersByNumber(String fragment, int limit) {
-    return jdbc.query("SELECT " + MEMBER_COLUMNS + " FROM members WHERE member_number ILIKE ? AND " + NOT_DELETED
-            + " ORDER BY created_at DESC LIMIT ?",
-        MEMBER, "%" + fragment.replaceAll("[^A-Za-z0-9-]", "") + "%", limit);
-  }
-
   public List<Member> members(Collection<UUID> accounts) {
     if (accounts.isEmpty()) return List.of();
     var keys = accounts.stream().map(UUID::toString).distinct().toList();
@@ -215,9 +211,51 @@ public final class MembershipRepository {
         MEMBER, keys.toArray());
   }
 
-  public List<Member> recentMembers(int limit) {
-    return jdbc.query("SELECT " + MEMBER_COLUMNS + " FROM members WHERE " + NOT_DELETED + " ORDER BY created_at DESC LIMIT ?",
-        MEMBER, limit);
+  /**
+   * One page of the staff member list, newest member first. The order ends in the account id so that two members
+   * created at the same instant keep a fixed place and consecutive pages never repeat or skip a row.
+   */
+  public List<Member> memberPage(MemberFilter f, int offset, int limit) {
+    var where = new ArrayList<String>();
+    var args = new ArrayList<Object>();
+    where.add(NOT_DELETED);
+    if (f.identityMatches() != null) {
+      // The search text: a part of the member number, or an account whose name or phone matches.
+      var any = new ArrayList<String>();
+      if (f.number() != null) { any.add("m.member_number ILIKE ?"); args.add("%" + f.number() + "%"); }
+      if (!f.identityMatches().isEmpty()) { any.add("m.account_id = ANY (" + ACCOUNT_ARRAY + ")"); args.add(ids(f.identityMatches())); }
+      where.add(any.isEmpty() ? "FALSE" : "(" + String.join(" OR ", any) + ")");
+    }
+    if (f.state() != null) {
+      // Terms.state: ACTIVE while now is before the expiry, EXPIRED from the expiry instant on.
+      where.add(f.state() == MembershipState.ACTIVE ? "m.expires_at > ?" : "m.expires_at <= ?");
+      args.add(ts(f.now()));
+    }
+    if (f.planId() != null) { where.add("m.plan_id = ?"); args.add(f.planId().toString()); }
+    if (f.card() != null) {
+      where.add("EXISTS (SELECT 1 FROM member_cards c WHERE c.member_account_id = m.account_id AND c.status = ?)");
+      args.add(f.card().name());
+    }
+    if (f.activated() != null) {
+      String pending = "m.account_id = ANY (" + ACCOUNT_ARRAY + ")";
+      where.add(f.activated() ? "NOT (" + pending + ")" : pending);
+      args.add(ids(f.pending()));
+    }
+    args.add(Math.max(0, offset));
+    args.add(Math.max(1, Math.min(limit, 100)));
+    String sql = "SELECT " + MEMBER_COLUMNS + " FROM members m WHERE " + String.join(" AND ", where)
+        + " ORDER BY m.created_at DESC, m.account_id DESC OFFSET ? LIMIT ?";
+    return jdbc.query(sql, ps -> {
+      int i = 1;
+      for (Object a : args) {
+        if (a instanceof String[] keys) ps.setArray(i++, ps.getConnection().createArrayOf("varchar", keys));
+        else ps.setObject(i++, a);
+      }
+    }, MEMBER);
+  }
+
+  private static String[] ids(Collection<UUID> accounts) {
+    return accounts.stream().map(UUID::toString).toArray(String[]::new);
   }
 
   public void updateTerm(UUID member, UUID plan, Instant expiresAt) {
