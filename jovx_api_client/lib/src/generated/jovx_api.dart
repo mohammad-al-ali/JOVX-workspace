@@ -19,6 +19,7 @@ import 'exports.dart'
         LegalDocumentControllerClient,
         MemberControllerClient,
         MemberLocationControllerClient,
+        MemberPartnerControllerClient,
         MemberRatingControllerClient,
         MemberSupportControllerClient,
         MembershipAdminControllerClient,
@@ -91,6 +92,8 @@ final class JovxApi {
       clients.MemberControllerClient(_client);
   late final clients.MemberLocationControllerClient memberLocationController =
       clients.MemberLocationControllerClient(_client);
+  late final clients.MemberPartnerControllerClient memberPartnerController =
+      clients.MemberPartnerControllerClient(_client);
   late final clients.MemberRatingControllerClient memberRatingController =
       clients.MemberRatingControllerClient(_client);
   late final clients.MemberSupportControllerClient memberSupportController =

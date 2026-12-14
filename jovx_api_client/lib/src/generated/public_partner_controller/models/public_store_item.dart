@@ -78,6 +78,9 @@ class const PublicStoreItem({
   )
   final int? ratingCount,
 
+  /// Whether the signed-in account marked the store's partner as a favourite (so every store of a favourite partner is one). Only GET /member/stores sends it; GET /public/stores leaves it out.
+  @JsonKey(disallowNullValue: true, includeIfNull: false) final bool? favourite,
+
   @JsonKey(
     readValue: PublicStoreItem._extras,
     fromJson: PublicStoreItem._readExtras,
@@ -107,6 +110,7 @@ class const PublicStoreItem({
     "partnerId",
     "ratingAverage",
     "ratingCount",
+    "favourite",
   };
 
   factory PublicStoreItem.fromJson(Map<String, Object?> json) =>
