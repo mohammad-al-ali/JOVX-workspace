@@ -5,15 +5,6 @@ abstract final class JovxPartnersPageStrings {
   static const all = 'الكل';
   static const featured = 'مميزون';
 
-  // Filter button and sheet.
-  static const filter = 'فلترة الشركاء';
-  static const filterTitle = 'فلترة النتائج';
-  static const tierTitle = 'المستوى';
-  static const tierAny = 'كل المستويات';
-  static const tierGold = 'ذهبي';
-  static const tierSilver = 'فضي';
-  static const tierBronze = 'برونزي';
-
   // Headings between the tiers in the list.
   static const tierSectionGold = 'الشركاء الذهبيون';
   static const tierSectionSilver = 'الشركاء الفضيون';
@@ -23,11 +14,9 @@ abstract final class JovxPartnersPageStrings {
   static const tierSectionCollapsed = 'مطوي';
   static const tierSectionCollapseHint = 'اضغط لطي القسم';
   static const tierSectionExpandHint = 'اضغط لفتح القسم';
-  static const openNow = 'مفتوح الآن';
+
+  // The heart beside the search box.
   static const favoritesOnly = 'المفضلة فقط';
-  static const apply = 'تطبيق';
-  static const clearAll = 'مسح الكل';
-  static const removeFilter = 'إزالة الفلتر';
 
   // Sort.
   static const sortTitle = 'ترتيب الشركاء';
@@ -60,9 +49,10 @@ abstract final class JovxPartnersPageStrings {
   // States.
   static const loadFailedTitle = 'تعذر تحميل الشركاء';
   static const loadFailedMessage = 'تحقق من الاتصال ثم أعد المحاولة.';
+  static const moreFailed = 'تعذر تحميل المزيد من الشركاء';
   static const retry = 'إعادة المحاولة';
   static const emptyTitle = 'ما لقينا نتائج مطابقة';
-  static const emptySubtitle = 'جرّب تصنيفاً آخر أو امسح الفلاتر.';
+  static const emptySubtitle = 'جرّب تصنيفاً آخر أو غيّر كلمة البحث.';
   static const favoritesEmptyTitle = 'المفضلة فاضية حالياً';
   static const favoritesEmptySubtitle = 'اضغط القلب على أي شريك حتى تحفظه هون.';
 }

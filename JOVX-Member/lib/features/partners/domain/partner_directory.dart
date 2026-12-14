@@ -96,8 +96,10 @@ class StoreCategory {
 /// How the server orders the stores. The page offers exactly these three, in
 /// this order (owner decision 2026-12-14).
 enum DirectorySort {
-  /// The server's own order ("الكل" in the sheet): gold, silver, bronze, then
-  /// regular, with daily turns inside each tier. Nothing is sent for it.
+  /// "الكل" in the sheet. On the page's original state the server shuffles the
+  /// partners with the listing's seed; anywhere else it is the server's own
+  /// order: gold, silver, bronze, then regular, with daily turns inside each
+  /// tier. See [DirectoryFilters.isRandomListing].
   recommended,
 
   /// Needs the member's location.
@@ -105,17 +107,20 @@ enum DirectorySort {
   discount,
 }
 
-/// Which tiers the list keeps.
-enum DirectoryTierFilter { any, featured, gold, silver, bronze }
+/// Which tiers the list keeps. The «مميزون» chip is the only way to narrow by
+/// tier (owner decision 2026-12-14).
+enum DirectoryTierFilter { any, featured }
 
 /// What the member asked the partners list for. Everything here is applied by
 /// the server.
 class DirectoryFilters {
+  /// The largest seed the server accepts for `sort=RANDOM`.
+  static const maxSeed = 2147483647;
+
   /// Search text: store name, category or product name.
   final String text;
   final String? categoryId;
   final DirectoryTierFilter tier;
-  final bool openNow;
   final DirectorySort sort;
 
   /// Only the partners the signed-in account marked as favourites. The server
@@ -126,32 +131,38 @@ class DirectoryFilters {
     this.text = '',
     this.categoryId,
     this.tier = DirectoryTierFilter.any,
-    this.openNow = false,
     this.sort = DirectorySort.recommended,
     this.favouritesOnly = false,
   });
 
-  /// Nothing asked: the whole list in the recommended order.
-  bool get isDefault =>
+  /// The one place that says whether the partners come in a random order that
+  /// changes with every refresh (owner decision 2026-12-14): the page's
+  /// original state, that is «الكل» with the «الكل» order, no search text and
+  /// favourites off. Every other list keeps the server's own order.
+  bool get isRandomListing =>
       text.trim().isEmpty &&
       categoryId == null &&
       tier == DirectoryTierFilter.any &&
-      !openNow &&
       !favouritesOnly &&
       sort == DirectorySort.recommended;
+
+  /// The list comes in the server's default order, which groups the partners
+  /// by tier (gold, silver, bronze, regular): the only lists that may show a
+  /// heading per tier. The random list and the nearest and discount orders
+  /// mix the tiers.
+  bool get isTierOrdered =>
+      sort == DirectorySort.recommended && !isRandomListing;
 
   DirectoryFilters copyWith({
     String? text,
     String? Function()? categoryId,
     DirectoryTierFilter? tier,
-    bool? openNow,
     DirectorySort? sort,
     bool? favouritesOnly,
   }) => DirectoryFilters(
     text: text ?? this.text,
     categoryId: categoryId == null ? this.categoryId : categoryId(),
     tier: tier ?? this.tier,
-    openNow: openNow ?? this.openNow,
     sort: sort ?? this.sort,
     favouritesOnly: favouritesOnly ?? this.favouritesOnly,
   );
@@ -162,25 +173,32 @@ class DirectoryFilters {
       other.text == text &&
       other.categoryId == categoryId &&
       other.tier == tier &&
-      other.openNow == openNow &&
       other.sort == sort &&
       other.favouritesOnly == favouritesOnly;
 
   @override
-  int get hashCode =>
-      Object.hash(text, categoryId, tier, openNow, sort, favouritesOnly);
+  int get hashCode => Object.hash(text, categoryId, tier, sort, favouritesOnly);
 }
 
 abstract interface class PartnerDirectoryRepository {
   /// The longest search text the server accepts.
   static const maxQueryLength = 100;
 
-  /// One page of stores. Without [filters] the server's own order: gold,
+  /// One page of stores, [limit] of them from [offset] (the repository's own
+  /// page size when null). Without [filters] the server's own order: gold,
   /// silver, bronze, then regular, with the daily turns inside each tier.
+  ///
+  /// [seed] (0 to [DirectoryFilters.maxSeed]) makes the page one of a random
+  /// listing, but only when [filters] are [DirectoryFilters.isRandomListing]:
+  /// the same seed gives the same order, so every page of one listing carries
+  /// the same one. Without a seed, or with other filters, it is ignored and
+  /// the server's own order stands.
   Future<DirectoryPage> stores({
     double? latitude,
     double? longitude,
     int offset = 0,
+    int? limit,
+    int? seed,
     DirectoryFilters filters = const DirectoryFilters(),
   });
 
@@ -213,17 +231,6 @@ class DirectoryEntry {
     this.storeIds = const [],
   });
 }
-
-/// The stores each card's partner page lists the products of, by card id:
-/// every store of the partner in [everyone], also when a filter (open now, a
-/// category, a search) leaves the card in [shown] with only some of them.
-Map<String, List<String>> partnerPageStoreIds({
-  required List<DirectoryEntry> everyone,
-  required List<DirectoryEntry> shown,
-}) => {
-  for (final entry in shown) entry.partner.id: entry.storeIds,
-  for (final entry in everyone) entry.partner.id: entry.storeIds,
-};
 
 /// Turns directory stores into grid entries, in the server's order.
 ///
