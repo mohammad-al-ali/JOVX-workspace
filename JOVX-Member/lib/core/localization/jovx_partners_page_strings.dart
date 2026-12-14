@@ -40,6 +40,10 @@ abstract final class JovxPartnersPageStrings {
 
   // Cards.
   static const distanceUnknown = 'المسافة غير محددة';
+
+  /// The capsule on a card that knows the distance: «يبعد 1.2 كم». [distance]
+  /// is the text of `partnerDistanceText` («850 م», «1.2 كم»).
+  static String distanceAway(String distance) => 'يبعد $distance';
   static const addFavorite = 'إضافة للمفضلة';
   static const removeFavorite = 'إزالة من المفضلة';
   static const signInForFavorites = 'سجّل دخولك حتى تعرض المفضلة.';

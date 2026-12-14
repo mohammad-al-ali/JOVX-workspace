@@ -1,9 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_component_metrics.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../../core/localization/jovx_card_strings.dart';
+import '../../../core/localization/jovx_partners_page_strings.dart';
 import '../../../core/widgets/jovx_media_frame.dart';
 import '../../catalog/data/catalog_repository.dart';
 import '../../partner_ratings/presentation/partner_rating_badge.dart';
@@ -13,8 +16,15 @@ import 'partner_card_parts.dart';
 import 'partner_tier_frame.dart';
 
 /// The one partner card of the app, on Home and on the Partners page: the
-/// cover picture in its tier frame with the discount and the favourite heart,
-/// then the name, one line about the partner and the rating line.
+/// cover picture in its tier frame with the discount, the favourite heart and,
+/// when the distance is known, the distance capsule, then the name, one line
+/// about the partner and the rating line.
+///
+/// The capsule («يبعد 1.2 كم») sits in the picture's top start corner: the
+/// heart is on the top end, the discount on the bottom start, and at the
+/// narrowest two-column card the bottom end has no room beside the discount.
+/// It is a solid pill that stays clear of the heart and, on a gold partner,
+/// below the crown. It never changes the card's height.
 ///
 /// Its height depends only on its width, the text size and [ratingLine], so a
 /// grid or a strip can size every card the same with [heightFor].
@@ -28,9 +38,12 @@ class JovxPartnerCard extends StatelessWidget {
   final PartnerTier? tier;
   final double discountPercent;
 
-  /// One line under the name, such as the category and branches or the
-  /// distance. Empty leaves the line blank.
+  /// One line under the name, such as the category. Empty leaves it blank.
   final String subtitle;
+
+  /// The distance to the partner in kilometres, from the server; null shows no
+  /// capsule.
+  final double? distanceKm;
   final double? ratingAverage;
   final int ratingCount;
 
@@ -51,6 +64,7 @@ class JovxPartnerCard extends StatelessWidget {
     required this.subtitle,
     required this.onTap,
     this.tier,
+    this.distanceKm,
     this.ratingAverage,
     this.ratingCount = 0,
     this.ratingLine = false,
@@ -65,12 +79,6 @@ class JovxPartnerCard extends StatelessWidget {
     final content = screenWidth - 32;
     return content < 305 ? content : (content - 10) / 2;
   }
-
-  /// The line under the name: the category, then the distance when known.
-  static String subtitleFor(String category, double? distanceKm) => [
-    if (category.trim().isNotEmpty) category.trim(),
-    if (distanceKm != null) partnerDistanceText(distanceKm),
-  ].join(' · ');
 
   /// The card's height at [width]: picture plus text.
   static double heightFor(
@@ -124,6 +132,13 @@ class JovxPartnerCard extends StatelessWidget {
                       bottom: 8 + inset,
                       start: 8 + inset,
                       child: _DiscountPill(discountPercent),
+                    ),
+                  if (distanceKm != null)
+                    _DistanceCapsule(
+                      distanceKm: distanceKm!,
+                      tier: tier,
+                      inset: inset,
+                      hasHeart: favorite != null,
                     ),
                   if (favorite != null)
                     PositionedDirectional(
@@ -215,6 +230,107 @@ class _DiscountPill extends StatelessWidget {
   );
 }
 
+/// «يبعد 1.2 كم» on a solid white pill, in the picture's top start corner.
+///
+/// Its text follows the text size up to x1.3 and is never wider than the room
+/// between the corner and the heart: beyond that it shrinks to fit, so the
+/// picture, which has a fixed height, never overflows. On a gold partner it
+/// starts below the crown. The heart's whole touch square (48) is kept free.
+class _DistanceCapsule extends StatelessWidget {
+  static const _gap = 4.0;
+  static const _maxTextScale = 1.3;
+
+  final double distanceKm;
+  final PartnerTier? tier;
+  final double inset;
+  final bool hasHeart;
+
+  const _DistanceCapsule({
+    required this.distanceKm,
+    required this.tier,
+    required this.inset,
+    required this.hasHeart,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final label = JovxPartnersPageStrings.distanceAway(
+      partnerDistanceText(distanceKm),
+    );
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final size = box.biggest;
+            final start = 8 + inset;
+            final top = tier == PartnerTier.gold
+                ? math.max(
+                    8 + inset,
+                    PartnerTierFramePainter.crownBottom(size) + 2,
+                  )
+                : 8 + inset;
+            final end = hasHeart
+                ? inset + JovxComponentMetrics.touchTarget + _gap
+                : 8 + inset;
+            final maxWidth = math.max(0.0, size.width - start - end);
+            return Stack(
+              children: [
+                PositionedDirectional(
+                  top: top,
+                  start: start,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: maxWidth),
+                    child: MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: _maxTextScale,
+                      child: Container(
+                        key: const Key('partner-card-distance'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: JovxColors.white,
+                          borderRadius: BorderRadius.circular(JovxRadii.pill),
+                          border: Border.all(color: JovxColors.lightGray),
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.location_on_rounded,
+                                size: 13,
+                                color: JovxColors.evergreen,
+                              ),
+                              const SizedBox(width: 2),
+                              Text(
+                                label,
+                                maxLines: 1,
+                                style: const TextStyle(
+                                  color: JovxColors.ink,
+                                  fontSize: 11,
+                                  height: 1.25,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
 class _FavoriteButton extends StatelessWidget {
   final bool favorite;
   final VoidCallback? onTap;
@@ -257,4 +373,3 @@ class _FavoriteButton extends StatelessWidget {
 String partnerCardPercent(double value) => value == value.roundToDouble()
     ? value.toStringAsFixed(0)
     : value.toStringAsFixed(1);
-

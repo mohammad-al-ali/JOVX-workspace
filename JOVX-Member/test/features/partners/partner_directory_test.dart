@@ -2082,10 +2082,15 @@ void main() {
         expect(latitude, 33.5);
         // Stores without coordinates last, as the server orders them.
         expect(shownNames(tester), ['متجر near', 'متجر far', 'متجر none']);
-        // The card's line is the category, then the distance when known.
-        expect(find.textContaining(' · 1.2 كم'), findsOneWidget);
-        expect(find.textContaining(' · 9.0 كم'), findsOneWidget);
-        expect(find.textContaining('كم'), findsNWidgets(2));
+        // The distance is the card's capsule when known; the subtitle under
+        // the name is the category only.
+        expect(find.text('يبعد 1.2 كم'), findsOneWidget);
+        expect(find.text('يبعد 9.0 كم'), findsOneWidget);
+        expect(
+          find.byKey(const Key('partner-card-distance')),
+          findsNWidgets(2),
+        );
+        expect(find.textContaining(' · '), findsNothing);
         expect(
           find.descendant(
             of: find.byKey(const Key('partners-sort')),
