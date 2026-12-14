@@ -4,31 +4,50 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.util.*;
-import java.util.function.Predicate;
 
 /**
- * Pure rules of the Home "Biggest discounts" list (owner decisions 2026-11-30).
+ * Pure rules of the Home "Biggest discounts" list: the owner decision of 2026-12-14, which replaces the
+ * list rules of 2026-11-30 (the category top slots and the category daily rotation are gone).
  *
- * <p>"Biggest" is the discount percent, (price - member price) / price, compared exactly. The list has
- * {@link #SLOTS} slots and at most one product per partner. Slots 1-3 belong to featured partners; the
- * slots they leave unused join the general slots. The first two general slots take the best product of
- * the two categories with the highest percent; the others walk the remaining categories in a daily
- * rotation so every category gets a turn. No category repeats among the general slots until every
- * category was used, then a second round starts with other partners.
+ * <ol>
+ *   <li>The list has {@link #SLOTS} places and each partner appears with one product only: the partner's
+ *       biggest discount ({@link #BIGGEST_FIRST}: higher exact percent, ties by the larger saving, then the
+ *       product id as text).
+ *   <li>{@link #TOP_SLOTS} places are fixed: they belong to the partners whose best product has the biggest
+ *       discount.
+ *   <li>The other {@link #TURN_SLOTS} places go in turns to all the remaining partners: every day
+ *       {@link #TURN_SLOTS} other partners enter, until every remaining partner has had a turn, then the
+ *       turns start again. No eligible partner is left out. The remaining partners are ordered by partner
+ *       id text and the day takes a window of that ring: it starts at index
+ *       {@code floorMod(day * TURN_SLOTS, n)} ({@code n} = remaining partners) and wraps round.
+ *   <li>The chosen products are shown from the biggest discount to the smallest, fixed and rotating mixed.
+ *   <li>The member's city comes first: the pools are in priority order (the member's city, then every other
+ *       city) and a later pool only fills the places the earlier ones left: for each pool, first the fixed
+ *       places still free (that pool's best partners), then the turn places still free (that pool's
+ *       remaining partners). A partner an earlier pool already placed is skipped. {@code day} is the
+ *       calendar day number (Syria time), so the list is the same for everyone during one day.
+ * </ol>
+ *
+ * <p>To change the split of places only {@link #TOP_SLOTS} and {@link #TURN_SLOTS} change.
+ *
+ * <p>Eligibility (visible, in stock, at or above the minimum percent) is decided before this class, see
+ * {@link #reachesFloor}. Featured partners are not part of the 2026-12-14 decision: how they enter this
+ * list must be decided again with the owner when they are wired, so there is no featured rule here.
  */
 public final class TopDiscounts {
   private TopDiscounts() {}
 
-  public static final int SLOTS = 8, FEATURED_SLOTS = 3, TOP_CATEGORY_SLOTS = 2;
+  /** Places that belong to the biggest discounts, and places that go in turns. The only two numbers to edit to change the split. */
+  public static final int TOP_SLOTS = 4, TURN_SLOTS = 4;
+
+  public static final int SLOTS = TOP_SLOTS + TURN_SLOTS;
 
   /** One eligible product, reduced to what the ranking needs. */
-  public record Offer(UUID productId, UUID partnerId, UUID categoryId, long priceAmount, long memberPriceAmount) {
+  public record Offer(UUID productId, UUID partnerId, long priceAmount, long memberPriceAmount) {
     long saving() {
       return priceAmount - memberPriceAmount;
     }
   }
-
-  public record Pick(Offer offer, boolean featured) {}
 
   /** Higher percent first; ties: the larger saving, then the product id as text (the SQL order). */
   public static final Comparator<Offer> BIGGEST_FIRST = ((Comparator<Offer>) (a, b) ->
@@ -49,71 +68,48 @@ public final class TopDiscounts {
         .compareTo(floorPercent.multiply(BigDecimal.valueOf(priceAmount))) >= 0;
   }
 
-  /**
-   * Fills the slots. {@code pools} are in priority order (the member's city, then every other city): a
-   * later pool only fills slots the earlier ones left empty. {@code day} is the calendar day number that
-   * drives both rotations, so the order is the same for everyone all day.
-   */
-  public static List<Pick> select(List<List<Offer>> pools, Predicate<UUID> featuredPartner, long day) {
-    var sorted = pools.stream().map(p -> p.stream().sorted(BIGGEST_FIRST).toList()).toList();
-    var picks = new ArrayList<Pick>();
-    var usedPartners = new HashSet<UUID>();
+  /** Fills the places and returns them biggest discount first. {@code pools} are in priority order, see the class rules. */
+  public static List<Offer> select(List<List<Offer>> pools, long day) {
+    var picks = new ArrayList<Offer>();
+    var placed = new HashSet<UUID>();
+    int fixedFree = TOP_SLOTS, turnFree = TURN_SLOTS;
 
-    for (var pool : sorted) {
-      int left = FEATURED_SLOTS - picks.size();
-      if (left <= 0) break;
-      var best = new TreeMap<String, Offer>(); // by partner id: the stable base order of the daily turns
-      for (var o : pool)
-        if (featuredPartner.test(o.partnerId()) && !usedPartners.contains(o.partnerId()))
-          best.putIfAbsent(o.partnerId().toString(), o);
-      var partners = List.copyOf(best.values());
-      var chosen = new ArrayList<Offer>();
-      for (int i = 0; i < Math.min(left, partners.size()); i++)
-        chosen.add(partners.size() <= left ? partners.get(i) : partners.get(turn(day, i, partners.size())));
-      chosen.sort(BIGGEST_FIRST);
-      for (var o : chosen) {
-        picks.add(new Pick(o, true));
-        usedPartners.add(o.partnerId());
-      }
-    }
+    for (var pool : pools) {
+      if (fixedFree + turnFree == 0) break;
+      var best = bestPerPartner(pool, placed);
 
-    int topLeft = TOP_CATEGORY_SLOTS;
-    var general = new ArrayList<Offer>();
-    for (var pool : sorted) {
-      var usedCategories = new HashSet<UUID>();
-      general.forEach(o -> usedCategories.add(o.categoryId()));
-      while (picks.size() < SLOTS) {
-        boolean freshRound = usedCategories.isEmpty();
-        int before = picks.size();
-        while (topLeft > 0 && picks.size() < SLOTS) {
-          var top = pool.stream()
-              .filter(o -> !usedPartners.contains(o.partnerId()) && !usedCategories.contains(o.categoryId())).findFirst();
-          if (top.isEmpty()) break;
-          take(top.get(), picks, general, usedPartners, usedCategories);
-          topLeft--;
-        }
-        var categories = pool.stream().map(Offer::categoryId).filter(c -> !usedCategories.contains(c))
-            .map(UUID::toString).distinct().sorted().toList();
-        for (int i = 0; i < categories.size() && picks.size() < SLOTS; i++) {
-          String category = categories.get(turn(day, i, categories.size()));
-          pool.stream().filter(o -> o.categoryId().toString().equals(category) && !usedPartners.contains(o.partnerId()))
-              .findFirst().ifPresent(o -> take(o, picks, general, usedPartners, usedCategories));
-        }
-        if (picks.size() == before && freshRound) break;
-        usedCategories.clear(); // every category had its turn: next round, other partners
-      }
+      var fixed = best.subList(0, Math.min(fixedFree, best.size()));
+      var remaining = new ArrayList<>(best.subList(fixed.size(), best.size()));
+      remaining.sort(Comparator.comparing(o -> o.partnerId().toString())); // the stable ring of the turns
+      var turns = window(remaining, turnFree, day);
+
+      for (var o : fixed) placed.add(o.partnerId());
+      for (var o : turns) placed.add(o.partnerId());
+      picks.addAll(fixed);
+      picks.addAll(turns);
+      fixedFree -= fixed.size();
+      turnFree -= turns.size();
     }
+    picks.sort(BIGGEST_FIRST);
     return List.copyOf(picks);
   }
 
-  private static int turn(long day, int step, int size) {
-    return (int) Math.floorMod(day + step, (long) size);
+  /** The best product of every partner of the pool that is not placed yet, biggest discount first. */
+  private static List<Offer> bestPerPartner(List<Offer> pool, Set<UUID> placed) {
+    var best = new LinkedHashMap<UUID, Offer>();
+    pool.stream().sorted(BIGGEST_FIRST).filter(o -> !placed.contains(o.partnerId()))
+        .forEach(o -> best.putIfAbsent(o.partnerId(), o));
+    return List.copyOf(best.values());
   }
 
-  private static void take(Offer o, List<Pick> picks, List<Offer> general, Set<UUID> usedPartners, Set<UUID> usedCategories) {
-    picks.add(new Pick(o, false));
-    general.add(o);
-    usedPartners.add(o.partnerId());
-    usedCategories.add(o.categoryId());
+  /** {@code places} entries of the ring starting at {@code floorMod(day * TURN_SLOTS, n)}, wrapping round; all of them when n <= places. */
+  private static List<Offer> window(List<Offer> ring, int places, long day) {
+    int n = ring.size();
+    if (n == 0 || places <= 0) return List.of();
+    int count = Math.min(places, n);
+    int start = (int) Math.floorMod(day * TURN_SLOTS, (long) n);
+    var chosen = new ArrayList<Offer>(count);
+    for (int i = 0; i < count; i++) chosen.add(ring.get((start + i) % n));
+    return chosen;
   }
 }
