@@ -108,17 +108,21 @@ public class PinRecoveryService {
     public IssuedRecoveryCode reset(String identifier, String typedCode, String newPin, String clientAddress) {
         if (newPin == null || !newPin.matches("[0-9]{6}")) throw new AuthFailure(400, "INVALID_PIN");
         String code = RecoveryCodeFormat.normalize(typedCode);
+        // A weak new PIN is answered only after the code was compared and the attempt counted, and the same
+        // whether the code was right (see attempt), so the refusal is neither a way round the check nor an oracle.
+        AuthFailure weak = AuthFailure.weakPinOrNull(newPin);
         // Before anything is read or counted: a busy answer says nothing and costs the caller no attempt.
         if (!acquire()) throw new AuthFailure(503, "RECOVERY_BUSY", BUSY_RETRY_SECONDS);
         try {
-            return attempt(identifier, code, newPin, clientAddress)
+            return attempt(identifier, code, newPin, weak, clientAddress)
                 .orElseThrow(() -> new AuthFailure(400, "INVALID_RECOVERY"));
         } finally {
             hashing.release();
         }
     }
 
-    private Optional<IssuedRecoveryCode> attempt(String identifier, String code, String newPin, String clientAddress) {
+    private Optional<IssuedRecoveryCode> attempt(String identifier, String code, String newPin, AuthFailure weak,
+        String clientAddress) {
         Account account = find(identifier);
         String subject = account != null ? account.id().toString() : unknown(identifier);
         String fromHere = "recovery-source:" + subject + "|" + clientAddress;
@@ -132,7 +136,9 @@ public class PinRecoveryService {
         boolean candidate = account != null && account.recoverable();
         String stored = codes.hashOf(candidate ? account.id() : NOBODY).orElse(null);
         String compared = candidate && !paused ? stored : null;
-        if (codes.matches(code, compared) && eligible(account)) {
+        boolean proven = codes.matches(code, compared) && eligible(account);
+        // A weak PIN is never stored: the attempt stays counted and audited like any other that changed nothing.
+        if (proven && weak == null) {
             String pinHash = pins.encode(newPin);
             boolean done = tx.execute(status -> {
                 // Both may have changed while hashing: look again under the account's lock.
@@ -150,6 +156,7 @@ public class PinRecoveryService {
             if (done) return Optional.of(new IssuedRecoveryCode(code));
         }
         codes.audit(account == null ? null : account.id(), paused ? LOCKED : FAILURE, null);
+        if (weak != null) throw weak;
         return Optional.empty();
     }
 

@@ -1,6 +1,7 @@
 package com.jovx.api.security.internal.web;
 
 import com.jovx.api.common.ApiError;
+import com.jovx.api.security.api.WeakPinException;
 import com.jovx.api.security.internal.sessions.AuthFailure;
 import com.jovx.api.security.internal.accounts.InternationalPhone;
 import org.springframework.context.annotation.Profile;
@@ -17,6 +18,9 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 @Profile("local-postgres")
 public class ApiErrors {
     @ExceptionHandler(AuthFailure.class) ResponseEntity<ApiError> auth(AuthFailure ex){return error(ex.status(),ex.code(),ex.retrySeconds());}
+    /** A new PIN on the owner's weak list; raised by the creation policy on every path that sets a PIN. */
+    @ExceptionHandler(WeakPinException.class)
+    ResponseEntity<ApiError> weakPin(){return error(400,WeakPinException.CODE,0);}
     @ExceptionHandler(InternationalPhone.InvalidPhoneNumber.class)
     ResponseEntity<ApiError> phone(){return error(400,"INVALID_PHONE_NUMBER",0);}
     @ExceptionHandler({MethodArgumentNotValidException.class,HttpMessageNotReadableException.class,IllegalArgumentException.class})

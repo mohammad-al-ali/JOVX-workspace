@@ -1,5 +1,6 @@
 package com.jovx.api.security.internal.accounts;
 
+import com.jovx.api.security.api.WeakPinException;
 import java.util.Map;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.DelegatingPasswordEncoder;
@@ -16,8 +17,16 @@ public final class SixDigitPinEncoder implements PasswordEncoder {
         return delegate.encode(pin);
     }
 
+    /**
+     * The policy for every PIN a person chooses (never for one that is only checked): exactly six digits,
+     * and not on the {@link WeakPins} list.
+     *
+     * @throws IllegalArgumentException when the PIN is malformed (the API answers INVALID_REQUEST)
+     * @throws WeakPinException when it is well formed but refused as weak (the API answers PIN_TOO_WEAK)
+     */
     public static void validateForCreation(CharSequence pin) {
         if (!valid(pin)) throw new IllegalArgumentException("PIN must contain exactly six digits");
+        if (WeakPins.isWeak(pin)) throw new WeakPinException();
     }
 
     @Override public boolean matches(CharSequence pin, String hash) {
