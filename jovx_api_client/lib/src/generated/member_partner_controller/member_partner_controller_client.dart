@@ -154,6 +154,7 @@ abstract class MemberPartnerControllerClient {
     int? limit,
     bool? openNow,
     bool? favouritesOnly,
+    int? seed,
   }) async {
     final _options = (options ?? Options()).copyWith(
       method: "GET",
@@ -176,6 +177,7 @@ abstract class MemberPartnerControllerClient {
         if (limit != null) "limit": limit,
         if (openNow != null) "openNow": openNow,
         if (favouritesOnly != null) "favouritesOnly": favouritesOnly,
+        if (seed != null) "seed": seed,
       },
       cancelToken: cancelToken,
     );
@@ -210,7 +212,7 @@ abstract class MemberPartnerControllerClient {
     /// FEATURED, GOLD, SILVER, BRONZE or REGULAR
     @Query('tier') String? tier,
 
-    /// DEFAULT, NEAREST, DISCOUNT_DESC or NAME
+    /// DEFAULT, NEAREST, DISCOUNT_DESC, NAME or RANDOM (RANDOM needs seed)
     @Query('sort') String? sort,
     @Query('lat') num? lat,
     @Query('lng') num? lng,
@@ -226,6 +228,9 @@ abstract class MemberPartnerControllerClient {
 
     /// true: only the stores of the partners this account marked.
     @Query('favouritesOnly') bool? favouritesOnly,
+
+    /// Seed of sort=RANDOM: an integer from 0 to 2147483647 (31 bits). The same seed gives the same order, so keep one seed for all the pages of one visit and take a new one to reshuffle. Required with RANDOM; ignored with any other sort, but still checked for range.
+    @Query('seed') int? seed,
   });
   Future<PartnerFavouriteIds> _partnerFavouriteIdsWithOptions({
     Map<String, Object?> extra = const {
@@ -372,6 +377,7 @@ class _MemberPartnerControllerClientWithOptions
     int? limit,
     bool? openNow,
     bool? favouritesOnly,
+    int? seed,
   }) {
     return options == null
         ? super.memberStores(
@@ -389,6 +395,7 @@ class _MemberPartnerControllerClientWithOptions
             limit: limit,
             openNow: openNow,
             favouritesOnly: favouritesOnly,
+            seed: seed,
           )
         : _memberStoresWithOptions(
             extra: extra,
@@ -405,6 +412,7 @@ class _MemberPartnerControllerClientWithOptions
             limit: limit,
             openNow: openNow,
             favouritesOnly: favouritesOnly,
+            seed: seed,
           );
   }
 
