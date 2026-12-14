@@ -139,6 +139,42 @@ class MemberPartnerServiceTest {
   }
 
   @Test
+  void theIdsOfTheFavouritesAreTheAccountsOwnInTheOrderOfTheirText() {
+    // UUID.compareTo puts a negative most-significant half first; the text order puts "ffff..." last.
+    UUID high = new UUID(-1, 7), low = new UUID(0, 9);
+    when(repository.partnersOf(MEMBER)).thenReturn(Set.of(PARTNER_C, high, PARTNER_A, low, PARTNER_B));
+
+    var ids = service.favouriteIds(MEMBER, SESSION, "MEMBER");
+
+    verify(actors).requireRole(MEMBER, SESSION, "MEMBER");
+    assertEquals(List.of(low, PARTNER_A, PARTNER_B, PARTNER_C, high), ids.partnerIds());
+    assertEquals(ids.partnerIds().stream().map(UUID::toString).sorted().toList(),
+        ids.partnerIds().stream().map(UUID::toString).toList());
+    verify(repository, only()).partnersOf(MEMBER);
+  }
+
+  @Test
+  void anAccountWithoutFavouritesGetsAnEmptyListOfIds() {
+    var ids = service.favouriteIds(MEMBER, SESSION, "MEMBER");
+
+    assertEquals(List.of(), ids.partnerIds());
+    verify(actors).requireRole(MEMBER, SESSION, "MEMBER");
+  }
+
+  @Test
+  void aFamilyAccountsFavouriteIdsAreSeparateFromTheMembers() {
+    UUID family = new UUID(1, 3), familySession = new UUID(1, 4);
+    when(repository.partnersOf(MEMBER)).thenReturn(Set.of(PARTNER_B, PARTNER_A));
+    when(repository.partnersOf(family)).thenReturn(Set.of(PARTNER_C));
+
+    assertEquals(List.of(PARTNER_A, PARTNER_B), service.favouriteIds(MEMBER, SESSION, "MEMBER").partnerIds());
+    assertEquals(List.of(PARTNER_C), service.favouriteIds(family, familySession, "FAMILY_MEMBER").partnerIds());
+
+    verify(actors).requireRole(family, familySession, "FAMILY_MEMBER");
+    verify(repository).partnersOf(family);
+  }
+
+  @Test
   void anActivePartnerWithAnActiveStoreBecomesAFavouriteAndMarkingItAgainIsTheSameWrite() {
     when(repository.listed(PARTNER_A)).thenReturn(true);
 
@@ -200,6 +236,7 @@ class MemberPartnerServiceTest {
   private List<Runnable> calls(String role) {
     return List.of(
         () -> service.stores(MEMBER, SESSION, role, true, null, null, null, null, null, null, null, null, null, null),
+        () -> service.favouriteIds(MEMBER, SESSION, role),
         () -> service.add(MEMBER, SESSION, role, PARTNER_A),
         () -> service.remove(MEMBER, SESSION, role, PARTNER_A));
   }

@@ -259,4 +259,10 @@ public final class PartnerDtos {
       @Schema(types = {"integer", "null"}, format = "int32") Integer ratingCount) {}
 
   public record FeaturedPartnerList(List<FeaturedPartnerItem> items) {}
+
+  /**
+   * The partners the signed-in account marked as favourites, whatever the partner's status now, ordered by the id
+   * as text. Empty when the account marked none.
+   */
+  public record PartnerFavouriteIds(List<UUID> partnerIds) {}
 }

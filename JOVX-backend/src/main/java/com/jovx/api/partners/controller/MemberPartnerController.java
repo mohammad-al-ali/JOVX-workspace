@@ -1,5 +1,6 @@
 package com.jovx.api.partners.controller;
 
+import com.jovx.api.partners.dto.PartnerDtos.PartnerFavouriteIds;
 import com.jovx.api.partners.dto.PartnerDtos.PublicStorePage;
 import com.jovx.api.partners.service.MemberPartnerService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -59,6 +60,17 @@ public class MemberPartnerController {
       @RequestParam(required = false) Boolean favouritesOnly) {
     return partners.stores(id(a), sid(a), role(a), favouritesOnly, q, cityId, categoryId, tier, sort, lat, lng, offset,
         limit, openNow);
+  }
+
+  @GetMapping("/api/v1/member/partner-favourites")
+  @Operation(operationId = "partnerFavouriteIds", summary = "The partners the signed-in account marked as favourites",
+      description = "The ids of every partner the signed-in MEMBER or FAMILY_MEMBER account marked, whatever the partner's"
+          + " status now (the set GET /member/stores uses for favourite), ordered by the id as text so the answer is"
+          + " stable. For the places that show a partner without GET /member/stores, such as the featured partners."
+          + " Each account has its own list; no paging and no filters; an account with none gets an empty list.")
+  @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
+  public PartnerFavouriteIds partnerFavouriteIds(JwtAuthenticationToken a) {
+    return partners.favouriteIds(id(a), sid(a), role(a));
   }
 
   @PutMapping(FAVOURITE)

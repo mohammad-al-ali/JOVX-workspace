@@ -16117,6 +16117,76 @@
         }
       }
     },
+    "/api/v1/member/partner-favourites" : {
+      "get" : {
+        "tags" : [ "member-partner-controller" ],
+        "summary" : "The partners the signed-in account marked as favourites",
+        "description" : "The ids of every partner the signed-in MEMBER or FAMILY_MEMBER account marked, whatever the partner's status now (the set GET /member/stores uses for favourite), ordered by the id as text so the answer is stable. For the places that show a partner without GET /member/stores, such as the featured partners. Each account has its own list; no paging and no filters; an account with none gets an empty list.",
+        "operationId" : "partnerFavouriteIds",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PartnerFavouriteIds"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/me" : {
       "get" : {
         "tags" : [ "member-controller" ],
@@ -23114,6 +23184,18 @@
           "createdAt" : {
             "type" : "string",
             "format" : "date-time"
+          }
+        }
+      },
+      "PartnerFavouriteIds" : {
+        "type" : "object",
+        "properties" : {
+          "partnerIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
           }
         }
       },

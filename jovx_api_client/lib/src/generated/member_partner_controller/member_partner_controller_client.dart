@@ -16,6 +16,7 @@ import 'package:retrofit/retrofit.dart'
 
 import '../public_partner_controller/models/public_store_page.dart'
     show PublicStorePage;
+import 'models/partner_favourite_ids.dart' show PartnerFavouriteIds;
 
 part 'member_partner_controller_client.g.dart';
 
@@ -226,6 +227,55 @@ abstract class MemberPartnerControllerClient {
     /// true: only the stores of the partners this account marked.
     @Query('favouritesOnly') bool? favouritesOnly,
   });
+  Future<PartnerFavouriteIds> _partnerFavouriteIdsWithOptions({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/v1/member/partner-favourites",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return PartnerFavouriteIds.fromJson(response.data as Map<String, Object?>);
+  }
+
+  /// The partners the signed-in account marked as favourites
+  ///
+  /// The ids of every partner the signed-in MEMBER or FAMILY_MEMBER account marked, whatever the partner's status now (the set GET /member/stores uses for favourite), ordered by the id as text so the answer is stable. For the places that show a partner without GET /member/stores, such as the featured partners. Each account has its own list; no paging and no filters; an account with none gets an empty list.
+  @GET('/api/v1/member/partner-favourites')
+  Future<PartnerFavouriteIds> partnerFavouriteIds({
+    @Extras()
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    @CancelRequest() CancelToken? cancelToken,
+    Options? options,
+  });
 }
 
 class _MemberPartnerControllerClientWithOptions
@@ -355,6 +405,35 @@ class _MemberPartnerControllerClientWithOptions
             limit: limit,
             openNow: openNow,
             favouritesOnly: favouritesOnly,
+          );
+  }
+
+  @override
+  Future<PartnerFavouriteIds> partnerFavouriteIds({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+  }) {
+    return options == null
+        ? super.partnerFavouriteIds(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+          )
+        : _partnerFavouriteIdsWithOptions(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
           );
   }
 }
