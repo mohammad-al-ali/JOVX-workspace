@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/design/jovx_colors.dart';
 import '../../../../core/localization/jovx_partners_page_strings.dart';
+import '../../../../core/widgets/jovx_sheet.dart';
 import '../../domain/partner_directory.dart';
 
 String sortLabel(DirectorySort sort) => switch (sort) {
@@ -22,40 +23,37 @@ IconData sortIcon(DirectorySort sort) => switch (sort) {
 Future<DirectorySort?> showPartnersSortSheet(
   BuildContext context, {
   required DirectorySort current,
-}) => showModalBottomSheet<DirectorySort>(
+}) => showJovxSheet<DirectorySort>(
   context: context,
-  showDragHandle: true,
-  builder: (context) => SafeArea(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text(
-            JovxPartnersPageStrings.sortTitle,
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 8),
-          for (final sort in DirectorySort.values)
-            ListTile(
-              key: ValueKey('partners-sort-${sort.name}'),
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(sortIcon(sort)),
-              title: Text(
-                sortLabel(sort),
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              trailing: sort == current
-                  ? const Icon(
-                      Icons.check_circle_rounded,
-                      color: JovxColors.emerald,
-                    )
-                  : null,
-              onTap: () => Navigator.pop(context, sort),
+  builder: (context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          JovxPartnersPageStrings.sortTitle,
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        for (final sort in DirectorySort.values)
+          ListTile(
+            key: ValueKey('partners-sort-${sort.name}'),
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(sortIcon(sort)),
+            title: Text(
+              sortLabel(sort),
+              style: const TextStyle(fontWeight: FontWeight.w600),
             ),
-        ],
-      ),
+            trailing: sort == current
+                ? const Icon(
+                    Icons.check_circle_rounded,
+                    color: JovxColors.emerald,
+                  )
+                : null,
+            onTap: () => Navigator.pop(context, sort),
+          ),
+      ],
     ),
   ),
 );

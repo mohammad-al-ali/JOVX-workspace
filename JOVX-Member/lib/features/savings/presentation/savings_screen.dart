@@ -7,6 +7,7 @@ import '../../../core/design/jovx_spacing.dart';
 import '../../../core/localization/jovx_savings_history_strings.dart';
 import '../../../core/network/jovx_api.dart';
 import '../../../core/widgets/jovx_brand_panel.dart';
+import '../../../core/widgets/jovx_error_state.dart';
 import '../../../core/widgets/jovx_skeleton.dart';
 import '../data/api_savings_history_repository.dart';
 import '../data/savings_repository.dart';
@@ -327,22 +328,9 @@ class _ErrorCard extends StatelessWidget {
   const _ErrorCard({required this.message, required this.onRetry});
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(JovxSpacing.md),
-      child: Column(
-        children: [
-          const Icon(Icons.cloud_off, color: JovxColors.error, size: 34),
-          const SizedBox(height: 8),
-          Text(message, textAlign: TextAlign.center),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: onRetry,
-            icon: const Icon(Icons.refresh),
-            label: const Text(_S.retry),
-          ),
-        ],
-      ),
-    ),
+  Widget build(BuildContext context) => JovxErrorState(
+    message: message,
+    onRetry: onRetry,
+    retryLabel: _S.retry,
   );
 }

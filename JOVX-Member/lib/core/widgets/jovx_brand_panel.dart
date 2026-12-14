@@ -3,13 +3,18 @@ import 'package:flutter/services.dart';
 import '../brand/jovx_mark.dart';
 import '../design/jovx_colors.dart';
 import '../design/jovx_typography.dart';
+import 'jovx_min_tap_target.dart';
 import 'jovx_v3_chrome.dart';
 
 /// The green brand gradient shared by the header panels.
 const jovxBrandGradient = LinearGradient(
   begin: Alignment.topRight,
   end: Alignment.bottomLeft,
-  colors: [Color(0xFF207A59), JovxColors.evergreen, Color(0xFF092C27)],
+  colors: [
+    JovxColors.brandGreenLight,
+    JovxColors.evergreen,
+    JovxColors.brandGreenDeep,
+  ],
   stops: [0, .58, 1],
 );
 
@@ -49,8 +54,7 @@ class JovxBrandPanel extends StatelessWidget {
   );
 }
 
-/// Text and icons on a green panel (jovxBrandCream of the brand stats).
-const _cream = Color(0xFFFFF9EE);
+const _cream = JovxColors.brandCream;
 
 /// The green head of a page in the Home style (owner request 2026-12-13): it
 /// runs under the status bar, edge to edge, with the page's top bar inside it
@@ -155,21 +159,27 @@ class JovxBrandCircleButton extends StatelessWidget {
     required this.child,
   });
 
+  // The circle stays 40; the touch area is 48. The tap target is outside the
+  // tooltip: its own hit test would otherwise stop at the 40 box.
   @override
-  Widget build(BuildContext context) => Tooltip(
-    message: tooltip,
-    child: Material(
-      color: const Color(0x24FFF9EE),
-      shape: const CircleBorder(side: BorderSide(color: Color(0x40FFF9EE))),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onPressed,
-        child: SizedBox.square(
-          dimension: 40,
-          child: Center(
-            child: IconTheme(
-              data: const IconThemeData(color: _cream, size: 22),
-              child: child,
+  Widget build(BuildContext context) => JovxMinTapTarget(
+    child: Tooltip(
+      message: tooltip,
+      child: Material(
+        color: JovxColors.brandCreamFill,
+        shape: const CircleBorder(
+          side: BorderSide(color: JovxColors.brandCreamRing),
+        ),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: SizedBox.square(
+            dimension: 40,
+            child: Center(
+              child: IconTheme(
+                data: const IconThemeData(color: _cream, size: 22),
+                child: child,
+              ),
             ),
           ),
         ),

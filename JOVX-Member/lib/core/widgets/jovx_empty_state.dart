@@ -4,24 +4,28 @@ import '../design/jovx_colors.dart';
 import '../design/jovx_radius.dart';
 
 /// Bordered card shown when a list has nothing to display yet.
+///
+/// The [subtitle] is optional: an empty state that is one line ("no
+/// transactions yet") passes only a [title].
 class JovxEmptyState extends StatelessWidget {
   const JovxEmptyState({
     super.key,
     required this.icon,
     required this.title,
-    required this.subtitle,
+    this.subtitle,
     this.iconSize = 38,
   });
 
   final IconData icon;
   final String title;
-  final String subtitle;
+  final String? subtitle;
   final double iconSize;
 
   @override
   Widget build(BuildContext context) {
+    final subtitle = this.subtitle;
     return Container(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsetsDirectional.all(24),
       decoration: BoxDecoration(
         color: JovxColors.white,
         borderRadius: BorderRadius.circular(JovxRadii.lg),
@@ -31,9 +35,15 @@ class JovxEmptyState extends StatelessWidget {
         children: [
           Icon(icon, size: iconSize, color: JovxColors.emerald),
           const SizedBox(height: 10),
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 4),
-          Text(subtitle, textAlign: TextAlign.center),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 4),
+            Text(subtitle, textAlign: TextAlign.center),
+          ],
         ],
       ),
     );

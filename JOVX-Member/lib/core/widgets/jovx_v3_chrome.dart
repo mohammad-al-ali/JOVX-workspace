@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../brand/jovx_mark.dart';
 import '../design/jovx_colors.dart';
 import '../design/jovx_typography.dart';
+import 'jovx_min_tap_target.dart';
 
 class JovxV3BrandRow extends StatelessWidget {
   final Widget? start;
@@ -94,24 +95,28 @@ class JovxV3CircleAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: fill,
-        shape: const CircleBorder(side: BorderSide(color: ring)),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onPressed,
-          child: SizedBox(
-            width: 40,
-            height: 40,
-            child: Center(
-              child: IconTheme(
-                data: const IconThemeData(
-                  color: JovxColors.evergreen,
-                  size: 23,
+    // The circle stays 40; the touch area is 48. The tap target is outside the
+    // tooltip: its own hit test would otherwise stop at the 40 box.
+    return JovxMinTapTarget(
+      child: Tooltip(
+        message: tooltip,
+        child: Material(
+          color: fill,
+          shape: const CircleBorder(side: BorderSide(color: ring)),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onPressed,
+            child: SizedBox(
+              width: 40,
+              height: 40,
+              child: Center(
+                child: IconTheme(
+                  data: const IconThemeData(
+                    color: JovxColors.evergreen,
+                    size: 23,
+                  ),
+                  child: child,
                 ),
-                child: child,
               ),
             ),
           ),

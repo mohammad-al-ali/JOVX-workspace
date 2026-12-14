@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../design/jovx_colors.dart';
 import '../design/jovx_typography.dart';
 
-/// The colors of the Home savings card, shared by every green panel so they
-/// read as one family (owner decision 2026-12-08).
-const jovxBrandCream = Color(0xFFFFF9EE);
-const jovxBrandGold = Color(0xFFE8C66B);
-const jovxBrandForest = Color(0xFF07543B);
+/// Thin aliases of the brand tokens in [JovxColors], kept so the feature files
+/// that import them do not have to change. New code uses [JovxColors].
+const jovxBrandCream = JovxColors.brandCream;
+const jovxBrandGold = JovxColors.brandGold;
+const jovxBrandForest = JovxColors.brandForest;
 
 /// Text and icons on [jovxBrandGold].
-const jovxOnBrandGold = Color(0xFF063E2D);
+const jovxOnBrandGold = JovxColors.onBrandGold;
 
 /// A small cream label over a green panel ("إجمالي توفيري", "الاسم").
 class JovxBrandLabel extends StatelessWidget {
@@ -231,7 +232,7 @@ class JovxBrandGoldBar extends StatelessWidget {
             ),
             if (onTap != null) ...[
               const SizedBox(width: 4),
-              const Icon(Icons.chevron_left, color: jovxOnBrandGold, size: 20),
+              const Icon(Icons.chevron_right, color: jovxOnBrandGold, size: 20),
             ],
           ],
         ),
