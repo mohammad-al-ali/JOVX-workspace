@@ -1,8 +1,11 @@
 package com.jovx.api.security.internal.sessions;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
+import com.jovx.api.security.api.CardSignIn;
 import com.jovx.api.security.api.LoginEligibility;
 import com.jovx.api.security.api.LoginIdentifier;
+import com.jovx.api.security.api.LoginResult;
+import com.jovx.api.security.api.LoginResult.AccountView;
+import com.jovx.api.security.api.LoginResult.TokenPair;
 import com.jovx.api.security.internal.accounts.InternationalPhone;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -30,7 +33,7 @@ import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.transaction.support.TransactionTemplate;
 
 public final class AuthSessionService implements com.jovx.api.security.api.AdministrationAccess, com.jovx.api.security.api.ActorAccess,
-    com.jovx.api.security.api.OwnPinVerification, com.jovx.api.security.api.SessionStanding {
+    com.jovx.api.security.api.OwnPinVerification, com.jovx.api.security.api.SessionStanding, CardSignIn {
     private final com.jovx.api.security.internal.roles.RoleStore roles;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
@@ -44,6 +47,9 @@ public final class AuthSessionService implements com.jovx.api.security.api.Admin
     private final List<LoginIdentifier> identifiers;
     private final PasswordEncoder pins;
     private static final Set<String> OWN_PIN_ROLES = Set.of("MEMBER", "PARTNER", "FAMILY_MEMBER");
+    /** Never a phone, so the unknown-account PIN check never queries a user by it. */
+    private static final String CARD_USERNAME = "card";
+    private static final String CARD_AUDIT_SUFFIX = "_CARD";
 
     public AuthSessionService(DataSource source, AuthenticationManager authentication, JwtEncoder signer,
         String issuer, String audience, Clock clock, AuthSettings settings, List<LoginEligibility> eligibility,
@@ -62,40 +68,67 @@ public final class AuthSessionService implements com.jovx.api.security.api.Admin
         final String typedPhone = normalized;
         Outcome outcome = tx.execute(status -> {
             Account account = typedPhone != null ? byPhone(typedPhone) : byIdentifier(identifier);
-            if (account == null) {
-                // An unknown or malformed identifier costs the same PIN check as a known one.
-                try { authentication.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(typedPhone != null ? typedPhone : String.valueOf(identifier), pin)); }
-                catch (org.springframework.security.authentication.AuthenticationServiceException ex) { throw ex; }
-                catch (AuthenticationException ignored) { /* Keep Spring's unknown-user timing protection. */ }
-                return Outcome.fail(AuthFailure.invalid());
-            }
-            if (!loginRole(account.role()) || !"ACTIVE".equals(account.status())) return Outcome.fail(AuthFailure.invalid());
-            Instant now = clock.instant();
-            if (account.lockedUntil() != null && account.lockedUntil().isAfter(now)) {
-                return Outcome.fail(locked(now, account.lockedUntil()));
-            }
-            try { authentication.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(account.phone(), pin)); }
-            catch (org.springframework.security.authentication.AuthenticationServiceException ex) { throw ex; }
-            catch (AuthenticationException ex) {
-                int attempts = (account.lockedUntil() == null ? account.failed() : 0) + 1;
-                Instant lockedUntil = attempts >= settings.maxPinAttempts() ? now.plus(settings.pinLockDuration()) : null;
-                jdbc.update("UPDATE users SET failed_pin_attempts=?,locked_until=? WHERE id=?",
-                    attempts, timestamp(lockedUntil), account.id().toString());
-                audit(account.id(), lockedUntil == null ? "LOGIN_FAILURE" : "LOGIN_LOCKED", null);
-                return Outcome.fail(lockedUntil == null ? AuthFailure.invalid() : locked(now, lockedUntil));
-            }
-            if (!eligible(account)) return Outcome.fail(AuthFailure.invalid());
-            jdbc.update("UPDATE users SET failed_pin_attempts=0,locked_until=NULL WHERE id=?", account.id().toString());
-            jdbc.update("UPDATE identity_sessions SET revoked_at=? WHERE account_id=? AND revoked_at IS NULL", timestamp(now), account.id().toString());
-            UUID sessionId = UUID.randomUUID();
-            Instant expires = now.plus(settings.refreshLifetime());
-            jdbc.update("INSERT INTO identity_sessions (id,account_id,credential_tag,created_at,expires_at) VALUES (?,?,?,?,?)",
-                sessionId.toString(), account.id().toString(), TokenSupport.digest(account.hash()), timestamp(now), timestamp(expires));
-            LoginResult result = issue(account, sessionId, expires, now);
-            audit(account.id(), "LOGIN_SUCCESS", sessionId);
-            return Outcome.ok(result);
+            if (account == null) return unknownAccount(typedPhone != null ? typedPhone : String.valueOf(identifier), pin);
+            return signIn(account, pin, "");
         });
         return outcome.unwrap(); // Failure counters/replay revocations must commit before throwing.
+    }
+
+    /** The card holder's account, found by the membership module: the same sign-in as by phone, audited as a card sign-in. */
+    @Override public LoginResult signInWithCard(UUID accountId, String pin) {
+        // Joining a caller's transaction would roll the failure counter back with it.
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive())
+            throw new IllegalStateException("Card sign-in must run outside a transaction");
+        Outcome outcome = tx.execute(status -> {
+            Account account = byId(accountId);
+            return account == null ? unknownAccount(CARD_USERNAME, pin) : signIn(account, pin, CARD_AUDIT_SUFFIX);
+        });
+        return outcome.unwrap();
+    }
+
+    @Override public LoginResult rejectUnknownCard(String pin) {
+        return unknownAccount(CARD_USERNAME, pin).unwrap();
+    }
+
+    /** An unknown or malformed identifier costs the same PIN check as a known one. */
+    private Outcome unknownAccount(String username, String pin) {
+        try { authentication.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(username, pin)); }
+        catch (org.springframework.security.authentication.AuthenticationServiceException ex) { throw ex; }
+        catch (AuthenticationException ignored) { /* Keep Spring's unknown-user timing protection. */ }
+        return Outcome.fail(AuthFailure.invalid());
+    }
+
+    /**
+     * Everything after the account is found, shared by the phone and the card: role and status, lockout,
+     * PIN check and counter, eligibility, session and tokens. Runs in the caller's transaction, with the
+     * account row locked. {@code channel} only decorates the audit action ("" for phone, "_CARD").
+     */
+    private Outcome signIn(Account account, String pin, String channel) {
+        if (!loginRole(account.role()) || !"ACTIVE".equals(account.status())) return Outcome.fail(AuthFailure.invalid());
+        Instant now = clock.instant();
+        if (account.lockedUntil() != null && account.lockedUntil().isAfter(now)) {
+            return Outcome.fail(locked(now, account.lockedUntil()));
+        }
+        try { authentication.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(account.phone(), pin)); }
+        catch (org.springframework.security.authentication.AuthenticationServiceException ex) { throw ex; }
+        catch (AuthenticationException ex) {
+            int attempts = (account.lockedUntil() == null ? account.failed() : 0) + 1;
+            Instant lockedUntil = attempts >= settings.maxPinAttempts() ? now.plus(settings.pinLockDuration()) : null;
+            jdbc.update("UPDATE users SET failed_pin_attempts=?,locked_until=? WHERE id=?",
+                attempts, timestamp(lockedUntil), account.id().toString());
+            audit(account.id(), (lockedUntil == null ? "LOGIN_FAILURE" : "LOGIN_LOCKED") + channel, null);
+            return Outcome.fail(lockedUntil == null ? AuthFailure.invalid() : locked(now, lockedUntil));
+        }
+        if (!eligible(account)) return Outcome.fail(AuthFailure.invalid());
+        jdbc.update("UPDATE users SET failed_pin_attempts=0,locked_until=NULL WHERE id=?", account.id().toString());
+        jdbc.update("UPDATE identity_sessions SET revoked_at=? WHERE account_id=? AND revoked_at IS NULL", timestamp(now), account.id().toString());
+        UUID sessionId = UUID.randomUUID();
+        Instant expires = now.plus(settings.refreshLifetime());
+        jdbc.update("INSERT INTO identity_sessions (id,account_id,credential_tag,created_at,expires_at) VALUES (?,?,?,?,?)",
+            sessionId.toString(), account.id().toString(), TokenSupport.digest(account.hash()), timestamp(now), timestamp(expires));
+        LoginResult result = issue(account, sessionId, expires, now);
+        audit(account.id(), "LOGIN_SUCCESS" + channel, sessionId);
+        return Outcome.ok(result);
     }
 
     public LoginResult refresh(String token) {
@@ -312,12 +345,5 @@ public final class AuthSessionService implements com.jovx.api.security.api.Admin
     private record Outcome(LoginResult value,AuthFailure failure) {
         static Outcome ok(LoginResult value){return new Outcome(value,null);} static Outcome fail(AuthFailure failure){return new Outcome(null,failure);}
         LoginResult unwrap(){if(failure!=null)throw failure;return value;}
-    }
-    public record AccountView(UUID id,String role) { }
-    public record LoginResult(boolean ok,AccountView account,TokenPair session) { @Override public String toString(){return "LoginResult[tokens redacted]";} }
-    public record TokenPair(@JsonProperty("access_token") String accessToken,@JsonProperty("refresh_token") String refreshToken,
-        @JsonProperty("expires_in") long expiresIn,@JsonProperty("expires_at") long expiresAt,
-        @JsonProperty("token_type") String tokenType,@JsonProperty("refresh_expires_at") Instant refreshExpiresAt) {
-        @Override public String toString(){return "TokenPair[redacted]";}
     }
 }

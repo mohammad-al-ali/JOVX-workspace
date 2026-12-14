@@ -117,6 +117,27 @@ public final class MembershipDtos {
     }
   }
 
+  // ---- sign-in by the printed card ----
+
+  public record CardStateRequest(@NotBlank @Size(max = 200) String cardCode) {
+    @Override
+    public String toString() {
+      return "CardStateRequest[redacted]";
+    }
+  }
+
+  /** UNKNOWN covers a malformed code, a code that is not in the table, a card without a member and a deleted account. */
+  public record CardStateView(@NotNull CardSignInState state) {}
+
+  public record CardLoginRequest(
+      @NotBlank @Size(max = 200) String cardCode,
+      @NotNull @Pattern(regexp = "[0-9]{6}") String pin) {
+    @Override
+    public String toString() {
+      return "CardLoginRequest[redacted]";
+    }
+  }
+
   // ---- family accounts ----
 
   /** requestId is created once per "add" screen; a retried submit returns the first account. */

@@ -15,6 +15,9 @@ public final class MembershipModels {
 
   public enum CardStatus { IN_STOCK, ASSIGNED, SUSPENDED }
 
+  /** What a scan of the printed card tells the app before any PIN: which screen to open. Nothing about the holder. */
+  public enum CardSignInState { NEW, ACTIVATED, SUSPENDED, UNKNOWN }
+
   public enum PaymentMethod { CASH, TRANSFER, OTHER }
 
   public enum PaymentKind { SALE, RENEWAL }
