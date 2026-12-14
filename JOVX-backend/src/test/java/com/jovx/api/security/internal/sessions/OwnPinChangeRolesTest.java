@@ -1,5 +1,6 @@
 package com.jovx.api.security.internal.sessions;
 
+import static com.jovx.api.security.TestPins.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -29,8 +30,8 @@ class OwnPinChangeRolesTest {
             ? List.<Object[]>of(new Object[] {session.toString(), account.toString(), TokenSupport.digest(HASH),
                 Timestamp.from(NOW.plusSeconds(3600)), null})
             : List.of();
-    when(pins.matches("048291", HASH)).thenReturn(true);
-    when(pins.encode("135790")).thenReturn("{bcrypt}new");
+    when(pins.matches(OK_PIN, HASH)).thenReturn(true);
+    when(pins.encode(OK_PIN_2)).thenReturn("{bcrypt}new");
     LoginEligibility everyone = new LoginEligibility() {
       public boolean supports(String r) { return true; }
       public boolean allowed(UUID id, String r) { return true; }
@@ -45,7 +46,7 @@ class OwnPinChangeRolesTest {
   void aMemberAFamilyAccountAndAPartnerChangeTheirOwnPinAndAreSignedOut() {
     for (String role : List.of("MEMBER", "FAMILY_MEMBER", "PARTNER")) {
       db.log.clear();
-      serviceFor(role).changeOwnPin(account, session, "048291", "135790");
+      serviceFor(role).changeOwnPin(account, session, OK_PIN, OK_PIN_2);
       assertEquals(1, db.writes("UPDATE users SET pin_hash=?").size(), role);
       assertEquals(1, db.writes("UPDATE identity_sessions SET revoked_at").size(), role);
       assertEquals("commit", db.log.getLast());
@@ -56,7 +57,7 @@ class OwnPinChangeRolesTest {
   void noOtherRoleChangesItsPinThisWay() {
     for (String role : List.of("PARTNER_EMPLOYEE", "ADMIN", "SUPER_ADMIN", "ADMIN_EMPLOYEE")) {
       var refused = assertThrows(AuthFailure.class,
-          () -> serviceFor(role).changeOwnPin(account, session, "048291", "135790"), role);
+          () -> serviceFor(role).changeOwnPin(account, session, OK_PIN, OK_PIN_2), role);
       assertEquals(403, refused.status());
       assertTrue(db.writes("pin_hash").isEmpty(), role);
     }
@@ -65,7 +66,7 @@ class OwnPinChangeRolesTest {
   @Test
   void aWrongCurrentPinCountsTowardsTheFamilyAccountsLockout() {
     var refused = assertThrows(AuthFailure.class,
-        () -> serviceFor("FAMILY_MEMBER").changeOwnPin(account, session, "000000", "135790"));
+        () -> serviceFor("FAMILY_MEMBER").changeOwnPin(account, session, "000000", OK_PIN_2));
     assertEquals("CURRENT_PIN_INCORRECT", refused.code());
     assertEquals(1, db.writes("UPDATE users SET failed_pin_attempts=?").size());
     assertTrue(db.writes("pin_hash").isEmpty());

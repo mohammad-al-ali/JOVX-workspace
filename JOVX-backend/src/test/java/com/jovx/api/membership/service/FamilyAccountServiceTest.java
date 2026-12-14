@@ -1,5 +1,6 @@
 package com.jovx.api.membership.service;
 
+import static com.jovx.api.security.TestPins.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -42,13 +43,13 @@ class FamilyAccountServiceTest {
   private final UUID requestId = UUID.randomUUID();
   private final UUID created = UUID.randomUUID();
   private final CreateFamilyAccountRequest request =
-      new CreateFamilyAccountRequest(requestId, "Sara", "+12025550101", "048291");
+      new CreateFamilyAccountRequest(requestId, "Sara", "+12025550101", OK_PIN);
 
   @BeforeEach
   void aHolderWithTwoSlots() {
     member(NOW.plus(Duration.ofDays(10)));
     when(repository.plan(planId)).thenReturn(Optional.of(new Plan(planId, "Family", 1900, "SYP", 12, 2, true)));
-    when(accounts.create("Sara", "+12025550101", "048291")).thenReturn(created);
+    when(accounts.create("Sara", "+12025550101", OK_PIN)).thenReturn(created);
     when(directory.summaries(any())).thenAnswer(i -> {
       var result = new HashMap<UUID, AccountDirectory.AccountSummary>();
       for (UUID id : i.<Collection<UUID>>getArgument(0))
@@ -82,12 +83,12 @@ class FamilyAccountServiceTest {
     assertEquals("+12025550101", view.phone());
     assertEquals(NOW, view.createdAt());
     assertFalse(view.toString().contains("Sara"));
-    assertFalse(request.toString().contains("048291"));
+    assertFalse(request.toString().contains(OK_PIN));
     var order = inOrder(limits, actors, repository, families, accounts);
     order.verify(limits).reserve("family-account:" + holder, 10, Duration.ofHours(24));
     order.verify(actors).requireRole(holder, session, "MEMBER");
     order.verify(repository).memberForUpdate(holder);
-    order.verify(accounts).create("Sara", "+12025550101", "048291");
+    order.verify(accounts).create("Sara", "+12025550101", OK_PIN);
     order.verify(families).insert(new FamilyAccount(created, holder, requestId, NOW, null));
     order.verify(repository).event(holder, holder, "FAMILY_ACCOUNT_ADDED", NOW);
   }
@@ -100,7 +101,7 @@ class FamilyAccountServiceTest {
 
     assertEquals(created, service.create(holder, session, request).id());
     assertFails(Kind.CONFLICT, "REQUEST_ID_REUSED", () -> service.create(holder, session,
-        new CreateFamilyAccountRequest(requestId, "Sara", "+12025550102", "048291")));
+        new CreateFamilyAccountRequest(requestId, "Sara", "+12025550102", OK_PIN)));
 
     verify(accounts, never()).create(anyString(), anyString(), anyString());
     verify(families, never()).insert(any());
@@ -255,19 +256,19 @@ class FamilyAccountServiceTest {
   void theHolderGivesAFamilyAccountANewPin() {
     when(families.find(created)).thenReturn(Optional.of(family(created, null)));
 
-    service.resetPin(holder, session, created, new FamilyPinRequest("135790"));
+    service.resetPin(holder, session, created, new FamilyPinRequest(OK_PIN_2));
 
     var order = inOrder(actors, repository, accounts);
     order.verify(actors).requireRole(holder, session, "MEMBER");
     order.verify(repository).memberForUpdate(holder);
-    order.verify(accounts).resetPin(created, "135790", NOW);
+    order.verify(accounts).resetPin(created, OK_PIN_2, NOW);
     order.verify(repository).event(holder, holder, "FAMILY_ACCOUNT_PIN_RESET", NOW);
-    assertFalse(new FamilyPinRequest("135790").toString().contains("135790"));
+    assertFalse(new FamilyPinRequest(OK_PIN_2).toString().contains(OK_PIN_2));
   }
 
   @Test
   void aPinIsNotResetForARemovedAccountOrAnotherHolders() {
-    var request = new FamilyPinRequest("135790");
+    var request = new FamilyPinRequest(OK_PIN_2);
     when(families.find(created)).thenReturn(Optional.of(family(created, NOW.minusSeconds(1))));
     assertFails(Kind.NOT_FOUND, "FAMILY_ACCOUNT_NOT_FOUND", () -> service.resetPin(holder, session, created, request));
     when(families.find(created)).thenReturn(Optional.of(
@@ -291,5 +292,24 @@ class FamilyAccountServiceTest {
       verify(ratings).eraseAccount(f.accountId());
       verify(favourites).eraseAccount(f.accountId());
     }
+  }
+
+  /** A weak PIN: answered after authorization, before the holder's row is locked or anything is created. */
+  @Test
+  void aWeakPinIsRefusedAfterAuthorizationAndBeforeAnythingIsReadOrWritten() {
+    var weakCreate = new CreateFamilyAccountRequest(requestId, "Sara", "+12025550101", weakPin());
+    var weakReset = new FamilyPinRequest(weakPin());
+    assertThrows(WeakPinException.class, () -> service.create(holder, session, weakCreate));
+    assertThrows(WeakPinException.class, () -> service.resetPin(holder, session, created, weakReset));
+    verify(actors, times(2)).requireRole(holder, session, "MEMBER");
+    verify(repository, never()).memberForUpdate(any());
+    verify(families, never()).insert(any());
+    verify(families, never()).find(any());
+    verifyNoInteractions(accounts);
+
+    // Authorization comes first: a caller who may not act gets that answer, not a statement about the PIN.
+    doThrow(new IllegalStateException("denied")).when(actors).requireRole(holder, session, "MEMBER");
+    assertThrows(IllegalStateException.class, () -> service.create(holder, session, weakCreate));
+    assertThrows(IllegalStateException.class, () -> service.resetPin(holder, session, created, weakReset));
   }
 }

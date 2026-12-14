@@ -1,5 +1,6 @@
 package com.jovx.api.security.internal.accounts;
 
+import static com.jovx.api.security.TestPins.*;
 import static org.junit.jupiter.api.Assertions.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -62,7 +63,7 @@ class SecurityPostgresTest {
     @Test void canonicalPhoneIsUniqueAcrossDifferentRoles() {
         var store = new JdbcAccountStore(source, encoder);
         UUID first = UUID.randomUUID();
-        store.create(first, "Test person", "+1 (202) 555-0101", AccountRole.MEMBER, "048291");
+        store.create(first, "Test person", "+1 (202) 555-0101", AccountRole.MEMBER, OK_PIN);
         assertThrows(DuplicateKeyException.class, () -> store.create(UUID.randomUUID(), "Test person", "0012025550101", AccountRole.PARTNER, "938271"));
         var principal = (AccountPrincipal) store.loadUserByUsername("+١٢٠٢٥٥٥٠١٠١");
         assertEquals(first, principal.accountId());
@@ -89,25 +90,25 @@ class SecurityPostgresTest {
     }
 
     private int tryCreate(JdbcAccountStore store, String phone, AccountRole role) {
-        try { store.create(UUID.randomUUID(), "Test person", phone, role, "048291"); return 1; }
+        try { store.create(UUID.randomUUID(), "Test person", phone, role, OK_PIN); return 1; }
         catch (DuplicateKeyException ex) { return 0; }
     }
 
     @Test void providerLoadsServerRoleRejectsWrongPinAndSuspendedAccount() {
         var store = new JdbcAccountStore(source, encoder);
         UUID id = UUID.randomUUID();
-        store.create(id, "Test person", "+12025550103", AccountRole.PARTNER_EMPLOYEE, "048291");
+        store.create(id, "Test person", "+12025550103", AccountRole.PARTNER_EMPLOYEE, OK_PIN);
         var provider = new DaoAuthenticationProvider(store);
         provider.setPasswordEncoder(encoder);
-        var result = provider.authenticate(UsernamePasswordAuthenticationToken.unauthenticated("+1 202 555 0103", "048291"));
+        var result = provider.authenticate(UsernamePasswordAuthenticationToken.unauthenticated("+1 202 555 0103", OK_PIN));
         assertEquals(id, ((AccountPrincipal) result.getPrincipal()).accountId());
         assertTrue(result.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_PARTNER_EMPLOYEE")));
         assertFalse(result.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("sale.confirm")));
-        assertFalse(result.getPrincipal().toString().contains("048291"));
+        assertFalse(result.getPrincipal().toString().contains(OK_PIN));
         assertThrows(BadCredentialsException.class, () -> provider.authenticate(UsernamePasswordAuthenticationToken.unauthenticated("+12025550103", "048292")));
-        assertThrows(BadCredentialsException.class, () -> provider.authenticate(UsernamePasswordAuthenticationToken.unauthenticated("+12025550199", "048291")));
+        assertThrows(BadCredentialsException.class, () -> provider.authenticate(UsernamePasswordAuthenticationToken.unauthenticated("+12025550199", OK_PIN)));
         jdbc.update("UPDATE users SET status='SUSPENDED' WHERE id=?", id.toString());
-        assertThrows(DisabledException.class, () -> provider.authenticate(UsernamePasswordAuthenticationToken.unauthenticated("+12025550103", "048291")));
+        assertThrows(DisabledException.class, () -> provider.authenticate(UsernamePasswordAuthenticationToken.unauthenticated("+12025550103", OK_PIN)));
     }
 
     @Test void credentialFailureRollsBackAccountInsertion() {
@@ -117,13 +118,13 @@ class SecurityPostgresTest {
         };
         var store = new JdbcAccountStore(source, broken);
         UUID id = UUID.randomUUID();
-        assertThrows(DataAccessException.class, () -> store.create(id, "Test person", "+12025550104", AccountRole.PARTNER_EMPLOYEE, "048291"));
+        assertThrows(DataAccessException.class, () -> store.create(id, "Test person", "+12025550104", AccountRole.PARTNER_EMPLOYEE, OK_PIN));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE id=?", Integer.class, id.toString()));
     }
 
     @Test void databaseRejectsMissingRolesMalformedPhonesAndBlankNames() {
         String sql="INSERT INTO users (id,name,phone_e164,role_id,status,pin_hash) VALUES (?,?,?,?,'ACTIVE',?)";
-        String hash=encoder.encode("048291");
+        String hash=encoder.encode(OK_PIN);
         assertThrows(DataAccessException.class, () -> jdbc.update(sql,UUID.randomUUID().toString(),"Person","+12025550105",999,hash));
         assertThrows(DataAccessException.class, () -> jdbc.update(sql,UUID.randomUUID().toString(),"Person","2025550105",4,hash));
         assertThrows(DataAccessException.class, () -> jdbc.update(sql,UUID.randomUUID().toString(),"   ","+12025550105",4,hash));
@@ -131,12 +132,12 @@ class SecurityPostgresTest {
 
     @Test void aPersonsNameAndPinHashAreStoredTogetherAndLeadingZeroStillAuthenticates() {
         var store=new JdbcAccountStore(source,encoder);var id=UUID.randomUUID();
-        store.create(id,"أحمد محمد","+12025550106",AccountRole.ADMIN,"048291");
+        store.create(id,"أحمد محمد","+12025550106",AccountRole.ADMIN,OK_PIN);
         var row=jdbc.queryForMap("SELECT name,pin_hash FROM users WHERE id=?",id.toString());
-        assertEquals("أحمد محمد",row.get("name"));assertNotEquals("048291",row.get("pin_hash"));
-        assertTrue(encoder.matches("048291",(String)row.get("pin_hash")));
+        assertEquals("أحمد محمد",row.get("name"));assertNotEquals(OK_PIN,row.get("pin_hash"));
+        assertTrue(encoder.matches(OK_PIN,(String)row.get("pin_hash")));
         assertFalse(encoder.matches("12345",(String)row.get("pin_hash")));
-        assertThrows(IllegalArgumentException.class,()->store.create(UUID.randomUUID()," ","+12025550107",AccountRole.ADMIN,"048291"));
+        assertThrows(IllegalArgumentException.class,()->store.create(UUID.randomUUID()," ","+12025550107",AccountRole.ADMIN,OK_PIN));
     }
 
     @Test void migrationIsValidAndRepeatableWithoutReapplyingDdl() {
@@ -153,7 +154,7 @@ class SecurityPostgresTest {
 
     @Test void baselineRejectsInvalidStatesAndRoleLevelsWithoutLosingExistingAccounts() {
         UUID id=UUID.randomUUID();
-        new JdbcAccountStore(source,encoder).create(id,"Test person","+12025550108",AccountRole.ADMIN,"048291");
+        new JdbcAccountStore(source,encoder).create(id,"Test person","+12025550108",AccountRole.ADMIN,OK_PIN);
         assertThrows(DataAccessException.class,()->jdbc.update("UPDATE users SET status='UNKNOWN' WHERE id=?",id.toString()));
         assertEquals("ACTIVE",jdbc.queryForObject("SELECT status FROM users WHERE id=?",String.class,id.toString()));
         assertThrows(DataAccessException.class,()->jdbc.update("INSERT INTO role_permissions(role_id,permission_id,level) VALUES (2,11,'ADMIN')"));

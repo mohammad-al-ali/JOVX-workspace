@@ -1,5 +1,6 @@
 package com.jovx.api.membership.service;
 
+import static com.jovx.api.security.TestPins.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -102,15 +103,32 @@ class PrintedRecoveryCodeSaleTest {
     when(repository.cardByCodeForUpdate(CARD)).thenReturn(Optional.of(card(CardStatus.ASSIGNED, member)));
     when(accounts.phoneMatches(member, PHONE)).thenReturn(true);
     when(accounts.unclaimed(member)).thenReturn(true);
-    when(accounts.claim(member, "048291")).thenReturn(Optional.empty());
-    var kept = self.claim(new ClaimRequest(CARD, PHONE, "048291"));
+    when(accounts.claim(member, OK_PIN)).thenReturn(Optional.empty());
+    var kept = self.claim(new ClaimRequest(CARD, PHONE, OK_PIN));
     assertNull(kept.recoveryCode());
 
     // A membership sold before cards carried a code.
-    when(accounts.claim(member, "048291")).thenReturn(Optional.of(new IssuedRecoveryCode("RC-ABCD-EFGH-JKMN")));
-    var issued = self.claim(new ClaimRequest(CARD, PHONE, "048291"));
+    when(accounts.claim(member, OK_PIN)).thenReturn(Optional.of(new IssuedRecoveryCode("RC-ABCD-EFGH-JKMN")));
+    var issued = self.claim(new ClaimRequest(CARD, PHONE, OK_PIN));
     assertEquals("RC-ABCD-EFGH-JKMN", issued.recoveryCode());
     assertFalse(issued.toString().contains("ABCD"));
     assertFalse(sale(TYPED).toString().contains("abcd"));
+  }
+
+  /** A weak PIN is input validation: refused before the card is read, for a valid card and an unknown one alike. */
+  @Test
+  void aWeakPinIsRefusedBeforeTheCardIsLookedUpWhateverTheCard() {
+    when(repository.cardByCodeForUpdate(CARD)).thenReturn(Optional.of(card(CardStatus.ASSIGNED, member)));
+    when(accounts.phoneMatches(member, PHONE)).thenReturn(true);
+    when(accounts.unclaimed(member)).thenReturn(true);
+    for (String code : List.of(CARD, "JVXC-0000000000000000", "not a card", "")) {
+      var failure = assertThrows(WeakPinException.class, () -> self.claim(new ClaimRequest(code, PHONE, weakPin())), code);
+      assertEquals("PIN_TOO_WEAK", failure.getMessage());
+    }
+    verifyNoInteractions(repository);
+    verifyNoInteractions(transactions);
+    verify(accounts, never()).claim(any(), anyString());
+    verify(accounts, never()).phoneMatches(any(), anyString());
+    verify(accounts, never()).unclaimed(any());
   }
 }

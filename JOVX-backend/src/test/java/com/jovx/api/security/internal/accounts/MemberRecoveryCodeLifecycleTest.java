@@ -1,5 +1,6 @@
 package com.jovx.api.security.internal.accounts;
 
+import static com.jovx.api.security.TestPins.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -26,7 +27,7 @@ class MemberRecoveryCodeLifecycleTest {
   private final UUID member = UUID.randomUUID();
 
   private void accountRow(String value) {
-    when(pins.encode("048291")).thenReturn("{bcrypt}pin");
+    when(pins.encode(OK_PIN)).thenReturn("{bcrypt}pin");
     db.rows = sql -> value == null ? List.of() : List.<Object[]>of(new Object[] {value});
   }
 
@@ -57,7 +58,7 @@ class MemberRecoveryCodeLifecycleTest {
   void theClaimKeepsThePrintedCode() {
     accountRow("{unset}00");
     when(codes.present(member)).thenReturn(true);
-    assertTrue(tx.execute(s -> members.claim(member, "048291")).isEmpty());
+    assertTrue(tx.execute(s -> members.claim(member, OK_PIN)).isEmpty());
     assertEquals(1, db.writes("status='ACTIVE'").size());
     verify(codes, never()).issue(member);
     assertEquals("commit", db.log.getLast());
@@ -70,7 +71,7 @@ class MemberRecoveryCodeLifecycleTest {
       assertEquals(1, db.writes("status='ACTIVE'").size());
       return new IssuedRecoveryCode("RC-ABCD-EFGH-JKMN");
     });
-    assertEquals("RC-ABCD-EFGH-JKMN", tx.execute(s -> members.claim(member, "048291")).orElseThrow().recoveryCode());
+    assertEquals("RC-ABCD-EFGH-JKMN", tx.execute(s -> members.claim(member, OK_PIN)).orElseThrow().recoveryCode());
     assertEquals("commit", db.log.getLast());
   }
 
@@ -84,14 +85,14 @@ class MemberRecoveryCodeLifecycleTest {
   @Test
   void aRefusedClaimIssuesNothing() {
     accountRow("{bcrypt}claimed");
-    assertThrows(AuthFailure.class, () -> tx.execute(s -> members.claim(member, "048291")));
+    assertThrows(AuthFailure.class, () -> tx.execute(s -> members.claim(member, OK_PIN)));
     verifyNoInteractions(codes);
   }
 
   @Test
   void anAdministrativeResetRetiresTheCode() {
     accountRow("ACTIVE");
-    tx.executeWithoutResult(s -> members.resetPin(member, "048291"));
+    tx.executeWithoutResult(s -> members.resetPin(member, OK_PIN));
     verify(codes).revoke(member);
     verify(codes, never()).issue(member);
   }
@@ -100,7 +101,7 @@ class MemberRecoveryCodeLifecycleTest {
   void aRefusedAdministrativeResetKeepsTheCode() {
     for (String status : Arrays.asList("PENDING", null)) {
       accountRow(status);
-      assertThrows(AuthFailure.class, () -> tx.executeWithoutResult(s -> members.resetPin(member, "048291")));
+      assertThrows(AuthFailure.class, () -> tx.executeWithoutResult(s -> members.resetPin(member, OK_PIN)));
     }
     verifyNoInteractions(codes);
   }

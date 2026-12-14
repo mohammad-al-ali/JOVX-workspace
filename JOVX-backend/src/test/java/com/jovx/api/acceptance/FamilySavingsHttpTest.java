@@ -1,5 +1,6 @@
 package com.jovx.api.acceptance;
 
+import static com.jovx.api.security.TestPins.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -167,7 +168,7 @@ class FamilySavingsHttpTest {
   }
 
   String sara() {
-    return body("\"Sara\"", "\"+12025550101\"", "\"048291\"");
+    return body("\"Sara\"", "\"+12025550101\"", "\"" + OK_PIN + "\"");
   }
 
   List<HttpResponse<String>> holderCalls(String token) throws Exception {
@@ -225,14 +226,14 @@ class FamilySavingsHttpTest {
   void theHolderCreatesListsAndRemovesAFamilyAccount() throws Exception {
     aHolder();
     String access = token("MEMBER");
-    when(accounts.create("Sara", "+12025550101", "048291")).thenReturn(created);
+    when(accounts.create("Sara", "+12025550101", OK_PIN)).thenReturn(created);
 
     var made = send("POST", ACCOUNTS, sara(), access);
     assertEquals(201, made.statusCode(), made.body());
     for (String field : List.of("\"id\":\"" + created + "\"", "\"name\":\"Sara\"", "\"phone\":\"+12025550101\"",
         "\"createdAt\":\""))
       assertTrue(made.body().contains(field), field + " in " + made.body());
-    assertFalse(made.body().contains("048291"), "the PIN is never returned");
+    assertFalse(made.body().contains(OK_PIN), "the PIN is never returned");
     verify(families).insert(argThat(f -> f.accountId().equals(created) && f.holder().equals(actor)
         && f.requestId().toString().equals(requestId) && f.removedAt() == null));
     // The service re-checks the stored account and session inside its transaction.
@@ -258,11 +259,11 @@ class FamilySavingsHttpTest {
   void malformedInputIsRefusedBeforeAnAccountIsCreated() throws Exception {
     aHolder();
     String access = token("MEMBER");
-    for (String invalid : List.of("{}", "not json", body("\" \"", "\"+12025550101\"", "\"048291\""),
-        body("\"" + "a".repeat(101) + "\"", "\"+12025550101\"", "\"048291\""),
-        body("\"Sara\"", "null", "\"048291\""), body("\"Sara\"", "\"+12025550101\"", "\"12345\""),
+    for (String invalid : List.of("{}", "not json", body("\" \"", "\"+12025550101\"", "\"" + OK_PIN + "\""),
+        body("\"" + "a".repeat(101) + "\"", "\"+12025550101\"", "\"" + OK_PIN + "\""),
+        body("\"Sara\"", "null", "\"" + OK_PIN + "\""), body("\"Sara\"", "\"+12025550101\"", "\"12345\""),
         body("\"Sara\"", "\"+12025550101\"", "\"abcdef\""), body("\"Sara\"", "\"+12025550101\"", "null"),
-        "{\"name\":\"Sara\",\"phone\":\"+12025550101\",\"pin\":\"048291\"}"))
+        "{\"name\":\"Sara\",\"phone\":\"+12025550101\",\"pin\":\"" + OK_PIN + "\"}"))
       assertError(400, "INVALID_REQUEST", send("POST", ACCOUNTS, invalid, access));
     assertError(400, "INVALID_REQUEST", send("DELETE", ACCOUNTS + "/not-a-uuid", null, access));
     verifyNoInteractions(accounts);
@@ -410,7 +411,7 @@ class FamilySavingsHttpTest {
   void theHolderResetsAFamilyPinAndAFamilyAccountChangesItsOwn() throws Exception {
     aHolder();
     String pinPath = ACCOUNTS + "/" + created + "/pin";
-    String newPin = "{\"pin\":\"135790\"}";
+    String newPin = "{\"pin\":\"" + OK_PIN_2 + "\"}";
     for (String role : List.of("FAMILY_MEMBER", "ADMIN", "PARTNER"))
       assertError(403, "FORBIDDEN", send("PUT", pinPath, newPin, token(role)));
     assertEquals(401, send("PUT", pinPath, newPin, null).statusCode());
@@ -424,34 +425,42 @@ class FamilySavingsHttpTest {
     when(families.find(created)).thenReturn(Optional.of(new FamilyAccount(created, actor, UUID.randomUUID(), NOW, null)));
     var reset = send("PUT", pinPath, newPin, access);
     assertEquals(204, reset.statusCode(), reset.body());
-    verify(accounts).resetPin(eq(created), eq("135790"), any());
+    verify(accounts).resetPin(eq(created), eq(OK_PIN_2), any());
 
-    String change = "{\"currentPin\":\"048291\",\"newPin\":\"135790\"}";
+    String change = "{\"currentPin\":\"" + OK_PIN + "\",\"newPin\":\"" + OK_PIN_2 + "\"}";
     for (String role : List.of("ADMIN", "PARTNER_EMPLOYEE"))
       assertError(403, "FORBIDDEN", send("PUT", "/api/v1/account/pin", change, token(role)));
     assertEquals(204, send("PUT", "/api/v1/account/pin", change, token("MEMBER")).statusCode(), "a member changes the own PIN");
     clearInvocations(sessions);
     var changed = send("PUT", "/api/v1/account/pin", change, token("FAMILY_MEMBER"));
     assertEquals(204, changed.statusCode(), changed.body());
-    verify(sessions).changeOwnPin(eq(actor), any(), eq("048291"), eq("135790"));
+    verify(sessions).changeOwnPin(eq(actor), any(), eq(OK_PIN), eq(OK_PIN_2));
   }
 
   @Test
-  void aWeakPinForAFamilyAccountIsItsOwnError() throws Exception {
+  void aWeakPinForAFamilyAccountIsItsOwnErrorAnsweredAfterAuthorizationAndBeforeAnyWrite() throws Exception {
     aHolder();
+    String weakBody = body("\"Sara\"", "\"+12025550101\"", "\"" + weakPin() + "\"");
+    // Authorization first: a caller who may not use the route learns nothing about the PIN.
+    assertError(403, "FORBIDDEN", send("POST", ACCOUNTS, weakBody, token("ADMIN")));
+    assertEquals(401, send("POST", ACCOUNTS, weakBody, null).statusCode());
+
     String access = token("MEMBER");
-    when(accounts.create(anyString(), anyString(), eq("123456"))).thenThrow(new WeakPinException());
-    var created = send("POST", ACCOUNTS, body("\"Sara\"", "\"+12025550101\"", "\"123456\""), access);
-    assertError(400, "PIN_TOO_WEAK", created);
-    assertFalse(created.body().contains("INVALID_REQUEST"));
+    var made = send("POST", ACCOUNTS, weakBody, access);
+    assertError(400, "PIN_TOO_WEAK", made);
+    assertFalse(made.body().contains("INVALID_REQUEST"));
+    verify(sessions).requireRole(eq(actor), any(), eq("MEMBER"));
+    verifyNoInteractions(accounts);
     verify(families, never()).insert(any());
 
-    when(families.find(this.created)).thenReturn(Optional.of(new FamilyAccount(this.created, actor, UUID.randomUUID(), NOW, null)));
-    doThrow(new WeakPinException()).when(accounts).resetPin(eq(this.created), eq("123456"), any());
-    assertError(400, "PIN_TOO_WEAK", send("PUT", ACCOUNTS + "/" + this.created + "/pin", "{\"pin\":\"123456\"}", access));
+    var reset = send("PUT", ACCOUNTS + "/" + this.created + "/pin", "{\"pin\":\"" + weakPin() + "\"}", access);
+    assertError(400, "PIN_TOO_WEAK", reset);
+    verify(accounts, never()).resetPin(any(), any(), any());
+    verify(families, never()).markRemoved(any(), any());
 
     // Malformed stays INVALID_REQUEST.
-    assertError(400, "INVALID_REQUEST", send("POST", ACCOUNTS, body("\"Sara\"", "\"+12025550101\"", "\"12345\""), access));
+    assertError(400, "INVALID_REQUEST", send("POST", ACCOUNTS,
+        body("\"Sara\"", "\"+12025550101\"", "\"" + weakPin().substring(1) + "\""), access));
   }
 
   @Test

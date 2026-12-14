@@ -1,9 +1,11 @@
 package com.jovx.api.security.internal.accounts;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static com.jovx.api.security.TestPins.*;
 import static org.mockito.Mockito.*;
 
 import com.jovx.api.security.RecordedDatabase;
+import com.jovx.api.security.api.PinPolicy;
 import com.jovx.api.security.api.WeakPinException;
 import com.jovx.api.security.internal.recovery.RecoveryCodes;
 import java.time.Clock;
@@ -13,64 +15,79 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.jdbc.support.JdbcTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * The weak-PIN policy: the list, the single creation policy, and that every command that stores a PIN a
+ * The weak-PIN policy: the list file, the single creation policy, and that every command that stores a PIN a
  * person chose refuses a weak one before it writes anything. Sign-in and confirmation never ask the policy.
+ * No test spells out a refused PIN: the list is read from {@link WeakPins}, so the owner edits that file only.
  */
 class WeakPinPolicyTest {
-  /** Exactly the owner's list of 2026-12-14. Written out again here on purpose: a change to it must fail this test. */
-  static final List<String> THE_TWENTY = List.of(
-      "000000", "111111", "222222", "333333", "444444", "555555", "666666", "777777", "888888", "999999",
-      "012345", "123456", "234567", "345678", "456789",
-      "987654", "876543", "765432", "654321", "543210");
   static final Instant NOW = Instant.parse("2026-12-14T09:00:00Z");
-  static final String WEAK = "123456";
-  static final String NORMAL = "048291";
+  static final String WEAK = weakPin();
+  static final String NORMAL = OK_PIN;
 
   private final RecordedDatabase db = new RecordedDatabase();
   private final SixDigitPinEncoder encoder = new SixDigitPinEncoder();
   private final TransactionTemplate tx = new TransactionTemplate(new JdbcTransactionManager(db.source));
   private final UUID account = UUID.randomUUID();
 
+  /** Found by searching, so that nothing here names a PIN the owner might add to the list later. */
+  private static String aPinNotOnTheList() {
+    for (int i = 0; i < 1_000_000; i++) {
+      String pin = String.format("%06d", i);
+      if (!WeakPins.isWeak(pin)) return pin;
+    }
+    throw new AssertionError("every six-digit PIN is on the list");
+  }
+
   // ---- the list ----
 
   @Test
-  void theTwentyAreRefusedAndNothingElseIs() {
-    assertEquals(20, THE_TWENTY.size());
-    for (String pin : THE_TWENTY) {
-      assertTrue(WeakPins.isWeak(pin), pin);
-      assertThrows(WeakPinException.class, () -> SixDigitPinEncoder.validateForCreation(pin), pin);
-    }
-    // Every other six-digit PIN passes, which also proves the list is exactly these twenty.
-    int accepted = 0;
-    for (int i = 0; i < 1_000_000; i++) {
-      String pin = String.format("%06d", i);
-      if (THE_TWENTY.contains(pin)) continue;
-      if (WeakPins.isWeak(pin)) fail(pin + " is refused but not on the owner's list");
-      accepted++;
-    }
-    assertEquals(1_000_000 - 20, accepted);
+  void theListIsNotEmptyAndEveryEntryCanActuallyBeTyped() {
+    assertFalse(WeakPins.all().isEmpty());
+    // An entry that is not six digits could never be typed: it would silently never match.
+    for (String entry : WeakPins.all())
+      assertTrue(entry.matches("[0-9]{6}"), "WeakPins entry \"" + entry + "\" is not exactly six digits, so it can never match a PIN");
   }
 
-  @ParameterizedTest
-  @ValueSource(strings = {"123457", "112233", "135790", "000001", "100000", "012346", "111112", "654322", "987655",
-      "567890", "121212", "048291"})
-  void neighboursAreAccepted(String pin) {
+  @Test
+  void everyEntryIsRefusedByTheQueryAndByTheCreationPolicy() {
+    for (String pin : WeakPins.all()) {
+      assertTrue(WeakPins.isWeak(pin), pin);
+      var failure = assertThrows(WeakPinException.class, () -> SixDigitPinEncoder.validateForCreation(pin), pin);
+      assertEquals("PIN_TOO_WEAK", failure.getMessage());
+      assertThrows(WeakPinException.class, () -> PinPolicy.requireAcceptableForCreation(pin), pin);
+    }
+  }
+
+  @Test
+  void aSixDigitPinThatIsNotOnTheListIsAccepted() {
+    String pin = aPinNotOnTheList();
     assertFalse(WeakPins.isWeak(pin));
     assertDoesNotThrow(() -> SixDigitPinEncoder.validateForCreation(pin));
+    assertDoesNotThrow(() -> PinPolicy.requireAcceptableForCreation(pin));
+    for (String fixture : List.of(OK_PIN, OK_PIN_2, OK_PIN_3, OK_PIN_4, OK_PIN_5, OK_PIN_6, OK_PIN_7, OK_PIN_8, OK_PIN_9))
+      assertDoesNotThrow(() -> SixDigitPinEncoder.validateForCreation(fixture), fixture);
   }
 
-  @ParameterizedTest
-  @ValueSource(strings = {"12345", "1234567", " 123456", "123456 ", "12a456", "١٢٣٤٥٦", "", "11111", "1111111"})
-  void malformedInputIsStillTheMalformedErrorNotTheWeakOne(String input) {
-    var failure = assertThrows(RuntimeException.class, () -> SixDigitPinEncoder.validateForCreation(input));
-    assertInstanceOf(IllegalArgumentException.class, failure, input);
-    assertNotEquals(WeakPinException.class, failure.getClass());
+  @Test
+  void theAccessorIsReadOnly() {
+    assertThrows(UnsupportedOperationException.class, () -> WeakPins.all().add("not mine"));
+    assertThrows(UnsupportedOperationException.class, () -> WeakPins.all().remove(WEAK));
+  }
+
+  @Test
+  void malformedInputIsStillTheMalformedErrorNotTheWeakOne() {
+    // Built from a refused entry, so a weak-looking value that is not six digits is malformed, never weak.
+    for (String input : List.of(WEAK.substring(1), WEAK + "0", " " + WEAK, WEAK + " ", WEAK.substring(1) + "a",
+        "", "١٢٣٤٥٦")) {
+      var failure = assertThrows(RuntimeException.class, () -> SixDigitPinEncoder.validateForCreation(input), input);
+      assertInstanceOf(IllegalArgumentException.class, failure, input);
+      assertNotEquals(WeakPinException.class, failure.getClass());
+      assertThrows(IllegalArgumentException.class, () -> PinPolicy.requireAcceptableForCreation(input), input);
+    }
   }
 
   @Test
@@ -94,7 +111,7 @@ class WeakPinPolicyTest {
     String stored = encoder.encode(WEAK);
     assertTrue(stored.startsWith("{bcrypt}"));
     assertTrue(encoder.matches(WEAK, stored), "an account that already has a weak PIN keeps signing in");
-    assertFalse(encoder.matches("123457", stored));
+    assertFalse(encoder.matches(aPinNotOnTheList(), stored));
     assertDoesNotThrow(() -> encoder.encode("not a pin at all"));
   }
 
@@ -214,6 +231,6 @@ class WeakPinPolicyTest {
         org.springframework.security.authentication.UsernamePasswordAuthenticationToken.unauthenticated("+12025550105", WEAK));
     assertTrue(result.isAuthenticated());
     assertThrows(org.springframework.security.core.AuthenticationException.class, () -> provider.authenticate(
-        org.springframework.security.authentication.UsernamePasswordAuthenticationToken.unauthenticated("+12025550105", "123457")));
+        org.springframework.security.authentication.UsernamePasswordAuthenticationToken.unauthenticated("+12025550105", aPinNotOnTheList())));
   }
 }

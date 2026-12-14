@@ -1,5 +1,6 @@
 package com.jovx.api.acceptance;
 
+import static com.jovx.api.security.TestPins.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -57,9 +58,9 @@ class RecoveryCodeHttpTest {
   static final String ROTATE = "/api/v1/member/recovery-code/rotation";
   static final String CLAIM = "/api/v1/member/claim";
   static final String RESET_BODY =
-      "{\"username\":\"+12025550100\",\"recoveryCode\":\"RC-ABCD-EFGH-JKMN\",\"newPin\":\"135790\"}";
-  static final String PIN = "{\"currentPin\":\"048291\"}";
-  static final String CLAIM_BODY = "{\"cardCode\":\"JVXC-1\",\"phone\":\"+12025550100\",\"pin\":\"048291\"}";
+      "{\"username\":\"+12025550100\",\"recoveryCode\":\"RC-ABCD-EFGH-JKMN\",\"newPin\":\"" + OK_PIN_2 + "\"}";
+  static final String PIN = "{\"currentPin\":\"" + OK_PIN + "\"}";
+  static final String CLAIM_BODY = "{\"cardCode\":\"JVXC-1\",\"phone\":\"+12025550100\",\"pin\":\"" + OK_PIN + "\"}";
   static final IssuedRecoveryCode ISSUED = new IssuedRecoveryCode("RC-WXYZ-2345-6789");
   static final String ISSUED_JSON = "{\"recoveryCode\":\"RC-WXYZ-2345-6789\"}";
   @LocalServerPort int port;
@@ -148,7 +149,7 @@ class RecoveryCodeHttpTest {
 
   @Test
   void thePinResetIsPublicRateLimitedAndAnswersTheNextCode() throws Exception {
-    when(recovery.reset("+12025550100", "RC-ABCD-EFGH-JKMN", "135790", "127.0.0.1")).thenReturn(ISSUED);
+    when(recovery.reset("+12025550100", "RC-ABCD-EFGH-JKMN", OK_PIN_2, "127.0.0.1")).thenReturn(ISSUED);
     assertIssued(send("POST", RESET, RESET_BODY, null));
     verify(limiter).consume(eq("recovery"), anyString());
     verifyNoMoreInteractions(limiter);
@@ -180,7 +181,7 @@ class RecoveryCodeHttpTest {
   @Test
   void aMalformedResetIsRefusedBeforeAnyCheck() throws Exception {
     for (String invalid : List.of("{}", "not json",
-        RESET_BODY.replace("135790", "12345"), RESET_BODY.replace("135790", "abcdef"),
+        RESET_BODY.replace(OK_PIN_2, "12345"), RESET_BODY.replace(OK_PIN_2, "abcdef"),
         RESET_BODY.replace("+12025550100", " "), RESET_BODY.replace("+12025550100", "1".repeat(65)),
         RESET_BODY.replace("RC-ABCD-EFGH-JKMN", ""), RESET_BODY.replace("RC-ABCD-EFGH-JKMN", "A".repeat(65)),
         RESET_BODY.replace("}", ",\"extra\":1}"))) {
@@ -212,7 +213,7 @@ class RecoveryCodeHttpTest {
   @Test
   void aMemberRotatesWithTheCurrentPin() throws Exception {
     String access = token("MEMBER");
-    when(recovery.rotate(eq(actor), any(), eq("048291"))).thenReturn(ISSUED);
+    when(recovery.rotate(eq(actor), any(), eq(OK_PIN))).thenReturn(ISSUED);
     assertIssued(send("POST", ROTATE, PIN, access));
     for (String invalid : List.of("{}", "{\"currentPin\":null}", "{\"currentPin\":\"12345\"}", "not json"))
       assertError(400, "INVALID_REQUEST", send("POST", ROTATE, invalid, access));
@@ -250,34 +251,34 @@ class RecoveryCodeHttpTest {
   @Test
   void aWeakPinIsItsOwnErrorOnTheClaimTheResetAndTheOwnPinChange() throws Exception {
     when(members.claim(any(ClaimRequest.class))).thenThrow(new WeakPinException());
-    var claim = send("POST", CLAIM, CLAIM_BODY.replace("048291", "123456"), null);
+    var claim = send("POST", CLAIM, CLAIM_BODY.replace(OK_PIN, weakPin()), null);
     assertError(400, "PIN_TOO_WEAK", claim);
     assertEquals("no-store", claim.headers().firstValue("Cache-Control").orElse(""));
-    verify(members).claim(argThat(r -> "123456".equals(r.pin())));
+    verify(members).claim(argThat(r -> weakPin().equals(r.pin())));
 
-    when(recovery.reset(any(), any(), eq("123456"), any())).thenThrow(new AuthFailure(400, "PIN_TOO_WEAK"));
-    assertError(400, "PIN_TOO_WEAK", send("POST", RESET, RESET_BODY.replace("135790", "123456"), null));
+    when(recovery.reset(any(), any(), eq(weakPin()), any())).thenThrow(new WeakPinException());
+    assertError(400, "PIN_TOO_WEAK", send("POST", RESET, RESET_BODY.replace(OK_PIN_2, weakPin()), null));
 
-    doThrow(new AuthFailure(400, "PIN_TOO_WEAK")).when(sessions).changeOwnPin(any(), any(), any(), eq("123456"));
+    doThrow(new WeakPinException()).when(sessions).changeOwnPin(any(), any(), any(), eq(weakPin()));
     assertError(400, "PIN_TOO_WEAK", send("PUT", "/api/v1/account/pin",
-        "{\"currentPin\":\"048291\",\"newPin\":\"123456\"}", token("MEMBER")));
+        "{\"currentPin\":\"" + OK_PIN + "\",\"newPin\":\"123456\"}", token("MEMBER")));
 
     // A malformed PIN never reaches the policy and keeps its own answer.
-    assertError(400, "INVALID_REQUEST", send("POST", CLAIM, CLAIM_BODY.replace("048291", "12345"), null));
-    assertError(400, "INVALID_REQUEST", send("POST", RESET, RESET_BODY.replace("135790", "12345"), null));
+    assertError(400, "INVALID_REQUEST", send("POST", CLAIM, CLAIM_BODY.replace(OK_PIN, "12345"), null));
+    assertError(400, "INVALID_REQUEST", send("POST", RESET, RESET_BODY.replace(OK_PIN_2, "12345"), null));
     assertError(400, "INVALID_REQUEST", send("PUT", "/api/v1/account/pin",
-        "{\"currentPin\":\"048291\",\"newPin\":\"12345\"}", token("MEMBER")));
+        "{\"currentPin\":\"" + OK_PIN + "\",\"newPin\":\"12345\"}", token("MEMBER")));
   }
 
   @Test
   void requestsAndAnswersNeverPrintTheirSecrets() {
     String printed = new com.jovx.api.security.internal.web.RecoveryCodeController.RecoverPinRequest(
-            "+12025550100", "RC-ABCD-EFGH-JKMN", "135790").toString()
-        + new com.jovx.api.security.internal.web.RecoveryCodeController.RotateRecoveryCodeRequest("048291") + ISSUED
+            "+12025550100", "RC-ABCD-EFGH-JKMN", OK_PIN_2).toString()
+        + new com.jovx.api.security.internal.web.RecoveryCodeController.RotateRecoveryCodeRequest(OK_PIN) + ISSUED
         + new ClaimResult("RC-ABCD-EFGH-JKMN") + new com.jovx.api.security.api.PrintedRecoveryCode("{bcrypt}WXYZ")
         + new com.jovx.api.membership.dto.MembershipDtos.SellMembershipRequest(UUID.randomUUID(), "Member",
             "+12025550100", "JVXC-1", "RC-ABCD-EFGH-JKMN", UUID.randomUUID(), null);
-    for (String secret : List.of("12025550100", "ABCD", "135790", "048291", "WXYZ"))
+    for (String secret : List.of("12025550100", "ABCD", OK_PIN_2, OK_PIN, "WXYZ"))
       assertFalse(printed.contains(secret), printed);
   }
 }
