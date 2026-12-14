@@ -802,11 +802,13 @@ Future<bool> openNotificationPayload(
     return true;
   }
 
+  // The "watch and earn" tab is hidden until rewarded video exists on Spring
+  // (owner, 2026-12-14): its push actions open the app where it is, and no page.
   if (action == 'watch' ||
       action == 'watch_earn' ||
       action == 'rewarded' ||
       action == 'rewarded_watch') {
-    return _openShellTab(context, 4);
+    return false;
   }
 
   if (action == 'partner') {

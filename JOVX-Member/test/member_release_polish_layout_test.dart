@@ -60,7 +60,8 @@ void main() {
         ),
       );
       expect(find.text('الرئيسية'), findsOneWidget);
-      expect(find.text('شاهد واربح'), findsOneWidget);
+      expect(find.text('المتجر'), findsOneWidget);
+      expect(find.text('شاهد واربح'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -70,7 +71,7 @@ void main() {
           width: 600,
           direction: TextDirection.ltr,
           child: JovxPremiumBottomNav(
-            selectedIndex: 4,
+            selectedIndex: 3,
             onSelected: (_) {},
           ),
         ),

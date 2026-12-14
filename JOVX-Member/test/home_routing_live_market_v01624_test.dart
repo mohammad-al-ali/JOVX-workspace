@@ -9,7 +9,8 @@ void main() {
     expect(shell, contains('HomeScreen('));
     expect(shell, contains('onSelectTab: _select'));
     expect(home, contains('final ValueChanged<int>? onSelectTab;'));
-    expect(home, contains('onProfileTap: () => widget.onSelectTab?.call(4)'));
+    expect(shell, contains('onOpenProfile: openProfile'));
+    expect(home, contains('onProfileTap: widget.onOpenProfile'));
     // Both partner sections of Home open the partners tab (1): nearby sorted
     // by nearest, featured on the whole list.
     expect(home, contains('PartnersScreen.showNearestRequest.value = true;'));

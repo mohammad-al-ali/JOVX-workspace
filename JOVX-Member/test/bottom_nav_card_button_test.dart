@@ -74,7 +74,7 @@ MemberScanToken _code(String token, int seconds) => MemberScanToken(
 );
 
 void main() {
-  testWidgets('home and partners sit right of the card, store and ads left', (
+  testWidgets('home and partners sit right of the card, the store left', (
     t,
   ) async {
     await t.pumpWidget(_bar(_Calls()));
@@ -84,20 +84,41 @@ void main() {
         'الشركاء',
         'بطاقتي',
         'المتجر',
-        'شاهد واربح',
       ])
         t.getCenter(find.text(label)).dx,
     ];
     expect(x, [...x]..sort((a, b) => b.compareTo(a)));
   });
 
-  testWidgets('the four tabs keep their page positions', (t) async {
+  testWidgets('the bar shows exactly four destinations, the card in the middle', (
+    t,
+  ) async {
+    await t.pumpWidget(_bar(_Calls()));
+    final nav = find.byType(JovxPremiumBottomNav);
+    // Three tabs and the raised card button.
+    expect(
+      find.descendant(of: nav, matching: find.byType(InkWell)),
+      findsNWidgets(3),
+    );
+    expect(_button, findsOneWidget);
+    for (final label in ['الرئيسية', 'الشركاء', 'المتجر', 'بطاقتي']) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+    // "Watch and earn" is hidden (owner, 2026-12-14).
+    expect(find.text('شاهد واربح'), findsNothing);
+    expect(
+      t.getCenter(_button).dx,
+      closeTo(t.getCenter(find.byType(Scaffold)).dx, 1),
+    );
+  });
+
+  testWidgets('the three tabs keep their page positions', (t) async {
     final calls = _Calls();
     await t.pumpWidget(_bar(calls));
-    for (final label in ['الرئيسية', 'الشركاء', 'المتجر', 'شاهد واربح']) {
+    for (final label in ['الرئيسية', 'الشركاء', 'المتجر']) {
       await t.tap(find.text(label));
     }
-    expect(calls.selected, [0, 1, 2, 4]);
+    expect(calls.selected, [0, 1, 2]);
   });
 
   testWidgets('a short press is a tap', (t) async {

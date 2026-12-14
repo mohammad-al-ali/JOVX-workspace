@@ -217,5 +217,14 @@ void main() {
     expect(data['action_value'], 't1');
     expect(data['notification_id'], 'n1');
     expect(jovxShellTabForNotificationPayload({'actionType': 'store'}), 2);
+    // "Watch and earn" is hidden (owner, 2026-12-14): its push actions select
+    // no tab.
+    for (final action in ['watch', 'watch_earn', 'rewarded', 'rewarded_watch']) {
+      expect(
+        jovxShellTabForNotificationPayload({'actionType': action}),
+        isNull,
+        reason: action,
+      );
+    }
   });
 }

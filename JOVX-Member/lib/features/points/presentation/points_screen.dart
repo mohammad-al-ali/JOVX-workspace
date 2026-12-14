@@ -8,7 +8,6 @@ import '../../../core/app/jovx_controller.dart';
 import '../../../core/widgets/jovx_skeleton.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
-import '../../ads/presentation/rewarded_ads_screen.dart';
 import '../../daily_rewards/presentation/daily_prizes_screen.dart';
 import '../data/points_repository.dart';
 import '../domain/points_models.dart';
@@ -413,67 +412,6 @@ class _PointsScreenState extends State<PointsScreen>
           ),
         ),
       ],
-    );
-  }
-
-  // Retained for the controlled Watch & Earn relaunch.
-  // ignore: unused_element
-  Widget _watchAndEarnCard() {
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(JovxRadii.md),
-        onTap: () async {
-          await Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => RewardedAdsScreen(controller: widget.controller),
-            ),
-          );
-          if (mounted) await load(refresh: true);
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(15),
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: JovxColors.mintSoft,
-                  borderRadius: BorderRadius.circular(JovxRadii.md),
-                ),
-                child: const Icon(
-                  Icons.play_circle_fill_rounded,
-                  color: JovxColors.emerald,
-                  size: 30,
-                ),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'شاهد واربح',
-                      style: TextStyle(
-                        color: JovxColors.evergreen,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                      ),
-                    ),
-                    SizedBox(height: 3),
-                    Text(
-                      'شاهد فيديوهات قصيرة للنهاية وخذ نقاط إضافية.',
-                      style: TextStyle(color: JovxColors.gray, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_left_rounded, color: JovxColors.gray),
-            ],
-          ),
-        ),
-      ),
     );
   }
 

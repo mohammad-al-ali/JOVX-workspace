@@ -10,7 +10,6 @@ import '../design/jovx_colors.dart';
 import '../../features/card/presentation/card_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/notifications/domain/notification_payload.dart';
-import '../../features/ads/presentation/rewarded_ads_screen.dart';
 import '../../features/partners/presentation/partners_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/store/presentation/store_screen.dart';
@@ -23,6 +22,11 @@ const homeTabIndex = 0;
 
 /// The card tab, whose green card also runs under the status bar.
 const cardTabIndex = 3;
+
+/// How many tabs the bottom bar has: Home, Partners, Store, Card. Profile is
+/// not a tab; the avatar buttons open it as a page through
+/// [JovxAppShellState.openProfile].
+const shellTabCount = 4;
 
 final GlobalKey<JovxAppShellState> jovxAppShellKey =
     GlobalKey<JovxAppShellState>();
@@ -50,7 +54,6 @@ int? jovxShellTabForNotificationPayload(Map<String, dynamic> rawPayload) {
     'partners' || 'partner' || 'offer' || 'offers' => 1,
     'store' || 'product' || 'order' || 'orders' => 2,
     'membership' || 'card' => 3,
-    'watch' || 'watch_earn' || 'rewarded' || 'rewarded_watch' => 4,
     'profile' ||
     'account' ||
     'prize' ||
@@ -67,7 +70,7 @@ void seedJovxShellTabFromNotificationPayload(Map<String, dynamic> payload) {
 }
 
 Future<bool> requestJovxShellTab(int tabIndex) async {
-  if (tabIndex < 0 || tabIndex > 4) return false;
+  if (tabIndex < 0 || tabIndex >= shellTabCount) return false;
 
   final state = jovxAppShellKey.currentState;
   if (state != null) {
@@ -129,7 +132,7 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
     index = _pendingJovxShellTab ?? 0;
     _pendingJovxShellTab = null;
     activeIndex = ValueNotifier<int>(index);
-    pages = List<Widget?>.filled(5, null, growable: false);
+    pages = List<Widget?>.filled(shellTabCount, null, growable: false);
     pages[index] = _createPage(index);
     WidgetsBinding.instance.addObserver(this);
   }
@@ -187,7 +190,6 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
         controller.memberSavings,
         controller.pointsBalance,
       ),
-      4 => (controller.loggedIn, controller.pointsBalance),
       _ => null,
     };
   }
@@ -203,7 +205,8 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
           case homeTabIndex:
             return HomeScreen(
               controller: widget.controller,
-              onSelectTab: _selectOrOpenProfile,
+              onSelectTab: _select,
+              onOpenProfile: openProfile,
             );
           case 1:
             return PartnersScreen(
@@ -215,12 +218,7 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
           case cardTabIndex:
             return CardScreen(
               controller: widget.controller,
-              onSelectTab: _selectOrOpenProfile,
-            );
-          case 4:
-            return RewardedAdsScreen(
-              controller: widget.controller,
-              onProfileTap: _openProfile,
+              onOpenProfile: openProfile,
             );
           default:
             return const SizedBox.shrink();
@@ -232,7 +230,7 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
   int get currentIndex => index;
 
   void selectExternalTab(int next) {
-    if (!mounted || next < 0 || next > 4) return;
+    if (!mounted || next < 0 || next >= shellTabCount) return;
     _select(next);
   }
 
@@ -253,15 +251,8 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
   }
 
-  void _selectOrOpenProfile(int next) {
-    if (next == 4) {
-      _openProfile();
-      return;
-    }
-    _select(next);
-  }
-
-  Future<void> _openProfile() async {
+  /// Opens the profile page on top of the current tab, bar still showing.
+  Future<void> openProfile() async {
     await (_nav.currentState ?? Navigator.of(context)).push<void>(
       MaterialPageRoute(
         builder: (_) => ProfileScreen(controller: widget.controller),
@@ -364,7 +355,7 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
     );
   }
 
-  /// The five tab pages, kept alive side by side; the page of the selected tab
+  /// The four tab pages, kept alive side by side; the page of the selected tab
   /// shows.
   Widget _tabsBody() {
     return ValueListenableBuilder<int>(
