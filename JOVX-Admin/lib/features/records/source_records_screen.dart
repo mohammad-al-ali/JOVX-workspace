@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/utils/admin_utils.dart';
 import '../../data/admin_repository.dart';
 import '../../widgets/admin_weekly_records.dart';
-import '../more/oversight_v2_model.dart';
+import 'oversight_v2_model.dart';
 
 /// Read-only historical views reuse the same authorized repository calls as
 /// their original member, partner and product-review screens.

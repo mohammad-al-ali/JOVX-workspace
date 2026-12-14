@@ -91,7 +91,7 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
         const Padding(
           padding: EdgeInsets.fromLTRB(16, 8, 16, 6),
           child: Text(
-            'إدارة المتجر',
+            'الشركاء والمتجر',
             style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.w800,

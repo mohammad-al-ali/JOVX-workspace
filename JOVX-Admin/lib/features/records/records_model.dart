@@ -1,7 +1,7 @@
 import '../../core/utils/admin_utils.dart';
 import '../../core/utils/admin_week.dart';
 import '../../widgets/admin_catalog_browser.dart';
-import '../more/oversight_v2_model.dart';
+import 'oversight_v2_model.dart';
 
 enum RecordKind { transactions, audit, deletions }
 

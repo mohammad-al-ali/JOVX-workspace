@@ -1,6 +1,6 @@
 import '../access/admin_capabilities.dart';
 
-enum AdminRootSection { dashboard, operations, members, commerce, rewards, more }
+enum AdminRootSection { dashboard, members, commerce, rewards, more }
 
 enum AdminDestinationId {
   dashboard,
@@ -49,8 +49,16 @@ class AdminRouteIntent {
     this.payload = const {},
   });
 
+  /// True for entries hidden by the owner decision of 2026-12-14 (see
+  /// `AdminCapabilities.hiddenCapabilities`), including the watch-and-earn
+  /// videos, which share the `ads` destination with the Spring sponsored ads.
+  bool get isHidden =>
+      AdminDestinationRegistry.isHidden(destination) ||
+      (destination == AdminDestinationId.ads &&
+          payload['rewarded_only'] == true);
+
   /// Retired trip notifications must not revive removed Admin workflows.
-  /// Grocery order destinations remain active, including WhatsApp handoff.
+  /// Grocery tokens are not retired payloads; they are hidden separately.
   static bool isRetiredDeliveryPayload(Map<String, dynamic> source) {
     final destination = _text(
       source['destination_id'] ?? source['destination'],
@@ -80,6 +88,17 @@ class AdminRouteIntent {
     if (isRetiredDeliveryPayload(source)) {
       return AdminRouteIntent(AdminDestinationId.dashboard, payload: data);
     }
+    final intent = _fromToken(source, data);
+    // A deep link to a hidden section lands on the dashboard, without an error.
+    return intent.isHidden
+        ? AdminRouteIntent(AdminDestinationId.dashboard, payload: data)
+        : intent;
+  }
+
+  static AdminRouteIntent _fromToken(
+    Map<String, dynamic> source,
+    Map<String, dynamic> data,
+  ) {
     final explicit = _text(source['destination_id'] ?? source['destination']);
     final action = _text(source['action_type'] ?? source['action']);
     final token = explicit.isNotEmpty ? explicit : action;
@@ -249,10 +268,17 @@ class AdminDestinationRegistry {
     _ => false,
   };
 
+  /// Destinations whose required capability is hidden for every role.
+  static bool isHidden(AdminDestinationId destination) =>
+      AdminCapabilities.hiddenCapabilities.contains(
+        requiredCapability(destination),
+      );
+
   static bool canOpen(
     AdminDestinationId destination,
     AdminCapabilities capabilities,
   ) {
+    if (isHidden(destination)) return false;
     return switch (destination) {
       AdminDestinationId.dashboard || AdminDestinationId.moreHub => true,
       AdminDestinationId.operationsHub => capabilities.hasOperations,
@@ -303,8 +329,8 @@ class AdminDestinationRegistry {
       AdminDestinationId.dashboard => 'الرئيسية',
       AdminDestinationId.operationsHub => 'العمليات',
       AdminDestinationId.membersHub => 'الأعضاء',
-      AdminDestinationId.commerceHub => 'التجارة',
-      AdminDestinationId.moreHub => 'المزيد',
+      AdminDestinationId.commerceHub => 'الشركاء والمتجر',
+      AdminDestinationId.moreHub => 'السجلات',
       AdminDestinationId.storeOrders => 'طلبات المتجر',
       AdminDestinationId.groceryToday => 'دكان الحارة · اليوم',
       AdminDestinationId.groceryProducts => 'دكان الحارة · المنتجات',

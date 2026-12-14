@@ -1,4 +1,3 @@
-import '../partners/partner_gifts_screen.dart';
 import '../../core/focus/admin_focus.dart';
 import 'package:flutter/material.dart';
 import '../../core/access/admin_capabilities.dart';
@@ -49,7 +48,8 @@ class RewardsHubScreenState extends State<RewardsHubScreen> {
     final focused = AdminFocusScope.of(context) == AdminFocus.pointsStore;
     final sections = <int, String>{
       if (widget.capabilities.allows(AdminCapability.points)) 1: 'النقاط',
-      if (widget.capabilities.allows(AdminCapability.ads)) 0: 'شاهد واربح',
+      // Watch-and-earn (0) is hidden: owner decision 2026-12-14. The `ads`
+      // capability stays for the Spring sponsored ads in the menu below.
       if (widget.capabilities.allows(AdminCapability.dailyRewards))
         2: 'امسح واربح',
       if (widget.capabilities.allows(AdminCapability.rewards)) 3: 'السحوبات',
@@ -96,7 +96,6 @@ class RewardsHubScreenState extends State<RewardsHubScreen> {
             ],
           ),
         ),
-        if (sections.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(horizontal:16), child: OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PartnerGiftsScreen(repository:widget.repository))), icon: const Icon(Icons.card_giftcard), label: const Text('هدايا الشركاء الشهرية'))),
         if (sections.isEmpty)
           const Expanded(
             child: Center(

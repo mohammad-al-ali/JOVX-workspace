@@ -11,6 +11,8 @@ import '../cards/cards_screen.dart';
 import '../codes/activation_codes_screen.dart';
 import '../membership_sale/presentation/membership_sale_screen.dart';
 import '../membership_sale/presentation/membership_sale_strings.dart';
+import '../renewal_contact/presentation/renewal_contact_screen.dart';
+import '../renewal_contact/presentation/renewal_contact_strings.dart';
 import 'members_screen.dart';
 import 'membership_review_screen.dart';
 import 'renewal_review_screen.dart';
@@ -39,6 +41,13 @@ class MemberManagementHubState extends State<MemberManagementHub> {
   bool renewals = false;
   AdminRepository get repository => widget.overview.repository;
   bool allows(AdminCapability value) => widget.capabilities.allows(value);
+  static const renewalContactEntryValue = 'renewal-contact';
+  bool get showCodesEntry => allows(AdminCapability.activationCodes);
+  // The server enforces SUPER_ADMIN; this only hides the entry.
+  bool get showRenewalContactEntry => widget.capabilities.role == 'super_admin';
+  Future<void> openRenewalContact() => Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (_) => const RenewalContactScreen()),
+  );
   // The lists here still read Supabase, so a Spring sale does not appear in
   // them; nothing to reload afterwards.
   Future<void> sellMembership() => Navigator.of(
@@ -82,7 +91,7 @@ class MemberManagementHubState extends State<MemberManagementHub> {
             children: [
               const Expanded(
                 child: Text(
-                  'إدارة العضوية',
+                  'الأعضاء',
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w800,
@@ -90,17 +99,32 @@ class MemberManagementHubState extends State<MemberManagementHub> {
                   ),
                 ),
               ),
-              if (allows(AdminCapability.activationCodes))
+              if (showCodesEntry || showRenewalContactEntry)
                 PopupMenuButton<String>(
                   tooltip: 'أدوات العضوية',
-                  onSelected: (_) => widget.onOpenDestination(
-                    const AdminRouteIntent(AdminDestinationId.activationCodes),
-                  ),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(
-                      value: 'codes',
-                      child: Text('أكواد التفعيل الصادرة'),
-                    ),
+                  onSelected: (value) {
+                    if (value == renewalContactEntryValue) {
+                      openRenewalContact();
+                    } else {
+                      widget.onOpenDestination(
+                        const AdminRouteIntent(
+                          AdminDestinationId.activationCodes,
+                        ),
+                      );
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    if (showCodesEntry)
+                      const PopupMenuItem(
+                        value: 'codes',
+                        child: Text('أكواد التفعيل الصادرة'),
+                      ),
+                    if (showRenewalContactEntry)
+                      const PopupMenuItem(
+                        key: Key('members-menu-renewal-contact'),
+                        value: renewalContactEntryValue,
+                        child: Text(RenewalContactStrings.menuEntry),
+                      ),
                   ],
                 ),
             ],

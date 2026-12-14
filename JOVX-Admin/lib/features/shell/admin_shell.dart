@@ -69,8 +69,12 @@ class _AdminShellState extends State<AdminShell> {
     super.dispose();
   }
 
-  Future<void> _openDestination(AdminRouteIntent intent) async {
+  Future<void> _openDestination(AdminRouteIntent requested) async {
     if (!mounted) return;
+    // Hidden sections (owner decision 2026-12-14) fall back to the dashboard.
+    final intent = requested.isHidden
+        ? const AdminRouteIntent(AdminDestinationId.dashboard)
+        : requested;
     if (!AdminDestinationRegistry.canOpen(intent.destination, capabilities)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -132,7 +136,7 @@ class _AdminShellState extends State<AdminShell> {
     if (capabilities.hasMemberTools)
       _AdminTab(
         root: AdminRootSection.members,
-        label: 'إدارة العضوية',
+        label: 'الأعضاء',
         icon: Icons.people_outline_rounded,
         selectedIcon: Icons.people_rounded,
         builder: () => MemberManagementHub(
@@ -145,7 +149,7 @@ class _AdminShellState extends State<AdminShell> {
     if (capabilities.hasCommerceTools)
       _AdminTab(
         root: AdminRootSection.commerce,
-        label: 'إدارة المتجر',
+        label: 'الشركاء والمتجر',
         icon: Icons.storefront_outlined,
         selectedIcon: Icons.storefront_rounded,
         builder: () => CommerceHubScreen(
@@ -171,7 +175,7 @@ class _AdminShellState extends State<AdminShell> {
     if (capabilities.hasOversightTools || !capabilities.hasProgramTools)
       _AdminTab(
         root: AdminRootSection.more,
-        label: capabilities.hasOversightTools ? 'السجلات' : 'المزيد',
+        label: 'السجلات',
         icon: Icons.receipt_long_outlined,
         selectedIcon: Icons.receipt_long,
         builder: () => RecordsHubScreen(
@@ -375,7 +379,7 @@ class _AdminShellState extends State<AdminShell> {
                   label:
                       items.length >= 5 ||
                           MediaQuery.textScalerOf(context).scale(12) > 14
-                      ? item.label.replaceFirst('إدارة ', 'إدارة\n')
+                      ? item.label.replaceFirst(' ', '\n')
                       : item.label,
                 ),
               )

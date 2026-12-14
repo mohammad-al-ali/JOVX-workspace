@@ -3,6 +3,8 @@ import '../domain/renewal_contact.dart';
 /// Arabic texts of the renewal number screen. Admin is Arabic-only and has
 /// no localization layer, so the feature keeps its texts here.
 abstract final class RenewalContactStrings {
+  /// Label of the entry in the members hub menu.
+  static const menuEntry = 'رقم واتساب التجديد';
   static const title = 'رقم واتساب تجديد العضوية';
   static const subtitle = 'يتواصل معه العضو عند الضغط على زر التجديد';
   static const explanation =

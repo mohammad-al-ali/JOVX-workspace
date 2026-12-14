@@ -81,7 +81,7 @@ class RecordsHubScreenState extends State<RecordsHubScreen> {
       ],
     ]),
     _RecordGroup('rewards', 'المكافآت', Icons.redeem_outlined, [
-      if(can(AdminCapability.ads)) _RecordLink('videos', 'شاهد واربح · سجل الفيديوهات', 'الدفع والتشغيل والمشاهدات والحالات السابقة', () => AdsAdminScreen(repository: widget.repository, role: widget.capabilities.role, rewardedOnly: true, historyOnly: true)),
+      // Watch-and-earn video history is hidden: owner decision 2026-12-14.
       if(can(AdminCapability.dailyRewards)) _RecordLink('daily_delivery', 'الجوائز اليومية · سجل التسليم', 'الفائزون وجهات الاستلام وحالات التسليم', () => DailyDeliveryAdminScreen(repository: widget.repository)),
       if(can(AdminCapability.dailyRewards)) _RecordLink('scratch', 'امسح واربح · الحملات والتغييرات', 'الحملات السابقة وآخر التعديلات المسجلة', () => DailyRewardsAdminScreen(repository: widget.repository, historyOnly: true)),
       if(can(AdminCapability.rewards)) _RecordLink('draws', 'السحوبات · السحوبات والنتائج', 'الجوائز والفائزون ونتائج السحب', () => RewardsAdminScreen(repository: widget.repository, historyOnly: true)),

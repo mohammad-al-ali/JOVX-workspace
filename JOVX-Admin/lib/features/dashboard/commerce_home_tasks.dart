@@ -13,10 +13,11 @@ import '../../data/admin_repository.dart';
 enum CommerceTaskSource { review, inventory, videos, scratch, draws,
   groceryOverview, groceryProducts, groceryInventory, applications, renewals }
 
+/// `videos` (watch-and-earn) is left out everywhere: owner decision 2026-12-14.
 Set<CommerceTaskSource> homeTaskSources(AdminFocus focus) => switch (focus) {
-  AdminFocus.administratorOne || AdminFocus.administratorTwo => CommerceTaskSource.values.toSet(),
-  AdminFocus.commerce => {CommerceTaskSource.review, CommerceTaskSource.inventory, CommerceTaskSource.videos, CommerceTaskSource.scratch, CommerceTaskSource.draws},
-  AdminFocus.pointsStore => {CommerceTaskSource.inventory, CommerceTaskSource.videos, CommerceTaskSource.scratch, CommerceTaskSource.draws},
+  AdminFocus.administratorOne || AdminFocus.administratorTwo => CommerceTaskSource.values.toSet()..remove(CommerceTaskSource.videos),
+  AdminFocus.commerce => {CommerceTaskSource.review, CommerceTaskSource.inventory, CommerceTaskSource.scratch, CommerceTaskSource.draws},
+  AdminFocus.pointsStore => {CommerceTaskSource.inventory, CommerceTaskSource.scratch, CommerceTaskSource.draws},
   AdminFocus.grocery => {CommerceTaskSource.groceryOverview, CommerceTaskSource.groceryProducts, CommerceTaskSource.groceryInventory},
   AdminFocus.membershipSupport => {CommerceTaskSource.applications, CommerceTaskSource.renewals},
 };

@@ -95,7 +95,7 @@ class _FrozenPointsScreenState extends State<FrozenPointsScreen> {
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
         ),
         const Text(
-          'راجِع سبب الإيقاف أو انتهاء العضوية من إدارة العضوية. يُحفظ الرصيد دون نقل أو إلغاء؛ الحسابات العائلية تتبع محفظتها المشتركة.',
+          'راجِع سبب الإيقاف أو انتهاء العضوية من قسم «الأعضاء». يُحفظ الرصيد دون نقل أو إلغاء؛ الحسابات العائلية تتبع محفظتها المشتركة.',
         ),
         if (data != null && mapList(data!['members']).isEmpty)
           const Text('لا توجد أرصدة زبائن متوقفة.'),

@@ -4,8 +4,7 @@ import 'package:jovx_admin_flutter/core/access/admin_capabilities.dart';
 import 'package:jovx_admin_flutter/core/navigation/admin_destination.dart';
 import 'package:jovx_admin_flutter/data/admin_repository.dart';
 import 'package:jovx_admin_flutter/features/account_deletion/account_deletions_screen.dart';
-import 'package:jovx_admin_flutter/features/more/more_screen.dart';
-import 'package:jovx_admin_flutter/features/more/oversight_v2_model.dart';
+import 'package:jovx_admin_flutter/features/records/oversight_v2_model.dart';
 import 'package:jovx_admin_flutter/features/shell/admin_destination_page_factory.dart';
 
 void main() {
@@ -181,43 +180,6 @@ void main() {
     expect((page! as AccountDeletionsScreen).initialStatus, 'processing');
   });
 
-  testWidgets('oversight primary action opens pending deletions directly', (
-    tester,
-  ) async {
-    AdminRouteIntent? opened;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: MoreScreen(
-            repository: _OversightRepository(),
-            capabilities: AdminCapabilities.forRole('admin'),
-            onOpenDestination: (intent) async {
-              opened = intent;
-            },
-            onLogout: () {},
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    final action = find.text('مراجعة طلبات الحذف');
-    await tester.scrollUntilVisible(
-      action,
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pumpAndSettle();
-    expect(
-      find.textContaining('طلبات خصوصية تحتاج مراجعة'),
-      findsOneWidget,
-    );
-    await tester.tap(action);
-    await tester.pumpAndSettle();
-
-    expect(opened?.destination, AdminDestinationId.accountDeletions);
-    expect(opened?.payload['initial_status'], 'pending');
-  });
 }
 
 class _OversightRepository extends Fake implements AdminRepository {

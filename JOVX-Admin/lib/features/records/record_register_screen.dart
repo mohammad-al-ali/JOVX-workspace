@@ -6,7 +6,7 @@ import '../../core/utils/admin_week.dart';
 import '../../data/admin_repository.dart';
 import '../../widgets/admin_weekly_records.dart';
 import '../../widgets/admin_widgets.dart';
-import '../more/oversight_v2_model.dart';
+import 'oversight_v2_model.dart';
 import 'records_model.dart';
 
 class RecordRegisterScreen extends StatefulWidget {

@@ -29,11 +29,18 @@ enum AdminFocus {
     membershipSupport => false,
   };
   Map<String, dynamic> get routePayload => switch (this) {
-    pointsStore => const {'store_section': 'points', 'rewarded_only': true},
+    pointsStore => const {'store_section': 'points'},
     commerce => const {'store_section': 'general'},
     _ => const {},
   };
-  Map<AdminDestinationId, String> get actions => switch (this) {
+  /// Shortcuts of the staff home. Hidden sections (owner decision 2026-12-14)
+  /// and the hidden watch-and-earn shortcut are left out.
+  Map<AdminDestinationId, String> get actions => {
+    for (final entry in _allActions.entries)
+      if (!AdminDestinationRegistry.isHidden(entry.key)) entry.key: entry.value,
+  };
+
+  Map<AdminDestinationId, String> get _allActions => switch (this) {
     administratorOne || administratorTwo => {
       AdminDestinationId.members: 'الأعضاء',
       AdminDestinationId.cards: 'البطاقات',
@@ -42,7 +49,6 @@ enum AdminFocus {
       AdminDestinationId.groceryManagement: 'دكان الحارة',
       AdminDestinationId.points: 'النقاط',
       AdminDestinationId.dailyRewards: 'امسح واربح',
-      AdminDestinationId.ads: 'شاهد واربح',
       AdminDestinationId.rewards: 'السحوبات',
     },
     grocery => {
@@ -55,7 +61,6 @@ enum AdminFocus {
       AdminDestinationId.storeInventory: 'مخزون النقاط',
       AdminDestinationId.points: 'إعدادات النقاط',
       AdminDestinationId.dailyRewards: 'امسح واربح',
-      AdminDestinationId.ads: 'شاهد واربح',
       AdminDestinationId.rewards: 'السحوبات والجوائز',
     },
     commerce => {

@@ -42,7 +42,19 @@ class AdminCapabilities {
     );
   }
 
-  bool allows(AdminCapability capability) => _grants.contains(capability);
+  /// Owner decision 2026-12-14: grocery and the four reward programs (daily
+  /// rewards, draws, and, in the routing and hubs, watch-and-earn and partner
+  /// gifts) are hidden from the app until the owner decides; no Spring module
+  /// exists for them. Remove a capability here to show its entries again.
+  static const Set<AdminCapability> hiddenCapabilities = {
+    AdminCapability.groceryOperations,
+    AdminCapability.groceryManagement,
+    AdminCapability.dailyRewards,
+    AdminCapability.rewards,
+  };
+
+  bool allows(AdminCapability capability) =>
+      !hiddenCapabilities.contains(capability) && _grants.contains(capability);
 
   bool allowsAny(Iterable<AdminCapability> capabilities) =>
       capabilities.any(allows);
@@ -75,17 +87,6 @@ class AdminCapabilities {
       });
 
   bool get hasOversightTools => allowsAny(const {
-        AdminCapability.transactions,
-        AdminCapability.audit,
-        AdminCapability.accountDeletions,
-      });
-
-  bool get hasAdvancedTools => allowsAny(const {
-        AdminCapability.points,
-        AdminCapability.dailyRewards,
-        AdminCapability.rewards,
-        AdminCapability.notifications,
-        AdminCapability.ads,
         AdminCapability.transactions,
         AdminCapability.audit,
         AdminCapability.accountDeletions,
