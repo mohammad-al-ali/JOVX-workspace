@@ -73,7 +73,8 @@ class PartnerFavouriteHttpTest {
   final UUID holder = UUID.randomUUID(), family = UUID.randomUUID(), employee = UUID.randomUUID();
   final UUID gold = UUID.randomUUID(), other = UUID.randomUUID();
   final String favourite = "/api/v1/member/partners/" + gold + "/favourite";
-  final String list = "/api/v1/member/stores?sort=NAME&limit=50";
+  final String ids = "/api/v1/member/partner-favourites";
+  final String list ="/api/v1/member/stores?sort=NAME&limit=50";
 
   static TransactionTemplate noDatabaseTransactions() {
     return new TransactionTemplate(mock(PlatformTransactionManager.class));
@@ -169,7 +170,8 @@ class PartnerFavouriteHttpTest {
 
   @Test
   void onlySignedInMembersAndFamilyAccountsHaveFavourites() throws Exception {
-    var routes = List.of(List.of("GET", list), List.of("PUT", favourite), List.of("DELETE", favourite));
+    var routes = List.of(List.of("GET", list), List.of("GET", ids), List.of("PUT", favourite),
+        List.of("DELETE", favourite));
     for (var route : routes) {
       assertStatus(401, send(route.get(0), route.get(1), null));
       for (String role : List.of("PARTNER", "ADMIN", "PARTNER_EMPLOYEE"))
@@ -179,6 +181,39 @@ class PartnerFavouriteHttpTest {
     assertStatus(204, send("PUT", favourite, token(holder, "MEMBER")));
     assertStatus(204, send("PUT", favourite, token(family, "FAMILY_MEMBER")));
     assertStatus(200, send("GET", list, token(family, "FAMILY_MEMBER")));
+    assertStatus(200, send("GET", ids, token(holder, "MEMBER")));
+    assertStatus(200, send("GET", ids, token(family, "FAMILY_MEMBER")));
+  }
+
+  @Test
+  void theIdsOfTheFavouritesFollowMarkingAndDroppingAndEachAccountHasItsOwn() throws Exception {
+    // A stand-in for the table: the marks of each account, changed by the routes under test.
+    Map<UUID, Set<UUID>> marks = new HashMap<>();
+    doAnswer(call -> {
+      marks.computeIfAbsent(call.<UUID>getArgument(0), k -> new HashSet<>()).add(call.<UUID>getArgument(1));
+      return null;
+    }).when(favourites).add(any(), any(), any());
+    doAnswer(call -> {
+      marks.getOrDefault(call.<UUID>getArgument(0), new HashSet<>()).remove(call.<UUID>getArgument(1));
+      return null;
+    }).when(favourites).remove(any(), any());
+    when(favourites.partnersOf(any())).thenAnswer(call -> Set.copyOf(marks.getOrDefault(call.<UUID>getArgument(0), Set.of())));
+
+    var none = send("GET", ids, token(holder, "MEMBER"));
+    assertStatus(200, none);
+    assertEquals("{\"partnerIds\":[]}", none.body(), "an account without favourites");
+
+    assertStatus(204, send("PUT", favourite, token(holder, "MEMBER")));
+    var marked = send("GET", ids, token(holder, "MEMBER"));
+    assertStatus(200, marked);
+    assertEquals("{\"partnerIds\":[\"" + gold + "\"]}", marked.body());
+    assertEquals("{\"partnerIds\":[]}", send("GET", ids, token(family, "FAMILY_MEMBER")).body(),
+        "a family account has its own list");
+
+    assertStatus(204, send("DELETE", favourite, token(holder, "MEMBER")));
+    var dropped = send("GET", ids, token(holder, "MEMBER"));
+    assertStatus(200, dropped);
+    assertEquals("{\"partnerIds\":[]}", dropped.body());
   }
 
   @Test

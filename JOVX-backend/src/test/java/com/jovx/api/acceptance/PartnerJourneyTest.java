@@ -1829,6 +1829,11 @@ class PartnerJourneyTest {
         for(var n:page.json().path("items")){assertTrue(n.path("favourite").isBoolean(),"the member list always tells");out.put(n.path("name").asString(),n.path("favourite").asBoolean());}
         return out;
     }
+    List<String> partnerIds(Response page){
+        var out=new ArrayList<String>();
+        for(var n:page.json().path("partnerIds"))out.add(n.asString());
+        return out;
+    }
     @Test void migrationV40AddsThePartnerFavouritesTableWithItsKeysAndReverseIndex() throws Exception {
         assertEquals(3,rows("SELECT COUNT(*) FROM information_schema.columns WHERE table_name='partner_favourites' AND column_name IN ('account_id','partner_id','created_at')"));
         assertEquals(2,rows("SELECT COUNT(*) FROM information_schema.table_constraints WHERE table_name='partner_favourites' AND constraint_type='FOREIGN KEY'"));
@@ -1885,6 +1890,15 @@ class PartnerJourneyTest {
         assertEquals(List.of("مفضل "+token+" ب"),names(call("GET",list+"&favouritesOnly=true",null,sara)));
         assertEquals(Set.of(false),new HashSet<>(storeFlags(call("GET",list,null,member)).entrySet().stream().filter(e->e.getKey().endsWith(" ب")).map(Map.Entry::getValue).toList()),"the holder did not mark what the family account did");
 
+        // The ids of the favourites: the account's own, ordered by the id as text, whatever the partner's status.
+        String idsRoute="/api/v1/member/partner-favourites";
+        assertEquals(401,call("GET",idsRoute,null,null).status());
+        assertEquals(403,call("GET",idsRoute,null,one.access()).status());
+        var mineIds=call("GET",idsRoute,null,member);
+        assertEquals(200,mineIds.status(),mineIds.json().toString());
+        assertEquals(List.of(oneId,threeId).stream().sorted().toList(),partnerIds(mineIds),"the holder's own favourites, ordered by the id as text");
+        assertEquals(List.of(twoId),partnerIds(call("GET",idsRoute,null,sara)),"a family account has its own list");
+
         // Favourites keep every filter, the paging and the explicit orders. Each URL below states every parameter once
         // (a repeated query parameter would be read as the first value, or joined with a comma for text).
         String stores="/api/v1/member/stores?favouritesOnly=true",found=enc("مفضل "+token);
@@ -1930,7 +1944,9 @@ class PartnerJourneyTest {
         assertEquals(204,call("POST","/api/v1/admin/partners/"+twoId+"/termination",Map.of("reason","إغلاق نهائي"),root).status());
         assertEquals(0,call("GET",mine,null,sara).json().path("total").asLong());
         assertEquals("PARTNER_NOT_FOUND",call("PUT",favourite.formatted(twoId),null,member).text("code"));
+        assertEquals(List.of(twoId),partnerIds(call("GET",idsRoute,null,sara)),"the ids keep a terminated partner until it is dropped");
         assertEquals(204,call("DELETE",favourite.formatted(twoId),null,sara).status());
+        assertEquals(List.of(),partnerIds(call("GET",idsRoute,null,sara)));
         assertEquals(0,rows("SELECT COUNT(*) FROM partner_favourites WHERE partner_id=?",twoId));
 
         // Removing the family account removes its favourites; the holder's stay.

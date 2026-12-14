@@ -2,10 +2,12 @@ package com.jovx.api.partners.service;
 
 import com.jovx.api.common.DomainException;
 import com.jovx.api.common.DomainException.Kind;
+import com.jovx.api.partners.dto.PartnerDtos.PartnerFavouriteIds;
 import com.jovx.api.partners.dto.PartnerDtos.PublicStorePage;
 import com.jovx.api.partners.repository.PartnerFavouriteRepository;
 import com.jovx.api.security.api.ActorAccess;
 import java.time.Clock;
+import java.util.Comparator;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -44,6 +46,16 @@ public class MemberPartnerService {
     tx.executeWithoutResult(s -> requireShopper(actor, sid, role));
     return directory.memberStores(repository.partnersOf(actor), Boolean.TRUE.equals(favouritesOnly), text, cityId,
         categoryId, tier, sort, lat, lng, offset, limit, openNow);
+  }
+
+  /**
+   * Every partner the account marked, whatever its status (the set the stores list uses for its favourite flags),
+   * ordered by the id as text so the answer is stable. Empty when the account marked none.
+   */
+  public PartnerFavouriteIds favouriteIds(UUID actor, UUID sid, String role) {
+    tx.executeWithoutResult(s -> requireShopper(actor, sid, role));
+    return new PartnerFavouriteIds(repository.partnersOf(actor).stream()
+        .sorted(Comparator.comparing(UUID::toString)).toList());
   }
 
   /**
