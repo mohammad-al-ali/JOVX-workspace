@@ -96,7 +96,13 @@ class AppUpdateDeadline extends StatelessWidget {
       );
 }
 
-/// Progress, the outcome of an attempt, and the buttons of an offered update.
+/// What an offered update lets the member do right now, one stage at a time: nothing that
+/// cannot be pressed is shown.
+///
+/// - offered: "update now" (or "continue download" when an earlier attempt left bytes), "later";
+/// - downloading: the bar, how much has arrived, and "stop download" only;
+/// - installing: a line pointing at the system dialog, no buttons;
+/// - failed: the reason, "try again" or "continue download", "later", and the browser once it is offered.
 class AppUpdateActions extends StatelessWidget {
   const AppUpdateActions({
     super.key,
@@ -122,60 +128,89 @@ class AppUpdateActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final busy = state.stage == AppUpdateStage.downloading || state.stage == AppUpdateStage.installing;
+    final note = theme.textTheme.bodySmall;
+    final update = state.update;
+    final total = update.megabytes;
+    final done = update.megabytesAt(state.progress);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (state.stage == AppUpdateStage.downloading) ...[
-          LinearProgressIndicator(value: state.progress > 0 ? state.progress : null),
-          const SizedBox(height: 8),
-          Text(
-            strings.updateDownloading((state.progress * 100).round()),
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall,
-          ),
-          if (onCancel != null)
-            TextButton(
-              key: const Key('app-update-cancel'),
-              onPressed: onCancel,
-              child: Text(strings.updateCancel),
+      children: switch (state.stage) {
+        AppUpdateStage.downloading => [
+            _bar(state.progress > 0 ? state.progress : null),
+            const SizedBox(height: 10),
+            Text(
+              strings.updateDownloaded((state.progress * 100).round(), done, total),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
             ),
-          const SizedBox(height: 14),
-        ],
-        if (state.stage == AppUpdateStage.installing) ...[
-          Text(strings.updateInstallHint, textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
-          const SizedBox(height: 14),
-        ],
-        if (state.stage == AppUpdateStage.failed) ...[
-          Text(
-            switch (state.failure) {
-              AppUpdateFailureKind.timeout => strings.updateFailedTimeout,
-              AppUpdateFailureKind.offline => strings.updateFailedOffline,
-              AppUpdateFailureKind.tooLarge => strings.updateFailedTooLarge,
-              AppUpdateFailureKind.storage => strings.updateFailedStorage,
-              AppUpdateFailureKind.integrity => strings.updateFailedIntegrity,
-              AppUpdateFailureKind.install => strings.updateFailedInstall,
-              _ => strings.updateFailedNetwork,
-            },
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
-          ),
-          const SizedBox(height: 12),
-        ],
-        FilledButton(
-          onPressed: busy ? null : onUpdate,
-          child: Text(state.stage == AppUpdateStage.failed ? strings.updateRetry : strings.updateNow),
-        ),
-        if (onLater != null) ...[
-          const SizedBox(height: 4),
-          TextButton(onPressed: busy ? null : onLater, child: Text(strings.updateLater)),
-        ],
-        if (state.offersBrowser) ...[
-          const SizedBox(height: 6),
-          OutlinedButton(onPressed: busy ? null : onBrowser, child: Text(strings.updateOpenInBrowser)),
-        ],
-      ],
+            const SizedBox(height: 4),
+            Text(strings.updateDownloadHint, textAlign: TextAlign.center, style: note),
+            if (onCancel != null) ...[
+              const SizedBox(height: 14),
+              OutlinedButton(
+                key: const Key('app-update-cancel'),
+                onPressed: onCancel,
+                child: Text(strings.updateCancel),
+              ),
+            ],
+          ],
+        AppUpdateStage.installing => [
+            _bar(null),
+            const SizedBox(height: 10),
+            Text(strings.updateInstallHint, textAlign: TextAlign.center, style: note),
+          ],
+        _ => [
+            if (state.stage == AppUpdateStage.failed) ...[
+              Text(
+                switch (state.failure) {
+                  AppUpdateFailureKind.timeout => strings.updateFailedTimeout,
+                  AppUpdateFailureKind.offline => strings.updateFailedOffline,
+                  AppUpdateFailureKind.tooLarge => strings.updateFailedTooLarge,
+                  AppUpdateFailureKind.storage => strings.updateFailedStorage,
+                  AppUpdateFailureKind.integrity => strings.updateFailedIntegrity,
+                  AppUpdateFailureKind.install => strings.updateFailedInstall,
+                  _ => strings.updateFailedNetwork,
+                },
+                textAlign: TextAlign.center,
+                style: note?.copyWith(color: theme.colorScheme.error),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (_resumes) ...[
+              _bar(state.progress),
+              const SizedBox(height: 8),
+              Text(strings.updateKept(done, total), textAlign: TextAlign.center, style: note),
+              const SizedBox(height: 12),
+            ],
+            FilledButton(
+              onPressed: onUpdate,
+              child: Text(
+                _resumes
+                    ? strings.updateResume
+                    : state.stage == AppUpdateStage.failed
+                        ? strings.updateRetry
+                        : strings.updateNow,
+              ),
+            ),
+            if (onLater != null) ...[
+              const SizedBox(height: 4),
+              TextButton(onPressed: onLater, child: Text(strings.updateLater)),
+            ],
+            if (state.offersBrowser) ...[
+              const SizedBox(height: 6),
+              OutlinedButton(onPressed: onBrowser, child: Text(strings.updateOpenInBrowser)),
+            ],
+          ],
+      },
     );
   }
+
+  /// An earlier attempt left part of the file on the phone: the next one continues after it.
+  bool get _resumes => state.progress > 0 && state.progress < 1;
+
+  Widget _bar(double? value) => ClipRRect(
+        borderRadius: BorderRadius.circular(JovxRadii.sm),
+        child: LinearProgressIndicator(value: value, minHeight: 8),
+      );
 }

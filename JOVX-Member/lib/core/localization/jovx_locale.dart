@@ -86,10 +86,21 @@ class JovxEntryStrings {
   String get updateRetry => _pick(ar: 'إعادة المحاولة', ku: 'Try again', en: 'Try again');
   String get updateOpenInBrowser =>
       _pick(ar: 'تنزيل من المتصفح', ku: 'Download in browser', en: 'Download in browser');
-  String updateDownloading(int percent) => _pick(
-        ar: 'جارٍ التنزيل… $percent%',
-        ku: 'Downloading… $percent%',
-        en: 'Downloading… $percent%',
+  String get updateResume => _pick(ar: 'متابعة التنزيل', ku: 'Continue download', en: 'Continue download');
+  String updateDownloaded(int percent, int done, int total) => _pick(
+        ar: 'تم تنزيل $done من $total ميغابايت ($percent%)',
+        ku: 'Downloaded $done of $total MB ($percent%)',
+        en: 'Downloaded $done of $total MB ($percent%)',
+      );
+  String get updateDownloadHint => _pick(
+        ar: 'إذا ضعف الاتصال أو انقطع، يُستكمل التنزيل من حيث توقف.',
+        ku: 'If the connection weakens or drops, the download continues from where it stopped.',
+        en: 'If the connection weakens or drops, the download continues from where it stopped.',
+      );
+  String updateKept(int done, int total) => _pick(
+        ar: 'تم حفظ $done من $total ميغابايت، والمتابعة تبدأ من حيث توقف التنزيل.',
+        ku: '$done of $total MB are saved. The download continues from where it stopped.',
+        en: '$done of $total MB are saved. The download continues from where it stopped.',
       );
   String get updateInstallHint => _pick(
         ar: 'اكتمل التنزيل. أكمل التثبيت من نافذة النظام.',
@@ -106,7 +117,7 @@ class JovxEntryStrings {
         ku: 'The downloaded file was damaged and was not installed. Try again.',
         en: 'The downloaded file was damaged and was not installed. Try again.',
       );
-  String get updateCancel => _pick(ar: 'إلغاء التحديث', ku: 'Cancel update', en: 'Cancel update');
+  String get updateCancel => _pick(ar: 'إيقاف التنزيل', ku: 'Stop download', en: 'Stop download');
   String get updateFailedTimeout => _pick(
         ar: 'توقف التنزيل لأن الاتصال بطيء جداً أو انقطع. حاول مجدداً على شبكة أقوى.',
         ku: 'The download stopped because the connection was too slow or dropped. Try again on a stronger network.',
