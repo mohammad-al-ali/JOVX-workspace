@@ -26,7 +26,11 @@ class _Source implements StoreProductsSource, StoreFavoritesSource {
   Object? refuse;
 
   @override
-  Future<HomeOfferPage> products(StoreQuery query, {int offset = 0}) async {
+  Future<HomeOfferPage> products(
+    StoreQuery query, {
+    int offset = 0,
+    int? seed,
+  }) async {
     asked.add((query, offset));
     return pages[(query, offset)] ?? const HomeOfferPage([]);
   }
@@ -47,7 +51,11 @@ class _Source implements StoreProductsSource, StoreFavoritesSource {
 
 class _ListOnly implements StoreProductsSource {
   @override
-  Future<HomeOfferPage> products(StoreQuery query, {int offset = 0}) async =>
+  Future<HomeOfferPage> products(
+    StoreQuery query, {
+    int offset = 0,
+    int? seed,
+  }) async =>
       HomeOfferPage([_product('a', favorite: true)]);
 
   @override

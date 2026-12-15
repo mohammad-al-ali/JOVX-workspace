@@ -35,7 +35,11 @@ class _Source implements StoreProductsSource, StoreFavoritesSource {
       holds[(query, offset)] = Completer<void>();
 
   @override
-  Future<HomeOfferPage> products(StoreQuery query, {int offset = 0}) async {
+  Future<HomeOfferPage> products(
+    StoreQuery query, {
+    int offset = 0,
+    int? seed,
+  }) async {
     asked.add((query, offset));
     final wait = holds.remove((query, offset));
     if (wait != null) await wait.future;

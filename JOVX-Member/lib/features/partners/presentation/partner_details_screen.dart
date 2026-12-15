@@ -201,8 +201,11 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
       if (stores.isEmpty) return;
       source = PartnerProductsSource.of([for (final s in stores) s.id]);
     }
-    final products = StoreProductsController(source: source)
-      ..addListener(_productsChanged);
+    // A partner's own products keep the server's recommended order: the
+    // random order is the Store's «الكل» tab only.
+    final products =
+        StoreProductsController(source: source, randomOpening: false)
+          ..addListener(_productsChanged);
     _products = products;
     await products.open();
   }

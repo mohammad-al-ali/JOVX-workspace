@@ -17,7 +17,9 @@ class PartnerProductsSource implements StoreProductsSource {
   PartnerProductsSource(this.stores);
 
   PartnerProductsSource.of(List<String> storeIds)
-    : stores = [for (final id in storeIds) StoreProductsRepository(storeId: id)];
+    : stores = [
+        for (final id in storeIds) StoreProductsRepository(storeId: id),
+      ];
 
   /// How many products each store that was read to its end has for [_query].
   /// Counted from the pages themselves: past a store's end the server's total
@@ -26,7 +28,11 @@ class PartnerProductsSource implements StoreProductsSource {
   var _sizes = <int, int>{};
 
   @override
-  Future<HomeOfferPage> products(StoreQuery query, {int offset = 0}) async {
+  Future<HomeOfferPage> products(
+    StoreQuery query, {
+    int offset = 0,
+    int? seed,
+  }) async {
     if (offset == 0 || query != _query) {
       _query = query;
       // A new map, so an answer still on its way for the list before this
