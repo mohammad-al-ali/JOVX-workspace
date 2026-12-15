@@ -13,7 +13,8 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * In-app updates: before the system installer is opened, proves that a downloaded APK is this app.
+ * In-app updates: before the system installer is opened ([AppUpdateInstaller]), proves that a
+ * downloaded APK is this app.
  *
  * Rule: the archive has this app's package name, and the certificate this installed app is signed
  * with now is among the archive's signing certificates, its rotation history included (so the same
@@ -26,16 +27,20 @@ object AppUpdateVerifier {
 
     private class Certificates(val digests: Set<String>, val severalSigners: Boolean)
 
+    /** [context] is the activity: the installer is started from the screen the user is looking at. */
     fun register(messenger: BinaryMessenger, context: Context) {
         val app = context.applicationContext
         MethodChannel(messenger, CHANNEL).setMethodCallHandler { call, result ->
-            if (call.method != "verifyApk") { result.notImplemented(); return@setMethodCallHandler }
             val path = call.argument<String>("path") ?: ""
-            // Parsing a large APK is slow: keep it off the UI thread.
-            Thread {
-                val genuine = isOwnSignedApk(app, path)
-                Handler(Looper.getMainLooper()).post { result.success(genuine) }
-            }.start()
+            when (call.method) {
+                // Parsing a large APK is slow: keep it off the UI thread.
+                "verifyApk" -> Thread {
+                    val genuine = isOwnSignedApk(app, path)
+                    Handler(Looper.getMainLooper()).post { result.success(genuine) }
+                }.start()
+                "openInstaller" -> result.success(AppUpdateInstaller.open(context, path))
+                else -> result.notImplemented()
+            }
         }
     }
 
