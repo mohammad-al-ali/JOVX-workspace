@@ -19,7 +19,7 @@ import 'package:jovx_flutter_clean/core/network/jovx_api.dart'
 import 'package:jovx_flutter_clean/features/partners/domain/partner_directory.dart';
 import 'package:jovx_flutter_clean/features/partners/domain/partner_favourites_repository.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/partner_directory_controller.dart';
-import 'package:jovx_flutter_clean/features/partners/presentation/partner_tier_frame.dart';
+import 'package:jovx_flutter_clean/features/partners/presentation/partner_tier_card_painter.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/partner_details_screen.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/partners_screen.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/widgets/partners_map_sheet.dart';
@@ -1937,23 +1937,26 @@ void main() {
         ]),
       );
       expect(find.text('متجر r'), findsOneWidget);
-      // Gold, silver and bronze in their frames; regular has none, and there
-      // is no tier pill any more.
+      // Gold, silver and bronze have their metal card, with the tier's name on
+      // its tab; regular has neither.
       for (final tier in ['gold', 'silver', 'bronze']) {
         expect(
-          find.byKey(ValueKey('partner-tier-frame-$tier')),
+          find.byKey(ValueKey('partner-tier-card-$tier')),
           findsOneWidget,
         );
       }
-      expect(find.byType(PartnerTierFrame), findsNWidgets(3));
+      for (final name in ['ذهبي', 'فضي', 'برونزي']) {
+        expect(find.text(name), findsOneWidget);
+      }
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('partner-card-r')),
-          matching: find.byType(PartnerTierFrame),
+          matching: find.byWidgetPredicate(
+            (w) => w is CustomPaint && w.painter is PartnerTierCardPainter,
+          ),
         ),
         findsNothing,
       );
-      expect(find.text('ذهبي'), findsNothing);
       expect(find.textContaining('عملياتك'), findsNothing);
       expect(find.textContaining('اكتشف شركاء'), findsNothing);
 
@@ -2278,15 +2281,15 @@ void main() {
         expect(latitude, 33.5);
         // Stores without coordinates last, as the server orders them.
         expect(shownNames(tester), ['متجر near', 'متجر far', 'متجر none']);
-        // The distance is the card's capsule when known; the subtitle under
-        // the name is the category only.
+        // A regular card has the distance in a capsule, a tier card on the
+        // line under the name.
         expect(find.text('يبعد 1.2 كم'), findsOneWidget);
-        expect(find.text('يبعد 9.0 كم'), findsOneWidget);
+        expect(find.textContaining('9.0 كم'), findsOneWidget);
+        expect(find.text('يبعد 9.0 كم'), findsNothing);
         expect(
           find.byKey(const Key('partner-card-distance')),
           findsNWidgets(2),
         );
-        expect(find.textContaining(' · '), findsNothing);
         expect(
           find.descendant(
             of: find.byKey(const Key('partners-sort')),

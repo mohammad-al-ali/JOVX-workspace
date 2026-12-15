@@ -313,11 +313,13 @@ void main() {
         .map((text) => text.data)
         .toList();
     expect(names, ['شريك g', 'شريك s', 'شريك b']);
-    // A frame per tier around the picture, and no tier pill or label.
+    // Each in its tier's metal card, with the tier's name on the tab.
     for (final tier in ['gold', 'silver', 'bronze']) {
-      expect(find.byKey(ValueKey('partner-tier-frame-$tier')), findsOneWidget);
+      expect(find.byKey(ValueKey('partner-tier-card-$tier')), findsOneWidget);
     }
-    expect(find.text('ذهبي'), findsNothing);
+    for (final name in ['ذهبي', 'فضي', 'برونزي']) {
+      expect(find.text(name), findsOneWidget);
+    }
 
     // The same line as on the Partners page: the category (no distance
     // without a location).
@@ -326,7 +328,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a card that knows the distance shows it as a capsule', (
+  testWidgets('a card that knows the distance shows it after the category', (
     tester,
   ) async {
     await _pump(
@@ -338,14 +340,13 @@ void main() {
       ]),
     );
     expect(find.byKey(const Key('partner-card-distance')), findsNWidgets(2));
-    expect(find.text('يبعد 1.2 كم'), findsOneWidget);
-    expect(find.text('يبعد 850 م'), findsOneWidget);
-    // The line under the name stays the category.
+    expect(find.text(' · 1.2 كم'), findsOneWidget);
+    expect(find.text(' · 850 م'), findsOneWidget);
     expect(find.text('الطعام'), findsNWidgets(3));
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the capsule shows the server\'s distance once the position is '
+  testWidgets('the cards show the server\'s distance once the position is '
       'known, and not before', (tester) async {
     final repository = _Featured(
       const [],
@@ -364,13 +365,13 @@ void main() {
     );
     final controller = await _pump(tester, repository);
     expect(find.byKey(const Key('partner-card-distance')), findsNothing);
-    expect(find.textContaining('يبعد'), findsNothing);
+    expect(find.textContaining('كم'), findsNothing);
 
     await controller.moveTo((latitude: 33.5, longitude: 36.3));
     await tester.pump();
     expect(find.byKey(const Key('partner-card-distance')), findsNWidgets(2));
-    expect(find.text('يبعد 1.2 كم'), findsOneWidget);
-    expect(find.text('يبعد 850 م'), findsOneWidget);
+    expect(find.text(' · 1.2 كم'), findsOneWidget);
+    expect(find.text(' · 850 م'), findsOneWidget);
     // The strip is the same strip: same partners, same order.
     expect(
       tester
@@ -501,15 +502,13 @@ void main() {
     expect(repository.limits, [3]);
   });
 
-  testWidgets('the frame lies on the picture, inside the card', (tester) async {
+  testWidgets('the metal covers the whole card', (tester) async {
     await _pump(tester, _Featured([_partner('g', PartnerTier.gold)]));
     final card = tester.getRect(find.byKey(const ValueKey('home-featured-g')));
     final frame = tester.getRect(
-      find.byKey(const ValueKey('partner-tier-frame-gold')),
+      find.byKey(const ValueKey('partner-tier-card-gold')),
     );
-    expect(card.contains(frame.topLeft), isTrue);
-    expect(frame.width, card.width);
-    expect(frame.bottom, lessThan(tester.getRect(find.text('شريك g')).top));
+    expect(frame, card);
   });
 
   testWidgets('a card opens the matching catalog partner with its tier; view '
