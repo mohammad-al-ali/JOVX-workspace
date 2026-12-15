@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/localization/jovx_family_strings.dart';
@@ -63,6 +65,9 @@ class _FamilyScreenState extends State<FamilyScreen> {
     super.dispose();
   }
 
+  /// At most this many free seats are listed; the line above the list says how many there are.
+  static const _shownFreeSeats = 4;
+
   /// The holder has a free seat and nothing else is being sent.
   bool get _canAdd {
     final o = _controller.overview;
@@ -92,7 +97,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                JovxBrandTopPanel(bar: bar, child: const JovxSkeletonBar(height: 150, radius: 20)),
+                JovxBrandTopPanel(bar: bar, compact: true, child: const JovxSkeletonBar(height: 96, radius: 16)),
                 const Padding(padding: EdgeInsets.all(16), child: JovxSkeletonBar(height: 94, radius: 20)),
               ],
             )
@@ -124,7 +129,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
   Widget _head(Widget bar) {
     final p = _controller.profile;
     if (widget.isFamilyAccount) {
-      if (p == null) return JovxBrandTopPanel(bar: bar, child: const SizedBox());
+      if (p == null) return JovxBrandTopPanel(bar: bar, compact: true, child: const SizedBox());
       return FamilyWalletPanel(
         bar: bar,
         isHolder: false,
@@ -133,7 +138,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
         memberNumber: p.holderMemberNumber,
       );
     }
-    if (_controller.overview == null) return JovxBrandTopPanel(bar: bar, child: const SizedBox());
+    if (_controller.overview == null) return JovxBrandTopPanel(bar: bar, compact: true, child: const SizedBox());
     return FamilyWalletPanel(
       bar: bar,
       isHolder: true,
@@ -147,20 +152,20 @@ class _FamilyScreenState extends State<FamilyScreen> {
     final o = _controller.overview;
     if (o == null) return const [];
     final muted = TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.45);
-    // Why nobody can be added, in words: a disabled button alone does not say.
+    // Why nobody can be added, in words: no free seat is listed then.
     final blocked = o.slots <= 0
         ? JovxFamilyStrings.noSeats
         : o.full
         ? JovxFamilyStrings.seatsFull
         : null;
     return [
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
+      // Side by side; the seats go under the title when large text needs the room.
+      Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
         children: [
-          const Expanded(
-            child: Text(JovxFamilyStrings.membersTitle, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-          ),
+          const Text(JovxFamilyStrings.membersTitle, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           if (o.slots > 0)
             Text(
               JovxFamilyStrings.seatsLeft(o.used, o.slots),
@@ -170,24 +175,24 @@ class _FamilyScreenState extends State<FamilyScreen> {
         ],
       ),
       const SizedBox(height: 4),
-      Text(JovxFamilyStrings.membersNote, style: muted),
-      const SizedBox(height: 12),
-      if (o.accounts.isEmpty)
-        _empty()
-      else
-        for (final a in o.accounts)
-          FamilyAccountCard(account: a, onResetPin: () => _resetPin(a), onRemove: () => _confirmRemove(a)),
-      const SizedBox(height: 12),
-      FilledButton.icon(
-        key: const Key('family-add'),
-        onPressed: _canAdd ? _openAdd : null,
-        icon: const Icon(Icons.person_add_alt_1),
-        label: const Text(JovxFamilyStrings.add),
+      Text(
+        o.accounts.isEmpty && blocked == null ? JovxFamilyStrings.emptyBody : JovxFamilyStrings.membersNote,
+        style: muted,
       ),
-      if (blocked != null) ...[
-        const SizedBox(height: 8),
-        Text(blocked, key: const Key('family-add-blocked'), textAlign: TextAlign.center, style: muted),
-      ],
+      const SizedBox(height: 12),
+      for (final a in o.accounts)
+        FamilyAccountCard(account: a, onResetPin: () => _resetPin(a), onRemove: () => _confirmRemove(a)),
+      // The free seats stand where the next members will: each opens the form.
+      for (var i = 0; i < math.min(o.slots - o.used, _shownFreeSeats); i++)
+        FamilyFreeSeatCard(
+          key: Key(i == 0 ? 'family-add' : 'family-add-$i'),
+          onTap: _canAdd ? _openAdd : null,
+        ),
+      if (blocked != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(blocked, key: const Key('family-add-blocked'), textAlign: TextAlign.center, style: muted),
+        ),
     ];
   }
 
@@ -195,27 +200,6 @@ class _FamilyScreenState extends State<FamilyScreen> {
     final p = _controller.profile;
     if (p == null) return const [];
     return [FamilyMemberInfo(profile: p)];
-  }
-
-  Widget _empty() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(22),
-        child: Column(
-          children: [
-            const Icon(Icons.group_add_outlined, size: 38),
-            const SizedBox(height: 9),
-            const Text(JovxFamilyStrings.emptyTitle, style: TextStyle(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 4),
-            Text(
-              JovxFamilyStrings.emptyBody,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   Widget _errorCard(String code) {

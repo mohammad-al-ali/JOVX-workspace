@@ -15,6 +15,7 @@ import 'package:jovx_flutter_clean/features/family/data/api_family_repository.da
 import 'package:jovx_flutter_clean/features/family/domain/family_repository.dart';
 import 'package:jovx_flutter_clean/features/family/presentation/family_controller.dart';
 import 'package:jovx_flutter_clean/features/family/presentation/family_screen.dart';
+import 'package:jovx_flutter_clean/features/family/presentation/family_widgets.dart';
 
 class _Server implements HttpClientAdapter {
   _Server(this.answer);
@@ -378,20 +379,63 @@ void main() {
       expect(fake.resets, ['a1']);
     });
 
-    testWidgets('with every seat taken the add button is off and the reason is written', (tester) async {
+    testWidgets('with every seat taken no free seat is listed and the reason is written', (tester) async {
       final fake = _Fake()
         ..accounts = [
           const FamilyAccount(id: 'a1', name: 'ليلى', phone: '0911'),
           const FamilyAccount(id: 'a2', name: 'عمر', phone: '0922'),
         ];
       await open(tester, FamilyScreen(isFamilyAccount: false, repository: fake));
-      expect(tester.widget<FilledButton>(find.byKey(const Key('family-add'))).onPressed, isNull);
+      expect(find.byType(FamilyFreeSeatCard), findsNothing);
       expect(find.text(JovxFamilyStrings.seatsFull), findsOneWidget);
     });
 
-    testWidgets('a plan without family seats says so under the add button', (tester) async {
+    testWidgets('each free seat is a card after the members, and any of them opens the form', (tester) async {
+      final fake = _Fake(slots: 3)..accounts = [const FamilyAccount(id: 'a1', name: 'ليلى', phone: '0911')];
+      await open(tester, FamilyScreen(isFamilyAccount: false, repository: fake));
+      final seats = find.byType(FamilyFreeSeatCard);
+      expect(seats, findsNWidgets(2));
+      expect(tester.getTopLeft(seats.first).dy, greaterThanOrEqualTo(tester.getBottomLeft(find.byType(FamilyAccountCard)).dy));
+      expect(find.byKey(const Key('family-add-blocked')), findsNothing);
+      await tester.tap(seats.last);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('family-add-submit')), findsOneWidget);
+    });
+
+    testWidgets('a plan with many free seats lists four; the seats line has the real number', (tester) async {
+      await open(tester, FamilyScreen(isFamilyAccount: false, repository: _Fake(slots: 9)));
+      expect(find.byType(FamilyFreeSeatCard), findsNWidgets(4));
+      expect(find.text(JovxFamilyStrings.seatsLeft(0, 9)), findsOneWidget);
+      expect(find.text(JovxFamilyStrings.emptyBody), findsOneWidget);
+    });
+
+    testWidgets('the head is short, and the page fits a small phone with large text', (tester) async {
+      tester.view.physicalSize = const Size(780, 1688);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      final fake = _Fake(slots: 3)
+        ..accounts = [const FamilyAccount(id: 'a1', name: 'اسم طويل جداً لفرد من أفراد العائلة', phone: '+963911000111')];
+      Widget page(double scale) => MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+          child: Directionality(textDirection: TextDirection.rtl, child: child!),
+        ),
+        home: FamilyScreen(isFamilyAccount: false, memberNumber: 'JVX-000001', repository: fake),
+      );
+      await tester.pumpWidget(page(1));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byKey(const Key('family-head'))).height, lessThan(230));
+      for (final scale in [1.3, 2.0]) {
+        tester.view.physicalSize = const Size(640, 1400);
+        await tester.pumpWidget(page(scale));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'text scale $scale');
+      }
+    });
+
+    testWidgets('a plan without family seats says so and lists no free seat', (tester) async {
       await open(tester, FamilyScreen(isFamilyAccount: false, repository: _Fake(slots: 0)));
-      expect(tester.widget<FilledButton>(find.byKey(const Key('family-add'))).onPressed, isNull);
+      expect(find.byType(FamilyFreeSeatCard), findsNothing);
       expect(find.text(JovxFamilyStrings.noSeats), findsOneWidget);
       expect(find.byKey(const Key('family-seats')), findsNothing);
     });
@@ -401,6 +445,7 @@ void main() {
       expect(find.textContaining('سامر'), findsWidgets);
       expect(find.byKey(const Key('family-head')), findsOneWidget);
       expect(find.byType(FilledButton), findsNothing);
+      expect(find.byType(FamilyFreeSeatCard), findsNothing);
     });
 
     testWidgets('adding shows the stored phone and the chosen PIN, and the PIN is gone once closed', (tester) async {

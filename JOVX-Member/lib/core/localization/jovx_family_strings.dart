@@ -15,9 +15,6 @@ abstract final class JovxFamilyStrings {
   static const cardConnection = 'تعذر تحميل العائلة بسبب الاتصال.';
 
   static const walletTitleHolder = 'محفظة العائلة';
-  static const walletTitleMember = 'محفظة العائلة المشتركة';
-  static const holderSubtitle = 'أنت صاحب العضوية والبطاقة';
-  static const holderBadge = 'أساسية';
   static const cardHolderFallback = 'صاحب البطاقة';
   static const youFallback = 'أنت';
   static const familySavings = 'توفير العائلة';
@@ -35,9 +32,9 @@ abstract final class JovxFamilyStrings {
   static const membersTitle = 'أفراد العائلة';
   static const membersNote =
       'كل فرد يدخل بحسابه الخاص ويشتري برمزه الخاص على بطاقتك. التوفير والنقاط تعود للمحفظة الأساسية.';
-  static const emptyTitle = 'لم تضف أفراداً للعائلة بعد';
   static const emptyBody = 'أنشئ حساباً لكل فرد من عائلتك ليستفيد من عضويتك.';
   static const add = 'إضافة فرد للعائلة';
+  static const freeSeat = 'مقعد متاح في خطتك';
   static const seatsFull = 'اكتملت كل مقاعد العائلة في خطتك.';
   static const noSeats = 'خطتك الحالية لا تتضمن مقاعد للعائلة.';
   static const cardAdd = 'إضافة فرد';

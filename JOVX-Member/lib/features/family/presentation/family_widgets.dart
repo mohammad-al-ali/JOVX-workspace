@@ -34,49 +34,45 @@ class FamilyWalletPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = wallet;
     final savings = isHolder ? w?.familySavings : w?.personalSavings;
+    final number = Text(
+      JovxMemberPresentation.memberNumber(memberNumber),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(color: JovxColors.mintSoft, fontSize: 13, fontWeight: FontWeight.w700),
+    );
     return JovxBrandTopPanel(
       key: const Key('family-head'),
+      compact: true,
       bar: bar,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          const SizedBox(height: 12),
+          // At the two ends of one line; the number goes under when they do not fit.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 10,
+            runSpacing: 4,
             children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(color: Colors.white.withValues(alpha: .12), borderRadius: BorderRadius.circular(15)),
-                child: const Icon(Icons.family_restroom_rounded, color: Colors.white),
+              Text(
+                isHolder ? JovxFamilyStrings.walletTitleHolder : JovxFamilyStrings.holderIs(holderName),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      isHolder ? JovxFamilyStrings.walletTitleHolder : JovxFamilyStrings.walletTitleMember,
-                      style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      isHolder ? JovxFamilyStrings.holderSubtitle : JovxFamilyStrings.holderIs(holderName),
-                      style: const TextStyle(color: JovxColors.mintSoft, fontWeight: FontWeight.w600),
-                    ),
-                  ],
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.credit_card_rounded, color: JovxColors.mintSoft, size: 17),
+                  const SizedBox(width: 5),
+                  Flexible(child: number),
+                ],
               ),
-              if (isHolder)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(color: JovxColors.mintSoft, borderRadius: BorderRadius.circular(JovxRadii.pill)),
-                  child: const Text(
-                    JovxFamilyStrings.holderBadge,
-                    style: TextStyle(color: JovxColors.evergreen, fontSize: 11, fontWeight: FontWeight.w700),
-                  ),
-                ),
             ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
@@ -96,24 +92,13 @@ class FamilyWalletPanel extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              const Icon(Icons.credit_card_rounded, color: JovxColors.lightGray, size: 18),
-              const SizedBox(width: 6),
-              Text(
-                JovxMemberPresentation.memberNumber(memberNumber),
-                textDirection: TextDirection.ltr,
-                style: const TextStyle(color: JovxColors.mintSoft, fontWeight: FontWeight.w700),
-              ),
-            ],
-          ),
         ],
       ),
     );
   }
 }
 
+/// One number of the wallet on a short tile: the icon beside its label and value.
 class _Metric extends StatelessWidget {
   const _Metric(this.label, this.value, this.icon);
 
@@ -124,21 +109,96 @@ class _Metric extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(color: Colors.white.withValues(alpha: .10), borderRadius: BorderRadius.circular(17)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: .10),
+        borderRadius: BorderRadius.circular(JovxRadii.md),
+      ),
+      child: Row(
         children: [
           Icon(icon, color: JovxColors.mintSoft, size: 20),
-          const SizedBox(height: 8),
-          Text(label, style: const TextStyle(color: JovxColors.mintSoft, fontSize: 12, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 3),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerRight,
-            child: Text(value, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700)),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: JovxColors.mintSoft, fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    value,
+                    style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A free seat of the plan, in the list after the members: a tap opens the
+/// add form. [onTap] is null while another change is being sent.
+class FamilyFreeSeatCard extends StatelessWidget {
+  const FamilyFreeSeatCard({super.key, required this.onTap});
+
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 11),
+      child: Semantics(
+        button: true,
+        enabled: onTap != null,
+        child: Material(
+          color: JovxColors.emerald.withValues(alpha: .06),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(JovxRadii.lg),
+            side: BorderSide(color: JovxColors.emerald.withValues(alpha: .45)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              child: Row(
+                children: [
+                  const CircleAvatar(
+                    backgroundColor: JovxColors.evergreen,
+                    child: Icon(Icons.person_add_alt_1, color: Colors.white, size: 20),
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          JovxFamilyStrings.add,
+                          style: TextStyle(color: scheme.primary, fontSize: 16, fontWeight: FontWeight.w700),
+                        ),
+                        Text(
+                          JovxFamilyStrings.freeSeat,
+                          style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
