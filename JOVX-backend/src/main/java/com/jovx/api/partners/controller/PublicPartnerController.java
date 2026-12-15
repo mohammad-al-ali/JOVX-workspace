@@ -1,6 +1,7 @@
 package com.jovx.api.partners.controller;
 
 import com.jovx.api.partners.dto.PartnerDtos.FeaturedPartnerList;
+import com.jovx.api.partners.dto.PartnerDtos.PublicStoreItem;
 import com.jovx.api.partners.dto.PartnerDtos.PublicStorePage;
 import com.jovx.api.partners.dto.StoreCategoryDtos.PublicStoreCategoryList;
 import com.jovx.api.partners.model.PartnerModels.PublicStore;
@@ -93,6 +94,26 @@ public class PublicPartnerController {
       @Parameter(description = SEED, schema = @Schema(type = "integer", format = "int32", minimum = "0",
           maximum = "2147483647")) @RequestParam(required = false) String seed) {
     return directory.stores(q, cityId, categoryId, tier, sort, lat, lng, offset, limit, openNow, seed);
+  }
+
+  @GetMapping("/api/v1/public/stores/{storeId}")
+  @Operation(operationId = "publicStore", summary = "One store of the directory",
+      description = "Public. The same item GET /api/v1/public/stores lists for this store, for a store that list would"
+          + " show (an active store of an active partner), with the tier in force today, the partner's id and rating,"
+          + " the weekly hours and whatsappPhone. lat and lng come together and fill distanceMeters; without them it is"
+          + " null. 404 STORE_NOT_FOUND for an unknown id and for a store the list never shows (suspended, pending, or"
+          + " of a partner that is not active). 400 INVALID_QUERY for one of lat/lng alone, a value out of range, or an"
+          + " id that is not a UUID. Not cached, like the list.")
+  @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
+  @ApiResponse(responseCode = "400", description = "INVALID_QUERY",
+      content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ApiError")))
+  @ApiResponse(responseCode = "404", description = "STORE_NOT_FOUND",
+      content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ApiError")))
+  public PublicStoreItem store(
+      @Parameter(description = "The store's id, as in the stores list") @PathVariable UUID storeId,
+      @Parameter(description = "Latitude, -90 to 90; only together with lng") @RequestParam(required = false) Double lat,
+      @Parameter(description = "Longitude, -180 to 180; only together with lat") @RequestParam(required = false) Double lng) {
+    return directory.store(storeId, lat, lng);
   }
 
   @GetMapping("/api/v1/public/store-categories")

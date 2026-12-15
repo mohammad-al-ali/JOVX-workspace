@@ -32,6 +32,9 @@ class PartnerDirectoryServiceTest {
   PartnerDirectoryServiceTest() {
     when(repository.directoryRows(any(), any(), any(), any())).thenReturn(rows);
     when(repository.hoursOf(any())).thenReturn(Map.of());
+    // The one-store read sees exactly the rows the list sees: a store not in rows is one the list hides.
+    when(repository.directoryRow(any())).thenAnswer(call ->
+        rows.stream().filter(r -> r.id().equals(call.getArgument(0))).findFirst());
   }
 
   /** A store; partner n entered the tier n days after 1 January. latitude = 33 + lat. */
@@ -419,5 +422,161 @@ class PartnerDirectoryServiceTest {
     for (String bad : List.of("TRUE", "1", "yes", "on", "x"))
       assertEquals("INVALID_QUERY", assertThrows(DomainException.class,
           () -> service.stores(null, null, null, null, null, null, null, null, null, bad)).code(), bad);
+  }
+
+  // ---- one store ----
+
+  /** The row replaced by the same store with this contact phone. */
+  DirectoryRow withPhone(DirectoryRow row, String phone) {
+    var changed = new DirectoryRow(row.id(), row.partnerId(), row.name(), row.categoryId(), row.category(),
+        row.discountPercent(), row.tier(), row.tierUntil(), row.tierSince(), phone, row.cityId(), row.cityName(),
+        row.addressName(), row.addressDetails(), row.latitude(), row.longitude(), row.description());
+    rows.replaceAll(r -> r.id().equals(row.id()) ? changed : r);
+    return changed;
+  }
+
+  PublicStoreItem listed(DirectoryRow row) {
+    return service.stores(null, null, null, null, null, null, null, null, null).items().stream()
+        .filter(i -> i.id().equals(row.id())).findFirst().orElseThrow();
+  }
+
+  String code(Runnable call) {
+    return assertThrows(DomainException.class, call::run).code();
+  }
+
+  @Test
+  void oneStoreIsExactlyTheItemTheListHasForIt() {
+    sample();
+    for (var row : List.copyOf(rows)) assertEquals(listed(row), service.store(row.id(), null, null), row.name());
+    // The tier in force today, not the stored one: the expired gold is regular here as in the list.
+    var expired = rows.stream().filter(r -> r.name().equals("منتهي")).findFirst().orElseThrow();
+    assertEquals("REGULAR", service.store(expired.id(), null, null).tier());
+  }
+
+  @Test
+  void oneStoreWithLatAndLngIsTheListItemWithItsDistance() {
+    sample();
+    var row = rows.get(2);
+    var expected = service.stores(null, null, null, null, null, 33.0, 36.3, null, null).items().stream()
+        .filter(i -> i.id().equals(row.id())).findFirst().orElseThrow();
+    var item = service.store(row.id(), 33.0, 36.3);
+    assertEquals(expected, item);
+    assertNotNull(item.distanceMeters());
+    assertNull(service.store(row.id(), null, null).distanceMeters());
+  }
+
+  @Test
+  void aStoreWithoutAMapPointHasNoDistanceEvenWithLatAndLng() {
+    var row = add("بلا موقع", 8, null, null, "10", null);
+    assertNull(service.store(row.id(), 33.0, 36.3).distanceMeters());
+  }
+
+  @Test
+  void oneStoreReadsOnlyThatStoreItsHoursAndItsPartnersRating() {
+    sample();
+    var row = rows.get(1);
+    service.store(row.id(), null, null);
+    verify(repository).directoryRow(row.id());
+    verify(repository, never()).directoryRows(any(), any(), any(), any());
+    verify(repository).hoursOf(List.of(row.id()));
+    verify(ratings).summaries(Set.of(row.partnerId()));
+    verifyNoInteractions(products);
+  }
+
+  @Test
+  void oneStoreCarriesItsPartnerAndRatingAndHours() {
+    var row = store("ذهبي", 1, "GOLD", TODAY.plusDays(40), "5", 0.4);
+    var hours = List.of(new com.jovx.api.partners.model.PartnerModels.StoreHours(1, false,
+        LocalTime.of(9, 0), LocalTime.of(17, 0)));
+    when(repository.hoursOf(any())).thenReturn(Map.of(row.id(), hours));
+    when(ratings.summaries(any())).thenReturn(Map.of(row.partnerId(),
+        new com.jovx.api.partners.api.PartnerRatingSummaries.RatingSummary(new BigDecimal("4.5"), 12)));
+    var item = service.store(row.id(), null, null);
+    assertEquals(row.partnerId(), item.partnerId());
+    assertEquals(new BigDecimal("4.5"), item.ratingAverage());
+    assertEquals(12, item.ratingCount());
+    assertEquals(hours, item.hours());
+    assertNull(item.favourite());
+    assertEquals(listed(row), item);
+  }
+
+  @Test
+  void anUnknownStoreAndAStoreTheListHidesAreStoreNotFound() {
+    sample();
+    var failure = assertThrows(DomainException.class, () -> service.store(UUID.randomUUID(), null, null));
+    assertEquals(DomainException.Kind.NOT_FOUND, failure.kind());
+    assertEquals("STORE_NOT_FOUND", failure.code());
+    // A store the list would not show (suspended, or of an inactive partner) is not in the rows at all.
+    var hidden = rows.removeLast();
+    assertTrue(service.stores(null, null, null, null, null, null, null, 0, 50).items().stream()
+        .noneMatch(i -> i.id().equals(hidden.id())));
+    assertEquals("STORE_NOT_FOUND", code(() -> service.store(hidden.id(), null, null)));
+  }
+
+  @Test
+  void oneStoreChecksLatAndLngAsTheListDoesBeforeReadingAnything() {
+    sample();
+    var id = rows.getFirst().id();
+    for (Double[] bad : new Double[][] {{33.0, null}, {null, 36.3}, {91.0, 36.3}, {-91.0, 36.3}, {33.0, 181.0},
+        {33.0, -181.0}, {Double.NaN, 36.3}, {33.0, Double.NaN}})
+      assertEquals("INVALID_QUERY", code(() -> service.store(id, bad[0], bad[1])), Arrays.toString(bad));
+    assertEquals("INVALID_QUERY", code(() -> service.stores(null, null, null, null, null, 33.0, null, null, null)));
+    verify(repository, never()).directoryRow(any());
+    assertNotNull(service.store(id, 90.0, 180.0));
+    assertNotNull(service.store(id, -90.0, -180.0));
+  }
+
+  @Test
+  void whatsappPhoneIsTheContactPhoneInE164() {
+    var row = store("متجر", 1, null, null, "5", 0.1);
+    // Local Syrian numbers, with the trunk zero, without it, and with the country code typed without a plus.
+    for (String typed : List.of("0944123456", "944123456", "963944123456", "0944 123 456", "(0944) 123-456"))
+      assertEquals("+963944123456", whatsapp(row, typed), typed);
+    // International: spaces, dashes, 00 and plus.
+    for (String typed : List.of("+963 944 123 456", "+963-944-123-456", "00963944123456", "00 963 944 123 456"))
+      assertEquals("+963944123456", whatsapp(row, typed), typed);
+    assertEquals("+201001234567", whatsapp(row, "+20 100 123 4567"));
+    assertEquals("+201001234567", whatsapp(row, "0020 100 123 4567"));
+  }
+
+  @Test
+  void whatsappPhoneIsNullForNoContactPhoneBlankOrAnInvalidNumber() {
+    var row = store("متجر", 1, null, null, "5", 0.1);
+    assertNull(service.store(row.id(), null, null).whatsappPhone(), "no contact phone");
+    for (String typed : List.of("", "   ", "ask at the till", "123", "+963 12", "0944 12", "00", "+", "0944123456 ext 5",
+        "2025550123", "+1 000 000 0000", "9".repeat(65)))
+      assertNull(whatsapp(row, typed), typed);
+  }
+
+  @Test
+  void contactPhoneIsSentAsStoredWhateverWhatsappPhoneIs() {
+    var row = store("متجر", 1, null, null, "5", 0.1);
+    var changed = withPhone(row, " 0944 123 456 ");
+    assertEquals(" 0944 123 456 ", service.store(changed.id(), null, null).contactPhone());
+    var bad = withPhone(changed, "ask at the till");
+    var item = service.store(bad.id(), null, null);
+    assertEquals("ask at the till", item.contactPhone());
+    assertNull(item.whatsappPhone());
+  }
+
+  @Test
+  void aBadContactPhoneNeverFailsTheListOrTheStoreRead() {
+    sample();
+    var bad = withPhone(rows.get(0), "not a number");
+    var good = withPhone(rows.get(1), "0944123456");
+    var page = service.stores(null, null, null, null, null, null, null, null, null);
+    assertEquals(6, page.total());
+    assertNull(listed(bad).whatsappPhone());
+    assertEquals("+963944123456", listed(good).whatsappPhone());
+    assertEquals(listed(bad), service.store(bad.id(), null, null));
+    assertEquals(listed(good), service.store(good.id(), null, null));
+    assertTrue(page.items().stream().filter(i -> !i.id().equals(good.id())).allMatch(i -> i.whatsappPhone() == null));
+  }
+
+  private String whatsapp(DirectoryRow row, String phone) {
+    var changed = withPhone(row, phone);
+    var one = service.store(changed.id(), null, null).whatsappPhone();
+    assertEquals(listed(changed).whatsappPhone(), one, "the list and the store read agree");
+    return one;
   }
 }
