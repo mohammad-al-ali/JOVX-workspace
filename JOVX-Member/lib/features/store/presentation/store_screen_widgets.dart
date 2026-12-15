@@ -22,8 +22,10 @@ class StoreShortcutCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final height = 108.0 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
     final symbol = Icon(icon, color: foreground, size: 30);
-    return SizedBox(
-      height: height,
+    // At least this tall, and as tall as its words need: large text on a
+    // narrow screen wraps onto more lines instead of overflowing.
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: height),
       child: Material(
         color: background, borderRadius: BorderRadius.circular(22),
         clipBehavior: Clip.antiAlias,

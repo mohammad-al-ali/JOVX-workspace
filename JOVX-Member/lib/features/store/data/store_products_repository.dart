@@ -147,7 +147,9 @@ class StoreProductsRepository
         ];
         return StoreSectionPage(
           sections,
-          nextOffset: sections.isEmpty ? null : answer.nextOffset,
+          // The server's own next page: one page whose sections cannot be
+          // shown does not end the list. An empty page does.
+          nextOffset: answer.sections.isEmpty ? null : answer.nextOffset,
           total: answer.total,
         );
       });

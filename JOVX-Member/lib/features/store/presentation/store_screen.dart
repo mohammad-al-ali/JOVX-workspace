@@ -210,7 +210,7 @@ class _StoreScreenState extends State<StoreScreen> {
         store.show(store.query.withFavoritesOnly(false), accountChanged: true),
       );
     } else {
-      unawaited(store.refresh());
+      unawaited(store.refresh(accountChanged: true));
     }
   }
 
