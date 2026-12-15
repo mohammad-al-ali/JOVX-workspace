@@ -6,6 +6,7 @@ import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_component_metrics.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../../core/localization/jovx_card_strings.dart';
+import '../../../core/localization/jovx_partner_tier_strings.dart';
 import '../../../core/localization/jovx_partners_page_strings.dart';
 import '../../../core/widgets/jovx_media_frame.dart';
 import '../../catalog/data/catalog_repository.dart';
@@ -13,18 +14,23 @@ import '../../partner_ratings/presentation/partner_rating_badge.dart';
 import '../domain/partner_directory.dart';
 import '../domain/partner_experience_utils.dart' show partnerDistanceText;
 import 'partner_card_parts.dart';
+import 'partner_tier_card_painter.dart';
 import 'partner_tier_frame.dart';
 
+part 'partner_tier_card.dart';
+
 /// The one partner card of the app, on Home and on the Partners page: the
-/// cover picture in its tier frame with the discount, the favourite heart and,
-/// when the distance is known, the distance capsule, then the name, one line
-/// about the partner and the rating line.
+/// cover picture with the discount and the favourite heart, then the name, one
+/// line about the partner and the rating line.
 ///
-/// The capsule («يبعد 1.2 كم») sits in the picture's top start corner: the
-/// heart is on the top end, the discount on the bottom start, and at the
-/// narrowest two-column card the bottom end has no room beside the discount.
-/// It is a solid pill that stays clear of the heart and, on a gold partner,
-/// below the crown. It never changes the card's height.
+/// A gold, silver or bronze partner has the metal card of the owner's design
+/// (2026-12-15, `partner_tier_card.dart`): the tier's name on a tab, the
+/// discount on the seam, and the distance on the line under the name.
+///
+/// On a regular card a known distance is a capsule («يبعد 1.2 كم») in the
+/// picture's top start corner: the heart is on the top end, the discount on
+/// the bottom start, and at the narrowest two-column card the bottom end has
+/// no room beside the discount. It never changes the card's height.
 ///
 /// Its height depends only on its width, the text size and [ratingLine], so a
 /// grid or a strip can size every card the same with [heightFor].
@@ -41,8 +47,8 @@ class JovxPartnerCard extends StatelessWidget {
   /// One line under the name, such as the category. Empty leaves it blank.
   final String subtitle;
 
-  /// The distance to the partner in kilometres, from the server; null shows no
-  /// capsule.
+  /// The distance to the partner in kilometres, from the server; null shows
+  /// none.
   final double? distanceKm;
   final double? ratingAverage;
   final int ratingCount;
@@ -100,7 +106,8 @@ class JovxPartnerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final inset = tier == null ? 0.0 : 6.0;
+    final tier = this.tier;
+    if (tier != null) return _TierCard(card: this, tier: tier);
     return Material(
       color: JovxColors.white,
       shape: RoundedRectangleBorder(
@@ -125,25 +132,21 @@ class JovxPartnerCard extends StatelessWidget {
                     fit: fit,
                     alignment: alignment,
                   ),
-                  if (tier != null)
-                    Positioned.fill(child: PartnerTierFrame(tier: tier!)),
                   if (discountPercent > 0)
                     PositionedDirectional(
-                      bottom: 8 + inset,
-                      start: 8 + inset,
+                      bottom: 8,
+                      start: 8,
                       child: _DiscountPill(discountPercent),
                     ),
                   if (distanceKm != null)
                     _DistanceCapsule(
                       distanceKm: distanceKm!,
-                      tier: tier,
-                      inset: inset,
                       hasHeart: favorite != null,
                     ),
                   if (favorite != null)
                     PositionedDirectional(
-                      top: inset,
-                      end: inset,
+                      top: 0,
+                      end: 0,
                       child: _FavoriteButton(
                         favorite: favorite!,
                         onTap: onFavoriteTap,
@@ -234,21 +237,17 @@ class _DiscountPill extends StatelessWidget {
 ///
 /// Its text follows the text size up to x1.3 and is never wider than the room
 /// between the corner and the heart: beyond that it shrinks to fit, so the
-/// picture, which has a fixed height, never overflows. On a gold partner it
-/// starts below the crown. The heart's whole touch square (48) is kept free.
+/// picture, which has a fixed height, never overflows. The heart's whole touch
+/// square (48) is kept free.
 class _DistanceCapsule extends StatelessWidget {
   static const _gap = 4.0;
   static const _maxTextScale = 1.3;
 
   final double distanceKm;
-  final PartnerTier? tier;
-  final double inset;
   final bool hasHeart;
 
   const _DistanceCapsule({
     required this.distanceKm,
-    required this.tier,
-    required this.inset,
     required this.hasHeart,
   });
 
@@ -262,21 +261,15 @@ class _DistanceCapsule extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, box) {
             final size = box.biggest;
-            final start = 8 + inset;
-            final top = tier == PartnerTier.gold
-                ? math.max(
-                    8 + inset,
-                    PartnerTierFramePainter.crownBottom(size) + 2,
-                  )
-                : 8 + inset;
+            const start = 8.0;
             final end = hasHeart
-                ? inset + JovxComponentMetrics.touchTarget + _gap
-                : 8 + inset;
+                ? JovxComponentMetrics.touchTarget + _gap
+                : 8.0;
             final maxWidth = math.max(0.0, size.width - start - end);
             return Stack(
               children: [
                 PositionedDirectional(
-                  top: top,
+                  top: 8,
                   start: start,
                   child: ConstrainedBox(
                     constraints: BoxConstraints(maxWidth: maxWidth),

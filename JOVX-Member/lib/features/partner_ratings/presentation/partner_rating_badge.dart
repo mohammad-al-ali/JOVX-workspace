@@ -8,7 +8,14 @@ import 'rating_stars.dart';
 
 /// "★ 4.3 (27)" for a partner card. Draws nothing while the partner has no ratings.
 class PartnerRatingBadge extends StatelessWidget {
-  const PartnerRatingBadge({super.key, required this.average, required this.count, this.compact = false});
+  const PartnerRatingBadge({
+    super.key,
+    required this.average,
+    required this.count,
+    this.compact = false,
+    this.starColor = JovxColors.warmAccent,
+    this.countColor = JovxColors.gray,
+  });
 
   /// Size of the badge's text before the device's text scale.
   static const fontSize = 12.0;
@@ -22,6 +29,10 @@ class PartnerRatingBadge extends StatelessWidget {
   /// Smaller text, and no count, for tight places.
   final bool compact;
 
+  /// For a card whose background is not white.
+  final Color starColor;
+  final Color countColor;
+
   @override
   Widget build(BuildContext context) {
     final value = average;
@@ -34,7 +45,7 @@ class PartnerRatingBadge extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.star_rounded, size: size + 3, color: JovxColors.warmAccent),
+            Icon(Icons.star_rounded, size: size + 3, color: starColor),
             const SizedBox(width: 2),
             Text(
               text,
@@ -46,7 +57,7 @@ class PartnerRatingBadge extends StatelessWidget {
               Text(
                 '($count)',
                 textDirection: TextDirection.ltr,
-                style: TextStyle(color: JovxColors.gray, fontSize: size, height: lineHeight),
+                style: TextStyle(color: countColor, fontSize: size, height: lineHeight),
               ),
             ],
           ],
@@ -66,6 +77,8 @@ class PartnerRatingLine extends StatelessWidget {
     required this.average,
     required this.count,
     this.alignment = Alignment.center,
+    this.starColor = JovxColors.warmAccent,
+    this.countColor = JovxColors.gray,
   });
 
   static const _gap = 4.0;
@@ -81,6 +94,8 @@ class PartnerRatingLine extends StatelessWidget {
   final double? average;
   final int count;
   final AlignmentGeometry alignment;
+  final Color starColor;
+  final Color countColor;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -93,7 +108,7 @@ class PartnerRatingLine extends StatelessWidget {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: alignment,
-              child: PartnerRatingBadge(average: average, count: count),
+              child: PartnerRatingBadge(average: average, count: count, starColor: starColor, countColor: countColor),
             ),
           ),
         ),

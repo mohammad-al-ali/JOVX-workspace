@@ -12,11 +12,16 @@ class PartnerCoverImage extends StatelessWidget {
   final BoxFit fit;
   final AlignmentGeometry alignment;
 
+  /// The metal the category icon is drawn in on a tier card; null keeps the
+  /// app's own colour.
+  final Gradient? iconGradient;
+
   const PartnerCoverImage({
     super.key,
     required this.partner,
     this.fit = BoxFit.cover,
     this.alignment = Alignment.center,
+    this.iconGradient,
   });
 
   @override
@@ -35,6 +40,20 @@ class PartnerCoverImage extends StatelessWidget {
       );
     }
     return _fallback();
+  }
+
+  Widget _mark(IconData icon) {
+    final metal = iconGradient;
+    if (metal == null) {
+      return Icon(icon, size: 21, color: JovxColors.warmAccent);
+    }
+    return Center(
+      child: ShaderMask(
+        blendMode: BlendMode.srcIn,
+        shaderCallback: metal.createShader,
+        child: Icon(icon, size: 21, color: JovxColors.white),
+      ),
+    );
   }
 
   Widget _fallback() {
@@ -73,7 +92,7 @@ class PartnerCoverImage extends StatelessWidget {
                 borderRadius: BorderRadius.circular(13),
                 boxShadow: JovxShadows.softLift,
               ),
-              child: Icon(icon, size: 21, color: JovxColors.warmAccent),
+              child: _mark(icon),
             ),
           ),
         ],
