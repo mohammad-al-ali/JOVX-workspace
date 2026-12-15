@@ -431,6 +431,10 @@ void main() {
       await _pump(tester, map);
       await tester.pump();
       expect(find.byKey(const Key('partners-map-truncated')), findsOneWidget);
+      expect(
+        find.text('نعرض أول 1 متجر فقط. ضيّق البحث لعرض البقية.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('closing the sheet before the answer drops the answer', (

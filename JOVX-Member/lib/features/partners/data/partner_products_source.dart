@@ -73,21 +73,39 @@ const partnerStoreLookupMaxPages = 4;
 
 /// The stores the server lists for [partner], matched the way the partners
 /// list matches its cards, for a page opened without them (a notification, an
-/// offer, Home). Empty when none is found or the network fails.
-Future<List<String>> partnerStoreIds(
+/// offer, an ad, Home). They are the Spring stores themselves: address,
+/// coordinates and, when [latitude] and [longitude] (the member's position,
+/// only when the app knows it) are given, the server's distance. The position
+/// only adds the distance; the directory's default order and its stores are
+/// the same with or without it. Empty when none is found or the network fails.
+Future<List<DirectoryStore>> partnerStores(
   PartnerSummary partner,
-  PartnerDirectoryRepository directory,
-) async {
+  PartnerDirectoryRepository directory, {
+  double? latitude,
+  double? longitude,
+}) async {
   try {
     final stores = <DirectoryStore>[];
     for (var page = 0; page < partnerStoreLookupMaxPages; page++) {
-      final answer = await directory.stores(offset: stores.length);
+      final answer = await directory.stores(
+        latitude: latitude,
+        longitude: longitude,
+        offset: stores.length,
+      );
       stores.addAll(answer.items);
       if (answer.items.isEmpty || stores.length >= answer.total) break;
     }
     for (final entry in directoryEntries(stores, [partner])) {
-      if (entry.partner.id == partner.id) return entry.storeIds;
+      if (entry.partner.id == partner.id) return entry.stores;
     }
   } catch (_) {}
   return const [];
 }
+
+/// The ids of [partnerStores], for the products.
+Future<List<String>> partnerStoreIds(
+  PartnerSummary partner,
+  PartnerDirectoryRepository directory,
+) async => [
+  for (final store in await partnerStores(partner, directory)) store.id,
+];
