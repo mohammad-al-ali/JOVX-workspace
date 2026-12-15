@@ -96,6 +96,13 @@ class _Directory implements PartnerDirectoryRepository {
 
   @override
   Future<List<StoreCategory>> categories() async => const [];
+
+  @override
+  Future<DirectoryStore?> store(
+    String storeId, {
+    double? latitude,
+    double? longitude,
+  }) async => null;
 }
 
 void main() {

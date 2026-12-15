@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_component_metrics.dart';
 import '../../../core/localization/jovx_product_strings.dart';
-import '../../../core/utils/jovx_currency.dart';
 import '../../partners/presentation/widgets/show_store_button.dart';
+import '../../store/presentation/product_badge.dart';
+import '../../store/presentation/product_benefit_line.dart';
 import '../../store/presentation/store_widgets.dart' show storeMoney;
 import '../domain/home_offer.dart';
 import 'home_discount_card.dart';
@@ -93,29 +94,42 @@ class HomeOfferSheet extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   HomeOfferImage(url: offer.imageUrl),
-                  PositionedDirectional(
-                    top: 10,
-                    start: 10,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 11,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: homeCardGold,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        '${offer.discountPercent}%',
-                        textDirection: TextDirection.ltr,
-                        style: const TextStyle(
-                          color: homeCardForest,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 17,
-                        ),
+                  if (offer.discountPercent > 0 || offer.outOfStock)
+                    PositionedDirectional(
+                      top: 10,
+                      start: 10,
+                      end: 10,
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          if (offer.discountPercent > 0)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: homeCardGold,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                '${offer.discountPercent}%',
+                                textDirection: TextDirection.ltr,
+                                style: const TextStyle(
+                                  color: homeCardForest,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 17,
+                                ),
+                              ),
+                            ),
+                          if (offer.outOfStock)
+                            const ProductBadge.outOfStock(
+                              key: Key('offer-sheet-out-of-stock'),
+                            ),
+                        ],
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -152,27 +166,24 @@ class HomeOfferSheet extends StatelessWidget {
                   fontSize: 24,
                 ),
               ),
-              Text(
-                storeMoney(offer.price),
-                style: const TextStyle(
-                  color: JovxColors.gray,
-                  decoration: TextDecoration.lineThrough,
-                  fontSize: 14,
+              if (offer.price > offer.memberPrice)
+                Text(
+                  storeMoney(offer.price),
+                  style: const TextStyle(
+                    color: JovxColors.gray,
+                    decoration: TextDecoration.lineThrough,
+                    fontSize: 14,
+                  ),
                 ),
-              ),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            [
-              JovxProductStrings.youSave(storeMoney(offer.saving)),
-              if (offer.points > 0)
-                JovxProductStrings.youEarn(
-                  JovxCurrency.formatNumber(offer.points),
-                ),
-            ].join(' '),
-            style: const TextStyle(color: homeCardForest, fontSize: 14),
-          ),
+          if (productBenefitLine(offer) case final benefit?) ...[
+            const SizedBox(height: 6),
+            Text(
+              benefit,
+              style: const TextStyle(color: homeCardForest, fontSize: 14),
+            ),
+          ],
           if (onGetIt != null || onShowStore != null) ...[
             const SizedBox(height: 16),
             _buttons(context),

@@ -124,6 +124,13 @@ class _Lookup implements PartnerDirectoryRepository {
 
   @override
   Future<List<dir.StoreCategory>> categories() async => const [];
+
+  @override
+  Future<DirectoryStore?> store(
+    String storeId, {
+    double? latitude,
+    double? longitude,
+  }) async => null;
 }
 
 Future<List<Uri>> _pump(

@@ -572,7 +572,7 @@ void main() {
       // Pushed before any wait.
       expect(pushed, hasLength(1));
       expect(await future, isTrue);
-      expect(directory.calls, 0);
+      expect(directory.asked, isEmpty);
       expect(screenOf(tester).partner.id, 'p1');
       expect(screenOf(tester).springPartnerId, isNull);
     });
@@ -582,20 +582,16 @@ void main() {
       (tester) async {
         await pump(tester, [legacy('p1', 'آخر')]);
         final directory = _Directory([
-          DirectoryPage([
-            const DirectoryStore(id: 'other', name: 'غيره'),
-          ], total: 51),
-          DirectoryPage([
-            const DirectoryStore(
-              id: 's1',
-              name: 'مطعم التقوى',
-              tier: PartnerTier.gold,
-              partnerId: 'sp1',
-            ),
-          ], total: 51),
+          const DirectoryStore(id: 'other', name: 'غيره'),
+          const DirectoryStore(
+            id: 's1',
+            name: 'مطعم التقوى',
+            tier: PartnerTier.gold,
+            partnerId: 'sp1',
+          ),
         ]);
         expect(await open(partnerAd('s1'), directory), isTrue);
-        expect(directory.calls, 2);
+        expect(directory.asked, ['s1'], reason: 'one read of that store');
         final screen = screenOf(tester);
         expect(screen.partner.name, 'مطعم التقوى');
         expect(screen.springPartnerId, 'sp1');
@@ -605,9 +601,7 @@ void main() {
 
     testWidgets('a store that is not found opens nothing', (tester) async {
       await pump(tester, const []);
-      final directory = _Directory([
-        DirectoryPage([const DirectoryStore(id: 'x', name: 'x')], total: 1),
-      ]);
+      final directory = _Directory([const DirectoryStore(id: 'x', name: 'x')]);
       expect(await open(partnerAd('s1'), directory), isFalse);
       expect(pushed, isEmpty);
     });
@@ -631,16 +625,6 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the lookup stops at its page cap', (tester) async {
-      await pump(tester, const []);
-      final directory = _Directory([
-        for (var i = 0; i < 10; i++)
-          DirectoryPage([DirectoryStore(id: 'x$i', name: 'x$i')], total: 1000),
-      ]);
-      expect(await open(partnerAd('s1'), directory), isFalse);
-      expect(directory.calls, adStoreLookupMaxPages);
-    });
-
     testWidgets('a product ad opens nothing and reads nothing', (tester) async {
       await pump(tester, const []);
       final directory = _Directory(const []);
@@ -658,7 +642,7 @@ void main() {
         ),
         isFalse,
       );
-      expect(directory.calls, 0);
+      expect(directory.asked, isEmpty);
       expect(pushed, isEmpty);
     });
   });
@@ -673,11 +657,30 @@ class _Observer extends NavigatorObserver {
 }
 
 class _Directory implements PartnerDirectoryRepository {
-  _Directory(this.pages, {this.fails = false, this.unavailable = false});
-  final List<DirectoryPage> pages;
+  _Directory(this.known, {this.fails = false, this.unavailable = false});
+
+  /// The stores the server has.
+  final List<DirectoryStore> known;
   final bool fails;
   final bool unavailable;
-  int calls = 0;
+
+  /// The store ids asked for, in order.
+  final asked = <String>[];
+
+  @override
+  Future<DirectoryStore?> store(
+    String storeId, {
+    double? latitude,
+    double? longitude,
+  }) async {
+    asked.add(storeId);
+    if (unavailable) throw const PartnerDirectoryUnavailable();
+    if (fails) throw StateError('network');
+    for (final store in known) {
+      if (store.id == storeId) return store;
+    }
+    return null;
+  }
 
   @override
   Future<DirectoryPage> stores({
@@ -687,12 +690,7 @@ class _Directory implements PartnerDirectoryRepository {
     int? limit,
     int? seed,
     DirectoryFilters filters = const DirectoryFilters(),
-  }) async {
-    final index = calls++;
-    if (unavailable) throw const PartnerDirectoryUnavailable();
-    if (fails) throw StateError('network');
-    return pages[index];
-  }
+  }) async => throw StateError('the ads read one store, not the list');
 
   @override
   Future<List<StoreCategory>> categories() async => const [];

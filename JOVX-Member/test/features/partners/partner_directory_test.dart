@@ -309,6 +309,13 @@ class _Directory implements PartnerDirectoryRepository {
     categoriesAsked++;
     return categoryList;
   }
+
+  @override
+  Future<DirectoryStore?> store(
+    String storeId, {
+    double? latitude,
+    double? longitude,
+  }) async => null;
 }
 
 /// A server with no favourites, so a page test never reaches the network.
@@ -376,6 +383,13 @@ class _Shifting implements PartnerDirectoryRepository {
 
   @override
   Future<List<StoreCategory>> categories() async => const [];
+
+  @override
+  Future<DirectoryStore?> store(
+    String storeId, {
+    double? latitude,
+    double? longitude,
+  }) async => null;
 }
 
 void main() {
@@ -425,6 +439,83 @@ void main() {
       final page = await repository.stores();
       expect(page.items.first.addressDetails, 'بجانب الصيدلية');
       expect(page.items.last.addressDetails, isEmpty);
+    });
+
+    test('keeps the WhatsApp phone of a store, trimmed, empty when absent', () async {
+      final (repository, _) = _api(
+        (_) => (
+          200,
+          {
+            'total': 2,
+            'offset': 0,
+            'limit': 50,
+            'items': [
+              {..._item('a'), 'whatsappPhone': ' +963944123456 '},
+              _item('b'),
+            ],
+          },
+        ),
+      );
+      final page = await repository.stores();
+      expect(page.items.first.whatsappPhone, '+963944123456');
+      expect(page.items.last.whatsappPhone, isEmpty);
+    });
+
+    group('one store', () {
+      test('reads the store from its own route, with its WhatsApp phone', () async {
+        final (repository, server) = _api(
+          (_) => (
+            200,
+            {
+              ..._item('s1', tier: 'GOLD', distance: 900),
+              'whatsappPhone': '+963944123456',
+              'addressDetails': 'بجانب الصيدلية',
+            },
+          ),
+        );
+        final store = await repository.store('s1');
+        expect(server.requests.single.path, '/api/v1/public/stores/s1');
+        expect(store?.id, 's1');
+        expect(store?.tier, PartnerTier.gold);
+        expect(store?.whatsappPhone, '+963944123456');
+        expect(store?.addressDetails, 'بجانب الصيدلية');
+        expect(store?.distanceMeters, 900);
+      });
+
+      test('sends the position only when both halves are known', () async {
+        final (repository, server) = _api((_) => (200, _item('s1')));
+        await repository.store('s1', latitude: 33.5, longitude: 36.3);
+        await repository.store('s1', latitude: 33.5);
+        await repository.store('s1', longitude: 36.3);
+        await repository.store('s1');
+        expect(server.requests[0].queryParameters, {'lat': 33.5, 'lng': 36.3});
+        for (final request in server.requests.skip(1)) {
+          expect(request.queryParameters, isEmpty);
+        }
+      });
+
+      test('STORE_NOT_FOUND is "no such store"', () async {
+        final (repository, _) = _api(
+          (_) => (404, {'code': 'STORE_NOT_FOUND'}),
+        );
+        expect(await repository.store('missing'), isNull);
+      });
+
+      test('any other failure throws, also a 404 of a server without the '
+          'route', () async {
+        for (final answer in [
+          (500, {'code': 'INTERNAL_ERROR'}),
+          (404, {'code': 'NOT_FOUND'}),
+          (400, {'code': 'INVALID_QUERY'}),
+        ]) {
+          final (repository, _) = _api((_) => answer);
+          await expectLater(
+            repository.store('s1'),
+            throwsA(isA<JovxApiException>()),
+            reason: '${answer.$1}',
+          );
+        }
+      });
     });
 
     test('sends the search text, trimmed, as q', () async {

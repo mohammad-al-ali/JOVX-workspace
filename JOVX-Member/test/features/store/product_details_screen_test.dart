@@ -373,6 +373,109 @@ void main() {
       await t.pump(const Duration(seconds: 4));
     });
 
+    group('WhatsApp', () {
+      const withPhone = DirectoryStore(
+        id: 's1',
+        name: 'مقهى الشام',
+        cityName: 'دمشق',
+        whatsappPhone: '+963944123456',
+      );
+
+      testWidgets('shows only when the loaded store has a WhatsApp phone', (
+        t,
+      ) async {
+        places.answer = withPhone;
+        await pump(t);
+        expect(find.byKey(const Key('product-whatsapp')), findsOneWidget);
+        expect(find.text('واتساب'), findsOneWidget);
+      });
+
+      testWidgets('no phone, no button', (t) async {
+        await pump(t); // the default store has none
+        expect(find.byKey(const Key('product-whatsapp')), findsNothing);
+      });
+
+      testWidgets('no button while loading, when it failed or when the store '
+          'is not found', (t) async {
+        places.gate = Completer();
+        await pump(t, settle: false);
+        expect(find.byKey(const Key('product-whatsapp')), findsNothing);
+        places.gate!.complete(withPhone);
+        await t.pumpAndSettle();
+        expect(find.byKey(const Key('product-whatsapp')), findsOneWidget);
+
+        places = _Places()..failure = StateError('offline');
+        await pump(t);
+        expect(find.byKey(const Key('product-whatsapp')), findsNothing);
+
+        places = _Places()..answer = null;
+        await pump(t);
+        expect(find.byKey(const Key('product-whatsapp')), findsNothing);
+      });
+
+      testWidgets('a tap opens the link with the product named, and nothing '
+          'of the member', (t) async {
+        places.answer = withPhone;
+        await pump(t, lat: 33.4, lng: 36.2);
+        await t.tap(find.byKey(const Key('product-whatsapp')));
+        await t.pump();
+        final uri = launched.single;
+        expect(uri.host, 'wa.me');
+        expect(uri.path, '/963944123456');
+        expect(
+          uri.queryParameters['text'],
+          'مرحباً، أستفسر عن المنتج: قهوة عربية — من تطبيق JOVX',
+        );
+        expect(uri.queryParametersAll.keys, ['text']);
+        expect(uri.toString(), isNot(contains('33.4')));
+        expect(uri.toString(), isNot(contains('36.2')));
+      });
+
+      testWidgets('a product name with & and # stays one message', (t) async {
+        places.answer = withPhone;
+        await pump(
+          t,
+          offer: HomeOffer(
+            id: 'p1',
+            name: 'قميص & بنطال #1',
+            storeName: 'مقهى الشام',
+            storeId: 's1',
+            price: 1000,
+            memberPrice: 900,
+            discountPercent: 10,
+          ),
+        );
+        await t.tap(find.byKey(const Key('product-whatsapp')));
+        await t.pump();
+        final uri = launched.single;
+        expect(uri.queryParametersAll.keys, ['text']);
+        expect(uri.queryParameters['text'], contains('قميص & بنطال #1'));
+        expect(uri.hasFragment, isFalse);
+      });
+
+      testWidgets('a link that will not open shows the existing snack', (
+        t,
+      ) async {
+        places.answer = withPhone;
+        await pump(t, launchUri: (_) async => false);
+        await t.tap(find.byKey(const Key('product-whatsapp')));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 300));
+        expect(find.text('تعذر فتح الرابط على هذا الجهاز.'), findsOneWidget);
+        await t.pump(const Duration(seconds: 4));
+      });
+
+      testWidgets('a launcher that throws shows the same snack', (t) async {
+        places.answer = withPhone;
+        await pump(t, launchUri: (_) async => throw StateError('no app'));
+        await t.tap(find.byKey(const Key('product-whatsapp')));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 300));
+        expect(find.text('تعذر فتح الرابط على هذا الجهاز.'), findsOneWidget);
+        await t.pump(const Duration(seconds: 4));
+      });
+    });
+
     testWidgets('failed: its own state with a retry, the product stays', (
       t,
     ) async {
@@ -485,6 +588,7 @@ void main() {
             latitude: 33.5,
             longitude: 36.3,
             distanceMeters: 12000,
+            whatsappPhone: '+963944123456',
           ),
         );
         await t.pumpAndSettle();
@@ -499,6 +603,7 @@ void main() {
         for (final key in [
           'product-show-on-map',
           'product-directions',
+          'product-whatsapp',
           'product-show-store',
         ]) {
           final rect = t.getRect(find.byKey(Key(key)));

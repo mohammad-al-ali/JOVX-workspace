@@ -23,12 +23,12 @@ PartnerSummary? partnerForStore(String storeId, List<PartnerSummary> partners) {
 ///
 /// A store that matches the legacy catalog opens at once, before any wait. A
 /// store with no legacy match, such as a real Spring partner not imported
-/// yet, is read from the public directory and opened like the partners list
+/// yet, is read from the single-store route and opened like the partners list
 /// does. When it is not found, or the network fails, nothing opens (the
 /// caller says so). Nothing opens either when [context] is gone by the time
-/// the directory answers (the member left the screen that asked).
+/// the server answers (the member left the screen that asked).
 ///
-/// The page gets the member's position and, from the directory, the Spring
+/// The page gets the member's position and, from the store, the Spring
 /// partner id and tier. It is not given the stores: it looks up all of the
 /// partner's stores itself. [initialTab] asks it to open on «المتجر».
 /// [beforeOpen] runs right before the page is pushed (a sheet closing

@@ -1,17 +1,13 @@
 import '../domain/partner_directory.dart';
 
-/// Most pages of the public directory read to find one store.
-const storeLookupMaxPages = 4;
-
-/// Finds the Spring store [storeId] in the public directory. There is no
-/// route for one store yet, so this pages through the list (50 per page, at
-/// most [storeLookupMaxPages] pages). Null when the store is not in what was
-/// read; a failing read throws, so a caller can tell "not found" from "could
-/// not look".
+/// The Spring store [storeId] from the server's single-store route. Null when
+/// the server has no such store (or [storeId] is empty: nothing is asked); a
+/// failing read throws, so a caller can tell "not found" from "could not
+/// look".
 ///
 /// With [latitude] and [longitude] (the member's position, only when the app
-/// knows it) the server adds the store's distance. The position changes
-/// nothing else: the pages and their order are the same.
+/// knows it) the server adds the store's distance; the position changes
+/// nothing else.
 Future<DirectoryStore?> readDirectoryStore(
   String storeId,
   PartnerDirectoryRepository directory, {
@@ -19,20 +15,7 @@ Future<DirectoryStore?> readDirectoryStore(
   double? longitude,
 }) async {
   if (storeId.isEmpty) return null;
-  var offset = 0;
-  for (var page = 0; page < storeLookupMaxPages; page++) {
-    final answer = await directory.stores(
-      latitude: latitude,
-      longitude: longitude,
-      offset: offset,
-    );
-    for (final store in answer.items) {
-      if (store.id == storeId) return store;
-    }
-    offset += answer.items.length;
-    if (answer.items.isEmpty || offset >= answer.total) break;
-  }
-  return null;
+  return directory.store(storeId, latitude: latitude, longitude: longitude);
 }
 
 /// [readDirectoryStore] for a caller that only needs the store or nothing:

@@ -12,6 +12,7 @@ import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_shadows.dart';
 import '../../../core/localization/jovx_partners_page_strings.dart';
+import '../../../core/localization/jovx_whatsapp_strings.dart';
 import '../../../core/storage/jovx_disk_image_cache.dart';
 import '../../../core/widgets/jovx_cached_network_image.dart';
 import '../../catalog/data/catalog_repository.dart';
@@ -25,6 +26,7 @@ import '../data/partner_directory_repository.dart';
 import '../data/partner_products_source.dart';
 import '../domain/partner_directory.dart';
 import '../domain/partner_experience_utils.dart';
+import '../domain/partner_whatsapp.dart';
 import 'partner_cover_template.dart';
 import 'partner_favourites_controller.dart';
 import 'partners_map_controller.dart';
@@ -131,6 +133,11 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
   /// until the lookup answers, and when it finds none.
   List<DirectoryStore>? _lookedUpStores;
 
+  /// The page was given its stores, or its own lookup has answered (with
+  /// stores, none, or a failure). Until then the page does not know whether
+  /// Spring stores will replace the old catalog's places and WhatsApp number.
+  late bool _storesKnown = widget.springStores != null;
+
   /// The partner's products from the server; null until its stores are known.
   StoreProductsController? _products;
 
@@ -206,7 +213,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
       // read of the directory gives the stores for the places and the
       // products alike, with the member's position when the app knows it so
       // the server's distance comes with them.
-      stores = await partnerStores(
+      final found = stores = await partnerStores(
         partner,
         widget.directory ?? const SpringPartnerDirectoryRepository(),
         latitude: userLatitude ?? controller.userLatitude,
@@ -215,7 +222,10 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
       if (!mounted) return;
       // Nothing found, or the read failed: the page stays as it was, with the
       // old catalog's branches.
-      if (stores.isNotEmpty) setState(() => _lookedUpStores = stores);
+      setState(() {
+        _storesKnown = true;
+        if (found.isNotEmpty) _lookedUpStores = found;
+      });
     }
     if (source == null) {
       if (stores.isEmpty) return;
@@ -1170,8 +1180,27 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
 
   bool get _hasPrimaryReachActions =>
       partner.phone.trim().isNotEmpty ||
-      partner.whatsapp.trim().isNotEmpty ||
+      _whatsappUri() != null ||
       _preferredBranch() != null;
+
+  /// The WhatsApp link of the page, or null for no button.
+  ///
+  /// With Spring stores the page reads only their contact phone
+  /// (`whatsappPhone`): the nearest store that has one, else the first; none
+  /// has one, no button, whatever the old catalog says. While its own lookup
+  /// is still on its way the page does not know yet whether Spring stores
+  /// will answer, so it shows no button rather than an old number that might
+  /// go. A page that ended up with no Spring stores keeps the old catalog's
+  /// `whatsapp` until the catalog is migrated.
+  Uri? _whatsappUri() {
+    final message = partnerWhatsappMessage(signedIn: controller.loggedIn);
+    if (_springStores.isNotEmpty) {
+      final store = storeForWhatsapp(_springStores);
+      return store == null ? null : whatsappUri(store.whatsappPhone, message);
+    }
+    if (!_storesKnown) return null;
+    return whatsappUri(partner.whatsapp, message);
+  }
 
   Widget _reachRow(BuildContext context) {
     final actions = <Widget>[];
@@ -1196,23 +1225,15 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
       );
     }
 
-    if (partner.whatsapp.trim().isNotEmpty) {
+    final whatsapp = _whatsappUri();
+    if (whatsapp != null) {
       actions.add(
         Expanded(
           child: _BottomReachAction(
             icon: Icons.chat_outlined,
-            label: 'واتساب',
+            label: JovxWhatsappStrings.button,
             emphasized: actions.isEmpty,
-            onTap: () {
-              final digits = partner.whatsapp.replaceAll(
-                RegExp(r'[^0-9]'),
-                '',
-              );
-              return _launch(
-                context,
-                Uri.https('wa.me', '/$digits'),
-              );
-            },
+            onTap: () => _launch(context, whatsapp),
           ),
         ),
       );
