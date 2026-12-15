@@ -202,10 +202,15 @@ public final class PartnerDtos {
    * One store of the public stores list. tier is GOLD, SILVER, BRONZE or REGULAR; pointsPercent is the least
    * percent of the price a member earns there. logoUrl, contactPhone, addressDetails, latitude, longitude
    * (both or neither) and description may be null. distanceMeters is set when the request gave lat and lng
-   * and the store has a map point; null otherwise. partnerId is the partner that owns the store (its ratings are
+   * and the store has a map point; null otherwise. whatsappPhone is the store's contact phone in E.164 form
+   * ({@code +9639...}) for a "wa.me" link, derived on every read by the one phone rule of the security module
+   * (a number without a country code is Syrian); null when the store has no contact phone or when it is not a
+   * valid number. It is the contact phone only, never the partner's login phone, and contactPhone itself is
+   * sent as stored. partnerId is the partner that owns the store (its ratings are
    * at GET /api/v1/public/partners/{partnerId}/ratings); ratingAverage (stars, one decimal) is null while the
    * partner has no visible rating and ratingCount is then 0. The three are always sent; they are marked nullable
-   * so that a client generated before them keeps working.
+   * so that a client generated before them keeps working. whatsappPhone is always sent too, and is nullable for
+   * the same reason.
    */
   public record PublicStoreItem(
       UUID id,
@@ -217,6 +222,10 @@ public final class PartnerDtos {
       int pointsPercent,
       @Schema(types = {"string", "null"}) String logoUrl,
       @Schema(types = {"string", "null"}) String contactPhone,
+      @Schema(types = {"string", "null"}, example = "+963944123456",
+          description = "The store's contact phone in E.164 form, ready for https://wa.me/ (without the plus). Null when"
+              + " the store has no contact phone or it is not a valid number. Never the partner's login phone.")
+      String whatsappPhone,
       UUID cityId,
       String cityName,
       String addressName,

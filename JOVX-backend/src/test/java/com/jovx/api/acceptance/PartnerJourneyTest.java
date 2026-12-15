@@ -4081,6 +4081,45 @@ class PartnerJourneyTest {
         assertNull(jdbc.queryForObject("SELECT partner_tier FROM sales WHERE id=?",String.class,free.text("id")));
         assertEquals("REGULAR",call("GET","/api/v1/partner/sales/context",null,owner.access()).text("tier"));
     }
+    @Test void oneStoreIsTheListItemForAStoreTheListShowsAndNotFoundForAnyOtherOne() throws Exception {
+        clearTiers();
+        String root=superAccess();var shown=partner();var suspendedStore=partner();var suspendedPartner=partner();
+        var pending=create(root,nextPhone());assertEquals(201,pending.status());
+        var withPhone=storeBody("متجر واتساب "+System.nanoTime());withPhone.put("contactPhone","0944 123 456");
+        var made=call("POST","/api/v1/partner/stores",withPhone,shown.access());assertEquals(201,made.status(),made.json().toString());
+        String id=shown.created().text("storeId"),phoned=made.text("storeId");
+
+        for(String store:List.of(id,phoned)){
+            String name=jdbc.queryForObject("SELECT name FROM partner_stores WHERE id=?",String.class,store);
+            JsonNode listed=null;
+            for(var item:call("GET","/api/v1/public/stores?limit=50&sort=NAME&q="+enc(name),null,null).json().path("items"))
+                if(item.path("id").asString().equals(store))listed=item;
+            assertNotNull(listed,"the list shows "+store);
+            var one=call("GET","/api/v1/public/stores/"+store,null,null);
+            assertEquals(200,one.status(),one.json().toString());
+            assertEquals(listed,one.json(),"the same item as the list");
+            assertTrue(one.json().path("distanceMeters").isNull());
+        }
+        var phonedItem=call("GET","/api/v1/public/stores/"+phoned,null,null).json();
+        assertEquals("0944 123 456",phonedItem.path("contactPhone").asString(),"contactPhone is what was stored");
+        assertEquals("+963944123456",phonedItem.path("whatsappPhone").asString());
+        assertTrue(call("GET","/api/v1/public/stores/"+id,null,null).json().path("whatsappPhone").isNull());
+        assertEquals(200,call("GET","/api/v1/public/stores/"+phoned+"?lat=33.5&lng=36.3",null,null).status());
+        assertEquals(400,call("GET","/api/v1/public/stores/"+phoned+"?lat=33.5",null,null).status());
+
+        var unknown=call("GET","/api/v1/public/stores/"+UUID.randomUUID(),null,null);
+        assertEquals(404,unknown.status());assertEquals("STORE_NOT_FOUND",unknown.text("code"));
+        var notActive=call("GET","/api/v1/public/stores/"+pending.text("storeId"),null,null);
+        assertEquals(404,notActive.status(),"a store of a partner still pending is not listed");assertEquals("STORE_NOT_FOUND",notActive.text("code"));
+        String own=suspendedStore.created().text("storeId");
+        assertEquals(200,call("GET","/api/v1/public/stores/"+own,null,null).status());
+        assertEquals(204,call("PUT","/api/v1/partner/stores/"+own+"/status",Map.of("status","SUSPENDED"),suspendedStore.access()).status());
+        assertEquals(404,call("GET","/api/v1/public/stores/"+own,null,null).status(),"a suspended store is not listed");
+        String ofPartner=suspendedPartner.created().text("storeId");
+        assertEquals(200,call("GET","/api/v1/public/stores/"+ofPartner,null,null).status());
+        assertEquals(204,call("PUT",partnerPath(suspendedPartner)+"/status",Map.of("status","SUSPENDED","reason","مخالفة"),root).status());
+        assertEquals(404,call("GET","/api/v1/public/stores/"+ofPartner,null,null).status(),"a store of a suspended partner is not listed");
+    }
     @Test void searchingAProductNameFindsItsStoresOrderedByTierWithArabicNormalization() throws Exception {
         clearTiers();
         String root=superAccess();var gold=partner();var regular=partner();
