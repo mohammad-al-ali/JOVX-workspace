@@ -1,5 +1,6 @@
 package com.jovx.api.catalog.service;
 
+import com.jovx.api.catalog.dto.CatalogDtos.PartnerSectionPage;
 import com.jovx.api.catalog.dto.CatalogDtos.PublicProductPage;
 import com.jovx.api.catalog.model.CatalogModels.Rules;
 import com.jovx.api.catalog.repository.CatalogRepository;
@@ -44,11 +45,21 @@ public class MemberProductService {
    */
   public PublicProductPage search(UUID actor, UUID sid, String role, Boolean favouritesOnly, String text,
       UUID categoryId, UUID cityId, UUID storeId, Long minPrice, Long maxPrice, Boolean inStockOnly, String sort,
-      Integer offset, Integer limit) {
+      String seed, Integer offset, Integer limit) {
     // The account row is locked only for the check, not while the list is read.
     tx.executeWithoutResult(s -> requireShopper(actor, sid, role));
     return catalog.search(actor, Boolean.TRUE.equals(favouritesOnly), text, categoryId, cityId, storeId, minPrice,
-        maxPrice, inStockOnly, sort, offset, limit);
+        maxPrice, inStockOnly, sort, seed, offset, limit);
+  }
+
+  /**
+   * The category sections for the signed-in account: the same sections as the public route, each product telling
+   * whether the account marked it.
+   */
+  public PartnerSectionPage productsByPartner(UUID actor, UUID sid, String role, UUID categoryId, UUID cityId,
+      Integer offset, Integer limit) {
+    tx.executeWithoutResult(s -> requireShopper(actor, sid, role));
+    return catalog.productsByPartner(actor, categoryId, cityId, offset, limit);
   }
 
   /**

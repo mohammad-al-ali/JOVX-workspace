@@ -41,7 +41,7 @@ public final class RecommendedProducts {
    * @param day the Damascus day number that drives the turns
    */
   public static List<UUID> order(List<Item> items, List<RankedPartner> partners, long day) {
-    var groups = groups(items, partners, day);
+    var groups = groups(items.stream().map(Item::partnerId).toList(), partners, day);
     var ordered = new ArrayList<UUID>(items.size());
     var last = new UUID[1];
     for (boolean outOfStock : new boolean[] {false, true}) {
@@ -56,16 +56,19 @@ public final class RecommendedProducts {
     return ordered;
   }
 
-  /** Partner ids per group, in the order they take their turns today. */
-  private static List<List<UUID>> groups(List<Item> items, List<RankedPartner> partners, long day) {
+  /**
+   * Partner ids per group, in the order they take their turns today. {@code present} are the partners that have a
+   * product; those missing from {@code partners} count as regular. Also used by {@link ProductsByPartner}.
+   */
+  static List<List<UUID>> groups(Collection<UUID> present, List<RankedPartner> partners, long day) {
     var groups = new ArrayList<List<UUID>>();
     for (int g = 0; g < GROUPS; g++) groups.add(new ArrayList<>());
     var known = new HashSet<UUID>();
     for (var p : partners)
       if (known.add(p.partnerId())) groups.get(group(p)).add(p.partnerId());
     var unknown = new TreeMap<String, UUID>();
-    for (var i : items)
-      if (!known.contains(i.partnerId())) unknown.put(i.partnerId().toString(), i.partnerId());
+    for (var partner : present)
+      if (!known.contains(partner)) unknown.put(partner.toString(), partner);
     var regular = groups.get(GROUPS - 1);
     regular.addAll(unknown.values());
     groups.set(GROUPS - 1, turned(regular, day));

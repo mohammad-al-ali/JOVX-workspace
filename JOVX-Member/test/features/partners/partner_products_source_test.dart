@@ -29,7 +29,11 @@ class _Store implements StoreProductsSource {
   final asked = <int>[];
 
   @override
-  Future<HomeOfferPage> products(StoreQuery query, {int offset = 0}) async {
+  Future<HomeOfferPage> products(
+    StoreQuery query, {
+    int offset = 0,
+    int? seed,
+  }) async {
     asked.add(offset);
     final items = ids.skip(offset).take(pageSize).toList();
     final next = offset + items.length;

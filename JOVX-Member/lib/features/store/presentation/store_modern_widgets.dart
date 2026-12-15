@@ -340,7 +340,7 @@ class _StoreFilterSheetState extends State<_StoreFilterSheet> {
             const Text(JovxStoreStrings.orderTitle, style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
             for (final (order, label) in const [
-              (StoreOrder.recommended, JovxStoreStrings.orderRecommended),
+              (StoreOrder.recommended, JovxStoreStrings.orderAll),
               (StoreOrder.biggestDiscount, JovxStoreStrings.orderBiggestDiscount),
               (StoreOrder.lowestPrice, JovxStoreStrings.orderLowestPrice),
               (StoreOrder.name, JovxStoreStrings.orderName),

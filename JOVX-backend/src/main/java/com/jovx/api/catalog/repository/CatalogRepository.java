@@ -1,6 +1,7 @@
 package com.jovx.api.catalog.repository;
 
 import com.jovx.api.catalog.model.CatalogModels.*;
+import com.jovx.api.catalog.model.ProductsByPartner;
 import com.jovx.api.catalog.model.RecommendedProducts;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -98,7 +99,7 @@ public final class CatalogRepository {
       // What the member earns: the partner's points or the tier minimum, whichever is more.
       case POINTS_DESC -> "effective_points DESC";
       case NAME -> "name ASC";
-      case RECOMMENDED -> throw new IllegalArgumentException("RECOMMENDED is ranked by the service: searchKeys");
+      case RECOMMENDED, RANDOM -> throw new IllegalArgumentException(q.sort() + " is ranked by the service: searchKeys");
     };
     var args = matching.args();
     args.add(q.limit()); args.add(q.offset());
@@ -113,8 +114,9 @@ public final class CatalogRepository {
   }
 
   /**
-   * Every product {@link #search} would find for the same filters, reduced to what the recommended order
-   * needs, in no particular order: the service ranks them ({@link RecommendedProducts}) and reads its page
+   * Every product {@link #search} would find for the same filters, reduced to what the recommended and random
+   * orders need, in no particular order: the service ranks them ({@link RecommendedProducts},
+   * {@link com.jovx.api.catalog.model.RandomProducts}) and reads its page
    * with {@link #hits}. The query's sort, offset and limit are not used.
    */
   public List<RecommendedProducts.Item> searchKeys(List<UUID> stores, List<java.math.BigDecimal> minimums,
@@ -123,6 +125,21 @@ public final class CatalogRepository {
     return jdbc.query(matching.with() + " SELECT id,partner_id,category_id,created_at,"
             + "(stock_tracked AND COALESCE(stock,0)=0)" + matching.from(),
         (r, i) -> new RecommendedProducts.Item(uuid(r, 1), uuid(r, 2), uuid(r, 3), r.getTimestamp(4).toInstant(),
+            r.getBoolean(5)), matching.args().toArray());
+  }
+
+  /**
+   * Every visible product of one category in the given stores, reduced to what a partner section needs (the product,
+   * its partner and store, its date and whether it is out of stock), in no particular order. The service builds the
+   * sections ({@link ProductsByPartner}) and reads the shown products with {@link #hits}.
+   */
+  public List<ProductsByPartner.Entry> categoryEntries(List<UUID> stores, List<java.math.BigDecimal> minimums,
+      List<Integer> pointsPercents, UUID categoryId) {
+    var q = new ProductSearch("", categoryId, null, null, null, null, false, null, ProductSort.NEWEST, 0, 1);
+    var matching = matching(stores, minimums, pointsPercents, q, List.of());
+    return jdbc.query(matching.with() + " SELECT id,partner_id,store_id,created_at,(stock_tracked AND COALESCE(stock,0)=0)"
+            + matching.from(),
+        (r, i) -> new ProductsByPartner.Entry(uuid(r, 1), uuid(r, 2), uuid(r, 3), r.getTimestamp(4).toInstant(),
             r.getBoolean(5)), matching.args().toArray());
   }
 

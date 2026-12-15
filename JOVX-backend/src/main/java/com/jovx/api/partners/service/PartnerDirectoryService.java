@@ -107,7 +107,7 @@ public class PartnerDirectoryService {
     if (!Set.of("DEFAULT", "NEAREST", "DISCOUNT_DESC", "NAME", "RANDOM").contains(order)) throw invalid();
     Long seed = seed(seedText);
     if ("RANDOM".equals(order) && seed == null) throw invalid();
-    coordinates(lat, lng);
+    checkPosition(lat, lng);
     if ("NEAREST".equals(order) && lat == null) throw invalid();
     int from = offset == null ? 0 : offset, size = limit == null ? DEFAULT_LIMIT : limit;
     if (from < 0 || from > MAX_OFFSET || size < 1 || size > MAX_LIMIT) throw invalid();
@@ -151,7 +151,7 @@ public class PartnerDirectoryService {
    * and its partner's rating, not the whole directory.
    */
   public PublicStoreItem store(UUID id, Double lat, Double lng) {
-    coordinates(lat, lng);
+    checkPosition(lat, lng);
     var stored = repository.directoryRow(Objects.requireNonNull(id))
         .orElseThrow(() -> new DomainException(Kind.NOT_FOUND, "STORE_NOT_FOUND"));
     var row = rows(List.of(stored), PartnerTiers.today(clock)).getFirst();
@@ -183,19 +183,24 @@ public class PartnerDirectoryService {
     }
   }
 
-  /** Both or neither of lat and lng, each in range: otherwise INVALID_QUERY. */
-  private static void coordinates(Double lat, Double lng) {
-    if ((lat == null) != (lng == null)) throw invalid();
-    if (lat != null && (lat.isNaN() || lng.isNaN() || Math.abs(lat) > 90 || Math.abs(lng) > 180)) throw invalid();
-  }
-
   /**
    * Home section: up to three gold partners, one card each, in the same order as the stores list. A limit up to six
    * is still accepted so app versions that asked for six keep working; never more than three come back.
    */
   public FeaturedPartnerList featuredPartners(UUID cityId, Integer limit) {
+    return featuredPartners(cityId, limit, null, null);
+  }
+
+  /**
+   * As above, with the position of the viewer (checked like the stores list: both or neither, in range, else
+   * INVALID_QUERY). The position never changes which partners come back or their order: it only fills
+   * distanceMeters, the distance to the nearest of the stores the card stands for (the partner's listed stores in the
+   * chosen city, or in all) that have a map point; null without a position or when none of them has one.
+   */
+  public FeaturedPartnerList featuredPartners(UUID cityId, Integer limit, Double lat, Double lng) {
     int size = limit == null ? PartnerTiers.HOME_SECTION : limit;
     if (size < 1 || size > MAX_FEATURED) throw invalid();
+    checkPosition(lat, lng);
     var today = PartnerTiers.today(clock);
     var rows = rows(repository.directoryRows(null, cityId, null, Set.of()), today);
     var featured = PartnerTiers.featuredPartners(rows, today.toEpochDay(), size);
@@ -205,9 +210,23 @@ public class PartnerDirectoryService {
       return new FeaturedPartnerItem(c.store().id(), c.store().name(), c.store().categoryId(),
           c.store().category(), c.store().discountPercent(), c.store().tier().name(),
           c.store().tier().pointsPercent(), null, c.store().cityId(), c.store().cityName(), c.storeCount(),
-          c.store().partnerId(), rating == null ? null : rating.average(), rating == null ? 0 : rating.count());
+          c.store().partnerId(), rating == null ? null : rating.average(), rating == null ? 0 : rating.count(),
+          nearest(rows, c.store().partnerId(), lat, lng));
     }).toList();
     return new FeaturedPartnerList(cards);
+  }
+
+  /** Metres to the closest store of the partner among the rows that has a map point; null when none has one. */
+  private static Integer nearest(List<DirectoryStore> rows, UUID partner, Double lat, Double lng) {
+    if (lat == null) return null;
+    return rows.stream().filter(r -> partner.equals(r.partnerId())).map(r -> distance(r, lat, lng))
+        .filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(null);
+  }
+
+  /** The viewer's position: both or neither, latitude within 90 and longitude within 180, else INVALID_QUERY. */
+  private static void checkPosition(Double lat, Double lng) {
+    if ((lat == null) != (lng == null)) throw invalid();
+    if (lat != null && (lat.isNaN() || lng.isNaN() || Math.abs(lat) > 90 || Math.abs(lng) > 180)) throw invalid();
   }
 
   /** One read for the page; nothing to read for an empty page. */

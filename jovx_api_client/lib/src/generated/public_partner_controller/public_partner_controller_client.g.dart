@@ -203,12 +203,16 @@ class _PublicPartnerControllerClient extends PublicPartnerControllerClient {
     Options? options,
     String? cityId,
     int? limit,
+    num? lat,
+    num? lng,
   }) async {
     final _extra = <String, dynamic>{};
     _extra.addAll(extra);
     final queryParameters = <String, dynamic>{
       r'cityId': cityId,
       r'limit': limit,
+      r'lat': lat,
+      r'lng': lng,
     };
     queryParameters.removeWhere((k, v) => v == null);
     final _headers = <String, dynamic>{r'Accept': 'application/json'};

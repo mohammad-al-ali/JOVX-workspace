@@ -34,7 +34,11 @@ class _GuestController extends JovxController {
 
 class _NoProducts implements StoreProductsSource {
   @override
-  Future<HomeOfferPage> products(StoreQuery query, {int offset = 0}) async =>
+  Future<HomeOfferPage> products(
+    StoreQuery query, {
+    int offset = 0,
+    int? seed,
+  }) async =>
       const HomeOfferPage([], total: 0);
 
   @override

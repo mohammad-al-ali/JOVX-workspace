@@ -4,12 +4,17 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_api_client/jovx_api_client.dart' as spring;
+import 'package:jovx_flutter_clean/features/partners/domain/partner_directory.dart'
+    show PartnerTier;
 import 'package:jovx_flutter_clean/features/store/data/store_products_repository.dart';
 import 'package:jovx_flutter_clean/features/store/domain/store_catalog.dart';
 
 class _Server implements HttpClientAdapter {
-  _Server(this.body);
+  _Server(this.body, {this.status});
   final Object Function(RequestOptions) body;
+
+  /// The status each request is answered with; 200 when null.
+  final int Function(RequestOptions)? status;
   final requests = <RequestOptions>[];
 
   @override
@@ -21,7 +26,7 @@ class _Server implements HttpClientAdapter {
     requests.add(options);
     return ResponseBody.fromString(
       jsonEncode(body(options)),
-      200,
+      status?.call(options) ?? 200,
       headers: {
         Headers.contentTypeHeader: ['application/json'],
       },
@@ -59,15 +64,28 @@ Map<String, Object?> _item(String id, {bool outOfStock = false}) => {
 (StoreProductsRepository, _Server) _api(
   Object Function(RequestOptions) body, {
   String? storeId,
+  bool signedIn = false,
+  int Function(RequestOptions)? status,
 }) {
-  final server = _Server(body);
+  final server = _Server(body, status: status);
   final dio = spring.createJovxDio(baseUrl: 'http://test', tokens: _NoTokens())
     ..httpClientAdapter = server;
   return (
-    StoreProductsRepository(api: spring.JovxApi(dio), storeId: storeId),
+    StoreProductsRepository(
+      api: spring.JovxApi(dio),
+      storeId: storeId,
+      signedIn: signedIn ? () => true : null,
+    ),
     server,
   );
 }
+
+Object _page(RequestOptions _) => {
+  'total': 45,
+  'offset': 0,
+  'limit': 20,
+  'items': [_item('a')],
+};
 
 void main() {
   test('a product keeps its store, its city and every picture', () async {
@@ -230,4 +248,329 @@ void main() {
       expect(server.requests.last.path, '/api/v1/public/product-categories');
     },
   );
+  group('the random listing', () {
+    test(
+      'the opening state with a seed asks sort=RANDOM and the seed',
+      () async {
+        final (repository, server) = _api(_page);
+
+        await repository.products(const StoreQuery(), seed: 123456);
+        await repository.products(const StoreQuery(), offset: 20, seed: 123456);
+
+        for (final (i, offset) in [(0, 0), (1, 20)]) {
+          final sent = server.requests[i].queryParameters;
+          expect(server.requests[i].path, '/api/v1/public/products');
+          expect(sent['sort'], 'RANDOM');
+          expect(sent['seed'], 123456, reason: 'the same seed on every page');
+          expect(sent['offset'], offset);
+          expect(sent['limit'], 20);
+          expect(sent['q'], isNull);
+          expect(sent['categoryId'], isNull);
+        }
+      },
+    );
+
+    test('a signed-in member asks the same from the member route', () async {
+      final (repository, server) = _api(_page, signedIn: true);
+
+      await repository.products(const StoreQuery(), seed: 7);
+
+      expect(server.requests.single.path, '/api/v1/member/products');
+      expect(server.requests.single.queryParameters['sort'], 'RANDOM');
+      expect(server.requests.single.queryParameters['seed'], 7);
+      expect(server.requests.single.queryParameters['favouritesOnly'], isNull);
+    });
+
+    test(
+      'without a seed the opening state asks RECOMMENDED, no seed',
+      () async {
+        final (repository, server) = _api(_page);
+
+        await repository.products(const StoreQuery());
+
+        expect(server.requests.single.queryParameters['sort'], 'RECOMMENDED');
+        expect(
+          server.requests.single.queryParameters.containsKey('seed'),
+          false,
+        );
+      },
+    );
+
+    final narrowed = <String, (StoreQuery, String)>{
+      'a search text': (const StoreQuery(text: 'قهوة'), 'RECOMMENDED'),
+      'a category': (const StoreQuery(categoryId: 'c1'), 'RECOMMENDED'),
+      'favourites only': (const StoreQuery(favoritesOnly: true), 'RECOMMENDED'),
+      'the stock filter': (const StoreQuery(inStockOnly: true), 'RECOMMENDED'),
+      'a chosen order (discount)': (
+        const StoreQuery(order: StoreOrder.biggestDiscount),
+        'DISCOUNT_PERCENT_DESC',
+      ),
+      'a chosen order (price)': (
+        const StoreQuery(order: StoreOrder.lowestPrice),
+        'PRICE_ASC',
+      ),
+      'a chosen order (name)': (
+        const StoreQuery(order: StoreOrder.name),
+        'NAME',
+      ),
+    };
+    for (final entry in narrowed.entries) {
+      test(
+        '${entry.key} keeps today\'s request even when a seed is given',
+        () async {
+          for (final signedIn in [false, true]) {
+            final (repository, server) = _api(_page, signedIn: signedIn);
+
+            await repository.products(entry.value.$1, seed: 99);
+
+            final sent = server.requests.single.queryParameters;
+            expect(sent['sort'], entry.value.$2);
+            expect(sent.containsKey('seed'), false, reason: 'no seed sent');
+          }
+        },
+      );
+    }
+
+    test('a 400 to the random request says the server does not know it, '
+        'public and member alike', () async {
+      for (final signedIn in [false, true]) {
+        final (repository, server) = _api(
+          (_) => {'code': 'INVALID_QUERY', 'message': 'sort'},
+          signedIn: signedIn,
+          status: (_) => 400,
+        );
+
+        await expectLater(
+          repository.products(const StoreQuery(), seed: 5),
+          throwsA(isA<StoreRandomUnsupported>()),
+        );
+        expect(
+          server.requests.last.queryParameters['sort'],
+          'RANDOM',
+          reason: 'the last request was the random one',
+        );
+      }
+    });
+
+    test('other failures are not that: a 400 to another request, a 500 or '
+        'a 401 to the random one', () async {
+      final (plain, _) = _api((_) => {}, status: (_) => 400);
+      await expectLater(
+        plain.products(const StoreQuery(text: 'قهوة'), seed: 5),
+        throwsA(isNot(isA<StoreRandomUnsupported>())),
+      );
+      await expectLater(
+        plain.products(const StoreQuery()),
+        throwsA(isNot(isA<StoreRandomUnsupported>())),
+      );
+      for (final status in [500, 503, 404, 401]) {
+        final (repository, _) = _api((_) => {}, status: (_) => status);
+        await expectLater(
+          repository.products(const StoreQuery(), seed: 5),
+          throwsA(isNot(isA<StoreRandomUnsupported>())),
+        );
+      }
+    });
+  });
+  group('a category in sections', () {
+    Map<String, Object?> section(
+      String partner, {
+      String tier = 'REGULAR',
+      int count = 2,
+      List<Object?>? products,
+    }) => {
+      'partnerId': partner,
+      'partnerName': ' شريك $partner ',
+      'tier': tier,
+      'storeIds': ['s-$partner-1', 's-$partner-2'],
+      'productCount': count,
+      'products': products ?? [_item('$partner-1'), _item('$partner-2')],
+    };
+
+    Object sections(RequestOptions _) => {
+      'total': 25,
+      'offset': 0,
+      'limit': 10,
+      'nextOffset': 2,
+      'sections': [section('g', tier: 'GOLD', count: 14), section('r')],
+    };
+
+    test('a guest asks the public route: the category, the offset, ten at '
+        'a time', () async {
+      final (repository, server) = _api(sections);
+
+      final page = await repository.sections('c1', offset: 10);
+
+      final request = server.requests.single;
+      expect(request.path, '/api/v1/public/products/by-partner');
+      expect(request.queryParameters['categoryId'], 'c1');
+      expect(request.queryParameters['offset'], 10);
+      expect(request.queryParameters['limit'], 10);
+      expect(request.queryParameters.containsKey('sort'), isFalse);
+      expect(page.total, 25);
+      expect(page.nextOffset, 2, reason: 'what the server said, in sections');
+      expect(page.sections.length, 2);
+    });
+
+    test('a signed-in member asks the member route', () async {
+      final (repository, server) = _api(sections, signedIn: true);
+
+      await repository.sections('c1');
+
+      expect(server.requests.single.path, '/api/v1/member/products/by-partner');
+      expect(server.requests.single.queryParameters['categoryId'], 'c1');
+      expect(server.requests.single.queryParameters['offset'], 0);
+    });
+
+    test('a section carries the partner, its tier and stores, and the '
+        'count of all its products', () async {
+      final (repository, _) = _api(sections);
+
+      final page = await repository.sections('c1');
+
+      final gold = page.sections.first;
+      expect(gold.partnerId, 'g');
+      expect(gold.partnerName, 'شريك g');
+      expect(gold.tier, PartnerTier.gold);
+      expect(gold.storeIds, ['s-g-1', 's-g-2']);
+      expect(gold.productCount, 14);
+      expect([for (final p in gold.products) p.id], ['g-1', 'g-2']);
+      expect(gold.products.first.memberPrice, 900);
+      expect(gold.hasMore, isTrue);
+      final regular = page.sections.last;
+      expect(regular.tier, isNull, reason: 'a regular partner has no tier');
+      expect(regular.hasMore, isFalse);
+    });
+
+    test('the member route says which products are favourites', () async {
+      final (repository, _) = _api(
+        (_) => {
+          'total': 1,
+          'offset': 0,
+          'limit': 10,
+          'sections': [
+            section(
+              'g',
+              products: [
+                {..._item('g-1'), 'favourite': true},
+                _item('g-2'),
+              ],
+            ),
+          ],
+        },
+        signedIn: true,
+      );
+
+      final page = await repository.sections('c1');
+
+      expect(
+        [for (final p in page.sections.single.products) p.favorite],
+        [true, false],
+      );
+      expect(page.nextOffset, isNull, reason: 'the last page');
+    });
+
+    test('a product a card cannot show is left out, and a section with '
+        'none is too', () async {
+      final (repository, _) = _api(
+        (_) => {
+          'total': 2,
+          'offset': 0,
+          'limit': 10,
+          'nextOffset': 2,
+          'sections': [
+            section(
+              'g',
+              products: [
+                {'id': 'broken'},
+                _item('g-2'),
+              ],
+            ),
+            section(
+              'x',
+              products: [
+                {'id': 'broken'},
+              ],
+            ),
+          ],
+        },
+      );
+
+      final page = await repository.sections('c1');
+
+      expect([for (final s in page.sections) s.partnerId], ['g']);
+      expect([for (final p in page.sections.single.products) p.id], ['g-2']);
+    });
+
+    test(
+      'an empty page ends the list, whatever next offset it names',
+      () async {
+        final (repository, _) = _api(
+          (_) => {
+            'total': 0,
+            'offset': 0,
+            'limit': 10,
+            'nextOffset': 10,
+            'sections': <Object>[],
+          },
+        );
+
+        final page = await repository.sections('c1');
+
+        expect(page.sections, isEmpty);
+        expect(page.nextOffset, isNull);
+      },
+    );
+
+    test('a 404 says the server has no such route, public and member '
+        'alike', () async {
+      for (final signedIn in [false, true]) {
+        final (repository, server) = _api(
+          (_) => {'code': 'NOT_FOUND'},
+          signedIn: signedIn,
+          status: (_) => 404,
+        );
+
+        await expectLater(
+          repository.sections('c1'),
+          throwsA(isA<StoreSectionsUnsupported>()),
+        );
+        expect(
+          server.requests.last.path,
+          '/api/v1/public/products/by-partner',
+          reason: 'the member route is tried first, then the public one',
+        );
+      }
+    });
+
+    test('other failures are not that: a 500, a 400, no connection', () async {
+      for (final status in [500, 503, 400, 401]) {
+        final (repository, _) = _api((_) => {}, status: (_) => status);
+        await expectLater(
+          repository.sections('c1'),
+          throwsA(isNot(isA<StoreSectionsUnsupported>())),
+        );
+      }
+    });
+
+    test('a member route that fails falls back to the public one, without '
+        'hearts', () async {
+      final (repository, server) = _api(
+        sections,
+        signedIn: true,
+        status: (request) => request.path.contains('/member/') ? 500 : 200,
+      );
+
+      final page = await repository.sections('c1');
+
+      expect(
+        [for (final r in server.requests) r.path],
+        [
+          '/api/v1/member/products/by-partner',
+          '/api/v1/public/products/by-partner',
+        ],
+      );
+      expect(page.sections.length, 2);
+    });
+  });
 }

@@ -665,6 +665,70 @@ void main() {
       expect(featured.ratingCount, 3);
     });
 
+    test('asks for the featured partners without a position exactly as '
+        'before', () async {
+      final (repository, server) = _api((_) => (200, {'items': []}));
+      await repository.featured();
+      await repository.featured(limit: 3);
+      // Only one of the two is never sent: the server wants both or neither.
+      await repository.featured(limit: 3, latitude: 33.5);
+      await repository.featured(limit: 3, longitude: 36.3);
+      for (final request in server.requests) {
+        expect(request.path, '/api/v1/public/home/featured-partners');
+        expect(request.queryParameters.containsKey('lat'), isFalse);
+        expect(request.queryParameters.containsKey('lng'), isFalse);
+      }
+      expect(server.requests.first.queryParameters, {'limit': 6});
+      expect(server.requests[1].queryParameters, {'limit': 3});
+      expect(server.requests[2].queryParameters, {'limit': 3});
+    });
+
+    test('sends the position of the member with the featured partners and '
+        'reads the distance', () async {
+      final (repository, server) = _api(
+        (_) => (
+          200,
+          {
+            'items': [
+              {
+                'storeId': 'g1',
+                'name': 'مطعم الشام',
+                'tier': 'GOLD',
+                'storeCount': 2,
+                'distanceMeters': 1200,
+              },
+              // No store of this partner has a map point: no distance.
+              {
+                'storeId': 'g2',
+                'name': 'مطعم الريف',
+                'tier': 'GOLD',
+                'distanceMeters': null,
+              },
+              {'storeId': 'g3', 'name': 'مطعم النور', 'tier': 'GOLD'},
+            ],
+          },
+        ),
+      );
+      final featured = await repository.featured(
+        limit: 3,
+        latitude: 33.5,
+        longitude: 36.3,
+      );
+      expect(server.requests.single.queryParameters, {
+        'limit': 3,
+        'lat': 33.5,
+        'lng': 36.3,
+      });
+      expect(featured.map((f) => f.store.distanceKm), [1.2, null, null]);
+      // The store still has no address or pin of its own: the partner page
+      // looks its stores up as before.
+      final store = featured.first.store;
+      expect(store.latitude, isNull);
+      expect(store.longitude, isNull);
+      expect(store.hasLocation, isFalse);
+      expect(store.addressName, isEmpty);
+    });
+
     test('an older server has no featured partners', () async {
       final (repository, _) = _api((_) => (404, {'code': 'NOT_FOUND'}));
       expect(await repository.featured(), isEmpty);

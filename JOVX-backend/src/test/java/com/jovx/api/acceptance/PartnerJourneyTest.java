@@ -4188,6 +4188,119 @@ class PartnerJourneyTest {
         assertEquals(8,plain.size());
         assertEquals(6,plain.stream().filter(goldStore::equals).count(),"without a tier the partner keeps its products, only the priority goes");
     }
+    @Test void theRandomOrderGivesTheFeaturedPartnersTheFirstPlacesInRoundsAndShufflesTheRestByTheSeed() throws Exception {
+        clearTiers();
+        String root=superAccess();var gold=partner();var silver=partner();var regular=partner();
+        String token=String.valueOf(System.nanoTime());
+        String goldStore=gold.created().text("storeId"),silverStore=silver.created().text("storeId"),regularStore=regular.created().text("storeId");
+        var soldOut=new HashSet<String>();
+        for(int i=1;i<=3;i++)named(root,gold,"ذهبي "+i+" "+token,10000,200,null,true);
+        soldOut.add(named(root,gold,"ذهبي نافد "+token,10000,200,0,true));
+        for(int i=1;i<=2;i++)named(root,silver,"فضي "+i+" "+token,10000,200,null,true);
+        for(int i=1;i<=4;i++)named(root,regular,"عادي "+i+" "+token,10000,200,null,true);
+        soldOut.add(named(root,regular,"عادي نافد "+token,10000,200,0,true));
+        named(root,gold,"معلّق "+token,10000,200,null,false);
+        assertEquals(204,setTier(root,gold,"GOLD",damascusToday().plusDays(30)).status());
+        assertEquals(204,setTier(root,silver,"SILVER",damascusToday().plusDays(30)).status());
+
+        String search="/api/v1/public/products?q="+enc(token),base=search+"&sort=RANDOM&seed=";
+        var all=call("GET",base+"7&limit=50",null,null);
+        assertEquals(200,all.status(),all.json().toString());
+        assertEquals(11,all.json().path("total").asLong(),"the pending product stays hidden");
+        assertEquals(List.of(goldStore,silverStore,goldStore,silverStore,goldStore),storesOf(all).subList(0,5),"rounds, the gold partner first");
+        assertEquals(List.of(regularStore,regularStore,regularStore,regularStore),storesOf(all).subList(5,9),"then the rest in stock");
+        assertEquals(soldOut,new HashSet<>(ids(all).subList(9,11)),"out of stock takes no featured place and comes last");
+        assertEquals(11,new HashSet<>(ids(all)).size(),"nothing twice");
+
+        assertEquals(ids(all),ids(call("GET",base+"7&limit=50",null,null)),"the same seed, the same list");
+        var paged=new ArrayList<String>();
+        for(int from=0;from<11;from+=4)paged.addAll(ids(call("GET",base+"7&limit=4&offset="+from,null,null)));
+        assertEquals(ids(all),paged,"pages of one seed follow one another");
+        var orders=new HashSet<List<String>>();
+        for(int seed=1;seed<=12;seed++){
+            var other=ids(call("GET",base+seed+"&limit=50",null,null));
+            assertEquals(ids(all).subList(0,5),other.subList(0,5),"the featured places do not depend on the seed");
+            orders.add(other.subList(5,9));
+        }
+        assertTrue(orders.size()>1,"another seed shuffles the rest");
+
+        for(String bad:List.of("&sort=RANDOM","&sort=RANDOM&seed=-1","&sort=RANDOM&seed=2147483648","&sort=RANDOM&seed=abc")){
+            var refused=call("GET",search+bad,null,null);
+            assertEquals(400,refused.status(),bad);assertEquals("INVALID_QUERY",refused.text("code"),bad);
+        }
+        clearTiers();
+    }
+    @Test void aCategoryShowsOneSectionPerPartnerWithSixProductsInStockFirst() throws Exception {
+        clearTiers();
+        // A category no other test uses: the database is shared by the whole class.
+        String category="7f0b1c1e-0021-4a00-8000-000000000021";
+        assertEquals(0,rows("SELECT COUNT(*) FROM products WHERE category_id=?",category),"the category is this test's own");
+        String root=superAccess();var gold=partner();var regular=partner();
+        String goldStore=gold.created().text("storeId"),regularStore=regular.created().text("storeId");
+        for(int i=1;i<=7;i++)inCategory(root,gold,category,"ذهبي "+i,null,true);
+        String goldSoldOut=inCategory(root,gold,category,"ذهبي نافد",0,true);
+        inCategory(root,gold,category,"معلّق",null,false);
+        String elsewhere=named(root,gold,"فئة أخرى",10000,200,null,true);
+        String regularSoldOut=inCategory(root,regular,category,"عادي نافد",0,true),regularOne=inCategory(root,regular,category,"عادي",null,true);
+        assertEquals(204,setTier(root,gold,"GOLD",damascusToday().plusDays(30)).status());
+
+        String open="/api/v1/public/products/by-partner?categoryId=";
+        var all=call("GET",open+category,null,null);
+        assertEquals(200,all.status(),all.json().toString());
+        assertEquals(2,all.json().path("total").asLong());assertTrue(all.json().path("nextOffset").isNull());
+        assertEquals(List.of(gold.created().text("partnerId"),regular.created().text("partnerId")),sectionPartners(all),"the gold partner first");
+        var first=all.json().path("sections").get(0);var second=all.json().path("sections").get(1);
+        assertEquals("GOLD",first.path("tier").asString());assertEquals("REGULAR",second.path("tier").asString());
+        assertFalse(first.path("partnerName").asString().isBlank());
+        assertEquals(8,first.path("productCount").asInt(),"every visible product of the category, sold out or not; not the pending one");
+        assertEquals(1,first.path("storeIds").size());assertEquals(goldStore,first.path("storeIds").get(0).asString());
+        assertEquals(6,first.path("products").size());
+        for(var product:first.path("products")){
+            assertFalse(product.path("outOfStock").asBoolean(),"six in stock leave no place for the sold out one");
+            assertNotEquals(goldSoldOut,product.path("id").asString());assertNotEquals(elsewhere,product.path("id").asString());
+            assertEquals(category,product.path("categoryId").asString());
+        }
+        assertEquals(2,second.path("productCount").asInt());assertEquals(regularStore,second.path("storeIds").get(0).asString());
+        assertEquals(regularOne,second.path("products").get(0).path("id").asString(),"in stock before out of stock");
+        assertEquals(regularSoldOut,second.path("products").get(1).path("id").asString());
+        assertEquals(all.json(),call("GET",open+category,null,null).json(),"the same all day");
+
+        var one=call("GET",open+category+"&limit=1",null,null);
+        assertEquals(2,one.json().path("total").asLong());assertEquals(1,one.json().path("nextOffset").asInt());
+        var two=call("GET",open+category+"&limit=1&offset=1",null,null);
+        assertTrue(two.json().path("nextOffset").isNull());
+        assertEquals(sectionPartners(all),List.of(sectionPartners(one).getFirst(),sectionPartners(two).getFirst()),"pages count sections");
+
+        String member=login(claimedMember(root,plan(root,"أقسام "+UUID.randomUUID(),6,true)).phone(),OK_PIN).access();
+        String mine="/api/v1/member/products/by-partner?categoryId="+category;
+        assertEquals(401,call("GET",mine,null,null).status());assertEquals(403,call("GET",mine,null,gold.access()).status());
+        assertTrue(call("PUT","/api/v1/member/products/"+regularOne+"/favourite",null,member).status()<300);
+        var marked=call("GET",mine,null,member);
+        assertEquals(200,marked.status(),marked.json().toString());assertEquals(sectionPartners(all),sectionPartners(marked));
+        assertTrue(marked.json().path("sections").get(1).path("products").get(0).path("favourite").asBoolean());
+        assertFalse(marked.json().path("sections").get(1).path("products").get(1).path("favourite").asBoolean());
+
+        assertEquals(0,call("GET",open+UUID.randomUUID(),null,null).json().path("total").asLong(),"an unknown category has no sections");
+        for(String bad:List.of("&limit=0","&limit=21","&offset=-1")){
+            var refused=call("GET",open+category+bad,null,null);
+            assertEquals(400,refused.status(),bad);assertEquals("INVALID_QUERY",refused.text("code"),bad);
+        }
+        assertEquals(204,call("PUT","/api/v1/partner/stores/"+goldStore+"/status",Map.of("status","SUSPENDED"),gold.access()).status());
+        assertEquals(List.of(regular.created().text("partnerId")),sectionPartners(call("GET",open+category,null,null)),"a suspended store's partner has no section");
+        clearTiers();
+    }
+    String inCategory(String root,Partner owner,String category,String name,Integer stock,boolean approve) throws Exception {
+        var body=productBody(10000,null,200,stock!=null,stock);body.put("name",name);body.put("categoryId",category);
+        var created=createProduct(owner,UUID.randomUUID(),body);assertEquals(201,created.status(),created.json().toString());
+        if(approve)assertEquals("APPROVED",call("POST","/api/v1/admin/catalog/products/"+created.text("id")+"/approve",null,root).text("reviewStatus"));
+        return created.text("id");
+    }
+    List<String> ids(Response page){
+        var out=new ArrayList<String>();for(var n:page.json().path("items"))out.add(n.path("id").asString());return out;
+    }
+    List<String> sectionPartners(Response page){
+        var out=new ArrayList<String>();for(var n:page.json().path("sections"))out.add(n.path("partnerId").asString());return out;
+    }
     List<String> storesOf(Response page){
         var out=new ArrayList<String>();for(var n:page.json().path("items"))out.add(n.path("storeId").asString());return out;
     }

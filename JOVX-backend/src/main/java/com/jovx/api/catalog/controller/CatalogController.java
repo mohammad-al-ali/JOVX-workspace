@@ -33,7 +33,36 @@ public class CatalogController {
       + " RECOMMENDED is the Store's opening order: products of today's Home featured gold partners first,"
       + " then the other gold, silver, bronze and regular partners; one product per partner in turn, at most"
       + " four per partner before every partner had its share, categories alternating, out of stock last."
-      + " The order is the same for everyone during a Damascus day, so offset and limit page through it.";
+      + " The order is the same for everyone during a Damascus day, so offset and limit page through it."
+      + " RANDOM is the order of the Store's all tab and needs seed: the first 20 places belong to the featured"
+      + " partners, the ones with a gold, silver or bronze tier in force today, in rounds: in each round every"
+      + " featured partner gives one product, gold partners first, then silver, then bronze (inside a tier, the"
+      + " partners' order of today), until 20 places are filled or the featured partners have no product left. A"
+      + " partner's own products take daily turns, and with more than 20 featured partners the partners take daily"
+      + " turns too, so none is left out for ever. After them comes every other product, the featured partners'"
+      + " remaining products included, in a random order decided by the seed alone, and no product appears twice."
+      + " A product out of stock never takes one of the 20 places, and in the random part products in stock come"
+      + " before products out of stock. The 20 places are the same for everyone during a Damascus day whatever the"
+      + " seed; the same seed on the same day gives the same list, so offset and limit page through it, and a new"
+      + " seed gives a new order after them. Every other filter narrows the products first, and the rules run on"
+      + " what is left.";
+  private static final String BY_PARTNER = "A category's products in sections, one per partner, for a Store category tab."
+      + " categoryId is required; cityId narrows the stores as in the product list. Sections come gold partners"
+      + " first, then silver, bronze and regular partners, each group in the partners' order of today (regular"
+      + " partners take daily turns too). A section holds at most 6 of the partner's products of the category:"
+      + " they take daily turns (today the first 6, tomorrow the next 6), products in stock before products out of"
+      + " stock, and productCount says how many products the partner has in this category in all, so the app can"
+      + " offer view all (the partner's own store page, opened with storeIds) when it is more than the products"
+      + " sent. A partner with no visible product in the category has no section. offset and limit count sections"
+      + " (default 10, at most 20); total counts every section and nextOffset is the offset of the next page, null"
+      + " on the last one. The order is the same for everyone during a Damascus day, so pages follow one another."
+      + " Every item has the shape of the product list. A category nobody has a visible product in (unknown or"
+      + " hidden) gives no sections, as the product list gives no products for it. 400 INVALID_QUERY for a limit"
+      + " outside 1..20 or an offset outside 0..10000, and 400 for a missing or malformed categoryId or cityId.";
+  /** The seed parameter, worded like the one of the stores list. */
+  private static final String SEED = "Seed of sort=RANDOM: an integer from 0 to 2147483647 (31 bits). The same seed on"
+      + " the same day gives the same order, so keep one seed for all the pages of one visit and take a new one to"
+      + " reshuffle. Required with RANDOM; ignored with any other sort, but still checked for range.";
   private final CatalogService catalog;
   private final MemberProductService memberProducts;
 
@@ -127,6 +156,14 @@ public class CatalogController {
   }
 
   @GetMapping("/api/v1/public/products")
+  @Operation(summary = "Search the Store's products",
+      description = "Visible products of the listed stores, filtered, ordered and paged by offset and limit (default"
+          + " 20, at most 50). 400 INVALID_QUERY for a bad filter, sort, limit or offset, for sort=RANDOM without"
+          + " seed, and for a seed that is not an integer from 0 to 2147483647 (also with another sort, where it is"
+          + " otherwise ignored), as in the stores list.")
+  @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
+  @ApiResponse(responseCode = "400", description = "INVALID_QUERY",
+      content = @Content(mediaType = "application/json", schema = @Schema(ref = API_ERROR)))
   public PublicProductPage publicSearch(
       @RequestParam(required = false) String q,
       @RequestParam(required = false) UUID categoryId,
@@ -135,13 +172,29 @@ public class CatalogController {
       @RequestParam(required = false) Long minPrice,
       @RequestParam(required = false) Long maxPrice,
       @RequestParam(required = false) Boolean inStock,
-      @io.swagger.v3.oas.annotations.Parameter(description = SORT,
-          schema = @Schema(allowableValues = {"NEWEST", "PRICE_ASC", "PRICE_DESC", "SAVING_DESC", "POINTS_DESC", "NAME",
-              "DISCOUNT_PERCENT_DESC", "RECOMMENDED"}))
+      @io.swagger.v3.oas.annotations.Parameter(description = SORT, schema = @Schema(allowableValues = {"NEWEST",
+          "PRICE_ASC", "PRICE_DESC", "SAVING_DESC", "POINTS_DESC", "NAME", "DISCOUNT_PERCENT_DESC", "RECOMMENDED", "RANDOM"}))
       @RequestParam(required = false) String sort,
+      @io.swagger.v3.oas.annotations.Parameter(description = SEED, schema = @Schema(type = "integer", format = "int32",
+          minimum = "0", maximum = "2147483647"))
+      @RequestParam(required = false) String seed,
       @RequestParam(required = false) Integer offset,
       @RequestParam(required = false) Integer limit) {
-    return catalog.publicSearch(q, categoryId, cityId, storeId, minPrice, maxPrice, inStock, sort, offset, limit);
+    return catalog.publicSearch(q, categoryId, cityId, storeId, minPrice, maxPrice, inStock, sort, seed, offset, limit);
+  }
+
+  @GetMapping("/api/v1/public/products/by-partner")
+  @Operation(summary = "A category's products in sections, one per partner", description = BY_PARTNER)
+  @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
+  @ApiResponse(responseCode = "400", description = "INVALID_QUERY",
+      content = @Content(mediaType = "application/json", schema = @Schema(ref = API_ERROR)))
+  public PartnerSectionPage publicProductsByPartner(
+      @RequestParam UUID categoryId,
+      @RequestParam(required = false) UUID cityId,
+      @io.swagger.v3.oas.annotations.Parameter(description = "Sections to skip.") @RequestParam(required = false) Integer offset,
+      @io.swagger.v3.oas.annotations.Parameter(description = "Sections per page: 1 to 20, default 10.")
+      @RequestParam(required = false) Integer limit) {
+    return catalog.publicProductsByPartner(categoryId, cityId, offset, limit);
   }
 
   // ---- signed-in members and family accounts ----
@@ -152,7 +205,7 @@ public class CatalogController {
       description = "GET /public/products for a MEMBER or FAMILY_MEMBER account: the same filters, orders, paging"
           + " and items, and every item carries favourite (whether this account marked the product)."
           + " favouritesOnly=true narrows the list to the account's favourites; every other filter and every sort,"
-          + " RECOMMENDED included, still applies, and total counts the narrowed list. A favourite that is hidden,"
+          + " RECOMMENDED and RANDOM included, still applies, and total counts the narrowed list. A favourite that is hidden,"
           + " deleted or out of an active store is not listed. 400 INVALID_QUERY as on the public route.")
   public PublicProductPage memberProducts(
       JwtAuthenticationToken a,
@@ -165,14 +218,34 @@ public class CatalogController {
       @RequestParam(required = false) Boolean inStock,
       @io.swagger.v3.oas.annotations.Parameter(description = "true: only the products this account marked.")
       @RequestParam(required = false) Boolean favouritesOnly,
-      @io.swagger.v3.oas.annotations.Parameter(description = SORT,
-          schema = @Schema(allowableValues = {"NEWEST", "PRICE_ASC", "PRICE_DESC", "SAVING_DESC", "POINTS_DESC", "NAME",
-              "DISCOUNT_PERCENT_DESC", "RECOMMENDED"}))
+      @io.swagger.v3.oas.annotations.Parameter(description = SORT, schema = @Schema(allowableValues = {"NEWEST",
+          "PRICE_ASC", "PRICE_DESC", "SAVING_DESC", "POINTS_DESC", "NAME", "DISCOUNT_PERCENT_DESC", "RECOMMENDED", "RANDOM"}))
       @RequestParam(required = false) String sort,
+      @io.swagger.v3.oas.annotations.Parameter(description = SEED, schema = @Schema(type = "integer", format = "int32",
+          minimum = "0", maximum = "2147483647"))
+      @RequestParam(required = false) String seed,
       @RequestParam(required = false) Integer offset,
       @RequestParam(required = false) Integer limit) {
     return memberProducts.search(id(a), sid(a), role(a), favouritesOnly, q, categoryId, cityId, storeId, minPrice,
-        maxPrice, inStock, sort, offset, limit);
+        maxPrice, inStock, sort, seed, offset, limit);
+  }
+
+  @GetMapping("/api/v1/member/products/by-partner")
+  @PreAuthorize(SHOPPER)
+  @Operation(summary = "A category's products in sections for the signed-in account, with its favourites",
+      description = "GET /public/products/by-partner for a MEMBER or FAMILY_MEMBER account: the same sections, paging"
+          + " and items, and every product carries favourite (whether this account marked it). " + BY_PARTNER)
+  @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
+  @ApiResponse(responseCode = "400", description = "INVALID_QUERY",
+      content = @Content(mediaType = "application/json", schema = @Schema(ref = API_ERROR)))
+  public PartnerSectionPage memberProductsByPartner(
+      JwtAuthenticationToken a,
+      @RequestParam UUID categoryId,
+      @RequestParam(required = false) UUID cityId,
+      @io.swagger.v3.oas.annotations.Parameter(description = "Sections to skip.") @RequestParam(required = false) Integer offset,
+      @io.swagger.v3.oas.annotations.Parameter(description = "Sections per page: 1 to 20, default 10.")
+      @RequestParam(required = false) Integer limit) {
+    return memberProducts.productsByPartner(id(a), sid(a), role(a), categoryId, cityId, offset, limit);
   }
 
   @PutMapping(FAVOURITE)

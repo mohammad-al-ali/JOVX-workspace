@@ -334,6 +334,8 @@ abstract class PublicPartnerControllerClient {
     Options? options,
     String? cityId,
     int? limit,
+    num? lat,
+    num? lng,
   }) async {
     final _options = (options ?? Options()).copyWith(
       method: "GET",
@@ -347,6 +349,8 @@ abstract class PublicPartnerControllerClient {
       queryParameters: <String, Object?>{
         if (cityId != null) "cityId": cityId,
         if (limit != null) "limit": limit,
+        if (lat != null) "lat": lat,
+        if (lng != null) "lng": lng,
       },
       cancelToken: cancelToken,
     );
@@ -355,7 +359,7 @@ abstract class PublicPartnerControllerClient {
 
   /// Home: featured partners
   ///
-  /// Public. Up to 3 gold partners only (never silver or bronze), with the same daily turns as the gold partners of the stores list, already in display order: on the same day and cityId they are the first gold partners of GET /public/stores in its default order. One card per partner with its first store and how many stores it has in the chosen city (or in all). Fewer gold partners give fewer cards; none gives an empty list. Each card carries its partner's id and rating like the stores list. limit is accepted from 1 to 6 for older apps, but at most 3 cards come back. 400 INVALID_QUERY when limit is outside 1-6.
+  /// Public. Up to 3 gold partners only (never silver or bronze), with the same daily turns as the gold partners of the stores list, already in display order: on the same day and cityId they are the first gold partners of GET /public/stores in its default order. One card per partner with its first store and how many stores it has in the chosen city (or in all). Fewer gold partners give fewer cards; none gives an empty list. Each card carries its partner's id and rating like the stores list. limit is accepted from 1 to 6 for older apps, but at most 3 cards come back. lat and lng are optional and come together, as in GET /public/stores: with them every card carries distanceMeters, the whole metres from that position to the nearest of the stores the card stands for (the partner's stores counted in storeCount) that have a map point; it is null when lat and lng are absent or none of those stores has a map point. The position only fills distanceMeters: it never changes which partners come back or their order, and nothing about it is stored. 400 INVALID_QUERY when limit is outside 1-6, or for one of lat/lng alone or out of range (latitude within 90, longitude within 180).
   @GET('/api/v1/public/home/featured-partners')
   Future<FeaturedPartnerList> publicFeaturedPartners({
     @Extras()
@@ -376,6 +380,8 @@ abstract class PublicPartnerControllerClient {
 
     /// 1 to 6 (default 3); at most 3 cards come back
     @Query('limit') int? limit,
+    @Query('lat') num? lat,
+    @Query('lng') num? lng,
   });
 }
 
@@ -529,6 +535,8 @@ class _PublicPartnerControllerClientWithOptions
     Options? options,
     String? cityId,
     int? limit,
+    num? lat,
+    num? lng,
   }) {
     return options == null
         ? super.publicFeaturedPartners(
@@ -537,6 +545,8 @@ class _PublicPartnerControllerClientWithOptions
             options: options,
             cityId: cityId,
             limit: limit,
+            lat: lat,
+            lng: lng,
           )
         : _publicFeaturedPartnersWithOptions(
             extra: extra,
@@ -544,6 +554,8 @@ class _PublicPartnerControllerClientWithOptions
             options: options,
             cityId: cityId,
             limit: limit,
+            lat: lat,
+            lng: lng,
           );
   }
 }

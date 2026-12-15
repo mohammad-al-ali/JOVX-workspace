@@ -32,6 +32,7 @@ class _NoProducts implements StoreProductsSource {
   Future<HomeOfferPage> products(
     catalog.StoreQuery query, {
     int offset = 0,
+    int? seed,
   }) async => const HomeOfferPage([], total: 0);
 
   @override

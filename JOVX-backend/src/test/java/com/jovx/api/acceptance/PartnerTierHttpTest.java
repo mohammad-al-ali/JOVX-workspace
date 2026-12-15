@@ -232,6 +232,53 @@ class PartnerTierHttpTest {
   }
 
   @Test
+  void theHomeCardsCarryTheDistanceOnlyWhenAPositionIsSent() throws Exception {
+    var without = JSON.readTree(send("GET", HOME).body()).get("items");
+    assertEquals(1, without.size());
+    assertTrue(without.get(0).has("distanceMeters") && without.get(0).get("distanceMeters").isNull());
+
+    var response = send("GET", HOME + "?lat=33.5&lng=36.3");
+    assertEquals(200, response.statusCode(), response.body());
+    var with = JSON.readTree(response.body()).get("items");
+    assertEquals(1, with.size());
+    int expected = com.jovx.api.partners.model.PartnerTiers.haversine(33.5, 36.3, 33.51, 36.29);
+    assertEquals(expected, with.get(0).get("distanceMeters").asInt());
+    assertTrue(with.get(0).get("distanceMeters").isInt());
+    // Same card in every other respect: the position decides nothing but the distance.
+    var stripped = (tools.jackson.databind.node.ObjectNode) with.get(0).deepCopy();
+    stripped.remove("distanceMeters");
+    var plain = (tools.jackson.databind.node.ObjectNode) without.get(0).deepCopy();
+    plain.remove("distanceMeters");
+    assertEquals(plain, stripped);
+    // The position is not part of the read from the repository, with the city and without.
+    verify(partnerRepository, times(2)).directoryRows(null, null, null, Set.of());
+    assertEquals(200, send("GET", HOME + "?cityId=" + CITY + "&limit=3&lat=33.5&lng=36.3").statusCode());
+    verify(partnerRepository).directoryRows(null, CITY, null, Set.of());
+  }
+
+  @Test
+  void theHomePositionIsCheckedLikeTheStoresListAndAnswersInvalidQuery() throws Exception {
+    for (String bad : List.of("?lat=33.5", "?lng=36.3", "?lat=90.1&lng=36", "?lat=33&lng=-180.5", "?lat=NaN&lng=36",
+        "?lat=north&lng=36", "?lat=33&lng=east", "?lat=1e999&lng=36")) {
+      var home = send("GET", HOME + bad);
+      assertError(400, "INVALID_QUERY", home);
+      assertEquals(send("GET", STORES + bad).body(), home.body(), bad);
+    }
+    verify(partnerRepository, never()).directoryRows(any(), any(), any(), any());
+    assertEquals(200, send("GET", HOME + "?lat=-90&lng=180").statusCode());
+  }
+
+  @Test
+  void theHomeAnswerIsNotCachedBySharedCaches() throws Exception {
+    // Nothing caches this route on the server; the security chain marks the answer no-store, so no proxy or browser
+    // cache can hand one caller's distances to another.
+    for (String query : List.of("", "?lat=33.5&lng=36.3")) {
+      var control = send("GET", HOME + query).headers().firstValue("Cache-Control").orElse("");
+      assertTrue(control.contains("no-store"), "Cache-Control: " + control);
+    }
+  }
+
+  @Test
   void theHomeLimitMustStillBeOneToSix() throws Exception {
     assertEquals(1, JSON.readTree(send("GET", HOME + "?limit=1").body()).get("items").size());
     for (String bad : List.of("?limit=0", "?limit=7"))

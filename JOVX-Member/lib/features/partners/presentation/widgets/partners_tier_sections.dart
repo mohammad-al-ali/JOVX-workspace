@@ -5,6 +5,7 @@ import '../../../../core/design/jovx_component_metrics.dart';
 import '../../../../core/design/jovx_motion.dart';
 import '../../../../core/design/jovx_radius.dart';
 import '../../../../core/design/jovx_typography.dart';
+import '../../../../core/localization/jovx_partner_tier_strings.dart';
 import '../../../../core/localization/jovx_partners_page_strings.dart';
 import '../../domain/partner_directory.dart';
 import '../partner_tier_frame.dart';
@@ -46,6 +47,11 @@ List<PartnerTierGroup<T>> partnerTierGroups<T>(
 /// opens the tier's cards (owner decision 2026-12-14); the arrow is the one
 /// Material's `ExpansionTile` uses (a down chevron that turns half a round when
 /// open), so it needs no mirroring in right-to-left.
+///
+/// The Store's category tab uses the same heading for one partner's section
+/// ([title] its name, [detail] how many products it has): the look, the
+/// arrow and the semantics are this one's; a regular partner has no mark there
+/// ([markRegular] false).
 class PartnersTierHeading extends StatelessWidget {
   /// The arrow turns by half a round, as the tile's does.
   static const arrowTurnsWhenOpen = 0.5;
@@ -54,12 +60,41 @@ class PartnersTierHeading extends StatelessWidget {
   final bool expanded;
   final VoidCallback onToggle;
 
+  /// What the heading says; the tier's name when null.
+  final String? title;
+
+  /// A short line after the title, such as how many products there are.
+  final String? detail;
+
+  /// Whether a heading without a tier carries the storefront mark. A
+  /// partner's own section does not: a regular partner has no mark.
+  final bool markRegular;
+
+  /// Keys of the row and of its arrow: a page with several headings gives
+  /// each its own.
+  final Key toggleKey;
+  final Key arrowKey;
+
   const PartnersTierHeading({
     super.key,
     required this.tier,
     required this.expanded,
     required this.onToggle,
+    this.title,
+    this.detail,
+    this.markRegular = true,
+    this.toggleKey = const Key('partners-tier-toggle'),
+    this.arrowKey = const Key('partners-tier-arrow'),
   });
+
+  /// What a screen reader says of a partner of this tier, for a heading that
+  /// names a partner (the tier frame carries no text).
+  static String? tierNameFor(PartnerTier? tier) => switch (tier) {
+    PartnerTier.gold => JovxPartnerTierStrings.gold,
+    PartnerTier.silver => JovxPartnerTierStrings.silver,
+    PartnerTier.bronze => JovxPartnerTierStrings.bronze,
+    null => null,
+  };
 
   static String titleFor(PartnerTier? tier) => switch (tier) {
     PartnerTier.gold => JovxPartnersPageStrings.tierSectionGold,
@@ -78,11 +113,13 @@ class PartnersTierHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = colorFor(tier);
+    final name = title ?? titleFor(tier);
+    final showMark = tier != null || markRegular;
     return Semantics(
       header: true,
       button: true,
       expanded: expanded,
-      label: titleFor(tier),
+      label: [name, if (title != null) ?tierNameFor(tier), ?detail].join('، '),
       value: expanded
           ? JovxPartnersPageStrings.tierSectionExpanded
           : JovxPartnersPageStrings.tierSectionCollapsed,
@@ -95,7 +132,7 @@ class PartnersTierHeading extends StatelessWidget {
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
-          key: const Key('partners-tier-toggle'),
+          key: toggleKey,
           onTap: onToggle,
           borderRadius: BorderRadius.circular(JovxRadii.md),
           child: ConstrainedBox(
@@ -104,30 +141,32 @@ class PartnersTierHeading extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Container(
-                  width: 30,
-                  height: 30,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: .12),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: color.withValues(alpha: .45)),
+                if (showMark) ...[
+                  Container(
+                    width: 30,
+                    height: 30,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: .12),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: color.withValues(alpha: .45)),
+                    ),
+                    child: Icon(
+                      tier == null
+                          ? Icons.storefront_outlined
+                          : Icons.workspace_premium_rounded,
+                      color: color,
+                      size: 17,
+                    ),
                   ),
-                  child: Icon(
-                    tier == null
-                        ? Icons.storefront_outlined
-                        : Icons.workspace_premium_rounded,
-                    color: color,
-                    size: 17,
-                  ),
-                ),
-                const SizedBox(width: 8),
+                  const SizedBox(width: 8),
+                ],
                 // On a narrow screen or with large text the title gives way
                 // first.
                 Flexible(
                   flex: 3,
                   child: Text(
-                    titleFor(tier),
+                    name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: JovxTypography.title.copyWith(
@@ -136,6 +175,18 @@ class PartnersTierHeading extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (detail != null) ...[
+                  const SizedBox(width: 8),
+                  Flexible(
+                    flex: 2,
+                    child: Text(
+                      detail!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: JovxTypography.caption.copyWith(color: color),
+                    ),
+                  ),
+                ],
                 const SizedBox(width: 10),
                 Expanded(
                   child: Container(
@@ -145,7 +196,7 @@ class PartnersTierHeading extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 AnimatedRotation(
-                  key: const Key('partners-tier-arrow'),
+                  key: arrowKey,
                   turns: expanded ? arrowTurnsWhenOpen : 0,
                   duration: JovxMotionSpec.normal,
                   child: Icon(Icons.expand_more_rounded, color: color),

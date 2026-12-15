@@ -18,7 +18,11 @@ Widget _host({
       ),
       child: Directionality(
         textDirection: direction,
-        child: Scaffold(body: Center(child: SizedBox(width: width, child: child))),
+        child: Scaffold(
+          body: Center(
+            child: SizedBox(width: width, child: child),
+          ),
+        ),
       ),
     ),
   );
@@ -27,7 +31,9 @@ Widget _host({
 void main() {
   group('member release polish layout protection', () {
     for (final value in <int>[0, 95000, 1530000, 1689033, 2590000000]) {
-      testWidgets('home savings hero does not overflow for $value', (tester) async {
+      testWidgets('home savings hero does not overflow for $value', (
+        tester,
+      ) async {
         await tester.pumpWidget(
           _host(
             width: 280,
@@ -48,7 +54,9 @@ void main() {
       });
     }
 
-    testWidgets('bottom navigation is stable on a narrow RTL screen', (tester) async {
+    testWidgets('bottom navigation is stable on a narrow RTL screen', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         _host(
           width: 320,
@@ -56,12 +64,13 @@ void main() {
           child: JovxPremiumBottomNav(
             selectedIndex: 2,
             onSelected: (_) {},
+            onWatchEarnTap: () {},
           ),
         ),
       );
       expect(find.text('الرئيسية'), findsOneWidget);
       expect(find.text('المتجر'), findsOneWidget);
-      expect(find.text('شاهد واربح'), findsNothing);
+      expect(find.text('شاهد واربح'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -73,6 +82,7 @@ void main() {
           child: JovxPremiumBottomNav(
             selectedIndex: 3,
             onSelected: (_) {},
+            onWatchEarnTap: () {},
           ),
         ),
       );
@@ -80,4 +90,3 @@ void main() {
     });
   });
 }
-

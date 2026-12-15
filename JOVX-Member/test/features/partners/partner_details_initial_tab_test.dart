@@ -42,7 +42,7 @@ class _Source implements StoreProductsSource {
   final searches = <Completer<HomeOfferPage>>[];
 
   @override
-  Future<HomeOfferPage> products(StoreQuery query, {int offset = 0}) {
+  Future<HomeOfferPage> products(StoreQuery query, {int offset = 0, int? seed}) {
     asked.add(query);
     if (query.text.isNotEmpty) {
       final gate = Completer<HomeOfferPage>();
