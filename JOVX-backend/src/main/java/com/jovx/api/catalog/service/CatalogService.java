@@ -3,6 +3,7 @@ package com.jovx.api.catalog.service;
 import com.jovx.api.catalog.dto.CatalogDtos.*;
 import static com.jovx.api.catalog.model.CatalogModels.*;
 import com.jovx.api.catalog.model.CatalogModels.*;
+import com.jovx.api.catalog.model.ProductsByPartner;
 import com.jovx.api.catalog.model.RandomProducts;
 import com.jovx.api.catalog.model.RecommendedProducts;
 import com.jovx.api.catalog.repository.CatalogRepository;
@@ -309,6 +310,57 @@ public class CatalogService {
     }
     var page = repository.search(ids, minimums, pointsPercents, q, matching);
     return new PublicProductPage(page.total(), from, size, publicViews(page.hits(), stores, viewer));
+  }
+
+  /**
+   * A category's products in sections, one per partner ({@link ProductsByPartner}), for members and guests: the
+   * partners in today's order, each with at most six of its products of the category and how many it has in all.
+   * offset and limit count sections (default {@link ProductsByPartner#DEFAULT_SECTIONS}, at most
+   * {@link ProductsByPartner#MAX_SECTIONS}). A category nobody has a visible product in, whether it is unknown or
+   * hidden, gives no sections, as the product list gives no products for it. A bad query is INVALID_QUERY.
+   */
+  public PartnerSectionPage publicProductsByPartner(UUID categoryId, UUID cityId, Integer offset, Integer limit) {
+    return productsByPartner(null, categoryId, cityId, offset, limit);
+  }
+
+  /** {@link #publicProductsByPartner} for a signed-in account, already authorized by the caller: items carry the favourite flag. */
+  PartnerSectionPage productsByPartner(UUID viewer, UUID categoryId, UUID cityId, Integer offset, Integer limit) {
+    int size = limit == null ? ProductsByPartner.DEFAULT_SECTIONS : limit;
+    int from = offset == null ? 0 : offset;
+    if (categoryId == null || size < 1 || size > ProductsByPartner.MAX_SECTIONS || from < 0
+        || from > ProductSearch.MAX_OFFSET)
+      throw fail(Kind.INVALID, "INVALID_QUERY");
+
+    var stores = new LinkedHashMap<UUID, PartnerLookup.ListedStore>();
+    for (var st : partners.listedStores()) if (cityId == null || st.cityId().equals(cityId)) stores.put(st.id(), st);
+    if (stores.isEmpty()) return new PartnerSectionPage(0, from, size, null, List.of());
+    var ids = List.copyOf(stores.keySet());
+    var minimums = ids.stream().map(id -> stores.get(id).minimumDiscountPercent()).toList();
+    var pointsPercents = ids.stream().map(id -> stores.get(id).tier().pointsPercent()).toList();
+
+    var all = ProductsByPartner.sections(repository.categoryEntries(ids, minimums, pointsPercents, categoryId),
+        partners.dailyOrder(cityId), PartnerTime.today(clock).toEpochDay());
+    var page = all.subList(Math.min(from, all.size()), Math.min(from + size, all.size()));
+    Integer next = from + size < all.size() ? from + size : null;
+    if (page.isEmpty()) return new PartnerSectionPage(all.size(), from, size, null, List.of());
+
+    var names = partners.byIds(page.stream().map(ProductsByPartner.Section::partnerId).toList());
+    var wanted = page.stream().flatMap(section -> section.products().stream()).toList();
+    var found = new HashMap<UUID, SearchHit>();
+    for (var hit : repository.hits(ids, minimums, wanted)) found.put(hit.product().id(), hit);
+    // A product hidden between the two reads is skipped; a section left with none is dropped, the total still counts it.
+    var views = new HashMap<UUID, PublicProductView>();
+    for (var view : publicViews(wanted.stream().map(found::get).filter(Objects::nonNull).toList(), stores, viewer))
+      views.put(view.id(), view);
+    var sections = new ArrayList<PartnerProductSection>(page.size());
+    for (var section : page) {
+      var products = section.products().stream().map(views::get).filter(Objects::nonNull).toList();
+      if (products.isEmpty()) continue;
+      var ref = names.get(section.partnerId());
+      sections.add(new PartnerProductSection(section.partnerId(), ref == null ? "" : ref.name(), section.tier().name(),
+          section.storeIds(), section.productCount(), products));
+    }
+    return new PartnerSectionPage(all.size(), from, size, next, sections);
   }
 
   /** Null when absent or blank; otherwise digits only, 0 to 2147483647, or INVALID_QUERY (as the stores list). */

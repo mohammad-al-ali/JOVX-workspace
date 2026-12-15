@@ -76,6 +76,28 @@ public final class CatalogDtos {
   /** One page of public search results; total counts every match. */
   public record PublicProductPage(long total, int offset, int limit, List<PublicProductView> items) {}
 
+  /**
+   * One partner's section of a category in the Store: at most six of its products of the category (in stock first),
+   * and how many it has in all, so the app can offer "view all" when productCount is more than the products sent.
+   * tier is GOLD, SILVER, BRONZE or REGULAR, as in the stores list. storeIds are the partner's stores that have
+   * products in this category (the app opens the partner page with them), sorted by id.
+   */
+  @io.swagger.v3.oas.annotations.media.Schema(requiredProperties = {"partnerId", "partnerName", "tier", "storeIds",
+      "productCount", "products"})
+  public record PartnerProductSection(
+      UUID partnerId, String partnerName, String tier, List<UUID> storeIds, int productCount,
+      List<PublicProductView> products) {}
+
+  /**
+   * One page of sections: total counts every partner that has a product in the category, offset and limit count
+   * sections, and nextOffset is the offset of the next page (null on the last one).
+   */
+  @io.swagger.v3.oas.annotations.media.Schema(requiredProperties = {"total", "offset", "limit", "sections"})
+  public record PartnerSectionPage(
+      long total, int offset, int limit,
+      @io.swagger.v3.oas.annotations.media.Schema(types = {"integer", "null"}, format = "int32") Integer nextOffset,
+      List<PartnerProductSection> sections) {}
+
   /** Image upload result; the product went back to review. */
   public record ImageUploadResult(ProductView product) {}
 }

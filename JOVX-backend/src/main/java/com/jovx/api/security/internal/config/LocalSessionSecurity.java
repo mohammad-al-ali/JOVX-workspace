@@ -107,7 +107,7 @@ public class LocalSessionSecurity {
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/app-updates").permitAll()
                 // Guest browsing and first-PIN card claim (plan decision 44); the claim is rate limited.
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/partners","/api/v1/public/membership-plans","/api/v1/public/location-defaults",
-                    "/api/v1/public/product-categories","/api/v1/public/products","/api/v1/public/stores/*/products","/api/v1/public/images/products/*/*",
+                    "/api/v1/public/product-categories","/api/v1/public/products","/api/v1/public/products/by-partner","/api/v1/public/stores/*/products","/api/v1/public/images/products/*/*",
                     // Member pictures from local storage (owner approval 2026-11-25); R2 serves them directly in production.
                     "/api/v1/public/images/avatars/*/*").permitAll()
                 // Home "Biggest discounts", shown to guests too (owner decision 2026-11-30).

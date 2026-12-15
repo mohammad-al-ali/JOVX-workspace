@@ -1,5 +1,6 @@
 package com.jovx.api.catalog.service;
 
+import com.jovx.api.catalog.dto.CatalogDtos.PartnerSectionPage;
 import com.jovx.api.catalog.dto.CatalogDtos.PublicProductPage;
 import com.jovx.api.catalog.model.CatalogModels.Rules;
 import com.jovx.api.catalog.repository.CatalogRepository;
@@ -49,6 +50,16 @@ public class MemberProductService {
     tx.executeWithoutResult(s -> requireShopper(actor, sid, role));
     return catalog.search(actor, Boolean.TRUE.equals(favouritesOnly), text, categoryId, cityId, storeId, minPrice,
         maxPrice, inStockOnly, sort, seed, offset, limit);
+  }
+
+  /**
+   * The category sections for the signed-in account: the same sections as the public route, each product telling
+   * whether the account marked it.
+   */
+  public PartnerSectionPage productsByPartner(UUID actor, UUID sid, String role, UUID categoryId, UUID cityId,
+      Integer offset, Integer limit) {
+    tx.executeWithoutResult(s -> requireShopper(actor, sid, role));
+    return catalog.productsByPartner(actor, categoryId, cityId, offset, limit);
   }
 
   /**
