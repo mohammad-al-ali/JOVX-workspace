@@ -12,16 +12,19 @@ import 'package:retrofit/retrofit.dart'
         PUT,
         DELETE,
         POST,
+        GET,
         ParseErrorLogger,
         Body,
         Headers,
-        Path;
+        Path,
+        Query;
 
 import '../product_review_controller/models/category_view.dart'
     as models
     show CategoryView;
 import 'models/create_product_request.dart' show CreateProductRequest;
 import 'models/member_products_sort.dart' as models show MemberProductsSort;
+import 'models/partner_section_page.dart' show PartnerSectionPage;
 import 'models/product_view.dart' show ProductView;
 import 'models/public_product_page.dart' as models show PublicProductPage;
 import 'models/public_product_view.dart' as models show PublicProductView;
@@ -604,6 +607,73 @@ abstract class CatalogControllerClient {
     );
   }
 
+  Future<PartnerSectionPage> _publicProductsByPartnerWithOptions({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String categoryId,
+    String? cityId,
+    int? offset,
+    int? limit,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/v1/public/products/by-partner",
+      options: _options,
+      queryParameters: <String, Object?>{
+        "categoryId": categoryId,
+        if (cityId != null) "cityId": cityId,
+        if (offset != null) "offset": offset,
+        if (limit != null) "limit": limit,
+      },
+      cancelToken: cancelToken,
+    );
+    return PartnerSectionPage.fromJson(response.data as Map<String, Object?>);
+  }
+
+  /// A category's products in sections, one per partner
+  ///
+  /// A category's products in sections, one per partner, for a Store category tab. categoryId is required; cityId narrows the stores as in the product list. Sections come gold partners first, then silver, bronze and regular partners, each group in the partners' order of today (regular partners take daily turns too). A section holds at most 6 of the partner's products of the category: they take daily turns (today the first 6, tomorrow the next 6), products in stock before products out of stock, and productCount says how many products the partner has in this category in all, so the app can offer view all (the partner's own store page, opened with storeIds) when it is more than the products sent. A partner with no visible product in the category has no section. offset and limit count sections (default 10, at most 20); total counts every section and nextOffset is the offset of the next page, null on the last one. The order is the same for everyone during a Damascus day, so pages follow one another. Every item has the shape of the product list. A category nobody has a visible product in (unknown or hidden) gives no sections, as the product list gives no products for it. 400 INVALID_QUERY for a limit outside 1..20 or an offset outside 0..10000, and 400 for a missing or malformed categoryId or cityId.
+  @GET('/api/v1/public/products/by-partner')
+  Future<PartnerSectionPage> publicProductsByPartner({
+    @Extras()
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    @CancelRequest() CancelToken? cancelToken,
+    Options? options,
+    @Query('categoryId') required String categoryId,
+    @Query('cityId') String? cityId,
+
+    /// Sections to skip.
+    @Query('offset') int? offset,
+
+    /// Sections per page: 1 to 20, default 10.
+    @Query('limit') int? limit,
+  });
   Future<List<models.CategoryView>> publicCategories({
     Map<String, Object?> extra = const {
       "openapi.servers": [
@@ -780,6 +850,73 @@ abstract class CatalogControllerClient {
     );
   }
 
+  Future<PartnerSectionPage> _memberProductsByPartnerWithOptions({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String categoryId,
+    String? cityId,
+    int? offset,
+    int? limit,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/v1/member/products/by-partner",
+      options: _options,
+      queryParameters: <String, Object?>{
+        "categoryId": categoryId,
+        if (cityId != null) "cityId": cityId,
+        if (offset != null) "offset": offset,
+        if (limit != null) "limit": limit,
+      },
+      cancelToken: cancelToken,
+    );
+    return PartnerSectionPage.fromJson(response.data as Map<String, Object?>);
+  }
+
+  /// A category's products in sections for the signed-in account, with its favourites
+  ///
+  /// GET /public/products/by-partner for a MEMBER or FAMILY_MEMBER account: the same sections, paging and items, and every product carries favourite (whether this account marked it). A category's products in sections, one per partner, for a Store category tab. categoryId is required; cityId narrows the stores as in the product list. Sections come gold partners first, then silver, bronze and regular partners, each group in the partners' order of today (regular partners take daily turns too). A section holds at most 6 of the partner's products of the category: they take daily turns (today the first 6, tomorrow the next 6), products in stock before products out of stock, and productCount says how many products the partner has in this category in all, so the app can offer view all (the partner's own store page, opened with storeIds) when it is more than the products sent. A partner with no visible product in the category has no section. offset and limit count sections (default 10, at most 20); total counts every section and nextOffset is the offset of the next page, null on the last one. The order is the same for everyone during a Damascus day, so pages follow one another. Every item has the shape of the product list. A category nobody has a visible product in (unknown or hidden) gives no sections, as the product list gives no products for it. 400 INVALID_QUERY for a limit outside 1..20 or an offset outside 0..10000, and 400 for a missing or malformed categoryId or cityId.
+  @GET('/api/v1/member/products/by-partner')
+  Future<PartnerSectionPage> memberProductsByPartner({
+    @Extras()
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    @CancelRequest() CancelToken? cancelToken,
+    Options? options,
+    @Query('categoryId') required String categoryId,
+    @Query('cityId') String? cityId,
+
+    /// Sections to skip.
+    @Query('offset') int? offset,
+
+    /// Sections per page: 1 to 20, default 10.
+    @Query('limit') int? limit,
+  });
   Future<ProductView> _removeImageWithOptions({
     Map<String, Object?> extra = const {
       "openapi.servers": [
@@ -1071,6 +1208,88 @@ class _CatalogControllerClientWithOptions extends _CatalogControllerClient {
             options: options,
             storeId: storeId,
             body: body,
+          );
+  }
+
+  @override
+  Future<PartnerSectionPage> publicProductsByPartner({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String categoryId,
+    String? cityId,
+    int? offset,
+    int? limit,
+  }) {
+    return options == null
+        ? super.publicProductsByPartner(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            categoryId: categoryId,
+            cityId: cityId,
+            offset: offset,
+            limit: limit,
+          )
+        : _publicProductsByPartnerWithOptions(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            categoryId: categoryId,
+            cityId: cityId,
+            offset: offset,
+            limit: limit,
+          );
+  }
+
+  @override
+  Future<PartnerSectionPage> memberProductsByPartner({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String categoryId,
+    String? cityId,
+    int? offset,
+    int? limit,
+  }) {
+    return options == null
+        ? super.memberProductsByPartner(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            categoryId: categoryId,
+            cityId: cityId,
+            offset: offset,
+            limit: limit,
+          )
+        : _memberProductsByPartnerWithOptions(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            categoryId: categoryId,
+            cityId: cityId,
+            offset: offset,
+            limit: limit,
           );
   }
 

@@ -62,6 +62,8 @@ export 'catalog_controller/models/add_image_request.dart';
 export 'catalog_controller/models/create_product_request.dart';
 export 'catalog_controller/models/image_view.dart';
 export 'catalog_controller/models/member_products_sort.dart';
+export 'catalog_controller/models/partner_product_section.dart';
+export 'catalog_controller/models/partner_section_page.dart';
 export 'catalog_controller/models/product_request.dart';
 export 'catalog_controller/models/product_view.dart';
 export 'catalog_controller/models/product_view_review_status.dart';

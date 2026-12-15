@@ -13142,6 +13142,111 @@
         }
       }
     },
+    "/api/v1/public/products/by-partner" : {
+      "get" : {
+        "tags" : [ "catalog-controller" ],
+        "summary" : "A category's products in sections, one per partner",
+        "description" : "A category's products in sections, one per partner, for a Store category tab. categoryId is required; cityId narrows the stores as in the product list. Sections come gold partners first, then silver, bronze and regular partners, each group in the partners' order of today (regular partners take daily turns too). A section holds at most 6 of the partner's products of the category: they take daily turns (today the first 6, tomorrow the next 6), products in stock before products out of stock, and productCount says how many products the partner has in this category in all, so the app can offer view all (the partner's own store page, opened with storeIds) when it is more than the products sent. A partner with no visible product in the category has no section. offset and limit count sections (default 10, at most 20); total counts every section and nextOffset is the offset of the next page, null on the last one. The order is the same for everyone during a Damascus day, so pages follow one another. Every item has the shape of the product list. A category nobody has a visible product in (unknown or hidden) gives no sections, as the product list gives no products for it. 400 INVALID_QUERY for a limit outside 1..20 or an offset outside 0..10000, and 400 for a missing or malformed categoryId or cityId.",
+        "operationId" : "publicProductsByPartner",
+        "parameters" : [ {
+          "name" : "categoryId",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "cityId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "description" : "Sections to skip.",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "description" : "Sections per page: 1 to 20, default 10.",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PartnerSectionPage"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "INVALID_QUERY",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/public/product-categories" : {
       "get" : {
         "tags" : [ "catalog-controller" ],
@@ -15970,6 +16075,111 @@
           },
           "400" : {
             "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/member/products/by-partner" : {
+      "get" : {
+        "tags" : [ "catalog-controller" ],
+        "summary" : "A category's products in sections for the signed-in account, with its favourites",
+        "description" : "GET /public/products/by-partner for a MEMBER or FAMILY_MEMBER account: the same sections, paging and items, and every product carries favourite (whether this account marked it). A category's products in sections, one per partner, for a Store category tab. categoryId is required; cityId narrows the stores as in the product list. Sections come gold partners first, then silver, bronze and regular partners, each group in the partners' order of today (regular partners take daily turns too). A section holds at most 6 of the partner's products of the category: they take daily turns (today the first 6, tomorrow the next 6), products in stock before products out of stock, and productCount says how many products the partner has in this category in all, so the app can offer view all (the partner's own store page, opened with storeIds) when it is more than the products sent. A partner with no visible product in the category has no section. offset and limit count sections (default 10, at most 20); total counts every section and nextOffset is the offset of the next page, null on the last one. The order is the same for everyone during a Damascus day, so pages follow one another. Every item has the shape of the product list. A category nobody has a visible product in (unknown or hidden) gives no sections, as the product list gives no products for it. 400 INVALID_QUERY for a limit outside 1..20 or an offset outside 0..10000, and 400 for a missing or malformed categoryId or cityId.",
+        "operationId" : "memberProductsByPartner",
+        "parameters" : [ {
+          "name" : "categoryId",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "cityId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "description" : "Sections to skip.",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "description" : "Sections per page: 1 to 20, default 10.",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PartnerSectionPage"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "INVALID_QUERY",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -22140,6 +22350,67 @@
             }
           }
         }
+      },
+      "PartnerProductSection" : {
+        "type" : "object",
+        "properties" : {
+          "partnerId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "partnerName" : {
+            "type" : "string"
+          },
+          "tier" : {
+            "type" : "string"
+          },
+          "storeIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "productCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "products" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PublicProductView"
+            }
+          }
+        },
+        "required" : [ "partnerId", "partnerName", "productCount", "products", "storeIds", "tier" ]
+      },
+      "PartnerSectionPage" : {
+        "type" : "object",
+        "properties" : {
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "limit" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "nextOffset" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "sections" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PartnerProductSection"
+            }
+          }
+        },
+        "required" : [ "limit", "offset", "sections", "total" ]
       },
       "PublicStore" : {
         "type" : "object",

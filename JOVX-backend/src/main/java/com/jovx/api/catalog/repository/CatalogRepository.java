@@ -1,6 +1,7 @@
 package com.jovx.api.catalog.repository;
 
 import com.jovx.api.catalog.model.CatalogModels.*;
+import com.jovx.api.catalog.model.ProductsByPartner;
 import com.jovx.api.catalog.model.RecommendedProducts;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -124,6 +125,21 @@ public final class CatalogRepository {
     return jdbc.query(matching.with() + " SELECT id,partner_id,category_id,created_at,"
             + "(stock_tracked AND COALESCE(stock,0)=0)" + matching.from(),
         (r, i) -> new RecommendedProducts.Item(uuid(r, 1), uuid(r, 2), uuid(r, 3), r.getTimestamp(4).toInstant(),
+            r.getBoolean(5)), matching.args().toArray());
+  }
+
+  /**
+   * Every visible product of one category in the given stores, reduced to what a partner section needs (the product,
+   * its partner and store, its date and whether it is out of stock), in no particular order. The service builds the
+   * sections ({@link ProductsByPartner}) and reads the shown products with {@link #hits}.
+   */
+  public List<ProductsByPartner.Entry> categoryEntries(List<UUID> stores, List<java.math.BigDecimal> minimums,
+      List<Integer> pointsPercents, UUID categoryId) {
+    var q = new ProductSearch("", categoryId, null, null, null, null, false, null, ProductSort.NEWEST, 0, 1);
+    var matching = matching(stores, minimums, pointsPercents, q, List.of());
+    return jdbc.query(matching.with() + " SELECT id,partner_id,store_id,created_at,(stock_tracked AND COALESCE(stock,0)=0)"
+            + matching.from(),
+        (r, i) -> new ProductsByPartner.Entry(uuid(r, 1), uuid(r, 2), uuid(r, 3), r.getTimestamp(4).toInstant(),
             r.getBoolean(5)), matching.args().toArray());
   }
 
