@@ -14,11 +14,11 @@ void main() {
 
     expect(theme, contains('segmentedButtonTheme'));
     expect(theme, contains('tabBarTheme'));
-    expect(partners, contains('JovxV3BrandRow'));
+    expect(partners, contains('JovxMemberBar'));
     // The partners page has no intro line under the brand row (owner, 2026-12-02).
     expect(partners, isNot(contains('اكتشف شركاء JOVX واختر ما يناسبك')));
     // The Store has no title under the brand row either (owner, 2026-12-07).
-    expect(store, contains('JovxV3BrandRow'));
+    expect(store, contains('JovxMemberBar'));
     expect(store, isNot(contains("title: 'المتجر'")));
     expect(points, contains('النقاط والمكافآت'));
     expect(savings, contains('تفاصيل التوفير'));
@@ -26,7 +26,7 @@ void main() {
     expect(savingsRow, contains("const _currency = 'ل.س';"));
     expect(savings, isNot(contains(' SYP')));
     expect(savingsRow, isNot(contains(' SYP')));
-    expect(profile, contains("'حسابي'"));
+    expect(profile, contains('JovxShellStrings.accountTooltip'));
     expect(login, contains('JovxWordmark'));
     expect(login, isNot(contains('jovx_logo_gold.png')));
   });

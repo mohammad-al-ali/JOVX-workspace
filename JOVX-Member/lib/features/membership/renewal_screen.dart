@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/widgets/jovx_member_bar.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/app/jovx_controller.dart';
 import '../../core/localization/jovx_renewal_strings.dart';
@@ -106,7 +107,7 @@ class _RenewalScreenState extends State<RenewalScreen> {
     final request = quote?.request;
     final pending = request?.pending == true;
     return Scaffold(
-      appBar: AppBar(title: const Text(JovxRenewalStrings.title), actions: [IconButton(
+      appBar: JovxMemberBar(title: JovxRenewalStrings.title, actions: [IconButton(
         tooltip: JovxRenewalStrings.refresh, onPressed: busy || loading ? null : () async {
           await load(); await widget.controller.refreshMember();
         }, icon: const Icon(Icons.refresh))]),

@@ -282,7 +282,7 @@ void main() {
         'summary': {'confirmed_count': 2},
       });
       await tester.pumpWidget(host(
-        SavingsHero(bar: const SizedBox(), data: data, daysRemaining: 5),
+        SavingsHero(data: data, daysRemaining: 5),
       ));
       expect(find.text('توفيري أنا'), findsOneWidget);
       final total = tester.widget<Text>(

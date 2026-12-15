@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../core/widgets/jovx_member_bar.dart';
 
 import 'package:flutter/material.dart';
 
@@ -118,7 +119,7 @@ class _HomeDiscountsScreenState extends State<HomeDiscountsScreen> {
     textDirection: TextDirection.rtl,
     child: Scaffold(
       backgroundColor: JovxColors.softWhite,
-      appBar: AppBar(title: const Text('كل الخصومات')),
+      appBar: const JovxMemberBar(title: 'كل الخصومات'),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

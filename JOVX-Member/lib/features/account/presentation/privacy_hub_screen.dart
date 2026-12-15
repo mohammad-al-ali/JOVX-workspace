@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'sensitive_account_route.dart';
+import '../../../core/widgets/jovx_member_bar.dart';
 import '../../../core/design/jovx_colors.dart';
 
 import 'legal_document_screen.dart';
@@ -17,9 +19,7 @@ class PrivacyHubScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: JovxColors.softWhite,
-      appBar: AppBar(
-        title: const Text('الخصوصية والحساب'),
-      ),
+      appBar: const JovxMemberBar(title: 'الخصوصية والحساب'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 30),
         children: [
@@ -69,12 +69,9 @@ class PrivacyHubScreen extends StatelessWidget {
                   'إنشاء طلب حذف ومتابعته أو إلغاؤه قبل بدء المعالجة.',
                 ),
                 trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.push(
+                onTap: () => pushSensitiveAccountPage<void>(
                   context,
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        const AccountDeletionScreen(),
-                  ),
+                  const AccountDeletionScreen(),
                 ),
               ),
             ),

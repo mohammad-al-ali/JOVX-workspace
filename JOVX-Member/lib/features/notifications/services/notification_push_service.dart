@@ -14,7 +14,6 @@ import '../../../core/app/jovx_controller.dart';
 import '../../../core/config/jovx_config.dart';
 import '../../../core/router/app_shell.dart';
 import '../../partners/presentation/partner_details_screen.dart';
-import '../../profile/presentation/profile_screen.dart';
 import '../../savings/presentation/savings_screen.dart';
 import '../../store/presentation/store_screen.dart';
 import '../../support/presentation/support_screen.dart';
@@ -749,6 +748,15 @@ Future<bool> _openShellTab(BuildContext context, int tabIndex) async {
   return requestJovxShellTab(tabIndex);
 }
 
+/// Opens a member page inside the shell (bottom bar and the top bar's two
+/// icons stay). Whatever page covers the shell on the root navigator is closed
+/// first, as a tab request does; a cold start waits for the shell to mount.
+Future<bool> _openShellPage(BuildContext context, Widget Function() page) async {
+  Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
+  await Future<void>.delayed(Duration.zero);
+  return openJovxShellPage(page);
+}
+
 Future<bool> openNotificationPayload(
   BuildContext context,
   JovxController controller,
@@ -791,11 +799,14 @@ Future<bool> openNotificationPayload(
 
   if (action == 'profile' || action == 'account') {
     await _openShellTab(context, 0);
-    if (!context.mounted) return false;
-    unawaited(Navigator.push<void>(
-      context,
-      MaterialPageRoute(builder: (_) => ProfileScreen(controller: controller)),
-    ));
+    var shell = jovxAppShellKey.currentState;
+    // The tab request waits for the shell; the profile goes through it.
+    for (var attempt = 0; shell == null && attempt < 40; attempt++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      shell = jovxAppShellKey.currentState;
+    }
+    if (shell == null) return false;
+    unawaited(shell.openProfile());
     return true;
   }
 
@@ -817,13 +828,10 @@ Future<bool> openNotificationPayload(
         .where((e) => e.id == value || e.slug == value)
         .toList();
     if (cachedMatches.isNotEmpty && context.mounted) {
-      unawaited(Navigator.push<void>(
-        context,
-        MaterialPageRoute(
-          builder: (_) => PartnerDetailsScreen(
-            controller: controller,
-            partner: cachedMatches.first,
-          ),
+      unawaited(openJovxShellPage(
+        () => PartnerDetailsScreen(
+          controller: controller,
+          partner: cachedMatches.first,
         ),
       ));
       return true;
@@ -839,13 +847,10 @@ Future<bool> openNotificationPayload(
           .where((e) => e.id == value || e.slug == value)
           .toList();
       if (matches.isEmpty) return;
-      await Navigator.push<void>(
-        context,
-        MaterialPageRoute(
-          builder: (_) => PartnerDetailsScreen(
-            controller: controller,
-            partner: matches.first,
-          ),
+      await openJovxShellPage(
+        () => PartnerDetailsScreen(
+          controller: controller,
+          partner: matches.first,
         ),
       );
     }());
@@ -860,13 +865,10 @@ Future<bool> openNotificationPayload(
           .where((e) => e.id == value || e.slug == value)
           .toList();
       if (cachedMatches.isNotEmpty && context.mounted) {
-        unawaited(Navigator.push<void>(
-          context,
-          MaterialPageRoute(
-            builder: (_) => PartnerDetailsScreen(
-              controller: controller,
-              partner: cachedMatches.first,
-            ),
+        unawaited(openJovxShellPage(
+          () => PartnerDetailsScreen(
+            controller: controller,
+            partner: cachedMatches.first,
           ),
         ));
         return true;
@@ -879,13 +881,10 @@ Future<bool> openNotificationPayload(
             .where((e) => e.id == value || e.slug == value)
             .toList();
         if (matches.isEmpty) return;
-        await Navigator.push<void>(
-          context,
-          MaterialPageRoute(
-            builder: (_) => PartnerDetailsScreen(
-              controller: controller,
-              partner: matches.first,
-            ),
+        await openJovxShellPage(
+          () => PartnerDetailsScreen(
+            controller: controller,
+            partner: matches.first,
           ),
         );
       }());
@@ -903,29 +902,21 @@ Future<bool> openNotificationPayload(
   if (action == 'prize' || action == 'rewards') return false;
 
   if (action == 'savings') {
-    unawaited(Navigator.push<void>(
-      context,
-      MaterialPageRoute(builder: (_) => SavingsScreen(controller: controller)),
-    ));
+    unawaited(_openShellPage(context, () => SavingsScreen(controller: controller)));
     return true;
   }
 
   if (action == 'support') {
     if (value.isNotEmpty) {
-      unawaited(Navigator.push<void>(
+      unawaited(_openShellPage(
         context,
-        MaterialPageRoute(
-          builder: (_) => SupportChatScreen(
-            ticketId: value,
-            fallbackSubject: 'خدمة العملاء',
-          ),
+        () => SupportChatScreen(
+          ticketId: value,
+          fallbackSubject: 'خدمة العملاء',
         ),
       ));
     } else {
-      unawaited(Navigator.push<void>(
-        context,
-        MaterialPageRoute(builder: (_) => const SupportScreen()),
-      ));
+      unawaited(_openShellPage(context, () => const SupportScreen()));
     }
     return true;
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/widgets/jovx_member_bar.dart';
 
 import '../data/legal_document_repository.dart';
 
@@ -27,7 +28,9 @@ class _LegalDocumentScreenState extends State<LegalDocumentScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(widget.privacy ? 'سياسة الخصوصية' : 'الشروط والأحكام')),
+        appBar: JovxMemberBar(
+          title: widget.privacy ? 'سياسة الخصوصية' : 'الشروط والأحكام',
+        ),
         body: FutureBuilder<String>(
           future: text,
           builder: (context, snapshot) {

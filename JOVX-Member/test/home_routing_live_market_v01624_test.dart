@@ -9,8 +9,9 @@ void main() {
     expect(shell, contains('HomeScreen('));
     expect(shell, contains('onSelectTab: _select'));
     expect(home, contains('final ValueChanged<int>? onSelectTab;'));
-    expect(shell, contains('onOpenProfile: openProfile'));
-    expect(home, contains('onProfileTap: widget.onOpenProfile'));
+    // The account button is the member bar's, wired by the shell's scope.
+    expect(shell, contains('openProfile: openProfile'));
+    expect(home, isNot(contains('onOpenProfile')));
     // Both partner sections of Home open the partners tab (1): nearby sorted
     // by nearest, featured on the «مميزون» chip.
     expect(home, contains('PartnersScreen.showNearestRequest.value = true;'));

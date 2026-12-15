@@ -10,12 +10,15 @@ import '../design/jovx_colors.dart';
 import '../../features/card/presentation/card_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/notifications/domain/notification_payload.dart';
+import '../../features/notifications/presentation/notification_unread_count.dart';
+import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/partners/presentation/partners_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/store/presentation/store_screen.dart';
 import '../app/jovx_controller.dart';
 import '../diagnostics/jovx_performance_telemetry.dart';
 import '../localization/jovx_shell_strings.dart';
+import 'member_shell_scope.dart';
 import '../widgets/jovx_premium_bottom_nav.dart';
 import '../widgets/jovx_snack.dart';
 
@@ -42,6 +45,12 @@ const shellTabCount = 4;
 
 final GlobalKey<JovxAppShellState> jovxAppShellKey =
     GlobalKey<JovxAppShellState>();
+
+/// The names of the two pages the top bar's icons open. The shell reads them to
+/// know that the page on top is already that page: the same icon tapped again
+/// then does nothing, so the page is never stacked on itself.
+const jovxProfileRouteName = 'member/profile';
+const jovxNotificationsRouteName = 'member/notifications';
 
 int? _pendingJovxShellTab;
 
@@ -81,6 +90,18 @@ void seedJovxShellTabFromNotificationPayload(Map<String, dynamic> payload) {
   if (tab != null) _pendingJovxShellTab = tab;
 }
 
+/// Opens a member page inside the shell, on its nested navigator, so the
+/// bottom bar and the top bar's two icons stay. A cold start, where the shell
+/// is not mounted yet, waits for it as [requestJovxShellTab] does.
+Future<bool> openJovxShellPage(Widget Function() page) async {
+  var state = jovxAppShellKey.currentState;
+  for (var attempt = 0; state == null && attempt < 40; attempt++) {
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    state = jovxAppShellKey.currentState;
+  }
+  return state?.pushMemberPage(page) ?? false;
+}
+
 Future<bool> requestJovxShellTab(int tabIndex) async {
   if (tabIndex < 0 || tabIndex >= shellTabCount) return false;
 
@@ -110,7 +131,11 @@ Future<bool> requestJovxShellTab(int tabIndex) async {
 class AppShell extends StatefulWidget {
   final JovxController controller;
 
-  const AppShell({super.key, required this.controller});
+  /// The unread count the bell shows. The shell makes its own unless a test
+  /// brings one; a count it did not make is not disposed by it.
+  final NotificationUnreadCount? unreadCount;
+
+  const AppShell({super.key, required this.controller, this.unreadCount});
 
   @override
   State<AppShell> createState() => JovxAppShellState();
@@ -126,6 +151,12 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
   final GlobalKey<NavigatorState> _nav = GlobalKey<NavigatorState>();
   final ValueNotifier<bool> _pagePushed = ValueNotifier<bool>(false);
   late final _ShellNavObserver _navObserver = _ShellNavObserver(_syncPushed);
+
+  /// The one source of the bell's number, and of the picture on the account
+  /// button, for every page inside the shell.
+  late final NotificationUnreadCount unread;
+  late final bool _ownsUnread;
+  late final ValueNotifier<String> _avatarUrl;
 
   void _syncPushed() {
     // Navigator callbacks can arrive during a build, so settle after it.
@@ -147,6 +178,24 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
     pages = List<Widget?>.filled(shellTabCount, null, growable: false);
     pages[index] = _createPage(index);
     WidgetsBinding.instance.addObserver(this);
+    _ownsUnread = widget.unreadCount == null;
+    unread =
+        widget.unreadCount ??
+        NotificationUnreadCount(
+          controller: widget.controller,
+          // Home used to ask a moment after its first frame, so start-up is
+          // not crowded.
+          firstLoadDelay: const Duration(milliseconds: 1100),
+        );
+    unread.start();
+    _avatarUrl = ValueNotifier<String>(
+      widget.controller.member?.avatarUrl ?? '',
+    );
+    widget.controller.addListener(_syncAvatar);
+  }
+
+  void _syncAvatar() {
+    _avatarUrl.value = widget.controller.member?.avatarUrl ?? '';
   }
 
   /// Back in the foreground and possibly online again: renew the offline card
@@ -161,6 +210,9 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.controller.removeListener(_syncAvatar);
+    _avatarUrl.dispose();
+    if (_ownsUnread) unread.dispose();
     activeIndex.dispose();
     _pagePushed.dispose();
     super.dispose();
@@ -216,7 +268,6 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
             return HomeScreen(
               controller: widget.controller,
               onSelectTab: _select,
-              onOpenProfile: openProfile,
             );
           case partnersTabIndex:
             return PartnersScreen(
@@ -232,10 +283,7 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
               tabIndex: storeTabIndex,
             );
           case cardTabIndex:
-            return CardScreen(
-              controller: widget.controller,
-              onOpenProfile: openProfile,
-            );
+            return CardScreen(controller: widget.controller);
           default:
             return const SizedBox.shrink();
         }
@@ -268,12 +316,41 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
   }
 
   /// Opens the profile page on top of the current tab, bar still showing.
+  /// When the profile is already the page on top, nothing happens.
   Future<void> openProfile() async {
+    if (_navObserver.topName == jovxProfileRouteName) return;
     await (_nav.currentState ?? Navigator.of(context)).push<void>(
       MaterialPageRoute(
+        settings: const RouteSettings(name: jovxProfileRouteName),
         builder: (_) => ProfileScreen(controller: widget.controller),
       ),
     );
+  }
+
+  /// The bell: opens the notifications page on top of the current tab, bar
+  /// still showing, and asks for the count again when it closes. When that
+  /// page is already on top nothing happens; a guest gets a notice, as before.
+  Future<void> openNotifications() async {
+    if (!widget.controller.loggedIn) {
+      showJovxSnack(context, JovxShellStrings.notificationsGuestNotice);
+      return;
+    }
+    if (_navObserver.topName == jovxNotificationsRouteName) return;
+    await (_nav.currentState ?? Navigator.of(context)).push<void>(
+      MaterialPageRoute(
+        settings: const RouteSettings(name: jovxNotificationsRouteName),
+        builder: (_) => NotificationsScreen(controller: widget.controller),
+      ),
+    );
+    if (mounted) unawaited(unread.refresh());
+  }
+
+  /// Pushes a member page on the shell's navigator, bars staying.
+  bool pushMemberPage(Widget Function() page) {
+    final nav = _nav.currentState;
+    if (!mounted || nav == null) return false;
+    unawaited(nav.push<void>(MaterialPageRoute(builder: (_) => page())));
+    return true;
   }
 
   /// A tap on the bar's "watch and earn" button: a haptic and a notice like
@@ -354,12 +431,18 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
                 child: MediaQuery.removePadding(
                   context: context,
                   removeBottom: true,
-                  child: Navigator(
-                    key: _nav,
-                    observers: [_navObserver],
-                    onGenerateRoute: (settings) => MaterialPageRoute<void>(
-                      settings: settings,
-                      builder: (_) => _tabsBody(),
+                  child: MemberShellScope(
+                    openProfile: openProfile,
+                    openNotifications: openNotifications,
+                    avatarUrl: _avatarUrl,
+                    unreadCount: unread,
+                    child: Navigator(
+                      key: _nav,
+                      observers: [_navObserver],
+                      onGenerateRoute: (settings) => MaterialPageRoute<void>(
+                        settings: settings,
+                        builder: (_) => _tabsBody(),
+                      ),
                     ),
                   ),
                 ),
@@ -395,11 +478,11 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
             (i) => TickerMode(
               enabled: i == selected,
               child: RepaintBoundary(
-                // Home's and the card's green panels run under the status
-                // bar and pad their own content below it (owner requests
-                // 2026-12-08 and 2026-12-13).
+                // Every tab has the member bar, which pads the status bar
+                // itself (Home's and the card's green panels run under it:
+                // owner requests 2026-12-08 and 2026-12-13).
                 child: SafeArea(
-                  top: i != homeTabIndex && i != cardTabIndex,
+                  top: false,
                   child: pages[i] ?? const SizedBox.shrink(),
                 ),
               ),
@@ -417,18 +500,34 @@ class _ShellNavObserver extends NavigatorObserver {
   final VoidCallback onChanged;
   _ShellNavObserver(this.onChanged);
 
+  Route<dynamic>? _top;
+
+  /// The name of the page on top, null when it has none.
+  String? get topName => _top?.settings.name;
+
   @override
-  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
-      onChanged();
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _top = route;
+    onChanged();
+  }
+
   @override
-  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
-      onChanged();
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _top = previousRoute;
+    onChanged();
+  }
+
   @override
-  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
-      onChanged();
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (identical(_top, route)) _top = previousRoute;
+    onChanged();
+  }
+
   @override
-  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
-      onChanged();
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    if (identical(_top, oldRoute)) _top = newRoute;
+    onChanged();
+  }
 }
 
 class _ActiveControllerPage extends StatefulWidget {

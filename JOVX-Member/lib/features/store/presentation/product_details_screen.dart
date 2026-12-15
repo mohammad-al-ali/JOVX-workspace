@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/widgets/jovx_member_bar.dart';
 import 'package:flutter_map/flutter_map.dart' show TileLayer;
 import 'package:url_launcher/url_launcher.dart';
 
@@ -139,7 +140,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     textDirection: TextDirection.rtl,
     child: Scaffold(
       backgroundColor: JovxColors.softWhite,
-      appBar: AppBar(title: const Text(JovxProductStrings.pageTitle)),
+      appBar: const JovxMemberBar(title: JovxProductStrings.pageTitle),
       body: SafeArea(
         top: false,
         child: ListView(

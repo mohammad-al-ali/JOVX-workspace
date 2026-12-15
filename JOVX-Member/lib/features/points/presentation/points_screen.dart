@@ -1,4 +1,5 @@
 import '../../../core/utils/jovx_week.dart';
+import '../../../core/widgets/jovx_member_bar.dart';
 import '../../../core/storage/session_store.dart';
 import 'package:flutter/material.dart';
 
@@ -137,7 +138,7 @@ class _PointsScreenState extends State<PointsScreen>
         });
       }
       return Scaffold(
-        appBar: AppBar(title: const Text('سجل النقاط والمكافآت')),
+        appBar: const JovxMemberBar(title: 'سجل النقاط والمكافآت'),
         body: Center(
           child: error.isNotEmpty
               ? Column(
@@ -158,8 +159,8 @@ class _PointsScreenState extends State<PointsScreen>
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('متجر النقاط'),
+      appBar: JovxMemberBar(
+        title: 'متجر النقاط',
         actions: [
           IconButton(
             key: const Key('points-history-action'),

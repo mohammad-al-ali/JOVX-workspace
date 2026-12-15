@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/widgets/jovx_member_bar.dart';
 import 'package:flutter/services.dart';
 import 'legal_document_screen.dart';
 
@@ -118,8 +119,8 @@ class _AccountDeletionScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('حذف الحساب والبيانات'),
+      appBar: JovxMemberBar(
+        title: 'حذف الحساب والبيانات',
         actions: [
           IconButton(
             tooltip: 'تحديث',

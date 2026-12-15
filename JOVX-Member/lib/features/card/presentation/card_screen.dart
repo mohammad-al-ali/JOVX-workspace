@@ -1,6 +1,5 @@
 import '../../../core/widgets/jovx_snack.dart';
 import '../../support/presentation/support_screen.dart';
-import '../../../core/widgets/jovx_v3_chrome.dart';
 import '../../../core/widgets/jovx_brand_panel.dart';
 import '../../../core/widgets/jovx_brand_stats.dart';
 import 'dart:async';
@@ -23,17 +22,14 @@ import '../../../core/localization/jovx_family_strings.dart';
 import '../../family/data/api_family_repository.dart';
 import '../../family/domain/family_repository.dart';
 import '../../family/presentation/family_screen.dart';
-import '../../notifications/presentation/notification_bell.dart';
+import '../../../core/widgets/jovx_member_bar.dart';
 import '../data/card_repository.dart';
 import '../../../core/design/jovx_spacing.dart';
 
 class CardScreen extends StatefulWidget {
   final JovxController controller;
 
-  /// The avatar button: opens the profile page.
-  final VoidCallback? onOpenProfile;
-
-  const CardScreen({super.key, required this.controller, this.onOpenProfile});
+  const CardScreen({super.key, required this.controller});
 
   @override
   State<CardScreen> createState() => _CardScreenState();
@@ -262,20 +258,24 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
     if (member == null && widget.controller.loggedIn) {
       return ColoredBox(
         color: JovxColors.softWhite,
-        child: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.all(18),
-            children: [
-              const JovxV3BrandRow(),
-              if (widget.controller.memberRefreshing || busy)
-                const JovxSkeletonBar(height: 330, radius: 24)
-              else
-                _InlineError(
-                  message: 'تعذر تحميل بيانات البطاقة. أعد المحاولة.',
-                  onRetry: load,
-                ),
-            ],
-          ),
+        child: Column(
+          children: [
+            const JovxMemberBar(),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(18),
+                children: [
+                  if (widget.controller.memberRefreshing || busy)
+                    const JovxSkeletonBar(height: 330, radius: 24)
+                  else
+                    _InlineError(
+                      message: 'تعذر تحميل بيانات البطاقة. أعد المحاولة.',
+                      onRetry: load,
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
       );
     }
@@ -283,88 +283,93 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
     if (member == null) {
       return const ColoredBox(
         color: JovxColors.softWhite,
-        child: Center(child: Text('سجل دخولك لفتح البطاقة الرقمية')),
+        child: Column(
+          children: [
+            JovxMemberBar(),
+            Expanded(
+              child: Center(child: Text('سجل دخولك لفتح البطاقة الرقمية')),
+            ),
+          ],
+        ),
       );
     }
 
     final current = credential;
     final remaining = current?.remainingSeconds() ?? 0;
     final valid = current != null && remaining > 0;
-    return RefreshIndicator(
-      onRefresh: load,
-      color: JovxColors.emerald,
-      backgroundColor: JovxColors.softWhite,
-      child: ColoredBox(
-        color: JovxColors.softWhite,
-        // The green card runs under the status bar like Home's
-        // (owner request 2026-12-13); the shell leaves this tab's top open.
-        child: SafeArea(
-          top: false,
-          bottom: false,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.only(bottom: 28),
-            children: [
-              JovxBrandTopPanel(
-                bar: _CardTopHeader(
-                  controller: widget.controller,
-                  onProfileTap: widget.onOpenProfile,
+    return JovxBarOverGreen(
+      child: RefreshIndicator(
+        onRefresh: load,
+        color: JovxColors.emerald,
+        backgroundColor: JovxColors.softWhite,
+        child: ColoredBox(
+          color: JovxColors.softWhite,
+          // The green card runs under the status bar like Home's
+          // (owner request 2026-12-13); the shell leaves this tab's top open.
+          child: SafeArea(
+            top: false,
+            bottom: false,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.only(bottom: 28),
+              children: [
+                JovxBrandTopPanel(
+                  child: _MembershipCardHero(
+                    memberName: member.name,
+                    memberNumber: member.displayMemberNumber,
+                    planName: member.planNameAr,
+                    expiresAt: member.expiresAt,
+                    daysRemaining: member.daysRemaining,
+                    membershipState: member.membershipState,
+                    validQr: valid,
+                    qrToken: current?.token ?? '',
+                    qrRemainingSeconds: remaining,
+                    loadingQr: busy,
+                    onRefreshQr: load,
+                    onCopyMemberNumber: () =>
+                        _copyMemberNumber(member.displayMemberNumber),
+                  ),
                 ),
-                child: _MembershipCardHero(
-                  memberName: member.name,
-                  memberNumber: member.displayMemberNumber,
-                  planName: member.planNameAr,
-                  expiresAt: member.expiresAt,
-                  daysRemaining: member.daysRemaining,
-                  membershipState: member.membershipState,
-                  validQr: valid,
-                  qrToken: current?.token ?? '',
-                  qrRemainingSeconds: remaining,
-                  loadingQr: busy,
-                  onRefreshQr: load,
-                  onCopyMemberNumber: () =>
-                      _copyMemberNumber(member.displayMemberNumber),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Support tickets are the card holder's (`/member/support-tickets`).
-                    if (!widget.controller.isFamilyAccount)
-                      OutlinedButton.icon(
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const SupportScreen(),
+                const SizedBox(height: 14),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Support tickets are the card holder's (`/member/support-tickets`).
+                      if (!widget.controller.isFamilyAccount)
+                        OutlinedButton.icon(
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const SupportScreen(),
+                            ),
                           ),
+                          icon: const Icon(Icons.support_agent_rounded),
+                          label: const Text('الدعم وخدمة العملاء'),
                         ),
-                        icon: const Icon(Icons.support_agent_rounded),
-                        label: const Text('الدعم وخدمة العملاء'),
-                      ),
-                    if (error.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      _InlineError(message: error, onRetry: load),
+                      if (error.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        _InlineError(message: error, onRetry: load),
+                      ],
+                      if (_familySectionRelevant(member)) ...[
+                        const SizedBox(height: 18),
+                        _FamilyOverviewCard(
+                          memberName: member.name,
+                          memberStatus: member.status,
+                          isPrimary: member.isPrimary,
+                          overview: familyOverview,
+                          profile: familyProfile,
+                          loading: familyLoading,
+                          error: familyError,
+                          onManage: _openFamily,
+                        ),
+                      ],
                     ],
-                    if (_familySectionRelevant(member)) ...[
-                      const SizedBox(height: 18),
-                      _FamilyOverviewCard(
-                        memberName: member.name,
-                        memberStatus: member.status,
-                        isPrimary: member.isPrimary,
-                        overview: familyOverview,
-                        profile: familyProfile,
-                        loading: familyLoading,
-                        error: familyError,
-                        onManage: _openFamily,
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -377,29 +382,6 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
     final current = familyOverview;
     return current != null &&
         (current.accounts.isNotEmpty || current.slots > 0);
-  }
-}
-
-class _CardTopHeader extends StatelessWidget {
-  final JovxController controller;
-  final VoidCallback? onProfileTap;
-
-  const _CardTopHeader({required this.controller, this.onProfileTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return JovxBrandBar(
-      start: JovxBrandCircleButton(
-        tooltip: 'حسابي',
-        onPressed: onProfileTap,
-        child: const Icon(Icons.person_outline_rounded),
-      ),
-      end: NotificationBell(
-        onDark: true,
-        controller: controller,
-        initialLoadDelay: const Duration(milliseconds: 900),
-      ),
-    );
   }
 }
 

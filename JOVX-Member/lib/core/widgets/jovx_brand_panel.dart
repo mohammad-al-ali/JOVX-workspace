@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../brand/jovx_mark.dart';
 import '../design/jovx_colors.dart';
-import '../design/jovx_typography.dart';
+import 'jovx_member_bar.dart';
 import 'jovx_min_tap_target.dart';
-import 'jovx_v3_chrome.dart';
 
 /// The green brand gradient shared by the header panels.
 const jovxBrandGradient = LinearGradient(
@@ -57,9 +55,12 @@ class JovxBrandPanel extends StatelessWidget {
 const _cream = JovxColors.brandCream;
 
 /// The green head of a page in the Home style (owner request 2026-12-13): it
-/// runs under the status bar, edge to edge, with the page's top bar inside it
-/// and only its bottom corners rounded. Put it first in the page, outside any
-/// horizontal padding, and keep the page's own top SafeArea off.
+/// runs under the status bar, edge to edge, with only its bottom corners
+/// rounded. The page's top bar is not inside it: the member bar is pinned over
+/// it ([JovxBarOverGreen], owner request 2026-12-15), and the head only keeps
+/// the room under it ([jovxMemberBarHeight]) so its height and content are
+/// unchanged. Put it first in the page, outside any horizontal padding, inside
+/// a [JovxBarOverGreen], and keep the page's own top SafeArea off.
 /// The height of the green head of a page below the status bar: the height
 /// of the Home savings card, so every green head is the same size as Home's
 /// (owner request 2026-12-14). Home itself keeps its own height. A head with
@@ -67,34 +68,32 @@ const _cream = JovxColors.brandCream;
 const double jovxBrandTopPanelHeight = 341;
 
 class JovxBrandTopPanel extends StatelessWidget {
-  final Widget bar;
   final Widget child;
-  const JovxBrandTopPanel({super.key, required this.bar, required this.child});
+  const JovxBrandTopPanel({super.key, required this.child});
 
   @override
-  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-    // Light status bar icons over the green under them.
-    value: SystemUiOverlayStyle.light.copyWith(
-      statusBarColor: Colors.transparent,
+  Widget build(BuildContext context) => JovxBrandPanel(
+    fullBleed: true,
+    padding: EdgeInsets.fromLTRB(
+      18,
+      MediaQuery.paddingOf(context).top,
+      18,
+      _bottomPadding,
     ),
-    child: JovxBrandPanel(
-      fullBleed: true,
-      padding: EdgeInsets.fromLTRB(
-        18,
-        MediaQuery.paddingOf(context).top,
-        18,
-        _bottomPadding,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(
+        minHeight: jovxBrandTopPanelHeight - _bottomPadding,
       ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          minHeight: jovxBrandTopPanelHeight - _bottomPadding,
-        ),
-        child: Column(
-          // The bar stays on top; the content is centred in what is left.
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [bar, child, const SizedBox(height: 6)],
-        ),
+      child: Column(
+        // The room for the bar stays on top; the content is centred in what
+        // is left.
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: jovxMemberBarHeight),
+          child,
+          const SizedBox(height: 6),
+        ],
       ),
     ),
   );
@@ -102,51 +101,7 @@ class JovxBrandTopPanel extends StatelessWidget {
   static const double _bottomPadding = 16;
 }
 
-/// The top bar inside a [JovxBrandTopPanel]: the JOVX wordmark, or a page
-/// title, between two optional round buttons.
-class JovxBrandBar extends StatelessWidget {
-  final String? title;
-  final Widget? start;
-  final Widget? end;
-  const JovxBrandBar({super.key, this.title, this.start, this.end});
-
-  @override
-  Widget build(BuildContext context) {
-    final text = title;
-    if (text == null) {
-      return JovxV3BrandRow(wordmarkColor: _cream, start: start, end: end);
-    }
-    return SizedBox(
-      height: 64,
-      child: Row(
-        children: [
-          SizedBox(
-            width: 56,
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: start,
-            ),
-          ),
-          Expanded(
-            child: Text(
-              text,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: JovxTypography.title.copyWith(color: _cream, fontSize: 19),
-            ),
-          ),
-          SizedBox(
-            width: 56,
-            child: Align(alignment: AlignmentDirectional.centerEnd, child: end),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A round cream-on-green button for a [JovxBrandBar], the twin of the
+/// A round cream-on-green button for the green bar, the twin of the
 /// account button on the Home panel.
 class JovxBrandCircleButton extends StatelessWidget {
   final String tooltip;

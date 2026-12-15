@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/widgets/jovx_member_bar.dart';
 
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/localization/jovx_security_strings.dart';
@@ -99,7 +100,7 @@ class _ChangePinScreenState extends State<ChangePinScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: JovxColors.softWhite,
-        appBar: AppBar(title: const Text(JovxSecurityStrings.changePinTitle)),
+        appBar: const JovxMemberBar(title: JovxSecurityStrings.changePinTitle),
         body: ListenableBuilder(
           listenable: controller,
           builder: (context, _) {

@@ -1,112 +1,11 @@
-import '../../../core/widgets/jovx_v3_chrome.dart';
 import '../../../core/localization/jovx_partners_page_strings.dart';
 import 'package:flutter/material.dart';
 import '../../../core/widgets/jovx_brand_panel.dart';
 
-import '../../../core/network/jovx_image_headers.dart';
-import '../../../core/widgets/jovx_cached_network_image.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_typography.dart';
 import '../../../core/utils/jovx_currency.dart';
-
-class HomeV3Header extends StatelessWidget {
-  final Widget notificationBell;
-  final String avatarUrl;
-  final VoidCallback? onProfileTap;
-
-  /// Light-on-dark colours, for when the header sits inside the green panel.
-  final bool onDark;
-
-  const HomeV3Header({
-    super.key,
-    required this.notificationBell,
-    this.avatarUrl = '',
-    this.onProfileTap,
-    this.onDark = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    const cream = Color(0xFFFFF9EE);
-    return JovxV3BrandRow(
-      wordmarkColor: onDark ? cream : JovxColors.evergreen,
-      start: _HeaderAction(
-        tooltip: 'الحساب',
-        onTap: onProfileTap,
-        onDark: onDark,
-        child: avatarUrl.isEmpty
-            ? const Icon(Icons.person_outline_rounded, size: 23)
-            : ClipOval(
-                child: JovxCachedNetworkImage(
-                  url: avatarUrl,
-                  headers: jovxImageHeaders(avatarUrl),
-                  width: 40,
-                  height: 40,
-                  cacheWidth: 120,
-                  cacheHeight: 120,
-                  optimizeSupabase: false,
-                  errorBuilder: () =>
-                      const Icon(Icons.person_outline_rounded, size: 23),
-                ),
-              ),
-      ),
-      end: SizedBox(
-        width: 44,
-        height: 44,
-        // On the dark panel the bell draws its own circle, so it is not boxed.
-        child: Center(child: notificationBell),
-      ),
-    );
-  }
-}
-
-class _HeaderAction extends StatelessWidget {
-  final String tooltip;
-  final VoidCallback? onTap;
-  final Widget child;
-  final bool onDark;
-
-  const _HeaderAction({
-    required this.tooltip,
-    required this.onTap,
-    required this.child,
-    this.onDark = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: onDark ? const Color(0x24FFF9EE) : JovxColors.mintSoft,
-        shape: CircleBorder(
-          side: BorderSide(
-            color: onDark ? const Color(0x40FFF9EE) : JovxColors.lightGray,
-          ),
-        ),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: SizedBox(
-            width: 40,
-            height: 40,
-            child: Center(
-              child: IconTheme(
-                data: IconThemeData(
-                  color: onDark
-                      ? const Color(0xFFFFF9EE)
-                      : JovxColors.evergreen,
-                ),
-                child: child,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class HomeV3ValueHero extends StatelessWidget {
   final int totalSavings;

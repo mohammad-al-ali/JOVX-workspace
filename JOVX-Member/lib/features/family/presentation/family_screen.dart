@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/widgets/jovx_member_bar.dart';
 
 import '../../../core/localization/jovx_family_strings.dart';
 import '../../../core/widgets/jovx_skeleton.dart';
@@ -54,8 +55,8 @@ class _FamilyScreenState extends State<FamilyScreen> {
   Widget build(BuildContext context) {
     final c = _controller;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(JovxFamilyStrings.title),
+      appBar: JovxMemberBar(
+        title: JovxFamilyStrings.title,
         actions: [
           IconButton(
             tooltip: JovxFamilyStrings.refresh,

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import '../../../core/widgets/jovx_member_bar.dart';
 import 'package:flutter_map/flutter_map.dart' show TileLayer;
 import 'package:url_launcher/url_launcher.dart';
 
@@ -488,6 +489,12 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
 
         return Scaffold(
           backgroundColor: JovxColors.softWhite,
+          // The member bar: back, the partner's name and the two icons, in
+          // the colour the page's tint starts with.
+          appBar: JovxMemberBar(
+            title: partner.name,
+            backgroundColor: _pageTopTint,
+          ),
           body: AnimatedContainer(
             duration: const Duration(milliseconds: 320),
             curve: Curves.easeOutCubic,
@@ -504,6 +511,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
               ),
             ),
             child: SafeArea(
+              top: false,
               bottom: false,
               child: CustomScrollView(
                 controller: _scroll,
@@ -803,17 +811,6 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
                 ),
                 if (widget.tier != null)
                   Positioned.fill(child: PartnerTierFrame(tier: widget.tier!)),
-                PositionedDirectional(
-                  start: 10,
-                  top: 10,
-                  child: _HeroActionButton(
-                    tooltip: 'رجوع',
-                    icon: Directionality.of(context) == TextDirection.rtl
-                        ? Icons.arrow_forward_rounded
-                        : Icons.arrow_back_rounded,
-                    onTap: () => Navigator.maybePop(context),
-                  ),
-                ),
                 if (favorite != null)
                   PositionedDirectional(
                     end: 10,

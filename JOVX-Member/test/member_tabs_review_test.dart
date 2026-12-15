@@ -9,7 +9,6 @@ import 'package:jovx_flutter_clean/core/localization/jovx_shell_strings.dart';
 import 'package:jovx_flutter_clean/core/router/app_shell.dart';
 import 'package:jovx_flutter_clean/core/widgets/jovx_premium_bottom_nav.dart';
 import 'package:jovx_flutter_clean/features/catalog/data/catalog_repository.dart';
-import 'package:jovx_flutter_clean/features/card/presentation/card_screen.dart';
 import 'package:jovx_flutter_clean/features/notifications/services/notification_push_service.dart';
 import 'package:jovx_flutter_clean/features/store/presentation/store_screen.dart';
 import 'package:jovx_flutter_clean/features/profile/presentation/profile_screen.dart';
@@ -309,7 +308,7 @@ void main() {
     expect(shell.currentIndex, homeTabIndex);
     expect(find.byType(ProfileScreen), findsNothing);
 
-    await tester.tap(find.byTooltip('الحساب'));
+    await tester.tap(find.byTooltip(JovxShellStrings.accountTooltip));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
@@ -358,7 +357,7 @@ void main() {
   );
 
   testWidgets(
-    'the card page opens Profile through the shell, and tabs still work',
+    'the card page opens Profile through the shell bar, and tabs still work',
     (tester) async {
       final shell = await pumpShell(tester);
       tester
@@ -368,10 +367,8 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(shell.currentIndex, cardTabIndex);
 
-      // A guest's card page has no avatar button; the shell wires the callback.
-      final card = tester.widget<CardScreen>(find.byType(CardScreen));
-      expect(card.onOpenProfile, isNotNull);
-      card.onOpenProfile!();
+      // The account button of the card page's bar is the shell's.
+      await tester.tap(find.byTooltip(JovxShellStrings.accountTooltip));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(ProfileScreen), findsOneWidget);

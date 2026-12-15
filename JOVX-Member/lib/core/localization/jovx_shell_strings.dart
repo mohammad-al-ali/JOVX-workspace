@@ -8,4 +8,20 @@ abstract final class JovxShellStrings {
   /// card's notice.
   static const watchEarnComingSoon =
       'شاهد واربح قريباً. خلّيك قريب لتكون أول الرابحين';
+
+  /// Tooltip of the account icon in the top bar of every member page.
+  static const accountTooltip = 'حسابي';
+
+  /// Title of the notifications page.
+  static const notificationsTitle = 'الإشعارات';
+
+  /// Tooltip of the notifications bell in the top bar.
+  static const notificationsTooltip = 'الإشعارات';
+
+  /// Tooltip of the bar's back button.
+  static const backTooltip = 'رجوع';
+
+  /// What the bell says to a guest, who has no notifications.
+  static const notificationsGuestNotice =
+      'الإشعارات متاحة بعد تسجيل الدخول كعضو.';
 }

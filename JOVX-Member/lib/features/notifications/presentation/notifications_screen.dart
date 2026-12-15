@@ -1,4 +1,6 @@
 import '../../../core/widgets/order_week_selector.dart';
+import '../../../core/localization/jovx_shell_strings.dart';
+import '../../../core/widgets/jovx_member_bar.dart';
 import '../../../core/widgets/jovx_brand_panel.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -174,18 +176,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     return Scaffold(
       backgroundColor: JovxColors.softWhite,
-      appBar: AppBar(
-        backgroundColor: JovxColors.softWhite,
-        surfaceTintColor: Colors.transparent,
-        titleSpacing: 20,
-        title: const Text(
-          'الإشعارات',
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
-            color: JovxColors.evergreen,
-          ),
-        ),
+      appBar: JovxMemberBar(
+        title: JovxShellStrings.notificationsTitle,
         actions: [
           // The preferences are the card holder's; a family account has none here.
           if (!widget.controller.isFamilyAccount)
@@ -195,18 +187,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               icon: const Icon(Icons.tune_rounded),
             ),
           const SizedBox(width: 6),
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: 10),
-            child: IconButton.filledTonal(
-              tooltip: 'تحديث',
-              onPressed: refreshing ? null : () => load(refresh: true),
-              icon: refreshing
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.refresh_rounded),
-            ),
+          IconButton.filledTonal(
+            tooltip: 'تحديث',
+            onPressed: refreshing ? null : () => load(refresh: true),
+            icon: refreshing
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.refresh_rounded),
           ),
         ],
       ),

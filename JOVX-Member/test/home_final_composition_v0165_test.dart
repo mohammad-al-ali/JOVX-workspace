@@ -7,7 +7,7 @@ void main() {
     final widgets = File('lib/features/home/presentation/home_v3_widgets.dart').readAsStringSync();
 
     expect(home, contains('color: JovxColors.softWhite'));
-    expect(home, contains('HomeV3Header('));
+    expect(home, contains('JovxBarOverGreen('));
     expect(home, contains('HomeV3DiscoveryStrip('));
     expect(home, contains('DailyRewardHomeCard('));
     expect(home, isNot(contains("title: 'مختار لك الآن'")));
