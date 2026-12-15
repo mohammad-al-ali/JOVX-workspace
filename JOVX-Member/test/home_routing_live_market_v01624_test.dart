@@ -21,6 +21,9 @@ void main() {
   test('store and partners remain controller-driven shell pages', () {
     final shell = File('lib/core/router/app_shell.dart').readAsStringSync();
     expect(shell, contains('PartnersScreen('));
-    expect(shell, contains('StoreScreen(controller: widget.controller)'));
+    expect(shell, contains('StoreScreen('));
+    // Both pages learn the selected tab, to reset when it is left.
+    expect(shell, contains('tabIndex: partnersTabIndex'));
+    expect(shell, contains('tabIndex: storeTabIndex'));
   });
 }

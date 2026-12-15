@@ -328,6 +328,36 @@ void main() {
   });
 
   testWidgets(
+    'the Store page learns the selected tab and resets when it is left',
+    (tester) async {
+      final shell = await pumpShell(tester);
+      final bar = find.byType(JovxPremiumBottomNav);
+      void select(int tab) =>
+          tester.widget<JovxPremiumBottomNav>(bar).onSelected(tab);
+      select(storeTabIndex);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(shell.currentIndex, storeTabIndex);
+
+      final store = tester.widget<StoreScreen>(find.byType(StoreScreen));
+      expect(store.tabIndex, storeTabIndex);
+      expect(store.activeTab, shell.activeIndex);
+
+      final search = find.byKey(const Key('store-search'));
+      await tester.enterText(search, 'قهوة');
+      expect(tester.widget<TextField>(search).controller!.text, 'قهوة');
+
+      select(homeTabIndex);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      final parked = find.byKey(const Key('store-search'), skipOffstage: false);
+      expect(tester.widget<TextField>(parked).controller!.text, isEmpty);
+      expect(tester.takeException(), isNull);
+      await closeShell(tester);
+    },
+  );
+
+  testWidgets(
     'the card page opens Profile through the shell, and tabs still work',
     (tester) async {
       final shell = await pumpShell(tester);

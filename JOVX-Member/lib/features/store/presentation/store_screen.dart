@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../../../core/app/jovx_controller.dart';
@@ -34,6 +35,11 @@ import 'store_screen_widgets.dart';
 /// A signed-in member marks favourites with the heart on a card and narrows
 /// the list to them with the heart beside the search box; the server keeps
 /// them. A guest who taps a heart is asked to sign in.
+///
+/// In the shell's tabs the page goes back to its original state when its tab
+/// is left: no search text, every category, no filter, the default order, at
+/// the top (owner decision 2026-12-15). Opening a product or a page on top of
+/// it changes nothing.
 class StoreScreen extends StatefulWidget {
   /// Set to true to open the Store on every product ordered by the biggest
   /// discount (Home's "view all" under "biggest discounts"). Clears the
@@ -50,7 +56,23 @@ class StoreScreen extends StatefulWidget {
   /// The product list; the screen makes and owns one when none is given.
   final StoreProductsController? products;
 
-  const StoreScreen({super.key, required this.controller, this.products});
+  /// The tab shown now, when the page sits in the shell's tabs. The page goes
+  /// back to its original state when this leaves [tabIndex]; a page opened
+  /// over it does not change it. Null: the page is not in tabs and never
+  /// resets itself.
+  final ValueListenable<int>? activeTab;
+
+  /// The index of the Store tab in [activeTab]: the shell passes its
+  /// `storeTabIndex`.
+  final int tabIndex;
+
+  const StoreScreen({
+    super.key,
+    required this.controller,
+    this.products,
+    this.activeTab,
+    this.tabIndex = 2,
+  });
 
   @override
   State<StoreScreen> createState() => _StoreScreenState();
@@ -75,10 +97,18 @@ class _StoreScreenState extends State<StoreScreen> {
   final ads = SponsoredAdsController(AdSlot.storeTop);
   Timer? searchDebounce;
 
+  /// Whether the page's tab was the shown one at the last change.
+  late bool _tabShown;
+
+  bool get _isTabShown =>
+      widget.activeTab == null || widget.activeTab!.value == widget.tabIndex;
+
   @override
   void initState() {
     super.initState();
     _screenWatch.start();
+    _tabShown = _isTabShown;
+    widget.activeTab?.addListener(_tabChanged);
     scroll.addListener(_loadMoreNearTheEnd);
     widget.controller.addListener(_onAccountChanged);
     unawaited(ads.load());
@@ -95,22 +125,57 @@ class _StoreScreenState extends State<StoreScreen> {
     });
   }
 
-  /// Home's request: every product, biggest discount first.
-  void _requests() {
-    final request = StoreScreen.biggestDiscountRequest;
-    if (!mounted || !request.value) return;
-    request.value = false;
+  /// Puts the page at the top with no search text and no search on its way.
+  void _resetPage() {
     searchDebounce?.cancel();
     search.clear();
     if (scroll.hasClients) scroll.jumpTo(0);
     setState(() {});
-    unawaited(
-      store.show(const StoreQuery(order: StoreOrder.biggestDiscount)),
-    );
+  }
+
+  /// Home's request: every product, biggest discount first. It is answered at
+  /// once, also while the page is parked in another tab, so the tab switch
+  /// that comes with it finds the requested state already there (the page
+  /// resets only when it is left, never when it is entered).
+  void _requests() {
+    final request = StoreScreen.biggestDiscountRequest;
+    if (!mounted || !request.value) return;
+    request.value = false;
+    _resetPage();
+    unawaited(store.show(const StoreQuery(order: StoreOrder.biggestDiscount)));
+  }
+
+  /// The page leaving its tab: back to the original state (no search text,
+  /// every category, no filter, the default order, at the top), so the member
+  /// finds it so when coming back. Nothing is asked of the server then; coming
+  /// back after more than five seconds asks for the list again.
+  void _tabChanged() {
+    final shown = _isTabShown;
+    final left = _tabShown && !shown;
+    final entered = !_tabShown && shown;
+    _tabShown = shown;
+    if (!mounted) return;
+    if (left) {
+      _resetPage();
+      store.leave();
+    } else if (entered) {
+      unawaited(store.resume());
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant StoreScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.activeTab != widget.activeTab) {
+      oldWidget.activeTab?.removeListener(_tabChanged);
+      widget.activeTab?.addListener(_tabChanged);
+      _tabShown = _isTabShown;
+    }
   }
 
   @override
   void dispose() {
+    widget.activeTab?.removeListener(_tabChanged);
     StoreScreen.biggestDiscountRequest.removeListener(_requests);
     searchDebounce?.cancel();
     widget.controller.removeListener(_onAccountChanged);
@@ -128,7 +193,9 @@ class _StoreScreenState extends State<StoreScreen> {
     if (signedIn == _signedIn) return;
     _signedIn = signedIn;
     if (!signedIn && store.query.favoritesOnly) {
-      unawaited(store.show(store.query.withFavoritesOnly(false)));
+      unawaited(
+        store.show(store.query.withFavoritesOnly(false), accountChanged: true),
+      );
     } else {
       unawaited(store.refresh());
     }

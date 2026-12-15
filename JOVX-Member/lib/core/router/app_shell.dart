@@ -26,6 +26,10 @@ const homeTabIndex = 0;
 /// is left.
 const partnersTabIndex = 1;
 
+/// The Store tab: its page goes back to its original state when this tab is
+/// left.
+const storeTabIndex = 2;
+
 /// The card tab, whose green card also runs under the status bar.
 const cardTabIndex = 3;
 
@@ -221,8 +225,12 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
               activeTab: activeIndex,
               tabIndex: partnersTabIndex,
             );
-          case 2:
-            return StoreScreen(controller: widget.controller);
+          case storeTabIndex:
+            return StoreScreen(
+              controller: widget.controller,
+              activeTab: activeIndex,
+              tabIndex: storeTabIndex,
+            );
           case cardTabIndex:
             return CardScreen(
               controller: widget.controller,
