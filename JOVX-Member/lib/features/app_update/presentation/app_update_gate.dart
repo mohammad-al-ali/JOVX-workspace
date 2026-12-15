@@ -125,6 +125,7 @@ class AppUpdatePrompt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final update = state.update;
+    final downloading = state.stage == AppUpdateStage.downloading;
     final actions = AppUpdateActions(
       state: state,
       strings: strings,
@@ -157,14 +158,14 @@ class AppUpdatePrompt extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        const AppUpdateIcon(Icons.system_update_outlined),
+                        AppUpdateIcon(downloading ? Icons.downloading : Icons.system_update_outlined),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                strings.updateAvailableTitle,
+                                downloading ? strings.updateDownloadingTitle : strings.updateAvailableTitle,
                                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                               ),
                               Text(

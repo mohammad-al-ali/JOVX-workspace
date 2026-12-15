@@ -297,6 +297,64 @@ void main() {
     expect(repository.installed, hasLength(1));
   });
 
+  test('a stopped download remembers how far it got, and the next start begins there', () async {
+    repository.offer = fakeUpdate(UpdateAction.optional);
+    repository.progress = [0.4];
+    await controller().check();
+    repository.holdDownload = Completer<void>();
+    final running = controller().start();
+    await settle();
+    controller().cancel();
+    await running;
+    expect(state().stage, AppUpdateStage.available);
+    expect(state().progress, 0.4);
+
+    final seen = <double>[];
+    final subscription = container.listen(appUpdateControllerProvider, (_, next) {
+      if (next.stage == AppUpdateStage.downloading) seen.add(next.progress);
+    });
+    repository.progress = [0.4, 0.7];
+    repository.holdDownload = Completer<void>();
+    final again = controller().start();
+    await settle();
+    expect(seen, [0.4, 0.7], reason: 'the bar does not fall back to zero');
+
+    repository.holdDownload!.complete();
+    await again;
+    subscription.close();
+    expect(state().progress, 0, reason: 'the file went to the installer: nothing is left to continue');
+  });
+
+  test('a failure keeps the progress only when the downloaded bytes are kept', () async {
+    repository.offer = fakeUpdate(UpdateAction.optional);
+    repository.progress = [0.3];
+    await controller().check();
+
+    for (final kind in [
+      AppUpdateFailureKind.network,
+      AppUpdateFailureKind.timeout,
+      AppUpdateFailureKind.offline,
+      AppUpdateFailureKind.storage,
+    ]) {
+      repository.downloadFailure = AppUpdateFailure(kind);
+      await controller().start();
+      expect(state().stage, AppUpdateStage.failed);
+      expect(state().progress, 0.3, reason: '$kind keeps what was downloaded');
+    }
+
+    for (final kind in [AppUpdateFailureKind.integrity, AppUpdateFailureKind.tooLarge]) {
+      repository.downloadFailure = AppUpdateFailure(kind);
+      await controller().start();
+      expect(state().progress, 0, reason: '$kind deletes the file');
+    }
+
+    repository.downloadFailure = null;
+    repository.installFailure = const AppUpdateFailure(AppUpdateFailureKind.install);
+    await controller().start();
+    expect(state().failure, AppUpdateFailureKind.install);
+    expect(state().progress, 0, reason: 'the file is complete: there is no download to continue');
+  });
+
   test('a required update can be cancelled too and still blocks the app', () async {
     repository.offer = fakeUpdate(UpdateAction.required);
     await controller().check();

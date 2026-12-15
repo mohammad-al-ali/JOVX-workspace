@@ -23,7 +23,8 @@ final class AppUpdateState {
   final AppUpdateStage stage;
   final AppUpdate update;
 
-  /// Download progress, 0..1.
+  /// Download progress, 0..1. After a download that was stopped or failed with its bytes kept,
+  /// how far it got: the next attempt continues from there.
   final double progress;
   final AppUpdateFailureKind? failure;
 
@@ -177,8 +178,10 @@ class AppUpdateController extends Notifier<AppUpdateState> {
         AppUpdateState(stage: stage, update: update, progress: progress, failures: failures, handOffs: handOffs);
     try {
       final repository = ref.read(appUpdateRepositoryProvider);
-      state = at(AppUpdateStage.downloading);
-      var shownPercent = 0;
+      // What an earlier attempt left on the phone: the bar starts there, not at zero.
+      final kept = state.progress;
+      state = at(AppUpdateStage.downloading, progress: kept);
+      var shownPercent = (kept * 100).floor();
       final path = await repository.download(
         update,
         onProgress: (value) {
@@ -203,14 +206,17 @@ class AppUpdateController extends Notifier<AppUpdateState> {
       );
     } on Object catch (error) {
       if (_cancelled || (error is AppUpdateFailure && error.kind == AppUpdateFailureKind.cancelled)) {
-        // Stopping is the member's choice, not a failure: the offer is shown again as before.
-        state = at(AppUpdateStage.available);
+        // Stopping is the member's choice, not a failure: the offer is shown again,
+        // with how far the download got.
+        state = at(AppUpdateStage.available, progress: state.progress);
         return;
       }
+      final kind = error is AppUpdateFailure ? error.kind : AppUpdateFailureKind.network;
       state = AppUpdateState(
         stage: AppUpdateStage.failed,
         update: update,
-        failure: error is AppUpdateFailure ? error.kind : AppUpdateFailureKind.network,
+        progress: kind.keepsDownload ? state.progress : 0,
+        failure: kind,
         failures: failures + 1,
         handOffs: handOffs,
       );
@@ -220,7 +226,8 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   }
 
   /// Stops the running download. The offer is shown again, optional or required, and the
-  /// attempt is not counted as a failure. Ignored once the file went to the installer.
+  /// attempt is not counted as a failure; what was downloaded is kept for the next start.
+  /// Ignored once the file went to the installer.
   void cancel() {
     if (state.stage != AppUpdateStage.downloading || _cancelled) return;
     _cancelled = true;

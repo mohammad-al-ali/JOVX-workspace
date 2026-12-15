@@ -17,6 +17,17 @@ Setup: install release build N on the device, publish release N+1 through the pi
 | 7 | "Later" on an optional update | The card disappears and does not return for the same build; it returns for N+2 |
 | 8 | The build number shown by the server for N+1 equals the app's own build number after updating | No further prompt on N+1 |
 | 9 | Merged manifest of the release APK | Exactly one `com.crazecoder.openfile.FileProvider`, using `@xml/app_update_file_paths`; `REQUEST_INSTALL_PACKAGES` present; no `READ_MEDIA_*` / `READ_EXTERNAL_STORAGE` |
+| 10 | Member: during the download, switch the network off and on a few times | The bar waits and goes on by itself; it never falls back to zero; the megabytes shown keep growing |
+| 11 | Member: "Stop download", then "Continue download"; repeat with the app closed in between | The download continues after the megabytes it had (after reopening the app the button reads "Update now" but still continues) |
+
+## Seen on a device
+
+- 2026-12-14, Member 2033 → 2034, Galaxy S24 Ultra (Android 16), weak connection: the download stopped at 2% and
+  failed, and every new attempt started the 67 MB again from zero. Since then the Member download connects again
+  by itself and continues after the bytes it has (checks 10 and 11). Not repeated on the phone yet.
+- The same day it was reported that Android gave the downloaded file to SHAREit instead of the installer. That could
+  not be confirmed: on that phone SHAREit registers nothing for APK files and the system installer is the only app
+  that opens them. A full in-app install has still not been observed on a device.
 
 ## Configuration that must match
 
@@ -34,3 +45,8 @@ Setup: install release build N on the device, publish release N+1 through the pi
 - A REQUIRED update is enforced by the app only: a device that cannot reach the update check keeps working on the
   old build. Real enforcement needs the API to refuse old builds.
 - After "Later" there is no manual "check for updates" entry yet.
+- The download runs inside the app, not as a system download: Android may pause it while the app is left in the
+  background. It goes on when the app is back, and after the app was closed the next "Update now" continues
+  from the bytes already stored. Only the Member app continues downloads; Admin still starts again from zero.
+- Every update is the whole APK (about 67 MB for Member, both ARM architectures in one file). Smaller downloads
+  need one APK per architecture, or patches between builds; neither exists yet.
