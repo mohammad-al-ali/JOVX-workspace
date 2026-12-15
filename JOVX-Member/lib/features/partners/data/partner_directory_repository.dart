@@ -122,6 +122,29 @@ class SpringPartnerDirectoryRepository
     }
   }
 
+  @override
+  Future<DirectoryStore?> store(
+    String storeId, {
+    double? latitude,
+    double? longitude,
+  }) async {
+    final located = latitude != null && longitude != null;
+    try {
+      final item = await _client.publicPartnerController.publicStore(
+        storeId: storeId,
+        lat: located ? latitude : null,
+        lng: located ? longitude : null,
+      );
+      return _store(item);
+    } on DioException catch (error) {
+      final failure = legacyApiException(error);
+      // An unknown or hidden store. Any other 404 (a server without the
+      // route) is a failure, not "no such store".
+      if (failure.code == 'STORE_NOT_FOUND') return null;
+      throw failure;
+    }
+  }
+
   /// Local image storage answers a path on the API server.
   String? _absolute(String? url) {
     final value = url?.trim() ?? '';
@@ -190,6 +213,7 @@ class SpringPartnerDirectoryRepository
       addressName: item.addressName ?? '',
       addressDetails: item.addressDetails?.trim() ?? '',
       contactPhone: item.contactPhone ?? '',
+      whatsappPhone: item.whatsappPhone?.trim() ?? '',
       description: item.description ?? '',
       logoUrl: item.logoUrl,
       latitude: located ? lat : null,

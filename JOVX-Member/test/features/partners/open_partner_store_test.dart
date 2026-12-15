@@ -19,19 +19,41 @@ class _Observer extends NavigatorObserver {
 
 class _Directory implements PartnerDirectoryRepository {
   _Directory(
-    this.pages, {
+    this.known, {
     this.fails = false,
     this.unavailable = false,
     this.hold,
   });
-  final List<DirectoryPage> pages;
+
+  /// The stores the server has.
+  final List<DirectoryStore> known;
   final bool fails;
   final bool unavailable;
 
   /// The answers wait for this when given.
   final Completer<void>? hold;
+
+  /// The store ids asked for, and the position sent with each.
+  final asked = <String>[];
   final positions = <(double?, double?)>[];
-  int calls = 0;
+  int get calls => asked.length;
+
+  @override
+  Future<DirectoryStore?> store(
+    String storeId, {
+    double? latitude,
+    double? longitude,
+  }) async {
+    asked.add(storeId);
+    positions.add((latitude, longitude));
+    await hold?.future;
+    if (unavailable) throw const PartnerDirectoryUnavailable();
+    if (fails) throw StateError('network');
+    for (final store in known) {
+      if (store.id == storeId) return store;
+    }
+    return null;
+  }
 
   @override
   Future<DirectoryPage> stores({
@@ -41,14 +63,7 @@ class _Directory implements PartnerDirectoryRepository {
     int? limit,
     int? seed,
     DirectoryFilters filters = const DirectoryFilters(),
-  }) async {
-    final index = calls++;
-    positions.add((latitude, longitude));
-    await hold?.future;
-    if (unavailable) throw const PartnerDirectoryUnavailable();
-    if (fails) throw StateError('network');
-    return pages[index];
-  }
+  }) async => throw StateError('one store is read, not the list');
 
   @override
   Future<List<StoreCategory>> categories() async => const [];
@@ -76,37 +91,32 @@ PartnerSummary _legacy(
 
 void main() {
   group('the store lookup', () {
-    test(
-      'finds the store on a later page and passes the position on',
-      () async {
-        final directory = _Directory([
-          DirectoryPage([const DirectoryStore(id: 'a', name: 'a')], total: 2),
-          DirectoryPage([const DirectoryStore(id: 's1', name: 's1')], total: 2),
-        ]);
-        final store = await readDirectoryStore(
-          's1',
-          directory,
-          latitude: 33.5,
-          longitude: 36.3,
-        );
-        expect(store?.id, 's1');
-        expect(directory.calls, 2);
-        expect(directory.positions, [(33.5, 36.3), (33.5, 36.3)]);
-      },
-    );
+    test('reads the one store and passes the position on', () async {
+      final directory = _Directory([
+        const DirectoryStore(id: 'a', name: 'a'),
+        const DirectoryStore(id: 's1', name: 's1'),
+      ]);
+      final store = await readDirectoryStore(
+        's1',
+        directory,
+        latitude: 33.5,
+        longitude: 36.3,
+      );
+      expect(store?.id, 's1');
+      expect(directory.asked, ['s1']);
+      expect(directory.positions, [(33.5, 36.3)]);
+    });
 
     test('without a position it sends none', () async {
       final directory = _Directory([
-        DirectoryPage([const DirectoryStore(id: 's1', name: 's1')], total: 1),
+        const DirectoryStore(id: 's1', name: 's1'),
       ]);
       await readDirectoryStore('s1', directory);
       expect(directory.positions, [(null, null)]);
     });
 
     test('a store that is not there is null, a failure is thrown', () async {
-      final missing = _Directory([
-        DirectoryPage([const DirectoryStore(id: 'a', name: 'a')], total: 1),
-      ]);
+      final missing = _Directory([const DirectoryStore(id: 'a', name: 'a')]);
       expect(await readDirectoryStore('s1', missing), isNull);
       await expectLater(
         readDirectoryStore('s1', _Directory(const [], fails: true)),
@@ -131,15 +141,6 @@ void main() {
         expect(directory.calls, 0);
       },
     );
-
-    test('it stops at its page cap', () async {
-      final directory = _Directory([
-        for (var i = 0; i < 10; i++)
-          DirectoryPage([DirectoryStore(id: 'x$i', name: 'x$i')], total: 1000),
-      ]);
-      expect(await readDirectoryStore('s1', directory), isNull);
-      expect(directory.calls, storeLookupMaxPages);
-    });
   });
 
   group('openPartnerOfStore', () {
@@ -237,20 +238,16 @@ void main() {
         'id, its tier and the tab asked for', (tester) async {
       await pump(tester, [_legacy('p1', 'آخر')], lat: 33.5, lng: 36.3);
       final directory = _Directory([
-        DirectoryPage([
-          const DirectoryStore(id: 'other', name: 'غيره'),
-        ], total: 51),
-        DirectoryPage([
-          const DirectoryStore(
-            id: 's1',
-            name: 'مطعم التقوى',
-            tier: PartnerTier.gold,
-            partnerId: 'sp1',
-          ),
-        ], total: 51),
+        const DirectoryStore(id: 'other', name: 'غيره'),
+        const DirectoryStore(
+          id: 's1',
+          name: 'مطعم التقوى',
+          tier: PartnerTier.gold,
+          partnerId: 'sp1',
+        ),
       ]);
       expect(await open('s1', directory, tab: PartnerPageTab.store), isTrue);
-      expect(directory.calls, 2);
+      expect(directory.asked, ['s1']);
       final screen = screenOf(tester);
       expect(screen.partner.name, 'مطعم التقوى');
       expect(screen.springPartnerId, 'sp1');
@@ -262,9 +259,7 @@ void main() {
 
     testWidgets('a store that is not found opens nothing', (tester) async {
       await pump(tester, const []);
-      final directory = _Directory([
-        DirectoryPage([const DirectoryStore(id: 'x', name: 'x')], total: 1),
-      ]);
+      final directory = _Directory([const DirectoryStore(id: 'x', name: 'x')]);
       var before = 0;
       expect(await open('s1', directory, beforeOpen: () => before++), isFalse);
       expect(pushed, isEmpty);
@@ -307,7 +302,7 @@ void main() {
       await pump(tester, const []);
       final hold = Completer<void>();
       final directory = _Directory([
-        DirectoryPage([const DirectoryStore(id: 's1', name: 'متجر')], total: 1),
+        const DirectoryStore(id: 's1', name: 'متجر'),
       ], hold: hold);
       final future = open('s1', directory);
       // The member leaves: the asking context is gone.

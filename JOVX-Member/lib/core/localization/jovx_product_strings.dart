@@ -14,7 +14,7 @@ abstract final class JovxProductStrings {
   /// The snack when «عرض المتجر» opened nothing: the store was not found, or
   /// the network failed.
   static const storeOpenFailed =
-      'تعذر فتح صفحة المتجر. تحقق من الاتصال ثم حاول مرة ثانية.';
+      'تعذر فتح صفحة المتجر. تحقق من الاتصال ثم أعد المحاولة.';
 
   // The product's page.
   static const pageTitle = 'تفاصيل المنتج';

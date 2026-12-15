@@ -9,18 +9,21 @@ import '../../../core/design/jovx_spacing.dart';
 import '../../../core/design/jovx_typography.dart';
 import '../../../core/localization/jovx_partners_page_strings.dart';
 import '../../../core/localization/jovx_product_strings.dart';
-import '../../../core/utils/jovx_currency.dart';
+import '../../../core/localization/jovx_whatsapp_strings.dart';
 import '../../../core/widgets/jovx_error_state.dart';
 import '../../../core/widgets/jovx_snack.dart';
 import '../../catalog/data/catalog_repository.dart' show PartnerBranch;
 import '../../home/domain/home_offer.dart';
 import '../../partners/domain/partner_directory.dart';
 import '../../partners/domain/partner_experience_utils.dart';
+import '../../partners/domain/partner_whatsapp.dart';
 import '../../partners/presentation/partners_map_controller.dart';
 import '../../partners/presentation/widgets/partners_map_sheet.dart';
 import '../../partners/presentation/widgets/show_store_button.dart';
 import '../data/directory_product_place_repository.dart';
 import '../domain/product_place_repository.dart';
+import 'product_badge.dart';
+import 'product_benefit_line.dart';
 import 'product_details_controller.dart';
 import 'product_gallery.dart';
 import 'store_widgets.dart' show storeMoney;
@@ -109,8 +112,15 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   );
 
   /// The link carries only the store's place, never the member's position.
-  Future<void> _openDirections(DirectoryStore store) async {
-    final uri = partnerDirectionsUri(store.name, _branchOf(store));
+  Future<void> _openDirections(DirectoryStore store) =>
+      _openLink(partnerDirectionsUri(store.name, _branchOf(store)));
+
+  /// WhatsApp on the store's contact phone, with a message that names the
+  /// product. Null when the store has no WhatsApp phone: no button.
+  Uri? _whatsappUri(DirectoryStore store) =>
+      whatsappUri(store.whatsappPhone, productWhatsappMessage(offer.name));
+
+  Future<void> _openLink(Uri uri) async {
     var opened = false;
     try {
       opened =
@@ -158,7 +168,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
 
   List<Widget> _badges() => [
     if (offer.discountPercent > 0)
-      _Badge(
+      ProductBadge(
         key: const Key('product-discount-badge'),
         label: '${offer.discountPercent}%',
         background: JovxColors.brandGold,
@@ -166,12 +176,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
         ltr: true,
       ),
     if (offer.outOfStock)
-      const _Badge(
-        key: Key('product-out-of-stock-badge'),
-        label: JovxProductStrings.outOfStock,
-        background: JovxColors.errorSoft,
-        foreground: JovxColors.error,
-      ),
+      const ProductBadge.outOfStock(key: Key('product-out-of-stock-badge')),
   ];
 
   List<Widget> _info() {
@@ -209,17 +214,10 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             ),
         ],
       ),
-      if (offer.saving > 0 || offer.points > 0) ...[
+      if (productBenefitLine(offer) case final benefit?) ...[
         const SizedBox(height: JovxSpacing.xxs),
         Text(
-          [
-            if (offer.saving > 0)
-              JovxProductStrings.youSave(storeMoney(offer.saving)),
-            if (offer.points > 0)
-              JovxProductStrings.youEarn(
-                JovxCurrency.formatNumber(offer.points),
-              ),
-          ].join(' '),
+          benefit,
           style: JovxTypography.label.copyWith(color: JovxColors.brandForest),
         ),
       ],
@@ -324,8 +322,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             ),
           },
           const SizedBox(height: JovxSpacing.sm),
-          // The place's actions. The WhatsApp button of a later branch joins
-          // them here, after «الاتجاهات», once the server sends the number.
+          // The place's actions.
           Wrap(
             spacing: JovxSpacing.xs,
             runSpacing: JovxSpacing.xs,
@@ -345,6 +342,15 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                   onPressed: () => _openDirections(store),
                   icon: const Icon(Icons.directions_outlined),
                   label: const Text(JovxProductStrings.directions),
+                ),
+              if (status == ProductPlaceStatus.found &&
+                  _whatsappUri(store!) != null)
+                OutlinedButton.icon(
+                  key: const Key('product-whatsapp'),
+                  style: _actionStyle,
+                  onPressed: () => _openLink(_whatsappUri(store)!),
+                  icon: const Icon(Icons.chat_outlined),
+                  label: const Text(JovxWhatsappStrings.button),
                 ),
               if (widget.onShowStore != null)
                 ShowStoreButton(
@@ -376,36 +382,6 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     foregroundColor: JovxColors.brandForest,
     side: const BorderSide(color: JovxColors.brandForest),
     minimumSize: const Size(0, JovxComponentMetrics.touchTarget),
-  );
-}
-
-class _Badge extends StatelessWidget {
-  final String label;
-  final Color background, foreground;
-  final bool ltr;
-  const _Badge({
-    super.key,
-    required this.label,
-    required this.background,
-    required this.foreground,
-    this.ltr = false,
-  });
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(
-      horizontal: JovxSpacing.sm,
-      vertical: JovxSpacing.xxs,
-    ),
-    decoration: BoxDecoration(
-      color: background,
-      borderRadius: BorderRadius.circular(JovxRadii.xs),
-    ),
-    child: Text(
-      label,
-      textDirection: ltr ? TextDirection.ltr : null,
-      style: JovxTypography.bodyStrong.copyWith(color: foreground),
-    ),
   );
 }
 

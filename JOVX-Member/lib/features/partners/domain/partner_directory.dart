@@ -28,6 +28,12 @@ class DirectoryStore {
   /// when it gave none.
   final String addressDetails;
   final String contactPhone;
+
+  /// The store's contact phone in E.164 form (`+963944123456`), as the server
+  /// says it is a valid number to reach by WhatsApp; empty when the store has
+  /// no contact phone or it is not a valid number. Never the partner's login
+  /// phone. The only number a WhatsApp button may use.
+  final String whatsappPhone;
   final String description;
   final String? logoUrl;
   final double? latitude;
@@ -54,6 +60,7 @@ class DirectoryStore {
     this.addressName = '',
     this.addressDetails = '',
     this.contactPhone = '',
+    this.whatsappPhone = '',
     this.description = '',
     this.logoUrl,
     this.latitude,
@@ -227,6 +234,18 @@ abstract interface class PartnerDirectoryRepository {
 
   /// The visible store categories, in administration's order.
   Future<List<StoreCategory>> categories();
+
+  /// One store (`GET /public/stores/{id}`): the same store the list shows.
+  /// Null when the server has no such store (unknown, or one the list never
+  /// shows); any other failure throws, so "no such store" and "could not
+  /// look" stay apart. [latitude] and [longitude], the member's position, are
+  /// sent only when both are known, and only make the server add the
+  /// distance.
+  Future<DirectoryStore?> store(
+    String storeId, {
+    double? latitude,
+    double? longitude,
+  });
 }
 
 /// A grid card fed by the directory: the partner to show and open, plus what

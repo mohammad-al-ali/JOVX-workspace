@@ -49,6 +49,13 @@ class _Directory implements PartnerDirectoryRepository {
 
   @override
   Future<List<StoreCategory>> categories() async => const [];
+
+  @override
+  Future<DirectoryStore?> store(
+    String storeId, {
+    double? latitude,
+    double? longitude,
+  }) async => null;
 }
 
 class _Observer extends NavigatorObserver {
@@ -169,6 +176,83 @@ void main() {
       });
     }
 
+    group('the lines are the page\'s', () {
+      HomeOffer offer({
+        int price = 125000,
+        int member = 99000,
+        int discount = 21,
+        int points = 1000,
+        bool outOfStock = false,
+      }) => HomeOffer(
+        id: 'p1',
+        name: 'منتج',
+        storeName: 'متجر',
+        storeId: 's1',
+        price: price,
+        memberPrice: member,
+        discountPercent: discount,
+        points: points,
+        outOfStock: outOfStock,
+      );
+
+      Future<void> show(WidgetTester t, HomeOffer o) async {
+        phone(t);
+        await t.pumpWidget(sheet(offer: o));
+      }
+
+      testWidgets('an out-of-stock product shows the badge, and an available '
+          'one does not', (t) async {
+        await show(t, offer(outOfStock: true));
+        expect(find.byKey(const Key('offer-sheet-out-of-stock')), findsOne);
+        expect(find.text('غير متوفر حالياً'), findsOneWidget);
+        expect(find.text('21%'), findsOneWidget, reason: 'beside the discount');
+        await show(t, offer());
+        await t.pump();
+        expect(find.text('غير متوفر حالياً'), findsNothing);
+      });
+
+      testWidgets('a full offer shows the crossed price, the saving and the '
+          'points', (t) async {
+        await show(t, offer());
+        expect(find.textContaining('توفّر'), findsOneWidget);
+        expect(find.textContaining('تكسب'), findsOneWidget);
+        expect(find.text('21%'), findsOneWidget);
+        final crossed = find.byWidgetPredicate(
+          (w) => w is Text && w.style?.decoration == TextDecoration.lineThrough,
+        );
+        expect(crossed, findsOneWidget);
+      });
+
+      testWidgets('no saving and no points: no line at all', (t) async {
+        await show(
+          t,
+          offer(price: 99000, member: 99000, discount: 0, points: 0),
+        );
+        expect(find.textContaining('توفّر'), findsNothing);
+        expect(find.textContaining('تكسب'), findsNothing);
+      });
+
+      testWidgets('the crossed price is hidden when it equals the member '
+          'price', (t) async {
+        await show(t, offer(price: 99000, member: 99000));
+        final crossed = find.byWidgetPredicate(
+          (w) => w is Text && w.style?.decoration == TextDecoration.lineThrough,
+        );
+        expect(crossed, findsNothing);
+      });
+
+      testWidgets('the discount badge is hidden at 0%', (t) async {
+        await show(t, offer(discount: 0));
+        expect(find.text('0%'), findsNothing);
+      });
+
+      testWidgets('points at 0 hide only the points', (t) async {
+        await show(t, offer(points: 0));
+        expect(find.textContaining('توفّر'), findsOneWidget);
+        expect(find.textContaining('تكسب'), findsNothing);
+      });
+    });
+
     testWidgets('a tap on «احصل عليه» runs its action once', (t) async {
       phone(t);
       var taps = 0;
@@ -225,7 +309,7 @@ void main() {
       await t.pump();
       await t.pump(const Duration(milliseconds: 300));
       expect(
-        find.text('تعذر فتح صفحة المتجر. تحقق من الاتصال ثم حاول مرة ثانية.'),
+        find.text('تعذر فتح صفحة المتجر. تحقق من الاتصال ثم أعد المحاولة.'),
         findsOneWidget,
       );
       expect(find.byKey(ShowStoreButton.progressKey), findsNothing);
