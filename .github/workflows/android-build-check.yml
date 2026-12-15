@@ -1,0 +1,101 @@
+# Builds both apps as debug APKs on every branch push and pull request that touches their Android side,
+# so Kotlin and manifest-merge errors show up before main. Nothing is signed, published or uploaded:
+# releases only come from app-release.yml on main. The updater unit tests run too.
+name: android-build-check
+
+on:
+  pull_request:
+    paths:
+      - 'JOVX-Member/android/**'
+      - 'JOVX-Member/pubspec.*'
+      - 'JOVX-Admin/android/**'
+      - 'JOVX-Admin/pubspec.*'
+      - 'jovx_api_client/**'
+      - '.github/workflows/android-build-check.yml'
+  push:
+    branches-ignore: [main]
+    paths:
+      - 'JOVX-Member/android/**'
+      - 'JOVX-Member/pubspec.*'
+      - 'JOVX-Admin/android/**'
+      - 'JOVX-Admin/pubspec.*'
+      - 'jovx_api_client/**'
+      - '.github/workflows/android-build-check.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-build-check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.1'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: member
+            dir: JOVX-Member
+            application_id: com.jovx.app
+          - app: admin
+            dir: JOVX-Admin
+            application_id: com.jovx.admin
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Updater tests
+        working-directory: ${{ matrix.dir }}
+        run: |
+          flutter pub get
+          flutter test test/features/app_update
+
+      - name: Build debug APK
+        working-directory: ${{ matrix.dir }}
+        run: flutter build apk --debug --target-platform android-arm64
+
+      - name: Merged manifest
+        working-directory: ${{ matrix.dir }}
+        env:
+          APPLICATION_ID: ${{ matrix.application_id }}
+        run: |
+          manifest=$(find build/app/intermediates/merged_manifests/debug -name AndroidManifest.xml | head -n1)
+          if [ -z "$manifest" ]; then echo "::error::No merged manifest found"; exit 1; fi
+          echo "Merged manifest: $manifest"
+          grep -E "uses-permission|<provider|<queries|<action|mimeType" "$manifest" || true
+          fail=0
+          check() { # description, must-match pattern
+            if ! grep -q -E "$2" "$manifest"; then echo "::error::Missing in merged manifest: $1"; fail=1; fi
+          }
+          absent() { # description, must-not-match pattern
+            if grep -q -E "$2" "$manifest"; then echo "::error::Unexpected in merged manifest: $1"; fail=1; fi
+          }
+          check "the app's own file provider" "com\.jovx\.[a-z]+\.AppUpdateFileProvider|\.AppUpdateFileProvider"
+          check "the file provider authority" "${APPLICATION_ID}\.app_update"
+          check "permission to install packages" "android\.permission\.REQUEST_INSTALL_PACKAGES"
+          check "package visibility for the APK viewer" "application/vnd\.android\.package-archive"
+          absent "the open_filex file provider" "com\.crazecoder\.openfile"
+          absent "READ_MEDIA_* / READ_EXTERNAL_STORAGE" "android\.permission\.(READ_MEDIA_[A-Z_]+|READ_EXTERNAL_STORAGE)"
+          exit $fail
+
+      - name: Compiled installer class
+        working-directory: ${{ matrix.dir }}
+        run: |
+          find build/app -name 'AppUpdateInstaller*.class' | head -n 3 | tee /dev/stderr | grep -q . \
+            || { echo "::error::AppUpdateInstaller was not compiled"; exit 1; }
