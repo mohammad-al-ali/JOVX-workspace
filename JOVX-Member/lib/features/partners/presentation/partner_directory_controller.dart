@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../core/app/jovx_tab_freshness.dart';
 import '../domain/partner_directory.dart';
 
 enum PartnerDirectoryStatus {
@@ -86,7 +87,7 @@ class PartnerDirectoryController extends ChangeNotifier {
 
   /// Away from a list for longer than this, the member finds it fresh (owner
   /// decision 2026-12-14); within it, the same results stay.
-  static const staleAfter = Duration(seconds: 5);
+  static const staleAfter = jovxTabStaleAfter;
 
   final PartnerDirectoryRepository repository;
   final int Function() _randomSeed;

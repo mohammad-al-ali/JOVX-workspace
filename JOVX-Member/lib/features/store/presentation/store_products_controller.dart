@@ -2,34 +2,91 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../core/app/jovx_tab_freshness.dart';
 import '../../home/domain/home_offer.dart';
 import '../data/store_products_repository.dart';
 import '../domain/store_catalog.dart';
+
+/// One list the server was asked for: its query and the pages that arrived.
+/// Anything that makes one list different from another (a seed, one day) joins
+/// the fields here.
+class _Listing {
+  _Listing(this.query, {this.placeholder = false})
+    : next = placeholder ? null : 0;
+
+  final StoreQuery query;
+
+  /// Stands for a list nobody asked for yet, while the page is out of sight:
+  /// it has no pages, no next page, and is asked for when the page is back.
+  final bool placeholder;
+
+  /// What arrived so far, in the server's order.
+  List<HomeOffer> products = const [];
+  final shown = <String>{};
+
+  /// Where the next page starts; null when there is none to ask for.
+  int? next;
+  int? total;
+
+  /// The first page arrived.
+  bool arrived = false;
+
+  /// The list that was on screen when this one was asked for again after a
+  /// long time away. If this one's first page does not arrive, it shows again.
+  _Listing? fallback;
+}
 
 /// The Store's product list, a page at a time. The server searches, filters
 /// and orders; this only keeps what arrived and asks for the next page.
 ///
 /// The server also keeps each account's favourites; this shows what the pages
 /// said and turns a heart while its change is on the way.
+///
+/// The Store's original state is the opening list: no search text, every
+/// category, no filter, the default order. When the page's tab is left
+/// ([leave], owner decision 2026-12-15) the page goes back to it at once; the
+/// opening list is kept while the member searches or filters, so showing it
+/// again asks the server nothing. Back on the tab ([resume]) the kept list
+/// stays when the member was away [staleAfter] or less, and is asked for again
+/// after more.
 class StoreProductsController extends ChangeNotifier {
+  /// Away from the Store for longer than this, the member finds its list
+  /// fresh; within it, the same results stay. The Partners page's number.
+  static const staleAfter = jovxTabStaleAfter;
+
+  static const _opening = StoreQuery();
+
   final StoreProductsSource source;
 
   /// Where a favourite is marked; null when this list has no hearts.
   final StoreFavoritesSource? favoritesSource;
 
+  /// [clock] says what time it is, for [staleAfter]; tests pass their own.
   StoreProductsController({
     this.source = const StoreProductsRepository(),
     StoreFavoritesSource? favorites,
-  }) : favoritesSource = favorites ?? _favoritesOf(source);
+    DateTime Function()? clock,
+  }) : favoritesSource = favorites ?? _favoritesOf(source),
+       _clock = clock ?? DateTime.now;
+
+  final DateTime Function() _clock;
 
   /// The list's own source marks the favourites when it can.
   static StoreFavoritesSource? _favoritesOf(Object source) =>
       source is StoreFavoritesSource ? source : null;
 
+  _Listing _current = _Listing(_opening);
+
+  /// The opening list as the member left it for a search or a filter, kept so
+  /// leaving the tab can show it again without asking. Null when none is held.
+  _Listing? _original;
+
   /// The products shown so far, in the server's order.
-  List<HomeOffer> products = const [];
+  List<HomeOffer> get products => _current.products;
   List<StoreCategory> categories = const [];
-  StoreQuery query = const StoreQuery();
+
+  /// What the shown list is for.
+  StoreQuery get query => _current.query;
 
   /// A page is on its way.
   bool loading = false;
@@ -38,15 +95,20 @@ class StoreProductsController extends ChangeNotifier {
   bool failed = false;
 
   /// How many products the query has in all; null until the server said.
-  int? total;
+  int? get total => _current.total;
 
-  int? _next = 0;
   bool _opened = false;
   bool _disposed = false;
 
-  /// Answers for an earlier query or refresh are dropped.
+  /// Answers for an earlier query, refresh or tab visit are dropped.
   int _generation = 0;
-  final _shown = <String>{};
+
+  /// The page's tab is out of sight, since when; null while shown.
+  DateTime? _hiddenAt;
+
+  /// Counts the times the tab was left, for the answers that must not reach
+  /// a list of a later visit.
+  int _leaves = 0;
   final _favorites = <String>{};
 
   /// Products whose heart was tapped and the server has not answered yet.
@@ -64,11 +126,16 @@ class StoreProductsController extends ChangeNotifier {
     final target = favoritesSource;
     if (target == null || !_savingFavorites.add(productId)) return null;
     final favorite = !_favorites.contains(productId);
+    final leaves = _leaves;
     _mark(productId, favorite);
     _notify();
     try {
       await target.setFavorite(productId, favorite: favorite);
-      if (!favorite && query.favoritesOnly) _leaveFavoritesList(productId);
+      // Only the list the tap was made on loses the product: not one the
+      // page went back to, or asked for, after the member left the tab.
+      if (!favorite && query.favoritesOnly && leaves == _leaves) {
+        _leaveFavoritesList(productId);
+      }
       return favorite;
     } catch (_) {
       _mark(productId, !favorite);
@@ -84,21 +151,22 @@ class StoreProductsController extends ChangeNotifier {
 
   /// A product that stopped being a favourite leaves the favourites list.
   void _leaveFavoritesList(String productId) {
+    final listing = _current;
     final kept = [
-      for (final product in products)
+      for (final product in listing.products)
         if (product.id != productId) product,
     ];
-    if (kept.length == products.length) return;
-    products = kept;
+    if (kept.length == listing.products.length) return;
+    listing.products = kept;
     // The server's list is one shorter now, so its next page starts one
     // earlier.
-    final next = _next, count = total;
-    if (next != null && next > 0) _next = next - 1;
-    if (count != null && count > 0) total = count - 1;
+    final next = listing.next, count = listing.total;
+    if (next != null && next > 0) listing.next = next - 1;
+    if (count != null && count > 0) listing.total = count - 1;
   }
 
   /// Whether the server has products after the ones shown.
-  bool get hasMore => _next != null;
+  bool get hasMore => _current.next != null;
 
   /// The first page has not arrived yet.
   bool get waitingForFirstPage => products.isEmpty && loading;
@@ -109,54 +177,114 @@ class StoreProductsController extends ChangeNotifier {
     if (_opened) return;
     _opened = true;
     unawaited(_loadCategories());
-    await loadMore();
+    await _ask();
   }
 
-  /// Starts the list again from the first page, for the same query.
+  /// Starts the list again from the first page, for the same query. What was
+  /// kept of the opening list is dropped with it, and so are the hearts: the
+  /// new pages say again which products are favourites.
   Future<void> refresh() {
     _opened = true;
     unawaited(_loadCategories());
-    return _restart();
+    _original = null;
+    return _restart(query, forgetHearts: true);
   }
 
   /// Shows another search, category, filter or order from its first page.
-  Future<void> show(StoreQuery next) {
+  /// [accountChanged]: the member signed in or out, so what was kept and the
+  /// hearts belong to another account.
+  ///
+  /// A request while the page is out of sight (Home's) is answered at once;
+  /// the tab being shown afterwards finds it there and asks nothing more.
+  Future<void> show(StoreQuery next, {bool accountChanged = false}) {
     if (next == query) return Future.value();
-    query = next;
-    return _restart();
+    final current = _current;
+    if (next == _opening || accountChanged) {
+      _original = null;
+    } else if (current.query == _opening && current.arrived) {
+      // Leaving the opening list for another: keep it, for leave().
+      _original = current;
+    }
+    return _restart(next, forgetHearts: accountChanged);
   }
 
-  Future<void> _restart() {
+  Future<void> _restart(
+    StoreQuery next, {
+    bool forgetHearts = false,
+    bool keepShownOnFailure = false,
+  }) {
     _generation++;
-    products = const [];
-    total = null;
-    _shown.clear();
-    // The new pages say again which products are favourites.
-    _favorites.removeWhere((id) => !_savingFavorites.contains(id));
-    _next = 0;
+    _hiddenAt = null;
+    final before = _current;
+    _current = _Listing(next)
+      ..fallback = keepShownOnFailure && before.arrived ? before : null;
+    if (forgetHearts) {
+      _favorites.removeWhere((id) => !_savingFavorites.contains(id));
+    }
     loading = false;
     failed = false;
-    return loadMore();
+    return _ask();
   }
 
-  /// Asks for the next page; does nothing while one is on its way or when the
-  /// list has ended.
-  Future<void> loadMore() async {
-    final offset = _next;
+  /// The page left its tab (owner decision 2026-12-15): it goes back to the
+  /// opening list at once and notes when. Nothing is asked of the server: the
+  /// opening list kept for it shows again, whatever the member had narrowed
+  /// it to is dropped, and a page or a search on its way is dropped with it.
+  /// When no opening list is held (Home's request opened the Store on
+  /// another list first), the page stands empty until [resume] asks for it.
+  void leave() {
+    if (_hiddenAt != null) return;
+    _hiddenAt = _clock();
+    _leaves++;
+    // Already there: its list, and a page on its way for it, stay.
+    if (query == _opening) return;
+    _generation++;
+    loading = false;
+    failed = false;
+    _current = _original ?? _Listing(_opening, placeholder: true);
+    _original = null;
+    _notify();
+  }
+
+  /// The page's tab is shown again. After more than [staleAfter] away, or
+  /// with no list held, the opening list is asked for again from its first
+  /// page; if that page does not arrive, the list that was shown stays.
+  /// Within [staleAfter] the same results stay and nothing is asked. Nothing
+  /// is asked either when a request already started a list meanwhile.
+  Future<void> resume() async {
+    final since = _hiddenAt;
+    if (since == null) return;
+    _hiddenAt = null;
+    final current = _current;
+    if (!current.placeholder && _clock().difference(since) <= staleAfter) {
+      // The page may have been too short to look for more while parked.
+      _notify();
+      return;
+    }
+    await _restart(current.query, keepShownOnFailure: true);
+  }
+
+  /// Asks for the next page; does nothing while one is on its way, when the
+  /// list has ended, or while the page is out of sight.
+  Future<void> loadMore() => _hiddenAt != null ? Future.value() : _ask();
+
+  Future<void> _ask() async {
+    final listing = _current;
+    final offset = listing.next;
     if (loading || offset == null) return;
     final generation = _generation;
     loading = true;
     failed = false;
     _notify();
     try {
-      final page = await source.products(query, offset: offset);
+      final page = await source.products(listing.query, offset: offset);
       if (generation != _generation) return;
       // The day's order can move once while the member scrolls (a product
       // added or sold out): a product already shown is not shown twice.
-      products = [
-        ...products,
+      listing.products = [
+        ...listing.products,
         for (final product in page.offers)
-          if (_shown.add(product.id)) product,
+          if (listing.shown.add(product.id)) product,
       ];
       for (final product in page.offers) {
         // A heart that is being changed keeps what the member chose.
@@ -164,11 +292,20 @@ class StoreProductsController extends ChangeNotifier {
           _mark(product.id, product.favorite);
         }
       }
-      _next = page.nextOffset;
-      total = page.total;
+      listing.next = page.nextOffset;
+      listing.total = page.total;
+      listing.arrived = true;
+      listing.fallback = null;
     } catch (_) {
       if (generation != _generation) return;
-      failed = true;
+      final back = listing.fallback;
+      if (back != null && !listing.arrived) {
+        // Asked again after a long time away and offline: the list the
+        // member had stays.
+        _current = back;
+      } else {
+        failed = true;
+      }
     } finally {
       if (generation == _generation) {
         loading = false;
