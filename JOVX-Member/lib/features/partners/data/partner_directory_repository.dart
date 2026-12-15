@@ -134,10 +134,20 @@ class SpringPartnerDirectoryRepository
   }
 
   @override
-  Future<List<FeaturedPartner>> featured({int limit = featuredLimit}) async {
+  Future<List<FeaturedPartner>> featured({
+    int limit = featuredLimit,
+    double? latitude,
+    double? longitude,
+  }) async {
+    // The server wants both or neither.
+    final located = latitude != null && longitude != null;
     try {
       final answer = await _client.publicPartnerController
-          .publicFeaturedPartners(limit: limit.clamp(1, featuredLimit));
+          .publicFeaturedPartners(
+            limit: limit.clamp(1, featuredLimit),
+            lat: located ? latitude : null,
+            lng: located ? longitude : null,
+          );
       return [
         for (final item in answer.items ?? const <spring.FeaturedPartnerItem>[])
           ?_featured(item),
@@ -167,6 +177,9 @@ class SpringPartnerDirectoryRepository
         tier: tier,
         cityName: item.cityName ?? '',
         logoUrl: item.logoUrl,
+        // The nearest of the partner's stores; the card has no address or
+        // coordinates of its own to place it.
+        distanceMeters: item.distanceMeters,
         partnerId: item.partnerId,
         ratingAverage: item.ratingAverage?.toDouble(),
         ratingCount: item.ratingCount ?? 0,

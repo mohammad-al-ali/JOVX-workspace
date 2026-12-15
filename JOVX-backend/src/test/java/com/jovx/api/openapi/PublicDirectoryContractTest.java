@@ -22,7 +22,7 @@ class PublicDirectoryContractTest {
       "PublicStoreItem", Set.of("logoUrl", "contactPhone", "addressDetails", "latitude", "longitude",
           "description", "distanceMeters", "partnerId", "ratingAverage", "ratingCount"),
       // partnerId and the rating fields are always sent; nullable so a client generated before them keeps working.
-      "FeaturedPartnerItem", Set.of("logoUrl", "partnerId", "ratingAverage", "ratingCount"),
+      "FeaturedPartnerItem", Set.of("logoUrl", "partnerId", "ratingAverage", "ratingCount", "distanceMeters"),
       "StoreHours", Set.of("opensAt", "closesAt"),
       "PublicStorePage", Set.of(),
       "FeaturedPartnerList", Set.of());

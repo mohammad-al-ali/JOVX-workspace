@@ -61,7 +61,8 @@ class PartnerDetailsScreen extends StatefulWidget {
   /// feeds the products); until that answers, and when it finds none, the page
   /// shows the old catalog's branches and the phone's distance as before.
   /// Home's featured strip does not pass stores: its card knows one store of
-  /// the partner, without its address, pin or distance.
+  /// the partner, without its address or pin (its distance, to the nearest of
+  /// the partner's stores, is only for the card's capsule).
   final List<DirectoryStore>? springStores;
 
   /// Replaces the API-backed products of the partner in tests.

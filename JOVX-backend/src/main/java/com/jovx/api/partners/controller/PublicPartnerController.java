@@ -120,13 +120,21 @@ public class PublicPartnerController {
           + " gold partners of GET /public/stores in its default order. One card per partner with its first store and"
           + " how many stores it has in the chosen city (or in all). Fewer gold partners give fewer cards; none gives an"
           + " empty list. Each card carries its partner's id and rating like the stores list. limit is accepted from 1"
-          + " to 6 for older apps, but at most 3 cards come back. 400 INVALID_QUERY when limit is outside 1-6.")
+          + " to 6 for older apps, but at most 3 cards come back. lat and lng are optional and come together, as in"
+          + " GET /public/stores: with them every card carries distanceMeters, the whole metres from that position to"
+          + " the nearest of the stores the card stands for (the partner's stores counted in storeCount) that have a"
+          + " map point; it is null when lat and lng are absent or none of those stores has a map point. The position"
+          + " only fills distanceMeters: it never changes which partners come back or their order, and nothing about it"
+          + " is stored. 400 INVALID_QUERY when limit is outside 1-6, or for one of lat/lng alone or out of range"
+          + " (latitude within 90, longitude within 180).")
   @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
   @ApiResponse(responseCode = "400", description = "INVALID_QUERY",
       content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ApiError")))
   public FeaturedPartnerList featuredPartners(
       @RequestParam(required = false) UUID cityId,
-      @Parameter(description = "1 to 6 (default 3); at most 3 cards come back") @RequestParam(required = false) Integer limit) {
-    return directory.featuredPartners(cityId, limit);
+      @Parameter(description = "1 to 6 (default 3); at most 3 cards come back") @RequestParam(required = false) Integer limit,
+      @RequestParam(required = false) Double lat,
+      @RequestParam(required = false) Double lng) {
+    return directory.featuredPartners(cityId, limit, lat, lng);
   }
 }
