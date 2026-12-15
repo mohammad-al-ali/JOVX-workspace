@@ -15,7 +15,9 @@ import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/store/presentation/store_screen.dart';
 import '../app/jovx_controller.dart';
 import '../diagnostics/jovx_performance_telemetry.dart';
+import '../localization/jovx_shell_strings.dart';
 import '../widgets/jovx_premium_bottom_nav.dart';
+import '../widgets/jovx_snack.dart';
 
 /// The Home tab, whose page runs under the status bar.
 const homeTabIndex = 0;
@@ -27,9 +29,11 @@ const partnersTabIndex = 1;
 /// The card tab, whose green card also runs under the status bar.
 const cardTabIndex = 3;
 
-/// How many tabs the bottom bar has: Home, Partners, Store, Card. Profile is
+/// How many tab pages the shell has: Home, Partners, Store, Card. Profile is
 /// not a tab; the avatar buttons open it as a page through
-/// [JovxAppShellState.openProfile].
+/// [JovxAppShellState.openProfile]. The bar shows one button more, "watch and
+/// earn", which is no tab and has no page (owner, 2026-12-15): it only shows a
+/// notice ([JovxAppShellState.announceWatchEarn]).
 const shellTabCount = 4;
 
 final GlobalKey<JovxAppShellState> jovxAppShellKey =
@@ -264,6 +268,15 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
     );
   }
 
+  /// A tap on the bar's "watch and earn" button: a haptic and a notice like
+  /// the «امسح واربح» card's. The selected tab and the page on screen stay.
+  /// The same notice tapped again while it shows is not stacked: it stays and
+  /// its time starts again ([showJovxSnack]).
+  void announceWatchEarn() {
+    HapticFeedback.selectionClick();
+    showJovxSnack(context, JovxShellStrings.watchEarnComingSoon);
+  }
+
   void _select(int next) {
     // A tab button always brings the member back to that tab's own page, even
     // from a page opened on top of it.
@@ -352,6 +365,7 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
             : JovxPremiumBottomNav(
                 selectedIndex: index,
                 onSelected: _select,
+                onWatchEarnTap: announceWatchEarn,
                 onCardTap: _openCardSheet,
                 onCardHold: () => _select(JovxPremiumBottomNav.cardIndex),
               ),

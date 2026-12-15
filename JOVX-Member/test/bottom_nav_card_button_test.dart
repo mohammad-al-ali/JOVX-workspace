@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_api_client/jovx_api_client.dart' as spring;
 import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
@@ -11,7 +13,7 @@ import 'package:jovx_flutter_clean/features/card/presentation/card_qr_sheet.dart
 import 'package:jovx_flutter_clean/features/card/presentation/card_screen.dart';
 
 class _Calls {
-  int taps = 0, holds = 0;
+  int taps = 0, holds = 0, watchEarn = 0;
   final selected = <int>[];
 }
 
@@ -33,6 +35,7 @@ Widget _bar(
         bottomNavigationBar: JovxPremiumBottomNav(
           selectedIndex: 0,
           onSelected: calls.selected.add,
+          onWatchEarnTap: () => calls.watchEarn++,
           onCardTap: () => calls.taps++,
           onCardHold: () => calls.holds++,
         ),
@@ -74,42 +77,61 @@ MemberScanToken _code(String token, int seconds) => MemberScanToken(
 );
 
 void main() {
-  testWidgets('home and partners sit right of the card, the store left', (
-    t,
-  ) async {
-    await t.pumpWidget(_bar(_Calls()));
-    final x = [
-      for (final label in [
-        'الرئيسية',
-        'الشركاء',
-        'بطاقتي',
-        'المتجر',
-      ])
-        t.getCenter(find.text(label)).dx,
-    ];
-    expect(x, [...x]..sort((a, b) => b.compareTo(a)));
-  });
+  testWidgets(
+    'home and partners sit right of the card, the store and watch-and-earn left',
+    (t) async {
+      await t.pumpWidget(_bar(_Calls()));
+      final x = [
+        for (final label in [
+          'الرئيسية',
+          'الشركاء',
+          'بطاقتي',
+          'المتجر',
+          'شاهد واربح',
+        ])
+          t.getCenter(find.text(label)).dx,
+      ];
+      expect(x, [...x]..sort((a, b) => b.compareTo(a)));
+    },
+  );
 
-  testWidgets('the bar shows exactly four destinations, the card in the middle', (
-    t,
-  ) async {
+  testWidgets('the bar shows five buttons, the card in the middle', (t) async {
     await t.pumpWidget(_bar(_Calls()));
     final nav = find.byType(JovxPremiumBottomNav);
-    // Three tabs and the raised card button.
+    // Four buttons and the raised card button.
     expect(
       find.descendant(of: nav, matching: find.byType(InkWell)),
-      findsNWidgets(3),
+      findsNWidgets(4),
     );
     expect(_button, findsOneWidget);
-    for (final label in ['الرئيسية', 'الشركاء', 'المتجر', 'بطاقتي']) {
+    for (final label in [
+      'الرئيسية',
+      'الشركاء',
+      'المتجر',
+      'بطاقتي',
+      'شاهد واربح',
+    ]) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
-    // "Watch and earn" is hidden (owner, 2026-12-14).
-    expect(find.text('شاهد واربح'), findsNothing);
     expect(
       t.getCenter(_button).dx,
       closeTo(t.getCenter(find.byType(Scaffold)).dx, 1),
     );
+    // The four buttons of the old bar share the width equally, as before.
+    final widths = [
+      for (final label in ['الرئيسية', 'الشركاء', 'المتجر', 'شاهد واربح'])
+        t
+            .getSize(
+              find.ancestor(
+                of: find.text(label),
+                matching: find.byType(InkWell),
+              ),
+            )
+            .width,
+    ];
+    for (final w in widths) {
+      expect(w, closeTo(widths.first, .5));
+    }
   });
 
   testWidgets('the three tabs keep their page positions', (t) async {
@@ -119,6 +141,39 @@ void main() {
       await t.tap(find.text(label));
     }
     expect(calls.selected, [0, 1, 2]);
+    expect(calls.watchEarn, 0);
+  });
+
+  testWidgets(
+    'a tap on watch and earn calls its callback and selects nothing',
+    (t) async {
+      final calls = _Calls();
+      await t.pumpWidget(_bar(calls));
+      await t.tap(find.text('شاهد واربح'));
+      await t.tap(find.byIcon(Icons.ondemand_video_outlined));
+      expect(calls.watchEarn, 2);
+      expect(calls.selected, isEmpty);
+      expect([calls.taps, calls.holds], [0, 0]);
+      // It never looks selected: outlined icon, no filled one.
+      expect(find.byIcon(Icons.play_circle_fill_rounded), findsNothing);
+    },
+  );
+
+  testWidgets('watch and earn is a button that is not a selectable tab', (
+    t,
+  ) async {
+    final handle = t.ensureSemantics();
+    await t.pumpWidget(_bar(_Calls()));
+    SemanticsNode node(String label) =>
+        t.getSemantics(find.bySemanticsLabel(RegExp(label)).first);
+    final watch = node('شاهد واربح');
+    expect(watch.flagsCollection.isButton, isTrue);
+    expect(watch.flagsCollection.isSelected, ui.Tristate.none);
+    // A real tab still carries the selected state.
+    final home = node('الرئيسية');
+    expect(home.flagsCollection.isButton, isTrue);
+    expect(home.flagsCollection.isSelected, ui.Tristate.isTrue);
+    handle.dispose();
   });
 
   testWidgets('a short press is a tap', (t) async {
@@ -166,7 +221,13 @@ void main() {
     expect([calls.taps, calls.holds], [1, 0]);
   });
 
-  for (final settings in [(320.0, 1.0), (320.0, 1.6), (600.0, 1.0)]) {
+  for (final settings in [
+    (320.0, 1.0),
+    (320.0, 1.3),
+    (320.0, 1.6),
+    (320.0, 2.0),
+    (600.0, 1.0),
+  ]) {
     testWidgets('bar fits ${settings.$1} at text scale ${settings.$2}', (
       t,
     ) async {
