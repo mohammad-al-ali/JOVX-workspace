@@ -3,6 +3,7 @@ package com.jovx.api.catalog.service;
 import com.jovx.api.catalog.dto.CatalogDtos.*;
 import static com.jovx.api.catalog.model.CatalogModels.*;
 import com.jovx.api.catalog.model.CatalogModels.*;
+import com.jovx.api.catalog.model.RandomProducts;
 import com.jovx.api.catalog.model.RecommendedProducts;
 import com.jovx.api.catalog.repository.CatalogRepository;
 import com.jovx.api.common.storage.ImageProcessor;
@@ -244,20 +245,26 @@ public class CatalogService {
    *
    * <p>sort RECOMMENDED is the Store's opening order ({@link RecommendedProducts}): the same filters apply,
    * and the pages follow one another for the whole Damascus day.
+   *
+   * <p>sort RANDOM is the order of the Store's "all" tab ({@link RandomProducts}) and needs {@code seed}: an integer
+   * from 0 to 2147483647 given as text. With any other sort the seed is ignored but must still be in range, as in the
+   * stores list. A missing, out of range or non-integer seed where it is needed or given is INVALID_QUERY.
    */
   public PublicProductPage publicSearch(String text, UUID categoryId, UUID cityId, UUID storeId, Long minPrice,
-      Long maxPrice, Boolean inStockOnly, String sort, Integer offset, Integer limit) {
-    return search(null, false, text, categoryId, cityId, storeId, minPrice, maxPrice, inStockOnly, sort, offset, limit);
+      Long maxPrice, Boolean inStockOnly, String sort, String seed, Integer offset, Integer limit) {
+    return search(null, false, text, categoryId, cityId, storeId, minPrice, maxPrice, inStockOnly, sort, seed, offset,
+        limit);
   }
 
   /**
    * {@link #publicSearch} for a signed-in account, already authorized by the caller
    * ({@link MemberProductService}): every item says whether the viewer marked it as a favourite, and
-   * favouritesOnly narrows the list to those. Everything else, the recommended order included, is the same.
+   * favouritesOnly narrows the list to those. Everything else, the recommended and random orders included, is the same.
    * A null viewer is a guest: no favourites are read and no item carries the flag.
    */
   PublicProductPage search(UUID viewer, boolean favouritesOnly, String text, UUID categoryId, UUID cityId,
-      UUID storeId, Long minPrice, Long maxPrice, Boolean inStockOnly, String sort, Integer offset, Integer limit) {
+      UUID storeId, Long minPrice, Long maxPrice, Boolean inStockOnly, String sort, String seedText, Integer offset,
+      Integer limit) {
     int size = limit == null ? ProductSearch.DEFAULT_LIMIT : limit;
     int from = offset == null ? 0 : offset;
     String normalized = ArabicText.normalize(text);
@@ -267,6 +274,8 @@ public class CatalogService {
     } catch (IllegalArgumentException e) {
       throw fail(Kind.INVALID, "INVALID_QUERY");
     }
+    Long seed = seed(seedText);
+    if (order == ProductSort.RANDOM && seed == null) throw fail(Kind.INVALID, "INVALID_QUERY");
     if (size < 1 || size > ProductSearch.MAX_LIMIT || from < 0 || from > ProductSearch.MAX_OFFSET
         || normalized.length() > ProductSearch.MAX_TEXT
         || (minPrice != null && minPrice < 0) || (maxPrice != null && maxPrice < 0)
@@ -285,10 +294,12 @@ public class CatalogService {
     var ids = List.copyOf(stores.keySet());
     var minimums = ids.stream().map(id -> stores.get(id).minimumDiscountPercent()).toList();
     var pointsPercents = ids.stream().map(id -> stores.get(id).tier().pointsPercent()).toList();
-    if (order == ProductSort.RECOMMENDED) {
+    if (order == ProductSort.RECOMMENDED || order == ProductSort.RANDOM) {
       // Ranked here, not by the database: the whole filtered list in today's order, then the asked page of it.
-      var ranked = RecommendedProducts.order(repository.searchKeys(ids, minimums, pointsPercents, q, matching),
-          partners.dailyOrder(cityId), PartnerTime.today(clock).toEpochDay());
+      var keys = repository.searchKeys(ids, minimums, pointsPercents, q, matching);
+      long day = PartnerTime.today(clock).toEpochDay();
+      var ranked = order == ProductSort.RANDOM ? RandomProducts.order(keys, partners.dailyOrder(cityId), day, seed)
+          : RecommendedProducts.order(keys, partners.dailyOrder(cityId), day);
       var wanted = ranked.subList(Math.min(from, ranked.size()), Math.min(from + size, ranked.size()));
       var found = new HashMap<UUID, SearchHit>();
       for (var hit : repository.hits(ids, minimums, wanted)) found.put(hit.product().id(), hit);
@@ -298,6 +309,15 @@ public class CatalogService {
     }
     var page = repository.search(ids, minimums, pointsPercents, q, matching);
     return new PublicProductPage(page.total(), from, size, publicViews(page.hits(), stores, viewer));
+  }
+
+  /** Null when absent or blank; otherwise digits only, 0 to 2147483647, or INVALID_QUERY (as the stores list). */
+  private static Long seed(String value) {
+    if (value == null || value.isBlank()) return null;
+    if (!value.matches("[0-9]{1,10}")) throw fail(Kind.INVALID, "INVALID_QUERY");
+    long seed = Long.parseLong(value);
+    if (seed > RandomProducts.MAX_SEED) throw fail(Kind.INVALID, "INVALID_QUERY");
+    return seed;
   }
 
   /** viewer null: a guest, or a route that does not tell favourites; the flag is then left out. */

@@ -20,10 +20,11 @@ public final class CatalogModels {
   /**
    * Public product browsing order; NEWEST is the default. Prices compare the member price. SAVING_DESC is
    * the saved amount, DISCOUNT_PERCENT_DESC the saved share of the price (ties: the larger amount).
-   * RECOMMENDED is the Store's opening order ({@link RecommendedProducts}), ranked by the service.
+   * RECOMMENDED is the Store's opening order ({@link RecommendedProducts}), ranked by the service. RANDOM is the
+   * seeded random order of the Store's "all" tab ({@link RandomProducts}), ranked by the service too.
    */
   public enum ProductSort {
-    NEWEST, PRICE_ASC, PRICE_DESC, SAVING_DESC, POINTS_DESC, NAME, DISCOUNT_PERCENT_DESC, RECOMMENDED
+    NEWEST, PRICE_ASC, PRICE_DESC, SAVING_DESC, POINTS_DESC, NAME, DISCOUNT_PERCENT_DESC, RECOMMENDED, RANDOM
   }
 
   /**

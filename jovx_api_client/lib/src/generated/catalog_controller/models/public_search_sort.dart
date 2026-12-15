@@ -12,7 +12,8 @@ enum PublicSearchSortValue {
   pointsDesc("POINTS_DESC"),
   name2("NAME"),
   discountPercentDesc("DISCOUNT_PERCENT_DESC"),
-  recommended("RECOMMENDED");
+  recommended("RECOMMENDED"),
+  random("RANDOM");
 
   const PublicSearchSortValue(this.value);
   final String value;
@@ -38,6 +39,7 @@ sealed class PublicSearchSort {
   static const recommended = PublicSearchSortKnown(
     PublicSearchSortValue.recommended,
   );
+  static const random = PublicSearchSortKnown(PublicSearchSortValue.random);
   factory PublicSearchSort.fromJson(Object? json) {
     if (!(json is String)) {
       throw ArgumentError.value(json, "PublicSearchSort");
