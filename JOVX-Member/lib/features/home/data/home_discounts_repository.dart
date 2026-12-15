@@ -3,7 +3,7 @@ import 'package:jovx_api_client/jovx_api_client.dart' as spring;
 
 import '../../../core/network/api_error_bridge.dart';
 import '../../../core/network/api_providers.dart';
-import '../../member/data/member_repository.dart' show memberImageUrl;
+import '../../member/data/member_repository.dart' show memberImageUrls;
 import '../domain/home_offer.dart';
 
 /// The discounts from the Spring API. Both reads are public.
@@ -26,6 +26,7 @@ class HomeDiscountsRepository {
         ?_offer(
           id: item.productId,
           name: item.name,
+          storeId: item.storeId,
           storeName: item.storeName,
           categoryId: item.categoryId,
           categoryName: item.categoryName,
@@ -64,7 +65,9 @@ class HomeDiscountsRepository {
               ?_offer(
                 id: item.id,
                 name: item.name,
+                storeId: item.storeId,
                 storeName: item.storeName,
+                cityName: item.cityName,
                 categoryId: item.categoryId,
                 categoryName: item.categoryName,
                 price: item.priceAmount,
@@ -95,6 +98,7 @@ class HomeDiscountsRepository {
   static HomeOffer? _offer({
     required String? id,
     required String? name,
+    required String? storeId,
     required String? storeName,
     required String? categoryId,
     required String? categoryName,
@@ -103,23 +107,28 @@ class HomeDiscountsRepository {
     required int? discountPercent,
     required int? points,
     required List<String>? imageUrls,
+    String? cityName,
     String? description,
     bool? featured,
   }) {
     if (id == null || name == null || price == null || memberPrice == null) {
       return null;
     }
+    final pictures = memberImageUrls(imageUrls);
     return HomeOffer(
       id: id,
       name: name,
+      storeId: storeId?.trim() ?? '',
       storeName: storeName ?? '',
+      cityName: cityName?.trim() ?? '',
       categoryId: categoryId ?? '',
       categoryName: categoryName ?? '',
       price: price,
       memberPrice: memberPrice,
       discountPercent: discountPercent ?? 0,
       points: points ?? 0,
-      imageUrl: memberImageUrl(imageUrls?.firstOrNull),
+      imageUrl: pictures.firstOrNull ?? '',
+      imageUrls: pictures,
       description: description?.trim() ?? '',
       featured: featured ?? false,
     );

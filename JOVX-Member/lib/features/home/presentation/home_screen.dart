@@ -4,14 +4,13 @@ import 'home_savings_card.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/app/jovx_controller.dart';
 import '../../../core/diagnostics/jovx_performance_telemetry.dart';
 import '../../../core/design/jovx_colors.dart';
+import '../../../core/widgets/jovx_member_bar.dart';
 import '../../catalog/data/catalog_repository.dart';
 import '../../daily_rewards/presentation/daily_reward_home_card.dart';
-import '../../notifications/presentation/notification_bell.dart';
 import '../../ads/domain/sponsored_ads.dart';
 import '../../ads/presentation/sponsored_ad_banner.dart';
 import '../../ads/presentation/sponsored_ad_destination.dart';
@@ -35,15 +34,7 @@ class HomeScreen extends StatefulWidget {
   final JovxController controller;
   final ValueChanged<int>? onSelectTab;
 
-  /// The avatar button: opens the profile page (it is not a tab).
-  final VoidCallback? onOpenProfile;
-
-  const HomeScreen({
-    super.key,
-    required this.controller,
-    this.onSelectTab,
-    this.onOpenProfile,
-  });
+  const HomeScreen({super.key, required this.controller, this.onSelectTab});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -320,34 +311,23 @@ class _HomeScreenState extends State<HomeScreen> {
     final pointsBalance = controller.pointsBalance;
     final partnerSource = catalog?.partners ?? const <PartnerSummary>[];
 
-    return RefreshIndicator(
-      onRefresh: _refresh,
-      color: JovxColors.emerald,
-      backgroundColor: JovxColors.softWhite,
-      child: ColoredBox(
-        color: JovxColors.softWhite,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverToBoxAdapter(
-              // Light status bar icons over the green card under them.
-              child: AnnotatedRegion<SystemUiOverlayStyle>(
-                value: SystemUiOverlayStyle.light.copyWith(
-                  statusBarColor: Colors.transparent,
-                ),
+    // The member bar (wordmark, account, bell) is pinned over the green card;
+    // the card keeps the room under it, so its height is unchanged.
+    return JovxBarOverGreen(
+      child: RefreshIndicator(
+        onRefresh: _refresh,
+        color: JovxColors.emerald,
+        backgroundColor: JovxColors.softWhite,
+        child: ColoredBox(
+          color: JovxColors.softWhite,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(
                 child: HomeSavingsCard(
                   fullBleed: true,
                   topInset: MediaQuery.paddingOf(context).top,
-                  header: HomeV3Header(
-                    onDark: true,
-                    avatarUrl: member?.avatarUrl ?? '',
-                    notificationBell: NotificationBell(
-                      onDark: true,
-                      controller: controller,
-                      initialLoadDelay: const Duration(milliseconds: 1100),
-                    ),
-                    onProfileTap: widget.onOpenProfile,
-                  ),
+                  header: const SizedBox(height: jovxMemberBarHeight),
                   personalSavings: savings?.personalSavings ?? 0,
                   familySavings: savings?.totalSavings ?? 0,
                   cardPrice: member?.cardPrice,
@@ -376,49 +356,51 @@ class _HomeScreenState extends State<HomeScreen> {
                       : null,
                 ),
               ),
-            ),
-            SliverSafeArea(
-              top: false,
-              bottom: false,
-              sliver: SliverPadding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
-                sliver: SliverList(
-                  delegate: SliverChildListDelegate.fixed([
-                    const SizedBox(height: 16),
-                    SponsoredAdBanner(
-                      controller: homeAds,
-                      padding: const EdgeInsets.only(bottom: 16),
-                      onOpen: (ad) => openSponsoredAd(context, controller, ad),
-                    ),
-                    const DailyRewardHomeCard(),
-                    HomeDiscountsSection(
-                      controller: discounts,
-                      onSeeAll: () {
-                        StoreScreen.requestBiggestDiscount();
-                        widget.onSelectTab?.call(2);
-                      },
-                    ),
-                    HomeFeaturedPartnersSection(
-                      controller: featuredPartners,
-                      favourites: controller.partnerFavourites,
-                      catalogPartners: partnerSource,
-                      onPartnerTap: _openPartner,
-                      onSeeAll: () {
-                        PartnersScreen.showFeaturedRequest.value = true;
-                        widget.onSelectTab?.call(1);
-                      },
-                    ),
-                    const SizedBox(height: 22),
-                    HomeV3DiscoveryStrip(
-                      locating: nearby.locating,
-                      onShowNearest: () => _showNearest(nearby.showNearest),
-                      onSeeAll: () => _showNearest(nearby.seeAll),
-                    ),
-                  ]),
+              SliverSafeArea(
+                top: false,
+                bottom: false,
+                sliver: SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+                  sliver: SliverList(
+                    delegate: SliverChildListDelegate.fixed([
+                      const SizedBox(height: 16),
+                      SponsoredAdBanner(
+                        controller: homeAds,
+                        padding: const EdgeInsets.only(bottom: 16),
+                        onOpen: (ad) =>
+                            openSponsoredAd(context, controller, ad),
+                      ),
+                      const DailyRewardHomeCard(),
+                      HomeDiscountsSection(
+                        controller: discounts,
+                        appController: controller,
+                        onSeeAll: () {
+                          StoreScreen.requestBiggestDiscount();
+                          widget.onSelectTab?.call(2);
+                        },
+                      ),
+                      HomeFeaturedPartnersSection(
+                        controller: featuredPartners,
+                        favourites: controller.partnerFavourites,
+                        catalogPartners: partnerSource,
+                        onPartnerTap: _openPartner,
+                        onSeeAll: () {
+                          PartnersScreen.showFeaturedRequest.value = true;
+                          widget.onSelectTab?.call(1);
+                        },
+                      ),
+                      const SizedBox(height: 22),
+                      HomeV3DiscoveryStrip(
+                        locating: nearby.locating,
+                        onShowNearest: () => _showNearest(nearby.showNearest),
+                        onSeeAll: () => _showNearest(nearby.seeAll),
+                      ),
+                    ]),
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

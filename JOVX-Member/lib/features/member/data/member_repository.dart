@@ -155,6 +155,13 @@ String memberImageUrl(String? url, {String? baseUrl}) {
   return '${baseUrl ?? ApiConfig.baseUrl}$value';
 }
 
+/// Every picture of a product as the image widgets need them, in the
+/// server's order; blank entries are left out.
+List<String> memberImageUrls(List<String>? urls, {String? baseUrl}) => [
+  for (final url in urls ?? const <String>[])
+    if (url.trim().isNotEmpty) memberImageUrl(url, baseUrl: baseUrl),
+];
+
 /// The server's term state and card status as the status text the screens know.
 String memberStatusFromProfile(spring.MemberProfile profile) {
   if (profile.card?.status?.toJson() == 'SUSPENDED') return 'suspended';

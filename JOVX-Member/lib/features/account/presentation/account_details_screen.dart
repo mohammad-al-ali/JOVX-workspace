@@ -1,4 +1,5 @@
 import '../../../core/localization/jovx_birth_date_strings.dart';
+import '../../../core/widgets/jovx_member_bar.dart';
 import '../../../core/widgets/jovx_snack.dart';
 import '../../../core/storage/session_store.dart';
 import 'package:flutter/material.dart';
@@ -93,8 +94,8 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
     final data = details;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('بياناتي الشخصية'),
+      appBar: JovxMemberBar(
+        title: 'بياناتي الشخصية',
         actions: [
           IconButton(
             tooltip: 'تحديث',

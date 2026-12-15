@@ -17,6 +17,7 @@ import com.jovx.api.partners.model.PartnerModels.StoreHours;
 import com.jovx.api.partners.model.PartnerTiers;
 import com.jovx.api.partners.model.StoreOpening;
 import com.jovx.api.partners.repository.PartnerRepository;
+import com.jovx.api.security.api.PhoneNumbers;
 import java.time.Clock;
 import java.util.*;
 import org.springframework.context.annotation.Profile;
@@ -138,16 +139,48 @@ public class PartnerDirectoryService {
     var page = ordered.stream().skip(from).limit(size).toList();
     var hours = allHours != null ? allHours : repository.hoursOf(page.stream().map(DirectoryStore::id).toList());
     var rated = ratingsOf(page.stream().map(DirectoryStore::partnerId).toList());
-    var items = page.stream().map(r -> {
-      var rating = rated.get(r.partnerId());
-      return new PublicStoreItem(r.id(), r.name(), r.categoryId(), r.category(),
-          r.discountPercent(), r.tier().name(), r.tier().pointsPercent(), null, r.contactPhone(), r.cityId(),
-          r.cityName(), r.addressName(), r.addressDetails(), r.latitude(), r.longitude(), r.description(),
-          hours.getOrDefault(r.id(), List.of()), lat == null ? null : distance(r, lat, lng), r.partnerId(),
-          rating == null ? null : rating.average(), rating == null ? 0 : rating.count(),
-          viewerFavourites == null ? null : viewerFavourites.contains(r.partnerId()));
-    }).toList();
+    var items = page.stream().map(r -> item(r, hours.getOrDefault(r.id(), List.of()), rated.get(r.partnerId()),
+        viewerFavourites == null ? null : viewerFavourites.contains(r.partnerId()), lat, lng)).toList();
     return new PublicStorePage(ordered.size(), from, size, today, items);
+  }
+
+  /**
+   * One store, exactly as the list shows it: the same item, for a store the list would show (active store of an
+   * active partner). An unknown id and a store the list never shows are STORE_NOT_FOUND. lat and lng come together,
+   * are checked as in the list, and fill distanceMeters; without them it is null. Reads that one store, its hours
+   * and its partner's rating, not the whole directory.
+   */
+  public PublicStoreItem store(UUID id, Double lat, Double lng) {
+    checkPosition(lat, lng);
+    var stored = repository.directoryRow(Objects.requireNonNull(id))
+        .orElseThrow(() -> new DomainException(Kind.NOT_FOUND, "STORE_NOT_FOUND"));
+    var row = rows(List.of(stored), PartnerTiers.today(clock)).getFirst();
+    var hours = repository.hoursOf(List.of(row.id())).getOrDefault(row.id(), List.of());
+    return item(row, hours, ratingsOf(List.of(row.partnerId())).get(row.partnerId()), null, lat, lng);
+  }
+
+  /** The one place a directory store becomes an item, for the list and for the single-store read. */
+  private static PublicStoreItem item(
+      DirectoryStore r, List<StoreHours> hours, RatingSummary rating, Boolean favourite, Double lat, Double lng) {
+    return new PublicStoreItem(r.id(), r.name(), r.categoryId(), r.category(),
+        r.discountPercent(), r.tier().name(), r.tier().pointsPercent(), null, r.contactPhone(),
+        whatsappPhone(r.contactPhone()), r.cityId(), r.cityName(), r.addressName(), r.addressDetails(), r.latitude(),
+        r.longitude(), r.description(), hours, lat == null ? null : distance(r, lat, lng), r.partnerId(),
+        rating == null ? null : rating.average(), rating == null ? 0 : rating.count(), favourite);
+  }
+
+  /**
+   * The contact phone in E.164 for a WhatsApp link, by the security module's one phone rule (no country code means
+   * Syrian). Null when there is no contact phone, or it is not a valid number: a bad stored value must never fail
+   * the list or the store read, and it is left as stored.
+   */
+  static String whatsappPhone(String contactPhone) {
+    if (contactPhone == null || contactPhone.isBlank()) return null;
+    try {
+      return PhoneNumbers.normalize(contactPhone);
+    } catch (IllegalArgumentException invalid) {
+      return null;
+    }
   }
 
   /**

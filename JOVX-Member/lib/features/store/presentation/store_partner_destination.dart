@@ -34,6 +34,7 @@ PartnerDetailsScreen storePartnerPage(
     tier: section.tier,
     userLatitude: controller.userLatitude,
     userLongitude: controller.userLongitude,
+    initialTab: PartnerPageTab.store,
   );
 }
 
@@ -60,10 +61,8 @@ PartnerSummary _partnerOf(StoreSection section) => PartnerSummary(
   ],
 );
 
-/// Opens the partner's page from a section's «عرض الكل».
-///
-/// This is the one place the Store opens a partner: another change opens the
-/// partner page directly on its «المتجر» tab, and only this call moves to it.
+/// Opens the partner's page on its «المتجر» tab from a section's «عرض الكل».
+/// This is the one place the Store opens a partner.
 void openStorePartner(
   BuildContext context,
   JovxController controller,

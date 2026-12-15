@@ -8,19 +8,18 @@ import '../../../core/diagnostics/jovx_performance_telemetry.dart';
 import '../../../core/localization/jovx_store_strings.dart';
 import '../../../core/network/jovx_api.dart' show JovxApiException;
 import '../../../core/widgets/jovx_snack.dart';
-import '../../../core/widgets/jovx_v3_chrome.dart';
+import '../../../core/widgets/jovx_member_bar.dart';
 import '../../ads/domain/sponsored_ads.dart';
 import '../../ads/presentation/sponsored_ad_banner.dart';
 import '../../ads/presentation/sponsored_ad_destination.dart';
 import '../../ads/presentation/sponsored_ads_controller.dart';
 import '../../home/domain/home_offer.dart';
-import '../../home/presentation/home_offer_sheet.dart';
-import '../../notifications/presentation/notification_bell.dart';
 import '../../partners/presentation/widgets/partners_tier_sections.dart';
 import '../../points/presentation/points_screen.dart';
 import '../data/store_products_repository.dart';
 import '../domain/store_catalog.dart';
 import '../domain/store_sections.dart';
+import 'product_sheet_launcher.dart';
 import 'store_grid_layout.dart';
 import 'store_member_gate.dart';
 import 'store_modern_widgets.dart';
@@ -282,7 +281,8 @@ class _StoreScreenState extends State<StoreScreen> {
   void _openStorePartner(BuildContext context, StoreSection section) =>
       openStorePartner(context, widget.controller, section);
 
-  void _openProduct(HomeOffer product) => showHomeOfferSheet(context, product);
+  void _openProduct(HomeOffer product) =>
+      showProductSheet(context, product, controller: widget.controller);
 
   Future<void> _toggleFavoritesOnly() async {
     if (!widget.controller.loggedIn) {
@@ -398,8 +398,6 @@ class _StoreScreenState extends State<StoreScreen> {
       });
 
       final top = <Widget>[
-        JovxV3BrandRow(end: NotificationBell(controller: widget.controller)),
-        const SizedBox(height: 8),
         JovxStoreSearchBar(
           controller: search,
           onChanged: _onSearch,
@@ -497,46 +495,58 @@ class _StoreScreenState extends State<StoreScreen> {
         ],
       ];
 
-      return RefreshIndicator(
-        onRefresh: () => Future.wait([store.refresh(), ads.load()]),
-        child: CustomScrollView(
-          controller: scroll,
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-              sliver: SliverList(delegate: SliverChildListDelegate(top)),
-            ),
-            if (!empty && store.showsSections)
-              for (final section in store.sections) ..._sectionSlivers(section)
-            else if (!empty)
-              _productGrid(products),
-            // The list asked again after a long time away is on its way while
-            // the old one shows: that is no "more" row.
-            if (!empty &&
-                ((store.loading && !store.refreshing) || store.failed))
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 16),
-                  child: Center(
-                    child: store.failed
-                        ? TextButton.icon(
-                            key: const Key('store-more-retry'),
-                            onPressed: store.loadMore,
-                            icon: const Icon(Icons.refresh),
-                            label: const Text(JovxStoreStrings.moreFailed),
-                          )
-                        : const SizedBox.square(
-                            key: Key('store-more-loading'),
-                            dimension: 26,
-                            child: CircularProgressIndicator(strokeWidth: 2.5),
-                          ),
+      return Column(
+        children: [
+          const JovxMemberBar(),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: () => Future.wait([store.refresh(), ads.load()]),
+              child: CustomScrollView(
+                controller: scroll,
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+                    sliver: SliverList(delegate: SliverChildListDelegate(top)),
                   ),
-                ),
+                  if (!empty && store.showsSections)
+                    for (final section in store.sections)
+                      ..._sectionSlivers(section)
+                  else if (!empty)
+                    _productGrid(products),
+                  // The list asked again after a long time away is on its way while
+                  // the old one shows: that is no "more" row.
+                  if (!empty &&
+                      ((store.loading && !store.refreshing) || store.failed))
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 16),
+                        child: Center(
+                          child: store.failed
+                              ? TextButton.icon(
+                                  key: const Key('store-more-retry'),
+                                  onPressed: store.loadMore,
+                                  icon: const Icon(Icons.refresh),
+                                  label: const Text(
+                                    JovxStoreStrings.moreFailed,
+                                  ),
+                                )
+                              : const SizedBox.square(
+                                  key: Key('store-more-loading'),
+                                  dimension: 26,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.5,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ),
+                  const SliverToBoxAdapter(child: SizedBox(height: 110)),
+                ],
               ),
-            const SliverToBoxAdapter(child: SizedBox(height: 110)),
-          ],
-        ),
+            ),
+          ),
+        ],
       );
     },
   );

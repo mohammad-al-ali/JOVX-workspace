@@ -879,6 +879,7 @@ void main() {
       expect(page.userLatitude, 33.5);
       expect(page.userLongitude, 36.3);
       expect(page.controller, controller);
+      expect(page.initialTab, PartnerPageTab.store);
     });
 
     test("uses the old catalog's partner when one owns a store", () {

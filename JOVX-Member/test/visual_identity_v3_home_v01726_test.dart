@@ -12,7 +12,7 @@ void main() {
     expect(colors, contains('0xFFC9F1E6'));
     expect(colors, contains('0xFFE4A93A'));
     expect(home, contains("import 'home_v3_widgets.dart';"));
-    expect(home, contains('HomeV3Header('));
+    expect(home, contains('JovxBarOverGreen('));
     expect(home, contains('DailyRewardHomeCard('));
     expect(home, isNot(contains('HomeV3OrderStrip(')));
     expect(home, isNot(contains('orderStore.loadOrders')));

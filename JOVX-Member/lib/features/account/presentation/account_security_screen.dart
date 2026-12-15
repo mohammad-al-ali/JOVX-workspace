@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'sensitive_account_route.dart';
+import '../../../core/widgets/jovx_member_bar.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/localization/jovx_security_strings.dart';
 
@@ -33,9 +35,7 @@ class AccountSecurityScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: JovxColors.softWhite,
-      appBar: AppBar(
-        title: const Text('الأمان والخصوصية'),
-      ),
+      appBar: const JovxMemberBar(title: 'الأمان والخصوصية'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 30),
         children: [
@@ -46,14 +46,12 @@ class AccountSecurityScreen extends StatelessWidget {
               title: const Text(JovxSecurityStrings.changePinTitle),
               subtitle: const Text(JovxSecurityStrings.changePinSubtitle),
               trailing: const Icon(Icons.chevron_left),
-              onTap: () => Navigator.push(
+              onTap: () => pushSensitiveAccountPage<void>(
                 context,
-                MaterialPageRoute(
-                  builder: (_) => ChangePinScreen(
-                    identifier: identifier,
-                    repository: pinRepository,
-                    onPinChanged: onPinChanged,
-                  ),
+                ChangePinScreen(
+                  identifier: identifier,
+                  repository: pinRepository,
+                  onPinChanged: onPinChanged,
                 ),
               ),
             ),
@@ -89,11 +87,9 @@ class AccountSecurityScreen extends StatelessWidget {
                     ),
                   ),
                   trailing: const Icon(Icons.chevron_left),
-                  onTap: () => Navigator.push(
+                  onTap: () => pushSensitiveAccountPage<void>(
                     context,
-                    MaterialPageRoute(
-                      builder: (_) => const AccountDeletionScreen(),
-                    ),
+                    const AccountDeletionScreen(),
                   ),
                 ),
               ],

@@ -19,7 +19,7 @@ import 'package:jovx_flutter_clean/core/network/jovx_api.dart'
 import 'package:jovx_flutter_clean/features/partners/domain/partner_directory.dart';
 import 'package:jovx_flutter_clean/features/partners/domain/partner_favourites_repository.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/partner_directory_controller.dart';
-import 'package:jovx_flutter_clean/features/partners/presentation/partner_tier_frame.dart';
+import 'package:jovx_flutter_clean/features/partners/presentation/partner_tier_card_painter.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/partner_details_screen.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/partners_screen.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/widgets/partners_map_sheet.dart';
@@ -309,6 +309,13 @@ class _Directory implements PartnerDirectoryRepository {
     categoriesAsked++;
     return categoryList;
   }
+
+  @override
+  Future<DirectoryStore?> store(
+    String storeId, {
+    double? latitude,
+    double? longitude,
+  }) async => null;
 }
 
 /// A server with no favourites, so a page test never reaches the network.
@@ -376,6 +383,13 @@ class _Shifting implements PartnerDirectoryRepository {
 
   @override
   Future<List<StoreCategory>> categories() async => const [];
+
+  @override
+  Future<DirectoryStore?> store(
+    String storeId, {
+    double? latitude,
+    double? longitude,
+  }) async => null;
 }
 
 void main() {
@@ -405,6 +419,103 @@ void main() {
       expect(page.items.map((s) => s.tier), [PartnerTier.gold, null]);
       expect(page.items.first.distanceKm, 1.2);
       expect(query.containsKey('q'), isFalse);
+    });
+
+    test('keeps the address details of a store, trimmed', () async {
+      final (repository, _) = _api(
+        (_) => (
+          200,
+          {
+            'total': 2,
+            'offset': 0,
+            'limit': 50,
+            'items': [
+              {..._item('a'), 'addressDetails': ' بجانب الصيدلية '},
+              _item('b'),
+            ],
+          },
+        ),
+      );
+      final page = await repository.stores();
+      expect(page.items.first.addressDetails, 'بجانب الصيدلية');
+      expect(page.items.last.addressDetails, isEmpty);
+    });
+
+    test('keeps the WhatsApp phone of a store, trimmed, empty when absent', () async {
+      final (repository, _) = _api(
+        (_) => (
+          200,
+          {
+            'total': 2,
+            'offset': 0,
+            'limit': 50,
+            'items': [
+              {..._item('a'), 'whatsappPhone': ' +963944123456 '},
+              _item('b'),
+            ],
+          },
+        ),
+      );
+      final page = await repository.stores();
+      expect(page.items.first.whatsappPhone, '+963944123456');
+      expect(page.items.last.whatsappPhone, isEmpty);
+    });
+
+    group('one store', () {
+      test('reads the store from its own route, with its WhatsApp phone', () async {
+        final (repository, server) = _api(
+          (_) => (
+            200,
+            {
+              ..._item('s1', tier: 'GOLD', distance: 900),
+              'whatsappPhone': '+963944123456',
+              'addressDetails': 'بجانب الصيدلية',
+            },
+          ),
+        );
+        final store = await repository.store('s1');
+        expect(server.requests.single.path, '/api/v1/public/stores/s1');
+        expect(store?.id, 's1');
+        expect(store?.tier, PartnerTier.gold);
+        expect(store?.whatsappPhone, '+963944123456');
+        expect(store?.addressDetails, 'بجانب الصيدلية');
+        expect(store?.distanceMeters, 900);
+      });
+
+      test('sends the position only when both halves are known', () async {
+        final (repository, server) = _api((_) => (200, _item('s1')));
+        await repository.store('s1', latitude: 33.5, longitude: 36.3);
+        await repository.store('s1', latitude: 33.5);
+        await repository.store('s1', longitude: 36.3);
+        await repository.store('s1');
+        expect(server.requests[0].queryParameters, {'lat': 33.5, 'lng': 36.3});
+        for (final request in server.requests.skip(1)) {
+          expect(request.queryParameters, isEmpty);
+        }
+      });
+
+      test('STORE_NOT_FOUND is "no such store"', () async {
+        final (repository, _) = _api(
+          (_) => (404, {'code': 'STORE_NOT_FOUND'}),
+        );
+        expect(await repository.store('missing'), isNull);
+      });
+
+      test('any other failure throws, also a 404 of a server without the '
+          'route', () async {
+        for (final answer in [
+          (500, {'code': 'INTERNAL_ERROR'}),
+          (404, {'code': 'NOT_FOUND'}),
+          (400, {'code': 'INVALID_QUERY'}),
+        ]) {
+          final (repository, _) = _api((_) => answer);
+          await expectLater(
+            repository.store('s1'),
+            throwsA(isA<JovxApiException>()),
+            reason: '${answer.$1}',
+          );
+        }
+      });
     });
 
     test('sends the search text, trimmed, as q', () async {
@@ -1826,23 +1937,26 @@ void main() {
         ]),
       );
       expect(find.text('متجر r'), findsOneWidget);
-      // Gold, silver and bronze in their frames; regular has none, and there
-      // is no tier pill any more.
+      // Gold, silver and bronze have their metal card, with the tier's name on
+      // its tab; regular has neither.
       for (final tier in ['gold', 'silver', 'bronze']) {
         expect(
-          find.byKey(ValueKey('partner-tier-frame-$tier')),
+          find.byKey(ValueKey('partner-tier-card-$tier')),
           findsOneWidget,
         );
       }
-      expect(find.byType(PartnerTierFrame), findsNWidgets(3));
+      for (final name in ['ذهبي', 'فضي', 'برونزي']) {
+        expect(find.text(name), findsOneWidget);
+      }
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('partner-card-r')),
-          matching: find.byType(PartnerTierFrame),
+          matching: find.byWidgetPredicate(
+            (w) => w is CustomPaint && w.painter is PartnerTierCardPainter,
+          ),
         ),
         findsNothing,
       );
-      expect(find.text('ذهبي'), findsNothing);
       expect(find.textContaining('عملياتك'), findsNothing);
       expect(find.textContaining('اكتشف شركاء'), findsNothing);
 
@@ -2167,15 +2281,15 @@ void main() {
         expect(latitude, 33.5);
         // Stores without coordinates last, as the server orders them.
         expect(shownNames(tester), ['متجر near', 'متجر far', 'متجر none']);
-        // The distance is the card's capsule when known; the subtitle under
-        // the name is the category only.
+        // A regular card has the distance in a capsule, a tier card on the
+        // line under the name.
         expect(find.text('يبعد 1.2 كم'), findsOneWidget);
-        expect(find.text('يبعد 9.0 كم'), findsOneWidget);
+        expect(find.textContaining('9.0 كم'), findsOneWidget);
+        expect(find.text('يبعد 9.0 كم'), findsNothing);
         expect(
           find.byKey(const Key('partner-card-distance')),
           findsNWidgets(2),
         );
-        expect(find.textContaining(' · '), findsNothing);
         expect(
           find.descendant(
             of: find.byKey(const Key('partners-sort')),

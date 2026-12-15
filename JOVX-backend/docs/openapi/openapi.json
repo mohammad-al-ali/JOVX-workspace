@@ -12758,6 +12758,104 @@
         }
       }
     },
+    "/api/v1/public/stores/{storeId}" : {
+      "get" : {
+        "tags" : [ "public-partner-controller" ],
+        "summary" : "One store of the directory",
+        "description" : "Public. The same item GET /api/v1/public/stores lists for this store, for a store that list would show (an active store of an active partner), with the tier in force today, the partner's id and rating, the weekly hours and whatsappPhone. lat and lng come together and fill distanceMeters; without them it is null. 404 STORE_NOT_FOUND for an unknown id and for a store the list never shows (suspended, pending, or of a partner that is not active). 400 INVALID_QUERY for one of lat/lng alone, a value out of range, or an id that is not a UUID. Not cached, like the list.",
+        "operationId" : "publicStore",
+        "parameters" : [ {
+          "name" : "storeId",
+          "in" : "path",
+          "description" : "The store's id, as in the stores list",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "lat",
+          "in" : "query",
+          "description" : "Latitude, -90 to 90; only together with lng",
+          "required" : false,
+          "schema" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }, {
+          "name" : "lng",
+          "in" : "query",
+          "description" : "Longitude, -180 to 180; only together with lat",
+          "required" : false,
+          "schema" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicStoreItem"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "INVALID_QUERY",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "STORE_NOT_FOUND",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/public/stores/{storeId}/products" : {
       "get" : {
         "tags" : [ "catalog-controller" ],
@@ -22122,6 +22220,11 @@
           },
           "contactPhone" : {
             "type" : [ "string", "null" ]
+          },
+          "whatsappPhone" : {
+            "type" : [ "string", "null" ],
+            "description" : "The store's contact phone in E.164 form, ready for https://wa.me/ (without the plus). Null when the store has no contact phone or it is not a valid number. Never the partner's login phone.",
+            "example" : "+963944123456"
           },
           "cityId" : {
             "type" : "string",

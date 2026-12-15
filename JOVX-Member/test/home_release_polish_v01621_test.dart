@@ -6,7 +6,7 @@ void main() {
     final home = File('lib/features/home/presentation/home_screen.dart').readAsStringSync();
     final widgets = File('lib/features/home/presentation/home_v3_widgets.dart').readAsStringSync();
 
-    expect(home, contains('HomeV3Header('));
+    expect(home, contains('JovxBarOverGreen('));
     expect(home, contains('HomeV3DiscoveryStrip('));
     expect(widgets, contains('class HomeV3DiscoveryStrip'));
     expect(home, contains('DailyRewardHomeCard('));

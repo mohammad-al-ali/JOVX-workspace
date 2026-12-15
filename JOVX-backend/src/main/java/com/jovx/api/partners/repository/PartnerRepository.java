@@ -25,6 +25,17 @@ public final class PartnerRepository {
           + "s.address_details,s.contact_phone,s.latitude,s.longitude,s.description,s.logo_key,"
           + "s.status FROM partner_stores s JOIN categories k ON k.id=s.category_id"
           + " JOIN cities c ON c.id=s.city_id JOIN addresses a ON a.id=s.address_id ";
+  /**
+   * The public directory's store read, up to and including the visibility rule: an active store of an active partner.
+   * Shared by the list read and the one-store read so the two can never disagree on what is visible.
+   */
+  private static final String DIRECTORY_SELECT =
+      "SELECT s.id,s.partner_id,s.name,s.category_id,k.name,p.minimum_discount_percent,"
+          + "p.tier,p.tier_until,p.tier_since,s.contact_phone,s.city_id,c.name,a.name,"
+          + "s.address_details,s.latitude,s.longitude,s.description FROM partner_stores s"
+          + " JOIN partner_owners p ON p.id=s.partner_id JOIN categories k ON k.id=s.category_id"
+          + " JOIN cities c ON c.id=s.city_id JOIN addresses a ON a.id=s.address_id"
+          + " WHERE s.status='ACTIVE' AND p.status='ACTIVE'";
   private final JdbcTemplate jdbc;
 
   public PartnerRepository(DataSource source) {
@@ -338,14 +349,7 @@ public final class PartnerRepository {
    */
   public List<DirectoryRow> directoryRows(
       String text, UUID city, UUID category, Collection<UUID> sellingText) {
-    var sql =
-        new StringBuilder(
-            "SELECT s.id,s.partner_id,s.name,s.category_id,k.name,p.minimum_discount_percent,"
-                + "p.tier,p.tier_until,p.tier_since,s.contact_phone,s.city_id,c.name,a.name,"
-                + "s.address_details,s.latitude,s.longitude,s.description FROM partner_stores s"
-                + " JOIN partner_owners p ON p.id=s.partner_id JOIN categories k ON k.id=s.category_id"
-                + " JOIN cities c ON c.id=s.city_id JOIN addresses a ON a.id=s.address_id"
-                + " WHERE s.status='ACTIVE' AND p.status='ACTIVE'");
+    var sql = new StringBuilder(DIRECTORY_SELECT);
     var args = new ArrayList<Object>();
     if (city != null) {
       sql.append(" AND s.city_id=?");
@@ -371,28 +375,38 @@ public final class PartnerRepository {
       }
       sql.append(")");
     }
-    return jdbc.query(
-        sql.toString(),
-        (r, i) ->
-            new DirectoryRow(
-                UUID.fromString(r.getString(1).strip()),
-                UUID.fromString(r.getString(2).strip()),
-                r.getString(3),
-                UUID.fromString(r.getString(4).strip()),
-                r.getString(5),
-                r.getBigDecimal(6),
-                r.getString(7),
-                r.getObject(8, java.time.LocalDate.class),
-                r.getTimestamp(9) == null ? null : r.getTimestamp(9).toInstant(),
-                r.getString(10),
-                UUID.fromString(r.getString(11).strip()),
-                r.getString(12),
-                r.getString(13),
-                r.getString(14),
-                r.getBigDecimal(15),
-                r.getBigDecimal(16),
-                r.getString(17)),
-        args.toArray());
+    return jdbc.query(sql.toString(), PartnerRepository::mapDirectoryRow, args.toArray());
+  }
+
+  /**
+   * One store as {@link #directoryRows} reads it, with the same columns and the same visibility (active store of an
+   * active partner); empty for an unknown id and for a store the list never shows.
+   */
+  public Optional<DirectoryRow> directoryRow(UUID store) {
+    return jdbc.query(DIRECTORY_SELECT + " AND s.id=?", PartnerRepository::mapDirectoryRow, store.toString())
+        .stream()
+        .findFirst();
+  }
+
+  private static DirectoryRow mapDirectoryRow(ResultSet r, int row) throws SQLException {
+    return new DirectoryRow(
+        UUID.fromString(r.getString(1).strip()),
+        UUID.fromString(r.getString(2).strip()),
+        r.getString(3),
+        UUID.fromString(r.getString(4).strip()),
+        r.getString(5),
+        r.getBigDecimal(6),
+        r.getString(7),
+        r.getObject(8, java.time.LocalDate.class),
+        r.getTimestamp(9) == null ? null : r.getTimestamp(9).toInstant(),
+        r.getString(10),
+        UUID.fromString(r.getString(11).strip()),
+        r.getString(12),
+        r.getString(13),
+        r.getString(14),
+        r.getBigDecimal(15),
+        r.getBigDecimal(16),
+        r.getString(17));
   }
 
   /** Weekly hours of the given stores, in one query. */

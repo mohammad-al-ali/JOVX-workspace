@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/widgets/jovx_member_bar.dart';
 import '../../../core/network/jovx_api.dart';
 import '../data/support_repository.dart';
 import '../domain/support_models.dart';
@@ -55,8 +56,8 @@ class _SupportScreenState extends State<SupportScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: JovxColors.softWhite,
-      appBar: AppBar(
-        title: const Text('خدمة العملاء'),
+      appBar: JovxMemberBar(
+        title: 'خدمة العملاء',
         actions: [
           IconButton(
             tooltip: 'تحديث',
@@ -434,8 +435,8 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
 
     return Scaffold(
       backgroundColor: JovxColors.softWhite,
-      appBar: AppBar(
-        title: Text(ticket?.subject ?? widget.fallbackSubject),
+      appBar: JovxMemberBar(
+        title: ticket?.subject ?? widget.fallbackSubject,
         actions: [
           IconButton(
             tooltip: 'تحديث',

@@ -9,7 +9,7 @@ void main() {
     expect(store, contains('JovxStoreSearchBar'));
     expect(store, contains('showStoreFilterSheet'));
     expect(store, contains('JovxStoreProductCard'));
-    expect(store, contains('JovxV3BrandRow'));
+    expect(store, contains('JovxMemberBar'));
     expect(store, isNot(contains('MyOrdersEntryScreen')), reason: 'sale is at the partner: no orders entry on the Store');
     expect(store, isNot(contains('DukanComingSoonCard')));
     expect(widgets, contains('StoreFilterState'));

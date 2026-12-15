@@ -111,6 +111,9 @@ class PartnerTierHttpTest {
     store("عادي", 3, null, null, "30");
     when(partnerRepository.directoryRows(any(), any(), any(), any())).thenReturn(rows);
     when(partnerRepository.hoursOf(any())).thenReturn(Map.of());
+    // The one-store read sees what the list sees; a store missing from rows is one the list hides.
+    when(partnerRepository.directoryRow(any())).thenAnswer(call ->
+        rows.stream().filter(r -> r.id().equals(call.getArgument(0))).findFirst());
   }
 
   HttpResponse<String> send(String method, String path) throws Exception {
@@ -308,5 +311,101 @@ class PartnerTierHttpTest {
   void theAdministrationTierRouteNeedsASession() throws Exception {
     assertEquals(401, send("PUT", "/api/v1/admin/partners/" + UUID.randomUUID() + "/tier").statusCode());
     verify(partnerRepository, never()).setTier(any(), any(), any(), any());
+  }
+
+  // ---- one store ----
+
+  JsonNode listedStore(DirectoryRow row, String query) throws Exception {
+    for (var item : JSON.readTree(send("GET", STORES + query).body()).get("items"))
+      if (item.get("id").asText().equals(row.id().toString())) return item;
+    return fail("the list does not show " + row.name());
+  }
+
+  @Test
+  void aGuestReadsOneStoreAndItIsTheItemTheListHasForIt() throws Exception {
+    for (var row : List.copyOf(rows)) {
+      var response = send("GET", STORES + "/" + row.id());
+      assertEquals(200, response.statusCode(), response.body());
+      assertEquals(listedStore(row, ""), JSON.readTree(response.body()), row.name());
+    }
+    var first = JSON.readTree(send("GET", STORES + "/" + rows.getFirst().id()).body());
+    assertTrue(first.get("distanceMeters").isNull());
+    assertEquals(new UUID(1, 1).toString(), first.get("partnerId").asText());
+    assertEquals("+963944000000", first.get("contactPhone").asText());
+    assertEquals("+963944000000", first.get("whatsappPhone").asText());
+    assertEquals("GOLD", first.get("tier").asText());
+    verifyNoInteractions(sessions);
+  }
+
+  @Test
+  void oneStoreWithLatAndLngHasItsDistanceAsTheListHasIt() throws Exception {
+    var row = rows.get(2);
+    var response = send("GET", STORES + "/" + row.id() + "?lat=33.5&lng=36.3");
+    assertEquals(200, response.statusCode(), response.body());
+    var item = JSON.readTree(response.body());
+    assertTrue(item.get("distanceMeters").isInt());
+    assertEquals(listedStore(row, "?lat=33.5&lng=36.3"), item);
+  }
+
+  @Test
+  void anUnknownStoreAndAStoreTheListHidesAreNotFoundForAGuest() throws Exception {
+    assertError(404, "STORE_NOT_FOUND", send("GET", STORES + "/" + UUID.randomUUID()));
+    var hidden = rows.removeLast();
+    assertError(404, "STORE_NOT_FOUND", send("GET", STORES + "/" + hidden.id()));
+    assertEquals(3, JSON.readTree(send("GET", STORES).body()).get("total").asInt());
+    assertEquals("no-store", send("GET", STORES + "/" + hidden.id()).headers().firstValue("Cache-Control").orElse(""));
+  }
+
+  @Test
+  void oneStoreRefusesBadQueriesLikeTheList() throws Exception {
+    var id = rows.getFirst().id();
+    for (String bad : List.of("?lat=33.5", "?lng=36.3", "?lat=91&lng=36.3", "?lat=33.5&lng=181", "?lat=north&lng=36"))
+      assertError(400, "INVALID_QUERY", send("GET", STORES + "/" + id + bad));
+    assertError(400, "INVALID_QUERY", send("GET", STORES + "/not-an-id"));
+    verify(partnerRepository, never()).directoryRow(any());
+  }
+
+  @Test
+  void oneStoreIsReadOnlyAndAnswersTheListsSecurity() throws Exception {
+    var path = STORES + "/" + rows.getFirst().id();
+    for (String method : List.of("POST", "PUT", "DELETE"))
+      assertEquals(401, send(method, path).statusCode(), method);
+    assertEquals(200, send("GET", path).statusCode());
+  }
+
+  @Test
+  void whatsappPhoneIsTheContactPhoneInE164InTheListAndInTheStoreRead() throws Exception {
+    rows.clear();
+    var local = store("محلي", 1, null, null, "10");
+    var dashed = store("دولي", 2, null, null, "10");
+    var bad = store("خاطئ", 3, null, null, "10");
+    var none = store("بلا رقم", 4, null, null, "10");
+    var blank = store("فارغ", 5, null, null, "10");
+    var phones = Map.of(local.id(), "0944123456", dashed.id(), "00 20 100-123-4567", bad.id(), "call the shop",
+        blank.id(), "  ");
+    rows.replaceAll(r -> new DirectoryRow(r.id(), r.partnerId(), r.name(), r.categoryId(), r.category(),
+        r.discountPercent(), r.tier(), r.tierUntil(), r.tierSince(), phones.get(r.id()), r.cityId(), r.cityName(),
+        r.addressName(), r.addressDetails(), r.latitude(), r.longitude(), r.description()));
+    var expected = new HashMap<UUID, String>();
+    expected.put(local.id(), "+963944123456");
+    expected.put(dashed.id(), "+201001234567");
+    expected.put(bad.id(), null);
+    expected.put(none.id(), null);
+    expected.put(blank.id(), null);
+    var listResponse = send("GET", STORES);
+    assertEquals(200, listResponse.statusCode(), "one bad contact phone must not fail the list: " + listResponse.body());
+    var items = JSON.readTree(listResponse.body()).get("items");
+    assertEquals(5, items.size());
+    for (var item : items) {
+      var id = UUID.fromString(item.get("id").asText());
+      assertTrue(item.has("whatsappPhone"), "always sent");
+      assertEquals(expected.get(id), item.get("whatsappPhone").isNull() ? null : item.get("whatsappPhone").asText());
+      var one = JSON.readTree(send("GET", STORES + "/" + id).body());
+      assertEquals(item, one);
+    }
+    // contactPhone is what was stored, untouched.
+    var badItem = JSON.readTree(send("GET", STORES + "/" + bad.id()).body());
+    assertEquals("call the shop", badItem.get("contactPhone").asText());
+    assertTrue(badItem.get("whatsappPhone").isNull());
   }
 }

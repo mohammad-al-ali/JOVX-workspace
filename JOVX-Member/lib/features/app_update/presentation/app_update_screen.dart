@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../core/widgets/jovx_member_bar.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -62,7 +63,7 @@ class _AppUpdateScreenState extends ConsumerState<AppUpdateScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(appUpdateControllerProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(_strings.updatePageTitle)),
+      appBar: JovxMemberBar(title: _strings.updatePageTitle),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
         children: [

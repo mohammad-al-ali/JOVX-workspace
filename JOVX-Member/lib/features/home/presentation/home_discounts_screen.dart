@@ -1,12 +1,14 @@
 import 'dart:async';
+import '../../../core/widgets/jovx_member_bar.dart';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/app/jovx_controller.dart';
 import '../../../core/design/jovx_colors.dart';
+import '../../store/presentation/product_sheet_launcher.dart';
 import '../data/home_discounts_repository.dart';
 import '../domain/home_offer.dart';
 import 'home_discount_card.dart';
-import 'home_offer_sheet.dart';
 import 'home_redesign_widgets.dart';
 
 /// Every discount, loaded a page at a time. Unfiltered it opens with the same
@@ -14,8 +16,13 @@ import 'home_redesign_widgets.dart';
 /// category shows only its offers, biggest first.
 class HomeDiscountsScreen extends StatefulWidget {
   final HomeDiscountsRepository repository;
+
+  /// The app's controller: what a product's sheet needs to open the partner's
+  /// page and to send the member's position.
+  final JovxController appController;
   const HomeDiscountsScreen({
     super.key,
+    required this.appController,
     this.repository = const HomeDiscountsRepository(),
   });
 
@@ -112,7 +119,7 @@ class _HomeDiscountsScreenState extends State<HomeDiscountsScreen> {
     textDirection: TextDirection.rtl,
     child: Scaffold(
       backgroundColor: JovxColors.softWhite,
-      appBar: AppBar(title: const Text('كل الخصومات')),
+      appBar: const JovxMemberBar(title: 'كل الخصومات'),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -216,7 +223,8 @@ class _HomeDiscountsScreenState extends State<HomeDiscountsScreen> {
 
   Widget _card(HomeOffer offer) => HomeDiscountCard.offer(
     offer,
-    onTap: () => showHomeOfferSheet(context, offer),
+    onTap: () =>
+        showProductSheet(context, offer, controller: widget.appController),
   );
 
   /// Reaching the end asks for the next page; after a failure the member asks.

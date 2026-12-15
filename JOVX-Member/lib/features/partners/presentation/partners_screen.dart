@@ -12,13 +12,12 @@ import '../../../core/localization/jovx_partners_page_strings.dart';
 import '../../../core/location/jovx_location.dart';
 import '../../../core/widgets/jovx_empty_state.dart';
 import '../../../core/widgets/jovx_error_state.dart';
-import '../../../core/widgets/jovx_v3_chrome.dart';
+import '../../../core/widgets/jovx_member_bar.dart';
 import '../../ads/domain/sponsored_ads.dart';
 import '../../ads/presentation/sponsored_ad_banner.dart';
 import '../../ads/presentation/sponsored_ad_destination.dart';
 import '../../ads/presentation/sponsored_ads_controller.dart';
 import '../../catalog/data/catalog_repository.dart';
-import '../../notifications/presentation/notification_bell.dart';
 import '../../store/presentation/store_member_gate.dart';
 import '../data/partner_directory_repository.dart';
 import '../domain/partner_directory.dart';
@@ -471,8 +470,6 @@ class _PartnersScreenState extends State<PartnersScreen> {
     final featuredCount = directory.featuredCount;
 
     final header = <Widget>[
-      JovxV3BrandRow(end: NotificationBell(controller: controller)),
-      const SizedBox(height: 8),
       PartnersSearchBar(
         controller: search,
         onChanged: _searchChanged,
@@ -544,24 +541,35 @@ class _PartnersScreenState extends State<PartnersScreen> {
 
     return ColoredBox(
       color: JovxColors.softWhite,
-      child: RefreshIndicator(
-        onRefresh: _refresh,
-        child: NotificationListener<ScrollNotification>(
-          onNotification: _scrolled,
-          child: CustomScrollView(
-            controller: _scroll,
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                sliver: SliverList(delegate: SliverChildListDelegate(header)),
+      child: Column(
+        children: [
+          // The member bar stays at the top; the page scrolls under it.
+          const JovxMemberBar(),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _refresh,
+              child: NotificationListener<ScrollNotification>(
+                onNotification: _scrolled,
+                child: CustomScrollView(
+                  controller: _scroll,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                      sliver: SliverList(
+                        delegate: SliverChildListDelegate(header),
+                      ),
+                    ),
+                    if (!waiting && rows.isNotEmpty)
+                      ..._partnerTierSlivers(rows),
+                    if (ready && !waiting) _moreRow(),
+                    const SliverToBoxAdapter(child: SizedBox(height: 110)),
+                  ],
+                ),
               ),
-              if (!waiting && rows.isNotEmpty) ..._partnerTierSlivers(rows),
-              if (ready && !waiting) _moreRow(),
-              const SliverToBoxAdapter(child: SizedBox(height: 110)),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

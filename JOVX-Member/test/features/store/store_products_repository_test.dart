@@ -88,6 +88,40 @@ Object _page(RequestOptions _) => {
 };
 
 void main() {
+  test('a product keeps its store, its city and every picture', () async {
+    final (repository, _) = _api(
+      (_) => {
+        'total': 3,
+        'items': [
+          {
+            ..._item('a'),
+            'storeId': ' s1 ',
+            'cityName': ' حلب ',
+            'imageUrls': ['https://cdn/1.png', ' ', '/api/v1/img/2.png'],
+          },
+          // Nothing of the three: the defaults are empty, not null.
+          _item('b'),
+        ],
+      },
+    );
+
+    final page = await repository.products(const StoreQuery());
+
+    final first = page.offers.first;
+    expect(first.storeId, 's1');
+    expect(first.cityName, 'حلب');
+    expect(first.imageUrl, 'https://cdn/1.png');
+    expect(first.imageUrls, hasLength(2), reason: 'a blank picture is dropped');
+    expect(first.imageUrls.first, first.imageUrl);
+    expect(first.imageUrls.last, endsWith('/api/v1/img/2.png'));
+    expect(first.imageUrls.last, startsWith('http'));
+    final second = page.offers.last;
+    expect(second.storeId, isEmpty);
+    expect(second.cityName, isEmpty);
+    expect(second.imageUrl, isEmpty);
+    expect(second.imageUrls, isEmpty);
+  });
+
   test("a partner's page asks for the products of its store only", () async {
     final (repository, server) = _api(
       (_) => {

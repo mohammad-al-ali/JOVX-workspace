@@ -72,10 +72,6 @@ class PartnerTierFramePainter extends CustomPainter {
   static double ornamentScale(Size size) =>
       (size.shortestSide / 110).clamp(.8, 1.4);
 
-  /// How far down from the top of a picture of [size] the gold crown reaches,
-  /// so a badge can sit below it.
-  static double crownBottom(Size size) => 14 * ornamentScale(size);
-
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;

@@ -3,11 +3,12 @@
 import 'package:dio/dio.dart'
     show Dio, Options, ResponseType, CancelToken, RequestOptions;
 import 'package:retrofit/retrofit.dart'
-    show RestApi, Extras, CancelRequest, GET, ParseErrorLogger, Query;
+    show RestApi, Extras, CancelRequest, GET, ParseErrorLogger, Path, Query;
 
 import 'models/featured_partner_list.dart' show FeaturedPartnerList;
 import 'models/public_store.dart' as models show PublicStore;
 import 'models/public_store_category_list.dart' show PublicStoreCategoryList;
+import 'models/public_store_item.dart' show PublicStoreItem;
 import 'models/public_store_page.dart' show PublicStorePage;
 
 part 'public_partner_controller_client.g.dart';
@@ -118,6 +119,71 @@ abstract class PublicPartnerControllerClient {
 
     /// Seed of sort=RANDOM: an integer from 0 to 2147483647 (31 bits). The same seed gives the same order, so keep one seed for all the pages of one visit and take a new one to reshuffle. Required with RANDOM; ignored with any other sort, but still checked for range.
     @Query('seed') int? seed,
+  });
+  Future<PublicStoreItem> _publicStoreWithOptions({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String storeId,
+    num? lat,
+    num? lng,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/v1/public/stores/" + storeId.toString(),
+      options: _options,
+      queryParameters: <String, Object?>{
+        if (lat != null) "lat": lat,
+        if (lng != null) "lng": lng,
+      },
+      cancelToken: cancelToken,
+    );
+    return PublicStoreItem.fromJson(response.data as Map<String, Object?>);
+  }
+
+  /// One store of the directory
+  ///
+  /// Public. The same item GET /api/v1/public/stores lists for this store, for a store that list would show (an active store of an active partner), with the tier in force today, the partner's id and rating, the weekly hours and whatsappPhone. lat and lng come together and fill distanceMeters; without them it is null. 404 STORE_NOT_FOUND for an unknown id and for a store the list never shows (suspended, pending, or of a partner that is not active). 400 INVALID_QUERY for one of lat/lng alone, a value out of range, or an id that is not a UUID. Not cached, like the list.
+  @GET('/api/v1/public/stores/{storeId}')
+  Future<PublicStoreItem> publicStore({
+    @Extras()
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    @CancelRequest() CancelToken? cancelToken,
+    Options? options,
+
+    /// The store's id, as in the stores list
+    @Path('storeId') required String storeId,
+
+    /// Latitude, -90 to 90; only together with lng
+    @Query('lat') num? lat,
+
+    /// Longitude, -180 to 180; only together with lat
+    @Query('lng') num? lng,
   });
   Future<PublicStoreCategoryList> _publicStoreCategoriesWithOptions({
     Map<String, Object?> extra = const {
@@ -382,6 +448,44 @@ class _PublicPartnerControllerClientWithOptions
             limit: limit,
             openNow: openNow,
             seed: seed,
+          );
+  }
+
+  @override
+  Future<PublicStoreItem> publicStore({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String storeId,
+    num? lat,
+    num? lng,
+  }) {
+    return options == null
+        ? super.publicStore(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            storeId: storeId,
+            lat: lat,
+            lng: lng,
+          )
+        : _publicStoreWithOptions(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            storeId: storeId,
+            lat: lat,
+            lng: lng,
           );
   }
 

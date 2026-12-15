@@ -8,6 +8,10 @@ import 'package:flutter/material.dart';
 /// padding, and only needs its own horizontal/bottom padding. Returns what the
 /// sheet pops with, or null when it is dismissed.
 ///
+/// A form that must not be lost to a swipe passes [enableDrag] `false`: the
+/// sheet then has no handle and closes only through the barrier or the back
+/// button, both of which a `PopScope` in the content can refuse.
+///
 /// Sheets with another look (a cream surface with a bigger radius, a sheet
 /// that sizes itself with `FractionallySizedBox`) can keep calling
 /// `showModalBottomSheet` until the owner decides they follow this one.
@@ -15,13 +19,15 @@ Future<T?> showJovxSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   Color? backgroundColor,
+  bool enableDrag = true,
 }) => showModalBottomSheet<T>(
   context: context,
   isScrollControlled: true,
   // Keeps a tall sheet off the status bar, the notch and the side cut-outs;
   // the frame below handles the bottom and the keyboard.
   useSafeArea: true,
-  showDragHandle: true,
+  enableDrag: enableDrag,
+  showDragHandle: enableDrag,
   backgroundColor: backgroundColor,
   builder: (sheetContext) => _JovxSheetFrame(builder: builder),
 );
