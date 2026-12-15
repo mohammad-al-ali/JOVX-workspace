@@ -377,6 +377,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     const DailyRewardHomeCard(),
                     HomeDiscountsSection(
                       controller: discounts,
+                      appController: controller,
                       onSeeAll: () {
                         StoreScreen.requestBiggestDiscount();
                         widget.onSelectTab?.call(2);

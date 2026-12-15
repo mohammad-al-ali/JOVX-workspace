@@ -2,11 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/app/jovx_controller.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/localization/jovx_partner_products_strings.dart';
 import '../../../core/localization/jovx_store_strings.dart';
-import '../../home/presentation/home_offer_sheet.dart';
 import '../../store/domain/store_catalog.dart';
+import '../../store/presentation/product_navigation.dart';
 import '../../store/presentation/store_grid_layout.dart';
 import '../../store/presentation/store_modern_widgets.dart';
 import '../../store/presentation/store_products_controller.dart';
@@ -17,9 +18,13 @@ import '../../store/presentation/store_screen_widgets.dart';
 ///
 /// The server searches, filters and orders. The page owns the scroll view and
 /// asks [store] for the next page near the end of the list. A product is
-/// bought at the partner's own sale point, so a tap opens its details.
+/// bought at the partner's own sale point, so a tap opens its details sheet with
+/// «احصل عليه» only: the member is already in that store.
 class PartnerProductsSection extends StatefulWidget {
   final StoreProductsController store;
+
+  /// The app's controller: the member's position for the product's page.
+  final JovxController controller;
   final String partnerName;
   final Color accent;
   final Color accentSoft;
@@ -27,6 +32,7 @@ class PartnerProductsSection extends StatefulWidget {
   const PartnerProductsSection({
     super.key,
     required this.store,
+    required this.controller,
     required this.partnerName,
     required this.accent,
     required this.accentSoft,
@@ -195,7 +201,11 @@ class _PartnerProductsSectionState extends State<PartnerProductsSection> {
                   delegate: SliverChildBuilderDelegate(
                     (context, index) => JovxStoreProductCard(
                       product: products[index],
-                      onOpen: () => showHomeOfferSheet(context, products[index]),
+                      onOpen: () => showProductSheetInStore(
+                        context,
+                        products[index],
+                        controller: widget.controller,
+                      ),
                     ),
                     childCount: products.length,
                   ),

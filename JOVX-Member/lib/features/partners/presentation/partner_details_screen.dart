@@ -36,6 +36,17 @@ import 'package:jovx_flutter_clean/core/utils/jovx_currency.dart';
 import '../../../core/design/jovx_spacing.dart';
 import '../../../core/widgets/jovx_snack.dart';
 
+/// The tab a partner's page opens on.
+enum PartnerPageTab {
+  /// «نظرة عامة»: the page's own start.
+  overview,
+
+  /// «المتجر»: the partner's products. The tab exists only once the partner is
+  /// known to have products, so the page opens on the overview until then and
+  /// stays there when there are none.
+  store,
+}
+
 class PartnerDetailsScreen extends StatefulWidget {
   final JovxController controller;
   final PartnerSummary partner;
@@ -76,6 +87,11 @@ class PartnerDetailsScreen extends StatefulWidget {
   /// Replaces opening a link outside the app (directions, call), in tests.
   final Future<bool> Function(Uri uri)? launchUri;
 
+  /// The tab to open on. [PartnerPageTab.store] is taken once, as soon as the
+  /// partner's products are known to exist; whatever tab the member picks
+  /// afterwards stays.
+  final PartnerPageTab initialTab;
+
   const PartnerDetailsScreen({
     super.key,
     required this.controller,
@@ -90,6 +106,7 @@ class PartnerDetailsScreen extends StatefulWidget {
     this.directory,
     this.mapTiles,
     this.launchUri,
+    this.initialTab = PartnerPageTab.overview,
   });
 
   @override
@@ -105,6 +122,10 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
   final ScrollController _scroll = ScrollController();
   Color? _partnerAccent;
   int _selectedTab = 0;
+
+  /// The requested [PartnerDetailsScreen.initialTab] has not been applied yet:
+  /// it waits for the products, and is applied only once.
+  late bool _initialTabPending = widget.initialTab == PartnerPageTab.store;
 
   /// The stores the page found itself when it was opened without them; null
   /// until the lookup answers, and when it finds none.
@@ -213,6 +234,10 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
       if (products.products.isNotEmpty) {
         _hasProducts = true;
         _productsUnknown = false;
+        if (_initialTabPending) {
+          _initialTabPending = false;
+          _selectedTab = 1;
+        }
       } else if (products.failed) {
         _productsUnknown = !_hasProducts;
       } else if (!products.loading && !products.query.narrowed) {
@@ -499,6 +524,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
                 else
                   PartnerProductsSection(
                     store: store,
+                    controller: controller,
                     partnerName: partner.name,
                     accent: _accentColor,
                     accentSoft: _accentSoft,

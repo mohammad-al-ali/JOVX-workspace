@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/app/jovx_controller.dart';
+import '../../store/presentation/product_sheet_launcher.dart';
 import '../domain/home_offer.dart';
 import '../../store/presentation/jovx_product_card.dart';
 import 'home_discount_card.dart';
 import 'home_discounts_controller.dart';
-import 'home_offer_sheet.dart';
 import 'home_redesign_widgets.dart';
 import 'home_snap_strip.dart';
 import 'home_v3_widgets.dart';
@@ -15,12 +16,17 @@ import 'home_v3_widgets.dart';
 class HomeDiscountsSection extends StatelessWidget {
   final HomeDiscountsController controller;
 
+  /// The app's controller: what a product's sheet needs to open the partner's
+  /// page and to send the member's position.
+  final JovxController appController;
+
   /// "View all": Home opens the Store ordered by the biggest discount (owner
   /// request 2026-12-13). Without it the link is not shown.
   final VoidCallback? onSeeAll;
   const HomeDiscountsSection({
     super.key,
     required this.controller,
+    required this.appController,
     this.onSeeAll,
   });
 
@@ -87,7 +93,8 @@ class HomeDiscountsSection extends StatelessWidget {
           for (final offer in offers)
             HomeDiscountCard.offer(
               offer,
-              onTap: () => showHomeOfferSheet(context, offer),
+              onTap: () =>
+                  showProductSheet(context, offer, controller: appController),
             ),
         ],
       );

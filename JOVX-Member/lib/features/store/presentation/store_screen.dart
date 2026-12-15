@@ -13,11 +13,11 @@ import '../../ads/presentation/sponsored_ad_banner.dart';
 import '../../ads/presentation/sponsored_ad_destination.dart';
 import '../../ads/presentation/sponsored_ads_controller.dart';
 import '../../home/domain/home_offer.dart';
-import '../../home/presentation/home_offer_sheet.dart';
 import '../../notifications/presentation/notification_bell.dart';
 import '../../points/presentation/points_screen.dart';
 import '../data/store_products_repository.dart';
 import '../domain/store_catalog.dart';
+import 'product_sheet_launcher.dart';
 import 'store_grid_layout.dart';
 import 'store_member_gate.dart';
 import 'store_modern_widgets.dart';
@@ -196,7 +196,8 @@ class _StoreScreenState extends State<StoreScreen> {
     );
   }
 
-  void _openProduct(HomeOffer product) => showHomeOfferSheet(context, product);
+  void _openProduct(HomeOffer product) =>
+      showProductSheet(context, product, controller: widget.controller);
 
   Future<void> _toggleFavoritesOnly() async {
     if (!widget.controller.loggedIn) {
