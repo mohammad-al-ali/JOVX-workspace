@@ -7,14 +7,18 @@ import '../design/jovx_colors.dart';
 import '../design/jovx_component_metrics.dart';
 import '../design/jovx_motion.dart';
 import '../design/jovx_typography.dart';
+import '../localization/jovx_shell_strings.dart';
 
-/// The member shell's bar: three tabs around a raised card button.
+/// The member shell's bar: four buttons around a raised card button.
 ///
 /// In a right-to-left screen, home and partners sit to the right of the card
-/// button, the store to its left, centred in its half and as wide as the
-/// others. The two halves have the same width, so the button stays in the
-/// middle. A tap on the card button and a hold on it do different things; a
-/// ring fills while it is held.
+/// button, the store and "watch and earn" to its left. A tap on the card button
+/// and a hold on it do different things; a ring fills while it is held.
+///
+/// "Watch and earn" is not a tab: it has no page and is never selected. A tap
+/// calls [onWatchEarnTap] (the shell shows a "coming soon" notice) and nothing
+/// else changes. Screen readers read it as a button, without the "selected"
+/// state the real tabs carry.
 class JovxPremiumBottomNav extends StatelessWidget {
   /// How far the card button's ring reaches above the white bar. The widget is
   /// this much taller than the bar, and that strip is transparent.
@@ -33,10 +37,14 @@ class JovxPremiumBottomNav extends StatelessWidget {
   /// selected.
   final VoidCallback? onCardHold;
 
+  /// Tap on the "watch and earn" button, which opens no page.
+  final VoidCallback onWatchEarnTap;
+
   const JovxPremiumBottomNav({
     super.key,
     required this.selectedIndex,
     required this.onSelected,
+    required this.onWatchEarnTap,
     this.onCardTap,
     this.onCardHold,
   });
@@ -48,14 +56,19 @@ class JovxPremiumBottomNav extends StatelessWidget {
     _NavItem('بطاقتي', Icons.qr_code_2_outlined, Icons.qr_code_2_rounded),
   ];
 
+  static const _watchEarn = _NavItem(
+    JovxShellStrings.watchEarnLabel,
+    Icons.ondemand_video_outlined,
+    Icons.play_circle_fill_rounded,
+  );
+
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
     final inset = bottom > 0 ? bottom : 6.0;
     final barHeight = 6 + JovxComponentMetrics.navHeight + inset;
 
-    Widget tab(int index, {int flex = 1}) => Expanded(
-      flex: flex,
+    Widget tab(int index) => Expanded(
       child: _NavTab(
         item: _items[index],
         selected: index == selectedIndex,
@@ -93,16 +106,16 @@ class JovxPremiumBottomNav extends StatelessWidget {
             height: JovxComponentMetrics.navHeight,
             child: Row(
               children: [
-                Expanded(child: Row(children: [tab(0), tab(1)])),
+                tab(0),
+                tab(1),
                 const SizedBox(width: _CardButton.width),
-                // The store keeps the width of the other tabs, centred in its half.
+                tab(2),
                 Expanded(
-                  child: Row(
-                    children: [
-                      const Spacer(),
-                      tab(2, flex: 2),
-                      const Spacer(),
-                    ],
+                  child: _NavTab(
+                    item: _watchEarn,
+                    selected: false,
+                    selectable: false,
+                    onTap: onWatchEarnTap,
                   ),
                 ),
               ],
@@ -133,18 +146,23 @@ class JovxPremiumBottomNav extends StatelessWidget {
 class _NavTab extends StatelessWidget {
   final _NavItem item;
   final bool selected;
+
+  /// False for a button that is not a tab: it never carries the "selected"
+  /// state, not even "not selected".
+  final bool selectable;
   final VoidCallback onTap;
 
   const _NavTab({
     required this.item,
     required this.selected,
     required this.onTap,
+    this.selectable = true,
   });
 
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    selected: selected,
+    selected: selectable ? selected : null,
     label: item.label,
     child: InkWell(
       onTap: onTap,

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
+import 'package:jovx_flutter_clean/core/localization/jovx_shell_strings.dart';
 import 'package:jovx_flutter_clean/core/router/app_shell.dart';
 import 'package:jovx_flutter_clean/core/widgets/jovx_premium_bottom_nav.dart';
 import 'package:jovx_flutter_clean/features/catalog/data/catalog_repository.dart';
@@ -14,36 +15,59 @@ import 'package:jovx_flutter_clean/features/store/presentation/store_screen.dart
 import 'package:jovx_flutter_clean/features/profile/presentation/profile_screen.dart';
 
 class GuestController extends JovxController {
-  @override Future<PublicCatalog?> loadCatalog({bool force = false}) async => null;
-  @override Future<void> refreshPointsBalance() async {}
-  @override Future<void> refreshMember() async {}
+  @override
+  Future<PublicCatalog?> loadCatalog({bool force = false}) async => null;
+  @override
+  Future<void> refreshPointsBalance() async {}
+  @override
+  Future<void> refreshMember() async {}
 }
 
 void main() {
-  testWidgets('all four member tabs open and remain usable when guest data is unavailable', (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    const channel = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (_) async => null);
-    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final controller = GuestController();
-    addTearDown(controller.dispose);
-    await tester.pumpWidget(MaterialApp(home: AppShell(controller: controller)));
-    await tester.pump(const Duration(seconds: 1));
-    for (var index = 0; index < shellTabCount; index++) {
-      tester.widget<JovxPremiumBottomNav>(find.byType(JovxPremiumBottomNav)).onSelected(index);
-      await tester.pump();
+  testWidgets(
+    'all four member tabs open and remain usable when guest data is unavailable',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      const channel = MethodChannel(
+        'plugins.it_nomads.com/flutter_secure_storage',
+      );
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        (_) async => null,
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          null,
+        ),
+      );
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final controller = GuestController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(home: AppShell(controller: controller)),
+      );
       await tester.pump(const Duration(seconds: 1));
-      expect(tester.state<JovxAppShellState>(find.byType(AppShell)).currentIndex, index);
-      expect(tester.takeException(), isNull, reason: 'tab $index');
-    }
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 20));
-    expect(tester.takeException(), isNull);
-  });
+      for (var index = 0; index < shellTabCount; index++) {
+        tester
+            .widget<JovxPremiumBottomNav>(find.byType(JovxPremiumBottomNav))
+            .onSelected(index);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(
+          tester.state<JovxAppShellState>(find.byType(AppShell)).currentIndex,
+          index,
+        );
+        expect(tester.takeException(), isNull, reason: 'tab $index');
+      }
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 20));
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   Future<JovxAppShellState> pumpShell(WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});
@@ -67,7 +91,9 @@ void main() {
     final controller = GuestController();
     addTearDown(controller.dispose);
     await tester.pumpWidget(
-      MaterialApp(home: AppShell(key: jovxAppShellKey, controller: controller)),
+      MaterialApp(
+        home: AppShell(key: jovxAppShellKey, controller: controller),
+      ),
     );
     await tester.pump(const Duration(seconds: 1));
     return tester.state<JovxAppShellState>(find.byType(AppShell));
@@ -78,27 +104,202 @@ void main() {
     await tester.pump(const Duration(seconds: 20));
   }
 
-  testWidgets('the shell bar has four destinations and no watch-and-earn tab', (
-    tester,
-  ) async {
+  testWidgets('the shell bar has five buttons over four pages', (tester) async {
     await pumpShell(tester);
     final nav = find.byType(JovxPremiumBottomNav);
-    // Home, Partners and Store tabs, plus the card button.
+    // Home, Partners, Store and Watch and earn, plus the card button.
     expect(
       find.descendant(of: nav, matching: find.byType(InkWell)),
-      findsNWidgets(3),
+      findsNWidgets(4),
     );
     expect(find.byKey(const Key('nav-card-button')), findsOneWidget);
-    for (final label in ['الرئيسية', 'الشركاء', 'المتجر', 'بطاقتي']) {
+    for (final label in [
+      'الرئيسية',
+      'الشركاء',
+      'المتجر',
+      'بطاقتي',
+      JovxShellStrings.watchEarnLabel,
+    ]) {
       expect(
         find.descendant(of: nav, matching: find.text(label)),
         findsOneWidget,
         reason: label,
       );
     }
-    expect(find.text('شاهد واربح'), findsNothing);
+    // The button has no page behind it.
     expect(shellTabCount, 4);
     await closeShell(tester);
+  });
+
+  group('the watch and earn button', () {
+    final button = find.descendant(
+      of: find.byType(JovxPremiumBottomNav),
+      matching: find.text(JovxShellStrings.watchEarnLabel),
+    );
+    final notice = find.text(JovxShellStrings.watchEarnComingSoon);
+
+    testWidgets('shows the notice, keeps the tab, opens no route', (
+      tester,
+    ) async {
+      final shell = await pumpShell(tester);
+      final haptics = <String?>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'HapticFeedback.vibrate') {
+            haptics.add(call.arguments as String?);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      final nav = Navigator.of(tester.element(find.byType(IndexedStack).first));
+      expect(notice, findsNothing);
+
+      await tester.tap(button);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(notice, findsOneWidget);
+      expect(haptics, ['HapticFeedbackType.selectionClick']);
+      expect(shell.currentIndex, homeTabIndex);
+      expect(nav.canPop(), isFalse);
+      expect(find.byType(ProfileScreen), findsNothing);
+      expect(tester.takeException(), isNull);
+      await closeShell(tester);
+    });
+
+    testWidgets('on another tab or over a pushed page, nothing changes', (
+      tester,
+    ) async {
+      final shell = await pumpShell(tester);
+      tester
+          .widget<JovxPremiumBottomNav>(find.byType(JovxPremiumBottomNav))
+          .onSelected(2);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(shell.currentIndex, 2);
+
+      Navigator.of(tester.element(find.byType(IndexedStack).first)).push<void>(
+        MaterialPageRoute(
+          builder: (_) =>
+              const Scaffold(body: Center(child: Text('pushed-page'))),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('pushed-page'), findsOneWidget);
+
+      await tester.tap(button);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(notice, findsOneWidget);
+      expect(find.text('pushed-page'), findsOneWidget);
+      expect(shell.currentIndex, 2);
+      final bar = tester.widget<JovxPremiumBottomNav>(
+        find.byType(JovxPremiumBottomNav),
+      );
+      expect(bar.selectedIndex, 2);
+      expect(tester.takeException(), isNull);
+      await closeShell(tester);
+    });
+
+    testWidgets('a repeated tap keeps one notice and restarts its time', (
+      tester,
+    ) async {
+      await pumpShell(tester);
+      await tester.tap(button);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.tap(button);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(notice, findsOneWidget);
+
+      // 3 s after the first tap, 1.7 s after the second: still there.
+      await tester.pump(const Duration(milliseconds: 1000));
+      expect(notice, findsOneWidget);
+
+      // Gone 3 s after the second tap.
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 1));
+      expect(notice, findsNothing);
+      expect(tester.takeException(), isNull);
+      await closeShell(tester);
+    });
+
+    testWidgets(
+      'the four real tabs still select, and the notice stays out of the way',
+      (tester) async {
+        final shell = await pumpShell(tester);
+        await tester.tap(button);
+        await tester.pump();
+        for (var tab = 0; tab < shellTabCount; tab++) {
+          tester
+              .widget<JovxPremiumBottomNav>(find.byType(JovxPremiumBottomNav))
+              .onSelected(tab);
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          expect(shell.currentIndex, tab);
+        }
+        expect(tester.takeException(), isNull);
+        await closeShell(tester);
+      },
+    );
+
+    for (final (width, scale) in [(320.0, 1.3), (320.0, 2.0)]) {
+      testWidgets('the shell bar fits $width px at text scale $scale in RTL', (
+        tester,
+      ) async {
+        SharedPreferences.setMockInitialValues({});
+        const channel = MethodChannel(
+          'plugins.it_nomads.com/flutter_secure_storage',
+        );
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          (_) async => null,
+        );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            channel,
+            null,
+          ),
+        );
+        tester.view.physicalSize = Size(width, 700);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final controller = GuestController();
+        addTearDown(controller.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(scale)),
+              child: Directionality(
+                textDirection: TextDirection.rtl,
+                child: child!,
+              ),
+            ),
+            home: AppShell(controller: controller),
+          ),
+        );
+        await tester.pump(const Duration(seconds: 1));
+        await tester.tap(button);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(notice, findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await closeShell(tester);
+      });
+    }
   });
 
   testWidgets('the avatar on Home opens Profile and the bar stays', (
@@ -126,48 +327,52 @@ void main() {
     await closeShell(tester);
   });
 
-  testWidgets('the card page opens Profile through the shell, and tabs still work', (
-    tester,
-  ) async {
-    final shell = await pumpShell(tester);
-    tester
-        .widget<JovxPremiumBottomNav>(find.byType(JovxPremiumBottomNav))
-        .onSelected(cardTabIndex);
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    expect(shell.currentIndex, cardTabIndex);
+  testWidgets(
+    'the card page opens Profile through the shell, and tabs still work',
+    (tester) async {
+      final shell = await pumpShell(tester);
+      tester
+          .widget<JovxPremiumBottomNav>(find.byType(JovxPremiumBottomNav))
+          .onSelected(cardTabIndex);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(shell.currentIndex, cardTabIndex);
 
-    // A guest's card page has no avatar button; the shell wires the callback.
-    final card = tester.widget<CardScreen>(find.byType(CardScreen));
-    expect(card.onOpenProfile, isNotNull);
-    card.onOpenProfile!();
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(ProfileScreen), findsOneWidget);
+      // A guest's card page has no avatar button; the shell wires the callback.
+      final card = tester.widget<CardScreen>(find.byType(CardScreen));
+      expect(card.onOpenProfile, isNotNull);
+      card.onOpenProfile!();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(ProfileScreen), findsOneWidget);
 
-    // A tab button leaves Profile and selects that tab.
-    tester
-        .widget<JovxPremiumBottomNav>(find.byType(JovxPremiumBottomNav))
-        .onSelected(2);
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(ProfileScreen), findsNothing);
-    expect(shell.currentIndex, 2);
-    expect(tester.takeException(), isNull);
-    await closeShell(tester);
-  });
+      // A tab button leaves Profile and selects that tab.
+      tester
+          .widget<JovxPremiumBottomNav>(find.byType(JovxPremiumBottomNav))
+          .onSelected(2);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(ProfileScreen), findsNothing);
+      expect(shell.currentIndex, 2);
+      expect(tester.takeException(), isNull);
+      await closeShell(tester);
+    },
+  );
 
   testWidgets('the offers push action opens the Store by biggest discount', (
     tester,
   ) async {
     final shell = await pumpShell(tester);
     final context = tester.element(find.byType(AppShell));
-    final controller = tester.widget<AppShell>(find.byType(AppShell)).controller;
+    final controller = tester
+        .widget<AppShell>(find.byType(AppShell))
+        .controller;
 
     bool? opened;
     unawaited(
-      openNotificationPayload(context, controller, {'action_type': 'offers'})
-          .then((value) => opened = value),
+      openNotificationPayload(context, controller, {
+        'action_type': 'offers',
+      }).then((value) => opened = value),
     );
     // The shell's tab request settles on fake-async timers.
     for (var i = 0; i < 5; i++) {
@@ -184,7 +389,9 @@ void main() {
   testWidgets('retired push actions open nothing', (tester) async {
     final shell = await pumpShell(tester);
     final context = tester.element(find.byType(AppShell));
-    final controller = tester.widget<AppShell>(find.byType(AppShell)).controller;
+    final controller = tester
+        .widget<AppShell>(find.byType(AppShell))
+        .controller;
 
     for (final action in [
       'grocery_order',
@@ -193,6 +400,8 @@ void main() {
       'prize',
       'rewards',
       'watch',
+      'watch_earn',
+      'rewarded',
       'rewarded_watch',
     ]) {
       expect(
@@ -205,10 +414,11 @@ void main() {
     }
     expect(shell.currentIndex, homeTabIndex);
     expect(find.byType(ProfileScreen), findsNothing);
+    expect(Navigator.of(context).canPop(), isFalse);
     await closeShell(tester);
   });
 
-  testWidgets('a request for the removed fifth tab is refused', (tester) async {
+  testWidgets('a request for a fifth tab is refused', (tester) async {
     final shell = await pumpShell(tester);
     shell.selectExternalTab(shellTabCount);
     await tester.pump();
@@ -250,7 +460,8 @@ void main() {
     final tabContext = tester.element(find.byType(IndexedStack).first);
     Navigator.of(tabContext).push<void>(
       MaterialPageRoute(
-        builder: (_) => const Scaffold(body: Center(child: Text('pushed-page'))),
+        builder: (_) =>
+            const Scaffold(body: Center(child: Text('pushed-page'))),
       ),
     );
     await tester.pump();
@@ -265,7 +476,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('pushed-page'), findsNothing);
-    expect(tester.state<JovxAppShellState>(find.byType(AppShell)).currentIndex, 1);
+    expect(
+      tester.state<JovxAppShellState>(find.byType(AppShell)).currentIndex,
+      1,
+    );
 
     // System back closes a page before it leaves the tab.
     Navigator.of(tester.element(find.byType(IndexedStack).first)).push<void>(
@@ -278,7 +492,10 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('second'), findsNothing);
-    expect(tester.state<JovxAppShellState>(find.byType(AppShell)).currentIndex, 1);
+    expect(
+      tester.state<JovxAppShellState>(find.byType(AppShell)).currentIndex,
+      1,
+    );
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox());
