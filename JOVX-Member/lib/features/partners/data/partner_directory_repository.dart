@@ -188,6 +188,7 @@ class SpringPartnerDirectoryRepository
       tier: PartnerTier.parse(item.tier),
       cityName: item.cityName ?? '',
       addressName: item.addressName ?? '',
+      addressDetails: item.addressDetails?.trim() ?? '',
       contactPhone: item.contactPhone ?? '',
       description: item.description ?? '',
       logoUrl: item.logoUrl,

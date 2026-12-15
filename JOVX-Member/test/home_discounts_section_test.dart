@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_api_client/jovx_api_client.dart' as spring;
 import 'package:jovx_flutter_clean/features/home/presentation/home_snap_strip.dart';
 import 'package:jovx_flutter_clean/features/store/presentation/jovx_product_card.dart';
+import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
 import 'package:jovx_flutter_clean/core/design/jovx_theme.dart';
 import 'package:jovx_flutter_clean/features/home/data/home_discounts_repository.dart';
 import 'package:jovx_flutter_clean/features/home/domain/home_offer.dart';
@@ -17,6 +18,8 @@ import 'package:jovx_flutter_clean/features/home/presentation/home_discounts_con
 import 'package:jovx_flutter_clean/features/home/presentation/home_discounts_screen.dart';
 import 'package:jovx_flutter_clean/features/home/presentation/home_discounts_section.dart';
 import 'package:jovx_flutter_clean/features/home/presentation/home_offer_sheet.dart';
+
+JovxController _appController() => JovxController();
 
 HomeOffer _offer(
   String id,
@@ -161,6 +164,55 @@ void main() {
       expect(server.requests.single.queryParameters, {'limit': 8});
     });
 
+    test('the Home list keeps the store id and every picture', () async {
+      final (repository, _) = _api(
+        (_) => {
+          'items': [
+            {
+              ..._item('a', 10),
+              'storeId': 's1',
+              'imageUrls': ['https://cdn/1.png', 'https://cdn/2.png'],
+            },
+            _item('b', 20),
+          ],
+        },
+      );
+      final offers = await repository.top();
+      expect(offers.first.storeId, 's1');
+      expect(offers.first.imageUrl, 'https://cdn/1.png');
+      expect(offers.first.imageUrls, [
+        'https://cdn/1.png',
+        'https://cdn/2.png',
+      ]);
+      // The Home route sends no city: the field stays empty.
+      expect(offers.first.cityName, isEmpty);
+      expect(offers.last.storeId, isEmpty);
+      expect(offers.last.imageUrls, isEmpty);
+    });
+
+    test(
+      'the full list keeps the store id, the city and every picture',
+      () async {
+        final (repository, _) = _api(
+          (_) => {
+            'total': 1,
+            'items': [
+              {
+                ..._item('a', 20),
+                'storeId': 's9',
+                'cityName': 'دمشق',
+                'imageUrls': ['https://cdn/1.png', 'https://cdn/2.png'],
+              },
+            ],
+          },
+        );
+        final offer = (await repository.all()).offers.single;
+        expect(offer.storeId, 's9');
+        expect(offer.cityName, 'دمشق');
+        expect(offer.imageUrls, ['https://cdn/1.png', 'https://cdn/2.png']);
+      },
+    );
+
     test('asks for discounts in percent order and stops at none', () async {
       final (repository, server) = _api(
         (_) => {
@@ -197,7 +249,14 @@ void main() {
       ..topOffers = [_offer('a', 10, featured: true), _offer('b', 40)];
     final controller = HomeDiscountsController(repository: repository);
     addTearDown(controller.dispose);
-    await t.pumpWidget(_app(HomeDiscountsSection(controller: controller)));
+    await t.pumpWidget(
+      _app(
+        HomeDiscountsSection(
+          controller: controller,
+          appController: _appController(),
+        ),
+      ),
+    );
     await controller.load();
     await t.pumpAndSettle();
 
@@ -213,7 +272,9 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(HomeOfferSheet), findsOneWidget);
     expect(find.textContaining('توفّر 100'), findsOneWidget);
-    await t.tap(find.text('إغلاق'));
+    // No «إغلاق»: the sheet closes by a tap outside it (or a drag, or back).
+    expect(find.text('إغلاق'), findsNothing);
+    await t.tapAt(const Offset(187, 20));
     await t.pumpAndSettle();
     expect(find.byType(HomeOfferSheet), findsNothing);
   });
@@ -229,7 +290,13 @@ void main() {
     final controller = HomeDiscountsController(repository: repository);
     addTearDown(controller.dispose);
     await t.pumpWidget(
-      _app(HomeDiscountsSection(controller: controller), direction: direction),
+      _app(
+        HomeDiscountsSection(
+          controller: controller,
+          appController: _appController(),
+        ),
+        direction: direction,
+      ),
     );
     await controller.load();
     await t.pumpAndSettle();
@@ -435,7 +502,14 @@ void main() {
     final repository = _Repository()..fail = true;
     final controller = HomeDiscountsController(repository: repository);
     addTearDown(controller.dispose);
-    await t.pumpWidget(_app(HomeDiscountsSection(controller: controller)));
+    await t.pumpWidget(
+      _app(
+        HomeDiscountsSection(
+          controller: controller,
+          appController: _appController(),
+        ),
+      ),
+    );
     await controller.load();
     await t.pumpAndSettle();
     expect(find.textContaining('إعادة المحاولة'), findsOneWidget);
@@ -461,7 +535,12 @@ void main() {
         ('c2', 0): HomeOfferPage([_offer('b', 30, category: 'c2')]),
       };
     await t.pumpWidget(
-      MaterialApp(home: HomeDiscountsScreen(repository: repository)),
+      MaterialApp(
+        home: HomeDiscountsScreen(
+          repository: repository,
+          appController: _appController(),
+        ),
+      ),
     );
     await t.pumpAndSettle();
     expect(find.byType(HomeDiscountCard), findsNWidgets(3));
@@ -490,7 +569,12 @@ void main() {
         ('c1', 0): HomeOfferPage([_offer('high', 40), _offer('low', 10)]),
       };
     await t.pumpWidget(
-      MaterialApp(home: HomeDiscountsScreen(repository: repository)),
+      MaterialApp(
+        home: HomeDiscountsScreen(
+          repository: repository,
+          appController: _appController(),
+        ),
+      ),
     );
     await t.pumpAndSettle();
     List<int> shown() => t

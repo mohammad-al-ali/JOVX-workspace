@@ -407,6 +407,26 @@ void main() {
       expect(query.containsKey('q'), isFalse);
     });
 
+    test('keeps the address details of a store, trimmed', () async {
+      final (repository, _) = _api(
+        (_) => (
+          200,
+          {
+            'total': 2,
+            'offset': 0,
+            'limit': 50,
+            'items': [
+              {..._item('a'), 'addressDetails': ' بجانب الصيدلية '},
+              _item('b'),
+            ],
+          },
+        ),
+      );
+      final page = await repository.stores();
+      expect(page.items.first.addressDetails, 'بجانب الصيدلية');
+      expect(page.items.last.addressDetails, isEmpty);
+    });
+
     test('sends the search text, trimmed, as q', () async {
       final (repository, server) = _api(
         (_) => (200, {'total': 0, 'offset': 0, 'limit': 50, 'items': []}),

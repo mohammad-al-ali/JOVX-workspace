@@ -4,7 +4,7 @@ import 'package:jovx_api_client/jovx_api_client.dart' as spring;
 import '../../../core/network/api_error_bridge.dart';
 import '../../../core/network/api_providers.dart';
 import '../../home/domain/home_offer.dart';
-import '../../member/data/member_repository.dart' show memberImageUrl;
+import '../../member/data/member_repository.dart' show memberImageUrls;
 import '../domain/store_catalog.dart';
 
 /// Where the Store's product list comes from.
@@ -146,17 +146,21 @@ class StoreProductsRepository
     if (id == null || name == null || price == null || memberPrice == null) {
       return null;
     }
+    final pictures = memberImageUrls(item.imageUrls);
     return HomeOffer(
       id: id,
       name: name,
+      storeId: item.storeId?.trim() ?? '',
       storeName: item.storeName ?? '',
+      cityName: item.cityName?.trim() ?? '',
       categoryId: item.categoryId ?? '',
       categoryName: item.categoryName ?? '',
       price: price,
       memberPrice: memberPrice,
       discountPercent: item.discountPercent ?? 0,
       points: item.points ?? 0,
-      imageUrl: memberImageUrl(item.imageUrls?.firstOrNull),
+      imageUrl: pictures.firstOrNull ?? '',
+      imageUrls: pictures,
       description: item.description?.trim() ?? '',
       outOfStock: item.outOfStock ?? false,
       favorite: item.favourite ?? false,

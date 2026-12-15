@@ -23,6 +23,10 @@ class DirectoryStore {
   final PartnerTier? tier;
   final String cityName;
   final String addressName;
+
+  /// The extra directions the store gave for its address («بجانب …»); empty
+  /// when it gave none.
+  final String addressDetails;
   final String contactPhone;
   final String description;
   final String? logoUrl;
@@ -48,6 +52,7 @@ class DirectoryStore {
     this.tier,
     this.cityName = '',
     this.addressName = '',
+    this.addressDetails = '',
     this.contactPhone = '',
     this.description = '',
     this.logoUrl,
