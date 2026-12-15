@@ -240,7 +240,9 @@ public final class PartnerDtos {
 
   /**
    * One card per featured partner: its first store, and how many stores it has among those listed. logoUrl may
-   * be null. partnerId, ratingAverage and ratingCount as in {@link PublicStoreItem}.
+   * be null. partnerId, ratingAverage and ratingCount as in {@link PublicStoreItem}. distanceMeters: whole metres from
+   * the position the caller sent to the nearest of the stores this card stands for that has a map point; null without
+   * a position or when none has one.
    */
   public record FeaturedPartnerItem(
       UUID storeId,
@@ -256,7 +258,8 @@ public final class PartnerDtos {
       int storeCount,
       @Schema(types = {"string", "null"}, format = "uuid") UUID partnerId,
       @Schema(types = {"number", "null"}) BigDecimal ratingAverage,
-      @Schema(types = {"integer", "null"}, format = "int32") Integer ratingCount) {}
+      @Schema(types = {"integer", "null"}, format = "int32") Integer ratingCount,
+      @Schema(types = {"integer", "null"}) Integer distanceMeters) {}
 
   public record FeaturedPartnerList(List<FeaturedPartnerItem> items) {}
 

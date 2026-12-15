@@ -70,7 +70,9 @@ class _HomeScreenState extends State<HomeScreen> {
     },
   )..addListener(_nearbyChanged);
   final discounts = HomeDiscountsController();
-  final featuredPartners = HomeFeaturedPartnersController();
+  late final featuredPartners = HomeFeaturedPartnersController(
+    position: _memberPosition(),
+  );
   final homeAds = SponsoredAdsController(AdSlot.homeTop);
   String _lastAvatarUrl = '';
   HomeSavingsSnapshot? homeSavingsSnapshot;
@@ -127,6 +129,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.removeListener(_onControllerChanged);
       widget.controller.addListener(_onControllerChanged);
+      unawaited(featuredPartners.moveTo(_memberPosition()));
       _lastSavingsIdentity = widget.controller.sessions.memberIdentity;
       homeSavingsSnapshot = null;
       savingsResolved = false;
@@ -137,7 +140,20 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  /// Where the member is, when the app knows (taken only for this run of the
+  /// app, when the member asks for the nearby partners). The featured partners
+  /// request is the only thing that receives it from here.
+  FeaturedPosition? _memberPosition() {
+    final latitude = widget.controller.userLatitude;
+    final longitude = widget.controller.userLongitude;
+    if (latitude == null || longitude == null) return null;
+    return (latitude: latitude, longitude: longitude);
+  }
+
   void _onControllerChanged() {
+    // A new position (or none any more) asks the featured partners again for
+    // the distances; the strip keeps what it shows until the answer.
+    unawaited(featuredPartners.moveTo(_memberPosition()));
     final avatarUrl = widget.controller.member?.avatarUrl ?? '';
     var changed = avatarUrl != _lastAvatarUrl;
     _lastAvatarUrl = avatarUrl;

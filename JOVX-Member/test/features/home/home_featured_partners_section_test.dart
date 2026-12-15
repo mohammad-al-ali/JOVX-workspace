@@ -10,16 +10,25 @@ import 'package:jovx_flutter_clean/features/partners/domain/partner_favourites_r
 import 'package:jovx_flutter_clean/features/partners/presentation/partner_favourites_controller.dart';
 
 class _Featured implements FeaturedPartnersRepository {
-  _Featured(this.answer, {this.fails = false});
+  _Featured(this.answer, {this.fails = false, this.answerFor});
   final List<FeaturedPartner> answer;
   final bool fails;
+
+  /// An answer that depends on the position asked with, like the server's
+  /// distances do.
+  final List<FeaturedPartner> Function(double? latitude, double? longitude)?
+  answerFor;
   final limits = <int>[];
 
   @override
-  Future<List<FeaturedPartner>> featured({int limit = 6}) async {
+  Future<List<FeaturedPartner>> featured({
+    int limit = 6,
+    double? latitude,
+    double? longitude,
+  }) async {
     limits.add(limit);
     if (fails) throw StateError('offline');
-    return answer;
+    return answerFor?.call(latitude, longitude) ?? answer;
   }
 }
 
@@ -333,6 +342,42 @@ void main() {
     expect(find.text('يبعد 850 م'), findsOneWidget);
     // The line under the name stays the category.
     expect(find.text('الطعام'), findsNWidgets(3));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the capsule shows the server\'s distance once the position is '
+      'known, and not before', (tester) async {
+    final repository = _Featured(
+      const [],
+      answerFor: (latitude, longitude) => [
+        _partner(
+          'g',
+          PartnerTier.gold,
+          distanceMeters: latitude == null ? null : 1200,
+        ),
+        _partner(
+          's',
+          PartnerTier.silver,
+          distanceMeters: latitude == null ? null : 850,
+        ),
+      ],
+    );
+    final controller = await _pump(tester, repository);
+    expect(find.byKey(const Key('partner-card-distance')), findsNothing);
+    expect(find.textContaining('يبعد'), findsNothing);
+
+    await controller.moveTo((latitude: 33.5, longitude: 36.3));
+    await tester.pump();
+    expect(find.byKey(const Key('partner-card-distance')), findsNWidgets(2));
+    expect(find.text('يبعد 1.2 كم'), findsOneWidget);
+    expect(find.text('يبعد 850 م'), findsOneWidget);
+    // The strip is the same strip: same partners, same order.
+    expect(
+      tester
+          .widgetList<Text>(find.textContaining('شريك '))
+          .map((text) => text.data),
+      ['شريك g', 'شريك s'],
+    );
     expect(tester.takeException(), isNull);
   });
 

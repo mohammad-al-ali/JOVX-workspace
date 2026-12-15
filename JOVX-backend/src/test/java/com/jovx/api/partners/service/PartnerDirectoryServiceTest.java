@@ -9,6 +9,7 @@ import com.jovx.api.common.DomainException;
 import com.jovx.api.partners.api.StoreProductSearch;
 import com.jovx.api.partners.dto.PartnerDtos.PublicStoreItem;
 import com.jovx.api.partners.model.PartnerModels.DirectoryRow;
+import com.jovx.api.partners.model.PartnerTiers;
 import com.jovx.api.partners.repository.PartnerRepository;
 import java.math.BigDecimal;
 import java.time.*;
@@ -324,6 +325,153 @@ class PartnerDirectoryServiceTest {
     var cards = service.featuredPartners(null, null).items().stream().map(c -> c.name()).toList();
     var all = names(service.stores(null, null, null, null, null, null, null, null, null));
     assertEquals(all.subList(0, 3), cards, "the same three lead the default stores list on the same day");
+  }
+
+  // ---- Home featured partners: distance from the viewer's position ----
+
+  private static final UUID CITY_A = new UUID(3, 1), CITY_B = new UUID(3, 2);
+
+  /** A gold store of the partner in the given city; latitude null means no map point. */
+  private DirectoryRow goldIn(UUID city, String name, int partner, BigDecimal latitude) {
+    var row = new DirectoryRow(new UUID(0, next++), new UUID(1, partner), name, new UUID(2, 1), "مطاعم",
+        new BigDecimal("5"), "GOLD", TODAY.plusDays(40), SINCE.plusSeconds(partner * 86_400L), null, city, "دمشق",
+        "المزة", null, latitude, latitude == null ? null : new BigDecimal("36.3"), null);
+    rows.add(row);
+    return row;
+  }
+
+  private static int metres(double lat, DirectoryRow store) {
+    return PartnerTiers.haversine(lat, 36.3, store.latitude().doubleValue(), store.longitude().doubleValue());
+  }
+
+  @Test
+  void theCardCarriesTheDistanceToTheNearestOfItsPartnersStoresWithAMapPoint() {
+    var far = store("ذهبي بعيد", 1, "GOLD", TODAY.plusDays(40), "5", 0.9);
+    var near = store("ذهبي قريب", 1, "GOLD", TODAY.plusDays(40), "5", 0.1);
+    var middle = store("ذهبي وسط", 1, "GOLD", TODAY.plusDays(40), "5", 0.4);
+    var cards = service.featuredPartners(null, null, 33.0, 36.3).items();
+    assertEquals(1, cards.size());
+    assertEquals(3, cards.getFirst().storeCount());
+    assertEquals(metres(33.0, near), cards.getFirst().distanceMeters());
+    assertTrue(cards.getFirst().distanceMeters() < metres(33.0, middle));
+    assertTrue(metres(33.0, middle) < metres(33.0, far));
+    // The nearest store is not the card's own (first) store: the card says where the partner is closest.
+    assertNotEquals(near.id(), cards.getFirst().storeId());
+  }
+
+  @Test
+  void aStoreWithoutAMapPointIsIgnoredAndAPartnerWithNoneHasNoDistance() {
+    var mapped = store("ذهبي أ", 1, "GOLD", TODAY.plusDays(40), "5", 0.5);
+    add("ذهبي أ بلا موقع", 1, "GOLD", TODAY.plusDays(40), "5", null);
+    add("ذهبي ب بلا موقع", 2, "GOLD", TODAY.plusDays(40), "5", null);
+    var byPartner = new HashMap<UUID, Integer>();
+    service.featuredPartners(null, null, 33.0, 36.3).items().forEach(c -> byPartner.put(c.partnerId(), c.distanceMeters()));
+    assertEquals(metres(33.0, mapped), byPartner.get(new UUID(1, 1)));
+    assertTrue(byPartner.containsKey(new UUID(1, 2)));
+    assertNull(byPartner.get(new UUID(1, 2)), "none of its stores has a map point");
+  }
+
+  @Test
+  void onlyTheStoresTheRepositoryListsForTheCityCount() {
+    var near = goldIn(CITY_B, "ذهبي في حلب", 1, new BigDecimal("33.1"));
+    var far = goldIn(CITY_A, "ذهبي في دمشق", 1, new BigDecimal("33.9"));
+    when(repository.directoryRows(any(), eq(CITY_A), any(), any())).thenReturn(List.of(far));
+    var inCity = service.featuredPartners(CITY_A, null, 33.0, 36.3).items().getFirst();
+    assertEquals(1, inCity.storeCount());
+    assertEquals(metres(33.0, far), inCity.distanceMeters());
+    var everywhere = service.featuredPartners(null, null, 33.0, 36.3).items().getFirst();
+    assertEquals(2, everywhere.storeCount());
+    assertEquals(metres(33.0, near), everywhere.distanceMeters());
+  }
+
+  @Test
+  void withoutAPositionNoCardHasADistance() {
+    store("ذهبي 1", 1, "GOLD", TODAY.plusDays(40), "5", 0.1);
+    store("ذهبي 2", 2, "GOLD", TODAY.plusDays(40), "5", 0.2);
+    var cards = service.featuredPartners(null, null).items();
+    assertEquals(2, cards.size());
+    cards.forEach(c -> assertNull(c.distanceMeters()));
+    service.featuredPartners(null, null, null, null).items().forEach(c -> assertNull(c.distanceMeters()));
+  }
+
+  @Test
+  void aBadPositionIsInvalidQueryBeforeAnyRead() {
+    store("ذهبي", 1, "GOLD", TODAY.plusDays(40), "5", 0.1);
+    invalid(() -> service.featuredPartners(null, null, 33.0, null));
+    invalid(() -> service.featuredPartners(null, null, null, 36.3));
+    invalid(() -> service.featuredPartners(null, null, 90.1, 36.3));
+    invalid(() -> service.featuredPartners(null, null, -90.1, 36.3));
+    invalid(() -> service.featuredPartners(null, null, 33.0, 180.1));
+    invalid(() -> service.featuredPartners(null, null, 33.0, -180.1));
+    invalid(() -> service.featuredPartners(null, null, Double.NaN, 36.3));
+    invalid(() -> service.featuredPartners(null, null, 33.0, Double.NaN));
+    invalid(() -> service.featuredPartners(null, null, Double.POSITIVE_INFINITY, 36.3));
+    verifyNoInteractions(repository, ratings);
+    // The edges are valid, exactly as for the stores list.
+    service.featuredPartners(null, null, 90.0, 180.0);
+    service.featuredPartners(null, null, -90.0, -180.0);
+  }
+
+  @Test
+  void aBadPositionIsRefusedExactlyAsTheStoresListRefusesIt() {
+    store("ذهبي", 1, "GOLD", TODAY.plusDays(40), "5", 0.1);
+    record Position(Double lat, Double lng) {}
+    for (var p : List.of(new Position(33.0, null), new Position(null, 36.3), new Position(91.0, 0.0),
+        new Position(0.0, -181.0), new Position(Double.NaN, 0.0), new Position(0.0, Double.NaN),
+        new Position(90.0, 180.0), new Position(-90.0, -180.0), new Position(0.0, 0.0))) {
+      String viaStores = refusal(() -> service.stores(null, null, null, null, null, p.lat(), p.lng(), null, null));
+      String viaHome = refusal(() -> service.featuredPartners(null, null, p.lat(), p.lng()));
+      assertEquals(viaStores, viaHome, p.toString());
+    }
+  }
+
+  private static String refusal(Runnable call) {
+    try {
+      call.run();
+      return "accepted";
+    } catch (DomainException e) {
+      return e.kind() + " " + e.code();
+    }
+  }
+
+  @Test
+  void thePositionNeverChangesWhichPartnersComeBackOrTheirOrder() {
+    // Many gold partners with several stores each, at distances that disagree with the daily order.
+    for (int partner = 1; partner <= 8; partner++)
+      for (int branch = 0; branch < 3; branch++)
+        store("ذهبي " + partner + "-" + branch, partner, "GOLD", TODAY.plusDays(40), "5", 0.05 * ((partner * 7 + branch * 3) % 11));
+    store("فضي", 20, "SILVER", TODAY.plusDays(40), "5", 0.01);
+    store("عادي", 21, null, null, "5", 0.02);
+    for (Integer limit : Arrays.asList(null, 1, 2, 3, 6)) {
+      var without = service.featuredPartners(null, limit).items();
+      for (double[] position : new double[][] {{33.0, 36.3}, {33.9, 36.3}, {0.0, 0.0}, {-45.0, 170.0}, {90.0, 180.0}}) {
+        var with = service.featuredPartners(null, limit, position[0], position[1]).items();
+        assertEquals(without.stream().map(PartnerDirectoryServiceTest::withoutDistance).toList(),
+            with.stream().map(PartnerDirectoryServiceTest::withoutDistance).toList(),
+            "limit " + limit + " at " + position[0] + "," + position[1]);
+        with.forEach(c -> assertNotNull(c.distanceMeters()));
+      }
+    }
+    var order = service.featuredPartners(null, null).items().stream().map(c -> c.partnerId()).toList();
+    assertEquals(3, order.size());
+    var dayOrder = names(service.stores(null, null, null, null, null, null, null, null, 3));
+    assertEquals(dayOrder.getFirst().split("-")[0], service.featuredPartners(null, null, 33.0, 36.3).items().getFirst().name().split("-")[0]);
+  }
+
+  private static com.jovx.api.partners.dto.PartnerDtos.FeaturedPartnerItem withoutDistance(
+      com.jovx.api.partners.dto.PartnerDtos.FeaturedPartnerItem c) {
+    return new com.jovx.api.partners.dto.PartnerDtos.FeaturedPartnerItem(c.storeId(), c.name(), c.categoryId(),
+        c.category(), c.discountPercent(), c.tier(), c.pointsPercent(), c.logoUrl(), c.cityId(), c.cityName(),
+        c.storeCount(), c.partnerId(), c.ratingAverage(), c.ratingCount(), null);
+  }
+
+  @Test
+  void thePositionIsNotPartOfTheQueryToTheRepository() {
+    store("ذهبي", 1, "GOLD", TODAY.plusDays(40), "5", 0.1);
+    service.featuredPartners(CITY_A, 3);
+    service.featuredPartners(CITY_A, 3, 33.0, 36.3);
+    verify(repository, times(2)).directoryRows(null, CITY_A, null, Set.of());
+    verify(repository, never()).hoursOf(any());
   }
 
   @Test
