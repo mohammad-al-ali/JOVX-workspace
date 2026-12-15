@@ -16,12 +16,15 @@ import '../../ads/presentation/sponsored_ads_controller.dart';
 import '../../home/domain/home_offer.dart';
 import '../../home/presentation/home_offer_sheet.dart';
 import '../../notifications/presentation/notification_bell.dart';
+import '../../partners/presentation/widgets/partners_tier_sections.dart';
 import '../../points/presentation/points_screen.dart';
 import '../data/store_products_repository.dart';
 import '../domain/store_catalog.dart';
+import '../domain/store_sections.dart';
 import 'store_grid_layout.dart';
 import 'store_member_gate.dart';
 import 'store_modern_widgets.dart';
+import 'store_partner_destination.dart';
 import 'store_products_controller.dart';
 import 'store_screen_widgets.dart';
 
@@ -35,6 +38,12 @@ import 'store_screen_widgets.dart';
 /// A signed-in member marks favourites with the heart on a card and narrows
 /// the list to them with the heart beside the search box; the server keeps
 /// them. A guest who taps a heart is asked to sign in.
+///
+/// A category chosen with nothing else narrowing the list shows its products
+/// in sections, one per partner, the server's order (owner decision
+/// 2026-12-15): each section is a heading that folds, up to six products in
+/// the same grid and card as the flat list, and «عرض الكل» (when the partner
+/// has more) that opens the partner's page.
 ///
 /// In the shell's tabs the page goes back to its original state when its tab
 /// is left: no search text, every category, no filter, the default order, at
@@ -66,12 +75,16 @@ class StoreScreen extends StatefulWidget {
   /// `storeTabIndex`.
   final int tabIndex;
 
+  /// Opens a partner's page from its section's «عرض الكل»; replaced in tests.
+  final void Function(BuildContext context, StoreSection section)? openPartner;
+
   const StoreScreen({
     super.key,
     required this.controller,
     this.products,
     this.activeTab,
     this.tabIndex = 2,
+    this.openPartner,
   });
 
   @override
@@ -263,6 +276,12 @@ class _StoreScreenState extends State<StoreScreen> {
     );
   }
 
+  void _openPartner(StoreSection section) =>
+      (widget.openPartner ?? _openStorePartner)(context, section);
+
+  void _openStorePartner(BuildContext context, StoreSection section) =>
+      openStorePartner(context, widget.controller, section);
+
   void _openProduct(HomeOffer product) => showHomeOfferSheet(context, product);
 
   Future<void> _toggleFavoritesOnly() async {
@@ -302,12 +321,77 @@ class _StoreScreenState extends State<StoreScreen> {
     }
   }
 
+  Widget _productGrid(List<HomeOffer> products) => SliverPadding(
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    sliver: SliverLayoutBuilder(
+      builder: (context, constraints) => SliverGrid(
+        delegate: SliverChildBuilderDelegate(
+          (context, index) => JovxStoreProductCard(
+            product: products[index],
+            onOpen: () => _openProduct(products[index]),
+            favorite: store.isFavorite(products[index].id),
+            onFavorite: () => _toggleFavorite(products[index]),
+          ),
+          childCount: products.length,
+        ),
+        gridDelegate: storeProductGridDelegate(
+          context,
+          constraints.crossAxisExtent,
+        ),
+      ),
+    ),
+  );
+
+  /// One partner's part of a category tab: its heading, which folds the
+  /// products, then the products, then «عرض الكل» when it has more.
+  List<Widget> _sectionSlivers(StoreSection section) {
+    final id = section.partnerId;
+    final expanded = !store.isCollapsed(id);
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+        sliver: SliverToBoxAdapter(
+          child: PartnersTierHeading(
+            key: ValueKey('store-section-$id'),
+            toggleKey: ValueKey('store-section-toggle-$id'),
+            arrowKey: ValueKey('store-section-arrow-$id'),
+            tier: section.tier,
+            title: section.partnerName,
+            detail: JovxStoreStrings.sectionProducts(section.productCount),
+            markRegular: false,
+            expanded: expanded,
+            onToggle: () => store.toggleSection(id),
+          ),
+        ),
+      ),
+      if (expanded) _productGrid(section.products),
+      if (expanded && section.hasMore)
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          sliver: SliverToBoxAdapter(
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton.icon(
+                key: ValueKey('store-section-all-$id'),
+                style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+                onPressed: () => _openPartner(section),
+                iconAlignment: IconAlignment.end,
+                icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                label: const Text(JovxStoreStrings.sectionViewAll),
+              ),
+            ),
+          ),
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: store,
     builder: (context, _) {
       final products = store.products;
       final query = store.query;
+      final empty = store.shownEmpty;
       // A page shorter than the screen leaves nothing to scroll: ask on.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _loadMoreNearTheEnd();
@@ -367,7 +451,7 @@ class _StoreScreenState extends State<StoreScreen> {
         if (store.waitingForFirstPage) ...[
           const SizedBox(height: 18),
           const JovxStoreSkeletonGrid(),
-        ] else if (products.isEmpty && store.failed) ...[
+        ] else if (empty && store.failed) ...[
           const SizedBox(height: 24),
           StoreMessageCard(
             icon: Icons.cloud_off_outlined,
@@ -376,7 +460,7 @@ class _StoreScreenState extends State<StoreScreen> {
             action: JovxStoreStrings.retry,
             onPressed: store.loadMore,
           ),
-        ] else if (products.isEmpty &&
+        ] else if (empty &&
             query.favoritesOnly &&
             !query.withFavoritesOnly(false).narrowed) ...[
           const SizedBox(height: 20),
@@ -388,7 +472,7 @@ class _StoreScreenState extends State<StoreScreen> {
             action: JovxStoreStrings.showAllProducts,
             onPressed: _clearSearchAndFilters,
           ),
-        ] else if (products.isEmpty && query.narrowed) ...[
+        ] else if (empty && query.narrowed) ...[
           const SizedBox(height: 20),
           StoreMessageCard(
             icon: Icons.search_off,
@@ -397,7 +481,7 @@ class _StoreScreenState extends State<StoreScreen> {
             action: JovxStoreStrings.clearSearchAndFilters,
             onPressed: _clearSearchAndFilters,
           ),
-        ] else if (products.isEmpty) ...[
+        ] else if (empty) ...[
           const SizedBox(height: 18),
           const StoreEmptyCatalogCard(),
         ] else ...[
@@ -423,30 +507,13 @@ class _StoreScreenState extends State<StoreScreen> {
               padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
               sliver: SliverList(delegate: SliverChildListDelegate(top)),
             ),
-            if (products.isNotEmpty)
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                sliver: SliverLayoutBuilder(
-                  builder: (context, constraints) => SliverGrid(
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) => JovxStoreProductCard(
-                        product: products[index],
-                        onOpen: () => _openProduct(products[index]),
-                        favorite: store.isFavorite(products[index].id),
-                        onFavorite: () => _toggleFavorite(products[index]),
-                      ),
-                      childCount: products.length,
-                    ),
-                    gridDelegate: storeProductGridDelegate(
-                      context,
-                      constraints.crossAxisExtent,
-                    ),
-                  ),
-                ),
-              ),
+            if (!empty && store.showsSections)
+              for (final section in store.sections) ..._sectionSlivers(section)
+            else if (!empty)
+              _productGrid(products),
             // The list asked again after a long time away is on its way while
             // the old one shows: that is no "more" row.
-            if (products.isNotEmpty &&
+            if (!empty &&
                 ((store.loading && !store.refreshing) || store.failed))
               SliverToBoxAdapter(
                 child: Padding(

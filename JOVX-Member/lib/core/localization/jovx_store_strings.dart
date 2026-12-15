@@ -21,6 +21,15 @@ abstract final class JovxStoreStrings {
   static const favoritesEmptyBody = 'اضغط على القلب في أي منتج ليظهر هنا.';
   static const showAllProducts = 'عرض كل المنتجات';
 
+  // A category in sections, one per partner.
+  static const sectionViewAll = 'عرض الكل';
+  static String sectionProducts(int count) => switch (count) {
+    1 => 'منتج واحد',
+    2 => 'منتجان',
+    <= 10 => '$count منتجات',
+    _ => '$count منتجًا',
+  };
+
   static const loginRequiredTitle = 'تسجيل الدخول مطلوب';
   static const loginRequiredBody = 'هذه الوظيفة متاحة لحساب عضو JOVX.';
   static const loginAction = 'تسجيل الدخول';
