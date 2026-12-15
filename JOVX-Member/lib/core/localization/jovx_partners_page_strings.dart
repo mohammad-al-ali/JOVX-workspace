@@ -35,7 +35,7 @@ abstract final class JovxPartnersPageStrings {
   static const mapYourLocation = 'موقعك';
   static const mapAttribution = '© OpenStreetMap contributors';
   static String mapTruncated(int shown) =>
-      'عرضنا أول $shown متجر فقط. ضيّق البحث لتشوف الباقي.';
+      'نعرض أول $shown متجر فقط. ضيّق البحث لعرض البقية.';
 
   /// The partner page's button that opens the map on its stores.
   static const showOnMap = 'عرض على الخريطة';

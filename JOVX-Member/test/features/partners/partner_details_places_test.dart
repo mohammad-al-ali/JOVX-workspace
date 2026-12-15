@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -8,7 +9,14 @@ import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
 import 'package:jovx_flutter_clean/features/catalog/data/catalog_repository.dart';
 import 'package:jovx_flutter_clean/features/home/domain/home_offer.dart';
 import 'package:jovx_flutter_clean/features/partners/domain/partner_directory.dart'
-    show DirectoryStore;
+    show
+        DirectoryFilters,
+        DirectoryPage,
+        DirectoryStore,
+        PartnerDirectoryRepository;
+import 'package:jovx_flutter_clean/features/partners/domain/partner_directory.dart'
+    as dir
+    show StoreCategory;
 import 'package:jovx_flutter_clean/features/partners/presentation/partner_details_screen.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/widgets/partners_map_sheet.dart';
 import 'package:jovx_flutter_clean/features/store/data/store_products_repository.dart';
@@ -89,9 +97,39 @@ DirectoryStore _store(
   distanceMeters: distance,
 );
 
+/// The directory a page opened without stores looks its stores up in.
+class _Lookup implements PartnerDirectoryRepository {
+  _Lookup(this.all, {this.hold, this.fail = false});
+  final List<DirectoryStore> all;
+  final Completer<void>? hold;
+  final bool fail;
+  final positions = <(double?, double?)>[];
+  final filters = <DirectoryFilters>[];
+
+  @override
+  Future<DirectoryPage> stores({
+    double? latitude,
+    double? longitude,
+    int offset = 0,
+    int? limit,
+    int? seed,
+    DirectoryFilters filters = const DirectoryFilters(),
+  }) async {
+    positions.add((latitude, longitude));
+    this.filters.add(filters);
+    await hold?.future;
+    if (fail) throw StateError('offline');
+    return DirectoryPage(all.skip(offset).toList(), total: all.length);
+  }
+
+  @override
+  Future<List<dir.StoreCategory>> categories() async => const [];
+}
+
 Future<List<Uri>> _pump(
   WidgetTester tester,
   PartnerSummary partner, {
+  PartnerDirectoryRepository? directory,
   List<DirectoryStore>? stores,
   double? userLatitude = _legacyLat,
   double? userLongitude = _legacyLng,
@@ -123,6 +161,7 @@ Future<List<Uri>> _pump(
           controller: controller,
           partner: partner,
           springStores: stores,
+          directory: directory,
           userLatitude: userLatitude,
           userLongitude: userLongitude,
           productsSource: _NoProducts(),
@@ -315,6 +354,110 @@ void main() {
         'branch that has a pin', (tester) async {
       await _pump(tester, _partner());
       expect(find.byKey(action), findsNothing);
+    });
+  });
+
+  group('opened without stores (a notification, an ad, Home)', () {
+    // The store of the old branch 'b1': the directory knows it with its own
+    // address, pin and distance.
+    DirectoryStore found({int? distance = 1200}) => DirectoryStore(
+      id: 'b1',
+      name: 'ناصيف',
+      cityName: 'دمشق',
+      addressName: 'شارع بغداد',
+      latitude: 33.5,
+      longitude: 36.3,
+      distanceMeters: distance,
+    );
+
+    testWidgets('shows the old branches and the phone\'s distance until the '
+        'lookup answers, then the Spring stores', (tester) async {
+      final hold = Completer<void>();
+      final lookup = _Lookup([found()], hold: hold);
+      final launched = await _pump(tester, _partner(), directory: lookup);
+      // Before: exactly what the page showed before this change.
+      expect(find.text('الحسكة — مقابل جوفكس'), findsOneWidget);
+      expect(find.text('0 م عنك'), findsNWidgets(2));
+      expect(find.byKey(const Key('partner-show-on-map')), findsNothing);
+
+      hold.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('الحسكة — مقابل جوفكس'), findsNothing);
+      expect(find.text('دمشق — شارع بغداد'), findsOneWidget);
+      expect(find.text('1.2 كم عنك'), findsNWidgets(2));
+      expect(find.text('0 م عنك'), findsNothing);
+      expect(find.byKey(const Key('partner-show-on-map')), findsOneWidget);
+
+      await tester.tap(find.text('الاتجاهات'));
+      await tester.pump();
+      expect(launched.single.queryParameters['query'], '33.5,36.3');
+    });
+
+    testWidgets(
+      'asks once, with the member\'s position, in the default order',
+      (tester) async {
+        final lookup = _Lookup([found()]);
+        await _pump(
+          tester,
+          _partner(),
+          directory: lookup,
+          userLatitude: 36.4,
+          userLongitude: 40.6,
+        );
+        expect(lookup.positions, [(36.4, 40.6)], reason: 'one request');
+        expect(lookup.filters.single, const DirectoryFilters());
+      },
+    );
+
+    testWidgets('without a position it asks without one', (tester) async {
+      // The server sends no distance when it was not given a position.
+      final lookup = _Lookup([found(distance: null)]);
+      await _pump(
+        tester,
+        _partner(),
+        directory: lookup,
+        userLatitude: null,
+        userLongitude: null,
+      );
+      expect(lookup.positions, [(null, null)]);
+      // The stores came without a distance: none shown, the phone does not
+      // fill in.
+      expect(find.textContaining('عنك'), findsNothing);
+    });
+
+    testWidgets('finding nothing leaves the page as it was', (tester) async {
+      final lookup = _Lookup(const []);
+      final launched = await _pump(tester, _partner(), directory: lookup);
+      expect(find.text('الحسكة — مقابل جوفكس'), findsOneWidget);
+      expect(find.text('0 م عنك'), findsNWidgets(2));
+      expect(find.byKey(const Key('partner-show-on-map')), findsNothing);
+      await tester.tap(find.text('الاتجاهات'));
+      await tester.pump();
+      expect(launched.single.queryParameters['query'], '36.5,40.7');
+    });
+
+    testWidgets('a failed lookup leaves the page as it was', (tester) async {
+      final lookup = _Lookup([found()], fail: true);
+      await _pump(tester, _partner(), directory: lookup);
+      expect(find.text('الحسكة — مقابل جوفكس'), findsOneWidget);
+      expect(find.text('0 م عنك'), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('stores given by the caller are not looked up again', (
+      tester,
+    ) async {
+      final lookup = _Lookup([found()]);
+      await _pump(
+        tester,
+        _partner(),
+        directory: lookup,
+        stores: [_store('a', lat: 33.6, lng: 36.4, distance: 500)],
+      );
+      expect(lookup.positions, isEmpty);
+      expect(find.text('0.5 كم عنك'), findsNothing);
+      expect(find.text('500 م عنك'), findsNWidgets(2));
     });
   });
 }

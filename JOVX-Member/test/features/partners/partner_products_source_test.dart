@@ -52,6 +52,10 @@ class _Directory implements directory.PartnerDirectoryRepository {
   final List<directory.DirectoryStore> all;
   static const pageSize = 2;
   final asked = <int>[];
+
+  /// The position and filters of every request.
+  final positions = <(double?, double?)>[];
+  final filtersAsked = <directory.DirectoryFilters>[];
   bool fail = false;
 
   @override
@@ -64,6 +68,8 @@ class _Directory implements directory.PartnerDirectoryRepository {
     directory.DirectoryFilters filters = const directory.DirectoryFilters(),
   }) async {
     asked.add(offset);
+    positions.add((latitude, longitude));
+    filtersAsked.add(filters);
     if (fail) throw StateError('offline');
     return directory.DirectoryPage(
       all.skip(offset).take(pageSize).toList(),
@@ -202,6 +208,46 @@ void main() {
         ['s3'],
         reason: 'a store with the partner name is its store',
       );
+    });
+
+    test('are the Spring stores themselves, with the server\'s distance when '
+        'the position is given, in the same order and requests', () async {
+      final located = [
+        const directory.DirectoryStore(
+          id: 's1',
+          name: 'متجر s1',
+          cityName: 'دمشق',
+          addressName: 'المزة',
+          latitude: 33.5,
+          longitude: 36.3,
+          distanceMeters: 900,
+        ),
+        const directory.DirectoryStore(id: 's2', name: 'متجر s2'),
+        const directory.DirectoryStore(id: 's3', name: 'مطعم الشام'),
+      ];
+      final withPosition = _Directory(located);
+      final found = await partnerStores(
+        _partner('p1', 'مطعم', branches: ['s1', 's2']),
+        withPosition,
+        latitude: 33.5,
+        longitude: 36.3,
+      );
+      expect(found.map((s) => s.id), ['s1', 's2']);
+      expect(found.first.latitude, 33.5);
+      expect(found.first.placeLabel, 'دمشق — المزة');
+      expect(found.first.distanceMeters, 900);
+      expect(withPosition.positions, everyElement((33.5, 36.3)));
+
+      final without = _Directory(located);
+      final plain = await partnerStores(
+        _partner('p1', 'مطعم', branches: ['s1', 's2']),
+        without,
+      );
+      expect(plain.map((s) => s.id), ['s1', 's2']);
+      // The position changes nothing but what is sent along.
+      expect(without.asked, withPosition.asked);
+      expect(without.filtersAsked, withPosition.filtersAsked);
+      expect(without.positions, everyElement((null, null)));
     });
 
     test('a partner the server does not list has none', () async {

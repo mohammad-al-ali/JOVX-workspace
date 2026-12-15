@@ -56,9 +56,12 @@ class PartnerDetailsScreen extends StatefulWidget {
   /// The partner's stores on the Spring API, when the caller knows them (the
   /// partners page and its map do). They are where the page reads the
   /// partner's places from: address, coordinates and the server's distance.
-  /// Null (a notification, an ad, Home) makes the page look their ids up in
-  /// the directory for the products, and keep the old catalog's branches for
-  /// the places, as before.
+  /// Null (a notification, an ad, Home) makes the page look them up in the
+  /// directory (one read, with the member's position when known, which also
+  /// feeds the products); until that answers, and when it finds none, the page
+  /// shows the old catalog's branches and the phone's distance as before.
+  /// Home's featured strip does not pass stores: its card knows one store of
+  /// the partner, without its address, pin or distance.
   final List<DirectoryStore>? springStores;
 
   /// Replaces the API-backed products of the partner in tests.
@@ -102,6 +105,10 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
   final ScrollController _scroll = ScrollController();
   Color? _partnerAccent;
   int _selectedTab = 0;
+
+  /// The stores the page found itself when it was opened without them; null
+  /// until the lookup answers, and when it finds none.
+  List<DirectoryStore>? _lookedUpStores;
 
   /// The partner's products from the server; null until its stores are known.
   StoreProductsController? _products;
@@ -172,16 +179,26 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
   /// once there is one.
   Future<void> _openProducts() async {
     var source = widget.productsSource;
+    var stores = widget.springStores;
+    if (stores == null) {
+      // A page opened without the stores (a notification, an ad, Home): one
+      // read of the directory gives the stores for the places and the
+      // products alike, with the member's position when the app knows it so
+      // the server's distance comes with them.
+      stores = await partnerStores(
+        partner,
+        widget.directory ?? const SpringPartnerDirectoryRepository(),
+        latitude: userLatitude ?? controller.userLatitude,
+        longitude: userLongitude ?? controller.userLongitude,
+      );
+      if (!mounted) return;
+      // Nothing found, or the read failed: the page stays as it was, with the
+      // old catalog's branches.
+      if (stores.isNotEmpty) setState(() => _lookedUpStores = stores);
+    }
     if (source == null) {
-      final known = widget.springStores;
-      final stores = known != null
-          ? [for (final store in known) store.id]
-          : await partnerStoreIds(
-              partner,
-              widget.directory ?? const SpringPartnerDirectoryRepository(),
-            );
-      if (!mounted || stores.isEmpty) return;
-      source = PartnerProductsSource.of(stores);
+      if (stores.isEmpty) return;
+      source = PartnerProductsSource.of([for (final s in stores) s.id]);
     }
     final products = StoreProductsController(source: source)
       ..addListener(_productsChanged);
@@ -1057,8 +1074,10 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
     );
   }
 
+  /// The partner's Spring stores: the ones the page was given, else the ones
+  /// its lookup found, else none (the old catalog's branches then stand).
   List<DirectoryStore> get _springStores =>
-      widget.springStores ?? const <DirectoryStore>[];
+      widget.springStores ?? _lookedUpStores ?? const <DirectoryStore>[];
 
   /// A Spring store as the page's place row.
   static PartnerBranch _branchOfStore(DirectoryStore store) => PartnerBranch(
