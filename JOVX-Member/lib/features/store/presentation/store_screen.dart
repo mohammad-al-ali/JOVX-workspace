@@ -444,7 +444,10 @@ class _StoreScreenState extends State<StoreScreen> {
                   ),
                 ),
               ),
-            if (products.isNotEmpty && (store.loading || store.failed))
+            // The list asked again after a long time away is on its way while
+            // the old one shows: that is no "more" row.
+            if (products.isNotEmpty &&
+                ((store.loading && !store.refreshing) || store.failed))
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.only(top: 16),

@@ -8,8 +8,11 @@ import 'package:jovx_flutter_clean/features/store/data/store_products_repository
 import 'package:jovx_flutter_clean/features/store/domain/store_catalog.dart';
 
 class _Server implements HttpClientAdapter {
-  _Server(this.body);
+  _Server(this.body, {this.status});
   final Object Function(RequestOptions) body;
+
+  /// The status each request is answered with; 200 when null.
+  final int Function(RequestOptions)? status;
   final requests = <RequestOptions>[];
 
   @override
@@ -21,7 +24,7 @@ class _Server implements HttpClientAdapter {
     requests.add(options);
     return ResponseBody.fromString(
       jsonEncode(body(options)),
-      200,
+      status?.call(options) ?? 200,
       headers: {
         Headers.contentTypeHeader: ['application/json'],
       },
@@ -59,15 +62,28 @@ Map<String, Object?> _item(String id, {bool outOfStock = false}) => {
 (StoreProductsRepository, _Server) _api(
   Object Function(RequestOptions) body, {
   String? storeId,
+  bool signedIn = false,
+  int Function(RequestOptions)? status,
 }) {
-  final server = _Server(body);
+  final server = _Server(body, status: status);
   final dio = spring.createJovxDio(baseUrl: 'http://test', tokens: _NoTokens())
     ..httpClientAdapter = server;
   return (
-    StoreProductsRepository(api: spring.JovxApi(dio), storeId: storeId),
+    StoreProductsRepository(
+      api: spring.JovxApi(dio),
+      storeId: storeId,
+      signedIn: signedIn ? () => true : null,
+    ),
     server,
   );
 }
+
+Object _page(RequestOptions _) => {
+  'total': 45,
+  'offset': 0,
+  'limit': 20,
+  'items': [_item('a')],
+};
 
 void main() {
   test("a partner's page asks for the products of its store only", () async {
@@ -196,4 +212,128 @@ void main() {
       expect(server.requests.last.path, '/api/v1/public/product-categories');
     },
   );
+  group('the random listing', () {
+    test(
+      'the opening state with a seed asks sort=RANDOM and the seed',
+      () async {
+        final (repository, server) = _api(_page);
+
+        await repository.products(const StoreQuery(), seed: 123456);
+        await repository.products(const StoreQuery(), offset: 20, seed: 123456);
+
+        for (final (i, offset) in [(0, 0), (1, 20)]) {
+          final sent = server.requests[i].queryParameters;
+          expect(server.requests[i].path, '/api/v1/public/products');
+          expect(sent['sort'], 'RANDOM');
+          expect(sent['seed'], 123456, reason: 'the same seed on every page');
+          expect(sent['offset'], offset);
+          expect(sent['limit'], 20);
+          expect(sent['q'], isNull);
+          expect(sent['categoryId'], isNull);
+        }
+      },
+    );
+
+    test('a signed-in member asks the same from the member route', () async {
+      final (repository, server) = _api(_page, signedIn: true);
+
+      await repository.products(const StoreQuery(), seed: 7);
+
+      expect(server.requests.single.path, '/api/v1/member/products');
+      expect(server.requests.single.queryParameters['sort'], 'RANDOM');
+      expect(server.requests.single.queryParameters['seed'], 7);
+      expect(server.requests.single.queryParameters['favouritesOnly'], isNull);
+    });
+
+    test(
+      'without a seed the opening state asks RECOMMENDED, no seed',
+      () async {
+        final (repository, server) = _api(_page);
+
+        await repository.products(const StoreQuery());
+
+        expect(server.requests.single.queryParameters['sort'], 'RECOMMENDED');
+        expect(
+          server.requests.single.queryParameters.containsKey('seed'),
+          false,
+        );
+      },
+    );
+
+    final narrowed = <String, (StoreQuery, String)>{
+      'a search text': (const StoreQuery(text: 'قهوة'), 'RECOMMENDED'),
+      'a category': (const StoreQuery(categoryId: 'c1'), 'RECOMMENDED'),
+      'favourites only': (const StoreQuery(favoritesOnly: true), 'RECOMMENDED'),
+      'the stock filter': (const StoreQuery(inStockOnly: true), 'RECOMMENDED'),
+      'a chosen order (discount)': (
+        const StoreQuery(order: StoreOrder.biggestDiscount),
+        'DISCOUNT_PERCENT_DESC',
+      ),
+      'a chosen order (price)': (
+        const StoreQuery(order: StoreOrder.lowestPrice),
+        'PRICE_ASC',
+      ),
+      'a chosen order (name)': (
+        const StoreQuery(order: StoreOrder.name),
+        'NAME',
+      ),
+    };
+    for (final entry in narrowed.entries) {
+      test(
+        '${entry.key} keeps today\'s request even when a seed is given',
+        () async {
+          for (final signedIn in [false, true]) {
+            final (repository, server) = _api(_page, signedIn: signedIn);
+
+            await repository.products(entry.value.$1, seed: 99);
+
+            final sent = server.requests.single.queryParameters;
+            expect(sent['sort'], entry.value.$2);
+            expect(sent.containsKey('seed'), false, reason: 'no seed sent');
+          }
+        },
+      );
+    }
+
+    test('a 400 to the random request says the server does not know it, '
+        'public and member alike', () async {
+      for (final signedIn in [false, true]) {
+        final (repository, server) = _api(
+          (_) => {'code': 'INVALID_QUERY', 'message': 'sort'},
+          signedIn: signedIn,
+          status: (_) => 400,
+        );
+
+        await expectLater(
+          repository.products(const StoreQuery(), seed: 5),
+          throwsA(isA<StoreRandomUnsupported>()),
+        );
+        expect(
+          server.requests.last.queryParameters['sort'],
+          'RANDOM',
+          reason: 'the last request was the random one',
+        );
+      }
+    });
+
+    test('other failures are not that: a 400 to another request, a 500 or '
+        'a 401 to the random one', () async {
+      final (plain, _) = _api((_) => {}, status: (_) => 400);
+      await expectLater(
+        plain.products(const StoreQuery(text: 'قهوة'), seed: 5),
+        throwsA(isNot(isA<StoreRandomUnsupported>())),
+      );
+      await expectLater(
+        plain.products(const StoreQuery()),
+        throwsA(isNot(isA<StoreRandomUnsupported>())),
+      );
+      for (final status in [500, 503, 404, 401]) {
+        final (repository, _) = _api((_) => {}, status: (_) => status);
+        await expectLater(
+          repository.products(const StoreQuery(), seed: 5),
+          throwsA(isNot(isA<StoreRandomUnsupported>())),
+        );
+      }
+    });
+  });
 }

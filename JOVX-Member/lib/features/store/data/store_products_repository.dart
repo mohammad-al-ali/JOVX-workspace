@@ -11,7 +11,13 @@ import '../domain/store_catalog.dart';
 abstract interface class StoreProductsSource {
   /// One page of the products matching [query], in the server's order,
   /// starting at [offset].
-  Future<HomeOfferPage> products(StoreQuery query, {int offset = 0});
+  ///
+  /// [seed] (0 to [StoreProductsRepository.maxSeed]) asks for the random order
+  /// of the Store's «الكل» tab, for the query that narrows nothing; every page
+  /// of one listing carries the same one. It is ignored for any other query.
+  /// A source that cannot order randomly ignores it too. A server that does
+  /// not know the random order makes the call throw [StoreRandomUnsupported].
+  Future<HomeOfferPage> products(StoreQuery query, {int offset = 0, int? seed});
 
   /// The categories the list can be narrowed to, in the server's order.
   Future<List<StoreCategory>> categories();
@@ -24,11 +30,24 @@ abstract interface class StoreFavoritesSource {
   Future<void> setFavorite(String productId, {required bool favorite});
 }
 
+/// The server answered 400 to a request for the random order (`sort=RANDOM`
+/// with a seed in range): it is an older server that does not know it. Any
+/// other failure is not this one.
+class StoreRandomUnsupported implements Exception {
+  const StoreRandomUnsupported();
+
+  @override
+  String toString() => 'StoreRandomUnsupported';
+}
+
 /// The Store's products from the Spring API.
 ///
-/// The server ranks the opening list (`sort=RECOMMENDED`: today's featured
-/// gold partners first, partners and categories taking turns) and keeps it
-/// the same all day, so the pages follow one another.
+/// The server ranks the opening list. With a seed it is `sort=RANDOM` (the
+/// Store's «الكل» tab: the featured partners' 20 places first, the same all
+/// day, then a random order the seed decides); without one it is
+/// `sort=RECOMMENDED` (today's featured gold partners first, partners and
+/// categories taking turns), which the server keeps the same all day, so the
+/// pages follow one another.
 ///
 /// A guest reads the public list. A signed-in member reads the same list from
 /// the member's route, where every product says whether the account marked it
@@ -36,6 +55,9 @@ abstract interface class StoreFavoritesSource {
 class StoreProductsRepository
     implements StoreProductsSource, StoreFavoritesSource {
   static const pageSize = 20;
+
+  /// The largest seed the server accepts for `sort=RANDOM`.
+  static const maxSeed = 2147483647;
 
   final spring.JovxApi? _api;
 
@@ -54,18 +76,32 @@ class StoreProductsRepository
   spring.JovxApi get _client => _api ?? appContainer.read(jovxApiProvider);
 
   @override
-  Future<HomeOfferPage> products(StoreQuery query, {int offset = 0}) => _call(
-    () async {
-      final answer = await _page(query, offset);
-      final items = answer.items ?? const <spring.PublicProductView>[];
-      final next = offset + items.length;
-      return HomeOfferPage(
-        [for (final item in items) ?_product(item)],
-        nextOffset: items.isEmpty || next >= (answer.total ?? 0) ? null : next,
-        total: answer.total,
-      );
-    },
-  );
+  Future<HomeOfferPage> products(
+    StoreQuery query, {
+    int offset = 0,
+    int? seed,
+  }) => _call(() async {
+    // Only the query that narrows nothing is the random listing.
+    final random = seed != null && !query.narrowed;
+    final spring.PublicProductPage answer;
+    try {
+      answer = await _page(query, offset, random ? seed : null);
+    } on DioException catch (error) {
+      // The seed is always in range, so a 400 to a random request means the
+      // server does not know the order (an older one), not a bad request.
+      if (random && error.response?.statusCode == 400) {
+        throw const StoreRandomUnsupported();
+      }
+      rethrow;
+    }
+    final items = answer.items ?? const <spring.PublicProductView>[];
+    final next = offset + items.length;
+    return HomeOfferPage(
+      [for (final item in items) ?_product(item)],
+      nextOffset: items.isEmpty || next >= (answer.total ?? 0) ? null : next,
+      total: answer.total,
+    );
+  });
 
   @override
   Future<void> setFavorite(String productId, {required bool favorite}) => _call(
@@ -76,7 +112,11 @@ class StoreProductsRepository
           ),
   );
 
-  Future<spring.PublicProductPage> _page(StoreQuery query, int offset) async {
+  Future<spring.PublicProductPage> _page(
+    StoreQuery query,
+    int offset,
+    int? seed,
+  ) async {
     final text = query.text.isEmpty ? null : query.text;
     final inStock = query.inStockOnly ? true : null;
     if (query.favoritesOnly || (signedIn?.call() ?? false)) {
@@ -87,13 +127,17 @@ class StoreProductsRepository
           storeId: storeId,
           inStock: inStock,
           favouritesOnly: query.favoritesOnly ? true : null,
-          sort: switch (query.order) {
-            StoreOrder.recommended => spring.MemberProductsSort.recommended,
-            StoreOrder.biggestDiscount =>
-              spring.MemberProductsSort.discountPercentDesc,
-            StoreOrder.lowestPrice => spring.MemberProductsSort.priceAsc,
-            StoreOrder.name => spring.MemberProductsSort.name2,
-          },
+          sort: seed != null
+              ? spring.MemberProductsSort.random
+              : switch (query.order) {
+                  StoreOrder.recommended =>
+                    spring.MemberProductsSort.recommended,
+                  StoreOrder.biggestDiscount =>
+                    spring.MemberProductsSort.discountPercentDesc,
+                  StoreOrder.lowestPrice => spring.MemberProductsSort.priceAsc,
+                  StoreOrder.name => spring.MemberProductsSort.name2,
+                },
+          seed: seed,
           offset: offset,
           limit: pageSize,
         );
@@ -109,13 +153,16 @@ class StoreProductsRepository
       categoryId: query.categoryId,
       storeId: storeId,
       inStock: inStock,
-      sort: switch (query.order) {
-        StoreOrder.recommended => spring.PublicSearchSort.recommended,
-        StoreOrder.biggestDiscount =>
-          spring.PublicSearchSort.discountPercentDesc,
-        StoreOrder.lowestPrice => spring.PublicSearchSort.priceAsc,
-        StoreOrder.name => spring.PublicSearchSort.name2,
-      },
+      sort: seed != null
+          ? spring.PublicSearchSort.random
+          : switch (query.order) {
+              StoreOrder.recommended => spring.PublicSearchSort.recommended,
+              StoreOrder.biggestDiscount =>
+                spring.PublicSearchSort.discountPercentDesc,
+              StoreOrder.lowestPrice => spring.PublicSearchSort.priceAsc,
+              StoreOrder.name => spring.PublicSearchSort.name2,
+            },
+      seed: seed,
       offset: offset,
       limit: pageSize,
     );

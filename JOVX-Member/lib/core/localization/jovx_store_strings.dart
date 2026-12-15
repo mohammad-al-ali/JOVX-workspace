@@ -37,7 +37,7 @@ abstract final class JovxStoreStrings {
   static const filterTitle = 'رتّبها على كيفك';
   static const inStockOnly = 'متوفر فقط';
   static const orderTitle = 'الترتيب';
-  static const orderRecommended = 'الأفضل لك';
+  static const orderAll = 'الكل';
   static const orderBiggestDiscount = 'أعلى خصم';
   static const orderLowestPrice = 'الأقل سعرًا';
   static const orderName = 'حسب الاسم';

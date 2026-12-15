@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
@@ -7,14 +8,19 @@ import '../../home/domain/home_offer.dart';
 import '../data/store_products_repository.dart';
 import '../domain/store_catalog.dart';
 
-/// One list the server was asked for: its query and the pages that arrived.
-/// Anything that makes one list different from another (a seed, one day) joins
-/// the fields here.
+/// One list the server was asked for: its query, its seed (the original
+/// state's random listing only) and the pages that arrived. Anything that
+/// makes one list different from another joins the fields here.
 class _Listing {
   _Listing(this.query, {this.placeholder = false})
     : next = placeholder ? null : 0;
 
   final StoreQuery query;
+
+  /// The seed of a random listing, made when its first page is asked and
+  /// reused for every later page, so scrolling never reshuffles; null for any
+  /// other list.
+  int? seed;
 
   /// Stands for a list nobody asked for yet, while the page is out of sight:
   /// it has no pages, no next page, and is asked for when the page is back.
@@ -49,6 +55,13 @@ class _Listing {
 /// again asks the server nothing. Back on the tab ([resume]) the kept list
 /// stays when the member was away [staleAfter] or less, and is asked for again
 /// after more.
+///
+/// The opening list is the random listing ([randomOpening]): the server
+/// orders it by a seed, which this makes when the list's first page is asked
+/// and keeps for all its pages and for as long as the list is kept. A pull to
+/// refresh, or a return after more than [staleAfter], starts the list again
+/// with a new seed. A server that does not know the random order makes the
+/// opening list ask the recommended one instead, for the rest of the session.
 class StoreProductsController extends ChangeNotifier {
   /// Away from the Store for longer than this, the member finds its list
   /// fresh; within it, the same results stay. The Partners page's number.
@@ -61,15 +74,33 @@ class StoreProductsController extends ChangeNotifier {
   /// Where a favourite is marked; null when this list has no hearts.
   final StoreFavoritesSource? favoritesSource;
 
-  /// [clock] says what time it is, for [staleAfter]; tests pass their own.
+  /// Whether the opening list is asked in the random order. The Store's
+  /// «الكل» tab is; a partner's page, which reuses this controller for one
+  /// partner's products, is not.
+  final bool randomOpening;
+
+  /// [clock] says what time it is, for [staleAfter]; [randomSeed] makes a
+  /// seed from 0 to [StoreProductsRepository.maxSeed] each time a random
+  /// listing asks its first page. Tests pass their own.
   StoreProductsController({
     this.source = const StoreProductsRepository(),
     StoreFavoritesSource? favorites,
     DateTime Function()? clock,
+    int Function()? randomSeed,
+    this.randomOpening = true,
   }) : favoritesSource = favorites ?? _favoritesOf(source),
-       _clock = clock ?? DateTime.now;
+       _clock = clock ?? DateTime.now,
+       _randomSeed = randomSeed ?? _newSeed;
 
   final DateTime Function() _clock;
+  final int Function() _randomSeed;
+
+  static final _random = Random();
+  static int _newSeed() => _random.nextInt(StoreProductsRepository.maxSeed + 1);
+
+  /// The server answered 400 to a random request: it does not know the order.
+  /// The opening list asks the recommended one from then on (this session).
+  bool _randomRefused = false;
 
   /// The list's own source marks the favourites when it can.
   static StoreFavoritesSource? _favoritesOf(Object source) =>
@@ -81,8 +112,25 @@ class StoreProductsController extends ChangeNotifier {
   /// leaving the tab can show it again without asking. Null when none is held.
   _Listing? _original;
 
-  /// The products shown so far, in the server's order.
-  List<HomeOffer> get products => _current.products;
+  /// The products shown so far, in the server's order. While the list asked
+  /// again after a long time away has no first page yet, the list that was
+  /// shown stays.
+  List<HomeOffer> get products => _shown.products;
+
+  /// The list on screen: the current one, or the one it replaces until its
+  /// first page arrives.
+  _Listing get _shown {
+    final current = _current;
+    if (!current.arrived) {
+      final before = current.fallback;
+      if (before != null) return before;
+    }
+    return current;
+  }
+
+  /// The list asked again is on its way while the one that was shown stays:
+  /// the screen shows no "more" row for it.
+  bool get refreshing => loading && !identical(_shown, _current);
   List<StoreCategory> categories = const [];
 
   /// What the shown list is for.
@@ -168,7 +216,7 @@ class StoreProductsController extends ChangeNotifier {
   /// Whether the server has products after the ones shown.
   bool get hasMore => _current.next != null;
 
-  /// The first page has not arrived yet.
+  /// The first page has not arrived yet, and nothing else is shown meanwhile.
   bool get waitingForFirstPage => products.isEmpty && loading;
 
   /// The first visit loads the categories and the first page; later visits
@@ -211,13 +259,13 @@ class StoreProductsController extends ChangeNotifier {
   Future<void> _restart(
     StoreQuery next, {
     bool forgetHearts = false,
-    bool keepShownOnFailure = false,
+    bool keepShown = false,
   }) {
     _generation++;
     _hiddenAt = null;
     final before = _current;
     _current = _Listing(next)
-      ..fallback = keepShownOnFailure && before.arrived ? before : null;
+      ..fallback = keepShown && before.arrived ? before : null;
     if (forgetHearts) {
       _favorites.removeWhere((id) => !_savingFavorites.contains(id));
     }
@@ -261,7 +309,7 @@ class StoreProductsController extends ChangeNotifier {
       _notify();
       return;
     }
-    await _restart(current.query, keepShownOnFailure: true);
+    await _restart(current.query, keepShown: true);
   }
 
   /// Asks for the next page; does nothing while one is on its way, when the
@@ -277,7 +325,7 @@ class StoreProductsController extends ChangeNotifier {
     failed = false;
     _notify();
     try {
-      final page = await source.products(listing.query, offset: offset);
+      final page = await _fetch(listing, offset);
       if (generation != _generation) return;
       // The day's order can move once while the member scrolls (a product
       // added or sold out): a product already shown is not shown twice.
@@ -311,6 +359,30 @@ class StoreProductsController extends ChangeNotifier {
         loading = false;
         _notify();
       }
+    }
+  }
+
+  /// One page of [listing]. The opening list asks the random order with the
+  /// listing's seed, made now when the first page is asked and kept for the
+  /// pages after it.
+  ///
+  /// When the server answers that it does not know the random order (see
+  /// [StoreRandomUnsupported]: a 400 to a request that was valid), the
+  /// listing's first page is asked again in today's recommended order and
+  /// the random order is not asked again this session. A later page that is
+  /// refused is a failure like any other: the list is not mixed from two
+  /// orders.
+  Future<HomeOfferPage> _fetch(_Listing listing, int offset) async {
+    final random =
+        randomOpening && !_randomRefused && listing.query == _opening;
+    final seed = random ? (listing.seed ??= _randomSeed()) : null;
+    try {
+      return await source.products(listing.query, offset: offset, seed: seed);
+    } on StoreRandomUnsupported {
+      if (listing.arrived) rethrow;
+      _randomRefused = true;
+      listing.seed = null;
+      return source.products(listing.query, offset: offset);
     }
   }
 

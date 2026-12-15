@@ -77,7 +77,11 @@ class _Source implements StoreProductsSource, StoreFavoritesSource {
   }
 
   @override
-  Future<HomeOfferPage> products(StoreQuery query, {int offset = 0}) async {
+  Future<HomeOfferPage> products(
+    StoreQuery query, {
+    int offset = 0,
+    int? seed,
+  }) async {
     asked.add((query, offset));
     final wait = holds.remove((query, offset));
     if (wait != null) await wait.future;
@@ -624,6 +628,34 @@ void main() {
       expect(source.asked.length, 3);
       expect(find.byKey(const ValueKey('store-product-p80')), findsOneWidget);
       expect(find.byKey(const ValueKey('store-product-p1')), findsNothing);
+    });
+
+    testWidgets('back after a long time the cards stay on screen until the '
+        'new first page arrives, and stay when it fails', (tester) async {
+      await pumpStore(tester);
+      await leave(tester);
+      final late = source.holds[(opening, 0)] = Completer<void>();
+      source.pages[(opening, 0)] = HomeOfferPage([_product(80)]);
+
+      await comeBack(tester, const Duration(seconds: 6));
+
+      expect(source.asked.last, (opening, 0));
+      expect(find.byKey(const ValueKey('store-product-p1')), findsOneWidget);
+      expect(find.byType(JovxStoreSkeletonGrid), findsNothing);
+      expect(find.byKey(const Key('store-more-loading')), findsNothing);
+
+      late.complete();
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const ValueKey('store-product-p80')), findsOneWidget);
+      expect(find.byKey(const ValueKey('store-product-p1')), findsNothing);
+
+      await leave(tester);
+      source.fail = true;
+      await comeBack(tester, const Duration(seconds: 6));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('store-product-p80')), findsOneWidget);
+      expect(find.text('تعذر تحميل منتجات الشركاء'), findsNothing);
     });
 
     testWidgets('opening a product and coming back changes nothing', (
