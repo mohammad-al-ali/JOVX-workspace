@@ -17,6 +17,19 @@ abstract final class JovxMemberPresentation {
     return value.toUpperCase();
   }
 
+  static final _syrianMobile = RegExp(r'^\+963(\d{3})(\d{3})(\d{3})$');
+
+  /// A stored phone (`+963987654321`) spaced for reading: `+963 987 654 321`
+  /// (owner decision 2026-12-15: the international form everywhere). Display
+  /// only: the server alone decides what a typed number means, and anything
+  /// that is not a Syrian mobile in that form is shown as it is stored.
+  static String phone(String raw) {
+    final value = raw.trim();
+    final match = _syrianMobile.firstMatch(value);
+    if (match == null) return value;
+    return '+963 ${match[1]} ${match[2]} ${match[3]}';
+  }
+
   static int daysRemaining({
     required DateTime? expiresAt,
     int fallback = 0,

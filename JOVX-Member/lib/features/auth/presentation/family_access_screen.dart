@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../core/app/jovx_controller.dart';
 import '../../../core/design/jovx_spacing.dart';
 import '../../../core/localization/jovx_locale.dart';
+import '../../../core/utils/jovx_phone_input.dart';
 
 /// Sign-in of a family account: the phone and the six-digit PIN the card holder
 /// chose when adding the family member. There is no activation step.
@@ -83,8 +84,13 @@ class _FamilyAccessScreenState extends State<FamilyAccessScreen> {
                   textDirection: TextDirection.ltr,
                   textInputAction: TextInputAction.next,
                   autofillHints: const [AutofillHints.telephoneNumber],
+                  inputFormatters: [jovxPhoneInput],
                   decoration: InputDecoration(
                     labelText: text.familySignInPhone,
+                    hintText: text.familySignInPhoneExample,
+                    hintTextDirection: TextDirection.ltr,
+                    helperText: text.familySignInPhoneHelp,
+                    helperMaxLines: 2,
                     prefixIcon: const Icon(Icons.phone_outlined),
                   ),
                 ),

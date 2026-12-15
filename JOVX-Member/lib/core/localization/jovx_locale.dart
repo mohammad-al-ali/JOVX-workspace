@@ -306,6 +306,14 @@ class JovxEntryStrings {
         en: 'Sign in with your phone number and the 6-digit PIN the card holder chose for you.',
       );
   String get familySignInPhone => _pick(ar: 'رقم الهاتف', ku: 'Phone number', en: 'Phone number');
+  String get familySignInPhoneExample => '0987 654 321';
+
+  /// The `+963` is isolated left to right so the plus stays in front of it in Arabic.
+  String get familySignInPhoneHelp => _pick(
+        ar: 'يُقبل مع \u2066+963\u2069 أو مع الصفر أو بدونهما.',
+        ku: 'Accepted with +963, with the leading zero, or without either.',
+        en: 'Accepted with +963, with the leading zero, or without either.',
+      );
   String get familySignInPin => _pick(ar: 'PIN من 6 أرقام', ku: '6-digit PIN', en: '6-digit PIN');
   String get familySignInSubmit => _pick(ar: 'تسجيل الدخول', ku: 'Sign in', en: 'Sign in');
   String get familySignInIncomplete => _pick(
