@@ -67,6 +67,16 @@ class StoreQuery {
       favoritesOnly ||
       order != StoreOrder.recommended;
 
+  /// A category chosen and nothing else narrows the list: the tab shows the
+  /// category's products in sections, one per partner. A search text,
+  /// favourites-only, a chosen order or the stock filter show the flat list.
+  bool get showsPartnerSections =>
+      categoryId != null &&
+      text.isEmpty &&
+      !inStockOnly &&
+      !favoritesOnly &&
+      order == StoreOrder.recommended;
+
   @override
   bool operator ==(Object other) =>
       other is StoreQuery &&

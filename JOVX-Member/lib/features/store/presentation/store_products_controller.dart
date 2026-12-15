@@ -7,13 +7,23 @@ import '../../../core/app/jovx_tab_freshness.dart';
 import '../../home/domain/home_offer.dart';
 import '../data/store_products_repository.dart';
 import '../domain/store_catalog.dart';
+import '../domain/store_sections.dart';
 
 /// One list the server was asked for: its query, its seed (the original
 /// state's random listing only) and the pages that arrived. Anything that
 /// makes one list different from another joins the fields here.
 class _Listing {
-  _Listing(this.query, {this.placeholder = false})
+  _Listing(this.query, {this.placeholder = false, this.sectioned = false})
     : next = placeholder ? null : 0;
+
+  /// A category tab in sections, one per partner: its pages are pages of
+  /// [sections], not of [products], and [next] and [total] count sections.
+  /// Turns false when the server turns out to have no such route.
+  bool sectioned;
+
+  /// What arrived so far of a [sectioned] list, in the server's order.
+  List<StoreSection> sections = const [];
+  final shownSections = <String>{};
 
   final StoreQuery query;
 
@@ -36,6 +46,9 @@ class _Listing {
 
   /// The first page arrived.
   bool arrived = false;
+
+  /// Nothing to show: no product, or no section for a [sectioned] list.
+  bool get isEmpty => sectioned ? sections.isEmpty : products.isEmpty;
 
   /// The list that was on screen when this one was asked for again after a
   /// long time away. If this one's first page does not arrive, it shows again.
@@ -79,6 +92,10 @@ class StoreProductsController extends ChangeNotifier {
   /// partner's products, is not.
   final bool randomOpening;
 
+  /// Where a category's sections come from; null when this list has none
+  /// (a partner's page), and the category shows its flat list.
+  final StoreSectionsSource? sectionsSource;
+
   /// [clock] says what time it is, for [staleAfter]; [randomSeed] makes a
   /// seed from 0 to [StoreProductsRepository.maxSeed] each time a random
   /// listing asks its first page. Tests pass their own.
@@ -88,7 +105,9 @@ class StoreProductsController extends ChangeNotifier {
     DateTime Function()? clock,
     int Function()? randomSeed,
     this.randomOpening = true,
+    StoreSectionsSource? sections,
   }) : favoritesSource = favorites ?? _favoritesOf(source),
+       sectionsSource = sections ?? _sectionsOf(source),
        _clock = clock ?? DateTime.now,
        _randomSeed = randomSeed ?? _newSeed;
 
@@ -98,6 +117,27 @@ class StoreProductsController extends ChangeNotifier {
   static final _random = Random();
   static int _newSeed() => _random.nextInt(StoreProductsRepository.maxSeed + 1);
 
+  /// The server answered 404 to the sections route: it does not have it. A
+  /// category shows its flat list from then on (this session).
+  bool _sectionsRefused = false;
+
+  bool _sectionedFor(StoreQuery query) =>
+      sectionsSource != null && !_sectionsRefused && query.showsPartnerSections;
+
+  /// The partners whose section the member folded, in the category the
+  /// member is on. Forgotten when the category changes and when the tab is
+  /// left.
+  final _collapsed = <String>{};
+
+  /// Whether the member folded the partner's section.
+  bool isCollapsed(String partnerId) => _collapsed.contains(partnerId);
+
+  /// Folds the partner's section, or opens it again.
+  void toggleSection(String partnerId) {
+    if (!_collapsed.remove(partnerId)) _collapsed.add(partnerId);
+    _notify();
+  }
+
   /// The server answered 400 to a random request: it does not know the order.
   /// The opening list asks the recommended one from then on (this session).
   bool _randomRefused = false;
@@ -105,6 +145,9 @@ class StoreProductsController extends ChangeNotifier {
   /// The list's own source marks the favourites when it can.
   static StoreFavoritesSource? _favoritesOf(Object source) =>
       source is StoreFavoritesSource ? source : null;
+
+  static StoreSectionsSource? _sectionsOf(Object source) =>
+      source is StoreSectionsSource ? source : null;
 
   _Listing _current = _Listing(_opening);
 
@@ -127,6 +170,16 @@ class StoreProductsController extends ChangeNotifier {
     }
     return current;
   }
+
+  /// The shown list is a category's sections, one per partner.
+  bool get showsSections => _shown.sectioned;
+
+  /// The sections shown so far, in the server's order; empty unless
+  /// [showsSections].
+  List<StoreSection> get sections => _shown.sections;
+
+  /// Nothing is shown: no product, or no section.
+  bool get shownEmpty => _shown.isEmpty;
 
   /// The list asked again is on its way while the one that was shown stays:
   /// the screen shows no "more" row for it.
@@ -217,7 +270,7 @@ class StoreProductsController extends ChangeNotifier {
   bool get hasMore => _current.next != null;
 
   /// The first page has not arrived yet, and nothing else is shown meanwhile.
-  bool get waitingForFirstPage => products.isEmpty && loading;
+  bool get waitingForFirstPage => shownEmpty && loading;
 
   /// The first visit loads the categories and the first page; later visits
   /// keep the list as the member left it.
@@ -246,6 +299,8 @@ class StoreProductsController extends ChangeNotifier {
   /// the tab being shown afterwards finds it there and asks nothing more.
   Future<void> show(StoreQuery next, {bool accountChanged = false}) {
     if (next == query) return Future.value();
+    // What the member folded stays while the category does.
+    if (next.categoryId != query.categoryId) _collapsed.clear();
     final current = _current;
     if (next == _opening || accountChanged) {
       _original = null;
@@ -264,7 +319,7 @@ class StoreProductsController extends ChangeNotifier {
     _generation++;
     _hiddenAt = null;
     final before = _current;
-    _current = _Listing(next)
+    _current = _Listing(next, sectioned: _sectionedFor(next))
       ..fallback = keepShown && before.arrived ? before : null;
     if (forgetHearts) {
       _favorites.removeWhere((id) => !_savingFavorites.contains(id));
@@ -284,6 +339,7 @@ class StoreProductsController extends ChangeNotifier {
     if (_hiddenAt != null) return;
     _hiddenAt = _clock();
     _leaves++;
+    _collapsed.clear();
     // Already there: its list, and a page on its way for it, stay.
     if (query == _opening) return;
     _generation++;
@@ -325,23 +381,36 @@ class StoreProductsController extends ChangeNotifier {
     failed = false;
     _notify();
     try {
-      final page = await _fetch(listing, offset);
+      final sectionPage = await _fetchSections(listing, offset);
+      final HomeOfferPage? page = listing.sectioned
+          ? null
+          : await _fetch(listing, offset);
       if (generation != _generation) return;
-      // The day's order can move once while the member scrolls (a product
-      // added or sold out): a product already shown is not shown twice.
-      listing.products = [
-        ...listing.products,
-        for (final product in page.offers)
-          if (listing.shown.add(product.id)) product,
-      ];
-      for (final product in page.offers) {
-        // A heart that is being changed keeps what the member chose.
-        if (!_savingFavorites.contains(product.id)) {
-          _mark(product.id, product.favorite);
+      if (sectionPage != null) {
+        // The day's order can move once while the member scrolls: a partner
+        // already shown is not shown twice.
+        listing.sections = [
+          ...listing.sections,
+          for (final section in sectionPage.sections)
+            if (listing.shownSections.add(section.partnerId)) section,
+        ];
+        for (final section in sectionPage.sections) {
+          _markAll(section.products);
         }
+        listing.next = sectionPage.nextOffset;
+        listing.total = sectionPage.total;
+      } else if (page != null) {
+        // The day's order can move once while the member scrolls (a product
+        // added or sold out): a product already shown is not shown twice.
+        listing.products = [
+          ...listing.products,
+          for (final product in page.offers)
+            if (listing.shown.add(product.id)) product,
+        ];
+        _markAll(page.offers);
+        listing.next = page.nextOffset;
+        listing.total = page.total;
       }
-      listing.next = page.nextOffset;
-      listing.total = page.total;
       listing.arrived = true;
       listing.fallback = null;
     } catch (_) {
@@ -359,6 +428,41 @@ class StoreProductsController extends ChangeNotifier {
         loading = false;
         _notify();
       }
+    }
+  }
+
+  /// The products' hearts as the server said them. A heart that is being
+  /// changed keeps what the member chose.
+  void _markAll(List<HomeOffer> products) {
+    for (final product in products) {
+      if (!_savingFavorites.contains(product.id)) {
+        _mark(product.id, product.favorite);
+      }
+    }
+  }
+
+  /// One page of the sections of a [_Listing.sectioned] listing; null for any
+  /// other listing.
+  ///
+  /// When the server answers that it has no such route (see
+  /// [StoreSectionsUnsupported]: a 404), the category's first page is asked
+  /// again as the flat list it was before, and the sections are not asked
+  /// again this session. A later page that is refused is a failure like any
+  /// other.
+  Future<StoreSectionPage?> _fetchSections(_Listing listing, int offset) async {
+    final categoryId = listing.query.categoryId;
+    final target = sectionsSource;
+    if (!listing.sectioned || categoryId == null || target == null) {
+      listing.sectioned = false;
+      return null;
+    }
+    try {
+      return await target.sections(categoryId, offset: offset);
+    } on StoreSectionsUnsupported {
+      if (listing.arrived) rethrow;
+      _sectionsRefused = true;
+      listing.sectioned = false;
+      return null;
     }
   }
 

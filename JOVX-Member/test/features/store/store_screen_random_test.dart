@@ -280,13 +280,25 @@ void main() {
     expect(lastList(server).containsKey('seed'), isFalse);
   });
 
-  testWidgets('a category narrows the list: no random order', (tester) async {
+  testWidgets('a category narrows the list: no random order; it asks its '
+      'sections, and a search inside it the flat list', (tester) async {
     final server = await pump(tester);
 
     await tester.tap(find.byKey(const ValueKey('store-category-c1')));
     await answered(tester);
 
+    final sections = server.requests.last;
+    expect(sections.path, '/api/v1/public/products/by-partner');
+    expect(sections.queryParameters['categoryId'], 'c1');
+    expect(sections.queryParameters.containsKey('sort'), isFalse);
+    expect(sections.queryParameters.containsKey('seed'), isFalse);
+
+    await tester.enterText(find.byKey(const Key('store-search')), 'قهوة');
+    await tester.pump(const Duration(milliseconds: 500));
+    await answered(tester);
+
     expect(lastList(server)['categoryId'], 'c1');
+    expect(lastList(server)['q'], 'قهوة');
     expect(lastList(server)['sort'], 'RECOMMENDED');
     expect(lastList(server).containsKey('seed'), isFalse);
   });
