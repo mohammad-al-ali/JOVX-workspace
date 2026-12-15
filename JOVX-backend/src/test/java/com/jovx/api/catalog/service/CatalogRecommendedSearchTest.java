@@ -71,7 +71,7 @@ class CatalogRecommendedSearchTest {
       return found;
     });
 
-    var page = service.publicSearch(null, null, CITY, null, null, null, null, "RECOMMENDED", 1, 3);
+    var page = service.publicSearch(null, null, CITY, null, null, null, null, "RECOMMENDED", null, 1, 3);
 
     assertEquals(List.of(expected.subList(1, 4)), asked, "only the asked page is read in full");
     assertEquals(5, page.total(), "the total counts the whole ranking");
@@ -90,14 +90,14 @@ class CatalogRecommendedSearchTest {
     when(repository.searchKeys(anyList(), anyList(), anyList(), any(), anyCollection()))
         .thenReturn(List.of(new Item(product(1), PARTNER, CATEGORY, NOW, false)));
 
-    var page = service.publicSearch(null, null, null, null, null, null, null, "RECOMMENDED", 20, null);
+    var page = service.publicSearch(null, null, null, null, null, null, null, "RECOMMENDED", null, 20, null);
 
     assertEquals(1, page.total());
     assertTrue(page.items().isEmpty());
     verify(partners).dailyOrder(null);
     assertEquals("INVALID_QUERY", assertThrows(DomainException.class,
-        () -> service.publicSearch(null, null, null, null, null, null, null, "RECOMMENDED", 0, 51)).code());
+        () -> service.publicSearch(null, null, null, null, null, null, null, "RECOMMENDED", null, 0, 51)).code());
     assertEquals("INVALID_QUERY", assertThrows(DomainException.class,
-        () -> service.publicSearch(null, null, null, null, null, null, null, "recommended", 0, 20)).code());
+        () -> service.publicSearch(null, null, null, null, null, null, null, "recommended", null, 0, 20)).code());
   }
 }

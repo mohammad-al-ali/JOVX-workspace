@@ -12,7 +12,8 @@ enum MemberProductsSortValue {
   pointsDesc("POINTS_DESC"),
   name2("NAME"),
   discountPercentDesc("DISCOUNT_PERCENT_DESC"),
-  recommended("RECOMMENDED");
+  recommended("RECOMMENDED"),
+  random("RANDOM");
 
   const MemberProductsSortValue(this.value);
   final String value;
@@ -40,6 +41,7 @@ sealed class MemberProductsSort {
   static const recommended = MemberProductsSortKnown(
     MemberProductsSortValue.recommended,
   );
+  static const random = MemberProductsSortKnown(MemberProductsSortValue.random);
   factory MemberProductsSort.fromJson(Object? json) {
     if (!(json is String)) {
       throw ArgumentError.value(json, "MemberProductsSort");

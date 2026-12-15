@@ -44,11 +44,11 @@ public class MemberProductService {
    */
   public PublicProductPage search(UUID actor, UUID sid, String role, Boolean favouritesOnly, String text,
       UUID categoryId, UUID cityId, UUID storeId, Long minPrice, Long maxPrice, Boolean inStockOnly, String sort,
-      Integer offset, Integer limit) {
+      String seed, Integer offset, Integer limit) {
     // The account row is locked only for the check, not while the list is read.
     tx.executeWithoutResult(s -> requireShopper(actor, sid, role));
     return catalog.search(actor, Boolean.TRUE.equals(favouritesOnly), text, categoryId, cityId, storeId, minPrice,
-        maxPrice, inStockOnly, sort, offset, limit);
+        maxPrice, inStockOnly, sort, seed, offset, limit);
   }
 
   /**

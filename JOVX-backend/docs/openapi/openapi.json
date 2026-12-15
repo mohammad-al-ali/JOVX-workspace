@@ -12984,6 +12984,8 @@
     "/api/v1/public/products" : {
       "get" : {
         "tags" : [ "catalog-controller" ],
+        "summary" : "Search the Store's products",
+        "description" : "Visible products of the listed stores, filtered, ordered and paged by offset and limit (default 20, at most 50). 400 INVALID_QUERY for a bad filter, sort, limit or offset, for sort=RANDOM without seed, and for a seed that is not an integer from 0 to 2147483647 (also with another sort, where it is otherwise ignored), as in the stores list.",
         "operationId" : "publicSearch",
         "parameters" : [ {
           "name" : "q",
@@ -13042,11 +13044,22 @@
         }, {
           "name" : "sort",
           "in" : "query",
-          "description" : "Default NEWEST. Prices compare the member price; SAVING_DESC is the saved amount, DISCOUNT_PERCENT_DESC the saved share of the price. RECOMMENDED is the Store's opening order: products of today's Home featured gold partners first, then the other gold, silver, bronze and regular partners; one product per partner in turn, at most four per partner before every partner had its share, categories alternating, out of stock last. The order is the same for everyone during a Damascus day, so offset and limit page through it.",
+          "description" : "Default NEWEST. Prices compare the member price; SAVING_DESC is the saved amount, DISCOUNT_PERCENT_DESC the saved share of the price. RECOMMENDED is the Store's opening order: products of today's Home featured gold partners first, then the other gold, silver, bronze and regular partners; one product per partner in turn, at most four per partner before every partner had its share, categories alternating, out of stock last. The order is the same for everyone during a Damascus day, so offset and limit page through it. RANDOM is the order of the Store's all tab and needs seed: the first 20 places belong to the featured partners, the ones with a gold, silver or bronze tier in force today, in rounds: in each round every featured partner gives one product, gold partners first, then silver, then bronze (inside a tier, the partners' order of today), until 20 places are filled or the featured partners have no product left. A partner's own products take daily turns, and with more than 20 featured partners the partners take daily turns too, so none is left out for ever. After them comes every other product, the featured partners' remaining products included, in a random order decided by the seed alone, and no product appears twice. A product out of stock never takes one of the 20 places, and in the random part products in stock come before products out of stock. The 20 places are the same for everyone during a Damascus day whatever the seed; the same seed on the same day gives the same list, so offset and limit page through it, and a new seed gives a new order after them. Every other filter narrows the products first, and the rules run on what is left.",
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "NEWEST", "PRICE_ASC", "PRICE_DESC", "SAVING_DESC", "POINTS_DESC", "NAME", "DISCOUNT_PERCENT_DESC", "RECOMMENDED" ]
+            "enum" : [ "NEWEST", "PRICE_ASC", "PRICE_DESC", "SAVING_DESC", "POINTS_DESC", "NAME", "DISCOUNT_PERCENT_DESC", "RECOMMENDED", "RANDOM" ]
+          }
+        }, {
+          "name" : "seed",
+          "in" : "query",
+          "description" : "Seed of sort=RANDOM: an integer from 0 to 2147483647 (31 bits). The same seed on the same day gives the same order, so keep one seed for all the pages of one visit and take a new one to reshuffle. Required with RANDOM; ignored with any other sort, but still checked for range.",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 2147483647,
+            "minimum" : 0
           }
         }, {
           "name" : "offset",
@@ -13077,7 +13090,7 @@
             }
           },
           "400" : {
-            "description" : "Error",
+            "description" : "INVALID_QUERY",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -15843,7 +15856,7 @@
       "get" : {
         "tags" : [ "catalog-controller" ],
         "summary" : "The Store's products for the signed-in account, with its favourites",
-        "description" : "GET /public/products for a MEMBER or FAMILY_MEMBER account: the same filters, orders, paging and items, and every item carries favourite (whether this account marked the product). favouritesOnly=true narrows the list to the account's favourites; every other filter and every sort, RECOMMENDED included, still applies, and total counts the narrowed list. A favourite that is hidden, deleted or out of an active store is not listed. 400 INVALID_QUERY as on the public route.",
+        "description" : "GET /public/products for a MEMBER or FAMILY_MEMBER account: the same filters, orders, paging and items, and every item carries favourite (whether this account marked the product). favouritesOnly=true narrows the list to the account's favourites; every other filter and every sort, RECOMMENDED and RANDOM included, still applies, and total counts the narrowed list. A favourite that is hidden, deleted or out of an active store is not listed. 400 INVALID_QUERY as on the public route.",
         "operationId" : "memberProducts",
         "parameters" : [ {
           "name" : "q",
@@ -15910,11 +15923,22 @@
         }, {
           "name" : "sort",
           "in" : "query",
-          "description" : "Default NEWEST. Prices compare the member price; SAVING_DESC is the saved amount, DISCOUNT_PERCENT_DESC the saved share of the price. RECOMMENDED is the Store's opening order: products of today's Home featured gold partners first, then the other gold, silver, bronze and regular partners; one product per partner in turn, at most four per partner before every partner had its share, categories alternating, out of stock last. The order is the same for everyone during a Damascus day, so offset and limit page through it.",
+          "description" : "Default NEWEST. Prices compare the member price; SAVING_DESC is the saved amount, DISCOUNT_PERCENT_DESC the saved share of the price. RECOMMENDED is the Store's opening order: products of today's Home featured gold partners first, then the other gold, silver, bronze and regular partners; one product per partner in turn, at most four per partner before every partner had its share, categories alternating, out of stock last. The order is the same for everyone during a Damascus day, so offset and limit page through it. RANDOM is the order of the Store's all tab and needs seed: the first 20 places belong to the featured partners, the ones with a gold, silver or bronze tier in force today, in rounds: in each round every featured partner gives one product, gold partners first, then silver, then bronze (inside a tier, the partners' order of today), until 20 places are filled or the featured partners have no product left. A partner's own products take daily turns, and with more than 20 featured partners the partners take daily turns too, so none is left out for ever. After them comes every other product, the featured partners' remaining products included, in a random order decided by the seed alone, and no product appears twice. A product out of stock never takes one of the 20 places, and in the random part products in stock come before products out of stock. The 20 places are the same for everyone during a Damascus day whatever the seed; the same seed on the same day gives the same list, so offset and limit page through it, and a new seed gives a new order after them. Every other filter narrows the products first, and the rules run on what is left.",
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "NEWEST", "PRICE_ASC", "PRICE_DESC", "SAVING_DESC", "POINTS_DESC", "NAME", "DISCOUNT_PERCENT_DESC", "RECOMMENDED" ]
+            "enum" : [ "NEWEST", "PRICE_ASC", "PRICE_DESC", "SAVING_DESC", "POINTS_DESC", "NAME", "DISCOUNT_PERCENT_DESC", "RECOMMENDED", "RANDOM" ]
+          }
+        }, {
+          "name" : "seed",
+          "in" : "query",
+          "description" : "Seed of sort=RANDOM: an integer from 0 to 2147483647 (31 bits). The same seed on the same day gives the same order, so keep one seed for all the pages of one visit and take a new one to reshuffle. Required with RANDOM; ignored with any other sort, but still checked for range.",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 2147483647,
+            "minimum" : 0
           }
         }, {
           "name" : "offset",

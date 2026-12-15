@@ -98,7 +98,7 @@ public final class CatalogRepository {
       // What the member earns: the partner's points or the tier minimum, whichever is more.
       case POINTS_DESC -> "effective_points DESC";
       case NAME -> "name ASC";
-      case RECOMMENDED -> throw new IllegalArgumentException("RECOMMENDED is ranked by the service: searchKeys");
+      case RECOMMENDED, RANDOM -> throw new IllegalArgumentException(q.sort() + " is ranked by the service: searchKeys");
     };
     var args = matching.args();
     args.add(q.limit()); args.add(q.offset());
@@ -113,8 +113,9 @@ public final class CatalogRepository {
   }
 
   /**
-   * Every product {@link #search} would find for the same filters, reduced to what the recommended order
-   * needs, in no particular order: the service ranks them ({@link RecommendedProducts}) and reads its page
+   * Every product {@link #search} would find for the same filters, reduced to what the recommended and random
+   * orders need, in no particular order: the service ranks them ({@link RecommendedProducts},
+   * {@link com.jovx.api.catalog.model.RandomProducts}) and reads its page
    * with {@link #hits}. The query's sort, offset and limit are not used.
    */
   public List<RecommendedProducts.Item> searchKeys(List<UUID> stores, List<java.math.BigDecimal> minimums,
