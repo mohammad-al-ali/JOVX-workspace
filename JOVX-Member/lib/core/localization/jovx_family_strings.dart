@@ -6,6 +6,7 @@ abstract final class JovxFamilyStrings {
   static const accountPrivacyTitle = 'الخصوصية والشروط';
   static const accountPrivacySubtitle = 'سياسة الخصوصية وشروط الاستخدام';
   static const refresh = 'تحديث';
+  static const back = 'رجوع';
   static const retry = 'إعادة المحاولة';
   static const cancel = 'إلغاء';
   static const loadFailed = 'تعذر تحميل بيانات العائلة.';
@@ -14,9 +15,6 @@ abstract final class JovxFamilyStrings {
   static const cardConnection = 'تعذر تحميل العائلة بسبب الاتصال.';
 
   static const walletTitleHolder = 'محفظة العائلة';
-  static const walletTitleMember = 'محفظة العائلة المشتركة';
-  static const holderSubtitle = 'أنت صاحب العضوية والبطاقة';
-  static const holderBadge = 'أساسية';
   static const cardHolderFallback = 'صاحب البطاقة';
   static const youFallback = 'أنت';
   static const familySavings = 'توفير العائلة';
@@ -24,17 +22,21 @@ abstract final class JovxFamilyStrings {
   static const familyPoints = 'رصيد النقاط';
 
   static String holderIs(String name) => 'صاحب العضوية: $name';
-  static String seats(int used, int slots) => slots > 0 ? '$used/$slots أفراد' : '$used أفراد';
   static String seatsUsed(int used, int slots) => '$used من $slots مقاعد مستخدمة';
+
+  /// The seats line above the holder's list: how many are taken and how many are left.
+  static String seatsLeft(int used, int slots) =>
+      used >= slots ? '$used من $slots مقاعد' : '$used من $slots مقاعد · بقي ${slots - used}';
   static String money(String amount) => '$amount SYP';
 
   static const membersTitle = 'أفراد العائلة';
   static const membersNote =
       'كل فرد يدخل بحسابه الخاص ويشتري برمزه الخاص على بطاقتك. التوفير والنقاط تعود للمحفظة الأساسية.';
-  static const emptyTitle = 'لم تضف أفراداً للعائلة بعد';
   static const emptyBody = 'أنشئ حساباً لكل فرد من عائلتك ليستفيد من عضويتك.';
   static const add = 'إضافة فرد للعائلة';
-  static const seatsFull = 'اكتملت مقاعد العائلة';
+  static const freeSeat = 'مقعد متاح في خطتك';
+  static const seatsFull = 'اكتملت كل مقاعد العائلة في خطتك.';
+  static const noSeats = 'خطتك الحالية لا تتضمن مقاعد للعائلة.';
   static const cardAdd = 'إضافة فرد';
   static const cardManage = 'إدارة';
   static const cardDetails = 'التفاصيل';
@@ -42,8 +44,8 @@ abstract final class JovxFamilyStrings {
   static const cardEmptyMember = 'تفاصيل العائلة متاحة من صفحة إدارة العائلة.';
   static const memberDefaultName = 'فرد العائلة';
   static String addedOn(String date) => 'أُضيف في $date';
-  static const memberMenu = 'خيارات الفرد';
-  static const resetPin = 'تغيير رمز الدخول';
+  static const resetPin = 'تغيير الرمز';
+  static const remove = 'إزالة';
   static const pinChanged = 'تم تغيير رمز الدخول.';
 
   static const removeAction = 'إزالة الفرد';
@@ -53,15 +55,34 @@ abstract final class JovxFamilyStrings {
   static const removed = 'تمت إزالة الفرد.';
 
   static const addTitle = 'إضافة فرد من العائلة';
+  static const addIntro = 'أنت تختار رمز الدخول وتسلّمه للفرد مع رقم هاتفه.';
   static const name = 'الاسم';
-  static const phone = 'الهاتف';
+  static const phone = 'رقم الهاتف';
+  static const phoneExample = '0987 654 321';
+
+  /// The `+963` is isolated left to right so the plus stays in front of it.
+  static const phoneHelp = 'يُقبل مع \u2066+963\u2069 أو مع الصفر أو بدونهما.';
   static const pin = 'رمز الدخول (6 أرقام)';
-  static const pinHint = 'ستسلّم الاسم والهاتف والرمز للفرد ليدخل بها.';
+  static const showPin = 'إظهار الرمز';
+  static const hidePin = 'إخفاء الرمز';
   static const create = 'إنشاء الحساب';
+  static const creating = 'جارٍ إنشاء الحساب…';
+  static const creatingNote = 'لا تغلق الصفحة حتى يكتمل الإنشاء.';
   static const resetTitle = 'رمز دخول جديد';
+  static const resetNote = 'يُسجَّل خروج الفرد من أجهزته، ويدخل بعدها بالرمز الجديد.';
   static const save = 'حفظ';
+  static const saving = 'جارٍ الحفظ…';
   static const fillAll = 'أكمل الاسم والهاتف ورمز الدخول المكوّن من 6 أرقام.';
+  static const nameRequired = 'اكتب اسم الفرد.';
+  static const phoneRequired = 'اكتب رقم هاتف الفرد.';
   static const pinInvalid = 'رمز الدخول يجب أن يكون 6 أرقام.';
+
+  static String createdTitle(String name) => 'تم إنشاء حساب $name';
+  static const createdPhone = 'رقم الدخول';
+  static const createdPin = 'رمز الدخول';
+  static const createdNote =
+      'سلّم الفرد الرقم والرمز، ويدخل من شاشة الدخول عبر «دخول فرد العائلة». لن يظهر الرمز مرة أخرى بعد إغلاق هذه الشاشة.';
+  static const done = 'تم';
 
   static const policyTitle = 'كيف تعمل عضويتك العائلية؟';
   static const policyDiscounts = 'تشتري برمزك الخاص على بطاقة صاحب العضوية وتستفيد من الخصومات.';
@@ -88,6 +109,12 @@ abstract final class JovxFamilyStrings {
         return 'رقم الهاتف غير صحيح.';
       case 'INVALID_REQUEST':
         return fillAll;
+      case 'PIN_TOO_WEAK':
+        return 'اختر رمزاً أقوى وتجنّب الأرقام المتكررة أو المتسلسلة.';
+      case 'REQUEST_ID_REUSED':
+        return 'تعذر إكمال الطلب. حاول مرة أخرى.';
+      case 'BUSY':
+        return 'عملية أخرى قيد التنفيذ. انتظر لحظة.';
       case 'RATE_LIMITED':
         return 'محاولات كثيرة. حاول لاحقاً.';
       case 'FAMILY_ACCOUNT_NOT_FOUND':

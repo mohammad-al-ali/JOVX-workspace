@@ -69,7 +69,15 @@ const double jovxBrandTopPanelHeight = 341;
 
 class JovxBrandTopPanel extends StatelessWidget {
   final Widget child;
-  const JovxBrandTopPanel({super.key, required this.child});
+
+  /// Only as tall as its content, for a page whose own list matters more than
+  /// its head; otherwise every page's head has the same least height.
+  final bool compact;
+  const JovxBrandTopPanel({
+    super.key,
+    required this.child,
+    this.compact = false,
+  });
 
   @override
   Widget build(BuildContext context) => JovxBrandPanel(
@@ -81,21 +89,21 @@ class JovxBrandTopPanel extends StatelessWidget {
       _bottomPadding,
     ),
     child: ConstrainedBox(
-      constraints: const BoxConstraints(
-        minHeight: jovxBrandTopPanelHeight - _bottomPadding,
+        constraints: BoxConstraints(
+          minHeight: compact ? 0 : jovxBrandTopPanelHeight - _bottomPadding,
+        ),
+        child: Column(
+          // The room for the bar stays on top; the content is centred in what
+          // is left.
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: jovxMemberBarHeight),
+            child,
+            const SizedBox(height: 6),
+          ],
+        ),
       ),
-      child: Column(
-        // The room for the bar stays on top; the content is centred in what
-        // is left.
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: jovxMemberBarHeight),
-          child,
-          const SizedBox(height: 6),
-        ],
-      ),
-    ),
   );
 
   static const double _bottomPadding = 16;

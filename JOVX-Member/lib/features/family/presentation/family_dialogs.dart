@@ -1,27 +1,51 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/design/jovx_colors.dart';
 import '../../../core/localization/jovx_family_strings.dart';
+import '../../../core/utils/jovx_member_presentation.dart';
+import '../../../core/utils/jovx_phone_input.dart';
+import '../../../core/widgets/jovx_sheet.dart';
+import '../domain/family_repository.dart';
+import 'family_controller.dart';
 
 final _pinPattern = RegExp(r'^[0-9]{6}$');
 
-/// Asks for the name, the phone and the PIN of a new family account and sends them
-/// through [onSubmit], which answers a failure code or null. Pops `true` on success.
-class FamilyAddDialog extends StatefulWidget {
-  const FamilyAddDialog({super.key, required this.onSubmit});
+/// Opens the form that adds a family account. It stays up until the server
+/// has answered, then shows the sign-in details to hand over.
+Future<void> showFamilyAddSheet(
+  BuildContext context, {
+  required Future<FamilyAddResult> Function(String name, String phone, String pin) onSubmit,
+}) => showJovxSheet<void>(
+  context: context,
+  enableDrag: false,
+  builder: (_) => FamilyAddSheet(onSubmit: onSubmit),
+);
 
-  final Future<String?> Function(String name, String phone, String pin) onSubmit;
+/// Asks for the name, the phone and the PIN of a new family account and sends
+/// them through [onSubmit]. Once the account exists it shows the phone as the
+/// server stored it and the PIN the holder just chose; the PIN lives only in
+/// this form and is gone when it closes.
+class FamilyAddSheet extends StatefulWidget {
+  const FamilyAddSheet({super.key, required this.onSubmit});
+
+  final Future<FamilyAddResult> Function(String name, String phone, String pin) onSubmit;
 
   @override
-  State<FamilyAddDialog> createState() => _FamilyAddDialogState();
+  State<FamilyAddSheet> createState() => _FamilyAddSheetState();
 }
 
-class _FamilyAddDialogState extends State<FamilyAddDialog> {
+class _FamilyAddSheetState extends State<FamilyAddSheet> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _pin = TextEditingController();
   bool _busy = false;
+  bool _obscure = true;
+  String? _nameError;
+  String? _phoneError;
+  String? _pinError;
   String _error = '';
+  FamilyAccount? _created;
 
   @override
   void dispose() {
@@ -36,66 +60,203 @@ class _FamilyAddDialogState extends State<FamilyAddDialog> {
     final name = _name.text.trim();
     final phone = _phone.text.trim();
     final pin = _pin.text.trim();
-    if (name.isEmpty || phone.isEmpty || !_pinPattern.hasMatch(pin)) {
-      setState(() => _error = JovxFamilyStrings.fillAll);
-      return;
-    }
     setState(() {
-      _busy = true;
       _error = '';
+      _nameError = name.isEmpty ? JovxFamilyStrings.nameRequired : null;
+      _phoneError = phone.isEmpty ? JovxFamilyStrings.phoneRequired : null;
+      _pinError = _pinPattern.hasMatch(pin) ? null : JovxFamilyStrings.pinInvalid;
     });
-    final code = await widget.onSubmit(name, phone, pin);
+    if (_nameError != null || _phoneError != null || _pinError != null) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _busy = true);
+    final result = await widget.onSubmit(name, phone, pin);
     if (!mounted) return;
-    if (code == null) {
-      Navigator.pop(context, true);
-      return;
-    }
+    final code = result.code;
     setState(() {
       _busy = false;
-      _error = JovxFamilyStrings.error(code);
+      _created = result.account;
+      if (code == null) return;
+      final text = JovxFamilyStrings.error(code);
+      switch (code) {
+        case 'PIN_TOO_WEAK':
+          _pinError = text;
+        case 'INVALID_PHONE_NUMBER' || 'PHONE_ALREADY_REGISTERED':
+          _phoneError = text;
+        default:
+          _error = text;
+      }
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text(JovxFamilyStrings.addTitle),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+    final created = _created;
+    return PopScope(
+      // Leaving while the account is being created would hide its outcome.
+      canPop: !_busy,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+        child: created == null ? _form(context) : _done(context, created),
+      ),
+    );
+  }
+
+  Widget _form(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = TextStyle(color: theme.colorScheme.onSurfaceVariant, height: 1.45);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          _busy ? JovxFamilyStrings.creating : JovxFamilyStrings.addTitle,
+          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 6),
+        if (_busy) ...[
+          const SizedBox(height: 4),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: const LinearProgressIndicator(key: Key('family-add-progress'), minHeight: 6),
+          ),
+          const SizedBox(height: 8),
+          Text(JovxFamilyStrings.creatingNote, style: muted),
+        ] else
+          Text(JovxFamilyStrings.addIntro, style: muted),
+        const SizedBox(height: 16),
+        TextField(
+          key: const Key('family-add-name'),
+          controller: _name,
+          enabled: !_busy,
+          textInputAction: TextInputAction.next,
+          decoration: InputDecoration(labelText: JovxFamilyStrings.name, errorText: _nameError),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          key: const Key('family-add-phone'),
+          controller: _phone,
+          enabled: !_busy,
+          keyboardType: TextInputType.phone,
+          textDirection: TextDirection.ltr,
+          textInputAction: TextInputAction.next,
+          inputFormatters: [jovxPhoneInput],
+          decoration: InputDecoration(
+            labelText: JovxFamilyStrings.phone,
+            hintText: JovxFamilyStrings.phoneExample,
+            hintTextDirection: TextDirection.ltr,
+            helperText: JovxFamilyStrings.phoneHelp,
+            helperMaxLines: 2,
+            errorText: _phoneError,
+            errorMaxLines: 2,
+          ),
+        ),
+        const SizedBox(height: 12),
+        _PinField(
+          fieldKey: const Key('family-add-pin'),
+          controller: _pin,
+          enabled: !_busy,
+          obscure: _obscure,
+          errorText: _pinError,
+          onToggle: () => setState(() => _obscure = !_obscure),
+          onSubmitted: _submit,
+        ),
+        if (_error.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Text(
+            _error,
+            key: const Key('family-add-error'),
+            style: TextStyle(color: theme.colorScheme.error),
+          ),
+        ],
+        const SizedBox(height: 18),
+        Row(
           children: [
-            TextField(
-              controller: _name,
-              enabled: !_busy,
-              decoration: const InputDecoration(labelText: JovxFamilyStrings.name),
+            TextButton(
+              onPressed: _busy ? null : () => Navigator.pop(context),
+              child: const Text(JovxFamilyStrings.cancel),
             ),
-            TextField(
-              controller: _phone,
-              enabled: !_busy,
-              keyboardType: TextInputType.phone,
-              textDirection: TextDirection.ltr,
-              decoration: const InputDecoration(labelText: JovxFamilyStrings.phone),
+            const SizedBox(width: 8),
+            Expanded(
+              child: FilledButton(
+                key: const Key('family-add-submit'),
+                onPressed: _busy ? null : _submit,
+                child: Text(_busy ? JovxFamilyStrings.creating : JovxFamilyStrings.create),
+              ),
             ),
-            _PinField(controller: _pin, enabled: !_busy),
-            const SizedBox(height: 10),
-            const Text(JovxFamilyStrings.pinHint, textAlign: TextAlign.center),
-            if (_error.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Text(_error, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-            ],
           ],
         ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text(JovxFamilyStrings.cancel),
+      ],
+    );
+  }
+
+  Widget _done(BuildContext context, FamilyAccount account) {
+    final name = account.name.isEmpty ? JovxFamilyStrings.memberDefaultName : account.name;
+    const label = TextStyle(color: JovxColors.evergreen, fontSize: 12, fontWeight: FontWeight.w600);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const CircleAvatar(
+              radius: 18,
+              backgroundColor: JovxColors.emerald,
+              child: Icon(Icons.check_rounded, color: Colors.white),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                JovxFamilyStrings.createdTitle(name),
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
         ),
+        const SizedBox(height: 14),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: JovxColors.mintSoft,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: JovxColors.mint),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(JovxFamilyStrings.createdPhone, style: label),
+              Text(
+                JovxMemberPresentation.phone(account.phone),
+                key: const Key('family-created-phone'),
+                textDirection: TextDirection.ltr,
+                style: const TextStyle(color: JovxColors.evergreen, fontSize: 19, fontWeight: FontWeight.w700),
+              ),
+              const Divider(height: 20, color: JovxColors.mint),
+              const Text(JovxFamilyStrings.createdPin, style: label),
+              Text(
+                _pin.text.trim(),
+                key: const Key('family-created-pin'),
+                textDirection: TextDirection.ltr,
+                style: const TextStyle(
+                  color: JovxColors.evergreen,
+                  fontSize: 23,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 4,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          JovxFamilyStrings.createdNote,
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.45),
+        ),
+        const SizedBox(height: 18),
         FilledButton(
-          onPressed: _busy ? null : _submit,
-          child: _busy
-              ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text(JovxFamilyStrings.create),
+          key: const Key('family-created-done'),
+          onPressed: () => Navigator.pop(context),
+          child: const Text(JovxFamilyStrings.done),
         ),
       ],
     );
@@ -115,7 +276,8 @@ class FamilyPinDialog extends StatefulWidget {
 class _FamilyPinDialogState extends State<FamilyPinDialog> {
   final _pin = TextEditingController();
   bool _busy = false;
-  String _error = '';
+  bool _obscure = true;
+  String? _error;
 
   @override
   void dispose() {
@@ -132,7 +294,7 @@ class _FamilyPinDialogState extends State<FamilyPinDialog> {
     }
     setState(() {
       _busy = true;
-      _error = '';
+      _error = null;
     });
     final code = await widget.onSubmit(pin);
     if (!mounted) return;
@@ -148,46 +310,89 @@ class _FamilyPinDialogState extends State<FamilyPinDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text(JovxFamilyStrings.resetTitle),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _PinField(controller: _pin, enabled: !_busy),
-          if (_error.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text(_error, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+    return PopScope(
+      canPop: !_busy,
+      child: AlertDialog(
+        title: const Text(JovxFamilyStrings.resetTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              JovxFamilyStrings.resetNote,
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.45),
+            ),
+            const SizedBox(height: 12),
+            _PinField(
+              fieldKey: const Key('family-reset-pin'),
+              controller: _pin,
+              enabled: !_busy,
+              obscure: _obscure,
+              errorText: _error,
+              onToggle: () => setState(() => _obscure = !_obscure),
+              onSubmitted: _submit,
+            ),
           ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: _busy ? null : () => Navigator.pop(context),
+            child: const Text(JovxFamilyStrings.cancel),
+          ),
+          FilledButton(
+            onPressed: _busy ? null : _submit,
+            child: Text(_busy ? JovxFamilyStrings.saving : JovxFamilyStrings.save),
+          ),
         ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text(JovxFamilyStrings.cancel),
-        ),
-        FilledButton(onPressed: _busy ? null : _submit, child: const Text(JovxFamilyStrings.save)),
-      ],
     );
   }
 }
 
+/// A six-digit PIN the holder chooses for someone else, so it can be shown while typing.
 class _PinField extends StatelessWidget {
-  const _PinField({required this.controller, required this.enabled});
+  const _PinField({
+    required this.fieldKey,
+    required this.controller,
+    required this.enabled,
+    required this.obscure,
+    required this.onToggle,
+    required this.onSubmitted,
+    this.errorText,
+  });
 
+  final Key fieldKey;
   final TextEditingController controller;
   final bool enabled;
+  final bool obscure;
+  final VoidCallback onToggle;
+  final VoidCallback onSubmitted;
+  final String? errorText;
 
   @override
   Widget build(BuildContext context) {
     return TextField(
+      key: fieldKey,
       controller: controller,
       enabled: enabled,
       keyboardType: TextInputType.number,
       textDirection: TextDirection.ltr,
-      obscureText: true,
+      obscureText: obscure,
       maxLength: 6,
+      textInputAction: TextInputAction.done,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-      decoration: const InputDecoration(labelText: JovxFamilyStrings.pin, counterText: ''),
+      onSubmitted: (_) => onSubmitted(),
+      decoration: InputDecoration(
+        labelText: JovxFamilyStrings.pin,
+        counterText: '',
+        errorText: errorText,
+        errorMaxLines: 2,
+        suffixIcon: IconButton(
+          tooltip: obscure ? JovxFamilyStrings.showPin : JovxFamilyStrings.hidePin,
+          onPressed: onToggle,
+          icon: Icon(obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+        ),
+      ),
     );
   }
 }
