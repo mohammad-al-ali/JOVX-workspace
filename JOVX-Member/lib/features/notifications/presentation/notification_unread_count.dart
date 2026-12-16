@@ -11,7 +11,7 @@ import '../services/notification_push_service.dart';
 ///
 /// It holds what the bell of each tab used to hold: the cached count first,
 /// then the server's; a new count when a push arrives; a new count when the
-/// notifications page closes ([refresh]); zero at sign-out and a reload at
+/// notifications page closes or the app returns to the foreground ([refresh]); zero at sign-out and a reload at
 /// sign-in. A failed request is dropped without a word: the bell must never
 /// block a page. Opening a page never asks anything: only the events above do.
 class NotificationUnreadCount extends ChangeNotifier

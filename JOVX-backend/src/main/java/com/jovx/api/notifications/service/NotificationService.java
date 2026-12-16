@@ -47,14 +47,15 @@ public class NotificationService implements Notifier, NotificationErasure, Suppo
 
   // ---- Notifier (caller's transaction) ----
 
-  public void notify(UUID account, String kind, String title, String body, Map<String, String> data, Instant now) {
+  public boolean notify(UUID account, String kind, String title, String body, Map<String, String> data, Instant now) {
     if (!TransactionSynchronizationManager.isActualTransactionActive())
       throw new IllegalStateException("Notifier must join the caller's transaction");
     var setting = repository.setting(kind).orElseThrow(() -> new IllegalArgumentException("Unknown notification kind"));
     // A deleted account receives nothing, even from work that was already running.
-    if (!setting.enabled() || erased.erased(account)) return;
+    if (!setting.enabled() || erased.erased(account)) return false;
     repository.insert(new Notification(UUID.randomUUID(), account, kind, Rules.clip(title, MAX_TITLE),
         Rules.clip(body, MAX_BODY), data == null ? Map.of() : Map.copyOf(data), now, null));
+    return true;
   }
 
   // ---- support conversations (caller's transaction) ----

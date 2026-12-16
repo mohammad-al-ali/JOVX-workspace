@@ -75,9 +75,12 @@ public class AdminMessageService {
             : partners.all().stream().filter(PartnerLookup.PartnerRef::active).toList();
         for (var p : targets) partners.ownerAccount(p.id()).ifPresent(accounts::add);
       }
-      for (var account : accounts) notifier.notify(account, kind, title, body, Map.of("messageId", id.toString()), now);
-      repository.insertMessage(id, r.requestId(), r.audience(), r.partnerId(), title, body, accounts.size(), actor, now);
-      return new MessageResult(accounts.size());
+      // Only those it was raised for: none while SUPER_ADMIN keeps the kind switched off.
+      int recipients = 0;
+      for (var account : accounts)
+        if (notifier.notify(account, kind, title, body, Map.of("messageId", id.toString()), now)) recipients++;
+      repository.insertMessage(id, r.requestId(), r.audience(), r.partnerId(), title, body, recipients, actor, now);
+      return new MessageResult(recipients);
     });
   }
 

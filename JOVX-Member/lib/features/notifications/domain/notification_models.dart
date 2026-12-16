@@ -211,7 +211,9 @@ class JovxNotificationItem {
 class JovxNotificationsSnapshot {
   final JovxNotificationCount unread;
   final List<JovxNotificationItem> rows;
-  final JovxNotificationPreferences preferences;
+  /// Null when they could not be loaded: the inbox shows without them, and they
+  /// must not be edited, or saving would replace the stored ones with defaults.
+  final JovxNotificationPreferences? preferences;
   final bool hasMore;
   final String? nextBeforeDate;
   final String? nextBeforeId;

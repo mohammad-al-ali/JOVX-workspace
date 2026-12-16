@@ -41,5 +41,6 @@ public interface Notifier {
   /** Member or family account: a phone was enrolled for offline card codes. */
   String OFFLINE_DEVICE_ENROLLED = "OFFLINE_DEVICE_ENROLLED";
 
-  void notify(UUID account, String kind, String title, String body, Map<String, String> data, Instant now);
+  /** False when nothing was raised: the kind is switched off or the account is deleted. */
+  boolean notify(UUID account, String kind, String title, String body, Map<String, String> data, Instant now);
 }

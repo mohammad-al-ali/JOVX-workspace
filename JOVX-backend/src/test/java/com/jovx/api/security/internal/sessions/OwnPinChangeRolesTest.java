@@ -39,7 +39,7 @@ class OwnPinChangeRolesTest {
     var settings = new AuthSettings(Duration.ofHours(1), Duration.ofDays(1), 5, Duration.ofMinutes(15),
         10, Duration.ofMinutes(1), 10, Duration.ofMinutes(1));
     return new AuthSessionService(db.source, mock(AuthenticationManager.class), mock(JwtEncoder.class), "issuer",
-        "audience", Clock.fixed(NOW, ZoneOffset.UTC), settings, List.of(everyone), List.of(), pins);
+        "audience", Clock.fixed(NOW, ZoneOffset.UTC), settings, List.of(everyone), List.of(), pins, List.of());
   }
 
   @Test

@@ -674,9 +674,10 @@ class JovxNotificationPushService {
     // NAVIGATION FIRST. The user should see the requested destination before
     // read receipts, analytics, or push bookkeeping touch the network.
     final navigated = await openNotificationPayload(context, controller, resolvedData);
-    incomingRevision.value++;
 
-    if (notificationId.isNotEmpty) {
+    if (notificationId.isEmpty) {
+      incomingRevision.value++;
+    } else {
       unawaited(_recordTapInBackground(notificationId, navigated));
     }
   }
@@ -686,8 +687,10 @@ class JovxNotificationPushService {
     bool navigated,
   ) async {
     try {
-      await repository.markRead(notificationId);
+      await repository.markRead(notificationId).timeout(const Duration(seconds: 5));
     } catch (_) {}
+    // Only now: a count asked before the read is stored still includes it.
+    incomingRevision.value++;
     try {
       await repository.track(notificationId: notificationId, eventType: 'opened');
     } catch (_) {}

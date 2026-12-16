@@ -6,6 +6,7 @@ import com.jovx.api.security.api.LoginIdentifier;
 import com.jovx.api.security.api.LoginResult;
 import com.jovx.api.security.api.LoginResult.AccountView;
 import com.jovx.api.security.api.LoginResult.TokenPair;
+import com.jovx.api.security.api.SignInListener;
 import com.jovx.api.security.internal.accounts.InternationalPhone;
 import com.jovx.api.security.internal.accounts.SixDigitPinEncoder;
 import java.sql.ResultSet;
@@ -47,6 +48,7 @@ public final class AuthSessionService implements com.jovx.api.security.api.Admin
     private final List<LoginEligibility> eligibility;
     private final List<LoginIdentifier> identifiers;
     private final PasswordEncoder pins;
+    private final List<SignInListener> listeners;
     private static final Set<String> OWN_PIN_ROLES = Set.of("MEMBER", "PARTNER", "FAMILY_MEMBER");
     /** Never a phone, so the unknown-account PIN check never queries a user by it. */
     private static final String CARD_USERNAME = "card";
@@ -54,8 +56,8 @@ public final class AuthSessionService implements com.jovx.api.security.api.Admin
 
     public AuthSessionService(DataSource source, AuthenticationManager authentication, JwtEncoder signer,
         String issuer, String audience, Clock clock, AuthSettings settings, List<LoginEligibility> eligibility,
-        List<LoginIdentifier> identifiers, PasswordEncoder pins) {
-        this.identifiers = List.copyOf(identifiers);
+        List<LoginIdentifier> identifiers, PasswordEncoder pins, List<SignInListener> listeners) {
+        this.identifiers = List.copyOf(identifiers); this.listeners = List.copyOf(listeners);
         jdbc = new JdbcTemplate(source); roles = new com.jovx.api.security.internal.roles.RoleStore(source); tx = new TransactionTemplate(new JdbcTransactionManager(source));
         this.authentication = authentication; this.signer = signer; this.issuer = issuer; this.audience = audience;
         this.clock = clock; this.settings = settings; this.eligibility = List.copyOf(eligibility); this.pins = pins;
@@ -126,6 +128,7 @@ public final class AuthSessionService implements com.jovx.api.security.api.Admin
         if (!eligible(account)) return Outcome.fail(AuthFailure.invalid());
         jdbc.update("UPDATE users SET failed_pin_attempts=0,locked_until=NULL WHERE id=?", account.id().toString());
         jdbc.update("UPDATE identity_sessions SET revoked_at=? WHERE account_id=? AND revoked_at IS NULL", timestamp(now), account.id().toString());
+        listeners.forEach(l -> l.signedIn(account.id()));
         UUID sessionId = UUID.randomUUID();
         Instant expires = now.plus(settings.refreshLifetime());
         jdbc.update("INSERT INTO identity_sessions (id,account_id,credential_tag,created_at,expires_at) VALUES (?,?,?,?,?)",

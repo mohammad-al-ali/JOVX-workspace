@@ -81,7 +81,7 @@ class LoginPhoneSpellingsTest {
         10, Duration.ofMinutes(1), 10, Duration.ofMinutes(1));
     var pins = mock(PasswordEncoder.class);
     service = new AuthSessionService(db.source, authentication, signer, "issuer", "audience",
-        Clock.fixed(NOW, ZoneOffset.UTC), settings, List.of(members), List.of(memberNumber), pins);
+        Clock.fixed(NOW, ZoneOffset.UTC), settings, List.of(members), List.of(memberNumber), pins, List.of());
   }
 
   @Test

@@ -2161,6 +2161,13 @@ class PartnerJourneyTest {
         for(var h:history.json())listed|="MEMBERS".equals(h.path("audience").asString())&&"خصم إضافي اليوم".equals(h.path("body").asString());
         assertTrue(listed,"the history lists the member message");
         assertEquals(200,call("GET","/api/v1/admin/notification-stats",null,admin.access()).status());
+        try {
+            assertEquals(200,call("PUT","/api/v1/admin/notification-settings",Map.of("changes",List.of(Map.of("kind","MEMBER_MESSAGE","enabled",false))),root).status());
+            var silent=new HashMap<String,Object>(body);silent.put("requestId",UUID.randomUUID());
+            for(int i=0;i<2;i++)assertEquals(0,call("POST","/api/v1/admin/messages",silent,admin.access()).json().path("recipients").asInt(),"a switched-off kind reaches nobody, and says so");
+        } finally {
+            call("PUT","/api/v1/admin/notification-settings",Map.of("changes",List.of(Map.of("kind","MEMBER_MESSAGE","enabled",true))),root);
+        }
 
         String id=kind(inbox(member.access()),"MEMBER_MESSAGE").path("id").asString();
         jdbc.update("UPDATE notifications SET created_at=? WHERE id=?",java.sql.Timestamp.from(TIME.instant().minus(Duration.ofDays(91))),id);
@@ -3559,6 +3566,30 @@ class PartnerJourneyTest {
         for(int i=0;i<2;i++)assertEquals(204,ticketStep(access,SUPPORT,ticket,"read").status());
         assertEquals(0,rows(unread,m.id(),ticket));assertEquals(1,rows(unread,m.id(),second),"another ticket is untouched");
         assertEquals(1,rows("SELECT COUNT(*) FROM notifications WHERE account_id=? AND kind='MEMBERSHIP_RENEWED' AND read_at IS NULL",m.id()));
+    }
+    @Test void signingInOnAnotherPhoneStopsThePushesOfTheEarlierOne() throws Exception {
+        String root=superAccess(),planId=plan(root,"هاتف "+UUID.randomUUID(),6,true);
+        var m=claimedMember(root,planId);var other=claimedMember(root,planId);
+        String lost=login(m.phone(),OK_PIN).access(),theirs=login(other.phone(),OK_PIN).access();
+        for(String access:List.of(lost,theirs))
+            assertEquals(204,call("PUT","/api/v1/devices/token",Map.of("token","device-"+UUID.randomUUID(),"platform","ANDROID"),access).status());
+        login(m.phone(),OK_PIN);
+        assertEquals(0,rows("SELECT COUNT(*) FROM device_tokens WHERE account_id=?",m.id()));
+        assertEquals(1,rows("SELECT COUNT(*) FROM device_tokens WHERE account_id=?",other.id()),"another account's phone is untouched");
+        assertEquals(401,call("PUT","/api/v1/devices/token",Map.of("token","device-"+UUID.randomUUID(),"platform","ANDROID"),lost).status(),"the lost phone cannot come back");
+    }
+    @Autowired com.jovx.api.notifications.repository.NotificationRepository notificationRows;
+    @Test void aCancellationRequestIsSentFirstAndAdministrationMessagesLast() throws Exception {
+        String root=superAccess();var m=claimedMember(root,plan(root,"ترتيب "+UUID.randomUUID(),6,true));
+        while(dispatcher.dispatchDue()>0){}
+        // Due in the opposite order of their urgency.
+        var kinds=List.of("MEMBER_MESSAGE","SALE_RECEIPT","SALE_CANCEL_REQUESTED");
+        for(int i=0;i<kinds.size();i++)
+            notificationRows.insert(new com.jovx.api.notifications.model.NotificationModels.Notification(UUID.randomUUID(),UUID.fromString(m.id()),kinds.get(i),
+                "t","b",Map.of(),TIME.instant().minusSeconds(60-i),null));
+        var order=notificationRows.lockDue(TIME.instant(),100).stream().filter(p->p.accountId().toString().equals(m.id())).map(p->p.kind()).toList();
+        assertEquals(List.of("SALE_CANCEL_REQUESTED","SALE_RECEIPT","MEMBER_MESSAGE"),order);
+        while(dispatcher.dispatchDue()>0){}
     }
     @Test void devicesKeepVersionAndLocaleAndDeletionRemovesThePushSettings() throws Exception {
         String root=superAccess();var m=claimedMember(root,plan(root,"جهاز "+UUID.randomUUID(),6,true));

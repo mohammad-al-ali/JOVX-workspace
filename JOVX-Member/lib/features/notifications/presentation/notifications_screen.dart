@@ -115,9 +115,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         final merged = {for (final row in previous.rows) row.id: row};
         for (final row in result.rows) { merged[row.id] = row; }
         snapshot = JovxNotificationsSnapshot(unread: result.unread,
-          preferences: result.preferences, rows: merged.values.toList());
+          preferences: result.preferences ?? previous.preferences, rows: merged.values.toList());
       } else {
-        snapshot = result;
+        snapshot = JovxNotificationsSnapshot(unread: result.unread,
+          preferences: result.preferences ?? previous?.preferences, rows: result.rows);
       }
       hasMore = result.hasMore;
       nextBeforeDate = result.nextBeforeDate;
@@ -183,7 +184,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           if (!widget.controller.isFamilyAccount)
             IconButton.filledTonal(
               tooltip: 'تفضيلات الإشعارات',
-              onPressed: data == null ? null : _showPreferences,
+              onPressed: data?.preferences == null ? null : _showPreferences,
               icon: const Icon(Icons.tune_rounded),
             ),
           const SizedBox(width: 6),
@@ -946,8 +947,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final identity = widget.controller.sessions.memberIdentity;
     final generation = widget.controller.sessions.memberGeneration;
     final current = snapshot;
-    if (current == null) return;
-    var prefs = current.preferences;
+    final stored = current?.preferences;
+    if (current == null || stored == null) return;
+    var prefs = stored;
 
     final saved = await showModalBottomSheet<JovxNotificationPreferences>(
       context: context,

@@ -79,8 +79,9 @@ public class LocalSessionSecurity {
     }
     @Bean AuthSessionService authSessions(DataSource source,AuthenticationManager manager,JwtEncoder signer,JwtSettings jwt,
         Clock clock,AuthSettings settings,List<LoginEligibility> policies,
-        List<com.jovx.api.security.api.LoginIdentifier> identifiers,com.jovx.api.security.internal.accounts.SixDigitPinEncoder pins){
-        return new AuthSessionService(source,manager,signer,jwt.issuer(),jwt.audience(),clock,settings,policies,identifiers,pins);
+        List<com.jovx.api.security.api.LoginIdentifier> identifiers,com.jovx.api.security.internal.accounts.SixDigitPinEncoder pins,
+        List<com.jovx.api.security.api.SignInListener> listeners){
+        return new AuthSessionService(source,manager,signer,jwt.issuer(),jwt.audience(),clock,settings,policies,identifiers,pins,listeners);
     }
     @Bean PinRecoveryService pinRecovery(DataSource source,com.jovx.api.security.api.OwnPinVerification ownPin,
         com.jovx.api.security.api.ActorAccess actors,RecoveryCodes codes,com.jovx.api.security.internal.accounts.SixDigitPinEncoder pins,

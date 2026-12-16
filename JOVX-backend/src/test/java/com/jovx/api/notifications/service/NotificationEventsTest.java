@@ -2,12 +2,17 @@ package com.jovx.api.notifications.service;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
 import com.jovx.api.common.DomainException;
 import com.jovx.api.common.DomainException.Kind;
+import com.jovx.api.notifications.api.MemberAudience;
+import com.jovx.api.notifications.api.Notifier;
 import com.jovx.api.notifications.dto.NotificationDtos.*;
 import com.jovx.api.notifications.model.NotificationModels.EventType;
+import com.jovx.api.notifications.model.NotificationModels.MessageAudience;
 import com.jovx.api.notifications.repository.NotificationRepository;
 import com.jovx.api.security.api.ActorAccess;
 import com.jovx.api.security.api.AdministrationAccess;
@@ -102,5 +107,23 @@ class NotificationEventsTest {
     when(repository.eventCounts(since))
         .thenReturn(Map.of(EventType.OPENED, 3L, EventType.DESTINATION_OPENED, 1L));
     assertEquals(new DeliveryStats(4, 0, 0, 0, new EventCounts(3, 0, 1)), admin.stats(actor, sid));
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void aMessageCountsOnlyThoseItWasRaisedFor() {
+    UUID reached = UUID.randomUUID(), skipped = UUID.randomUUID(), request = UUID.randomUUID();
+    MemberAudience audience = now -> List.of(reached, skipped);
+    ObjectProvider<MemberAudience> members = mock(ObjectProvider.class);
+    when(members.getIfAvailable()).thenReturn(audience);
+    Notifier notifier = (account, kind, title, body, data, now) -> account.equals(reached);
+    var admin = new AdminMessageService(repository, notifier, mock(PartnerLookup.class), members,
+        mock(AdministrationAccess.class), tx, clock);
+
+    var sent = admin.send(actor, sid, new AudienceMessageRequest(request, MessageAudience.MEMBERS, null, "t", "b"));
+
+    assertEquals(1, sent.recipients());
+    verify(repository).insertMessage(any(), eq(request), eq(MessageAudience.MEMBERS), isNull(), eq("t"), eq("b"),
+        eq(1), eq(actor), any());
   }
 }

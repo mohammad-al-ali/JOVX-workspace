@@ -41,6 +41,7 @@ class CardSignInTest {
   private boolean eligible = true;
   /** Roles that have a LoginEligibility policy, like FAMILY_MEMBER and PARTNER have in production. */
   private Set<String> supported = Set.of("MEMBER");
+  private final List<UUID> signIns = new java.util.ArrayList<>();
   private AuthSessionService service;
 
   @BeforeEach
@@ -65,7 +66,7 @@ class CardSignInTest {
     var settings = new AuthSettings(Duration.ofHours(1), Duration.ofDays(7), 5, Duration.ofMinutes(15),
         10, Duration.ofMinutes(1), 10, Duration.ofMinutes(1));
     service = new AuthSessionService(db.source, authentication, signer, "issuer", "audience",
-        Clock.fixed(NOW, ZoneOffset.UTC), settings, List.of(policy), List.of(), pins);
+        Clock.fixed(NOW, ZoneOffset.UTC), settings, List.of(policy), List.of(), pins, List.of(signIns::add));
   }
 
   private AuthFailure refusedByCard(String pin) {
@@ -101,6 +102,15 @@ class CardSignInTest {
     assertEquals(1, db.writes("INSERT INTO identity_sessions").size());
     assertEquals(1, db.writes("INSERT INTO identity_refresh_tokens").size());
     assertEquals("commit", db.log.getLast());
+  }
+
+  @Test
+  void onlyASuccessfulSignInTellsTheEarlierPhonesToStop() {
+    refusedByCard("000000");
+    assertEquals(List.of(), signIns);
+    service.signInWithCard(account, RIGHT);
+    service.login(PHONE, RIGHT);
+    assertEquals(List.of(account, account), signIns);
   }
 
   @Test

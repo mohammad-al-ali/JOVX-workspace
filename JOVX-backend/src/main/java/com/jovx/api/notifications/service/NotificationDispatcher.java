@@ -52,8 +52,11 @@ public class NotificationDispatcher {
     if (enabled) dispatchDue();
   }
 
-  /** Daily at 03:00 Damascus: inboxes keep {@link NotificationModels#RETENTION} of history. */
-  @Scheduled(cron = "0 0 3 * * *", zone = "Asia/Damascus")
+  /**
+   * Daily at 00:30 Damascus: inboxes keep {@link NotificationModels#RETENTION} of history. Inside the hours the
+   * instance is kept awake (07:00 to 01:00); asleep, it would miss the run.
+   */
+  @Scheduled(cron = "0 30 0 * * *", zone = "Asia/Damascus")
   void dailyCleanup() {
     if (enabled) purge();
   }

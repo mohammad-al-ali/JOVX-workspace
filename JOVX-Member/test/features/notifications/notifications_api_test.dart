@@ -109,8 +109,8 @@ void main() {
     expect(row.unread, isTrue);
     expect(row.actionValue, 't1');
     expect(snapshot.unread.total, 3);
-    expect(snapshot.preferences.savings, isFalse);
-    expect(snapshot.preferences.membership, isTrue);
+    expect(snapshot.preferences!.savings, isFalse);
+    expect(snapshot.preferences!.membership, isTrue);
     expect(snapshot.nextBeforeDate, '2026-11-25T10:00:00.123456Z');
   });
 
@@ -123,7 +123,19 @@ void main() {
 
     expect(server.calls.map((c) => c.path), isNot(contains(endsWith('/settings'))));
     expect(snapshot.rows, hasLength(1));
-    expect(snapshot.preferences.savings, isTrue, reason: 'the defaults, never saved');
+    expect(snapshot.preferences!.savings, isTrue, reason: 'the defaults, never saved');
+  });
+
+  test('the inbox shows even when the push settings fail', () async {
+    final server = _Server((o) => o.path.endsWith('/settings')
+        ? _json(500, {'code': 'INTERNAL_ERROR', 'status': 500})
+        : _json(200, _week()));
+
+    final snapshot = await repository(server).load();
+
+    expect(snapshot.rows, hasLength(1));
+    expect(snapshot.unread.total, 3);
+    expect(snapshot.preferences, isNull, reason: 'defaults could be saved over the stored ones');
   });
 
   test('the cursor is sent back unchanged and a stale one restarts the week', () async {
@@ -151,7 +163,7 @@ void main() {
 
     await notifications.markRead('jovx:n1');
     await notifications.track(notificationId: 'jovx:n1', eventType: 'destination_opened');
-    final preferences = (await notifications.load()).preferences;
+    final preferences = (await notifications.load()).preferences!;
     await notifications.savePreferences(preferences.copyWith(offers: false));
     await notifications.registerDevice(token: 'device', platform: 'android', appVersion: '1.0');
 
