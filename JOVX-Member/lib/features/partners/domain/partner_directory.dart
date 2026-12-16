@@ -29,10 +29,9 @@ class DirectoryStore {
   final String addressDetails;
   final String contactPhone;
 
-  /// The store's contact phone in E.164 form (`+963944123456`), as the server
-  /// says it is a valid number to reach by WhatsApp; empty when the store has
-  /// no contact phone or it is not a valid number. Never the partner's login
-  /// phone. The only number a WhatsApp button may use.
+  /// The partner's contact phone in E.164 form (`+963944123456`), the same on
+  /// every store of one partner; empty when the partner has none. Never the
+  /// partner's login phone. The only number a WhatsApp button may use.
   final String whatsappPhone;
   final String description;
   final String? logoUrl;

@@ -217,36 +217,20 @@ void main() {
       );
     });
 
-    testWidgets('several stores: the nearest one that has a number wins', (
-      tester,
-    ) async {
+    testWidgets('several stores share the partner\'s number: one button, '
+        'that number, whatever the distances', (tester) async {
       await pump(
         tester,
         _partner(),
         stores: [
-          _store('far', phone: '+963944000001', distance: 9000),
-          _store('nearest-no-number', distance: 100),
-          _store('near', phone: '+963944000002', distance: 1200),
+          _store('far', phone: '+963944123456', distance: 9000),
+          _store('near', phone: '+963944123456', distance: 100),
+          _store('unknown', phone: '+963944123456'),
         ],
       );
+      expect(whatsapp(), findsOneWidget);
       await tapWhatsapp(tester);
-      expect(launched.single.path, '/963944000002');
-    });
-
-    testWidgets('no store has a distance: the first with a number wins', (
-      tester,
-    ) async {
-      await pump(
-        tester,
-        _partner(),
-        stores: [
-          _store('none'),
-          _store('first', phone: '+963944000001'),
-          _store('second', phone: '+963944000002'),
-        ],
-      );
-      await tapWhatsapp(tester);
-      expect(launched.single.path, '/963944000001');
+      expect(launched.single.path, '/963944123456');
     });
 
     testWidgets('no store has a number: no button, even with an old catalog '
@@ -277,7 +261,7 @@ void main() {
 
   group('a page that looks its stores up', () {
     testWidgets('while the lookup is on its way there is no button, not even '
-        'the old catalog number; then the store number', (tester) async {
+        'the old catalog number; then the partner\'s number', (tester) async {
       final hold = Completer<void>();
       await pump(
         tester,
