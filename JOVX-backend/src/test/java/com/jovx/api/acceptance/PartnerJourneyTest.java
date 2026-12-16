@@ -708,7 +708,7 @@ class PartnerJourneyTest {
     }
     @Test void aPartnerCannotHaveTwoStoresEvenBehindTheServicesBack() throws Exception {
         var owner=partner();String partnerId=owner.created().text("partnerId");
-        // V41's UNIQUE (partner_id): the database refuses what the service would also refuse.
+        // V42's UNIQUE (partner_id): the database refuses what the service would also refuse.
         assertThrows(org.springframework.dao.DataIntegrityViolationException.class,()->insertStore(partnerId,"x","ACTIVE"));
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM partner_stores WHERE partner_id=?",Integer.class,partnerId));
     }

@@ -43,11 +43,11 @@ DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM "sales" WHERE "id" NOT IN (SELECT "id" FROM "doomed_sales")
                   AND "scan_id" IN (SELECT "id" FROM "doomed_scans")) THEN
-        RAISE EXCEPTION 'V41: a sale that stays points at a scan of a store that goes';
+        RAISE EXCEPTION 'V42: a sale that stays points at a scan of a store that goes';
     END IF;
     IF EXISTS (SELECT 1 FROM "sale_lines" WHERE "sale_id" NOT IN (SELECT "id" FROM "doomed_sales")
                   AND "product_id" IN (SELECT "id" FROM "doomed_products")) THEN
-        RAISE EXCEPTION 'V41: a sale that stays has a line for a product of a store that goes';
+        RAISE EXCEPTION 'V42: a sale that stays has a line for a product of a store that goes';
     END IF;
 END
 $$;
@@ -128,7 +128,7 @@ DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM "sales" x JOIN "partner_stores" s ON s."id" = x."store_id" WHERE s."partner_id" <> x."partner_id")
        OR EXISTS (SELECT 1 FROM "sale_scans" x JOIN "partner_stores" s ON s."id" = x."store_id" WHERE s."partner_id" <> x."partner_id") THEN
-        RAISE EXCEPTION 'V41: a sale or a scan names a store of another partner; decide what to do with it before this migration';
+        RAISE EXCEPTION 'V42: a sale or a scan names a store of another partner; decide what to do with it before this migration';
     END IF;
 END
 $$;
