@@ -11,6 +11,8 @@ import '../../core/platform/admin_media_picker.dart';
 import '../../core/utils/admin_utils.dart';
 import '../../data/admin_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../partner_contact_phone/presentation/partner_contact_phone_screen.dart';
+import '../partner_contact_phone/presentation/partner_contact_phone_strings.dart';
 import '../partner_registration/domain/partner_registration.dart';
 import '../partner_registration/partner_registration_providers.dart';
 import '../partner_registration/presentation/partner_registration_controller.dart';
@@ -174,6 +176,7 @@ class PartnersScreenState extends State<PartnersScreen> {
     if (!mounted) return;
     final name = TextEditingController();
     final phone = TextEditingController();
+    final contactPhone = TextEditingController();
     final temporaryPin = TextEditingController(
       text: (100000 + Random.secure().nextInt(900000)).toString(),
     );
@@ -214,6 +217,17 @@ class PartnersScreenState extends State<PartnersScreen> {
                   textDirection: TextDirection.ltr,
                   decoration: const InputDecoration(
                     labelText: 'رقم هاتف الدخول',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: contactPhone,
+                  keyboardType: TextInputType.phone,
+                  textDirection: TextDirection.ltr,
+                  decoration: const InputDecoration(
+                    labelText: PartnerContactPhoneStrings.addLabel,
+                    helperText: PartnerContactPhoneStrings.addHelper,
+                    helperMaxLines: 3,
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -365,6 +379,7 @@ class PartnersScreenState extends State<PartnersScreen> {
         cityId: cityId!,
         addressId: addressId!,
         addressDetails: addressDetails.text,
+        contactPhone: contactPhone.text,
       ),
     );
     final partnerName = name.text.trim();
@@ -530,6 +545,17 @@ class PartnersScreenState extends State<PartnersScreen> {
     );
   }
 
+  Future<void> _editContactPhone(ListedPartner partner) => Navigator.push<void>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => PartnerContactPhoneScreen(
+        partnerId: partner.id,
+        partnerName: partner.name,
+        onSaved: (phone) => list.contactPhoneChanged(partner.id, phone),
+      ),
+    ),
+  );
+
   void _showDetails(ListedPartner partner) {
     showModalBottomSheet<void>(
       context: context,
@@ -552,8 +578,21 @@ class PartnersScreenState extends State<PartnersScreen> {
               if (partner.discountPercent != null)
                 Text('الخصم الأدنى: ${partner.discountPercent}%'),
               Text('عدد المتاجر: ${partner.storeCount}'),
+              Text(
+                PartnerContactPhoneStrings.summary(partner.contactPhone),
+                key: ValueKey('partner-contact-phone-${partner.id}'),
+              ),
               const SizedBox(height: 8),
               Text(_listStrings.tierHint),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.pop(context);
+                  unawaited(_editContactPhone(partner));
+                },
+                icon: const Icon(Icons.chat_outlined),
+                label: const Text(PartnerContactPhoneStrings.entry),
+              ),
             ],
           ),
         ),
