@@ -144,6 +144,8 @@ Future<List<Uri>> _pump(
   List<DirectoryStore>? stores,
   double? userLatitude = _legacyLat,
   double? userLongitude = _legacyLng,
+  double width = 390,
+  double textScale = 1.0,
 }) async {
   final launched = <Uri>[];
   SharedPreferences.setMockInitialValues({});
@@ -158,7 +160,7 @@ Future<List<Uri>> _pump(
       null,
     ),
   );
-  tester.view.physicalSize = const Size(390, 1400);
+  tester.view.physicalSize = Size(width, 1400);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -166,6 +168,12 @@ Future<List<Uri>> _pump(
   addTearDown(controller.dispose);
   await tester.pumpWidget(
     MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
       home: Directionality(
         textDirection: TextDirection.rtl,
         child: PartnerDetailsScreen(
@@ -205,9 +213,10 @@ void main() {
           _store('near', lat: 33.6, lng: 36.4, distance: 1200),
         ],
       );
-      // The hero and the nearest store's row; the phone, which stands at the
+      // The hero says the nearest store's distance; the page lists one place
+      // (one store per partner), the first. The phone, which stands at the
       // legacy pin, would say 0 م.
-      expect(find.text('1.2 كم عنك'), findsNWidgets(2));
+      expect(find.text('1.2 كم عنك'), findsOneWidget);
       expect(find.text('5.0 كم عنك'), findsOneWidget);
       expect(find.text('0 م عنك'), findsNothing);
       expect(tester.takeException(), isNull);
@@ -301,6 +310,32 @@ void main() {
   });
 
   group('the places list', () {
+    for (final scale in [1.3, 2.0]) {
+      testWidgets('is one place titled «الموقع», never a branch list '
+          '(320 px, text $scale)', (tester) async {
+        await _pump(
+          tester,
+          _partner(),
+          stores: [
+            _store('a', lat: 33.5, lng: 36.3, address: 'شارع بغداد'),
+            _store('b', lat: 33.6, lng: 36.4, address: 'شارع الثورة'),
+          ],
+          width: 320,
+          textScale: scale,
+        );
+        await tester.scrollUntilVisible(
+          find.text('دمشق — شارع بغداد'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('الموقع'), findsOneWidget);
+        expect(find.text('الموقع والفروع'), findsNothing);
+        expect(find.text('دمشق — شارع بغداد'), findsOneWidget);
+        expect(find.text('دمشق — شارع الثورة'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
     testWidgets('shows the Spring stores\' addresses, not the old branch\'s', (
       tester,
     ) async {

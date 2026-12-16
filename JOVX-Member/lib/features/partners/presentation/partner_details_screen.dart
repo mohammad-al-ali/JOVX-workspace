@@ -696,7 +696,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
         const SizedBox(height: 14),
         _sectionTitle(
           context,
-          visibleBranches.length == 1 ? 'الموقع' : 'الموقع والفروع',
+          'الموقع',
           Icons.location_on_outlined,
           trailing: _canShowOnMap
               ? TextButton.icon(
@@ -1132,8 +1132,11 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
       ? [for (final store in _springStores) _branchOfStore(store)]
       : partner.branches;
 
+  /// One store per partner (owner decision 2026-12-16): the page shows a single
+  /// place, never a list of branches. A partner the server still reports with
+  /// several (old catalog data) shows the first.
   List<PartnerBranch> get _visibleBranches =>
-      _placeBranches.where(_branchHasDisplayValue).toList();
+      _placeBranches.where(_branchHasDisplayValue).take(1).toList();
 
   /// The store directions go to: the nearest by the server's distance, or the
   /// first when there is no distance; only stores with coordinates count.
