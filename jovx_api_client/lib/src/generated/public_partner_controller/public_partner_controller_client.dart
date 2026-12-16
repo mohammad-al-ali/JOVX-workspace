@@ -158,7 +158,7 @@ abstract class PublicPartnerControllerClient {
 
   /// One store of the directory
   ///
-  /// Public. The same item GET /api/v1/public/stores lists for this store, for a store that list would show (an active store of an active partner), with the tier in force today, the partner's id and rating, the weekly hours and whatsappPhone. lat and lng come together and fill distanceMeters; without them it is null. 404 STORE_NOT_FOUND for an unknown id and for a store the list never shows (suspended, pending, or of a partner that is not active). 400 INVALID_QUERY for one of lat/lng alone, a value out of range, or an id that is not a UUID. Not cached, like the list.
+  /// Public. The same item GET /api/v1/public/stores lists for this store, for a store that list would show (an active store of an active partner), with the tier in force today, the partner's id and rating, the weekly hours and whatsappPhone (the partner's own contact phone in E.164, null when it has none). lat and lng come together and fill distanceMeters; without them it is null. 404 STORE_NOT_FOUND for an unknown id and for a store the list never shows (suspended, pending, or of a partner that is not active). 400 INVALID_QUERY for one of lat/lng alone, a value out of range, or an id that is not a UUID. Not cached, like the list.
   @GET('/api/v1/public/stores/{storeId}')
   Future<PublicStoreItem> publicStore({
     @Extras()

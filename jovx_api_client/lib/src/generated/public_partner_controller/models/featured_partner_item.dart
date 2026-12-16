@@ -68,6 +68,9 @@ class const FeaturedPartnerItem({
   )
   final int? distanceMeters,
 
+  /// The partner's own contact phone in E.164 form, ready for https://wa.me/ (without the plus). Null when the partner has none.
+  @JsonKey(includeIfNull: false) final String? whatsappPhone,
+
   @JsonKey(
     readValue: FeaturedPartnerItem._extras,
     fromJson: FeaturedPartnerItem._readExtras,
@@ -91,6 +94,7 @@ class const FeaturedPartnerItem({
     "ratingAverage",
     "ratingCount",
     "distanceMeters",
+    "whatsappPhone",
   };
 
   factory FeaturedPartnerItem.fromJson(Map<String, Object?> json) =>

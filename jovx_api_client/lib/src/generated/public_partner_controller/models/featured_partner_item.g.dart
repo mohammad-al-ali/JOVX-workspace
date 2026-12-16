@@ -42,6 +42,7 @@ FeaturedPartnerItem _$FeaturedPartnerItemFromJson(Map<String, dynamic> json) {
     distanceMeters: FeaturedPartnerItem._read_distanceMeters(
       json['distanceMeters'],
     ),
+    whatsappPhone: json['whatsappPhone'] as String?,
     additionalProperties:
         FeaturedPartnerItem._extras(json, 'additionalProperties') == null
         ? const {}
@@ -73,4 +74,5 @@ Map<String, dynamic> _$FeaturedPartnerItemToJson(
   'distanceMeters': ?FeaturedPartnerItem._write_distanceMeters(
     instance.distanceMeters,
   ),
+  'whatsappPhone': ?instance.whatsappPhone,
 };

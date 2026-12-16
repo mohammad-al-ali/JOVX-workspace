@@ -41,6 +41,7 @@ PartnerDetail _$PartnerDetailFromJson(Map<String, dynamic> json) {
     tier: json['tier'] as String?,
     tierExpiresOn: json['tierExpiresOn'] as String?,
     pointsPercent: PartnerDetail._read_pointsPercent(json['pointsPercent']),
+    partnerContactPhone: json['partnerContactPhone'] as String?,
     additionalProperties:
         PartnerDetail._extras(json, 'additionalProperties') == null
         ? const {}
@@ -67,4 +68,5 @@ Map<String, dynamic> _$PartnerDetailToJson(
   'tier': ?instance.tier,
   'tierExpiresOn': ?instance.tierExpiresOn,
   'pointsPercent': ?PartnerDetail._write_pointsPercent(instance.pointsPercent),
+  'partnerContactPhone': ?instance.partnerContactPhone,
 };

@@ -35,7 +35,7 @@ class PartnerTierServiceTest {
   private final UUID actor = UUID.randomUUID(), session = UUID.randomUUID(), partner = UUID.randomUUID();
 
   private Owner owner(String status, String tier, LocalDate until, Instant since) {
-    var owner = new Owner(partner, UUID.randomUUID(), status, BigDecimal.TEN, tier, until, since);
+    var owner = new Owner(partner, UUID.randomUUID(), status, BigDecimal.TEN, tier, until, since, null);
     when(repository.lockOwner(partner)).thenReturn(Optional.of(owner));
     return owner;
   }

@@ -134,6 +134,16 @@ void main() {
       expect(page.items[1].name, 'Layla');
     });
 
+    test('maps the partner contact phone, null while none is set', () async {
+      server.respond = (_) => _json(200, [
+        {..._row('1'), 'partnerContactPhone': ' +963955111222 '},
+        _row('2'),
+      ]);
+      final page = await repository.page();
+      expect(page.items[0].contactPhone, '+963955111222');
+      expect(page.items[1].contactPhone, isNull);
+    });
+
     test('failures keep their reason', () async {
       Future<PartnersListFailure> reasonFor(int status) async {
         server.respond = (_) => _json(status, {'code': 'X', 'status': status});
@@ -206,6 +216,15 @@ void main() {
       await slow;
       expect(controller.items.any((p) => p.id == 'old'), isFalse);
       expect(controller.loading, isFalse);
+    });
+
+    test('a saved contact phone shows in its row at once, and clearing it empties it', () async {
+      await controller.load();
+      controller.contactPhoneChanged('1', '+963955111222');
+      expect(controller.items.first.contactPhone, '+963955111222');
+      expect(controller.items.last.contactPhone, isNull);
+      controller.contactPhoneChanged('1', null);
+      expect(controller.items.first.contactPhone, isNull);
     });
 
     test('activating a pending partner calls the server once and reloads', () async {

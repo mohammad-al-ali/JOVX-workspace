@@ -74,36 +74,28 @@ void main() {
     });
   });
 
-  group('storeForWhatsapp', () {
-    test('the nearest store that has a phone', () {
-      final chosen = storeForWhatsapp([
-        _store('far', phone: '+963944000001', distance: 5000),
-        _store('nearest-without-phone', distance: 100),
-        _store('near', phone: '+963944000002', distance: 1200),
+  group('partnerWhatsappPhone', () {
+    test('every store of the partner carries the number: that number', () {
+      final phone = partnerWhatsappPhone([
+        _store('a', phone: '+963944123456', distance: 5000),
+        _store('b', phone: '+963944123456', distance: 100),
+        _store('c', phone: '+963944123456'),
       ]);
-      expect(chosen?.id, 'near');
+      expect(phone, '+963944123456');
     });
 
-    test('the first store with a phone when none has a distance', () {
-      final chosen = storeForWhatsapp([
-        _store('none'),
-        _store('first', phone: '+963944000001'),
-        _store('second', phone: '+963944000002'),
+    test('the first store that has one, whatever the distances', () {
+      final phone = partnerWhatsappPhone([
+        _store('none', distance: 100),
+        _store('first', phone: '+963944000001', distance: 9000),
+        _store('second', phone: '+963944000002', distance: 10),
       ]);
-      expect(chosen?.id, 'first');
-    });
-
-    test('a store with a distance beats one without', () {
-      final chosen = storeForWhatsapp([
-        _store('unknown', phone: '+963944000001'),
-        _store('known', phone: '+963944000002', distance: 9000),
-      ]);
-      expect(chosen?.id, 'known');
+      expect(phone, '+963944000001');
     });
 
     test('null when no store has a usable phone', () {
-      expect(storeForWhatsapp(const []), isNull);
-      expect(storeForWhatsapp([_store('a'), _store('b', phone: '+')]), isNull);
+      expect(partnerWhatsappPhone(const []), isNull);
+      expect(partnerWhatsappPhone([_store('a'), _store('b', phone: '+')]), isNull);
     });
   });
 }

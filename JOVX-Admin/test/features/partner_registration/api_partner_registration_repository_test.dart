@@ -135,6 +135,33 @@ void main() {
       const NewPartner(name: 'B', categoryId: 'c', phone: '0944123456', pin: '483920', discountPercent: 10, cityId: 'x', addressId: 'y'),
     );
     expect((server.requests.first.body as Map).containsKey('addressDetails'), isFalse);
+    expect((server.requests.first.body as Map).containsKey('partnerContactPhone'), isFalse);
+  });
+
+  test('register sends the contact phone as typed, trimmed only', () async {
+    server.respond = created;
+    await repository.register(
+      const NewPartner(
+        name: 'B',
+        categoryId: 'c',
+        phone: '0944123456',
+        pin: '483920',
+        discountPercent: 10,
+        cityId: 'x',
+        addressId: 'y',
+        contactPhone: ' 0955 111 222 ',
+      ),
+    );
+    expect((server.requests.first.body as Map)['partnerContactPhone'], '0955 111 222');
+    expect((server.requests.first.body as Map)['phone'], '0944123456');
+  });
+
+  test('a blank contact phone is not sent', () async {
+    server.respond = created;
+    await repository.register(
+      const NewPartner(name: 'B', categoryId: 'c', phone: '0944123456', pin: '483920', discountPercent: 10, cityId: 'x', addressId: 'y', contactPhone: '   '),
+    );
+    expect((server.requests.first.body as Map).containsKey('partnerContactPhone'), isFalse);
   });
 
   test('a failed activation reports the created partner, and retry activates only', () async {

@@ -57,6 +57,9 @@ class const PartnerDetail({
   )
   final int? pointsPercent,
 
+  /// The partner's own contact phone in E.164 (the WhatsApp number); null while it has none. The stores keep their own contactPhone.
+  @JsonKey(includeIfNull: false) final String? partnerContactPhone,
+
   @JsonKey(
     readValue: PartnerDetail._extras,
     fromJson: PartnerDetail._readExtras,
@@ -77,6 +80,7 @@ class const PartnerDetail({
     "tier",
     "tierExpiresOn",
     "pointsPercent",
+    "partnerContactPhone",
   };
 
   factory PartnerDetail.fromJson(Map<String, Object?> json) =>

@@ -204,6 +204,8 @@ export 'partner_management_controller/models/api_error.dart';
 export 'partner_management_controller/models/day_hours.dart';
 export 'partner_management_controller/models/discount_request.dart';
 export 'partner_management_controller/models/employee_admin_status_request.dart';
+export 'partner_management_controller/models/partner_contact_phone_request.dart';
+export 'partner_management_controller/models/partner_contact_phone_view.dart';
 export 'partner_management_controller/models/partner_detail.dart';
 export 'partner_management_controller/models/partner_status_request.dart';
 export 'partner_management_controller/models/partner_summary.dart';

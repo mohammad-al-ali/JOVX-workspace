@@ -97,6 +97,21 @@ public class PartnerManagementController {
     partners.discount(id(actor), sid(actor), partnerId, body.discountPercent());
   }
 
+  @PutMapping("/api/v1/admin/partners/{partnerId}/contact-phone")
+  @PreAuthorize(ADMIN_CREATE)
+  @io.swagger.v3.oas.annotations.Operation(
+      operationId = "setPartnerContactPhone", summary = "Set, change or clear a partner's own contact phone",
+      description = "The partner's own WhatsApp number, not its login phone and not a store's contactPhone."
+          + " partnerContactPhone is typed as a Syrian number or with a country code and stored as E.164; null or"
+          + " blank clears it, and then the member app shows no WhatsApp button. The answer carries the stored form."
+          + " Errors: 400 INVALID_PHONE_NUMBER or INVALID_REQUEST, 403, 404 PARTNER_NOT_FOUND.")
+  public PartnerContactPhoneView contactPhone(
+      JwtAuthenticationToken actor,
+      @PathVariable UUID partnerId,
+      @Valid @RequestBody PartnerContactPhoneRequest body) {
+    return partners.adminContactPhone(id(actor), sid(actor), partnerId, body);
+  }
+
   @PutMapping("/api/v1/admin/partners/{partnerId}/tier")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @PreAuthorize(ADMIN_TIER)
@@ -174,6 +189,27 @@ public class PartnerManagementController {
   @PreAuthorize(OWNER)
   public PartnerDetail profile(JwtAuthenticationToken actor) {
     return partners.profile(id(actor), sid(actor));
+  }
+
+  @GetMapping("/api/v1/partner/contact-phone")
+  @PreAuthorize(OWNER)
+  @io.swagger.v3.oas.annotations.Operation(
+      operationId = "ownPartnerContactPhone", summary = "The partner's own contact phone",
+      description = "Partner owner only. partnerContactPhone is E.164, or null while none is set.")
+  public PartnerContactPhoneView ownContactPhone(JwtAuthenticationToken actor) {
+    return partners.ownContactPhone(id(actor), sid(actor));
+  }
+
+  @PutMapping("/api/v1/partner/contact-phone")
+  @PreAuthorize(OWNER)
+  @io.swagger.v3.oas.annotations.Operation(
+      operationId = "setOwnPartnerContactPhone", summary = "Set, change or clear the partner's own contact phone",
+      description = "Partner owner only, for its own partner. The number members open on WhatsApp: typed as a Syrian"
+          + " number or with a country code, stored as E.164; null or blank clears it. The answer carries the stored"
+          + " form. Errors: 400 INVALID_PHONE_NUMBER or INVALID_REQUEST, 403.")
+  public PartnerContactPhoneView setOwnContactPhone(
+      JwtAuthenticationToken actor, @Valid @RequestBody PartnerContactPhoneRequest body) {
+    return partners.ownSetContactPhone(id(actor), sid(actor), body);
   }
 
   @PostMapping("/api/v1/partner/stores")

@@ -32,7 +32,7 @@ public final class PartnerRepository {
   private static final String DIRECTORY_SELECT =
       "SELECT s.id,s.partner_id,s.name,s.category_id,k.name,p.minimum_discount_percent,"
           + "p.tier,p.tier_until,p.tier_since,s.contact_phone,s.city_id,c.name,a.name,"
-          + "s.address_details,s.latitude,s.longitude,s.description FROM partner_stores s"
+          + "s.address_details,s.latitude,s.longitude,s.description,p.contact_phone FROM partner_stores s"
           + " JOIN partner_owners p ON p.id=s.partner_id JOIN categories k ON k.id=s.category_id"
           + " JOIN cities c ON c.id=s.city_id JOIN addresses a ON a.id=s.address_id"
           + " WHERE s.status='ACTIVE' AND p.status='ACTIVE'";
@@ -71,19 +71,26 @@ public final class PartnerRepository {
 
   // ---- owners ----
 
-  public void insertOwner(UUID id, UUID account, BigDecimal minimum) {
+  /** {@code contactPhone} is the partner's own contact phone, already normalized to E.164, or null. */
+  public void insertOwner(UUID id, UUID account, BigDecimal minimum, String contactPhone) {
     jdbc.update(
-        "INSERT INTO partner_owners(id,account_id,minimum_discount_percent,status) VALUES"
-            + " (?,?,?,'PENDING')",
+        "INSERT INTO partner_owners(id,account_id,minimum_discount_percent,status,contact_phone) VALUES"
+            + " (?,?,?,'PENDING',?)",
         id.toString(),
         account.toString(),
-        minimum);
+        minimum,
+        contactPhone);
+  }
+
+  /** Sets or clears (null) the partner's own contact phone, already normalized to E.164. */
+  public void setContactPhone(UUID partner, String contactPhone) {
+    jdbc.update("UPDATE partner_owners SET contact_phone=? WHERE id=?", contactPhone, partner.toString());
   }
 
   private Optional<Owner> owner(String predicate, UUID id, boolean lock) {
     return jdbc
         .query(
-            "SELECT id,account_id,status,minimum_discount_percent,tier,tier_until,tier_since"
+            "SELECT id,account_id,status,minimum_discount_percent,tier,tier_until,tier_since,contact_phone"
                 + " FROM partner_owners WHERE "
                 + predicate
                 + (lock ? " FOR UPDATE" : ""),
@@ -95,7 +102,8 @@ public final class PartnerRepository {
                     r.getBigDecimal(4),
                     r.getString(5),
                     r.getObject(6, java.time.LocalDate.class),
-                    r.getTimestamp(7) == null ? null : r.getTimestamp(7).toInstant()),
+                    r.getTimestamp(7) == null ? null : r.getTimestamp(7).toInstant(),
+                    r.getString(8)),
             id.toString())
         .stream()
         .findFirst();
@@ -173,7 +181,7 @@ public final class PartnerRepository {
                 + " WHERE s.partner_id=p.id),"
                 + " (SELECT COUNT(*) FROM partner_stores s WHERE s.partner_id=p.id),"
                 + " (SELECT min(s.name) FROM partner_stores s WHERE s.partner_id=p.id) AS"
-                + " sort_name,p.tier,p.tier_until,p.tier_since FROM partner_owners p");
+                + " sort_name,p.tier,p.tier_until,p.tier_since,p.contact_phone FROM partner_owners p");
     var args = new ArrayList<Object>();
     var where = new ArrayList<String>();
     if (status != null) {
@@ -219,7 +227,8 @@ public final class PartnerRepository {
               r.getInt(6),
               r.getString(8),
               r.getObject(9, java.time.LocalDate.class),
-              r.getTimestamp(10) == null ? null : r.getTimestamp(10).toInstant());
+              r.getTimestamp(10) == null ? null : r.getTimestamp(10).toInstant(),
+              r.getString(11));
         },
         args.toArray());
   }
@@ -406,7 +415,8 @@ public final class PartnerRepository {
         r.getString(14),
         r.getBigDecimal(15),
         r.getBigDecimal(16),
-        r.getString(17));
+        r.getString(17),
+        r.getString(18));
   }
 
   /** Weekly hours of the given stores, in one query. */

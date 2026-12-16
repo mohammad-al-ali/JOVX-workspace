@@ -38,7 +38,12 @@ public final class PartnerDtos {
       @NotNull UUID cityId,
       @NotNull UUID addressId,
       @Size(max = 500) String addressDetails,
-      @Size(max = 64) String contactPhone) {
+      @Size(max = 64) String contactPhone,
+      @Schema(types = {"string", "null"}, example = "0944123456",
+          description = "Optional. The partner's own contact phone, the number the member app opens on WhatsApp"
+              + " (not the login phone and not the first store's contactPhone). Typed as a Syrian number or with a"
+              + " country code; stored as E.164. Null or blank: none. 400 INVALID_PHONE_NUMBER when invalid.")
+      @Size(max = 64) String partnerContactPhone) {
     @Override
     public String toString() {
       return "PartnerRegistration.Command[credentials redacted]";
@@ -107,7 +112,10 @@ public final class PartnerDtos {
       int storeCount,
       String tier,
       java.time.LocalDate tierExpiresOn,
-      int pointsPercent) {}
+      int pointsPercent,
+      @Schema(types = {"string", "null"}, example = "+963944123456",
+          description = "The partner's own contact phone in E.164 (the WhatsApp number); null while it has none.")
+      String partnerContactPhone) {}
 
   public record PartnerDetail(
       UUID partnerId,
@@ -121,7 +129,22 @@ public final class PartnerDtos {
       java.time.Instant statusChangedAt,
       String tier,
       java.time.LocalDate tierExpiresOn,
-      int pointsPercent) {}
+      int pointsPercent,
+      @Schema(types = {"string", "null"}, example = "+963944123456",
+          description = "The partner's own contact phone in E.164 (the WhatsApp number); null while it has none."
+              + " The stores keep their own contactPhone.")
+      String partnerContactPhone) {}
+
+  /**
+   * Set, change or clear the partner's own contact phone. Null or blank clears it. Typed as a Syrian number or with a
+   * country code; stored as E.164.
+   */
+  public record PartnerContactPhoneRequest(
+      @Schema(types = {"string", "null"}, example = "0944123456") @Size(max = 64) String partnerContactPhone) {}
+
+  /** The partner's own contact phone as stored (E.164), null while it has none. */
+  public record PartnerContactPhoneView(
+      @Schema(types = {"string", "null"}, example = "+963944123456") String partnerContactPhone) {}
 
   /** status: ACTIVE or SUSPENDED; a reason is required to suspend. */
   public record PartnerStatusRequest(
@@ -202,11 +225,11 @@ public final class PartnerDtos {
    * One store of the public stores list. tier is GOLD, SILVER, BRONZE or REGULAR; pointsPercent is the least
    * percent of the price a member earns there. logoUrl, contactPhone, addressDetails, latitude, longitude
    * (both or neither) and description may be null. distanceMeters is set when the request gave lat and lng
-   * and the store has a map point; null otherwise. whatsappPhone is the store's contact phone in E.164 form
-   * ({@code +9639...}) for a "wa.me" link, derived on every read by the one phone rule of the security module
-   * (a number without a country code is Syrian); null when the store has no contact phone or when it is not a
-   * valid number. It is the contact phone only, never the partner's login phone, and contactPhone itself is
-   * sent as stored. partnerId is the partner that owns the store (its ratings are
+   * and the store has a map point; null otherwise. whatsappPhone is the PARTNER's own contact phone in E.164 form
+   * ({@code +9639...}) for a "wa.me" link, as stored (it is normalized when written, owner decision 2026-12-16);
+   * null when the partner has none, and then the app shows no WhatsApp button. It is never the partner's login phone
+   * and not the store's phone: contactPhone is the store's, sent as stored. partnerId is the partner that owns the
+   * store (its ratings are
    * at GET /api/v1/public/partners/{partnerId}/ratings); ratingAverage (stars, one decimal) is null while the
    * partner has no visible rating and ratingCount is then 0. The three are always sent; they are marked nullable
    * so that a client generated before them keeps working. whatsappPhone is always sent too, and is nullable for
@@ -223,8 +246,8 @@ public final class PartnerDtos {
       @Schema(types = {"string", "null"}) String logoUrl,
       @Schema(types = {"string", "null"}) String contactPhone,
       @Schema(types = {"string", "null"}, example = "+963944123456",
-          description = "The store's contact phone in E.164 form, ready for https://wa.me/ (without the plus). Null when"
-              + " the store has no contact phone or it is not a valid number. Never the partner's login phone.")
+          description = "The partner's own contact phone in E.164 form, ready for https://wa.me/ (without the plus). Null"
+              + " when the partner has none. Never the partner's login phone and not the store's contactPhone.")
       String whatsappPhone,
       UUID cityId,
       String cityName,
@@ -251,7 +274,8 @@ public final class PartnerDtos {
    * One card per featured partner: its first store, and how many stores it has among those listed. logoUrl may
    * be null. partnerId, ratingAverage and ratingCount as in {@link PublicStoreItem}. distanceMeters: whole metres from
    * the position the caller sent to the nearest of the stores this card stands for that has a map point; null without
-   * a position or when none has one.
+   * a position or when none has one. whatsappPhone is the partner's own contact phone in E.164, as in
+   * {@link PublicStoreItem}; null when the partner has none.
    */
   public record FeaturedPartnerItem(
       UUID storeId,
@@ -268,7 +292,11 @@ public final class PartnerDtos {
       @Schema(types = {"string", "null"}, format = "uuid") UUID partnerId,
       @Schema(types = {"number", "null"}) BigDecimal ratingAverage,
       @Schema(types = {"integer", "null"}, format = "int32") Integer ratingCount,
-      @Schema(types = {"integer", "null"}) Integer distanceMeters) {}
+      @Schema(types = {"integer", "null"}) Integer distanceMeters,
+      @Schema(types = {"string", "null"}, example = "+963944123456",
+          description = "The partner's own contact phone in E.164 form, ready for https://wa.me/ (without the plus). Null"
+              + " when the partner has none.")
+      String whatsappPhone) {}
 
   public record FeaturedPartnerList(List<FeaturedPartnerItem> items) {}
 
