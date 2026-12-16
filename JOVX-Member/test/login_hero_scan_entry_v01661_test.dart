@@ -11,7 +11,7 @@ void main() {
     expect(source, contains("assets/auth/login_hero_family_card.jpg"));
     expect(source, contains('JovxWordmark('));
     expect(source, isNot(contains("assets/auth/jovx_logo_gold.png")));
-    expect(source, contains('CardActivationScreen(controller: controller)'));
+    expect(source, contains('CardActivationScreen()'));
     expect(source, contains('_OtherLoginMethodsScreen'));
     expect(source, contains('_MemberPhoneLoginScreen'));
     expect(source, contains('FamilyAccessScreen(controller: controller)'));
