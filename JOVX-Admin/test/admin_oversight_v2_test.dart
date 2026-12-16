@@ -241,10 +241,6 @@ class _OversightRepository extends Fake implements AdminRepository {
       const {'cycles': <Map<String, dynamic>>[]};
 
   @override
-  Future<Map<String, dynamic>> notificationsOverview() async =>
-      const {'campaigns': <Map<String, dynamic>>[]};
-
-  @override
   Future<Map<String, dynamic>> adsOverview() async => const {
         'runtime_enabled': false,
         'campaigns': <Map<String, dynamic>>[],

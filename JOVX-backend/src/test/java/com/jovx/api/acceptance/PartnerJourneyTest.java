@@ -2161,6 +2161,11 @@ class PartnerJourneyTest {
         for(var h:history.json())listed|="MEMBERS".equals(h.path("audience").asString())&&"خصم إضافي اليوم".equals(h.path("body").asString());
         assertTrue(listed,"the history lists the member message");
         assertEquals(200,call("GET","/api/v1/admin/notification-stats",null,admin.access()).status());
+        var size=call("GET","/api/v1/admin/messages/audience?audience=MEMBERS",null,admin.access());
+        assertEquals(200,size.status(),size.json().toString());assertTrue(size.json().path("accounts").asInt()>=1);
+        assertEquals("MEMBERS",size.json().path("audience").asString());
+        assertEquals(403,call("GET","/api/v1/admin/messages/audience?audience=MEMBERS",null,member.access()).status(),"a member cannot ask");
+        assertEquals(400,call("GET","/api/v1/admin/messages/audience?audience=EVERYONE",null,admin.access()).status());
         try {
             assertEquals(200,call("PUT","/api/v1/admin/notification-settings",Map.of("changes",List.of(Map.of("kind","MEMBER_MESSAGE","enabled",false))),root).status());
             var silent=new HashMap<String,Object>(body);silent.put("requestId",UUID.randomUUID());
@@ -3579,6 +3584,50 @@ class PartnerJourneyTest {
         assertEquals(401,call("PUT","/api/v1/devices/token",Map.of("token","device-"+UUID.randomUUID(),"platform","ANDROID"),lost).status(),"the lost phone cannot come back");
     }
     @Autowired com.jovx.api.notifications.repository.NotificationRepository notificationRows;
+    /** Whether the inbox holds a notification of this kind about this id (the newest page is enough: it was just raised). */
+    boolean told(String access,String kind,String dataKey,String id) throws Exception {
+        for(var n:inbox(access).path("items"))
+            if(kind.equals(n.path("kind").asString())&&id.equals(n.path("data").path(dataKey).asString()))return true;
+        return false;
+    }
+    @Test void staffWhoHandleAnEventAreToldAboutItAndOtherStaffAreNot() throws Exception {
+        String root=superAccess();
+        var admin=login(account(AccountRole.ADMIN)).access();
+        var m=claimedMember(root,plan(root,"إدارة "+UUID.randomUUID(),6,true));
+        String member=login(m.phone(),OK_PIN).access();
+        try {
+            assertEquals(204,roleGrants(root,"ADMIN",Set.of("support.manage","partner.create")).status());
+            assertEquals(204,call("PUT","/api/v1/devices/token",Map.of("token","admin-device-"+UUID.randomUUID(),"platform","ANDROID"),admin).status(),"administration registers a phone");
+
+            // A member writes to support: the staff with support.manage hear about it, the subject only.
+            String ticket=openTicket(member,UUID.randomUUID(),"سؤال عن البطاقة","نص خاص بالعضو").json().path("ticket").path("id").asString();
+            assertTrue(told(admin,"ADMIN_SUPPORT_MESSAGE","ticketId",ticket));
+            assertTrue(told(root,"ADMIN_SUPPORT_MESSAGE","ticketId",ticket),"the super administrator hears about everything");
+            var heard=kind(inbox(admin),"ADMIN_SUPPORT_MESSAGE");
+            assertEquals("سؤال عن البطاقة",heard.path("body").asString());
+            assertFalse(heard.toString().contains("نص خاص بالعضو"),"never the member's own words");
+            assertFalse(told(member,"ADMIN_SUPPORT_MESSAGE","ticketId",ticket),"the member is not told");
+            assertEquals(204,call("POST","/api/v1/notifications/"+heard.path("id").asString()+"/read",null,admin).status());
+
+            // An administrator registers a partner: the other holder of partner.create hears, the creator does not.
+            String pending=create(admin,nextPhone()).text("partnerId");
+            assertTrue(told(root,"ADMIN_PARTNER_PENDING","partnerId",pending));
+            assertFalse(told(admin,"ADMIN_PARTNER_PENDING","partnerId",pending),"not about its own action");
+
+            // Without the grants the same events pass the administrator by.
+            assertEquals(204,roleGrants(root,"ADMIN",Set.of("notification.manage")).status());
+            String second=openTicket(member,UUID.randomUUID(),"سؤال ثان","نص").json().path("ticket").path("id").asString();
+            assertTrue(told(root,"ADMIN_SUPPORT_MESSAGE","ticketId",second));
+            assertFalse(told(admin,"ADMIN_SUPPORT_MESSAGE","ticketId",second),"no support.manage, no notice");
+            String third=create(root,nextPhone()).text("partnerId");
+            assertFalse(told(admin,"ADMIN_PARTNER_PENDING","partnerId",third),"no partner.create, no notice");
+            assertFalse(told(root,"ADMIN_PARTNER_PENDING","partnerId",third),"not about its own action");
+        } finally {
+            roleGrants(root,"ADMIN",Set.of("notification.manage"));
+        }
+        String employeePhone=nextPhone();employee(partner(),employeePhone,Set.of("member.scan"));
+        assertEquals(403,call("GET","/api/v1/notifications",null,login(employeePhone,EMPLOYEE_PIN).access()).status(),"partner employees still get none");
+    }
     @Test void aCancellationRequestIsSentFirstAndAdministrationMessagesLast() throws Exception {
         String root=superAccess();var m=claimedMember(root,plan(root,"ترتيب "+UUID.randomUUID(),6,true));
         while(dispatcher.dispatchDue()>0){}

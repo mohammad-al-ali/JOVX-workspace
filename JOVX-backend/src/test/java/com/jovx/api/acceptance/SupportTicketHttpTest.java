@@ -9,6 +9,7 @@ import static org.mockito.Mockito.*;
 
 import com.jovx.api.membership.model.MembershipModels.Member;
 import com.jovx.api.membership.repository.MembershipRepository;
+import com.jovx.api.security.api.AdminAudience;
 import com.jovx.api.notifications.model.NotificationModels.Audience;
 import com.jovx.api.notifications.model.NotificationModels.EventSetting;
 import com.jovx.api.notifications.repository.NotificationRepository;
@@ -64,6 +65,8 @@ class SupportTicketHttpTest {
   @MockitoBean AuthSessionService sessions;
   @MockitoBean SupportRepository repository;
   @MockitoBean MembershipRepository memberships;
+  /** Nobody on the staff holds a grant in these tests: no staff notice is raised. */
+  @MockitoBean AdminAudience admins;
   @MockitoBean NotificationRepository notifications;
   /** One bean implements both ports; locking the account needs a real database. */
   @MockitoBean(extraInterfaces = MemberAccountErasure.class) ErasedAccounts erased;

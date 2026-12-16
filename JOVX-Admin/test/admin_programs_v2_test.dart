@@ -27,12 +27,6 @@ void main() {
       {'id': 'draw-2', 'status': 'completed'},
     ],
   };
-  const notifications = <String, dynamic>{
-    'campaigns': <Map<String, dynamic>>[
-      {'id': 'notice-1', 'status': 'draft'},
-      {'id': 'notice-2', 'status': 'sent'},
-    ],
-  };
   const ads = <String, dynamic>{
     'runtime_enabled': true,
     'campaigns': <Map<String, dynamic>>[
@@ -60,13 +54,12 @@ void main() {
     bool loading = false,
     bool hasLoaded = true,
     int failedScopes = 0,
-    int requestedScopes = 5,
+    int requestedScopes = 4,
   }) =>
       ProgramsV2Model.fromResponses(
         points: points,
         dailyRewards: dailyRewards,
         rewards: rewards,
-        notifications: notifications,
         ads: ads,
         capabilities: AdminCapabilities.forRole(role),
         loading: loading,
@@ -202,16 +195,6 @@ class _ProgramsRepository extends Fake implements AdminRepository {
     return const {
       'cycles': <Map<String, dynamic>>[
         {'status': 'open'},
-      ],
-    };
-  }
-
-  @override
-  Future<Map<String, dynamic>> notificationsOverview() async {
-    programOverviewCalls++;
-    return const {
-      'campaigns': <Map<String, dynamic>>[
-        {'status': 'scheduled'},
       ],
     };
   }

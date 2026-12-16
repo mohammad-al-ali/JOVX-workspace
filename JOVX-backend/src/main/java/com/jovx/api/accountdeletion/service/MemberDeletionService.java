@@ -8,8 +8,11 @@ import com.jovx.api.common.DomainException;
 import com.jovx.api.common.DomainException.Kind;
 import com.jovx.api.security.api.ActorAccess;
 import com.jovx.api.security.api.OwnPinVerification;
+import com.jovx.api.notifications.api.AdminNotifier;
+import com.jovx.api.notifications.api.Notifier;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Profile;
@@ -26,12 +29,13 @@ public class MemberDeletionService {
   private final AccountDeletionRepository repository;
   private final ActorAccess actors;
   private final OwnPinVerification pins;
+  private final AdminNotifier admins;
   private final TransactionTemplate tx;
   private final Clock clock;
 
   public MemberDeletionService(AccountDeletionRepository repository, ActorAccess actors, OwnPinVerification pins,
-      @Qualifier("accountDeletionTransactions") TransactionTemplate tx, Clock clock) {
-    this.repository = repository; this.actors = actors; this.pins = pins; this.tx = tx; this.clock = clock;
+      AdminNotifier admins, @Qualifier("accountDeletionTransactions") TransactionTemplate tx, Clock clock) {
+    this.repository = repository; this.actors = actors; this.pins = pins; this.admins = admins; this.tx = tx; this.clock = clock;
   }
 
   public DeletionStatusView latest(UUID actor, UUID sid) {
@@ -53,6 +57,9 @@ public class MemberDeletionService {
           AccountDeletionModels.requestRef(repository.nextRefNumber()), actor,
           body.source() == null ? Source.APP : body.source(), clock.instant().truncatedTo(ChronoUnit.MICROS));
       repository.insert(request);
+      admins.toHolders(DeletionAdministrationService.PERMISSION, null, Notifier.ADMIN_DELETION_REQUESTED,
+          "طلب حذف حساب جديد", "رقم الطلب " + request.requestRef(),
+          Map.of("requestId", request.id().toString()), request.requestedAt());
       return DeletionRequestView.of(request);
     });
   }

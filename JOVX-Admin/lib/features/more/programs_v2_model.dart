@@ -49,7 +49,6 @@ class ProgramsV2Model {
     required Map<String, dynamic> points,
     required Map<String, dynamic> dailyRewards,
     required Map<String, dynamic> rewards,
-    required Map<String, dynamic> notifications,
     required Map<String, dynamic> ads,
     required AdminCapabilities capabilities,
     required bool loading,
@@ -85,11 +84,6 @@ class ProgramsV2Model {
     const liveCycleStates = {'open', 'locked', 'drawing'};
     final liveCycles = cycles
         .where((row) => liveCycleStates.contains(s(row['status'])))
-        .length;
-
-    final notificationRows = mapList(notifications['campaigns']);
-    final queuedNotifications = notificationRows
-        .where((row) => const {'draft', 'scheduled'}.contains(s(row['status'])))
         .length;
 
     final adRows = mapList(ads['campaigns']);
@@ -148,13 +142,12 @@ class ProgramsV2Model {
         ProgramsHubItem(
           destination: AdminDestinationId.notifications,
           group: ProgramsHubGroup.marketing,
-          enabled: queuedNotifications > 0,
+          // Sending needs nothing prepared first, so it is always available.
+          enabled: true,
           attention: false,
-          count: queuedNotifications,
+          count: 0,
           sortOrder: 20,
-          stateLabel: queuedNotifications > 0
-              ? '$queuedNotifications حملات جاهزة أو مجدولة'
-              : 'لا توجد حملات معلقة',
+          stateLabel: 'رسالة لكل الأعضاء أو الشركاء',
         ),
       if (capabilities.allows(AdminCapability.ads))
         ProgramsHubItem(

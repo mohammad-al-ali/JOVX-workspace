@@ -8,6 +8,8 @@ import static org.mockito.Mockito.*;
 
 import com.jovx.api.common.DomainException;
 import com.jovx.api.membership.api.MemberRecords;
+import com.jovx.api.notifications.api.AdminNotifier;
+import com.jovx.api.notifications.api.Notifier;
 import com.jovx.api.notifications.api.SupportReplyReads;
 import com.jovx.api.security.api.ActorAccess;
 import com.jovx.api.support.dto.SupportDtos.*;
@@ -28,7 +30,8 @@ class MemberSupportServiceTest {
   private final ActorAccess actors = mock(ActorAccess.class);
   private final MemberRecords members = mock(MemberRecords.class);
   private final SupportReplyReads replyNotices = mock(SupportReplyReads.class);
-  private final MemberSupportService service = new MemberSupportService(repository, actors, members, replyNotices,
+  private final AdminNotifier admins = mock(AdminNotifier.class);
+  private final MemberSupportService service = new MemberSupportService(repository, actors, members, replyNotices, admins,
       new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.fixed(NOW, ZoneOffset.UTC));
   private final UUID member = UUID.randomUUID();
   private final UUID session = UUID.randomUUID();
@@ -66,6 +69,20 @@ class MemberSupportServiceTest {
     verify(repository, never()).insert(any(Ticket.class));
     verify(repository, never()).insert(any(Message.class));
     verify(repository, never()).update(any());
+  }
+
+  @Test
+  void openingATicketTellsSupportTheSubjectOnlyAndAReplayTellsNobody() {
+    var posted = service.create(member, session, creation());
+    verify(admins).toHolders(eq("support.manage"), isNull(), eq(Notifier.ADMIN_SUPPORT_MESSAGE), any(), eq("Card"),
+        eq(Map.of("ticketId", posted.ticket().id().toString())), eq(NOW));
+
+    reset(admins);
+    var first = written(open.id(), true, SenderType.MEMBER, member, "first\nsecond");
+    when(repository.messageByRequest(request)).thenReturn(Optional.of(first));
+    when(repository.ticket(open.id())).thenReturn(Optional.of(open));
+    service.create(member, session, new CreateTicketRequest(request, "Card", "first\r\nsecond "));
+    verifyNoInteractions(admins);
   }
 
   @Test

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/brand/admin_brand_mark.dart';
+import '../admin_notifications/presentation/admin_notification_bell.dart';
 import '../../core/focus/admin_focus.dart';
 import '../../core/access/admin_capabilities.dart';
 import '../../core/navigation/admin_destination.dart';
@@ -312,6 +313,13 @@ class _AdminShellState extends State<AdminShell> {
                   child: Row(
                     textDirection: TextDirection.ltr,
                     children: [
+                      AdminNotificationBell(
+                        onOpenNotice: (notice) => unawaited(
+                          _openDestination(
+                            AdminRouteIntent.fromPayload(notice.tapPayload),
+                          ),
+                        ),
+                      ),
                       IconButton(
                         tooltip: 'حسابي',
                         onPressed: _account,

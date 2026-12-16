@@ -18,7 +18,8 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @Profile("local-postgres")
 public class NotificationController {
-  private static final String RECEIVER = "hasRole('MEMBER') or hasRole('PARTNER') or hasRole('FAMILY_MEMBER')";
+  private static final String RECEIVER = "hasRole('MEMBER') or hasRole('PARTNER') or hasRole('FAMILY_MEMBER') or hasRole('SUPER_ADMIN')"
+      + " or hasRole('ADMIN')";
   private final NotificationService notifications;
   private final AdminMessageService messages;
   private final PushSettingsService pushSettings;
@@ -142,6 +143,12 @@ public class NotificationController {
     return messages.history(id(a), sid(a));
   }
 
+  @GetMapping("/api/v1/admin/messages/audience")
+  @PreAuthorize("hasRole('SUPER_ADMIN') or hasAuthority('notification.manage')")
+  public AudienceSize audienceSize(JwtAuthenticationToken a, @RequestParam com.jovx.api.notifications.model.NotificationModels.MessageAudience audience) {
+    return messages.audienceSize(id(a), sid(a), audience);
+  }
+
   @GetMapping("/api/v1/admin/notification-stats")
   @PreAuthorize("hasRole('SUPER_ADMIN') or hasAuthority('notification.manage')")
   public DeliveryStats stats(JwtAuthenticationToken a) {
@@ -156,7 +163,7 @@ public class NotificationController {
 
   @PutMapping("/api/v1/admin/notification-settings")
   @PreAuthorize("hasRole('SUPER_ADMIN')")
-  public List<SettingView> updateSettings(JwtAuthenticationToken a, @Valid @RequestBody SettingsRequest body) {
+  public List<SettingView> updateSettings(JwtAuthenticationToken a, @Valid @RequestBody NotificationSettingsRequest body) {
     return notifications.updateSettings(id(a), sid(a), body.changes());
   }
 

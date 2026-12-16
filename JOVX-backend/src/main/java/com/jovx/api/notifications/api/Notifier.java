@@ -41,6 +41,15 @@ public interface Notifier {
   /** Member or family account: a phone was enrolled for offline card codes. */
   String OFFLINE_DEVICE_ENROLLED = "OFFLINE_DEVICE_ENROLLED";
 
+  /** Administration (support.manage): a member wrote in a ticket. data: ticketId. */
+  String ADMIN_SUPPORT_MESSAGE = "ADMIN_SUPPORT_MESSAGE";
+  /** Administration (partner.create): a registered partner waits for activation. data: partnerId. */
+  String ADMIN_PARTNER_PENDING = "ADMIN_PARTNER_PENDING";
+  /** Administration (account.deletion.manage): a member asked to delete the account. data: requestId. */
+  String ADMIN_DELETION_REQUESTED = "ADMIN_DELETION_REQUESTED";
+  /** Administration (member.manage): a member asked to renew the membership. data: requestId. */
+  String ADMIN_RENEWAL_REQUESTED = "ADMIN_RENEWAL_REQUESTED";
+
   /** False when nothing was raised: the kind is switched off or the account is deleted. */
   boolean notify(UUID account, String kind, String title, String body, Map<String, String> data, Instant now);
 }

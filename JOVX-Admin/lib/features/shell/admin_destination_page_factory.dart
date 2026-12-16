@@ -14,7 +14,7 @@ import '../grocery/grocery_admin_screen.dart';
 import '../members/member_management_hub.dart';
 import '../members/members_screen.dart';
 import '../members/membership_review_screen.dart';
-import '../notifications/notifications_admin_screen.dart';
+import '../admin_messages/presentation/admin_messages_screen.dart';
 import '../partners/partners_screen.dart';
 import '../points/points_control_screen.dart';
 import '../rewards/rewards_admin_screen.dart';
@@ -164,7 +164,9 @@ class AdminDestinationPageFactory {
       case AdminDestinationId.rewards:
         return AdminRewardsFocus(child: RewardsAdminScreen(repository: repository));
       case AdminDestinationId.notifications:
-        return NotificationsAdminScreen(repository: repository);
+        return AdminMessagesScreen(
+          canSwitchKinds: capabilities.role == 'super_admin',
+        );
       case AdminDestinationId.ads:
         final rewardedOnly = intent.payload['rewarded_only'] == true;
         // Member app ads run on the Spring server; "watch and earn" videos

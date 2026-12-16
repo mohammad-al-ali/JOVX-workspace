@@ -62,25 +62,37 @@ public class AdminMessageService {
         throw new DomainException(Kind.INVALID, "INVALID_AUDIENCE");
       Instant now = clock.instant();
       UUID id = UUID.randomUUID();
-      List<UUID> accounts = new ArrayList<>();
-      String kind;
-      if (r.audience() == MessageAudience.MEMBERS) {
-        kind = Notifier.MEMBER_MESSAGE;
-        var audience = members.getIfAvailable();
-        if (audience != null) accounts.addAll(audience.activeMemberAccounts(now));
-      } else {
-        kind = Notifier.ADMIN_MESSAGE;
-        List<PartnerLookup.PartnerRef> targets = r.partnerId() != null
-            ? List.of(partners.byId(r.partnerId()).orElseThrow(() -> new DomainException(Kind.NOT_FOUND, "PARTNER_NOT_FOUND")))
-            : partners.all().stream().filter(PartnerLookup.PartnerRef::active).toList();
-        for (var p : targets) partners.ownerAccount(p.id()).ifPresent(accounts::add);
-      }
+      List<UUID> accounts = accounts(r.audience(), r.partnerId(), now);
+      String kind = r.audience() == MessageAudience.MEMBERS ? Notifier.MEMBER_MESSAGE : Notifier.ADMIN_MESSAGE;
       // Only those it was raised for: none while SUPER_ADMIN keeps the kind switched off.
       int recipients = 0;
       for (var account : accounts)
         if (notifier.notify(account, kind, title, body, Map.of("messageId", id.toString()), now)) recipients++;
       repository.insertMessage(id, r.requestId(), r.audience(), r.partnerId(), title, body, recipients, actor, now);
       return new MessageResult(recipients);
+    });
+  }
+
+  /** Who a message would go to now, in order, so the screen can show the number before anything is sent. */
+  private List<UUID> accounts(MessageAudience audience, UUID partnerId, Instant now) {
+    var accounts = new ArrayList<UUID>();
+    if (audience == MessageAudience.MEMBERS) {
+      var members = this.members.getIfAvailable();
+      if (members != null) accounts.addAll(members.activeMemberAccounts(now));
+    } else {
+      List<PartnerLookup.PartnerRef> targets = partnerId != null
+          ? List.of(partners.byId(partnerId).orElseThrow(() -> new DomainException(Kind.NOT_FOUND, "PARTNER_NOT_FOUND")))
+          : partners.all().stream().filter(PartnerLookup.PartnerRef::active).toList();
+      for (var p : targets) partners.ownerAccount(p.id()).ifPresent(accounts::add);
+    }
+    return accounts;
+  }
+
+  /** The number the confirmation shows: every member with a current membership, or every active partner. */
+  public AudienceSize audienceSize(UUID actor, UUID sid, MessageAudience audience) {
+    return tx.execute(s -> {
+      admin.require(actor, sid, GRANT);
+      return new AudienceSize(audience, accounts(audience, null, clock.instant()).size());
     });
   }
 

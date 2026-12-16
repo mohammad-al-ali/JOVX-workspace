@@ -18,10 +18,11 @@ import 'package:retrofit/retrofit.dart'
         Path,
         Query;
 
-import '../wallet_controller/models/settings_request.dart'
-    as models
-    show SettingsRequest;
 import 'models/audience_message_request.dart' show AudienceMessageRequest;
+import 'models/audience_size.dart' as models show AudienceSize;
+import 'models/audience_size_audience2.dart'
+    as models
+    show AudienceSizeAudience2;
 import 'models/delivery_stats.dart' show DeliveryStats;
 import 'models/device_removal.dart' show DeviceRemoval;
 import 'models/device_request.dart' show DeviceRequest;
@@ -29,6 +30,9 @@ import 'models/event_request.dart' show EventRequest;
 import 'models/inbox_view.dart' show InboxView;
 import 'models/message_request.dart' show MessageRequest;
 import 'models/message_result.dart' show MessageResult;
+import 'models/notification_settings_request.dart'
+    as models
+    show NotificationSettingsRequest;
 import 'models/preference_change.dart' as models show PreferenceChange;
 import 'models/preference_view.dart' as models show PreferenceView;
 import 'models/push_settings_body.dart' show PushSettingsBody;
@@ -336,7 +340,7 @@ abstract class NotificationControllerClient {
     },
     CancelToken? cancelToken,
     Options? options,
-    required models.SettingsRequest body,
+    required models.NotificationSettingsRequest body,
   }) async {
     final _options = (options ?? Options()).copyWith(
       method: "PUT",
@@ -885,6 +889,37 @@ abstract class NotificationControllerClient {
     @CancelRequest() CancelToken? cancelToken,
     Options? options,
   });
+  Future<models.AudienceSize> audienceSize({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required models.AudienceSizeAudience2 audience,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/v1/admin/messages/audience",
+      options: _options,
+      queryParameters: <String, Object?>{"audience": audience.toJson()},
+      cancelToken: cancelToken,
+    );
+    return models.AudienceSize.fromJson(response.data as Map<String, Object?>);
+  }
 }
 
 class _NotificationControllerClientWithOptions

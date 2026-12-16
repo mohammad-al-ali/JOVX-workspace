@@ -19,9 +19,6 @@ void main() {
   test('awaited dialogs and pickers guard state mutations', () {
     final members =
         File('lib/features/members/members_screen.dart').readAsStringSync();
-    final notifications = File(
-      'lib/features/notifications/notifications_admin_screen.dart',
-    ).readAsStringSync();
     final offer = File(
       'lib/features/partners/partner_offer_editor_screen.dart',
     ).readAsStringSync();
@@ -30,10 +27,6 @@ void main() {
     ).readAsStringSync();
 
     expect(members, contains('if (!ok || !mounted) return;'));
-    expect(
-      RegExp(r'\|\| !mounted\) return;').allMatches(notifications).length,
-      greaterThanOrEqualTo(5),
-    );
     expect(
       RegExp(r'value == null \|\| !mounted').allMatches(offer).length,
       2,
