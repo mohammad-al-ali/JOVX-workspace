@@ -27,12 +27,12 @@ enum JovxBarTone {
 
 /// The one top bar of every member page (owner request 2026-12-15).
 ///
-/// On a tab it carries the JOVX wordmark at the start; on an inner page the
-/// back button and the [title]. Page-specific [actions] sit between the title
-/// and the two icons that every member page shows in the same place, at the
-/// end: the account button, and outermost the notifications bell. The icons
-/// come from [MemberShellScope]; a page outside the shell (sign-in, partner
-/// mode, the PIN and account-deletion pages) finds none and shows none.
+/// Every member page shows the account button in the corner at the start (the
+/// right one in Arabic, owner request 2026-12-16) and the notifications bell at
+/// the end. Between them: on a tab the JOVX wordmark; on an inner page the back
+/// button and the [title]; then the page-specific [actions] before the bell. The
+/// two buttons come from [MemberShellScope]; a page outside the shell (sign-in,
+/// partner mode, the PIN and account-deletion pages) finds none and shows none.
 ///
 /// Use it as `Scaffold.appBar`, or pinned over a green head with
 /// [JovxBarOverGreen]. It pads the status bar itself, so a page must not add a
@@ -51,7 +51,7 @@ class JovxMemberBar extends StatelessWidget implements PreferredSizeWidget {
   /// The page title; null shows the wordmark (the tabs).
   final String? title;
 
-  /// Page-specific buttons, between the title and the two icons.
+  /// Page-specific buttons, between the title and the bell.
   final List<Widget> actions;
   final JovxBarTone tone;
 
@@ -103,10 +103,7 @@ class JovxMemberBar extends StatelessWidget implements PreferredSizeWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: onGreen
-              ? JovxTypography.title.copyWith(
-                  color: foreground,
-                  fontSize: 19,
-                )
+              ? JovxTypography.title.copyWith(color: foreground, fontSize: 19)
               : (Theme.of(context).appBarTheme.titleTextStyle ??
                         JovxTypography.h3)
                     .copyWith(color: foreground),
@@ -128,23 +125,28 @@ class JovxMemberBar extends StatelessWidget implements PreferredSizeWidget {
         height: inset + jovxMemberBarHeight,
         padding: EdgeInsets.only(top: inset),
         child: Padding(
+          // The account button sits in the corner at the start; without it the
+          // page keeps its own start padding.
           padding: EdgeInsetsDirectional.only(
-            start: back ? (onGreen ? 8 : 4) : 16,
+            start: hasIcons ? 8 : (back ? (onGreen ? 8 : 4) : 16),
             end: 8,
           ),
           child: Row(
             children: [
+              if (hasIcons) JovxMemberBarAccount(tone: tone),
               if (back) _BackButton(onGreen: onGreen),
               Expanded(
                 child: Padding(
-                  padding: EdgeInsetsDirectional.only(start: back ? 4 : 0),
+                  padding: EdgeInsetsDirectional.only(
+                    start: back || hasIcons ? 4 : 0,
+                  ),
                   child: heading,
                 ),
               ),
               ...actions,
               if (hasIcons) ...[
                 const SizedBox(width: _gap),
-                JovxMemberBarIcons(tone: tone),
+                JovxMemberBarBell(tone: tone),
               ],
             ],
           ),
@@ -174,11 +176,13 @@ class _BackButton extends StatelessWidget {
   }
 }
 
-/// The two icons every member page shows at the end of its bar: the account
-/// button, and outermost the notifications bell. Circles of 40 with a touch
-/// area of 48. Shows nothing outside [MemberShellScope].
-class JovxMemberBarIcons extends StatelessWidget {
-  const JovxMemberBarIcons({super.key, required this.tone});
+/// The account button: every member page shows it in the corner at the start
+/// of its bar (the right one in Arabic). A circle of 40 with a touch area of 48;
+/// the 4 px of touch area around it are inside the box so an ancestor hit-tests
+/// them, and the circle sits 12 from the screen edge (8 bar padding and these
+/// 4). Shows nothing outside [MemberShellScope].
+class JovxMemberBarAccount extends StatelessWidget {
+  const JovxMemberBarAccount({super.key, required this.tone});
 
   final JovxBarTone tone;
 
@@ -186,10 +190,6 @@ class JovxMemberBarIcons extends StatelessWidget {
   Widget build(BuildContext context) {
     final scope = MemberShellScope.maybeOf(context);
     if (scope == null) return const SizedBox.shrink();
-    // 48 high and 4 wider on each side, so the 4 px of touch area around each
-    // 40 circle is inside this row's own bounds (an ancestor only hit-tests
-    // inside itself). The icons still sit 12 from the screen edge: 8 bar
-    // padding and these 4.
     return SizedBox(
       height: 48,
       child: Row(
@@ -197,7 +197,31 @@ class JovxMemberBarIcons extends StatelessWidget {
         children: [
           const SizedBox(width: 4),
           _AccountButton(scope: scope, tone: tone),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
+        ],
+      ),
+    );
+  }
+}
+
+/// The notifications bell: at the end of every member page's bar (the left one
+/// in Arabic). Same sizes as [JovxMemberBarAccount]. Shows nothing outside
+/// [MemberShellScope].
+class JovxMemberBarBell extends StatelessWidget {
+  const JovxMemberBarBell({super.key, required this.tone});
+
+  final JovxBarTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = MemberShellScope.maybeOf(context);
+    if (scope == null) return const SizedBox.shrink();
+    return SizedBox(
+      height: 48,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(width: 4),
           _BellButton(scope: scope, tone: tone),
           const SizedBox(width: 4),
         ],
@@ -427,8 +451,7 @@ class _JovxBarOverGreenState extends State<JovxBarOverGreen> {
 
   bool _scrolled(ScrollNotification notification) {
     // Only the page's own vertical scroll: a strip inside it has a deeper one.
-    if (notification.depth != 0 ||
-        notification.metrics.axis != Axis.vertical) {
+    if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) {
       return false;
     }
     final solid = notification.metrics.pixels > 0.5;
@@ -437,24 +460,25 @@ class _JovxBarOverGreenState extends State<JovxBarOverGreen> {
   }
 
   @override
-  Widget build(BuildContext context) => NotificationListener<ScrollNotification>(
-    onNotification: _scrolled,
-    child: Stack(
-      fit: StackFit.expand,
-      children: [
-        widget.child,
-        PositionedDirectional(
-          top: 0,
-          start: 0,
-          end: 0,
-          child: JovxMemberBar(
-            title: widget.title,
-            actions: widget.actions,
-            tone: JovxBarTone.onGreen,
-            solid: _solid,
-          ),
+  Widget build(BuildContext context) =>
+      NotificationListener<ScrollNotification>(
+        onNotification: _scrolled,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            widget.child,
+            PositionedDirectional(
+              top: 0,
+              start: 0,
+              end: 0,
+              child: JovxMemberBar(
+                title: widget.title,
+                actions: widget.actions,
+                tone: JovxBarTone.onGreen,
+                solid: _solid,
+              ),
+            ),
+          ],
         ),
-      ],
-    ),
-  );
+      );
 }

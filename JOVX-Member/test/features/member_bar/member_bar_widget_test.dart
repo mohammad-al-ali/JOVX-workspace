@@ -34,7 +34,9 @@ Widget _app(
   return MaterialApp(
     theme: JovxPremiumTheme.light,
     builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+      data: MediaQuery.of(
+        context,
+      ).copyWith(textScaler: TextScaler.linear(scale)),
       child: Directionality(textDirection: TextDirection.rtl, child: child!),
     ),
     home: body,
@@ -56,10 +58,7 @@ void main() {
 
   testWidgets('without the shell scope the bar has no icons', (tester) async {
     await tester.pumpWidget(
-      _app(
-        const Scaffold(appBar: JovxMemberBar(title: 'صفحة')),
-        scope: false,
-      ),
+      _app(const Scaffold(appBar: JovxMemberBar(title: 'صفحة')), scope: false),
     );
     expect(find.byKey(_account), findsNothing);
     expect(find.byKey(_bell), findsNothing);
@@ -143,9 +142,12 @@ void main() {
     final title = tester.getRect(find.text('صفحة'));
     final action = tester.getRect(find.byKey(const Key('page-action')));
     final account = tester.getRect(find.byKey(_account));
-    // RTL: the title is rightmost, then the action, then the account.
+    final bell = tester.getRect(find.byKey(_bell));
+    // RTL: the account is in the right corner, then the title, then the action,
+    // and the bell is leftmost.
+    expect(account.center.dx, greaterThan(title.center.dx));
     expect(title.center.dx, greaterThan(action.center.dx));
-    expect(action.center.dx, greaterThan(account.center.dx));
+    expect(action.center.dx, greaterThan(bell.center.dx));
   });
 
   for (final (width, scale) in [(320.0, 1.3), (320.0, 1.0), (390.0, 1.3)]) {
@@ -192,7 +194,8 @@ void main() {
         child: ListView(
           children: [
             const JovxBrandTopPanel(child: SizedBox(height: 40)),
-            for (var i = 0; i < 30; i++) SizedBox(height: 80, child: Text('$i')),
+            for (var i = 0; i < 30; i++)
+              SizedBox(height: 80, child: Text('$i')),
           ],
         ),
       ),

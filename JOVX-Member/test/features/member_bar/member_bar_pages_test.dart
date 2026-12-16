@@ -83,10 +83,8 @@ final Map<String, Widget Function(JovxController)> memberPages = {
   'legal document': (c) =>
       LegalDocumentScreen(privacy: true, repository: _LegalText()),
   'support': (c) => const SupportScreen(),
-  'support chat': (c) => const SupportChatScreen(
-    ticketId: 't1',
-    fallbackSubject: 'خدمة العملاء',
-  ),
+  'support chat': (c) =>
+      const SupportChatScreen(ticketId: 't1', fallbackSubject: 'خدمة العملاء'),
   'notifications': (c) => NotificationsScreen(controller: c),
   'family': (c) => const FamilyScreen(isFamilyAccount: false),
   'renewal': (c) => RenewalScreen(controller: c),
@@ -153,16 +151,17 @@ void _expectIcons(
 void main() {
   setUpAll(loadAppFonts);
 
-  group('the bell is outermost: left in RTL, the account next to it', () {
+  group('the account is in the right corner, the bell at the left end', () {
     testWidgets('on Home', (tester) async {
       await pumpShell(tester);
       final ref = _reference(tester);
-      expect(ref.bell.left, lessThan(ref.account.left));
+      // RTL: the account is the rightmost mark, the bell the leftmost.
+      expect(ref.account.left, greaterThan(ref.bell.left));
       expect(ref.bell.width, 40);
       expect(ref.account.width, 40);
-      // Side by side, 8 apart, the bell 12 from the screen's end.
-      expect(ref.account.left - ref.bell.right, 8);
+      // Each circle is 12 from its screen edge (390 wide).
       expect(ref.bell.left, 12);
+      expect(390 - ref.account.right, 12);
       expect(ref.bell.top, ref.account.top);
       await closeApp(tester);
     });
@@ -203,18 +202,11 @@ void main() {
     group('every inner member page, $label', () {
       for (final entry in memberPages.entries) {
         testWidgets(entry.key, (tester) async {
-          final shell = await pumpShell(
-            tester,
-            size: size,
-            textScale: scale,
-          );
+          final shell = await pumpShell(tester, size: size, textScale: scale);
           final ref = _reference(tester);
           final controller = shell.widget.controller;
 
-          expect(
-            shell.pushMemberPage(() => entry.value(controller)),
-            isTrue,
-          );
+          expect(shell.pushMemberPage(() => entry.value(controller)), isTrue);
           await settle(tester);
           expect(tester.takeException(), isNull, reason: entry.key);
 
@@ -520,8 +512,9 @@ void main() {
       await closeApp(tester);
     });
 
-    testWidgets('and one more when the app returns to the foreground',
-        (tester) async {
+    testWidgets('and one more when the app returns to the foreground', (
+      tester,
+    ) async {
       final controller = ShellTestController(signedIn: true);
       addTearDown(controller.dispose);
       final repository = CountingNotificationsRepository(total: 1);
