@@ -668,6 +668,113 @@ void main() {
     });
   });
 
+  group('a pull to refresh', () {
+    testWidgets('keeps the sections on screen until the new first page '
+        'arrives, and again when it fails', (tester) async {
+      await pump(tester, height: 812);
+      await chooseMeals(tester);
+      source.sectionPages[('c1', 0)] = StoreSectionPage([
+        _section('n', shown: 1),
+      ], total: 1);
+      final late = source.holds[('c1', 0)] = Completer<void>();
+
+      await tester.fling(
+        find.byType(CustomScrollView),
+        const Offset(0, 400),
+        1000,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(source.sectionAsks.last, ('c1', 0));
+      expect(heading('g'), findsOneWidget, reason: 'what was shown stays');
+      expect(card('g-1'), findsOneWidget);
+      expect(find.byType(JovxStoreSkeletonGrid), findsNothing);
+      expect(find.byKey(const Key('store-more-loading')), findsNothing);
+
+      late.complete();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(heading('n'), findsOneWidget);
+      expect(heading('g'), findsNothing);
+
+      source.offline = true;
+      await tester.fling(
+        find.byType(CustomScrollView),
+        const Offset(0, 400),
+        1000,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(
+        heading('n'),
+        findsOneWidget,
+        reason: 'a failed refresh leaves it',
+      );
+      expect(find.text('تعذر تحميل منتجات الشركاء'), findsNothing);
+    });
+
+    testWidgets('keeps the flat list cards on screen too', (tester) async {
+      source.pages[(opening, 0)] = HomeOfferPage([_product('a1')], total: 1);
+      await pump(tester, height: 812);
+      expect(card('a1'), findsOneWidget);
+      source.pages[(opening, 0)] = HomeOfferPage([_product('a2')], total: 1);
+      final before = source.flat.length;
+
+      await tester.fling(
+        find.byType(CustomScrollView),
+        const Offset(0, 400),
+        1000,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(source.flat.length, before + 1);
+      await tester.pump(const Duration(seconds: 2));
+      expect(card('a2'), findsOneWidget);
+      expect(card('a1'), findsNothing);
+    });
+  });
+
+  group('sections that cannot be shown', () {
+    testWidgets('a page of them does not stall the paging: the page asks '
+        'on by itself and shows what comes next', (tester) async {
+      source.sectionPages[('c1', 0)] = const StoreSectionPage(
+        [],
+        nextOffset: 10,
+        total: 11,
+      );
+      source.sectionPages[('c1', 10)] = StoreSectionPage([
+        _section('g', shown: 2),
+      ], total: 11);
+      await pump(tester);
+      await chooseMeals(tester);
+      await tester.pump();
+      await tester.pump();
+
+      expect(source.sectionAsks, [('c1', 0), ('c1', 10)]);
+      expect(heading('g'), findsOneWidget);
+      expect(find.text('لا توجد نتائج'), findsNothing);
+    });
+
+    testWidgets('a server that repeats its next offset does not make the '
+        'page ask for ever', (tester) async {
+      source.sectionPages[('c1', 0)] = const StoreSectionPage(
+        [],
+        nextOffset: 0,
+        total: 11,
+      );
+      await pump(tester);
+      await chooseMeals(tester);
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      expect(source.sectionAsks, [('c1', 0)]);
+      expect(find.text('لا توجد نتائج'), findsOneWidget);
+    });
+  });
+
   group('leaving the tab', () {
     testWidgets('goes back to the original state; the category again is '
         'open', (tester) async {
@@ -692,32 +799,6 @@ void main() {
   });
 
   group('small screens', () {
-    /// The page's own points-store shortcut card (not a section) is taller
-    /// than its box at text scale 2.0 on 320 px, before this change as now.
-    /// The errors reported while [body] runs are collected: every one that
-    /// is not that card's fails the test.
-    Future<void> collectingOverflow(
-      WidgetTester tester,
-      Future<void> Function() body,
-    ) async {
-      final original = FlutterError.onError;
-      final reported = <String>[];
-      FlutterError.onError = (details) =>
-          reported.add(details.exceptionAsString() + details.toString());
-      try {
-        await body();
-      } finally {
-        FlutterError.onError = original;
-      }
-      for (final error in reported) {
-        expect(
-          error,
-          contains('store_screen_widgets.dart'),
-          reason: 'only the shortcut card may overflow',
-        );
-      }
-    }
-
     for (final scale in [1.0, 1.3, 2.0]) {
       testWidgets('320 px wide, text ${scale}x, right to left: no overflow, '
           'a long name and a long count fit', (tester) async {
@@ -732,46 +813,46 @@ void main() {
           _section('s', tier: PartnerTier.silver, shown: 3, count: 9),
           _section('r', shown: 1),
         ], total: 3);
-        await collectingOverflow(tester, () async {
-          await pump(tester, width: 320, height: 812, textScale: scale);
-          await chooseMeals(tester);
-          final scrollable = find.byType(Scrollable).first;
+        await pump(tester, width: 320, height: 812, textScale: scale);
+        await chooseMeals(tester);
+        final scrollable = find.byType(Scrollable).first;
 
-          await tester.scrollUntilVisible(
-            heading('g'),
-            300,
-            scrollable: scrollable,
-          );
-          expect(tester.getSize(heading('g')).width, lessThanOrEqualTo(320));
-          expect(tester.getSize(toggle('g')).height, greaterThanOrEqualTo(48));
-          await tester.scrollUntilVisible(
-            viewAll('g'),
-            300,
-            scrollable: scrollable,
-          );
-          expect(tester.getSize(viewAll('g')).height, greaterThanOrEqualTo(48));
-          expect(tester.getSize(viewAll('g')).width, lessThanOrEqualTo(320));
-          await tester.scrollUntilVisible(
-            heading('r'),
-            300,
-            scrollable: scrollable,
-          );
-          await tester.scrollUntilVisible(
-            card('r-1'),
-            300,
-            scrollable: scrollable,
-          );
+        await tester.scrollUntilVisible(
+          heading('g'),
+          300,
+          scrollable: scrollable,
+        );
+        expect(tester.getSize(heading('g')).width, lessThanOrEqualTo(320));
+        expect(tester.getSize(toggle('g')).height, greaterThanOrEqualTo(48));
+        await tester.scrollUntilVisible(
+          viewAll('g'),
+          300,
+          scrollable: scrollable,
+        );
+        expect(tester.getSize(viewAll('g')).height, greaterThanOrEqualTo(48));
+        expect(tester.getSize(viewAll('g')).width, lessThanOrEqualTo(320));
+        expect(tester.takeException(), isNull);
+        await tester.scrollUntilVisible(
+          heading('r'),
+          300,
+          scrollable: scrollable,
+        );
+        await tester.scrollUntilVisible(
+          card('r-1'),
+          300,
+          scrollable: scrollable,
+        );
 
-          // Folded: the heading alone.
-          await tester.scrollUntilVisible(
-            heading('g'),
-            -300,
-            scrollable: scrollable,
-          );
-          await tester.tap(toggle('g'));
-          await tester.pump();
-          expect(card('g-1'), findsNothing);
-        });
+        // Folded: the heading alone.
+        await tester.scrollUntilVisible(
+          heading('g'),
+          -300,
+          scrollable: scrollable,
+        );
+        await tester.tap(toggle('g'));
+        await tester.pump();
+        expect(card('g-1'), findsNothing);
+        expect(tester.takeException(), isNull);
       });
     }
   });

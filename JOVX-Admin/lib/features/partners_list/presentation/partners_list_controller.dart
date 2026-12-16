@@ -122,6 +122,12 @@ class PartnersListController extends ChangeNotifier {
     return null;
   }
 
+  /// A saved contact phone shows in its row at once (null: cleared).
+  void contactPhoneChanged(String partnerId, String? phone) {
+    items = [for (final p in items) p.id == partnerId ? p.withContactPhone(phone) : p];
+    _notify();
+  }
+
   void _notify() {
     if (!_disposed) notifyListeners();
   }

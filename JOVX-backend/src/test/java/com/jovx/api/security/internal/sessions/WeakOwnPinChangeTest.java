@@ -62,7 +62,7 @@ class WeakOwnPinChangeTest {
     var settings = new AuthSettings(Duration.ofHours(1), Duration.ofDays(1), 5, Duration.ofMinutes(15),
         10, Duration.ofMinutes(1), 10, Duration.ofMinutes(1));
     return new AuthSessionService(db.source, mock(AuthenticationManager.class), mock(JwtEncoder.class), "issuer",
-        "audience", Clock.fixed(NOW, ZoneOffset.UTC), settings, List.of(everyone), List.of(), counting);
+        "audience", Clock.fixed(NOW, ZoneOffset.UTC), settings, List.of(everyone), List.of(), counting, List.of());
   }
 
   /** The refusal came first: no query, no write (counter, audit, hash, session), no commit, no PIN comparison. */

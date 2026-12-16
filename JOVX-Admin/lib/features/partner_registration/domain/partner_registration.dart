@@ -40,6 +40,9 @@ class NewPartner {
   final String cityId;
   final String addressId;
   final String addressDetails;
+
+  /// The number customers use on WhatsApp (not the login phone); blank: none.
+  final String contactPhone;
   const NewPartner({
     required this.name,
     required this.categoryId,
@@ -49,6 +52,7 @@ class NewPartner {
     required this.cityId,
     required this.addressId,
     this.addressDetails = '',
+    this.contactPhone = '',
   });
 }
 

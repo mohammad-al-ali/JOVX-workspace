@@ -13,7 +13,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * User answer 2026-11-22: remind a member 7 days before the term ends and on the day itself,
- * at 10:00 Damascus time. Each (member, term end, stage) is reminded once, even across reruns.
+ * at 10:00 Damascus time. Each (member, term end, stage) is reminded once, even across reruns, so the run
+ * repeats every hour until 20:00: an instance that was down or restarting at 10:00 still reminds that day.
  */
 @Service
 @Profile("local-postgres")
@@ -30,8 +31,8 @@ public class MembershipReminders {
     this.repository = repository; this.notices = notices; this.tx = tx; this.clock = clock; this.enabled = enabled;
   }
 
-  @Scheduled(cron = "0 0 10 * * *", zone = "Asia/Damascus")
-  void daily() {
+  @Scheduled(cron = "0 0 10-20 * * *", zone = "Asia/Damascus")
+  void hourly() {
     if (enabled) run();
   }
 
@@ -51,8 +52,7 @@ public class MembershipReminders {
     int count = 0;
     for (var m : repository.membersExpiringBetween(from, to)) {
       if (!repository.recordReminder(m.accountId(), m.expiresAt(), stage, now)) continue;
-      notices.expiring(m.accountId(), m.expiresAt(), today, now);
-      count++;
+      if (notices.expiring(m.accountId(), m.expiresAt(), today, now)) count++;
     }
     return count;
   }

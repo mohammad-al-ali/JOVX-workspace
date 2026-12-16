@@ -45,6 +45,7 @@ RegisterPartnerRequest _$RegisterPartnerRequestFromJson(
     addressId: json['addressId'] as String,
     addressDetails: json['addressDetails'] as String?,
     contactPhone: json['contactPhone'] as String?,
+    partnerContactPhone: json['partnerContactPhone'] as String?,
     additionalProperties:
         RegisterPartnerRequest._extras(json, 'additionalProperties') == null
         ? const {}
@@ -67,4 +68,5 @@ Map<String, dynamic> _$RegisterPartnerRequestToJson(
   'addressId': instance.addressId,
   'addressDetails': ?instance.addressDetails,
   'contactPhone': ?instance.contactPhone,
+  'partnerContactPhone': ?instance.partnerContactPhone,
 };

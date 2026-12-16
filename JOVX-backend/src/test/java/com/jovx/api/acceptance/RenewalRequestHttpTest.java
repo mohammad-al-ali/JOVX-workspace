@@ -9,6 +9,7 @@ import static org.mockito.Mockito.*;
 import com.jovx.api.membership.model.MembershipModels.*;
 import com.jovx.api.membership.model.RenewalRequests.*;
 import com.jovx.api.membership.repository.MembershipRepository;
+import com.jovx.api.security.api.AdminAudience;
 import com.jovx.api.membership.repository.RenewalRequestRepository;
 import com.jovx.api.security.api.AccountDirectory;
 import com.jovx.api.security.internal.sessions.AuthSessionService;
@@ -58,6 +59,8 @@ class RenewalRequestHttpTest {
   @MockitoBean AuthSessionService sessions;
   @MockitoBean RenewalRequestRepository requests;
   @MockitoBean MembershipRepository memberships;
+  /** Nobody on the staff holds a grant in these tests: no staff notice is raised. */
+  @MockitoBean AdminAudience admins;
   @MockitoBean AccountDirectory directory;
   @TestBean(name = "membershipTransactions", methodName = "noDatabaseTransactions") TransactionTemplate transactions;
   final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();

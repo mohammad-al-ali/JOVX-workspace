@@ -5,10 +5,12 @@ import com.jovx.api.partners.dto.PartnerDtos.*;
 import com.jovx.api.partners.model.PartnerModels.*;
 import com.jovx.api.partners.repository.PartnerRepository;
 import com.jovx.api.partners.repository.ReferenceDefaultsRepository;
+import com.jovx.api.partners.model.PartnerContactPhone;
 import com.jovx.api.partners.model.PartnerTiers;
 import java.time.Clock;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Qualifier;
+import com.jovx.api.partners.api.PartnerAwaitingActivation;
 import com.jovx.api.partners.api.PartnerListingChanged;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Profile;
@@ -66,11 +68,14 @@ public class PartnerService {
                   null,
                   null,
                   null);
+          // The partner's own WhatsApp number: checked before the account exists, so a bad one creates nothing.
+          String partnerPhone = PartnerContactPhone.normalize(request.partnerContactPhone());
           UUID account = accounts.createPending(request.userName(), request.phone(), request.pin());
           UUID partner = UUID.randomUUID(), storeId = UUID.randomUUID();
-          repository.insertOwner(partner, account, request.discountPercent());
+          repository.insertOwner(partner, account, request.discountPercent(), partnerPhone);
           repository.insertStore(storeId, partner, store, "PENDING", clock.instant());
           repository.audit(partner, actor, "PARTNER_CREATED", clock.instant());
+          events.publishEvent(new PartnerAwaitingActivation(partner, request.storeName().strip(), actor));
           return new PartnerCreatedResponse(partner, account, storeId, "PENDING");
         });
   }

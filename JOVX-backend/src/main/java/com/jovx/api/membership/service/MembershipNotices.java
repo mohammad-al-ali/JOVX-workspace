@@ -49,8 +49,9 @@ class MembershipNotices {
         "أزالت إدارة JOVX حسابًا عائليًا من عضويتك، وأصبحت خانته متاحة من جديد.", Map.of(), now);
   }
 
-  void expiring(UUID member, Instant expires, boolean today, Instant now) {
-    notifier.notify(member, Notifier.MEMBERSHIP_EXPIRING,
+  /** False when nothing was raised (the kind is switched off). */
+  boolean expiring(UUID member, Instant expires, boolean today, Instant now) {
+    return notifier.notify(member, Notifier.MEMBERSHIP_EXPIRING,
         today ? "تنتهي عضويتك اليوم" : "تنتهي عضويتك بعد 7 أيام",
         (today ? "تنتهي عضويتك اليوم " : "تنتهي عضويتك في ") + day(expires)
             + ". جدّدها لدى JOVX لتبقى الخصومات والنقاط.",

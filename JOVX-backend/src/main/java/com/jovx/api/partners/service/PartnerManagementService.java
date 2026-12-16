@@ -6,6 +6,7 @@ import com.jovx.api.partners.repository.PartnerRepository;
 import com.jovx.api.security.api.*;
 import java.math.BigDecimal;
 import com.jovx.api.partners.api.PartnerTier;
+import com.jovx.api.partners.model.PartnerContactPhone;
 import com.jovx.api.partners.model.PartnerTiers;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -93,7 +94,8 @@ public class PartnerManagementService {
                         o.storeCount(),
                         o.tierOn(today).name(),
                         o.expiresOn(today),
-                        o.tierOn(today).pointsPercent());
+                        o.tierOn(today).pointsPercent(),
+                        o.contactPhone());
                   })
               .toList();
         });
@@ -119,6 +121,44 @@ public class PartnerManagementService {
           events.publishEvent(new PartnerListingChanged());
           repository.audit(owner.id(), actor, "DISCOUNT_CHANGED", clock.instant());
         });
+  }
+
+  /**
+   * Sets, changes or clears (null or blank) the partner's own contact phone, the number the member app opens on
+   * WhatsApp. Administration only (partner.create, like the discount). The number is checked and stored as E.164
+   * (400 INVALID_PHONE_NUMBER); the stores' own phones are never touched.
+   */
+  public PartnerContactPhoneView adminContactPhone(
+      UUID actor, UUID sid, UUID partner, PartnerContactPhoneRequest request) {
+    return tx.execute(
+        s -> {
+          admin.require(actor, sid, CREATE);
+          return changeContactPhone(actor, owner(partner, true), request);
+        });
+  }
+
+  /** The signed-in partner owner's own contact phone. */
+  public PartnerContactPhoneView ownContactPhone(UUID actor, UUID sid) {
+    return tx.execute(s -> new PartnerContactPhoneView(self(actor, sid, false).contactPhone()));
+  }
+
+  /**
+   * The signed-in partner owner sets, changes or clears its own partner's contact phone. Only the owner (role
+   * PARTNER): an employee has no such route, and the partner is always the one the account owns, never one named by
+   * the caller, so another partner's number cannot be reached.
+   */
+  public PartnerContactPhoneView ownSetContactPhone(UUID actor, UUID sid, PartnerContactPhoneRequest request) {
+    return tx.execute(s -> changeContactPhone(actor, self(actor, sid, true), request));
+  }
+
+  private PartnerContactPhoneView changeContactPhone(UUID actor, Owner owner, PartnerContactPhoneRequest request) {
+    String phone = PartnerContactPhone.normalize(request.partnerContactPhone());
+    // Asking for what is stored changes nothing: no write and no audit row. The number is not part of the listing
+    // the shared caches derive from (PartnerListingChanged), and the public reads are not cached.
+    if (Objects.equals(phone, owner.contactPhone())) return new PartnerContactPhoneView(phone);
+    repository.setContactPhone(owner.id(), phone);
+    repository.audit(owner.id(), actor, "CONTACT_PHONE_CHANGED", clock.instant());
+    return new PartnerContactPhoneView(phone);
   }
 
   /**
@@ -213,23 +253,23 @@ public class PartnerManagementService {
   // ---- owning partner ----
 
   public PartnerDetail profile(UUID actor, UUID sid) {
-    return tx.execute(s -> detail(self(actor, sid)));
+    return tx.execute(s -> detail(self(actor, sid, true)));
   }
 
   public StoreCreatedResponse ownAddStore(UUID actor, UUID sid, StoreRequest request) {
-    return tx.execute(s -> addStore(actor, self(actor, sid), request));
+    return tx.execute(s -> addStore(actor, self(actor, sid, true), request));
   }
 
   public void ownEditStore(UUID actor, UUID sid, UUID store, StoreRequest request) {
-    tx.executeWithoutResult(s -> editStore(actor, self(actor, sid), store, request));
+    tx.executeWithoutResult(s -> editStore(actor, self(actor, sid, true), store, request));
   }
 
   public void ownStoreStatus(UUID actor, UUID sid, UUID store, String status) {
-    tx.executeWithoutResult(s -> storeStatus(actor, self(actor, sid), store, status));
+    tx.executeWithoutResult(s -> storeStatus(actor, self(actor, sid, true), store, status));
   }
 
   public void ownStoreHours(UUID actor, UUID sid, UUID store, StoreHoursRequest request) {
-    tx.executeWithoutResult(s -> storeHours(actor, self(actor, sid), store, request));
+    tx.executeWithoutResult(s -> storeHours(actor, self(actor, sid, true), store, request));
   }
 
   // ---- shared rules ----
@@ -249,7 +289,8 @@ public class PartnerManagementService {
         repository.statusNote(owner.id()).map(Map.Entry::getValue).orElse(null),
         owner.tierOn(today).name(),
         owner.expiresOn(today),
-        owner.tierOn(today).pointsPercent());
+        owner.tierOn(today).pointsPercent(),
+        owner.contactPhone());
   }
 
   private StoreCreatedResponse addStore(UUID actor, Owner owner, StoreRequest request) {
@@ -346,10 +387,10 @@ public class PartnerManagementService {
     return owner.orElseThrow(() -> error(Kind.NOT_FOUND, "PARTNER_NOT_FOUND"));
   }
 
-  private Owner self(UUID actor, UUID sid) {
+  private Owner self(UUID actor, UUID sid, boolean lock) {
     actors.requireRole(actor, sid, "PARTNER");
     return repository
-        .activeOwner(actor, true)
+        .activeOwner(actor, lock)
         .orElseThrow(() -> error(Kind.FORBIDDEN, "FORBIDDEN"));
   }
 

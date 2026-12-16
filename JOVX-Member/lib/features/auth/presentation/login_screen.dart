@@ -28,7 +28,7 @@ class LoginScreen extends StatelessWidget {
       context,
       MaterialPageRoute(
         builder: (_) => _arabicOnlyRoute(
-          CardActivationScreen(controller: controller),
+          CardActivationScreen(),
         ),
       ),
     );

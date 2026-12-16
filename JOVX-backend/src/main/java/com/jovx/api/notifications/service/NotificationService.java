@@ -30,8 +30,12 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 @Profile("local-postgres")
 public class NotificationService implements Notifier, NotificationErasure, SupportReplyReads {
-  /** Only these roles receive notifications: partner employees and administration do not (decision 31). */
-  private static final Set<String> RECEIVERS = Set.of("MEMBER", "PARTNER", "FAMILY_MEMBER");
+  /**
+   * Only these roles receive notifications: partner employees do not (decision 31). Administration does since
+   * 2026-12-16, for the events of the {@code ADMIN} audience.
+   */
+  private static final Set<String> RECEIVERS =
+      Set.of("MEMBER", "PARTNER", "FAMILY_MEMBER", "SUPER_ADMIN", "ADMIN");
   private static final int MAX_PAGE = 100;
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private final NotificationRepository repository;
@@ -47,14 +51,15 @@ public class NotificationService implements Notifier, NotificationErasure, Suppo
 
   // ---- Notifier (caller's transaction) ----
 
-  public void notify(UUID account, String kind, String title, String body, Map<String, String> data, Instant now) {
+  public boolean notify(UUID account, String kind, String title, String body, Map<String, String> data, Instant now) {
     if (!TransactionSynchronizationManager.isActualTransactionActive())
       throw new IllegalStateException("Notifier must join the caller's transaction");
     var setting = repository.setting(kind).orElseThrow(() -> new IllegalArgumentException("Unknown notification kind"));
     // A deleted account receives nothing, even from work that was already running.
-    if (!setting.enabled() || erased.erased(account)) return;
+    if (!setting.enabled() || erased.erased(account)) return false;
     repository.insert(new Notification(UUID.randomUUID(), account, kind, Rules.clip(title, MAX_TITLE),
         Rules.clip(body, MAX_BODY), data == null ? Map.of() : Map.copyOf(data), now, null));
+    return true;
   }
 
   // ---- support conversations (caller's transaction) ----
@@ -209,7 +214,11 @@ public class NotificationService implements Notifier, NotificationErasure, Suppo
 
   /** A family account receives member notifications (receipts, cancellation requests) and has their switches. */
   private static String audience(String role) {
-    return "FAMILY_MEMBER".equals(role) ? "MEMBER" : role;
+    return switch (role) {
+      case "FAMILY_MEMBER" -> "MEMBER";
+      case "SUPER_ADMIN", "ADMIN" -> "ADMIN";
+      default -> role;
+    };
   }
 
   private void requireReceiver(UUID actor, UUID sid, String role) {

@@ -115,7 +115,7 @@ public final class NotificationDtos {
 
   public record SettingChange(@NotBlank @Size(max = 40) String kind, @NotNull Boolean enabled) {}
 
-  public record SettingsRequest(@NotEmpty @Size(max = 50) List<@Valid SettingChange> changes) {}
+  public record NotificationSettingsRequest(@NotEmpty @Size(max = 50) List<@Valid SettingChange> changes) {}
 
   /** partnerId null: every active partner. */
   public record MessageRequest(
@@ -123,6 +123,9 @@ public final class NotificationDtos {
       @NotBlank @Size(max = 500) String body) {}
 
   public record MessageResult(int recipients) {}
+
+  /** Accounts a message to this audience would be raised for now; those who switched it off are not known here. */
+  public record AudienceSize(MessageAudience audience, int accounts) {}
 
   /** audience MEMBERS goes to every member with a current membership; partnerId only with PARTNERS. */
   public record AudienceMessageRequest(

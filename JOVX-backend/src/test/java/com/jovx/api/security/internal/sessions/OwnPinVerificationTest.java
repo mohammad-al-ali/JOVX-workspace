@@ -56,7 +56,7 @@ class OwnPinVerificationTest {
     var settings = new AuthSettings(Duration.ofHours(1), Duration.ofDays(1), 5, Duration.ofMinutes(15),
         10, Duration.ofMinutes(1), 10, Duration.ofMinutes(1));
     service = new AuthSessionService(source, mock(AuthenticationManager.class), mock(JwtEncoder.class), "issuer",
-        "audience", Clock.fixed(NOW, ZoneOffset.UTC), settings, List.of(members), List.of(), pins);
+        "audience", Clock.fixed(NOW, ZoneOffset.UTC), settings, List.of(members), List.of(), pins, List.of());
   }
 
   private PreparedStatement statement(String sql) throws SQLException {

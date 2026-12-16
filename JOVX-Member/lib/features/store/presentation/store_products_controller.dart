@@ -47,6 +47,11 @@ class _Listing {
   /// The first page arrived.
   bool arrived = false;
 
+  /// The hearts the member sees are replaced by what this listing's first
+  /// page says when it arrives (a refresh keeps the old list, and its hearts,
+  /// on screen until then).
+  bool replaceHearts = false;
+
   /// Nothing to show: no product, or no section for a [sectioned] list.
   bool get isEmpty => sectioned ? sections.isEmpty : products.isEmpty;
 
@@ -270,7 +275,12 @@ class StoreProductsController extends ChangeNotifier {
   bool get hasMore => _current.next != null;
 
   /// The first page has not arrived yet, and nothing else is shown meanwhile.
-  bool get waitingForFirstPage => shownEmpty && loading;
+  ///
+  /// Also while the pages that arrived hold nothing to show (every section of
+  /// them was dropped) and the server has more: the page asks on, so no empty
+  /// state shows in between.
+  bool get waitingForFirstPage =>
+      shownEmpty && (loading || (_shown.arrived && hasMore && !failed));
 
   /// The first visit loads the categories and the first page; later visits
   /// keep the list as the member left it.
@@ -281,14 +291,23 @@ class StoreProductsController extends ChangeNotifier {
     await _ask();
   }
 
-  /// Starts the list again from the first page, for the same query. What was
-  /// kept of the opening list is dropped with it, and so are the hearts: the
-  /// new pages say again which products are favourites.
-  Future<void> refresh() {
+  /// Starts the list again from the first page, for the same query (a pull
+  /// to refresh, as on the Partners page). What was kept of the opening list
+  /// is dropped. The list on screen stays, with its hearts, until the new
+  /// first page arrives, and stays if that page does not; the new pages then
+  /// say again which products are favourites. The opening list gets a new
+  /// seed.
+  ///
+  /// [accountChanged]: the member signed in or out, so the list and the
+  /// hearts on screen belong to another account: they go at once, and the
+  /// page shows its loading state.
+  Future<void> refresh({bool accountChanged = false}) {
     _opened = true;
     unawaited(_loadCategories());
     _original = null;
-    return _restart(query, forgetHearts: true);
+    return accountChanged
+        ? _restart(query, forgetHearts: true)
+        : _restart(query, keepShown: true, replaceHearts: true);
   }
 
   /// Shows another search, category, filter or order from its first page.
@@ -315,12 +334,18 @@ class StoreProductsController extends ChangeNotifier {
     StoreQuery next, {
     bool forgetHearts = false,
     bool keepShown = false,
+    bool replaceHearts = false,
   }) {
     _generation++;
     _hiddenAt = null;
     final before = _current;
+    // What stays is what is on screen: the list being replaced, or, when it
+    // has not arrived itself yet, the one it was waiting to replace.
     _current = _Listing(next, sectioned: _sectionedFor(next))
-      ..fallback = keepShown && before.arrived ? before : null;
+      ..replaceHearts = replaceHearts
+      ..fallback = keepShown
+          ? (before.arrived ? before : before.fallback)
+          : null;
     if (forgetHearts) {
       _favorites.removeWhere((id) => !_savingFavorites.contains(id));
     }
@@ -386,6 +411,11 @@ class StoreProductsController extends ChangeNotifier {
           ? null
           : await _fetch(listing, offset);
       if (generation != _generation) return;
+      if (listing.replaceHearts) {
+        // What the new pages say replaces what the old list showed.
+        listing.replaceHearts = false;
+        _favorites.removeWhere((id) => !_savingFavorites.contains(id));
+      }
       if (sectionPage != null) {
         // The day's order can move once while the member scrolls: a partner
         // already shown is not shown twice.
@@ -397,7 +427,10 @@ class StoreProductsController extends ChangeNotifier {
         for (final section in sectionPage.sections) {
           _markAll(section.products);
         }
-        listing.next = sectionPage.nextOffset;
+        // A next page that does not move forward ends the list, so a server
+        // that repeats itself cannot keep the page asking.
+        final next = sectionPage.nextOffset;
+        listing.next = next != null && next > offset ? next : null;
         listing.total = sectionPage.total;
       } else if (page != null) {
         // The day's order can move once while the member scrolls (a product

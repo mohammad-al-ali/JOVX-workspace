@@ -519,6 +519,38 @@ void main() {
       expect(repository.requests, 1, reason: 'opening pages asks nothing');
       await closeApp(tester);
     });
+
+    testWidgets('and one more when the app returns to the foreground',
+        (tester) async {
+      final controller = ShellTestController(signedIn: true);
+      addTearDown(controller.dispose);
+      final repository = CountingNotificationsRepository(total: 1);
+      final unread = NotificationUnreadCount(
+        controller: controller,
+        repository: repository,
+      );
+      addTearDown(unread.dispose);
+      await pumpShell(tester, controller: controller, unread: unread);
+      await tester.pump(const Duration(seconds: 1));
+      expect(repository.requests, 1);
+
+      // A push arrived while the app was in the background.
+      repository.total = 2;
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await settle(tester);
+      expect(repository.requests, 2);
+      expect(unread.value, 2);
+      await closeApp(tester);
+    });
   });
 
   group('a guest', () {

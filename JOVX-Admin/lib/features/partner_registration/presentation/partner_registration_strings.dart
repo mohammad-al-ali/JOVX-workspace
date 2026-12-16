@@ -26,7 +26,7 @@ final class PartnerRegistrationStrings {
     PartnerRegistrationFailure.invalidLocationOrCategory =>
       'التصنيف أو المدينة أو المنطقة غير صالحة. حدّث الصفحة واختر من جديد.',
     PartnerRegistrationFailure.phoneTaken => 'رقم الهاتف مسجل مسبقًا لحساب آخر.',
-    PartnerRegistrationFailure.invalidPhone => 'رقم الهاتف غير صالح.',
+    PartnerRegistrationFailure.invalidPhone => 'رقم الهاتف غير صالح. راجع رقم الدخول ورقم تواصل الشريك.',
     PartnerRegistrationFailure.invalidDiscount => 'الخصم يقبل خانتين عشريتين كحد أقصى.',
     PartnerRegistrationFailure.invalidRequest => 'البيانات المدخلة غير صالحة. راجعها وحاول مجددًا.',
     PartnerRegistrationFailure.sessionEnded => 'انتهت الجلسة. سجّل الدخول من جديد.',

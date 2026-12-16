@@ -11,6 +11,8 @@ import com.jovx.api.common.DomainException;
 import com.jovx.api.security.api.ActorAccess;
 import com.jovx.api.security.api.OwnPinVerification;
 import java.time.*;
+import com.jovx.api.notifications.api.AdminNotifier;
+import com.jovx.api.notifications.api.Notifier;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -23,7 +25,8 @@ class MemberDeletionServiceTest {
   private final ActorAccess actors = mock(ActorAccess.class);
   private final OwnPinVerification pins = mock(OwnPinVerification.class);
   private final PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
-  private final MemberDeletionService service = new MemberDeletionService(repository, actors, pins,
+  private final AdminNotifier admins = mock(AdminNotifier.class);
+  private final MemberDeletionService service = new MemberDeletionService(repository, actors, pins, admins,
       new TransactionTemplate(transactions), Clock.fixed(NOW, ZoneOffset.UTC));
   private final UUID member = UUID.randomUUID();
   private final UUID session = UUID.randomUUID();
@@ -54,6 +57,19 @@ class MemberDeletionServiceTest {
     var stored = ArgumentCaptor.forClass(DeletionRequest.class);
     verify(repository).insert(stored.capture());
     assertEquals(member, stored.getValue().member());
+  }
+
+  @Test
+  void aNewRequestTellsTheStaffWhoHandleDeletionsAndARepeatTellsNobody() {
+    when(repository.nextRefNumber()).thenReturn(7L);
+    var view = service.request(member, session, new CreateDeletionRequest("048291", null));
+    verify(admins).toHolders(eq("account.deletion.manage"), isNull(), eq(Notifier.ADMIN_DELETION_REQUESTED), any(),
+        eq("رقم الطلب DEL-000007"), eq(Map.of("requestId", view.id().toString())), any());
+
+    reset(admins);
+    when(repository.open(member)).thenReturn(Optional.of(pending()));
+    service.request(member, session, new CreateDeletionRequest("048291", Source.WEB));
+    verifyNoInteractions(admins);
   }
 
   @Test

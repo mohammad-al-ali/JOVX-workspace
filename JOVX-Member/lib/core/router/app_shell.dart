@@ -199,11 +199,13 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
   }
 
   /// Back in the foreground and possibly online again: renew the offline card
-  /// enrolment.
+  /// enrolment, and count what arrived meanwhile (a push received in the
+  /// background tells the app nothing).
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && widget.controller.loggedIn) {
       unawaited(widget.controller.offlineCard?.sync());
+      unawaited(unread.refresh());
     }
   }
 

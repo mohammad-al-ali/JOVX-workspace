@@ -2,12 +2,18 @@ package com.jovx.api.notifications.service;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
 import com.jovx.api.common.DomainException;
 import com.jovx.api.common.DomainException.Kind;
+import com.jovx.api.notifications.api.MemberAudience;
+import com.jovx.api.notifications.api.Notifier;
 import com.jovx.api.notifications.dto.NotificationDtos.*;
+import com.jovx.api.notifications.model.NotificationModels;
 import com.jovx.api.notifications.model.NotificationModels.EventType;
+import com.jovx.api.notifications.model.NotificationModels.MessageAudience;
 import com.jovx.api.notifications.repository.NotificationRepository;
 import com.jovx.api.security.api.ActorAccess;
 import com.jovx.api.security.api.AdministrationAccess;
@@ -56,9 +62,25 @@ class NotificationEventsTest {
 
   @Test
   void rolesWithoutAnInboxAreRefusedBeforeAnyLookup() {
-    for (String role : List.of("SUPER_ADMIN", "ADMIN", "PARTNER_EMPLOYEE", "ADMIN_EMPLOYEE"))
+    // Partner employees have none (decision 31); administration (SUPER_ADMIN, ADMIN) has one since 2026-12-16; ADMIN_EMPLOYEE cannot sign in yet.
+    for (String role : List.of("PARTNER_EMPLOYEE", "ADMIN_EMPLOYEE", "CARD_READER", "UNKNOWN"))
       assertEquals(Kind.FORBIDDEN, assertThrows(DomainException.class, () -> report(role, null)).kind(), role);
     verifyNoInteractions(repository, actors);
+  }
+
+  @Test
+  void administrationRolesHaveAnInboxWithTheirOwnKinds() {
+    when(repository.holdOwned(actor, id)).thenReturn(true);
+    for (String role : List.of("SUPER_ADMIN", "ADMIN")) {
+      report(role, null);
+      verify(actors).requireRole(actor, sid, role);
+    }
+    when(repository.mutedKinds(actor)).thenReturn(Set.of());
+    when(repository.settings()).thenReturn(List.of(
+        new NotificationModels.EventSetting("ADMIN_SUPPORT_MESSAGE", NotificationModels.Audience.ADMIN, true),
+        new NotificationModels.EventSetting("MEMBER_MESSAGE", NotificationModels.Audience.MEMBER, true)));
+    assertEquals(List.of("ADMIN_SUPPORT_MESSAGE"),
+        service.preferences(actor, sid, "ADMIN").stream().map(PreferenceView::kind).toList());
   }
 
   @Test
@@ -102,5 +124,47 @@ class NotificationEventsTest {
     when(repository.eventCounts(since))
         .thenReturn(Map.of(EventType.OPENED, 3L, EventType.DESTINATION_OPENED, 1L));
     assertEquals(new DeliveryStats(4, 0, 0, 0, new EventCounts(3, 0, 1)), admin.stats(actor, sid));
+  }
+
+  private static PartnerLookup.PartnerRef partner(String status) {
+    return new PartnerLookup.PartnerRef(UUID.randomUUID(), status, "p", null, null, null);
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void theConfirmationCountsTheAudienceWithoutSendingAnything() {
+    ObjectProvider<MemberAudience> members = mock(ObjectProvider.class);
+    when(members.getIfAvailable()).thenReturn(now -> List.of(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID()));
+    var lookup = mock(PartnerLookup.class);
+    var active = partner("ACTIVE");
+    var closed = partner("SUSPENDED");
+    when(lookup.all()).thenReturn(List.of(active, closed));
+    when(lookup.ownerAccount(active.id())).thenReturn(Optional.of(UUID.randomUUID()));
+    var notifier = mock(Notifier.class);
+    var access = mock(AdministrationAccess.class);
+    var admin = new AdminMessageService(repository, notifier, lookup, members, access, tx, clock);
+
+    assertEquals(3, admin.audienceSize(actor, sid, MessageAudience.MEMBERS).accounts());
+    assertEquals(1, admin.audienceSize(actor, sid, MessageAudience.PARTNERS).accounts(), "active partners only");
+    verify(access, times(2)).require(actor, sid, "notification.manage");
+    verifyNoInteractions(notifier);
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void aMessageCountsOnlyThoseItWasRaisedFor() {
+    UUID reached = UUID.randomUUID(), skipped = UUID.randomUUID(), request = UUID.randomUUID();
+    MemberAudience audience = now -> List.of(reached, skipped);
+    ObjectProvider<MemberAudience> members = mock(ObjectProvider.class);
+    when(members.getIfAvailable()).thenReturn(audience);
+    Notifier notifier = (account, kind, title, body, data, now) -> account.equals(reached);
+    var admin = new AdminMessageService(repository, notifier, mock(PartnerLookup.class), members,
+        mock(AdministrationAccess.class), tx, clock);
+
+    var sent = admin.send(actor, sid, new AudienceMessageRequest(request, MessageAudience.MEMBERS, null, "t", "b"));
+
+    assertEquals(1, sent.recipients());
+    verify(repository).insertMessage(any(), eq(request), eq(MessageAudience.MEMBERS), isNull(), eq("t"), eq("b"),
+        eq(1), eq(actor), any());
   }
 }

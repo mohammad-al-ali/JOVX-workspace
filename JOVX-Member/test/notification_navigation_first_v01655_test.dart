@@ -24,6 +24,10 @@ void main() {
     );
     expect(navigationIndex, greaterThanOrEqualTo(0));
     expect(backgroundTrackingIndex, greaterThan(navigationIndex));
+    // The bell asks for its count only after the tap was stored as read.
+    final readIndex = push.indexOf('await repository.markRead(notificationId)');
+    expect(readIndex, greaterThan(backgroundTrackingIndex));
+    expect(push.indexOf('incomingRevision.value++', readIndex), greaterThan(readIndex));
 
     expect(push, contains('unawaited(_finishBackgroundInitialization'));
     // No old Store state is warmed for a notification any more.

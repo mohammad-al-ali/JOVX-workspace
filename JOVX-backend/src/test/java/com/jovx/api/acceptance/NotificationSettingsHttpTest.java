@@ -52,7 +52,7 @@ class NotificationSettingsHttpTest {
   static final String WEEKLY = "/api/v1/notifications/weekly";
   static final String SETTINGS = "/api/v1/notifications/settings";
   static final String DEVICE = "/api/v1/devices/token";
-  static final List<String> WITHOUT_INBOX = List.of("SUPER_ADMIN", "ADMIN", "PARTNER_EMPLOYEE", "ADMIN_EMPLOYEE");
+  static final List<String> WITHOUT_INBOX = List.of("PARTNER_EMPLOYEE", "ADMIN_EMPLOYEE");
   @LocalServerPort int port;
   @MockitoBean AuthSessionService sessions;
   @MockitoBean NotificationRepository repository;
@@ -163,7 +163,7 @@ class NotificationSettingsHttpTest {
   @Test
   void onlyMembersReadAndSaveSettings() throws Exception {
     var others = new ArrayList<>(WITHOUT_INBOX);
-    others.add("PARTNER");
+    others.addAll(List.of("PARTNER", "SUPER_ADMIN", "ADMIN"));
     for (String role : others) {
       String access = token(role);
       assertError(403, "FORBIDDEN", send("GET", SETTINGS, null, access));

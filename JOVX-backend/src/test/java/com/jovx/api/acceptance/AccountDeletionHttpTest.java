@@ -9,6 +9,7 @@ import static org.mockito.Mockito.*;
 import com.jovx.api.accountdeletion.model.AccountDeletionModels.*;
 import com.jovx.api.accountdeletion.repository.AccountDeletionRepository;
 import com.jovx.api.membership.repository.MembershipRepository;
+import com.jovx.api.security.api.AdminAudience;
 import com.jovx.api.security.internal.sessions.AuthFailure;
 import com.jovx.api.security.internal.sessions.AuthSessionService;
 import com.nimbusds.jose.JWSAlgorithm;
@@ -58,6 +59,8 @@ class AccountDeletionHttpTest {
   @MockitoBean AuthSessionService sessions;
   @MockitoBean AccountDeletionRepository repository;
   @MockitoBean MembershipRepository memberships;
+  /** Nobody on the staff holds a grant in these tests: no staff notice is raised. */
+  @MockitoBean AdminAudience admins;
   @TestBean(name = "accountDeletionTransactions", methodName = "noDatabaseTransactions") TransactionTemplate transactions;
   final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
   final UUID actor = UUID.randomUUID();

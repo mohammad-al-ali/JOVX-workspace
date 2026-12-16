@@ -38,7 +38,6 @@ class _MoreScreenState extends State<MoreScreen> {
   Map<String, dynamic> points = const {};
   Map<String, dynamic> dailyRewards = const {};
   Map<String, dynamic> rewards = const {};
-  Map<String, dynamic> notifications = const {};
   Map<String, dynamic> ads = const {};
   Map<String, dynamic> transactions = const {};
   Map<String, dynamic> audit = const {};
@@ -57,7 +56,6 @@ class _MoreScreenState extends State<MoreScreen> {
         AdminCapability.points,
         AdminCapability.dailyRewards,
         AdminCapability.rewards,
-        AdminCapability.notifications,
         AdminCapability.ads,
       ].where(widget.capabilities.allows).length : 0;
 
@@ -71,7 +69,6 @@ class _MoreScreenState extends State<MoreScreen> {
         points: points,
         dailyRewards: dailyRewards,
         rewards: rewards,
-        notifications: notifications,
         ads: ads,
         capabilities: widget.capabilities,
         loading: loading,
@@ -107,7 +104,6 @@ class _MoreScreenState extends State<MoreScreen> {
       points = const {};
       dailyRewards = const {};
       rewards = const {};
-      notifications = const {};
       ads = const {};
       transactions = const {};
       audit = const {};
@@ -130,7 +126,6 @@ class _MoreScreenState extends State<MoreScreen> {
       AdminCapability.points,
       AdminCapability.dailyRewards,
       AdminCapability.rewards,
-      AdminCapability.notifications,
       AdminCapability.ads,
     ].where(capabilities.allows).length : 0;
     final oversightRequested = [
@@ -149,7 +144,6 @@ class _MoreScreenState extends State<MoreScreen> {
         points = const {};
         dailyRewards = const {};
         rewards = const {};
-        notifications = const {};
         ads = const {};
         transactions = const {};
         audit = const {};
@@ -170,7 +164,6 @@ class _MoreScreenState extends State<MoreScreen> {
     var nextPoints = points;
     var nextDailyRewards = dailyRewards;
     var nextRewards = rewards;
-    var nextNotifications = notifications;
     var nextAds = ads;
     var nextTransactions = transactions;
     var nextAudit = audit;
@@ -198,15 +191,6 @@ class _MoreScreenState extends State<MoreScreen> {
         () async {
           try {
             nextRewards = await repository.rewardsOverview();
-            programSuccesses++;
-          } catch (_) {
-            programFailures++;
-          }
-        }(),
-      if (widget.programsEnabled && capabilities.allows(AdminCapability.notifications))
-        () async {
-          try {
-            nextNotifications = await repository.notificationsOverview();
             programSuccesses++;
           } catch (_) {
             programFailures++;
@@ -259,7 +243,6 @@ class _MoreScreenState extends State<MoreScreen> {
       points = nextPoints;
       dailyRewards = nextDailyRewards;
       rewards = nextRewards;
-      notifications = nextNotifications;
       ads = nextAds;
       transactions = nextTransactions;
       audit = nextAudit;
@@ -862,7 +845,7 @@ class _OversightCard extends StatelessWidget {
   AdminDestinationId.points => (title: 'النقاط والمهمات', subtitle: 'الاقتصاد والحملات والمهمات والتمويل', icon: Icons.stars_outlined),
   AdminDestinationId.dailyRewards => (title: 'امسح واربح', subtitle: 'الجاهزية والجوائز اليومية والمخزون', icon: Icons.auto_awesome),
   AdminDestinationId.rewards => (title: 'السحوبات والجوائز', subtitle: 'الدورات والجوائز والفائزون', icon: Icons.emoji_events_outlined),
-  AdminDestinationId.notifications => (title: 'الإشعارات', subtitle: 'المسودات والجدولة والإرسال والقياس', icon: Icons.notifications_active_outlined),
+  AdminDestinationId.notifications => (title: 'الإشعارات', subtitle: 'رسالة لكل الأعضاء أو كل الشركاء وسجل ما أُرسل', icon: Icons.notifications_active_outlined),
   AdminDestinationId.ads => (title: 'الإعلانات وشاهد واربح', subtitle: 'الحملات والدفع والإطلاق المضبوط', icon: Icons.campaign_outlined),
   _ => (title: 'برنامج', subtitle: '', icon: Icons.apps_outlined),
 };

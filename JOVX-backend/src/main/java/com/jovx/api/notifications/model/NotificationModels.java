@@ -23,7 +23,7 @@ public final class NotificationModels {
 
   public enum OutboxStatus { PENDING, SENT, SKIPPED, FAILED }
 
-  public enum Audience { MEMBER, PARTNER }
+  public enum Audience { MEMBER, PARTNER, ADMIN }
 
   /** How the app groups a notification. Derived from its kind, never stored. */
   public enum Category { MEMBERSHIP, SUPPORT, SAVINGS, ACCOUNT, STORE, GENERAL }
@@ -64,6 +64,15 @@ public final class NotificationModels {
         case Notifier.SALE_CANCEL_RESULT -> normal(Category.ACCOUNT, NONE);
         case Notifier.PRODUCT_REVIEWED, Notifier.PARTNER_RATED -> normal(Category.STORE, NONE);
         case Notifier.ADMIN_MESSAGE -> normal(Category.GENERAL, "partner_notifications");
+        // Administration kinds: the destinations the Admin app knows.
+        case Notifier.ADMIN_SUPPORT_MESSAGE -> new Presentation(Category.SUPPORT, "support_waiting",
+            data.getOrDefault("ticketId", ""), Priority.NORMAL);
+        case Notifier.ADMIN_PARTNER_PENDING -> new Presentation(Category.STORE, "partners",
+            data.getOrDefault("partnerId", ""), Priority.NORMAL);
+        case Notifier.ADMIN_DELETION_REQUESTED -> new Presentation(Category.ACCOUNT, "account_deletions",
+            data.getOrDefault("requestId", ""), Priority.NORMAL);
+        case Notifier.ADMIN_RENEWAL_REQUESTED -> new Presentation(Category.MEMBERSHIP, "membership_renewals",
+            data.getOrDefault("requestId", ""), Priority.NORMAL);
         default -> normal(Category.GENERAL, NONE);
       };
     }

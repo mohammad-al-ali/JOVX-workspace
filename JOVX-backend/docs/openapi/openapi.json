@@ -903,6 +903,154 @@
         }
       }
     },
+    "/api/v1/partner/contact-phone" : {
+      "get" : {
+        "tags" : [ "partner-management-controller" ],
+        "summary" : "The partner's own contact phone",
+        "description" : "Partner owner only. partnerContactPhone is E.164, or null while none is set.",
+        "operationId" : "ownPartnerContactPhone",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PartnerContactPhoneView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "partner-management-controller" ],
+        "summary" : "Set, change or clear the partner's own contact phone",
+        "description" : "Partner owner only, for its own partner. The number members open on WhatsApp: typed as a Syrian number or with a country code, stored as E.164; null or blank clears it. The answer carries the stored form. Errors: 400 INVALID_PHONE_NUMBER or INVALID_REQUEST, 403.",
+        "operationId" : "setOwnPartnerContactPhone",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PartnerContactPhoneRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PartnerContactPhoneView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/notifications/settings" : {
       "get" : {
         "tags" : [ "notification-controller" ],
@@ -4205,6 +4353,95 @@
         }
       }
     },
+    "/api/v1/admin/partners/{partnerId}/contact-phone" : {
+      "put" : {
+        "tags" : [ "partner-management-controller" ],
+        "summary" : "Set, change or clear a partner's own contact phone",
+        "description" : "The partner's own WhatsApp number, not its login phone and not a store's contactPhone. partnerContactPhone is typed as a Syrian number or with a country code and stored as E.164; null or blank clears it, and then the member app shows no WhatsApp button. The answer carries the stored form. Errors: 400 INVALID_PHONE_NUMBER or INVALID_REQUEST, 403, 404 PARTNER_NOT_FOUND.",
+        "operationId" : "setPartnerContactPhone",
+        "parameters" : [ {
+          "name" : "partnerId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PartnerContactPhoneRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PartnerContactPhoneView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/notification-settings" : {
       "get" : {
         "tags" : [ "notification-controller" ],
@@ -4282,7 +4519,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/SettingsRequest"
+                "$ref" : "#/components/schemas/NotificationSettingsRequest"
               }
             }
           },
@@ -12766,7 +13003,7 @@
       "get" : {
         "tags" : [ "public-partner-controller" ],
         "summary" : "One store of the directory",
-        "description" : "Public. The same item GET /api/v1/public/stores lists for this store, for a store that list would show (an active store of an active partner), with the tier in force today, the partner's id and rating, the weekly hours and whatsappPhone. lat and lng come together and fill distanceMeters; without them it is null. 404 STORE_NOT_FOUND for an unknown id and for a store the list never shows (suspended, pending, or of a partner that is not active). 400 INVALID_QUERY for one of lat/lng alone, a value out of range, or an id that is not a UUID. Not cached, like the list.",
+        "description" : "Public. The same item GET /api/v1/public/stores lists for this store, for a store that list would show (an active store of an active partner), with the tier in force today, the partner's id and rating, the weekly hours and whatsappPhone (the partner's own contact phone in E.164, null when it has none). lat and lng come together and fill distanceMeters; without them it is null. 404 STORE_NOT_FOUND for an unknown id and for a store the list never shows (suspended, pending, or of a partner that is not active). 400 INVALID_QUERY for one of lat/lng alone, a value out of range, or an id that is not a UUID. Not cached, like the list.",
         "operationId" : "publicStore",
         "parameters" : [ {
           "name" : "storeId",
@@ -17873,6 +18110,83 @@
         }
       }
     },
+    "/api/v1/admin/messages/audience" : {
+      "get" : {
+        "tags" : [ "notification-controller" ],
+        "operationId" : "audienceSize",
+        "parameters" : [ {
+          "name" : "audience",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PARTNERS", "MEMBERS" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AudienceSize"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/members/{memberId}" : {
       "get" : {
         "tags" : [ "membership-admin-controller" ],
@@ -19332,6 +19646,26 @@
         },
         "required" : [ "permissions" ]
       },
+      "PartnerContactPhoneRequest" : {
+        "type" : "object",
+        "properties" : {
+          "partnerContactPhone" : {
+            "type" : [ "string", "null" ],
+            "example" : "0944123456",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        }
+      },
+      "PartnerContactPhoneView" : {
+        "type" : "object",
+        "properties" : {
+          "partnerContactPhone" : {
+            "type" : [ "string", "null" ],
+            "example" : "+963944123456"
+          }
+        }
+      },
       "PushSettingsBody" : {
         "type" : "object",
         "properties" : {
@@ -19900,6 +20234,34 @@
         },
         "required" : [ "discountPercent" ]
       },
+      "NotificationSettingsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "changes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SettingChange"
+            },
+            "maxItems" : 50,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "changes" ]
+      },
+      "SettingChange" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0
+          },
+          "enabled" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "enabled", "kind" ]
+      },
       "SettingView" : {
         "type" : "object",
         "properties" : {
@@ -19908,7 +20270,7 @@
           },
           "audience" : {
             "type" : "string",
-            "enum" : [ "MEMBER", "PARTNER" ]
+            "enum" : [ "MEMBER", "PARTNER", "ADMIN" ]
           },
           "enabled" : {
             "type" : "boolean"
@@ -21628,6 +21990,13 @@
             "type" : "string",
             "maxLength" : 64,
             "minLength" : 0
+          },
+          "partnerContactPhone" : {
+            "type" : [ "string", "null" ],
+            "description" : "Optional. The partner's own contact phone, the number the member app opens on WhatsApp (not the login phone and not the first store's contactPhone). Typed as a Syrian number or with a country code; stored as E.164. Null or blank: none. 400 INVALID_PHONE_NUMBER when invalid.",
+            "example" : "0944123456",
+            "maxLength" : 64,
+            "minLength" : 0
           }
         },
         "required" : [ "addressId", "categoryId", "cityId", "discountPercent", "phone", "pin", "storeName", "userName" ]
@@ -22227,7 +22596,7 @@
           },
           "whatsappPhone" : {
             "type" : [ "string", "null" ],
-            "description" : "The store's contact phone in E.164 form, ready for https://wa.me/ (without the plus). Null when the store has no contact phone or it is not a valid number. Never the partner's login phone.",
+            "description" : "The partner's own contact phone in E.164 form, ready for https://wa.me/ (without the plus). Null when the partner has none. Never the partner's login phone and not the store's contactPhone.",
             "example" : "+963944123456"
           },
           "cityId" : {
@@ -22785,6 +23154,11 @@
           "distanceMeters" : {
             "type" : [ "integer", "null" ],
             "format" : "int32"
+          },
+          "whatsappPhone" : {
+            "type" : [ "string", "null" ],
+            "description" : "The partner's own contact phone in E.164 form, ready for https://wa.me/ (without the plus). Null when the partner has none.",
+            "example" : "+963944123456"
           }
         }
       },
@@ -23198,6 +23572,11 @@
           "pointsPercent" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "partnerContactPhone" : {
+            "type" : [ "string", "null" ],
+            "description" : "The partner's own contact phone in E.164 (the WhatsApp number); null while it has none. The stores keep their own contactPhone.",
+            "example" : "+963944123456"
           }
         }
       },
@@ -24126,6 +24505,11 @@
           "pointsPercent" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "partnerContactPhone" : {
+            "type" : [ "string", "null" ],
+            "description" : "The partner's own contact phone in E.164 (the WhatsApp number); null while it has none.",
+            "example" : "+963944123456"
           }
         }
       },
@@ -24224,6 +24608,19 @@
           "createdAt" : {
             "type" : "string",
             "format" : "date-time"
+          }
+        }
+      },
+      "AudienceSize" : {
+        "type" : "object",
+        "properties" : {
+          "audience" : {
+            "type" : "string",
+            "enum" : [ "PARTNERS", "MEMBERS" ]
+          },
+          "accounts" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },

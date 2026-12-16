@@ -66,7 +66,9 @@ class NotificationsRepository {
     // family account): a family account's inbox shows the defaults, unsaved.
     final Future<spring.PushSettingsBody>? settings = isFamilyMemberSession(session)
         ? null
-        : _call((client) => client.notificationController.readPushSettings());
+        : _call((client) => client.notificationController.readPushSettings())
+            // Counted from the request, so waiting for the page never adds to it.
+            .timeout(const Duration(seconds: 5));
     // Observed below; this keeps an early settings failure from going unhandled.
     settings?.ignore();
 
@@ -79,8 +81,16 @@ class NotificationsRepository {
       if (!paging || error.code != 'INVALID_CURSOR') rethrow;
       page = await week();
     }
-    final preferences =
-        settings == null ? JovxNotificationPreferences.fromJson(const {}) : _preferences(await settings);
+    JovxNotificationPreferences? preferences;
+    if (settings == null) {
+      preferences = JovxNotificationPreferences.fromJson(const {});
+    } else {
+      try {
+        preferences = _preferences(await settings);
+      } catch (_) {
+        // The inbox does not wait for, or fail with, its settings.
+      }
+    }
     return JovxNotificationsSnapshot(
       unread: _remember(page.unread, session),
       preferences: preferences,

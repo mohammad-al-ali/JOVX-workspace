@@ -134,15 +134,19 @@ public final class NotificationRepository {
     return result;
   }
 
-  /** Due rows, locked so parallel dispatchers never send the same notification twice. */
+  /**
+   * Due rows, locked so parallel dispatchers never send the same notification twice. A cancellation request,
+   * which has a deadline, goes first; administration messages, which may go to everyone at once, go last, so
+   * they never hold back a receipt or a reply.
+   */
   public List<Pending> lockDue(Instant now, int limit) {
     return jdbc.query("SELECT o.notification_id,n.account_id,n.kind,n.title,n.body,n.data::text,o.attempts,o.last_error,n.read_at IS NOT NULL"
             + " FROM notification_outbox o JOIN notifications n ON n.id=o.notification_id"
-            + " WHERE o.status='PENDING' AND o.next_attempt_at<=? ORDER BY o.next_attempt_at LIMIT ?"
-            + " FOR UPDATE OF o SKIP LOCKED",
+            + " WHERE o.status='PENDING' AND o.next_attempt_at<=? ORDER BY CASE WHEN n.kind=? THEN 0 WHEN n.kind IN (?,?) THEN 2 ELSE 1 END,"
+            + "o.next_attempt_at LIMIT ? FOR UPDATE OF o SKIP LOCKED",
         (r, i) -> new Pending(uuid(r, 1), uuid(r, 2), r.getString(3), r.getString(4), r.getString(5),
             map(r.getString(6)), r.getInt(7), r.getString(8), r.getBoolean(9)),
-        ts(now), limit);
+        ts(now), Notifier.SALE_CANCEL_REQUESTED, Notifier.MEMBER_MESSAGE, Notifier.ADMIN_MESSAGE, limit);
   }
 
   public void finish(UUID notification, OutboxStatus status, int attempts, String error, Instant now) {
@@ -253,6 +257,11 @@ public final class NotificationRepository {
 
   public void deleteToken(UUID account, String token) {
     jdbc.update("DELETE FROM device_tokens WHERE token=? AND account_id=?", token, account.toString());
+  }
+
+  /** Every phone of the account. */
+  public void deleteTokens(UUID account) {
+    jdbc.update("DELETE FROM device_tokens WHERE account_id=?", account.toString());
   }
 
   public void forgetToken(String token) {

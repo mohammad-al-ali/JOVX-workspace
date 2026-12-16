@@ -28,6 +28,9 @@ class ListedPartner {
   final int storeCount;
   final String tier;
 
+  /// The WhatsApp number of the partner (E.164), null while none is set.
+  final String? contactPhone;
+
   const ListedPartner({
     required this.id,
     required this.name,
@@ -37,6 +40,7 @@ class ListedPartner {
     this.discountPercent,
     this.storeCount = 0,
     this.tier = '',
+    this.contactPhone,
   });
 
   ListedPartner withStatus(PartnerStatus next) => ListedPartner(
@@ -48,6 +52,19 @@ class ListedPartner {
     discountPercent: discountPercent,
     storeCount: storeCount,
     tier: tier,
+    contactPhone: contactPhone,
+  );
+
+  ListedPartner withContactPhone(String? next) => ListedPartner(
+    id: id,
+    name: name,
+    ownerName: ownerName,
+    phone: phone,
+    status: status,
+    discountPercent: discountPercent,
+    storeCount: storeCount,
+    tier: tier,
+    contactPhone: next,
   );
 }
 

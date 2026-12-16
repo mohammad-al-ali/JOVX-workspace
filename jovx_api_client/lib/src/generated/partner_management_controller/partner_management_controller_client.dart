@@ -10,8 +10,8 @@ import 'package:retrofit/retrofit.dart'
         Extras,
         CancelRequest,
         PUT,
-        POST,
         GET,
+        POST,
         ParseErrorLogger,
         Body,
         Headers,
@@ -25,6 +25,9 @@ import '../employee_controller/models/employee_view.dart'
 import 'models/discount_request.dart' show DiscountRequest;
 import 'models/employee_admin_status_request.dart'
     show EmployeeAdminStatusRequest;
+import 'models/partner_contact_phone_request.dart'
+    show PartnerContactPhoneRequest;
+import 'models/partner_contact_phone_view.dart' show PartnerContactPhoneView;
 import 'models/partner_detail.dart' show PartnerDetail;
 import 'models/partner_status_request.dart' show PartnerStatusRequest;
 import 'models/partner_summary.dart' as models show PartnerSummary;
@@ -216,6 +219,118 @@ abstract class PartnerManagementControllerClient {
     Options? options,
     @Path('storeId') required String storeId,
     @Body() required StoreHoursRequest body,
+  });
+  Future<PartnerContactPhoneView> _ownPartnerContactPhoneWithOptions({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/v1/partner/contact-phone",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return PartnerContactPhoneView.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  /// The partner's own contact phone
+  ///
+  /// Partner owner only. partnerContactPhone is E.164, or null while none is set.
+  @GET('/api/v1/partner/contact-phone')
+  Future<PartnerContactPhoneView> ownPartnerContactPhone({
+    @Extras()
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    @CancelRequest() CancelToken? cancelToken,
+    Options? options,
+  });
+  Future<PartnerContactPhoneView> _setOwnPartnerContactPhoneWithOptions({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required PartnerContactPhoneRequest body,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "PUT",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry
+            in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/v1/partner/contact-phone",
+      options: _options,
+      data: convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+    return PartnerContactPhoneView.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  /// Set, change or clear the partner's own contact phone
+  ///
+  /// Partner owner only, for its own partner. The number members open on WhatsApp: typed as a Syrian number or with a country code, stored as E.164; null or blank clears it. The answer carries the stored form. Errors: 400 INVALID_PHONE_NUMBER or INVALID_REQUEST, 403.
+  @PUT('/api/v1/partner/contact-phone')
+  @Headers({'Content-Type': 'application/json'})
+  Future<PartnerContactPhoneView> setOwnPartnerContactPhone({
+    @Extras()
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    @CancelRequest() CancelToken? cancelToken,
+    Options? options,
+    @Body() required PartnerContactPhoneRequest body,
   });
   Future<void> _setPartnerTierWithOptions({
     Map<String, Object?> extra = const {
@@ -702,6 +817,69 @@ abstract class PartnerManagementControllerClient {
     @Path('partnerId') required String partnerId,
     @Body() required DiscountRequest body,
   });
+  Future<PartnerContactPhoneView> _setPartnerContactPhoneWithOptions({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String partnerId,
+    required PartnerContactPhoneRequest body,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "PUT",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry
+            in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/v1/admin/partners/" + partnerId.toString() + "/contact-phone",
+      options: _options,
+      data: convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+    return PartnerContactPhoneView.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  /// Set, change or clear a partner's own contact phone
+  ///
+  /// The partner's own WhatsApp number, not its login phone and not a store's contactPhone. partnerContactPhone is typed as a Syrian number or with a country code and stored as E.164; null or blank clears it, and then the member app shows no WhatsApp button. The answer carries the stored form. Errors: 400 INVALID_PHONE_NUMBER or INVALID_REQUEST, 403, 404 PARTNER_NOT_FOUND.
+  @PUT('/api/v1/admin/partners/{partnerId}/contact-phone')
+  @Headers({'Content-Type': 'application/json'})
+  Future<PartnerContactPhoneView> setPartnerContactPhone({
+    @Extras()
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    @CancelRequest() CancelToken? cancelToken,
+    Options? options,
+    @Path('partnerId') required String partnerId,
+    @Body() required PartnerContactPhoneRequest body,
+  });
   Future<StoreCreatedResponse> _ownAddStoreWithOptions({
     Map<String, Object?> extra = const {
       "openapi.servers": [
@@ -1167,6 +1345,67 @@ class _PartnerManagementControllerClientWithOptions
   }
 
   @override
+  Future<PartnerContactPhoneView> ownPartnerContactPhone({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+  }) {
+    return options == null
+        ? super.ownPartnerContactPhone(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+          )
+        : _ownPartnerContactPhoneWithOptions(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+          );
+  }
+
+  @override
+  Future<PartnerContactPhoneView> setOwnPartnerContactPhone({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required PartnerContactPhoneRequest body,
+  }) {
+    return options == null
+        ? super.setOwnPartnerContactPhone(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            body: body,
+          )
+        : _setOwnPartnerContactPhoneWithOptions(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            body: body,
+          );
+  }
+
+  @override
   Future<void> setPartnerTier({
     Map<String, Object?> extra = const {
       "openapi.servers": [
@@ -1450,6 +1689,41 @@ class _PartnerManagementControllerClientWithOptions
             body: body,
           )
         : _discountWithOptions(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            partnerId: partnerId,
+            body: body,
+          );
+  }
+
+  @override
+  Future<PartnerContactPhoneView> setPartnerContactPhone({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String partnerId,
+    required PartnerContactPhoneRequest body,
+  }) {
+    return options == null
+        ? super.setPartnerContactPhone(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            partnerId: partnerId,
+            body: body,
+          )
+        : _setPartnerContactPhoneWithOptions(
             extra: extra,
             cancelToken: cancelToken,
             options: options,

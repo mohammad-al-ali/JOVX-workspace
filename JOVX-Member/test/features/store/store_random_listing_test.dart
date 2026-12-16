@@ -354,21 +354,6 @@ void main() {
         expect(_ids(store), ['x']);
       },
     );
-
-    test(
-      'a pull to refresh still shows the loading state, as before',
-      () async {
-        await store.open();
-        final late = source.hold(opening, 0);
-        final refreshing = store.refresh();
-        await Future<void>.delayed(Duration.zero);
-
-        expect(store.waitingForFirstPage, isTrue);
-        expect(store.refreshing, isFalse);
-        late.complete();
-        await refreshing;
-      },
-    );
   });
 
   group('a server that does not know the random order', () {

@@ -381,13 +381,33 @@ void main() {
         whatsappPhone: '+963944123456',
       );
 
-      testWidgets('shows only when the loaded store has a WhatsApp phone', (
-        t,
-      ) async {
+      testWidgets('shows only when the loaded store carries the partner\'s '
+          'WhatsApp phone', (t) async {
         places.answer = withPhone;
         await pump(t);
         expect(find.byKey(const Key('product-whatsapp')), findsOneWidget);
         expect(find.text('واتساب'), findsOneWidget);
+      });
+
+      testWidgets('another store of the same partner opens the same number', (
+        t,
+      ) async {
+        places.answer = withPhone;
+        await pump(t);
+        await t.tap(find.byKey(const Key('product-whatsapp')));
+        await t.pump();
+        places.answer = const DirectoryStore(
+          id: 's2',
+          name: 'فرع المزة',
+          cityName: 'دمشق',
+          whatsappPhone: '+963944123456',
+          partnerId: 'p1',
+        );
+        await pump(t);
+        await t.tap(find.byKey(const Key('product-whatsapp')));
+        await t.pump();
+        expect(launched.map((uri) => uri.path).toSet(), {'/963944123456'});
+        expect(launched, hasLength(2));
       });
 
       testWidgets('no phone, no button', (t) async {
