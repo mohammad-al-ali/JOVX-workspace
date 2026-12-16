@@ -59,6 +59,7 @@ what they should see, and what to send back. The owner is not a DevOps specialis
 | Area | Decision |
 |---|---|
 | Server | `https://jovx-backend-sy.onrender.com` |
+| Partner branches | One store per partner (2026-12-16). The partner page shows a single place titled «الموقع», never a list or «الموقع والفروع»; no screen offers adding a branch. The server refuses a second store with `409 PARTNER_STORE_EXISTS`. |
 | Money | Whole SYP. The old "100 units = 1 SYP" rule is removed; no division by 100. |
 | Home header | Greeting rows removed. Savings panel is full-bleed at the top and keeps the JOVX logo. |
 | Savings card | Tabs "توفيري" (account owner only) and "توفير عائلتي" (whole family including me). Points row stays fixed under both. Straight capsule progress bar, full when savings reach the price paid for the card; hidden when there is no price. No "remaining amount" figure. |
