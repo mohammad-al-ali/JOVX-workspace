@@ -158,6 +158,34 @@ void main() {
       expect(find.textContaining('مخبز الأمل'), findsWidgets);
     });
 
+    testWidgets('the optional WhatsApp contact phone is labelled and sent as typed', (tester) async {
+      tester.view.physicalSize = const Size(900, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final registration = _FakeRegistration();
+      await openForm(tester, registration);
+      expect(find.widgetWithText(TextField, 'رقم تواصل الشريك (واتساب) - اختياري'), findsOneWidget);
+      expect(find.textContaining('وليس رقم الدخول'), findsOneWidget);
+      await fill(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'رقم تواصل الشريك (واتساب) - اختياري'), ' 0955111222 ');
+      await tester.tap(find.text('إنشاء الشريك'));
+      await tester.pumpAndSettle();
+      expect(registration.sent!.contactPhone, ' 0955111222 ');
+      expect(registration.sent!.phone, '0944123456');
+    });
+
+    testWidgets('left empty, no contact phone goes with the partner', (tester) async {
+      tester.view.physicalSize = const Size(900, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final registration = _FakeRegistration();
+      await openForm(tester, registration);
+      await fill(tester);
+      await tester.tap(find.text('إنشاء الشريك'));
+      await tester.pumpAndSettle();
+      expect(registration.sent!.contactPhone, '');
+    });
+
     testWidgets('a failed activation offers retrying only the activation', (tester) async {
       tester.view.physicalSize = const Size(900, 2400);
       tester.view.devicePixelRatio = 1;

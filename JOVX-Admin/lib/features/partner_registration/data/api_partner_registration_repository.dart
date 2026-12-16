@@ -44,6 +44,8 @@ final class ApiPartnerRegistrationRepository implements PartnerRegistrationRepos
           cityId: partner.cityId,
           addressId: partner.addressId,
           addressDetails: partner.addressDetails.trim().isEmpty ? null : partner.addressDetails.trim(),
+          // Only trimmed: the server accepts local numbers and decides validity.
+          partnerContactPhone: partner.contactPhone.trim().isEmpty ? null : partner.contactPhone.trim(),
         ),
       );
       id = created.partnerId ?? '';

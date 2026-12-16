@@ -57,6 +57,7 @@ final class ApiPartnersListRepository implements PartnersListRepository {
       discountPercent: row.minimumDiscountPercent,
       storeCount: row.storeCount ?? stores.length,
       tier: row.tier ?? '',
+      contactPhone: (row.partnerContactPhone ?? '').trim().isEmpty ? null : row.partnerContactPhone!.trim(),
     );
   }
 }
