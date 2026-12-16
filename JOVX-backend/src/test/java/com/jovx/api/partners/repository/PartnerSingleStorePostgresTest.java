@@ -18,7 +18,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 /**
- * V42 (one store per partner, owner decisions 2026-12-16) on the isolated local PostgreSQL used by PartnerJourneyTest:
+ * V43 (one store per partner, owner decisions 2026-12-16) on the isolated local PostgreSQL used by PartnerJourneyTest:
  * a fresh database is migrated to V40, filled with a partner that has two stores (and everything that hangs on the
  * newer one), then migrated to the latest version. Skipped without JOVX_POSTGRES_TEST_ADMIN_PASSWORD_FILE.
  */

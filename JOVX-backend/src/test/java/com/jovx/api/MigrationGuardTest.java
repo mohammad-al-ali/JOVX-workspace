@@ -143,15 +143,15 @@ class MigrationGuardTest {
   }
 
   /**
-   * The server refuses a second store with {@code PARTNER_STORE_EXISTS} and relies on V42's {@code UNIQUE (partner_id)}
-   * as the last line of defence; V42 is NOT additive (it deletes the extra test stores), so it must be applied with
+   * The server refuses a second store with {@code PARTNER_STORE_EXISTS} and relies on V43's {@code UNIQUE (partner_id)}
+   * as the last line of defence; V43 is NOT additive (it deletes the extra test stores), so it must be applied with
    * `backend-migrate` before this code reaches main.
    */
   @Test
-  void theSingleStoreMigrationV42IsPresentAndCarriesTheRules() throws Exception {
-    var found = migrations().stream().filter(r -> Objects.requireNonNull(r.getFilename()).startsWith("V42__")).toList();
+  void theSingleStoreMigrationV43IsPresentAndCarriesTheRules() throws Exception {
+    var found = migrations().stream().filter(r -> Objects.requireNonNull(r.getFilename()).startsWith("V43__")).toList();
     assertEquals(1, found.size(),
-        "V42__partner_single_store.sql is missing from src/main/resources/db/postgresql: one store per partner needs it,"
+        "V43__partner_single_store.sql is missing from src/main/resources/db/postgresql: one store per partner needs it,"
             + " and `backend-migrate` must apply it before this code reaches main");
     var sql = new String(found.getFirst().getInputStream().readAllBytes(), StandardCharsets.UTF_8);
     for (String needed : List.of(
@@ -159,6 +159,6 @@ class MigrationGuardTest {
         "ALTER TABLE \"sales\" ADD CONSTRAINT \"sales_fk_store\"", "ALTER TABLE \"sale_scans\" ADD CONSTRAINT \"sale_scans_fk_store\"",
         "REFERENCES \"partner_stores\" (\"partner_id\",\"id\")", "\"products_ix_category\"",
         "\"product_favourites_ix_product\"", "\"sale_scans_ix_store\""))
-      assertTrue(sql.contains(needed), "V42 does not contain: " + needed);
+      assertTrue(sql.contains(needed), "V43 does not contain: " + needed);
   }
 }

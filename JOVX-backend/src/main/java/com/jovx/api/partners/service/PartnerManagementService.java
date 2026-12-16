@@ -254,7 +254,7 @@ public class PartnerManagementService {
 
   private StoreCreatedResponse addStore(UUID actor, Owner owner, StoreRequest request) {
     // Owner decision 2026-12-16: a partner has exactly one store. The owner row is locked by the caller, so two
-    // concurrent adds cannot both pass; V42's UNIQUE (partner_id) is the last line of defence.
+    // concurrent adds cannot both pass; V43's UNIQUE (partner_id) is the last line of defence.
     if (repository.storeCount(owner.id()) > 0) throw error(Kind.CONFLICT, "PARTNER_STORE_EXISTS");
     var data = validated(request, null);
     // A pending partner's extra stores are activated together with the partner.
