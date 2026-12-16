@@ -551,7 +551,6 @@ class PartnersScreenState extends State<PartnersScreen> {
               Text('الحالة: ${_listStrings.status(partner.status)}'),
               if (partner.discountPercent != null)
                 Text('الخصم الأدنى: ${partner.discountPercent}%'),
-              Text('عدد المتاجر: ${partner.storeCount}'),
               const SizedBox(height: 8),
               Text(_listStrings.tierHint),
             ],
@@ -803,7 +802,7 @@ class _PartnerAdminDetailsScreenState extends State<PartnerAdminDetailsScreen> {
     }
   }
 
-  Future<void> editBranch([Map<String, dynamic>? branch]) async {
+  Future<void> editBranch(Map<String, dynamic> branch) async {
     final changed = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
@@ -1106,7 +1105,7 @@ class _PartnerAdminDetailsScreenState extends State<PartnerAdminDetailsScreen> {
             children: [
               SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
               SizedBox(width: 12),
-              Text('تحميل أداء الشريك...'),
+              Expanded(child: Text('تحميل أداء الشريك...')),
             ],
           ),
         ),
@@ -1182,9 +1181,12 @@ class _PartnerAdminDetailsScreenState extends State<PartnerAdminDetailsScreen> {
             const SizedBox(height: 12),
             _metricsCard(),
             const SizedBox(height: 12),
+            // One branch per partner (owner decision 2026-12-16): it is the partner's own data, edited here;
+            // there is no list and no way to add another.
             _section(
-              'الفروع',
+              'الفرع',
               branches
+                  .take(1)
                   .map(
                     (branch) => ListTile(
                       contentPadding: EdgeInsets.zero,
@@ -1203,7 +1205,7 @@ class _PartnerAdminDetailsScreenState extends State<PartnerAdminDetailsScreen> {
                     ),
                   )
                   .toList(),
-              canManageBranches ? () => editBranch() : null,
+              null,
             ),
             const SizedBox(height: 12),
             _section(

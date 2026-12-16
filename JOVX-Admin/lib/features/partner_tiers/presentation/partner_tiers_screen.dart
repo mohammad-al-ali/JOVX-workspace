@@ -159,18 +159,19 @@ class _PartnerRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final expires = partner.expiresOn;
-    final subtitle = partner.terminated
+    // One store per partner: no store count is shown.
+    final String? subtitle = partner.terminated
         ? 'شراكة منتهية'
         : partner.tier.featured && expires != null
         ? '${tierEndsText(expires, today)} · ${tierDateText(expires)}'
-        : tierStoresText(partner.storeCount);
+        : null;
     return Card(
       key: ValueKey('partner-tier-${partner.id}'),
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         onTap: partner.terminated ? null : onTap,
         title: Text(partner.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text(subtitle),
+        subtitle: subtitle == null ? null : Text(subtitle),
         // Ratings stay open for an ended partnership: they may still need moderation.
         trailing: Row(
           mainAxisSize: MainAxisSize.min,

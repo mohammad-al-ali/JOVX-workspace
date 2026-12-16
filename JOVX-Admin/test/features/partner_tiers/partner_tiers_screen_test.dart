@@ -91,7 +91,8 @@ void main() {
     expect(find.text('عادي (1)'), findsOneWidget);
     expect(find.text('لا أحد'), findsOneWidget);
     expect(find.text('تنتهي بعد يومين · 2026-12-06'), findsOneWidget);
-    expect(find.text('فرعان'), findsOneWidget);
+    // One store per partner: a regular partner's row no longer counts branches.
+    expect(find.textContaining('فرع'), findsNothing);
     final gold = tester.getTopLeft(find.text('مطعم التقوى')).dy;
     final bronze = tester.getTopLeft(find.text('خبر')).dy;
     final regular = tester.getTopLeft(find.text('متجر جوفكس')).dy;

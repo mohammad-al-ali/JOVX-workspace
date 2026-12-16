@@ -238,27 +238,6 @@ class AdminRepository {
     },
   );
 
-  Future<Map<String, dynamic>> createBranch(
-    String partnerId, {
-    required String name,
-    String city = '',
-    String address = '',
-    double? latitude,
-    double? longitude,
-  }) => api.function(
-    'admin-partners',
-    method: 'POST',
-    body: {
-      'action': 'create_branch',
-      'partner_id': partnerId,
-      'name': name,
-      'city': city,
-      'address': address,
-      'latitude': ?latitude,
-      'longitude': ?longitude,
-    },
-  );
-
   Future<Map<String, dynamic>> updateBranch(
     String branchId, {
     String? status,

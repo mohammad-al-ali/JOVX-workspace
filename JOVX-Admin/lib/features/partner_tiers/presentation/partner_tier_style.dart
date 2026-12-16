@@ -36,14 +36,6 @@ String tierEndsText(DateTime expiresOn, DateTime today) {
   };
 }
 
-String tierStoresText(int count) => switch (count) {
-  <= 0 => 'بلا فروع',
-  1 => 'فرع واحد',
-  2 => 'فرعان',
-  <= 10 => '$count فروع',
-  _ => '$count فرعًا',
-};
-
 /// YYYY-MM-DD, always left to right.
 String tierDateText(DateTime day) =>
     '${day.year.toString().padLeft(4, '0')}-'

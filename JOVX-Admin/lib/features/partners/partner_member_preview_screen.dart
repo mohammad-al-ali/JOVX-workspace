@@ -152,9 +152,9 @@ class PartnerMemberPreviewScreen extends StatelessWidget {
           ],
           if (branches.isNotEmpty) ...[
             const SizedBox(height: 16),
-            _sectionTitle(branches.length == 1 ? 'الموقع' : 'الموقع والفروع', Icons.location_on_outlined),
+            _sectionTitle('الموقع', Icons.location_on_outlined),
             const SizedBox(height: 8),
-            ...branches.map(
+            ...branches.take(1).map(
               (branch) => Card(
                 child: ListTile(
                   leading: const Icon(Icons.location_on_outlined),

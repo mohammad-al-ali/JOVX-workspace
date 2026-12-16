@@ -452,13 +452,13 @@ class _PartnerEditScreenState extends State<PartnerEditScreen> {
 class BranchEditorScreen extends StatefulWidget {
   final AdminRepository repository;
   final String partnerId;
-  final Map<String, dynamic>? branch;
+  final Map<String, dynamic> branch;
 
   const BranchEditorScreen({
     super.key,
     required this.repository,
     required this.partnerId,
-    this.branch,
+    required this.branch,
   });
 
   @override
@@ -473,13 +473,11 @@ class _BranchEditorScreenState extends State<BranchEditorScreen> {
   LatLng? location;
   bool saving = false;
 
-  bool get editing => widget.branch != null;
-
   @override
   void initState() {
     super.initState();
-    final bRow = widget.branch ?? const <String, dynamic>{};
-    name = TextEditingController(text: s(bRow['name'], editing ? '' : 'فرع جديد'));
+    final bRow = widget.branch;
+    name = TextEditingController(text: s(bRow['name']));
     city = TextEditingController(text: s(bRow['city']));
     address = TextEditingController(text: s(bRow['address']));
     status = s(bRow['status'], 'active');
@@ -512,30 +510,19 @@ class _BranchEditorScreenState extends State<BranchEditorScreen> {
     }
     setState(() => saving = true);
     try {
-      if (editing) {
-        await widget.repository.updateBranch(
-          s(widget.branch!['id']),
-          name: name.text.trim(),
-          city: city.text.trim(),
-          address: address.text.trim(),
-          status: status,
-          latitude: location?.latitude,
-          longitude: location?.longitude,
-          clearLatitude: location == null,
-          clearLongitude: location == null,
-        );
-      } else {
-        await widget.repository.createBranch(
-          widget.partnerId,
-          name: name.text.trim(),
-          city: city.text.trim(),
-          address: address.text.trim(),
-          latitude: location?.latitude,
-          longitude: location?.longitude,
-        );
-      }
+      await widget.repository.updateBranch(
+        s(widget.branch['id']),
+        name: name.text.trim(),
+        city: city.text.trim(),
+        address: address.text.trim(),
+        status: status,
+        latitude: location?.latitude,
+        longitude: location?.longitude,
+        clearLatitude: location == null,
+        clearLongitude: location == null,
+      );
       if (!mounted) return;
-      showAdminSnack(context, editing ? 'تم تحديث الفرع.' : 'تم إنشاء الفرع.');
+      showAdminSnack(context, 'تم تحديث الفرع.');
       Navigator.pop(context, true);
     } on AdminApiException catch (error) {
       if (mounted) showAdminSnack(context, adminErrorText(error), error: true);
@@ -547,7 +534,7 @@ class _BranchEditorScreenState extends State<BranchEditorScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(editing ? 'تعديل الفرع' : 'إضافة فرع')),
+      appBar: AppBar(title: const Text('تعديل الفرع')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -557,8 +544,7 @@ class _BranchEditorScreenState extends State<BranchEditorScreen> {
           const SizedBox(height: 12),
           TextField(controller: address, minLines: 2, maxLines: 3, decoration: const InputDecoration(labelText: 'العنوان')),
           const SizedBox(height: 12),
-          if (editing)
-            DropdownButtonFormField<String>(
+          DropdownButtonFormField<String>(
               initialValue: {'active', 'suspended', 'closed'}.contains(status) ? status : 'active',
               decoration: const InputDecoration(labelText: 'حالة الفرع'),
               items: const [
