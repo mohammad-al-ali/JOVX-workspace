@@ -7,9 +7,6 @@ void main() {
     final review = File(
       'lib/features/members/membership_review_screen.dart',
     ).readAsStringSync();
-    final notifications = File(
-      'lib/features/notifications/notifications_admin_screen.dart',
-    ).readAsStringSync();
     final partners = File(
       'lib/features/partners/partners_screen.dart',
     ).readAsStringSync();
@@ -21,7 +18,6 @@ void main() {
     ).readAsStringSync();
 
     expect(review, contains('AdminFilterStrip('));
-    expect(notifications, contains('AdminFilterStrip('));
     expect(partners, contains('PIN مؤقت من 6 أرقام'));
     expect(partners, contains("counterText: ''"));
     expect(cards, contains('class _CardInventoryRef extends StatelessWidget'));

@@ -149,7 +149,7 @@ class NotificationEventHttpTest {
 
   @Test
   void onlyInboxRolesReportEvents() throws Exception {
-    for (String role : List.of("SUPER_ADMIN", "ADMIN", "PARTNER_EMPLOYEE", "ADMIN_EMPLOYEE"))
+    for (String role : List.of("PARTNER_EMPLOYEE", "ADMIN_EMPLOYEE"))
       assertError(403, "FORBIDDEN", send("POST", path, opened, token(role, "notification.manage")));
     verifyNoInteractions(repository);
   }

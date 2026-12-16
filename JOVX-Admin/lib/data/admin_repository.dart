@@ -58,40 +58,6 @@ class AdminRepository {
 
   AdminRepository._(this.api, this.sessions);
 
-  // Shared Admin push registration is hosted by this legacy endpoint.
-  // Keep it for grocery, support, membership, and store notifications.
-  Future<void> registerPushDevice(
-    String token, {
-    String platform = 'android',
-    String? deviceId,
-    String? appVersion,
-    String locale = 'ar',
-    String? timezone,
-  }) async {
-    await api.function(
-      'admin-delivery-ops',
-      method: 'POST',
-      body: {
-        'action': 'register_push_device',
-        'token': token,
-        'platform': platform,
-        'device_id': deviceId,
-        'app_version': appVersion,
-        'locale': locale,
-        'timezone': timezone,
-        'notifications_enabled': true,
-      },
-    );
-  }
-
-  Future<void> unregisterPushDevice(String token) async {
-    await api.function(
-      'admin-delivery-ops',
-      method: 'POST',
-      body: {'action': 'unregister_push_device', 'token': token},
-    );
-  }
-
   Future<Map<String, dynamic>> loadSection(
     String section, {
     String query = '',
@@ -1343,59 +1309,4 @@ class AdminRepository {
     method: 'POST',
     body: {'action': 'claim', 'claim_token': token.trim()},
   );
-
-  Future<Map<String,dynamic>> notificationPartners(int offset) => api.function('admin-notifications', method:'GET', query:{'mode':'partners','offset':'$offset'});
-
-  Future<Map<String, dynamic>> notificationsOverview() =>
-      api.function('admin-notifications', method: 'GET');
-
-  Future<Map<String, dynamic>> createNotificationCampaign({
-    required String name,
-    required String title,
-    required String body,
-    required String category,
-    required String audienceType,
-    required String actionType,
-    String actionValue = '',
-    String priority = 'normal',
-    String type = 'manual',
-    Map<String, dynamic> audience = const {},
-    String imageUrl = '',
-    DateTime? scheduledAt,
-    DateTime? expiresAt,
-  }) => api.function(
-    'admin-notifications',
-    method: 'POST',
-    body: {
-      'action': 'create_campaign',
-      'name': name.trim(),
-      'title': title.trim(),
-      'body': body.trim(),
-      'category': category,
-      'audience_type': audienceType,
-      'audience': audience,
-      'action_type': actionType,
-      'action_value': actionValue.trim(),
-      'priority': priority,
-      'type': type,
-      'image_url': imageUrl.trim(),
-      'scheduled_at': scheduledAt?.toUtc().toIso8601String(),
-      'expires_at': expiresAt?.toUtc().toIso8601String(),
-    },
-  );
-
-  Future<Map<String, dynamic>> dispatchNotificationCampaign(
-    String campaignId,
-  ) => api.function(
-    'admin-notifications',
-    method: 'POST',
-    body: {'action': 'dispatch', 'campaign_id': campaignId},
-  );
-
-  Future<Map<String, dynamic>> cancelNotificationCampaign(String campaignId) =>
-      api.function(
-        'admin-notifications',
-        method: 'POST',
-        body: {'action': 'cancel', 'campaign_id': campaignId},
-      );
 }

@@ -6,7 +6,8 @@ part 'setting_view_audience.freezed.dart';
 
 enum SettingViewAudienceValue {
   member("MEMBER"),
-  partner("PARTNER");
+  partner("PARTNER"),
+  admin("ADMIN");
 
   const SettingViewAudienceValue(this.value);
   final String value;
@@ -20,6 +21,7 @@ sealed class SettingViewAudience {
   static const partner = SettingViewAudienceKnown(
     SettingViewAudienceValue.partner,
   );
+  static const admin = SettingViewAudienceKnown(SettingViewAudienceValue.admin);
   factory SettingViewAudience.fromJson(Object? json) {
     if (!(json is String)) {
       throw ArgumentError.value(json, "SettingViewAudience");

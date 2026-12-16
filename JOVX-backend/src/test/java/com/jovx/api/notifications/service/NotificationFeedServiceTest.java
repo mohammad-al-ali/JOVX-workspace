@@ -139,7 +139,7 @@ class NotificationFeedServiceTest {
 
   @Test
   void rolesWithoutAnInboxReadNoWeek() {
-    for (String role : List.of("SUPER_ADMIN", "ADMIN", "PARTNER_EMPLOYEE")) {
+    for (String role : List.of("PARTNER_EMPLOYEE", "ADMIN_EMPLOYEE")) {
       var refused = assertThrows(DomainException.class,
           () -> service.weekly(actor, sid, role, 0, null, null, 30));
       assertEquals(Kind.FORBIDDEN, refused.kind());

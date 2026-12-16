@@ -4282,7 +4282,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/SettingsRequest"
+                "$ref" : "#/components/schemas/NotificationSettingsRequest"
               }
             }
           },
@@ -17869,6 +17869,83 @@
         }
       }
     },
+    "/api/v1/admin/messages/audience" : {
+      "get" : {
+        "tags" : [ "notification-controller" ],
+        "operationId" : "audienceSize",
+        "parameters" : [ {
+          "name" : "audience",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PARTNERS", "MEMBERS" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AudienceSize"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/members/{memberId}" : {
       "get" : {
         "tags" : [ "membership-admin-controller" ],
@@ -19896,6 +19973,34 @@
         },
         "required" : [ "discountPercent" ]
       },
+      "NotificationSettingsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "changes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SettingChange"
+            },
+            "maxItems" : 50,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "changes" ]
+      },
+      "SettingChange" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0
+          },
+          "enabled" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "enabled", "kind" ]
+      },
       "SettingView" : {
         "type" : "object",
         "properties" : {
@@ -19904,7 +20009,7 @@
           },
           "audience" : {
             "type" : "string",
-            "enum" : [ "MEMBER", "PARTNER" ]
+            "enum" : [ "MEMBER", "PARTNER", "ADMIN" ]
           },
           "enabled" : {
             "type" : "boolean"
@@ -24220,6 +24325,19 @@
           "createdAt" : {
             "type" : "string",
             "format" : "date-time"
+          }
+        }
+      },
+      "AudienceSize" : {
+        "type" : "object",
+        "properties" : {
+          "audience" : {
+            "type" : "string",
+            "enum" : [ "PARTNERS", "MEMBERS" ]
+          },
+          "accounts" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },

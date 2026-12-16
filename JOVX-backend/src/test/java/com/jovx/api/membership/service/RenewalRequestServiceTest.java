@@ -18,6 +18,8 @@ import com.jovx.api.security.api.AdministrationAccess;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import com.jovx.api.notifications.api.AdminNotifier;
+import com.jovx.api.notifications.api.Notifier;
 import java.util.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,11 +37,12 @@ class RenewalRequestServiceTest {
   final ActorAccess actors = mock(ActorAccess.class);
   final AdministrationAccess access = mock(AdministrationAccess.class);
   final AccountDirectory directory = mock(AccountDirectory.class);
+  final AdminNotifier admins = mock(AdminNotifier.class);
   RenewalRequestService service;
 
   @BeforeEach
   void setUp() {
-    service = new RenewalRequestService(requests, memberships, renewals, actors, access, directory,
+    service = new RenewalRequestService(requests, memberships, renewals, actors, access, directory, admins,
         new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.fixed(NOW, ZoneOffset.UTC));
     var row = new Member(member, "JX-1042", plan.id(), Instant.parse("2026-07-15T10:00:00Z"), EXPIRES);
     when(memberships.member(member)).thenReturn(Optional.of(row));
@@ -96,6 +99,19 @@ class RenewalRequestServiceTest {
         && r.previousExpiresAt().equals(EXPIRES) && r.status() == RenewalStatus.PENDING && r.requestedAt().equals(NOW)));
     assertEquals(RenewalStatus.PENDING, view.status());
     verifyNoInteractions(renewals);
+  }
+
+  @Test
+  void aNewRequestTellsTheStaffWhoManageMembersButARetryDoesNot() {
+    var view = service.request(member, sid, new CreateRenewalRequest(UUID.randomUUID(), EXPIRES, 190000L));
+    verify(admins).toHolders(eq("member.manage"), isNull(), eq(Notifier.ADMIN_RENEWAL_REQUESTED), any(), any(),
+        eq(Map.of("requestId", view.id().toString())), eq(NOW));
+
+    reset(admins);
+    var first = request(RenewalStatus.PENDING);
+    when(requests.pending(member)).thenReturn(Optional.of(first));
+    service.request(member, sid, new CreateRenewalRequest(UUID.randomUUID(), EXPIRES, 190000L));
+    verifyNoInteractions(admins);
   }
 
   @Test

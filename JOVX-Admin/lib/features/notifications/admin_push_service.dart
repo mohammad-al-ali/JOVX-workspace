@@ -6,9 +6,8 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
-import '../../core/config/admin_config.dart';
 import '../../core/navigation/admin_destination.dart';
-import '../../data/admin_repository.dart';
+import '../admin_notifications/domain/admin_notifications.dart';
 
 const AndroidNotificationChannel _adminImportantChannel = AndroidNotificationChannel(
   'jovx_important',
@@ -47,7 +46,7 @@ class AdminPushService {
 
   Map<String, dynamic>? _pendingTapPayload;
 
-  AdminRepository? _repository;
+  AdminNotificationsRepository? _devices;
   bool _initialized = false;
   Future<void>? _initializeFuture;
   bool _localReady = false;
@@ -101,8 +100,8 @@ class AdminPushService {
     }
   }
 
-  Future<void> register(AdminRepository repository) async {
-    _repository = repository;
+  Future<void> register(AdminNotificationsRepository devices) async {
+    _devices = devices;
     if (!_initialized) await initialize();
     if (!_initialized) return;
     try {
@@ -119,26 +118,23 @@ class AdminPushService {
   }
 
   Future<void> unregister() async {
-    final repo = _repository;
+    final devices = _devices;
     final token = _token;
-    _repository = null;
-    if (repo == null || token.isEmpty) return;
+    _devices = null;
+    if (devices == null || token.isEmpty) return;
     try {
-      await repo.unregisterPushDevice(token);
+      await devices.forgetDevice(token);
     } catch (_) {}
   }
 
   Future<void> _registerTokenIfPossible() async {
-    final repo = _repository;
+    final devices = _devices;
     final token = _token.trim();
-    if (repo == null || token.length < 20) return;
+    if (devices == null || token.length < 20) return;
     try {
-      await repo.registerPushDevice(
+      await devices.registerDevice(
         token,
-        platform: defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
-        appVersion: AdminConfig.appVersion,
-        locale: 'ar',
-        timezone: DateTime.now().timeZoneName,
+        ios: defaultTargetPlatform == TargetPlatform.iOS,
       );
     } catch (_) {}
   }

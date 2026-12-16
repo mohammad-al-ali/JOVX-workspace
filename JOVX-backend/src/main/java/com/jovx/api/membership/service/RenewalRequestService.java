@@ -12,6 +12,8 @@ import com.jovx.api.security.api.AccountDirectory;
 import com.jovx.api.security.api.AccountDirectory.AccountSummary;
 import com.jovx.api.security.api.ActorAccess;
 import com.jovx.api.security.api.AdministrationAccess;
+import com.jovx.api.notifications.api.AdminNotifier;
+import com.jovx.api.notifications.api.Notifier;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
@@ -37,15 +39,16 @@ public class RenewalRequestService {
   private final ActorAccess actors;
   private final AdministrationAccess access;
   private final AccountDirectory directory;
+  private final AdminNotifier admins;
   private final TransactionTemplate tx;
   private final Clock clock;
 
   public RenewalRequestService(
       RenewalRequestRepository requests, MembershipRepository memberships, MembershipAdminService renewals,
-      ActorAccess actors, AdministrationAccess access, AccountDirectory directory,
+      ActorAccess actors, AdministrationAccess access, AccountDirectory directory, AdminNotifier admins,
       @Qualifier("membershipTransactions") TransactionTemplate tx, Clock clock) {
     this.requests = requests; this.memberships = memberships; this.renewals = renewals; this.actors = actors;
-    this.access = access; this.directory = directory; this.tx = tx; this.clock = clock;
+    this.access = access; this.directory = directory; this.admins = admins; this.tx = tx; this.clock = clock;
   }
 
   // ---- the member ----
@@ -80,6 +83,9 @@ public class RenewalRequestService {
           plan.currency(), plan.durationMonths(), member.expiresAt(), RenewalStatus.PENDING, clock.instant(),
           null, null, null, null);
       requests.insert(request);
+      admins.toHolders(MembershipAdminService.PERMISSION, null, Notifier.ADMIN_RENEWAL_REQUESTED,
+          "طلب تجديد عضوية جديد", "عضو يطلب تجديد عضويته.", Map.of("requestId", request.id().toString()),
+          clock.instant());
       return memberView(request);
     });
   }

@@ -4,6 +4,8 @@ import static com.jovx.api.support.service.SupportRules.*;
 
 import com.jovx.api.common.DomainException.Kind;
 import com.jovx.api.membership.api.MemberRecords;
+import com.jovx.api.notifications.api.AdminNotifier;
+import com.jovx.api.notifications.api.Notifier;
 import com.jovx.api.notifications.api.SupportReplyReads;
 import com.jovx.api.security.api.ActorAccess;
 import com.jovx.api.support.dto.SupportDtos.*;
@@ -34,13 +36,15 @@ public class MemberSupportService {
   private final ActorAccess actors;
   private final MemberRecords members;
   private final SupportReplyReads replyNotices;
+  private final AdminNotifier admins;
   private final TransactionTemplate tx;
   private final Clock clock;
 
   public MemberSupportService(SupportRepository repository, ActorAccess actors, MemberRecords members,
-      SupportReplyReads replyNotices, @Qualifier("supportTransactions") TransactionTemplate tx, Clock clock) {
+      SupportReplyReads replyNotices, AdminNotifier admins,
+      @Qualifier("supportTransactions") TransactionTemplate tx, Clock clock) {
     this.repository = repository; this.actors = actors; this.members = members; this.replyNotices = replyNotices;
-    this.tx = tx; this.clock = clock;
+    this.admins = admins; this.tx = tx; this.clock = clock;
   }
 
   /** Newest activity first; the page is clamped to 1..100. */
@@ -60,6 +64,12 @@ public class MemberSupportService {
       var page = page(repository, id, before, limit);
       return new SupportTicketDetailView(SupportTicketView.of(ticket), page.messages(), page.hasMore());
     });
+  }
+
+  /** Those who handle support hear that a member wrote; the notice carries the subject, never the message. */
+  private void tellSupport(Ticket ticket, Instant now) {
+    admins.toHolders(SupportAdministrationService.PERMISSION, null, Notifier.ADMIN_SUPPORT_MESSAGE,
+        "رسالة دعم جديدة", ticket.subject(), Map.of("ticketId", ticket.id().toString()), now);
   }
 
   /** Opens a ticket with its first message. A retry returns the ticket the first delivery opened. */
@@ -83,6 +93,7 @@ public class MemberSupportService {
       var message = Message.written(ticket.id(), request.requestId(), true, SenderType.MEMBER, actor, body, now);
       repository.insert(ticket);
       repository.insert(message);
+      tellSupport(ticket, now);
       return posted(ticket, message);
     });
   }
@@ -105,6 +116,7 @@ public class MemberSupportService {
       var message = Message.written(id, request.requestId(), false, SenderType.MEMBER, actor, body, now);
       repository.insert(message);
       repository.update(answered);
+      tellSupport(answered, now);
       return posted(answered, message);
     });
   }

@@ -9,6 +9,7 @@ import com.jovx.api.partners.model.PartnerTiers;
 import java.time.Clock;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Qualifier;
+import com.jovx.api.partners.api.PartnerAwaitingActivation;
 import com.jovx.api.partners.api.PartnerListingChanged;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Profile;
@@ -71,6 +72,7 @@ public class PartnerService {
           repository.insertOwner(partner, account, request.discountPercent());
           repository.insertStore(storeId, partner, store, "PENDING", clock.instant());
           repository.audit(partner, actor, "PARTNER_CREATED", clock.instant());
+          events.publishEvent(new PartnerAwaitingActivation(partner, request.storeName().strip(), actor));
           return new PartnerCreatedResponse(partner, account, storeId, "PENDING");
         });
   }

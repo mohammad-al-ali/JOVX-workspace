@@ -14,6 +14,7 @@ import 'core/theme/admin_theme.dart';
 import 'data/admin_repository.dart';
 import 'features/app_update/presentation/app_update_gate.dart';
 import 'features/app_update/presentation/app_update_strings.dart';
+import 'features/admin_notifications/admin_notifications_providers.dart';
 import 'features/auth/admin_auth_providers.dart';
 import 'features/device_unlock/data/local_auth_device_unlock.dart';
 import 'features/device_unlock/domain/device_unlock.dart';
@@ -122,7 +123,7 @@ class _AdminRootState extends ConsumerState<AdminRoot> {
           ? null
           : AdminLoginResult(identity: identity, overview: const {});
       if (login != null) {
-        unawaited(AdminPushService.instance.register(repository));
+        unawaited(AdminPushService.instance.register(ref.read(adminNotificationsRepositoryProvider)));
       }
     } on ApiFailure catch (e) {
       if (epoch == authEpoch) {
@@ -148,7 +149,10 @@ class _AdminRootState extends ConsumerState<AdminRoot> {
     if (signingOut) return;
     signingOut = true;
     authEpoch++;
-    unawaited(AdminPushService.instance.unregister());
+    // This phone stops hearing about the account before its session ends.
+    try {
+      await AdminPushService.instance.unregister().timeout(const Duration(seconds: 3));
+    } catch (_) {}
     try {
       final clearing = auth.signOut();
       if (mounted) {
@@ -259,7 +263,7 @@ class _AdminRootState extends ConsumerState<AdminRoot> {
             child: AdminLoginScreen(
               auth: auth,
               onLoggedIn: (value) {
-                unawaited(AdminPushService.instance.register(repository));
+                unawaited(AdminPushService.instance.register(ref.read(adminNotificationsRepositoryProvider)));
                 setState(() {
                   login = value;
                   error = '';
