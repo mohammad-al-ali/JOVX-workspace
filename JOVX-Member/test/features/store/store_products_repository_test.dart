@@ -502,6 +502,51 @@ void main() {
       expect([for (final p in page.sections.single.products) p.id], ['g-2']);
     });
 
+    test("a page whose sections cannot be shown does not end the list: the "
+        "server's next offset is followed", () async {
+      final (repository, _) = _api(
+        (_) => {
+          'total': 12,
+          'offset': 0,
+          'limit': 10,
+          'nextOffset': 10,
+          'sections': [
+            section(
+              'x',
+              products: [
+                {'id': 'broken'},
+              ],
+            ),
+          ],
+        },
+      );
+
+      final page = await repository.sections('c1');
+
+      expect(page.sections, isEmpty);
+      expect(page.nextOffset, 10);
+    });
+
+    test('the last page, with a section or not, says no next page', () async {
+      final (repository, _) = _api(
+        (_) => {
+          'total': 12,
+          'offset': 10,
+          'limit': 10,
+          'sections': [
+            section(
+              'x',
+              products: [
+                {'id': 'broken'},
+              ],
+            ),
+          ],
+        },
+      );
+
+      expect((await repository.sections('c1', offset: 10)).nextOffset, isNull);
+    });
+
     test(
       'an empty page ends the list, whatever next offset it names',
       () async {
