@@ -116,8 +116,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   Future<void> _openDirections(DirectoryStore store) =>
       _openLink(partnerDirectionsUri(store.name, _branchOf(store)));
 
-  /// WhatsApp on the store's contact phone, with a message that names the
-  /// product. Null when the store has no WhatsApp phone: no button.
+  /// WhatsApp on the partner's contact phone (the server puts it on the
+  /// store), with a message that names the product. Null when the partner has
+  /// none: no button.
   Uri? _whatsappUri(DirectoryStore store) =>
       whatsappUri(store.whatsappPhone, productWhatsappMessage(offer.name));
 

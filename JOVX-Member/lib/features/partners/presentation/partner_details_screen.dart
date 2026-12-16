@@ -1186,9 +1186,9 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
 
   /// The WhatsApp link of the page, or null for no button.
   ///
-  /// With Spring stores the page reads only their contact phone
-  /// (`whatsappPhone`): the nearest store that has one, else the first; none
-  /// has one, no button, whatever the old catalog says. While its own lookup
+  /// With Spring stores the page reads only the partner's contact phone,
+  /// which the server puts on each of its stores (`whatsappPhone`); no store
+  /// carries one, no button, whatever the old catalog says. While its own lookup
   /// is still on its way the page does not know yet whether Spring stores
   /// will answer, so it shows no button rather than an old number that might
   /// go. A page that ended up with no Spring stores keeps the old catalog's
@@ -1196,8 +1196,8 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
   Uri? _whatsappUri() {
     final message = partnerWhatsappMessage(signedIn: controller.loggedIn);
     if (_springStores.isNotEmpty) {
-      final store = storeForWhatsapp(_springStores);
-      return store == null ? null : whatsappUri(store.whatsappPhone, message);
+      final phone = partnerWhatsappPhone(_springStores);
+      return phone == null ? null : whatsappUri(phone, message);
     }
     if (!_storesKnown) return null;
     return whatsappUri(partner.whatsapp, message);

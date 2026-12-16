@@ -2,7 +2,7 @@ import '../../../core/localization/jovx_whatsapp_strings.dart';
 import 'partner_directory.dart';
 
 /// The WhatsApp link for [phone] with [message] ready in the chat:
-/// `https://wa.me/<digits>?text=<message>`. [phone] is a store's contact
+/// `https://wa.me/<digits>?text=<message>`. [phone] is a partner's contact
 /// number (E.164, `+963944123456`); only its digits go in the link. Null when
 /// it has no digit, so there is nothing to open.
 ///
@@ -26,22 +26,13 @@ String partnerWhatsappMessage({required bool signedIn}) => signedIn
     ? JovxWhatsappStrings.memberGreeting
     : JovxWhatsappStrings.guestGreeting;
 
-/// The store whose WhatsApp phone a partner's page uses: among the stores that
-/// have one, the nearest by the server's distance; when none of them has a
-/// distance, the first. Null when no store has a WhatsApp phone: the partner's
-/// page then has no WhatsApp button, whatever the old catalog says.
-DirectoryStore? storeForWhatsapp(List<DirectoryStore> stores) {
-  DirectoryStore? best;
+/// The WhatsApp phone of a partner, read from any of its loaded [stores]: the
+/// server puts the partner's own contact phone on every one of its stores, so
+/// the first one that has it is the number. Null when none has it: no
+/// WhatsApp button.
+String? partnerWhatsappPhone(List<DirectoryStore> stores) {
   for (final store in stores) {
-    if (whatsappUri(store.whatsappPhone, '') == null) continue;
-    if (best == null) {
-      best = store;
-      continue;
-    }
-    final distance = store.distanceMeters, bestDistance = best.distanceMeters;
-    if (distance != null && (bestDistance == null || distance < bestDistance)) {
-      best = store;
-    }
+    if (whatsappUri(store.whatsappPhone, '') != null) return store.whatsappPhone;
   }
-  return best;
+  return null;
 }
