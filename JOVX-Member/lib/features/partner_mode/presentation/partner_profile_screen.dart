@@ -7,8 +7,11 @@ import '../../../core/network/jovx_api.dart';
 import '../../../core/platform/native_image_picker.dart';
 import '../../../core/widgets/jovx_cached_network_image.dart';
 import '../data/partner_repository.dart';
+import '../domain/partner_contact_phone_repository.dart';
 import '../domain/partner_models.dart';
 import '../domain/partner_profile_models.dart';
+import 'partner_contact_phone_controller.dart';
+import 'partner_contact_phone_section.dart';
 import 'partner_visual.dart';
 import '../../../core/widgets/jovx_dialogs.dart';
 import '../../../core/design/jovx_spacing.dart';
@@ -17,10 +20,22 @@ class PartnerProfileScreen extends StatefulWidget {
   final PartnerRepository repository;
   final bool embedded;
 
+  /// The partner's contact phone (the number customers use on WhatsApp). The
+  /// section shows only with a repository and for the partner owner. Partner
+  /// sign-in is still on the legacy system, so nobody passes a repository
+  /// until it moves to Spring.
+  final PartnerContactPhoneRepository? contactPhoneRepository;
+
+  /// The signed-in account is the partner owner (assignment role `owner`, as
+  /// the dashboard decides). Employees never see the contact phone section.
+  final bool isOwner;
+
   const PartnerProfileScreen({
     super.key,
     required this.repository,
     this.embedded = false,
+    this.contactPhoneRepository,
+    this.isOwner = false,
   });
 
   @override
@@ -47,6 +62,8 @@ class _PartnerProfileScreenState extends State<PartnerProfileScreen> {
   final city = TextEditingController();
   final address = TextEditingController();
 
+  PartnerContactPhoneController? contactPhone;
+
   Map<String, PartnerProfileDayHours> hours = {};
   double? latitude;
   double? longitude;
@@ -64,11 +81,19 @@ class _PartnerProfileScreenState extends State<PartnerProfileScreen> {
   @override
   void initState() {
     super.initState();
+    final contactRepository = widget.contactPhoneRepository;
+    if (contactRepository != null && widget.isOwner) {
+      contactPhone = PartnerContactPhoneController(
+        repository: contactRepository,
+        isOwner: widget.isOwner,
+      )..load();
+    }
     load();
   }
 
   @override
   void dispose() {
+    contactPhone?.dispose();
     description.dispose();
     phone.dispose();
     whatsapp.dispose();
@@ -324,6 +349,10 @@ class _PartnerProfileScreenState extends State<PartnerProfileScreen> {
                   const SizedBox(height: 14),
                   _publicInfo(),
                   const SizedBox(height: 14),
+                  if (contactPhone case final controller?) ...[
+                    PartnerContactPhoneSection(controller: controller),
+                    const SizedBox(height: 14),
+                  ],
                   _locationCard(),
                   const SizedBox(height: 14),
                   _hoursCard(),

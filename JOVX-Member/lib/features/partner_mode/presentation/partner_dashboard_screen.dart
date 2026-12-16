@@ -356,6 +356,7 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen>
               PartnerProfileScreen(
                 repository: widget.repository,
                 embedded: true,
+                isOwner: current?.me.assignment.role == 'owner',
               )
             else
               Center(
