@@ -128,6 +128,11 @@ public class PartnerManagementController {
   @PostMapping("/api/v1/admin/partners/{partnerId}/stores")
   @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize(ADMIN_STORES)
+  @io.swagger.v3.oas.annotations.Operation(
+      summary = "Add the store of a partner that has none",
+      description = "A partner has exactly one store (owner decision 2026-12-16); it is created with the partner."
+          + " Errors: 400 validation codes, 404 PARTNER_NOT_FOUND, 409 PARTNER_STORE_EXISTS (the partner already has"
+          + " its store: edit it instead).")
   public StoreCreatedResponse addStore(
       JwtAuthenticationToken actor,
       @PathVariable UUID partnerId,
@@ -179,6 +184,10 @@ public class PartnerManagementController {
   @PostMapping("/api/v1/partner/stores")
   @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize(OWNER)
+  @io.swagger.v3.oas.annotations.Operation(
+      summary = "Add the store of the signed-in partner when it has none",
+      description = "A partner has exactly one store (owner decision 2026-12-16); it is created with the partner."
+          + " Errors: 400 validation codes, 409 PARTNER_STORE_EXISTS (the partner already has its store: edit it instead).")
   public StoreCreatedResponse ownAddStore(
       JwtAuthenticationToken actor, @Valid @RequestBody StoreRequest body) {
     return partners.ownAddStore(id(actor), sid(actor), body);

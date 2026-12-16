@@ -739,6 +739,9 @@ abstract class PartnerManagementControllerClient {
     return StoreCreatedResponse.fromJson(response.data as Map<String, Object?>);
   }
 
+  /// Add the store of the signed-in partner when it has none
+  ///
+  /// A partner has exactly one store (owner decision 2026-12-16); it is created with the partner. Errors: 400 validation codes, 409 PARTNER_STORE_EXISTS (the partner already has its store: edit it instead).
   @POST('/api/v1/partner/stores')
   @Headers({'Content-Type': 'application/json'})
   Future<StoreCreatedResponse> ownAddStore({
@@ -898,6 +901,9 @@ abstract class PartnerManagementControllerClient {
     return StoreCreatedResponse.fromJson(response.data as Map<String, Object?>);
   }
 
+  /// Add the store of a partner that has none
+  ///
+  /// A partner has exactly one store (owner decision 2026-12-16); it is created with the partner. Errors: 400 validation codes, 404 PARTNER_NOT_FOUND, 409 PARTNER_STORE_EXISTS (the partner already has its store: edit it instead).
   @POST('/api/v1/admin/partners/{partnerId}/stores')
   @Headers({'Content-Type': 'application/json'})
   Future<StoreCreatedResponse> addStore({

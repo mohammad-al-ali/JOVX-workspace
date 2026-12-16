@@ -5875,6 +5875,8 @@
     "/api/v1/partner/stores" : {
       "post" : {
         "tags" : [ "partner-management-controller" ],
+        "summary" : "Add the store of the signed-in partner when it has none",
+        "description" : "A partner has exactly one store (owner decision 2026-12-16); it is created with the partner. Errors: 400 validation codes, 409 PARTNER_STORE_EXISTS (the partner already has its store: edit it instead).",
         "operationId" : "ownAddStore",
         "requestBody" : {
           "content" : {
@@ -10239,6 +10241,8 @@
     "/api/v1/admin/partners/{partnerId}/stores" : {
       "post" : {
         "tags" : [ "partner-management-controller" ],
+        "summary" : "Add the store of a partner that has none",
+        "description" : "A partner has exactly one store (owner decision 2026-12-16); it is created with the partner. Errors: 400 validation codes, 404 PARTNER_NOT_FOUND, 409 PARTNER_STORE_EXISTS (the partner already has its store: edit it instead).",
         "operationId" : "addStore",
         "parameters" : [ {
           "name" : "partnerId",

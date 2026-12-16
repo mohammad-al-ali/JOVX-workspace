@@ -301,12 +301,11 @@ class PartnerJourneyTest {
     }
     @Test void ownerSeesOwnActiveStoresButNeverAnotherPartnersStore() throws Exception {
         String admin=superAccess(),phone=nextPhone();var created=create(admin,phone);activate(admin,created);
-        String second=insertStore(created.text("partnerId"),"صيدلية","ACTIVE");
-        insertStore(created.text("partnerId"),"موقوف","SUSPENDED");
+        String only=created.text("storeId");
         var other=create(admin,nextPhone());activate(admin,other);
         var context=call("GET","/api/v1/partner/context",null,login(phone,OK_PIN).access());
-        assertEquals(200,context.status());assertEquals(2,context.json().path("stores").size(),"active stores only");
-        assertTrue(context.json().toString().contains(second));assertFalse(context.json().toString().contains(other.text("storeId")));
+        assertEquals(200,context.status());assertEquals(1,context.json().path("stores").size(),"its one store");
+        assertTrue(context.json().toString().contains(only));assertFalse(context.json().toString().contains(other.text("storeId")));
     }
     @Test void newLoginRevokesOldAccessAndRefreshButNotAnotherAccount() throws Exception {
         var person=account(AccountRole.ADMIN);var other=login(account(AccountRole.ADMIN));var first=login(person);var second=login(person);
@@ -555,14 +554,13 @@ class PartnerJourneyTest {
         assertEquals(400,call("POST","/api/v1/partner/employees",body,owner.access()).status());
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE phone_e164=?",Integer.class,phone));
     }
-    @Test void employeeCanWorkAcrossStoresOfTheSamePartner() throws Exception {
-        var owner=partner();String store=insertStore(owner.created().text("partnerId"),"Second","ACTIVE");
-        var body=employeeBody(nextPhone(),Set.of(owner.created().text("storeId"),store),Set.of("catalog.read"));
+    @Test void employeeWorksInThePartnersOneStore() throws Exception {
+        var owner=partner();String store=owner.created().text("storeId");
+        var body=employeeBody(nextPhone(),Set.of(store),Set.of("catalog.read"));
         var created=call("POST","/api/v1/partner/employees",body,owner.access());assertEquals(201,created.status());
-        assertEquals(2,created.json().path("storeIds").size());
+        assertEquals(1,created.json().path("storeIds").size());
         var context=call("GET","/api/v1/partner/context",null,owner.access());
         assertTrue(context.json().toString().contains(store));
-        assertTrue(context.json().toString().contains(owner.created().text("storeId")));
     }
     @Test void referenceListsSupportRegistrationButDoNotExposeUnauthenticatedOrUnprivilegedReads() throws Exception {
         assertEquals(401,call("GET","/api/v1/reference-data",null,null).status());
@@ -664,23 +662,27 @@ class PartnerJourneyTest {
         assertEquals(204,roleGrants(root,"ADMIN",Set.of("partner.create")).status());
         assertEquals(403,call("POST",partnerPath(owner)+"/stores",storeBody("متجر الإدارة"),admin.access()).status(),"partner.create alone does not manage stores");
         assertEquals(204,roleGrants(root,"ADMIN",Set.of("partner.store.manage")).status());
+        // One store per partner (owner decisions 2026-12-16): a second store is refused to administration and to the owner.
         var byAdmin=call("POST",partnerPath(owner)+"/stores",storeBody("صيدلية الإدارة"),admin.access());
-        assertEquals(201,byAdmin.status());assertEquals("ACTIVE",byAdmin.text("status"));
+        assertEquals(409,byAdmin.status());assertEquals("PARTNER_STORE_EXISTS",byAdmin.text("code"));
         var own=call("POST","/api/v1/partner/stores",storeBody("مقهى الشريك"),owner.access());
-        assertEquals(201,own.status());
+        assertEquals(409,own.status());assertEquals("PARTNER_STORE_EXISTS",own.text("code"));
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM partner_stores WHERE partner_id=?",Integer.class,owner.created().text("partnerId")));
+        assertEquals(403,call("POST","/api/v1/partner/stores",storeBody("x"),admin.access()).status());
+        String storeId=owner.created().text("storeId");
         var context=call("GET","/api/v1/partner/context",null,owner.access()).json().toString();
-        assertTrue(context.contains(byAdmin.text("storeId")));assertTrue(context.contains(own.text("storeId")));
+        assertTrue(context.contains(storeId));
         String phone=jdbc.queryForObject("SELECT phone_e164 FROM users WHERE id=?",String.class,owner.created().text("accountId"));
         var edit=storeBody("مقهى جديد");edit.put("contactPhone",phone);edit.put("latitude",36.5);edit.put("longitude",40.75);
         edit.put("description","قهوة مختصة");
-        String ownPath="/api/v1/partner/stores/"+own.text("storeId");
+        String ownPath="/api/v1/partner/stores/"+storeId;
         assertEquals(204,call("PUT",ownPath,edit,owner.access()).status());
-        var saved=jdbc.queryForMap("SELECT name,contact_phone,latitude,description FROM partner_stores WHERE id=?",own.text("storeId"));
+        var saved=jdbc.queryForMap("SELECT name,contact_phone,latitude,description FROM partner_stores WHERE id=?",storeId);
         assertEquals("مقهى جديد",saved.get("name"));assertEquals(phone,saved.get("contact_phone"));
         assertEquals(0,new java.math.BigDecimal("36.5").compareTo((java.math.BigDecimal)saved.get("latitude")));
         edit.put("contactPhone",null);
-        assertEquals(204,call("PUT",partnerPath(owner)+"/stores/"+own.text("storeId"),edit,root).status());
-        assertNull(jdbc.queryForObject("SELECT contact_phone FROM partner_stores WHERE id=?",String.class,own.text("storeId")));
+        assertEquals(204,call("PUT",partnerPath(owner)+"/stores/"+storeId,edit,root).status());
+        assertNull(jdbc.queryForObject("SELECT contact_phone FROM partner_stores WHERE id=?",String.class,storeId));
         assertEquals(phone,jdbc.queryForObject("SELECT phone_e164 FROM users WHERE id=?",String.class,owner.created().text("accountId")));
         var half=storeBody("x");half.put("latitude",36.5);
         var invalidPoint=call("PUT",ownPath,half,owner.access());
@@ -690,19 +692,25 @@ class PartnerJourneyTest {
         var wrongCategory=storeBody("x");wrongCategory.put("categoryId",UUID.randomUUID());
         assertEquals(400,call("PUT",ownPath,wrongCategory,owner.access()).status());
         assertEquals(404,call("PUT",ownPath,edit,other.access()).status());
-        assertEquals(404,call("PUT",partnerPath(other)+"/stores/"+own.text("storeId"),edit,root).status());
-        assertEquals(404,call("PUT",partnerPath(other)+"/stores/"+own.text("storeId")+"/status",Map.of("status","SUSPENDED"),root).status());
+        assertEquals(404,call("PUT",partnerPath(other)+"/stores/"+storeId,edit,root).status());
+        assertEquals(404,call("PUT",partnerPath(other)+"/stores/"+storeId+"/status",Map.of("status","SUSPENDED"),root).status());
         assertEquals(400,call("PUT",ownPath+"/status",Map.of("status","DELETED"),owner.access()).status());
     }
-    @Test void storeAddedWhilePendingIsActivatedWithThePartner() throws Exception {
+    @Test void aPendingPartnerHasOneStoreThatIsActivatedWithIt() throws Exception {
         String root=superAccess(),phone=nextPhone();var created=create(root,phone);
         var extra=call("POST","/api/v1/admin/partners/"+created.text("partnerId")+"/stores",storeBody("متجر ثان"),root);
-        assertEquals(201,extra.status());assertEquals("PENDING",extra.text("status"));
-        var early=call("PUT","/api/v1/admin/partners/"+created.text("partnerId")+"/stores/"+extra.text("storeId")+"/status",Map.of("status","SUSPENDED"),root);
+        assertEquals(409,extra.status());assertEquals("PARTNER_STORE_EXISTS",extra.text("code"),"also while the partner is pending");
+        var early=call("PUT","/api/v1/admin/partners/"+created.text("partnerId")+"/stores/"+created.text("storeId")+"/status",Map.of("status","SUSPENDED"),root);
         assertEquals(409,early.status());assertEquals("STORE_PENDING_ACTIVATION",early.text("code"));
         activate(root,created);
         var context=call("GET","/api/v1/partner/context",null,login(phone,OK_PIN).access());
-        assertEquals(2,context.json().path("stores").size());
+        assertEquals(1,context.json().path("stores").size());
+    }
+    @Test void aPartnerCannotHaveTwoStoresEvenBehindTheServicesBack() throws Exception {
+        var owner=partner();String partnerId=owner.created().text("partnerId");
+        // V41's UNIQUE (partner_id): the database refuses what the service would also refuse.
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,()->insertStore(partnerId,"x","ACTIVE"));
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM partner_stores WHERE partner_id=?",Integer.class,partnerId));
     }
     @Test void suspendingEveryStoreBlocksItsEmployeesButTheOwnerStillLogsIn() throws Exception {
         var owner=partner();String phone=nextPhone();assertEquals(201,employee(owner,phone,Set.of()).status());
@@ -814,15 +822,15 @@ class PartnerJourneyTest {
         assertEquals(401,session(worker.access()).status());assertEquals(401,login(phone,EMPLOYEE_PIN).status());
         assertEquals(200,login(phone,OK_PIN_7).status());
     }
-    @Test void ownerReassignsEmployeeStoresAcrossOwnStoresOnly() throws Exception {
+    @Test void ownerSetsEmployeeStoresToItsOwnStoreOnly() throws Exception {
         var owner=partner();var other=partner();String phone=nextPhone();String user=employee(owner,phone,Set.of()).text("userId");
-        var second=call("POST","/api/v1/partner/stores",storeBody("متجر آخر"),owner.access());
+        String mine=owner.created().text("storeId");
         String base="/api/v1/partner/employees/"+user+"/stores";
-        assertEquals(204,call("PUT",base,Map.of("storeIds",Set.of(second.text("storeId"))),owner.access()).status());
-        assertEquals(List.of(second.text("storeId")),jdbc.queryForList("SELECT store_id FROM partner_employee_stores WHERE user_id=?",String.class,user));
+        assertEquals(204,call("PUT",base,Map.of("storeIds",Set.of(mine)),owner.access()).status());
+        assertEquals(List.of(mine),jdbc.queryForList("SELECT store_id FROM partner_employee_stores WHERE user_id=?",String.class,user));
         assertEquals(400,call("PUT",base,Map.of("storeIds",Set.of(other.created().text("storeId"))),owner.access()).status());
         assertEquals(400,call("PUT",base,Map.of("storeIds",Set.of()),owner.access()).status());
-        assertEquals(List.of(second.text("storeId")),jdbc.queryForList("SELECT store_id FROM partner_employee_stores WHERE user_id=?",String.class,user));
+        assertEquals(List.of(mine),jdbc.queryForList("SELECT store_id FROM partner_employee_stores WHERE user_id=?",String.class,user));
         assertEquals(200,login(phone,EMPLOYEE_PIN).status());
     }
 
@@ -1599,8 +1607,8 @@ class PartnerJourneyTest {
         String other=UUID.randomUUID().toString();
         jdbc.update("INSERT INTO addresses(id,city_id,name) VALUES (?,?,?)",other,OTHER_CITY.toString(),"حي بعيد "+other);
         var body=storeBody("متجر المدينة الثانية");body.put("cityId",OTHER_CITY);body.put("addressId",other);
-        var far=call("POST",partnerPath(there)+"/stores",body,root);assertEquals(201,far.status());
-        String hereStore=here.created().text("storeId"),farStore=far.text("storeId");
+        String hereStore=here.created().text("storeId"),farStore=there.created().text("storeId");
+        assertEquals(204,call("PUT",partnerPath(there)+"/stores/"+farStore,body,root).status());
         var inCity=call("GET","/api/v1/public/partners?cityId="+CITY,null,null).json().toString();
         assertTrue(inCity.contains(hereStore));assertFalse(inCity.contains(farStore));
         var inOther=call("GET","/api/v1/public/partners?cityId="+OTHER_CITY,null,null).json().toString();
@@ -1851,7 +1859,6 @@ class PartnerJourneyTest {
         String root=superAccess(),token=UUID.randomUUID().toString().substring(0,8);
         var one=partnerNamed("مفضل "+token+" أ");var two=partnerNamed("مفضل "+token+" ب");var three=partnerNamed("مفضل "+token+" ج");
         String oneId=one.created().text("partnerId"),twoId=two.created().text("partnerId"),threeId=three.created().text("partnerId");
-        var second=call("POST","/api/v1/partner/stores",storeBody("مفضل "+token+" أ فرع"),one.access());assertEquals(201,second.status(),second.json().toString());
         var m=claimedMember(root,plan(root,"مفضلة الشركاء "+UUID.randomUUID(),6,true));String member=login(m.phone(),"048291").access();
         String saraPhone=nextPhone();
         var made=call("POST","/api/v1/member/family-accounts",Map.of("requestId",UUID.randomUUID(),"name","سارة","phone",saraPhone,"pin","135790"),member);
@@ -1866,26 +1873,26 @@ class PartnerJourneyTest {
         assertEquals(403,call("PUT",favourite.formatted(oneId),null,one.access()).status());
         assertEquals(403,call("DELETE",favourite.formatted(oneId),null,one.access()).status());
         var open=call("GET","/api/v1/public/stores?sort=NAME&limit=50&q="+enc("مفضل "+token),null,null);
-        assertEquals(4,open.json().path("total").asLong());
+        assertEquals(3,open.json().path("total").asLong());
         for(var item:open.json().path("items"))assertFalse(item.has("favourite"),"the public list is unchanged: no flag at all");
 
         // Nothing marked yet: the member list is the public one with every flag false.
         var before=call("GET",list,null,member);
-        assertEquals(200,before.status(),before.json().toString());assertEquals(4,before.json().path("total").asLong());
+        assertEquals(200,before.status(),before.json().toString());assertEquals(3,before.json().path("total").asLong());
         assertEquals(storeIds(open),storeIds(before),"the same stores in the same order as the public list");
         assertEquals(Set.of(false),new HashSet<>(storeFlags(before).values()));
         assertEquals(0,call("GET",mine,null,member).json().path("total").asLong());
 
-        // The favourite is on the partner: both stores of it, none of the others. Marking twice is one favourite.
+        // The favourite is on the partner (its one store), none of the others. Marking twice is one favourite.
         assertEquals(204,call("PUT",favourite.formatted(oneId),null,member).status());
         assertEquals(204,call("PUT",favourite.formatted(oneId),null,member).status());
         assertEquals(204,call("PUT",favourite.formatted(threeId),null,member).status());
         assertEquals(204,call("PUT",favourite.formatted(twoId),null,sara).status());
         assertEquals(1,rows("SELECT COUNT(*) FROM partner_favourites WHERE partner_id=?",oneId));
-        var flags=new LinkedHashMap<String,Boolean>();flags.put("مفضل "+token+" أ",true);flags.put("مفضل "+token+" أ فرع",true);flags.put("مفضل "+token+" ب",false);flags.put("مفضل "+token+" ج",true);
+        var flags=new LinkedHashMap<String,Boolean>();flags.put("مفضل "+token+" أ",true);flags.put("مفضل "+token+" ب",false);flags.put("مفضل "+token+" ج",true);
         assertEquals(flags,storeFlags(call("GET",list,null,member)));
         var onlyMine=call("GET",mine,null,member);
-        assertEquals(3,onlyMine.json().path("total").asLong());assertEquals(Set.of(true),new HashSet<>(storeFlags(onlyMine).values()));
+        assertEquals(2,onlyMine.json().path("total").asLong());assertEquals(Set.of(true),new HashSet<>(storeFlags(onlyMine).values()));
         assertEquals(List.of("مفضل "+token+" ب"),names(call("GET",mine,null,sara)),"a family account has its own list");
         assertEquals(List.of("مفضل "+token+" ب"),names(call("GET",list+"&favouritesOnly=true",null,sara)));
         assertEquals(Set.of(false),new HashSet<>(storeFlags(call("GET",list,null,member)).entrySet().stream().filter(e->e.getKey().endsWith(" ب")).map(Map.Entry::getValue).toList()),"the holder did not mark what the family account did");
@@ -1903,14 +1910,14 @@ class PartnerJourneyTest {
         // (a repeated query parameter would be read as the first value, or joined with a comma for text).
         String stores="/api/v1/member/stores?favouritesOnly=true",found=enc("مفضل "+token);
         var seen=new HashSet<String>();
-        for(int at=0;at<3;at++){
+        for(int at=0;at<2;at++){
             var page=call("GET",stores+"&q="+found+"&sort=NAME&limit=1&offset="+at,null,member);
             assertEquals(200,page.status(),page.json().toString());
-            assertEquals(3,page.json().path("total").asLong());assertEquals(1,page.json().path("items").size());seen.addAll(names(page));
+            assertEquals(2,page.json().path("total").asLong());assertEquals(1,page.json().path("items").size());seen.addAll(names(page));
         }
-        assertEquals(Set.of("مفضل "+token+" أ","مفضل "+token+" أ فرع","مفضل "+token+" ج"),seen,"the pages of one favourite store each cover the favourites");
+        assertEquals(Set.of("مفضل "+token+" أ","مفضل "+token+" ج"),seen,"the pages of one favourite store each cover the favourites");
         assertEquals(List.of("مفضل "+token+" ج"),names(call("GET",stores+"&q="+enc("مفضل "+token+" ج"),null,member)),"a narrower search");
-        assertEquals(3,call("GET",stores+"&q="+found+"&sort=DISCOUNT_DESC",null,member).json().path("total").asLong());
+        assertEquals(2,call("GET",stores+"&q="+found+"&sort=DISCOUNT_DESC",null,member).json().path("total").asLong());
         assertEquals(0,call("GET",stores+"&q="+found+"&tier=GOLD",null,member).json().path("total").asLong());
         for(String bad:List.of("sort=CHEAPEST","limit=51","offset=-1","tier=PLATINUM")){
             var refused=call("GET",stores+"&"+bad,null,member);
@@ -1926,10 +1933,10 @@ class PartnerJourneyTest {
 
         // A favourite that is suspended leaves the list and cannot be marked; active again, it is a favourite again.
         assertEquals(204,call("PUT","/api/v1/partner/stores/"+three.created().text("storeId")+"/status",Map.of("status","SUSPENDED"),three.access()).status());
-        assertEquals(2,call("GET",mine,null,member).json().path("total").asLong(),"its only store is suspended");
+        assertEquals(1,call("GET",mine,null,member).json().path("total").asLong(),"its only store is suspended");
         assertEquals("PARTNER_NOT_FOUND",call("PUT",favourite.formatted(threeId),null,sara).text("code"));
         assertEquals(204,call("PUT","/api/v1/partner/stores/"+three.created().text("storeId")+"/status",Map.of("status","ACTIVE"),three.access()).status());
-        assertEquals(3,call("GET",mine,null,member).json().path("total").asLong());
+        assertEquals(2,call("GET",mine,null,member).json().path("total").asLong());
 
         // Dropping is always possible and repeating it changes nothing.
         assertEquals(204,call("PUT","/api/v1/partner/stores/"+three.created().text("storeId")+"/status",Map.of("status","SUSPENDED"),three.access()).status());
@@ -1937,7 +1944,7 @@ class PartnerJourneyTest {
         assertEquals(204,call("DELETE",favourite.formatted(threeId),null,member).status());
         assertEquals(204,call("DELETE",favourite.formatted(UUID.randomUUID()),null,member).status());
         assertEquals(204,call("PUT","/api/v1/partner/stores/"+three.created().text("storeId")+"/status",Map.of("status","ACTIVE"),three.access()).status());
-        assertEquals(2,call("GET",mine,null,member).json().path("total").asLong());
+        assertEquals(1,call("GET",mine,null,member).json().path("total").asLong());
         assertEquals(false,storeFlags(call("GET",list,null,member)).get("مفضل "+token+" ج"));
 
         // A terminated partner is gone from the list; the member can still drop it.
@@ -3976,25 +3983,24 @@ class PartnerJourneyTest {
         assertEquals(204,setTier(root,gold,"GOLD",until).status());
         assertEquals(204,setTier(root,silver,"SILVER",until).status());
         String goldStore=gold.created().text("storeId"),silverStore=silver.created().text("storeId");
-        var second=call("POST","/api/v1/partner/stores",storeBody("فرع ذهبي ثان"),gold.access());assertEquals(201,second.status(),second.json().toString());
 
         var featured=call("GET","/api/v1/public/stores?tier=FEATURED",null,null);
         assertEquals(200,featured.status(),featured.json().toString());
-        assertEquals(3,featured.json().path("total").asLong(),"two gold stores and one silver");
+        assertEquals(2,featured.json().path("total").asLong(),"one gold store and one silver");
         var ids=storeIds(featured);
-        assertEquals(silverStore,ids.get(2),"silver after gold");assertTrue(ids.contains(goldStore));
+        assertEquals(silverStore,ids.get(1),"silver after gold");assertTrue(ids.contains(goldStore));
         assertEquals("GOLD",featured.json().path("items").get(0).path("tier").asString());
         assertEquals(8,featured.json().path("items").get(0).path("pointsPercent").asInt());
 
         var all=call("GET","/api/v1/public/stores?limit=50",null,null);
-        assertEquals(ids,storeIds(all).subList(0,3),"the default order starts with the featured stores");
+        assertEquals(ids,storeIds(all).subList(0,2),"the default order starts with the featured stores");
         assertFalse(ids.contains(regular.created().text("storeId")),"a regular partner is not featured");
         assertEquals(storeIds(all),storeIds(call("GET","/api/v1/public/stores?limit=50",null,null)),"the same order all day");
 
         var home=call("GET","/api/v1/public/home/featured-partners",null,null);
         assertEquals(200,home.status(),home.json().toString());
         assertEquals(1,home.json().path("items").size(),"gold partners only, one card each: the silver partner is left out");
-        assertEquals(2,home.json().path("items").get(0).path("storeCount").asInt());assertEquals("GOLD",home.json().path("items").get(0).path("tier").asString());
+        assertEquals(1,home.json().path("items").get(0).path("storeCount").asInt());assertEquals("GOLD",home.json().path("items").get(0).path("tier").asString());
         assertEquals(1,call("GET","/api/v1/public/home/featured-partners?limit=6",null,null).json().path("items").size(),"older apps may still ask for six");
         assertEquals(gold.created().text("partnerId"),home.json().path("items").get(0).path("partnerId").asString());
         assertEquals(400,call("GET","/api/v1/public/home/featured-partners?limit=7",null,null).status());
@@ -4086,8 +4092,9 @@ class PartnerJourneyTest {
         String root=superAccess();var shown=partner();var suspendedStore=partner();var suspendedPartner=partner();
         var pending=create(root,nextPhone());assertEquals(201,pending.status());
         var withPhone=storeBody("متجر واتساب "+System.nanoTime());withPhone.put("contactPhone","0944 123 456");
-        var made=call("POST","/api/v1/partner/stores",withPhone,shown.access());assertEquals(201,made.status(),made.json().toString());
-        String id=shown.created().text("storeId"),phoned=made.text("storeId");
+        var phonedOwner=partner();String phoned=phonedOwner.created().text("storeId");
+        assertEquals(204,call("PUT","/api/v1/partner/stores/"+phoned,withPhone,phonedOwner.access()).status());
+        String id=shown.created().text("storeId");
 
         for(String store:List.of(id,phoned)){
             String name=jdbc.queryForObject("SELECT name FROM partner_stores WHERE id=?",String.class,store);
@@ -4371,8 +4378,9 @@ class PartnerJourneyTest {
         assertEquals(1,publicRatings(partnerId,"?offset=1&limit=1").json().path("items").size());
         assertEquals(400,publicRatings(partnerId,"?limit=51").status());
 
-        String storeId=owner.created().text("storeId");JsonNode card=null;
-        for(var item:call("GET","/api/v1/public/stores?limit=50",null,null).json().path("items"))if(storeId.equals(item.path("id").asString()))card=item;
+        String storeId=owner.created().text("storeId");
+        // The one-store read is the list item itself; a page of the shared test database may not reach this store.
+        JsonNode card=call("GET","/api/v1/public/stores/"+storeId,null,null).json();
         assertNotNull(card);assertEquals(partnerId,card.path("partnerId").asString());
         assertEquals("4.5",card.path("ratingAverage").asString());assertEquals(2,card.path("ratingCount").asInt());
 
@@ -4647,8 +4655,7 @@ class PartnerJourneyTest {
         String shown=newCategory(root,"عرض "+suffix).text("id"),empty=newCategory(root,"فارغ "+suffix).text("id");
         var owner=partner();var other=partner();
         String a=owner.created().text("storeId"),b=other.created().text("storeId");
-        var second=call("POST","/api/v1/partner/stores",storeBody("فرع موقوف "+suffix),owner.access());assertEquals(201,second.status(),second.json().toString());
-        String suspended=second.text("storeId");
+        var third=partner();String suspended=third.created().text("storeId");
         String secondStatus=jdbc.queryForObject("SELECT status FROM partner_stores WHERE id=?",String.class,suspended);
         moveStore(a,shown);moveStore(b,shown);moveStore(suspended,shown);
         jdbc.update("UPDATE partner_stores SET status='SUSPENDED' WHERE id=?",suspended);
@@ -4693,16 +4700,14 @@ class PartnerJourneyTest {
         var registration=registration(nextPhone());registration.put("categoryId",hidden);
         var refused=call("POST","/api/v1/admin/partners",registration,root);
         assertEquals(400,refused.status());assertEquals("INVALID_LOCATION_OR_CATEGORY",refused.text("code"));
-        var branch=storeBody("فرع "+suffix);branch.put("categoryId",hidden);
-        assertEquals(400,call("POST","/api/v1/partner/stores",branch,owner.access()).status(),"no new store in it");
 
         var keep=storeBody("متجر "+suffix);keep.put("categoryId",hidden);
         assertEquals(204,call("PUT",partnerPath+"/stores/"+store,keep,root).status(),"a store already in it keeps it");
-        var other=call("POST","/api/v1/partner/stores",storeBody("فرع آخر "+suffix),owner.access());assertEquals(201,other.status());
-        assertEquals(400,call("PUT",partnerPath+"/stores/"+other.text("storeId"),keep,root).status(),"no store moves into it");
+        var otherOwner=partner();String otherStore=otherOwner.created().text("storeId");
+        assertEquals(400,call("PUT",partnerPath(otherOwner)+"/stores/"+otherStore,keep,root).status(),"no store moves into it");
 
         assertEquals(200,call("PUT",STORE_CATEGORIES+"/"+hidden+"/visibility",Map.of("hidden",false),root).status());
-        assertEquals(204,call("PUT",partnerPath+"/stores/"+other.text("storeId"),keep,root).status(),"shown again: open to stores");
+        assertEquals(204,call("PUT",partnerPath(otherOwner)+"/stores/"+otherStore,keep,root).status(),"shown again: open to stores");
     }
 
     @Test void openNowFollowsTheDamascusClockOvernightHoursAndClosedDays() throws Exception {
