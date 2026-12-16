@@ -188,8 +188,9 @@ class PartnerSingleStorePostgresTest {
   }
 
   @Test
-  void anEmployeeOfOnlyTheDeletedStoreMovesToTheRemainingStore() {
-    assertEquals(List.of(STORE_A1), jdbc.queryForList("SELECT store_id FROM partner_employee_stores WHERE user_id=?", String.class, STAFF));
+  void anEmployeeOfOnlyTheDeletedStoreIsLeftWithNoStore() {
+    assertEquals(List.of(), jdbc.queryForList("SELECT store_id FROM partner_employee_stores WHERE user_id=?", String.class, STAFF));
+    assertEquals(1, count("SELECT COUNT(*) FROM partner_employees WHERE user_id=?", STAFF));
   }
 
   @Test

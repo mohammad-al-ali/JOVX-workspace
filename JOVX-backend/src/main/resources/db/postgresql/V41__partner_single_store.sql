@@ -27,13 +27,6 @@ SELECT s."id", s."partner_id", s."logo_key"
                    WHERE k."partner_id" = s."partner_id"
                    ORDER BY k."created_at", k."id" LIMIT 1);
 
--- The store each partner keeps (only partners that had several stores).
-CREATE TEMPORARY TABLE "kept_stores" ON COMMIT DROP AS
-SELECT DISTINCT d."partner_id",
-       (SELECT k."id" FROM "partner_stores" k WHERE k."partner_id" = d."partner_id"
-         ORDER BY k."created_at", k."id" LIMIT 1) AS "store_id"
-  FROM "doomed_stores" d;
-
 CREATE TEMPORARY TABLE "doomed_scans" ON COMMIT DROP AS
 SELECT "id" FROM "sale_scans" WHERE "store_id" IN (SELECT "id" FROM "doomed_stores");
 
@@ -118,15 +111,8 @@ DELETE FROM "product_events" WHERE "product_id" IN (SELECT "id" FROM "doomed_pro
 DELETE FROM "product_images" WHERE "product_id" IN (SELECT "id" FROM "doomed_products");
 DELETE FROM "products" WHERE "id" IN (SELECT "id" FROM "doomed_products");
 
--- An employee who worked only in a store that goes would be left with no store and could not work: they move to the
--- partner's remaining store (employee links to the deleted stores are removed either way).
-INSERT INTO "partner_employee_stores"("user_id","store_id")
-SELECT DISTINCT es."user_id", k."store_id"
-  FROM "partner_employee_stores" es
-  JOIN "doomed_stores" d ON d."id" = es."store_id"
-  JOIN "kept_stores" k ON k."partner_id" = d."partner_id"
- WHERE NOT EXISTS (SELECT 1 FROM "partner_employee_stores" x WHERE x."user_id" = es."user_id" AND x."store_id" = k."store_id")
-ON CONFLICT DO NOTHING;
+-- Employee links to the deleted stores are removed. An employee who worked only in a store that goes is left with no
+-- store (owner decision 2026-12-16): they are NOT moved to the remaining store.
 DELETE FROM "partner_employee_stores" WHERE "store_id" IN (SELECT "id" FROM "doomed_stores");
 DELETE FROM "partner_store_hours" WHERE "store_id" IN (SELECT "id" FROM "doomed_stores");
 DELETE FROM "partner_stores" WHERE "id" IN (SELECT "id" FROM "doomed_stores");
