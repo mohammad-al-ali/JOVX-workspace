@@ -34,7 +34,7 @@ class PartnerSingleStoreServiceTest {
       UUID.randomUUID(), null, null, null, null, null);
 
   private void owner(int stores) {
-    var owner = new Owner(partner, UUID.randomUUID(), "ACTIVE", BigDecimal.TEN, null, null, null);
+    var owner = new Owner(partner, UUID.randomUUID(), "ACTIVE", BigDecimal.TEN, null, null, null, null);
     when(repository.lockOwner(partner)).thenReturn(Optional.of(owner));
     when(repository.activeOwner(actor, true)).thenReturn(Optional.of(owner));
     when(repository.storeCount(partner)).thenReturn(stores);
