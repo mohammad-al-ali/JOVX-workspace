@@ -31,10 +31,8 @@ class MigrationGuardTest {
       assertTrue(match.matches(), "Not a Vn__name.sql migration: " + resource.getFilename());
       assertTrue(numbers.add(Integer.parseInt(match.group(1))), "Two migrations share a number: " + resource.getFilename());
     }
-    // V41 (partner_contact_phone) is applied to the live test DB from another branch and is not here yet; remove this
-    // allowance when that branch lands.
     for (int n = 1; n <= numbers.last(); n++)
-      assertTrue(numbers.contains(n) || n == 41, "Migration V" + n + " is missing");
+      assertTrue(numbers.contains(n), "Migration V" + n + " is missing");
   }
 
   @Test
