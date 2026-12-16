@@ -21,7 +21,7 @@ class PartnerShuffleTest {
   /** A store of partner {@code partner}; store ids are unique per call of {@link #stores}. */
   private static DirectoryStore store(int n, int partner, PartnerTier tier, String name) {
     return new DirectoryStore(new UUID(0, n), partnerId(partner), name, new UUID(7, 7), "مطاعم", BigDecimal.TEN, tier,
-        tier.featured() ? SINCE : null, null, new UUID(8, 8), "دمشق", "المزة", null, null, null, null);
+        tier.featured() ? SINCE : null, null, new UUID(8, 8), "دمشق", "المزة", null, null, null, null, null);
   }
 
   /** {@code partners} partners of mixed tiers; every third one has two stores (the second sorts after the first). */

@@ -37,6 +37,7 @@ PartnerSummary _$PartnerSummaryFromJson(Map<String, dynamic> json) {
     tier: json['tier'] as String?,
     tierExpiresOn: json['tierExpiresOn'] as String?,
     pointsPercent: PartnerSummary._read_pointsPercent(json['pointsPercent']),
+    partnerContactPhone: json['partnerContactPhone'] as String?,
     additionalProperties:
         PartnerSummary._extras(json, 'additionalProperties') == null
         ? const {}
@@ -60,4 +61,5 @@ Map<String, dynamic> _$PartnerSummaryToJson(
   'tier': ?instance.tier,
   'tierExpiresOn': ?instance.tierExpiresOn,
   'pointsPercent': ?PartnerSummary._write_pointsPercent(instance.pointsPercent),
+  'partnerContactPhone': ?instance.partnerContactPhone,
 };

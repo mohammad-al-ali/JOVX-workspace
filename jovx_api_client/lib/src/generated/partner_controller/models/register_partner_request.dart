@@ -40,6 +40,9 @@ class const RegisterPartnerRequest({
   @JsonKey(disallowNullValue: true, includeIfNull: false)
   final String? contactPhone,
 
+  /// Optional. The partner's own contact phone, the number the member app opens on WhatsApp (not the login phone and not the first store's contactPhone). Typed as a Syrian number or with a country code; stored as E.164. Null or blank: none. 400 INVALID_PHONE_NUMBER when invalid.
+  @JsonKey(includeIfNull: false) final String? partnerContactPhone,
+
   @JsonKey(
     readValue: RegisterPartnerRequest._extras,
     fromJson: RegisterPartnerRequest._readExtras,
@@ -58,6 +61,7 @@ class const RegisterPartnerRequest({
     "addressId",
     "addressDetails",
     "contactPhone",
+    "partnerContactPhone",
   };
 
   factory RegisterPartnerRequest.fromJson(Map<String, Object?> json) =>

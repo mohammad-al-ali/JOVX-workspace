@@ -97,7 +97,7 @@ class PartnerTierHttpTest {
   DirectoryRow store(String name, int partner, String tier, LocalDate until, String discount) {
     var row = new DirectoryRow(UUID.randomUUID(), new UUID(1, partner), name, CATEGORY, "مطاعم", new BigDecimal(discount),
         tier, until, tier == null ? null : Instant.parse("2026-01-01T00:00:00Z").plusSeconds(partner * 86_400L),
-        "+963944000000", CITY, "دمشق", "المزة", "شارع 1", new BigDecimal("33.51"), new BigDecimal("36.29"), "وصف");
+        "+963944000000", CITY, "دمشق", "المزة", "شارع 1", new BigDecimal("33.51"), new BigDecimal("36.29"), "وصف", "+963944111111");
     rows.add(row);
     return row;
   }
@@ -332,7 +332,7 @@ class PartnerTierHttpTest {
     assertTrue(first.get("distanceMeters").isNull());
     assertEquals(new UUID(1, 1).toString(), first.get("partnerId").asText());
     assertEquals("+963944000000", first.get("contactPhone").asText());
-    assertEquals("+963944000000", first.get("whatsappPhone").asText());
+    assertEquals("+963944111111", first.get("whatsappPhone").asText(), "the partner's phone, not the store's");
     assertEquals("GOLD", first.get("tier").asText());
     verifyNoInteractions(sessions);
   }
@@ -374,38 +374,44 @@ class PartnerTierHttpTest {
   }
 
   @Test
-  void whatsappPhoneIsTheContactPhoneInE164InTheListAndInTheStoreRead() throws Exception {
+  void whatsappPhoneIsThePartnersOwnContactPhoneInTheListAndInTheStoreRead() throws Exception {
     rows.clear();
-    var local = store("محلي", 1, null, null, "10");
-    var dashed = store("دولي", 2, null, null, "10");
-    var bad = store("خاطئ", 3, null, null, "10");
-    var none = store("بلا رقم", 4, null, null, "10");
-    var blank = store("فارغ", 5, null, null, "10");
-    var phones = Map.of(local.id(), "0944123456", dashed.id(), "00 20 100-123-4567", bad.id(), "call the shop",
-        blank.id(), "  ");
+    var withNumber = store("مع رقم", 1, null, null, "10");
+    var sibling = store("فرع آخر", 1, null, null, "10");
+    var none = store("بلا رقم", 2, null, null, "10");
+    var storeOnly = store("رقم المتجر فقط", 3, null, null, "10");
+    var partnerPhones = Map.of(new UUID(1, 1), "+201001234567");
     rows.replaceAll(r -> new DirectoryRow(r.id(), r.partnerId(), r.name(), r.categoryId(), r.category(),
-        r.discountPercent(), r.tier(), r.tierUntil(), r.tierSince(), phones.get(r.id()), r.cityId(), r.cityName(),
-        r.addressName(), r.addressDetails(), r.latitude(), r.longitude(), r.description()));
+        r.discountPercent(), r.tier(), r.tierUntil(), r.tierSince(), r.contactPhone(), r.cityId(), r.cityName(),
+        r.addressName(), r.addressDetails(), r.latitude(), r.longitude(), r.description(),
+        partnerPhones.get(r.partnerId())));
     var expected = new HashMap<UUID, String>();
-    expected.put(local.id(), "+963944123456");
-    expected.put(dashed.id(), "+201001234567");
-    expected.put(bad.id(), null);
+    expected.put(withNumber.id(), "+201001234567");
+    expected.put(sibling.id(), "+201001234567");
     expected.put(none.id(), null);
-    expected.put(blank.id(), null);
+    expected.put(storeOnly.id(), null);
     var listResponse = send("GET", STORES);
-    assertEquals(200, listResponse.statusCode(), "one bad contact phone must not fail the list: " + listResponse.body());
+    assertEquals(200, listResponse.statusCode(), listResponse.body());
     var items = JSON.readTree(listResponse.body()).get("items");
-    assertEquals(5, items.size());
+    assertEquals(4, items.size());
     for (var item : items) {
       var id = UUID.fromString(item.get("id").asText());
       assertTrue(item.has("whatsappPhone"), "always sent");
       assertEquals(expected.get(id), item.get("whatsappPhone").isNull() ? null : item.get("whatsappPhone").asText());
+      // The store's own phone is still sent as stored and never feeds whatsappPhone.
+      assertEquals("+963944000000", item.get("contactPhone").asText());
       var one = JSON.readTree(send("GET", STORES + "/" + id).body());
       assertEquals(item, one);
     }
-    // contactPhone is what was stored, untouched.
-    var badItem = JSON.readTree(send("GET", STORES + "/" + bad.id()).body());
-    assertEquals("call the shop", badItem.get("contactPhone").asText());
-    assertTrue(badItem.get("whatsappPhone").isNull());
+  }
+
+  @Test
+  void noPublicResponseCarriesTheLoginPhoneOrTheOwnerAccount() throws Exception {
+    for (String body : List.of(send("GET", STORES).body(), send("GET", STORES + "/" + rows.getFirst().id()).body(),
+        send("GET", HOME).body())) {
+      var text = body.toLowerCase(Locale.ROOT);
+      for (String forbidden : List.of("\"phone\"", "accountid", "ownername", "loginphone"))
+        assertFalse(text.contains(forbidden), forbidden + " in " + body);
+    }
   }
 }

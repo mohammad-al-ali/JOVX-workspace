@@ -104,6 +104,28 @@ class MigrationGuardTest {
       assertTrue(sql.contains(needed), "V40 does not contain: " + needed);
   }
 
+  /**
+   * The partner contact phone (the WhatsApp number, owner decision 2026-12-16) is read from
+   * {@code partner_owners.contact_phone} by every public stores read, the Home featured partners and the partner
+   * reads: without V41 all of them fail.
+   */
+  @Test
+  void thePartnerContactPhoneMigrationV41IsPresentAndCarriesWhatTheCodeReads() throws Exception {
+    var found = migrations().stream().filter(r -> Objects.requireNonNull(r.getFilename()).startsWith("V41__")).toList();
+    assertEquals(1, found.size(),
+        "V41__partner_contact_phone.sql is missing from src/main/resources/db/postgresql: the public stores list,"
+            + " the partner reads and the partner and administration contact phone routes need it, and"
+            + " `backend-migrate` must apply it before this code reaches main");
+    var sql = new String(found.getFirst().getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+    for (String needed : List.of(
+        "SET LOCAL lock_timeout", "\"partner_owners\" ADD COLUMN \"contact_phone\" varchar(16) DEFAULT NULL",
+        "\"partner_owners_chk_contact_phone\"", "^\\+[1-9][0-9]{1,14}$"))
+      assertTrue(sql.contains(needed), "V41 does not contain: " + needed);
+    // Existing partners start without a number: nothing is copied from the stores.
+    assertFalse(sql.toLowerCase(Locale.ROOT).replaceAll("--[^\n]*", "").contains("update "), "V41 must copy no data");
+    assertFalse(sql.toLowerCase(Locale.ROOT).replaceAll("--[^\n]*", "").contains("insert "), "V41 must copy no data");
+  }
+
   /** The ads module reads and writes only V34 tables: without them every ad route fails. */
   @Test
   void theAdsMigrationV34IsPresentAndCarriesWhatTheCodeReads() throws Exception {

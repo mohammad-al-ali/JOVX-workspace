@@ -4133,7 +4133,7 @@ class PartnerJourneyTest {
         }
         var phonedItem=call("GET","/api/v1/public/stores/"+phoned,null,null).json();
         assertEquals("0944 123 456",phonedItem.path("contactPhone").asString(),"contactPhone is what was stored");
-        assertEquals("+963944123456",phonedItem.path("whatsappPhone").asString());
+        assertTrue(phonedItem.path("whatsappPhone").isNull(),"the store's phone never feeds whatsappPhone: the partner has no number");
         assertTrue(call("GET","/api/v1/public/stores/"+id,null,null).json().path("whatsappPhone").isNull());
         assertEquals(200,call("GET","/api/v1/public/stores/"+phoned+"?lat=33.5&lng=36.3",null,null).status());
         assertEquals(400,call("GET","/api/v1/public/stores/"+phoned+"?lat=33.5",null,null).status());
@@ -4150,6 +4150,100 @@ class PartnerJourneyTest {
         assertEquals(200,call("GET","/api/v1/public/stores/"+ofPartner,null,null).status());
         assertEquals(204,call("PUT",partnerPath(suspendedPartner)+"/status",Map.of("status","SUSPENDED","reason","مخالفة"),root).status());
         assertEquals(404,call("GET","/api/v1/public/stores/"+ofPartner,null,null).status(),"a store of a suspended partner is not listed");
+    }
+    @Test void migrationV41AddsTheNullablePartnerContactPhoneWithoutCopyingAnyStorePhone() throws Exception {
+        assertEquals(1,rows("SELECT COUNT(*) FROM information_schema.columns WHERE table_name='partner_owners' AND column_name='contact_phone' AND is_nullable='YES' AND character_maximum_length=16"));
+        assertEquals(1,rows("SELECT COUNT(*) FROM information_schema.table_constraints WHERE table_name='partner_owners' AND constraint_name='partner_owners_chk_contact_phone'"));
+        // A partner whose first store has a phone still starts with none of its own: nothing is copied.
+        String root=superAccess(),phone=nextPhone();var body=registration(phone);body.put("contactPhone","011 222 3333");
+        var created=call("POST","/api/v1/admin/partners",body,root);assertEquals(201,created.status(),created.json().toString());
+        String partnerId=created.text("partnerId");
+        assertNull(jdbc.queryForObject("SELECT contact_phone FROM partner_owners WHERE id=?",String.class,partnerId));
+        assertEquals("011 222 3333",jdbc.queryForObject("SELECT contact_phone FROM partner_stores WHERE partner_id=?",String.class,partnerId));
+        // The column holds E.164 or nothing.
+        jdbc.update("UPDATE partner_owners SET contact_phone='+963944123456' WHERE id=?",partnerId);
+        jdbc.update("UPDATE partner_owners SET contact_phone=NULL WHERE id=?",partnerId);
+        for(String bad:List.of("0944123456","963944123456","+0944123456","+963 944 123 456","abc","+","+1234567890123456"))
+            assertThrows(Exception.class,()->jdbc.update("UPDATE partner_owners SET contact_phone=? WHERE id=?",bad,partnerId),bad);
+    }
+    @Test void administrationAndThePartnerSetThePartnerContactPhoneAndTheDirectoryAndHomeShowIt() throws Exception {
+        clearTiers();
+        String root=superAccess(),admin=login(account(AccountRole.ADMIN)).access(),loginPhone=nextPhone();
+        assertEquals(204,roleGrants(root,"ADMIN",Set.of("partner.create")).status());
+        // Registration with a number typed the Syrian way, next to the first store's own phone.
+        var body=registration(loginPhone);body.put("contactPhone","011 222 3333");body.put("partnerContactPhone","0944 123 456");
+        var created=call("POST","/api/v1/admin/partners",body,admin);assertEquals(201,created.status(),created.json().toString());
+        activate(admin,created);
+        var owner=new Partner(login(loginPhone,OK_PIN).access(),created);
+        String partnerId=created.text("partnerId"),storeId=created.text("storeId"),path=partnerPath(owner);
+        assertEquals("+963944123456",jdbc.queryForObject("SELECT contact_phone FROM partner_owners WHERE id=?",String.class,partnerId));
+        var badRegistration=registration(nextPhone());badRegistration.put("partnerContactPhone","call me");
+        var refused=call("POST","/api/v1/admin/partners",badRegistration,admin);
+        assertEquals(400,refused.status());assertEquals("INVALID_PHONE_NUMBER",refused.text("code"));
+        assertEquals(0,rows("SELECT COUNT(*) FROM users WHERE phone_e164=?",badRegistration.get("phone")),"a bad number creates no account");
+
+        // Administration reads it in the list and the detail.
+        assertEquals("+963944123456",call("GET",path,null,admin).text("partnerContactPhone"));
+        boolean listed=false;
+        for(var item:call("GET","/api/v1/admin/partners?q="+loginPhone.substring(1),null,admin).json())
+            if(item.path("partnerId").asString().equals(partnerId)){listed=true;assertEquals("+963944123456",item.path("partnerContactPhone").asString());}
+        assertTrue(listed);
+        assertEquals("+963944123456",call("GET","/api/v1/partner/profile",null,owner.access()).text("partnerContactPhone"));
+
+        // The public item and the Home card carry it as whatsappPhone; the store's phone and the login phone stay out of it.
+        var item=call("GET","/api/v1/public/stores/"+storeId,null,null);assertEquals(200,item.status());
+        assertEquals("+963944123456",item.text("whatsappPhone"));assertEquals("011 222 3333",item.text("contactPhone"));
+        assertFalse(item.json().toString().contains(loginPhone),"the login phone is never public");
+        assertFalse(item.json().has("phone"));assertFalse(item.json().has("accountId"));
+        assertEquals(item.json().path("whatsappPhone"),listedItem(storeId).path("whatsappPhone"),"the list agrees with the one-store read");
+
+        // Administration changes and clears it.
+        var changed=call("PUT",path+"/contact-phone",Map.of("partnerContactPhone","+20 100 123 4567"),admin);
+        assertEquals(200,changed.status(),changed.json().toString());assertEquals("+201001234567",changed.text("partnerContactPhone"));
+        assertEquals("+201001234567",call("GET","/api/v1/public/stores/"+storeId,null,null).text("whatsappPhone"));
+        var badWrite=call("PUT",path+"/contact-phone",Map.of("partnerContactPhone","nope"),admin);
+        assertEquals(400,badWrite.status());assertEquals("INVALID_PHONE_NUMBER",badWrite.text("code"));
+        assertEquals("+201001234567",jdbc.queryForObject("SELECT contact_phone FROM partner_owners WHERE id=?",String.class,partnerId));
+        assertEquals(404,call("PUT","/api/v1/admin/partners/"+UUID.randomUUID()+"/contact-phone",Map.of("partnerContactPhone","0944123456"),admin).status());
+
+        // The partner reads and sets its own number; it cannot name another partner.
+        assertEquals("+201001234567",call("GET","/api/v1/partner/contact-phone",null,owner.access()).text("partnerContactPhone"));
+        var own=call("PUT","/api/v1/partner/contact-phone",Map.of("partnerContactPhone","00963 955 000 111"),owner.access());
+        assertEquals(200,own.status(),own.json().toString());assertEquals("+963955000111",own.text("partnerContactPhone"));
+        var other=partner();String otherPartner=other.created().text("partnerId");
+        assertEquals("+963955000111",call("GET","/api/v1/public/stores/"+storeId,null,null).text("whatsappPhone"));
+        assertNull(jdbc.queryForObject("SELECT contact_phone FROM partner_owners WHERE id=?",String.class,otherPartner),"another partner's number is untouched");
+        assertEquals(403,call("PUT","/api/v1/partner/contact-phone",Map.of("partnerContactPhone","0944123456"),admin).status(),"administration uses its own route");
+        assertEquals(403,call("PUT","/api/v1/admin/partners/"+partnerId+"/contact-phone",Map.of("partnerContactPhone","0944123456"),owner.access()).status(),"a partner cannot use the administration route");
+        assertEquals(403,call("PUT","/api/v1/admin/partners/"+otherPartner+"/contact-phone",Map.of("partnerContactPhone","0944123456"),owner.access()).status(),"nor for another partner");
+        assertEquals(401,call("GET","/api/v1/partner/contact-phone",null,null).status());
+
+        // An employee of the partner has no route to it.
+        String employeePhone=nextPhone();var employee=employee(owner,employeePhone,Set.of());assertEquals(201,employee.status(),employee.json().toString());
+        String employeeAccess=login(employeePhone,EMPLOYEE_PIN).access();
+        assertEquals(403,call("GET","/api/v1/partner/contact-phone",null,employeeAccess).status());
+        assertEquals(403,call("PUT","/api/v1/partner/contact-phone",Map.of("partnerContactPhone","0944123456"),employeeAccess).status());
+
+        // Clearing is allowed: no number, no WhatsApp.
+        var cleared=call("PUT","/api/v1/partner/contact-phone",Map.of("partnerContactPhone","  "),owner.access());
+        assertEquals(200,cleared.status());assertTrue(cleared.json().path("partnerContactPhone").isNull());
+        assertTrue(call("GET","/api/v1/public/stores/"+storeId,null,null).json().path("whatsappPhone").isNull());
+        assertNull(jdbc.queryForObject("SELECT contact_phone FROM partner_owners WHERE id=?",String.class,partnerId));
+
+        // A gold partner's Home card carries the number too.
+        assertEquals(200,call("PUT","/api/v1/partner/contact-phone",Map.of("partnerContactPhone","0944123456"),owner.access()).status());
+        assertEquals(204,setTier(root,owner,"GOLD",damascusToday().plusDays(30)).status());
+        boolean card=false;
+        for(var c:call("GET","/api/v1/public/home/featured-partners?limit=3",null,null).json().path("items"))
+            if(c.path("partnerId").asString().equals(partnerId)){card=true;assertEquals("+963944123456",c.path("whatsappPhone").asString());assertFalse(c.has("phone"));}
+        assertTrue(card,"the gold partner is on the Home section");
+        assertTrue(rows("SELECT COUNT(*) FROM partner_events WHERE partner_id=? AND action='CONTACT_PHONE_CHANGED'",partnerId)>=4,"every change is audited");
+    }
+    JsonNode listedItem(String storeId) throws Exception {
+        String name=jdbc.queryForObject("SELECT name FROM partner_stores WHERE id=?",String.class,storeId);
+        for(var item:call("GET","/api/v1/public/stores?limit=50&sort=NAME&q="+enc(name),null,null).json().path("items"))
+            if(item.path("id").asString().equals(storeId))return item;
+        return fail("the list shows "+storeId);
     }
     @Test void searchingAProductNameFindsItsStoresOrderedByTierWithArabicNormalization() throws Exception {
         clearTiers();

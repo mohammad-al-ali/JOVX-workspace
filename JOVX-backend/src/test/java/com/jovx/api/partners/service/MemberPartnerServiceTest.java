@@ -50,7 +50,7 @@ class MemberPartnerServiceTest {
   /** A regular store of the partner; the discount orders the stores of the DISCOUNT_DESC sort. */
   void store(String name, UUID partner, String discount) {
     rows.add(new DirectoryRow(new UUID(0, next++), partner, name, new UUID(2, 1), "مطاعم", new BigDecimal(discount),
-        null, null, null, null, new UUID(3, 1), "دمشق", "المزة", null, null, null, null));
+        null, null, null, null, new UUID(3, 1), "دمشق", "المزة", null, null, null, null, null));
   }
 
   void threePartners() {

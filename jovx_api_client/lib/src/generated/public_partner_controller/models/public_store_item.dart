@@ -41,7 +41,7 @@ class const PublicStoreItem({
 
   @JsonKey(includeIfNull: false) final String? contactPhone,
 
-  /// The store's contact phone in E.164 form, ready for https://wa.me/ (without the plus). Null when the store has no contact phone or it is not a valid number. Never the partner's login phone.
+  /// The partner's own contact phone in E.164 form, ready for https://wa.me/ (without the plus). Null when the partner has none. Never the partner's login phone and not the store's contactPhone.
   @JsonKey(includeIfNull: false) final String? whatsappPhone,
 
   @JsonKey(disallowNullValue: true, includeIfNull: false) final String? cityId,

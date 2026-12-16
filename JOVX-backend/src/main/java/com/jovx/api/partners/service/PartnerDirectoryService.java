@@ -17,7 +17,6 @@ import com.jovx.api.partners.model.PartnerModels.StoreHours;
 import com.jovx.api.partners.model.PartnerTiers;
 import com.jovx.api.partners.model.StoreOpening;
 import com.jovx.api.partners.repository.PartnerRepository;
-import com.jovx.api.security.api.PhoneNumbers;
 import java.time.Clock;
 import java.util.*;
 import org.springframework.context.annotation.Profile;
@@ -164,23 +163,9 @@ public class PartnerDirectoryService {
       DirectoryStore r, List<StoreHours> hours, RatingSummary rating, Boolean favourite, Double lat, Double lng) {
     return new PublicStoreItem(r.id(), r.name(), r.categoryId(), r.category(),
         r.discountPercent(), r.tier().name(), r.tier().pointsPercent(), null, r.contactPhone(),
-        whatsappPhone(r.contactPhone()), r.cityId(), r.cityName(), r.addressName(), r.addressDetails(), r.latitude(),
+        r.partnerContactPhone(), r.cityId(), r.cityName(), r.addressName(), r.addressDetails(), r.latitude(),
         r.longitude(), r.description(), hours, lat == null ? null : distance(r, lat, lng), r.partnerId(),
         rating == null ? null : rating.average(), rating == null ? 0 : rating.count(), favourite);
-  }
-
-  /**
-   * The contact phone in E.164 for a WhatsApp link, by the security module's one phone rule (no country code means
-   * Syrian). Null when there is no contact phone, or it is not a valid number: a bad stored value must never fail
-   * the list or the store read, and it is left as stored.
-   */
-  static String whatsappPhone(String contactPhone) {
-    if (contactPhone == null || contactPhone.isBlank()) return null;
-    try {
-      return PhoneNumbers.normalize(contactPhone);
-    } catch (IllegalArgumentException invalid) {
-      return null;
-    }
   }
 
   /**
@@ -211,7 +196,7 @@ public class PartnerDirectoryService {
           c.store().category(), c.store().discountPercent(), c.store().tier().name(),
           c.store().tier().pointsPercent(), null, c.store().cityId(), c.store().cityName(), c.storeCount(),
           c.store().partnerId(), rating == null ? null : rating.average(), rating == null ? 0 : rating.count(),
-          nearest(rows, c.store().partnerId(), lat, lng));
+          nearest(rows, c.store().partnerId(), lat, lng), c.store().partnerContactPhone());
     }).toList();
     return new FeaturedPartnerList(cards);
   }
@@ -241,7 +226,8 @@ public class PartnerDirectoryService {
       var tier = PartnerTiers.effective(r.tier(), r.tierUntil(), today);
       return new DirectoryStore(r.id(), r.partnerId(), r.name(), r.categoryId(), r.category(),
           r.discountPercent(), tier, tier.featured() ? r.tierSince() : null, r.contactPhone(), r.cityId(),
-          r.cityName(), r.addressName(), r.addressDetails(), r.latitude(), r.longitude(), r.description());
+          r.cityName(), r.addressName(), r.addressDetails(), r.latitude(), r.longitude(), r.description(),
+          r.partnerContactPhone());
     }).toList();
   }
 

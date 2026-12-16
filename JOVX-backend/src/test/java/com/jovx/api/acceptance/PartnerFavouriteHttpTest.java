@@ -124,7 +124,7 @@ class PartnerFavouriteHttpTest {
 
   DirectoryRow store(String name, UUID partner) {
     return new DirectoryRow(UUID.randomUUID(), partner, name, UUID.randomUUID(), "مطاعم", BigDecimal.TEN, null, null,
-        null, null, UUID.randomUUID(), "دمشق", "المزة", null, null, null, null);
+        null, null, UUID.randomUUID(), "دمشق", "المزة", null, null, null, null, null);
   }
 
   @BeforeEach

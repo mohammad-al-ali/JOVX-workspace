@@ -46,7 +46,7 @@ class PartnerDirectoryServiceTest {
   DirectoryRow add(String name, int partner, String tier, LocalDate until, String discount, BigDecimal latitude) {
     var row = new DirectoryRow(new UUID(0, next++), new UUID(1, partner), name, new UUID(2, 1), "مطاعم",
         new BigDecimal(discount), tier, until, tier == null ? null : SINCE.plusSeconds(partner * 86_400L), null,
-        new UUID(3, 1), "دمشق", "المزة", null, latitude, latitude == null ? null : new BigDecimal("36.3"), null);
+        new UUID(3, 1), "دمشق", "المزة", null, latitude, latitude == null ? null : new BigDecimal("36.3"), null, null);
     rows.add(row);
     return row;
   }
@@ -338,7 +338,7 @@ class PartnerDirectoryServiceTest {
   private DirectoryRow goldIn(UUID city, String name, int partner, BigDecimal latitude) {
     var row = new DirectoryRow(new UUID(0, next++), new UUID(1, partner), name, new UUID(2, 1), "مطاعم",
         new BigDecimal("5"), "GOLD", TODAY.plusDays(40), SINCE.plusSeconds(partner * 86_400L), null, city, "دمشق",
-        "المزة", null, latitude, latitude == null ? null : new BigDecimal("36.3"), null);
+        "المزة", null, latitude, latitude == null ? null : new BigDecimal("36.3"), null, null);
     rows.add(row);
     return row;
   }
@@ -465,7 +465,7 @@ class PartnerDirectoryServiceTest {
       com.jovx.api.partners.dto.PartnerDtos.FeaturedPartnerItem c) {
     return new com.jovx.api.partners.dto.PartnerDtos.FeaturedPartnerItem(c.storeId(), c.name(), c.categoryId(),
         c.category(), c.discountPercent(), c.tier(), c.pointsPercent(), c.logoUrl(), c.cityId(), c.cityName(),
-        c.storeCount(), c.partnerId(), c.ratingAverage(), c.ratingCount(), null);
+        c.storeCount(), c.partnerId(), c.ratingAverage(), c.ratingCount(), null, c.whatsappPhone());
   }
 
   @Test
@@ -574,11 +574,11 @@ class PartnerDirectoryServiceTest {
 
   // ---- one store ----
 
-  /** The row replaced by the same store with this contact phone. */
-  DirectoryRow withPhone(DirectoryRow row, String phone) {
+  /** The row replaced by the same store with this store contact phone and this partner contact phone. */
+  DirectoryRow withPhones(DirectoryRow row, String storePhone, String partnerPhone) {
     var changed = new DirectoryRow(row.id(), row.partnerId(), row.name(), row.categoryId(), row.category(),
-        row.discountPercent(), row.tier(), row.tierUntil(), row.tierSince(), phone, row.cityId(), row.cityName(),
-        row.addressName(), row.addressDetails(), row.latitude(), row.longitude(), row.description());
+        row.discountPercent(), row.tier(), row.tierUntil(), row.tierSince(), storePhone, row.cityId(), row.cityName(),
+        row.addressName(), row.addressDetails(), row.latitude(), row.longitude(), row.description(), partnerPhone);
     rows.replaceAll(r -> r.id().equals(row.id()) ? changed : r);
     return changed;
   }
@@ -675,56 +675,49 @@ class PartnerDirectoryServiceTest {
   }
 
   @Test
-  void whatsappPhoneIsTheContactPhoneInE164() {
+  void whatsappPhoneIsThePartnersOwnContactPhoneAsStored() {
     var row = store("متجر", 1, null, null, "5", 0.1);
-    // Local Syrian numbers, with the trunk zero, without it, and with the country code typed without a plus.
-    for (String typed : List.of("0944123456", "944123456", "963944123456", "0944 123 456", "(0944) 123-456"))
-      assertEquals("+963944123456", whatsapp(row, typed), typed);
-    // International: spaces, dashes, 00 and plus.
-    for (String typed : List.of("+963 944 123 456", "+963-944-123-456", "00963944123456", "00 963 944 123 456"))
-      assertEquals("+963944123456", whatsapp(row, typed), typed);
-    assertEquals("+201001234567", whatsapp(row, "+20 100 123 4567"));
-    assertEquals("+201001234567", whatsapp(row, "0020 100 123 4567"));
+    assertNull(service.store(row.id(), null, null).whatsappPhone(), "the partner has no contact phone");
+    var changed = withPhones(row, null, "+963944123456");
+    assertEquals("+963944123456", service.store(changed.id(), null, null).whatsappPhone());
+    assertEquals("+963944123456", listed(changed).whatsappPhone());
+    assertEquals(listed(changed), service.store(changed.id(), null, null), "the list and the store read agree");
   }
 
   @Test
-  void whatsappPhoneIsNullForNoContactPhoneBlankOrAnInvalidNumber() {
+  void theStoresOwnContactPhoneNeverFeedsWhatsappPhone() {
     var row = store("متجر", 1, null, null, "5", 0.1);
-    assertNull(service.store(row.id(), null, null).whatsappPhone(), "no contact phone");
-    for (String typed : List.of("", "   ", "ask at the till", "123", "+963 12", "0944 12", "00", "+", "0944123456 ext 5",
-        "2025550123", "+1 000 000 0000", "9".repeat(65)))
-      assertNull(whatsapp(row, typed), typed);
+    var onlyStore = withPhones(row, "0944 123 456", null);
+    var item = service.store(onlyStore.id(), null, null);
+    assertEquals("0944 123 456", item.contactPhone(), "the store's phone is sent as stored");
+    assertNull(item.whatsappPhone(), "no partner phone, no WhatsApp number, whatever the store has");
+    var both = withPhones(onlyStore, "0933 000 000", "+201001234567");
+    var other = service.store(both.id(), null, null);
+    assertEquals("0933 000 000", other.contactPhone());
+    assertEquals("+201001234567", other.whatsappPhone());
   }
 
   @Test
-  void contactPhoneIsSentAsStoredWhateverWhatsappPhoneIs() {
-    var row = store("متجر", 1, null, null, "5", 0.1);
-    var changed = withPhone(row, " 0944 123 456 ");
-    assertEquals(" 0944 123 456 ", service.store(changed.id(), null, null).contactPhone());
-    var bad = withPhone(changed, "ask at the till");
-    var item = service.store(bad.id(), null, null);
-    assertEquals("ask at the till", item.contactPhone());
-    assertNull(item.whatsappPhone());
+  void everyStoreOfAPartnerCarriesTheSamePartnerNumberAndAnotherPartnerItsOwn() {
+    var a1 = store("أ 1", 1, null, null, "5", 0.1);
+    var a2 = store("أ 2", 1, null, null, "5", 0.2);
+    var b1 = store("ب 1", 2, null, null, "5", 0.3);
+    a1 = withPhones(a1, null, "+963944111111");
+    a2 = withPhones(a2, null, "+963944111111");
+    b1 = withPhones(b1, null, "+963944222222");
+    assertEquals("+963944111111", listed(a1).whatsappPhone());
+    assertEquals("+963944111111", listed(a2).whatsappPhone());
+    assertEquals("+963944222222", listed(b1).whatsappPhone());
   }
 
   @Test
-  void aBadContactPhoneNeverFailsTheListOrTheStoreRead() {
-    sample();
-    var bad = withPhone(rows.get(0), "not a number");
-    var good = withPhone(rows.get(1), "0944123456");
-    var page = service.stores(null, null, null, null, null, null, null, null, null);
-    assertEquals(6, page.total());
-    assertNull(listed(bad).whatsappPhone());
-    assertEquals("+963944123456", listed(good).whatsappPhone());
-    assertEquals(listed(bad), service.store(bad.id(), null, null));
-    assertEquals(listed(good), service.store(good.id(), null, null));
-    assertTrue(page.items().stream().filter(i -> !i.id().equals(good.id())).allMatch(i -> i.whatsappPhone() == null));
-  }
-
-  private String whatsapp(DirectoryRow row, String phone) {
-    var changed = withPhone(row, phone);
-    var one = service.store(changed.id(), null, null).whatsappPhone();
-    assertEquals(listed(changed).whatsappPhone(), one, "the list and the store read agree");
-    return one;
+  void theHomeFeaturedCardCarriesThePartnersNumberOrNull() {
+    var gold = store("ذهبي", 1, "GOLD", TODAY.plusDays(40), "5", 0.1);
+    var plain = store("ذهبي آخر", 2, "GOLD", TODAY.plusDays(40), "5", 0.2);
+    withPhones(gold, "0944 000 000", "+963944123456");
+    var cards = service.featuredPartners(null, null).items();
+    assertEquals(2, cards.size());
+    for (var card : cards)
+      assertEquals(card.partnerId().equals(gold.partnerId()) ? "+963944123456" : null, card.whatsappPhone());
   }
 }

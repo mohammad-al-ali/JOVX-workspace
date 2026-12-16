@@ -21,7 +21,7 @@ class PartnerTiersTest {
   private static DirectoryStore store(int n, int partner, PartnerTier tier, String name) {
     return new DirectoryStore(id(n), id(1000 + partner), name, id(7), "مطاعم", new BigDecimal("10"), tier,
         tier.featured() ? SINCE.plusSeconds(partner * 86_400L) : null, null, id(8), "دمشق", "المزة", null,
-        new BigDecimal("33.5"), new BigDecimal("36.3"), null);
+        new BigDecimal("33.5"), new BigDecimal("36.3"), null, null);
   }
 
   private static List<String> names(List<DirectoryStore> rows) {

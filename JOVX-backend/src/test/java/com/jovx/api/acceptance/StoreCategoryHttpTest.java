@@ -392,7 +392,7 @@ class StoreCategoryHttpTest {
 
   DirectoryRow row(String name, int partner) {
     return new DirectoryRow(UUID.randomUUID(), new UUID(1, partner), name, UUID.randomUUID(), "مطاعم", BigDecimal.TEN,
-        null, null, null, null, CITY, "دمشق", "المزة", null, null, null, null);
+        null, null, null, null, CITY, "دمشق", "المزة", null, null, null, null, null);
   }
 
   static List<StoreHours> allWeek(String opens, String closes) {

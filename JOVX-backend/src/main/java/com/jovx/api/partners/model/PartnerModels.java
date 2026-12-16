@@ -18,7 +18,8 @@ public final class PartnerModels {
 
   /**
    * "tier", "tierUntil" and "tierSince" are the stored values (all null for a regular partner); use
-   * {@link PartnerTiers#effective} with today's date to learn the tier in force.
+   * {@link PartnerTiers#effective} with today's date to learn the tier in force. "contactPhone" is the partner's own
+   * contact phone in E.164 (the WhatsApp number), null while it has none.
    */
   public record Owner(
       UUID id,
@@ -27,7 +28,8 @@ public final class PartnerModels {
       BigDecimal minimum,
       String tier,
       LocalDate tierUntil,
-      Instant tierSince) {
+      Instant tierSince,
+      @Schema(types = {"string", "null"}) String contactPhone) {
     /** The tier in force on {@code today}; the stored one is ignored after its last day. */
     public PartnerTier tierOn(LocalDate today) {
       return PartnerTiers.effective(tier, tierUntil, today);
@@ -49,7 +51,8 @@ public final class PartnerModels {
       int storeCount,
       String tier,
       LocalDate tierUntil,
-      Instant tierSince) {
+      Instant tierSince,
+      String contactPhone) {
     public PartnerTier tierOn(LocalDate today) {
       return PartnerTiers.effective(tier, tierUntil, today);
     }
@@ -168,7 +171,8 @@ public final class PartnerModels {
 
   /**
    * One active store of an active partner as the public directory ranks it. "tier" is the tier in force today;
-   * "tierSince" is when the partner entered it (null for regular partners).
+   * "tierSince" is when the partner entered it (null for regular partners). "partnerContactPhone" is the partner's
+   * own contact phone in E.164 (the WhatsApp number), null while it has none; "contactPhone" is the store's.
    */
   public record DirectoryStore(
       UUID id,
@@ -186,7 +190,8 @@ public final class PartnerModels {
       String addressDetails,
       BigDecimal latitude,
       BigDecimal longitude,
-      String description) {}
+      String description,
+      String partnerContactPhone) {}
 
   /** A directory row as stored: the tier columns are raw, the expiry is applied by the service. */
   public record DirectoryRow(
@@ -206,5 +211,6 @@ public final class PartnerModels {
       String addressDetails,
       BigDecimal latitude,
       BigDecimal longitude,
-      String description) {}
+      String description,
+      String partnerContactPhone) {}
 }
