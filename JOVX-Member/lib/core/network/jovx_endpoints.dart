@@ -23,11 +23,6 @@ abstract final class JovxEndpoints {
   static const partnerTransaction = 'partner-transaction';
   static const partnerReversal = 'partner-reversal';
   static const partnerStore = 'partner-store';
-  static const smartMerchant = 'smart-merchant';
-  static const smartMerchantReview = 'smart-merchant-review';
-  static const smartMerchantImport = 'smart-merchant-import';
-  static const smartMerchantHome = 'smart-merchant-home';
-  static const smartMerchantFix = 'smart-merchant-fix';
   static const storeImageUpload = 'store-image-upload';
   static const legal = 'jovx-legal';
 }
