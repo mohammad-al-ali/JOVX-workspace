@@ -366,7 +366,7 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (!requireMemberOrGate(context, widget.controller)) return;
     // A family member gets the locked sheet: the feature is the holder's.
     if (widget.controller.isFamilyAccount) {
-      unawaited(showFamilyBuyCardSheet(context));
+      unawaited(showFamilyBuyCardSheet(context, controller: widget.controller));
       return;
     }
     showJovxSnack(context, JovxShellStrings.watchEarnComingSoon);

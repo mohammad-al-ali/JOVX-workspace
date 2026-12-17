@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jovx_flutter_clean/features/auth/presentation/login_screen.dart';
 import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
 import 'package:jovx_flutter_clean/core/localization/jovx_family_strings.dart';
 import 'package:jovx_flutter_clean/core/network/jovx_api.dart';
@@ -35,7 +36,10 @@ class _Sessions extends SessionStore {
   @override
   Future<StoredSession?> readMember() async => stored;
   @override
-  Future<void> writeMember(StoredSession session, {int? expectedGeneration}) async => stored = session;
+  Future<void> writeMember(
+    StoredSession session, {
+    int? expectedGeneration,
+  }) async => stored = session;
   @override
   Future<void> clearPartner() async {}
   @override
@@ -51,7 +55,8 @@ class _Cache extends AppCache {
 
 class _Home extends HomeBootstrapRepository {
   @override
-  Future<HomeBootstrapSnapshot> load() async => throw JovxApiException('NETWORK_ERROR');
+  Future<HomeBootstrapSnapshot> load() async =>
+      throw JovxApiException('NETWORK_ERROR');
 }
 
 class _Members extends MemberRepository {
@@ -67,7 +72,9 @@ class _Members extends MemberRepository {
     memberNumber: 'JVX-000042',
     status: expired ? 'expired' : 'active',
     planNameAr: 'ذهبية',
-    expiresAt: expired ? DateTime(2020) : DateTime.now().add(const Duration(days: 30)),
+    expiresAt: expired
+        ? DateTime(2020)
+        : DateTime.now().add(const Duration(days: 30)),
     familySlots: family ? 0 : 3,
     daysRemaining: expired ? 0 : 30,
     savings: 0,
@@ -82,7 +89,12 @@ class _Members extends MemberRepository {
 
 class _Controller extends JovxController {
   _Controller(_Sessions sessions, _Members members)
-    : super(sessions: sessions, cache: _Cache(), memberRepo: members, homeBootstrapRepo: _Home());
+    : super(
+        sessions: sessions,
+        cache: _Cache(),
+        memberRepo: members,
+        homeBootstrapRepo: _Home(),
+      );
   @override
   Future<SavingsSnapshot?> refreshSavings({bool force = false}) async => null;
 }
@@ -149,7 +161,10 @@ class _BalanceOnlyPoints extends PointsRepository {
   }
 
   @override
-  Future<PointsSnapshot> loadHistory({String filter = 'all', Map<String, dynamic>? cursor}) async {
+  Future<PointsSnapshot> loadHistory({
+    String filter = 'all',
+    Map<String, dynamic>? cursor,
+  }) async {
     ledgerReads++;
     throw StateError('a family member must not read the history');
   }
@@ -163,7 +178,9 @@ Future<void> _endCard(WidgetTester t) async {
 
 void main() {
   group('holder-only sheet', () {
-    testWidgets('shows the title, one sentence and a single close button', (t) async {
+    testWidgets('shows the title, one sentence and a single close button', (
+      t,
+    ) async {
       _size(t, width: 320, height: 700);
       await t.pumpWidget(
         _app(
@@ -190,14 +207,19 @@ void main() {
     });
 
     for (final scale in [1.0, 1.3, 2.0]) {
-      testWidgets('does not overflow at 320 px, text scale $scale, RTL', (t) async {
+      testWidgets('does not overflow at 320 px, text scale $scale, RTL', (
+        t,
+      ) async {
         _size(t, width: 320, height: 700);
         await t.pumpWidget(
           _app(
             Scaffold(
               body: Builder(
                 builder: (context) => TextButton(
-                  onPressed: () => showFamilyBuyCardSheet(context),
+                  onPressed: () => showFamilyBuyCardSheet(
+                    context,
+                    controller: JovxController(),
+                  ),
                   child: const Text('open'),
                 ),
               ),
@@ -214,7 +236,9 @@ void main() {
   });
 
   group('profile', () {
-    testWidgets('a family member sees no family row; the holder does', (t) async {
+    testWidgets('a family member sees no family row; the holder does', (
+      t,
+    ) async {
       _size(t);
       final family = await _signedIn(family: true);
       addTearDown(family.dispose);
@@ -230,7 +254,9 @@ void main() {
       expect(find.byKey(const Key('profile-family-row')), findsOneWidget);
     });
 
-    testWidgets('the points figure is the family balance, never «my points»', (t) async {
+    testWidgets('the points figure is the family balance, never «my points»', (
+      t,
+    ) async {
       _size(t);
       final family = await _signedIn(family: true);
       addTearDown(family.dispose);
@@ -246,7 +272,9 @@ void main() {
       expect(find.text('نقاطك'), findsOneWidget);
     });
 
-    testWidgets('the holder-only items show locked and open the sheet', (t) async {
+    testWidgets('the holder-only items show locked and open the sheet', (
+      t,
+    ) async {
       _size(t);
       final family = await _signedIn(family: true);
       addTearDown(family.dispose);
@@ -263,10 +291,18 @@ void main() {
         await t.ensureVisible(find.byKey(Key(key)));
         await t.tap(find.byKey(Key(key)));
         await t.pumpAndSettle();
-        expect(find.text(JovxFamilyStrings.holderOnlyTitle), findsOneWidget, reason: key);
+        expect(
+          find.text(JovxFamilyStrings.holderOnlyTitle),
+          findsOneWidget,
+          reason: key,
+        );
         await t.tap(find.byKey(const Key('holder-only-close')));
         await t.pumpAndSettle();
-        expect(find.text(JovxFamilyStrings.holderOnlyTitle), findsNothing, reason: key);
+        expect(
+          find.text(JovxFamilyStrings.holderOnlyTitle),
+          findsNothing,
+          reason: key,
+        );
       }
     });
 
@@ -300,56 +336,78 @@ void main() {
     });
 
     for (final scale in [1.0, 1.3, 2.0]) {
-      testWidgets('the family member profile does not overflow at 320 px, scale $scale, RTL', (t) async {
-        _size(t, width: 320);
-        final family = await _signedIn(family: true);
-        addTearDown(family.dispose);
-        await t.pumpWidget(_app(ProfileScreen(controller: family), scale: scale));
-        await t.pump();
-        expect(t.takeException(), isNull);
-      });
+      testWidgets(
+        'the family member profile does not overflow at 320 px, scale $scale, RTL',
+        (t) async {
+          _size(t, width: 320);
+          final family = await _signedIn(family: true);
+          addTearDown(family.dispose);
+          await t.pumpWidget(
+            _app(ProfileScreen(controller: family), scale: scale),
+          );
+          await t.pump();
+          expect(t.takeException(), isNull);
+        },
+      );
     }
   });
 
   group('points page', () {
-    testWidgets('a family member sees only the holder balance and asks for no ledger', (t) async {
-      _size(t, height: 900);
-      final family = await _signedIn(family: true);
-      addTearDown(family.dispose);
-      final repository = _BalanceOnlyPoints();
-      await t.pumpWidget(_app(PointsScreen(controller: family, repository: repository)));
-      await t.pumpAndSettle();
-      expect(repository.balanceReads, 1);
-      expect(repository.ledgerReads, 0);
-      expect(find.text(JovxFamilyStrings.pointsBalanceLabel), findsOneWidget);
-      expect(find.text('1,234'), findsOneWidget);
-      expect(find.byKey(const Key('points-history-action')), findsNothing);
-      expect(find.byTooltip('تفاصيل النقاط'), findsNothing);
-      expect(find.textContaining('مساهمتك'), findsNothing);
-      expect(find.textContaining('مصادر نقاطك'), findsNothing);
-      expect(find.textContaining('حوّل نقاطك'), findsNothing);
-      expect(find.textContaining('رصيد نقاطي'), findsNothing);
-    });
+    testWidgets(
+      'a family member sees only the holder balance and asks for no ledger',
+      (t) async {
+        _size(t, height: 900);
+        final family = await _signedIn(family: true);
+        addTearDown(family.dispose);
+        final repository = _BalanceOnlyPoints();
+        await t.pumpWidget(
+          _app(PointsScreen(controller: family, repository: repository)),
+        );
+        await t.pumpAndSettle();
+        expect(repository.balanceReads, 1);
+        expect(repository.ledgerReads, 0);
+        expect(find.text(JovxFamilyStrings.pointsBalanceLabel), findsOneWidget);
+        expect(find.text('1,234'), findsOneWidget);
+        expect(find.byKey(const Key('points-history-action')), findsNothing);
+        expect(find.byTooltip('تفاصيل النقاط'), findsNothing);
+        expect(find.textContaining('مساهمتك'), findsNothing);
+        expect(find.textContaining('مصادر نقاطك'), findsNothing);
+        expect(find.textContaining('حوّل نقاطك'), findsNothing);
+        expect(find.textContaining('رصيد نقاطي'), findsNothing);
+      },
+    );
 
-    testWidgets('the history-only entry shows the balance page for him, without a request', (t) async {
-      _size(t, height: 900);
-      final family = await _signedIn(family: true);
-      addTearDown(family.dispose);
-      final repository = _BalanceOnlyPoints();
-      await t.pumpWidget(
-        _app(PointsScreen(controller: family, repository: repository, historyOnly: true)),
-      );
-      await t.pumpAndSettle();
-      expect(repository.ledgerReads, 0);
-      expect(find.text(JovxFamilyStrings.pointsBalanceLabel), findsOneWidget);
-    });
+    testWidgets(
+      'the history-only entry shows the balance page for him, without a request',
+      (t) async {
+        _size(t, height: 900);
+        final family = await _signedIn(family: true);
+        addTearDown(family.dispose);
+        final repository = _BalanceOnlyPoints();
+        await t.pumpWidget(
+          _app(
+            PointsScreen(
+              controller: family,
+              repository: repository,
+              historyOnly: true,
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        expect(repository.ledgerReads, 0);
+        expect(find.text(JovxFamilyStrings.pointsBalanceLabel), findsOneWidget);
+      },
+    );
 
     testWidgets('does not overflow at 320 px, scale 2.0, RTL', (t) async {
       _size(t, width: 320, height: 900);
       final family = await _signedIn(family: true);
       addTearDown(family.dispose);
       await t.pumpWidget(
-        _app(PointsScreen(controller: family, repository: _BalanceOnlyPoints()), scale: 2),
+        _app(
+          PointsScreen(controller: family, repository: _BalanceOnlyPoints()),
+          scale: 2,
+        ),
       );
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
@@ -366,44 +424,61 @@ void main() {
       expect(find.text(JovxFamilyStrings.holderOnlyTitle), findsNothing);
     });
 
-    testWidgets('the family member gets the locked sheet and a buy-your-card button', (t) async {
-      _size(t, height: 700);
-      var activation = 0;
-      await t.pumpWidget(
-        _app(
-          Scaffold(
-            body: Builder(
-              builder: (context) => DailyRewardHomeCard(
-                onFamilyTap: () => showFamilyBuyCardSheet(
-                  context,
-                  activationBuilder: (_) {
-                    activation++;
-                    return const Scaffold(body: Text('activation-page'));
-                  },
+    testWidgets(
+      'the family member gets the locked sheet and a buy-your-card button',
+      (t) async {
+        _size(t, height: 700);
+        var activation = 0;
+        await t.pumpWidget(
+          _app(
+            Scaffold(
+              body: Builder(
+                builder: (context) => DailyRewardHomeCard(
+                  onFamilyTap: () => showFamilyBuyCardSheet(
+                    context,
+                    controller: JovxController(),
+                    activationBuilder: (inner) {
+                      activation++;
+                      return Scaffold(
+                        body: TextButton(
+                          key: const Key('fake-done'),
+                          onPressed: () => Navigator.of(inner).pop(true),
+                          child: const Text('activation-page'),
+                        ),
+                      );
+                    },
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      );
-      await t.tap(find.byKey(const ValueKey('daily-reward-action')));
-      await t.pumpAndSettle();
-      expect(find.text(DailyRewardHomeCard.comingSoonMessage), findsNothing);
-      expect(find.text(JovxFamilyStrings.holderOnlyTitle), findsOneWidget);
-      expect(find.text(JovxFamilyStrings.holderOnlyBuyBody), findsOneWidget);
-      expect(find.text(JovxFamilyStrings.buyOwnCard), findsOneWidget);
-      await t.tap(find.byKey(const Key('family-buy-card')));
-      await t.pumpAndSettle();
-      expect(activation, 1);
-      expect(find.text('activation-page'), findsOneWidget);
-      expect(find.text(JovxFamilyStrings.holderOnlyTitle), findsNothing);
-    });
+        );
+        await t.tap(find.byKey(const ValueKey('daily-reward-action')));
+        await t.pumpAndSettle();
+        expect(find.text(DailyRewardHomeCard.comingSoonMessage), findsNothing);
+        expect(find.text(JovxFamilyStrings.holderOnlyTitle), findsOneWidget);
+        expect(find.text(JovxFamilyStrings.holderOnlyBuyBody), findsOneWidget);
+        expect(find.text(JovxFamilyStrings.buyOwnCard), findsOneWidget);
+        await t.tap(find.byKey(const Key('family-buy-card')));
+        await t.pumpAndSettle();
+        expect(activation, 1);
+        expect(find.text('activation-page'), findsOneWidget);
+        expect(find.text(JovxFamilyStrings.holderOnlyTitle), findsNothing);
+        // A finished activation opens the sign-in screen on top (2026-12-17).
+        await t.tap(find.byKey(const Key('fake-done')));
+        await t.pump();
+        await t.pump(const Duration(seconds: 1));
+        expect(find.byType(LoginScreen), findsOneWidget);
+      },
+    );
 
     testWidgets('the visitor keeps his own sheet', (t) async {
       _size(t, height: 700);
       var visitor = 0;
       await t.pumpWidget(
-        _app(Scaffold(body: DailyRewardHomeCard(onVisitorTap: () => visitor++))),
+        _app(
+          Scaffold(body: DailyRewardHomeCard(onVisitorTap: () => visitor++)),
+        ),
       );
       await t.tap(find.byKey(const ValueKey('daily-reward-action')));
       await t.pump();
@@ -413,18 +488,24 @@ void main() {
   });
 
   group('card tab', () {
-    testWidgets('a family member sees his name, a family line and no family overview', (t) async {
-      _size(t);
-      final family = await _signedIn(family: true, holderName: 'سامر');
-      addTearDown(family.dispose);
-      await t.pumpWidget(_app(CardScreen(controller: family)));
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 300));
-      expect(find.text('ابن العضو'), findsOneWidget);
-      expect(find.text(JovxFamilyStrings.cardUnderFamily('سامر')), findsOneWidget);
-      expect(find.text(JovxFamilyStrings.membersTitle), findsNothing);
-      await _endCard(t);
-    });
+    testWidgets(
+      'a family member sees his name, a family line and no family overview',
+      (t) async {
+        _size(t);
+        final family = await _signedIn(family: true, holderName: 'سامر');
+        addTearDown(family.dispose);
+        await t.pumpWidget(_app(CardScreen(controller: family)));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 300));
+        expect(find.text('ابن العضو'), findsOneWidget);
+        expect(
+          find.text(JovxFamilyStrings.cardUnderFamily('سامر')),
+          findsOneWidget,
+        );
+        expect(find.text(JovxFamilyStrings.membersTitle), findsNothing);
+        await _endCard(t);
+      },
+    );
 
     testWidgets('without the holder name the line is fixed', (t) async {
       _size(t);
@@ -433,24 +514,30 @@ void main() {
       await t.pumpWidget(_app(CardScreen(controller: family)));
       await t.pump();
       await t.pump(const Duration(milliseconds: 300));
-      expect(find.text(JovxFamilyStrings.cardUnderFamilyFallback), findsOneWidget);
+      expect(
+        find.text(JovxFamilyStrings.cardUnderFamilyFallback),
+        findsOneWidget,
+      );
       await _endCard(t);
     });
 
-    testWidgets('the holder has no family line and still sees the family overview', (t) async {
-      _size(t);
-      final holder = await _signedIn(family: false);
-      addTearDown(holder.dispose);
-      await t.pumpWidget(_app(CardScreen(controller: holder)));
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 300));
-      expect(find.byKey(const Key('card-under-family')), findsNothing);
-      expect(find.text(JovxFamilyStrings.membersTitle), findsOneWidget);
-      // The test font (Ahem) is wider than the app's: the unchanged holder
-      // overview header overflows here; this test is about what shows.
-      t.takeException();
-      await _endCard(t);
-    });
+    testWidgets(
+      'the holder has no family line and still sees the family overview',
+      (t) async {
+        _size(t);
+        final holder = await _signedIn(family: false);
+        addTearDown(holder.dispose);
+        await t.pumpWidget(_app(CardScreen(controller: holder)));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 300));
+        expect(find.byKey(const Key('card-under-family')), findsNothing);
+        expect(find.text(JovxFamilyStrings.membersTitle), findsOneWidget);
+        // The test font (Ahem) is wider than the app's: the unchanged holder
+        // overview header overflows here; this test is about what shows.
+        t.takeException();
+        await _endCard(t);
+      },
+    );
 
     testWidgets('the support button is locked for a family member', (t) async {
       _size(t);
@@ -466,25 +553,34 @@ void main() {
       await _endCard(t);
     });
 
-    testWidgets('the holder membership has ended: the message, no renewal button', (t) async {
-      _size(t);
-      final family = await _signedIn(family: true, expired: true);
-      addTearDown(family.dispose);
-      await t.pumpWidget(_app(CardScreen(controller: family)));
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 300));
-      expect(find.text(JovxFamilyStrings.holderMembershipEnded), findsOneWidget);
-      expect(find.textContaining('تجديد العضوية'), findsNothing);
-      expect(find.text('إعادة المحاولة'), findsNothing);
-      await _endCard(t);
-    });
+    testWidgets(
+      'the holder membership has ended: the message, no renewal button',
+      (t) async {
+        _size(t);
+        final family = await _signedIn(family: true, expired: true);
+        addTearDown(family.dispose);
+        await t.pumpWidget(_app(CardScreen(controller: family)));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 300));
+        expect(
+          find.text(JovxFamilyStrings.holderMembershipEnded),
+          findsOneWidget,
+        );
+        expect(find.textContaining('تجديد العضوية'), findsNothing);
+        expect(find.text('إعادة المحاولة'), findsNothing);
+        await _endCard(t);
+      },
+    );
 
-    test('the server expiry code reads as the holder message for a family member only', () {
-      expect(
-        memberCardError('MEMBERSHIP_EXPIRED', family: true),
-        JovxFamilyStrings.holderMembershipEnded,
-      );
-      expect(memberCardError('MEMBERSHIP_EXPIRED'), 'انتهت صلاحية العضوية.');
-    });
+    test(
+      'the server expiry code reads as the holder message for a family member only',
+      () {
+        expect(
+          memberCardError('MEMBERSHIP_EXPIRED', family: true),
+          JovxFamilyStrings.holderMembershipEnded,
+        );
+        expect(memberCardError('MEMBERSHIP_EXPIRED'), 'انتهت صلاحية العضوية.');
+      },
+    );
   });
 }

@@ -377,10 +377,16 @@ class _HomeScreenState extends State<HomeScreen> {
                             openSponsoredAd(context, controller, ad),
                       ),
                       DailyRewardHomeCard(
-                        onVisitorTap:
-                            controller.loggedIn ? null : _openGuestGate,
+                        onVisitorTap: controller.loggedIn
+                            ? null
+                            : _openGuestGate,
                         onFamilyTap: controller.isFamilyAccount
-                            ? () => unawaited(showFamilyBuyCardSheet(context))
+                            ? () => unawaited(
+                                showFamilyBuyCardSheet(
+                                  context,
+                                  controller: controller,
+                                ),
+                              )
                             : null,
                       ),
                       HomeDiscountsSection(

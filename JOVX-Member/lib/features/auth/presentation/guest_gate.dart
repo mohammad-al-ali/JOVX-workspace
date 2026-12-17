@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
 
 import '../../../core/app/jovx_controller.dart';
@@ -31,7 +30,8 @@ Future<void> openGuestSignIn(
 Future<void> openGuestCardActivation(
   NavigatorState navigator,
   JovxController controller, {
-  @visibleForTesting WidgetBuilder? activationBuilder,
+  /// Replaces the activation screen (tests, and callers with their own).
+  WidgetBuilder? activationBuilder,
 }) async {
   final activated = await navigator.push<bool>(
     MaterialPageRoute(
