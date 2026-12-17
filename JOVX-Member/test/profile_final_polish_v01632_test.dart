@@ -14,7 +14,11 @@ void main() {
     expect(source, contains("'رصيدك وسجل النقاط والمكافآت'"));
     expect(source, contains("'بياناتي الشخصية'"));
     expect(source, contains("'رمز PIN، الاسترداد، الخصوصية وحذف الحساب'"));
-    expect(source, contains("'الخصوصية والشروط'"));
+    // The visitor's page words live in the localization layer.
+    expect(
+      File('lib/core/localization/jovx_guest_gate_strings.dart').readAsStringSync(),
+      contains("'الخصوصية والشروط'"),
+    );
     expect(source, contains("'الدعم وخيارات المساعدة'"));
   });
 

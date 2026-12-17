@@ -11,6 +11,7 @@ import 'package:flutter_map/flutter_map.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_api_client/jovx_api_client.dart' as spring;
 import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
+import 'package:jovx_flutter_clean/core/localization/jovx_guest_gate_strings.dart';
 import 'package:jovx_flutter_clean/features/catalog/data/catalog_repository.dart';
 import 'package:jovx_flutter_clean/features/partner_ratings/presentation/partner_rating_badge.dart';
 import 'package:jovx_flutter_clean/features/partners/data/partner_directory_repository.dart';
@@ -3774,14 +3775,16 @@ void main() {
         await tester.pumpAndSettle(const Duration(seconds: 6));
       });
 
-      testWidgets('a guest sees the hearts but cannot press them', (
+      testWidgets('a guest sees the hearts; pressing one opens the gate sheet', (
         tester,
       ) async {
         final hearts = _Hearts({'p-a'});
         await pump(tester, directory(), favourites: hearts);
         expect(heartOf('a'), findsOneWidget);
         expect(filled(tester, 'a'), isFalse, reason: 'a guest has no hearts');
-        expect(onTapOf(tester, 'a'), isNull);
+        await tester.tap(heartOf('a'));
+        await tester.pumpAndSettle();
+        expect(find.text(JovxGuestGateStrings.sheetTitle), findsOneWidget);
         expect(hearts.reads, 0);
         expect(hearts.sets, isEmpty);
       });
@@ -3831,7 +3834,8 @@ void main() {
         final asked = repo.calls.length;
         await tester.tap(heartButton());
         await tester.pumpAndSettle();
-        expect(find.text('تسجيل الدخول مطلوب'), findsOneWidget);
+        expect(find.text(JovxGuestGateStrings.sheetTitle), findsOneWidget);
+        expect(find.text('تسجيل الدخول مطلوب'), findsNothing);
         expect(repo.calls.length, asked, reason: 'nothing is asked');
         expect(heartOn(tester), isFalse);
         expect(listing.filters.favouritesOnly, isFalse);

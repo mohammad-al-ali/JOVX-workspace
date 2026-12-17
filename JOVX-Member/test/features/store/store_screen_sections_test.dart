@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
+import 'package:jovx_flutter_clean/core/localization/jovx_guest_gate_strings.dart';
 import 'package:jovx_flutter_clean/core/design/jovx_theme.dart';
 import 'package:jovx_flutter_clean/features/catalog/data/catalog_repository.dart';
 import 'package:jovx_flutter_clean/features/home/domain/home_offer.dart';
@@ -461,7 +462,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('تسجيل الدخول مطلوب'), findsOneWidget);
+    expect(find.text(JovxGuestGateStrings.sheetTitle), findsOneWidget);
     expect(source.marked, isEmpty);
   });
 
