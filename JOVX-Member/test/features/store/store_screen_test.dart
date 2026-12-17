@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
 import 'package:jovx_flutter_clean/core/design/jovx_theme.dart';
+import 'package:jovx_flutter_clean/core/localization/jovx_guest_gate_strings.dart';
+import 'package:jovx_flutter_clean/core/localization/jovx_store_strings.dart';
 import 'package:jovx_flutter_clean/core/network/jovx_api.dart'
     show JovxApiException;
 import 'package:jovx_flutter_clean/features/catalog/data/catalog_repository.dart';
@@ -222,19 +224,24 @@ void main() {
 
     await tester.tap(heartOf('p1'));
     await tester.pumpAndSettle();
-    expect(find.text('تسجيل الدخول مطلوب'), findsOneWidget);
-    expect(
-      find.textContaining('سلتك'),
-      findsNothing,
-      reason: 'there is no cart any more',
-    );
-    await tester.tap(find.text('رجوع'));
+    expect(find.text(JovxGuestGateStrings.sheetTitle), findsOneWidget);
+    expect(find.text('تسجيل الدخول مطلوب'), findsNothing);
+    await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
+    expect(find.text(JovxGuestGateStrings.sheetTitle), findsNothing);
 
     await tester.tap(find.byKey(const Key('store-favorites')));
     await tester.pumpAndSettle();
-    expect(find.text('تسجيل الدخول مطلوب'), findsOneWidget);
-    await tester.tap(find.text('رجوع'));
+    expect(find.text(JovxGuestGateStrings.sheetTitle), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    // The points store button opens the same sheet.
+    await tester.ensureVisible(find.text(JovxStoreStrings.pointsStoreTitle));
+    await tester.tap(find.text(JovxStoreStrings.pointsStoreTitle));
+    await tester.pumpAndSettle();
+    expect(find.text(JovxGuestGateStrings.sheetTitle), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
     expect(source.marked, isEmpty);

@@ -438,9 +438,17 @@ void main() {
     });
 
     testWidgets('a guest known to the caller is asked to sign in instead of getting the form', (tester) async {
+      var gate = 0;
       final repository = FakePartnerRatingsRepository(all: [ratingItem(1)], signedIn: false);
       await tester.pumpWidget(
-        _app(PartnerRatingsSection(partnerId: 'p1', repository: repository, signedIn: false)),
+        _app(
+          PartnerRatingsSection(
+            partnerId: 'p1',
+            repository: repository,
+            signedIn: false,
+            onSignedOutTap: () => gate++,
+          ),
+        ),
       );
       await tester.pump();
 
@@ -448,12 +456,10 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
+      // The visitor's gate is the caller's callback; no form, no snack.
       expect(find.byType(PartnerRatingForm), findsNothing);
-      expect(find.text(JovxPartnerRatingStrings.errorAuthRequired), findsOneWidget);
-
-      // Lets the message leave before the test ends.
-      await tester.pump(const Duration(seconds: 4));
-      await tester.pumpAndSettle();
+      expect(find.text(JovxPartnerRatingStrings.errorAuthRequired), findsNothing);
+      expect(gate, 1);
     });
 
     testWidgets('uses a controller the caller owns', (tester) async {

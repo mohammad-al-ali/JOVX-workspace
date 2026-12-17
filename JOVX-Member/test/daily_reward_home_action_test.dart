@@ -28,6 +28,17 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   });
 
+  testWidgets('a visitor tap calls the gate and shows no notice', (tester) async {
+    var gate = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: DailyRewardHomeCard(onVisitorTap: () => gate++)),
+    ));
+    await tester.tap(find.byKey(const ValueKey('daily-reward-action')));
+    await tester.pump();
+    expect(gate, 1);
+    expect(find.text(DailyRewardHomeCard.comingSoonMessage), findsNothing);
+  });
+
   testWidgets('the card keeps the sponsored ad frame: full width, 16:7', (tester) async {
     tester.view.physicalSize = const Size(400, 1000);
     tester.view.devicePixelRatio = 1;

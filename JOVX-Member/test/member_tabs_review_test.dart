@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
+import 'package:jovx_flutter_clean/core/localization/jovx_guest_gate_strings.dart';
 import 'package:jovx_flutter_clean/core/localization/jovx_shell_strings.dart';
 import 'package:jovx_flutter_clean/core/router/app_shell.dart';
 import 'package:jovx_flutter_clean/core/widgets/jovx_premium_bottom_nav.dart';
@@ -14,6 +15,10 @@ import 'package:jovx_flutter_clean/features/store/presentation/store_screen.dart
 import 'package:jovx_flutter_clean/features/profile/presentation/profile_screen.dart';
 
 class GuestController extends JovxController {
+  /// A signed-in account without a member record, for the member's paths.
+  bool signedIn = false;
+  @override
+  bool get loggedIn => signedIn;
   @override
   Future<PublicCatalog?> loadCatalog({bool force = false}) async => null;
   @override
@@ -68,7 +73,10 @@ void main() {
     },
   );
 
-  Future<JovxAppShellState> pumpShell(WidgetTester tester) async {
+  Future<JovxAppShellState> pumpShell(
+    WidgetTester tester, {
+    bool signedIn = false,
+  }) async {
     SharedPreferences.setMockInitialValues({});
     const channel = MethodChannel(
       'plugins.it_nomads.com/flutter_secure_storage',
@@ -87,7 +95,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final controller = GuestController();
+    final controller = GuestController()..signedIn = signedIn;
     addTearDown(controller.dispose);
     await tester.pumpWidget(
       MaterialApp(
@@ -140,7 +148,7 @@ void main() {
     testWidgets('shows the notice, keeps the tab, opens no route', (
       tester,
     ) async {
-      final shell = await pumpShell(tester);
+      final shell = await pumpShell(tester, signedIn: true);
       final haptics = <String?>[];
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform,
@@ -173,10 +181,34 @@ void main() {
       await closeShell(tester);
     });
 
-    testWidgets('on another tab or over a pushed page, nothing changes', (
+    testWidgets('a visitor gets the gate sheet on the card button too', (
+      tester,
+    ) async {
+      await pumpShell(tester);
+      await tester.tap(find.byKey(const Key('nav-card-button')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(JovxGuestGateStrings.sheetTitle), findsOneWidget);
+      await closeShell(tester);
+    });
+
+    testWidgets('a visitor gets the shared gate sheet, not the notice', (
       tester,
     ) async {
       final shell = await pumpShell(tester);
+      await tester.tap(button);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(JovxGuestGateStrings.sheetTitle), findsOneWidget);
+      expect(notice, findsNothing);
+      expect(shell.currentIndex, homeTabIndex);
+      await closeShell(tester);
+    });
+
+    testWidgets('on another tab or over a pushed page, nothing changes', (
+      tester,
+    ) async {
+      final shell = await pumpShell(tester, signedIn: true);
       tester
           .widget<JovxPremiumBottomNav>(find.byType(JovxPremiumBottomNav))
           .onSelected(2);
@@ -212,7 +244,7 @@ void main() {
     testWidgets('a repeated tap keeps one notice and restarts its time', (
       tester,
     ) async {
-      await pumpShell(tester);
+      await pumpShell(tester, signedIn: true);
       await tester.tap(button);
       await tester.pump();
       await tester.pump(const Duration(seconds: 2));
@@ -274,7 +306,7 @@ void main() {
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
-        final controller = GuestController();
+        final controller = GuestController()..signedIn = true;
         addTearDown(controller.dispose);
         await tester.pumpWidget(
           MaterialApp(

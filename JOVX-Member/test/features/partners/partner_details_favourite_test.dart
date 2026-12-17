@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
+import 'package:jovx_flutter_clean/core/localization/jovx_guest_gate_strings.dart';
 import 'package:jovx_flutter_clean/core/network/jovx_api.dart'
     show JovxApiException;
 import 'package:jovx_flutter_clean/features/catalog/data/catalog_repository.dart';
@@ -177,10 +178,11 @@ void main() {
     expect(find.byTooltip(_add), findsOneWidget);
     await tester.tap(find.byTooltip(_add));
     await tester.pump();
-    expect(find.text('المفضلة متاحة بعد تسجيل الدخول كعضو.'), findsOneWidget);
+    expect(find.text('المفضلة متاحة بعد تسجيل الدخول كعضو.'), findsNothing);
+    expect(find.text(JovxGuestGateStrings.sheetTitle), findsOneWidget);
+    expect(find.text(JovxGuestGateStrings.signIn), findsOneWidget);
     expect(hearts.reads, 0);
     expect(hearts.sets, isEmpty);
-    await tester.pumpAndSettle(const Duration(seconds: 6));
   });
 
   testWidgets('a page opened without the Spring partner has no heart', (
