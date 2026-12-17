@@ -15,20 +15,17 @@ import 'family_dialogs.dart';
 import 'family_widgets.dart';
 
 /// "العائلة": the card holder manages the family accounts and sees the household
-/// savings; a family account reads its own page. Everything comes from the Spring API.
+/// savings. A family member never opens it (owner rule 2026-12-17). Everything
+/// comes from the Spring API.
 class FamilyScreen extends StatefulWidget {
   const FamilyScreen({
     super.key,
-    required this.isFamilyAccount,
     this.memberNumber = '',
     this.repository,
     this.openAdd = false,
   });
 
-  /// The signed-in account is a family account, not the card holder.
-  final bool isFamilyAccount;
-
-  /// The holder's own member number, shown on the wallet (a family account gets the holder's from the server).
+  /// The holder's own member number, shown on the wallet.
   final String memberNumber;
 
   /// Replaced in tests.
@@ -45,7 +42,6 @@ class FamilyScreen extends StatefulWidget {
 class _FamilyScreenState extends State<FamilyScreen> {
   late final FamilyController _controller = FamilyController(
     repository: widget.repository ?? ApiFamilyRepository(),
-    isFamilyAccount: widget.isFamilyAccount,
   )..addListener(_changed);
 
   void _changed() {
@@ -73,7 +69,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
   /// The holder has a free seat and nothing else is being sent.
   bool get _canAdd {
     final o = _controller.overview;
-    return !widget.isFamilyAccount && o != null && o.slots > 0 && !o.full && !_controller.busy;
+    return o != null && o.slots > 0 && !o.full && !_controller.busy;
   }
 
   @override
@@ -119,7 +115,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         if (c.loadError != null) _errorCard(c.loadError!),
-                        if (widget.isFamilyAccount) ..._familyAccountBody() else ..._holderBody(),
+                        ..._holderBody(),
                       ],
                     ),
                   ),
@@ -131,21 +127,9 @@ class _FamilyScreenState extends State<FamilyScreen> {
 
   /// The green head: the wallet once the page has its data, the bare head otherwise.
   Widget _head() {
-    final p = _controller.profile;
-    if (widget.isFamilyAccount) {
-      if (p == null) return JovxBrandTopPanel(compact: true, child: const SizedBox());
-      return FamilyWalletPanel(
-        isHolder: false,
-        wallet: _controller.wallet,
-        holderName: p.holderName,
-        memberNumber: p.holderMemberNumber,
-      );
-    }
     if (_controller.overview == null) return JovxBrandTopPanel(compact: true, child: const SizedBox());
     return FamilyWalletPanel(
-      isHolder: true,
       wallet: _controller.wallet,
-      holderName: '',
       memberNumber: widget.memberNumber,
     );
   }
@@ -196,12 +180,6 @@ class _FamilyScreenState extends State<FamilyScreen> {
           child: Text(blocked, key: const Key('family-add-blocked'), textAlign: TextAlign.center, style: muted),
         ),
     ];
-  }
-
-  List<Widget> _familyAccountBody() {
-    final p = _controller.profile;
-    if (p == null) return const [];
-    return [FamilyMemberInfo(profile: p)];
   }
 
   Widget _errorCard(String code) {

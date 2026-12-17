@@ -27,21 +27,6 @@ final class ApiFamilyRepository implements FamilyRepository {
   }
 
   @override
-  Future<FamilyProfile> loadProfile() async {
-    final p = await _call(() => _client.familyAccountController.familyProfile());
-    return FamilyProfile(
-      name: p.name ?? '',
-      holderName: p.holderName ?? '',
-      holderMemberNumber: p.holderMemberNumber ?? '',
-      planName: p.planName ?? '',
-      expiresAt: p.expiresAt?.toLocal(),
-      expired: p.state?.toJson() == 'EXPIRED',
-      daysRemaining: p.daysRemaining ?? 0,
-      canShowQr: p.canShowQr ?? false,
-    );
-  }
-
-  @override
   Future<FamilyWallet> loadWallet() async {
     final savings = await _call(() => _client.salesController.savings(limit: 1));
     int? points;

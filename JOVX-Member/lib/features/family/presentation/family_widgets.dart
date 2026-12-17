@@ -3,7 +3,6 @@ import 'package:jovx_flutter_clean/core/utils/jovx_currency.dart';
 
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
-import '../../../core/design/jovx_spacing.dart';
 import '../../../core/localization/jovx_family_strings.dart';
 import '../../../core/utils/jovx_member_presentation.dart';
 import '../../../core/widgets/jovx_brand_panel.dart';
@@ -11,26 +10,22 @@ import '../domain/family_repository.dart';
 
 /// The green head of the family page, in the Home card's style like the
 /// savings, account and card pages: edge to edge with the member bar pinned
-/// over it ([JovxBarOverGreen]), then the household wallet. [holderName] and [memberNumber] are
-/// the card holder's (a family account reads them from its profile).
+/// over it ([JovxBarOverGreen]), then the household wallet. [memberNumber] is
+/// the card holder's.
 class FamilyWalletPanel extends StatelessWidget {
   const FamilyWalletPanel({
     super.key,
-    required this.isHolder,
     required this.wallet,
-    required this.holderName,
     required this.memberNumber,
   });
 
-  final bool isHolder;
   final FamilyWallet? wallet;
-  final String holderName;
   final String memberNumber;
 
   @override
   Widget build(BuildContext context) {
     final w = wallet;
-    final savings = isHolder ? w?.familySavings : w?.personalSavings;
+    final savings = w?.familySavings;
     final number = Text(
       JovxMemberPresentation.memberNumber(memberNumber),
       textDirection: TextDirection.ltr,
@@ -53,7 +48,7 @@ class FamilyWalletPanel extends StatelessWidget {
             runSpacing: 4,
             children: [
               Text(
-                isHolder ? JovxFamilyStrings.walletTitleHolder : JovxFamilyStrings.holderIs(holderName),
+                JovxFamilyStrings.walletTitleHolder,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700),
@@ -73,7 +68,7 @@ class FamilyWalletPanel extends StatelessWidget {
             children: [
               Expanded(
                 child: _Metric(
-                  isHolder ? JovxFamilyStrings.familySavings : JovxFamilyStrings.yourSavings,
+                  JovxFamilyStrings.familySavings,
                   savings == null ? '—' : JovxFamilyStrings.money(JovxCurrency.formatSyp(savings)),
                   Icons.account_balance_wallet_outlined,
                 ),
@@ -283,64 +278,3 @@ class FamilyAccountCard extends StatelessWidget {
   }
 }
 
-/// What a family account may do, plus the state of the holder's term.
-class FamilyMemberInfo extends StatelessWidget {
-  const FamilyMemberInfo({super.key, required this.profile});
-
-  final FamilyProfile profile;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(JovxSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Row(
-              children: [
-                Icon(Icons.shield_outlined, color: JovxColors.evergreen),
-                SizedBox(width: 9),
-                Expanded(child: Text(JovxFamilyStrings.policyTitle, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(JovxFamilyStrings.planLine(profile.planName, profile.daysRemaining)),
-            if (profile.expired)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(JovxFamilyStrings.expiredNote, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-              ),
-            const SizedBox(height: 12),
-            const _Line(Icons.discount_outlined, JovxFamilyStrings.policyDiscounts),
-            const _Line(Icons.account_balance_wallet_outlined, JovxFamilyStrings.policyWallet),
-            const _Line(Icons.stars_rounded, JovxFamilyStrings.policyPoints),
-            const _Line(Icons.lock_reset_outlined, JovxFamilyStrings.policyPin),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Line extends StatelessWidget {
-  const _Line(this.icon, this.text);
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 19, color: JovxColors.emerald),
-          const SizedBox(width: 9),
-          Expanded(child: Text(text, style: const TextStyle(height: 1.4, fontWeight: FontWeight.w600))),
-        ],
-      ),
-    );
-  }
-}

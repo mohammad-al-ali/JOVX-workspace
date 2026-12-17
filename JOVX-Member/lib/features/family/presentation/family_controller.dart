@@ -16,14 +16,13 @@ final class FamilyAddResult {
   final String? code;
 }
 
-/// State of the family screen. The card holder gets the accounts and the
-/// household wallet; a family account gets its own page and the same wallet.
+/// State of the family screen, the card holder's: the accounts and the
+/// household wallet.
 class FamilyController extends ChangeNotifier {
-  FamilyController({required this.repository, required this.isFamilyAccount, Random? random})
+  FamilyController({required this.repository, Random? random})
       : _random = random ?? Random.secure();
 
   final FamilyRepository repository;
-  final bool isFamilyAccount;
   final Random _random;
 
   bool loading = true;
@@ -34,7 +33,6 @@ class FamilyController extends ChangeNotifier {
   bool busy = false;
 
   FamilyOverview? overview;
-  FamilyProfile? profile;
   FamilyWallet? wallet;
 
   String? _requestId;
@@ -60,13 +58,8 @@ class FamilyController extends ChangeNotifier {
     _notify();
     try {
       final money = repository.loadWallet().then<FamilyWallet?>((w) => w).catchError((_) => null);
-      if (isFamilyAccount) {
-        final fresh = await repository.loadProfile();
-        if (turn == _turn) profile = fresh;
-      } else {
-        final fresh = await repository.loadOverview();
-        if (turn == _turn) overview = fresh;
-      }
+      final fresh = await repository.loadOverview();
+      if (turn == _turn) overview = fresh;
       final balance = await money;
       if (turn == _turn) wallet = balance ?? wallet;
     } on JovxApiException catch (e) {

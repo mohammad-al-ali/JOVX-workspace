@@ -83,17 +83,6 @@ class _Fake implements FamilyRepository {
   }
 
   @override
-  Future<FamilyProfile> loadProfile() async => const FamilyProfile(
-        name: 'ليلى',
-        holderName: 'سامر',
-        holderMemberNumber: 'JVX-000001',
-        planName: 'ذهبية',
-        expired: false,
-        daysRemaining: 30,
-        canShowQr: true,
-      );
-
-  @override
   Future<FamilyWallet> loadWallet() async => const FamilyWallet(familySavings: 5000, personalSavings: 1200, points: 80);
 
   /// Like the server, the answer carries the phone in its stored form, whatever was typed.
@@ -176,26 +165,6 @@ void main() {
       expect(server.requests[1].path, '/api/v1/member/family-accounts/a1');
     });
 
-    test('reads a family account profile', () async {
-      final (repository, _) = _api((_) => (
-            200,
-            {
-              'id': 'f1',
-              'name': 'ليلى',
-              'holderName': 'سامر',
-              'holderMemberNumber': 'JVX-000001',
-              'planName': 'ذهبية',
-              'state': 'EXPIRED',
-              'daysRemaining': 0,
-              'canShowQr': false,
-            },
-          ));
-      final profile = await repository.loadProfile();
-      expect(profile.holderName, 'سامر');
-      expect(profile.expired, isTrue);
-      expect(profile.canShowQr, isFalse);
-    });
-
     test('keeps the savings when the points balance fails', () async {
       final (repository, _) = _api((o) => o.path.endsWith('/savings')
           ? (200, {'holder': true, 'householdSize': 2, 'familySavings': 7000, 'personalSavings': 3000})
@@ -218,7 +187,7 @@ void main() {
   group('FamilyController', () {
     test('a retry of the same form keeps the request id; a changed form gets a new one', () async {
       final fake = _Fake()..createFailure = JovxApiException('NETWORK_ERROR');
-      final controller = FamilyController(repository: fake, isFamilyAccount: false, random: Random(1));
+      final controller = FamilyController(repository: fake, random: Random(1));
       expect((await controller.add(name: 'ليلى', phone: '0911', pin: '123456')).code, 'NETWORK_ERROR');
       expect((await controller.add(name: 'ليلى', phone: '0911', pin: '123456')).code, 'NETWORK_ERROR');
       expect((await controller.add(name: 'ليلى', phone: '0922', pin: '123456')).code, 'NETWORK_ERROR');
@@ -229,7 +198,7 @@ void main() {
 
     test('a request id the server will not take again is replaced on the next try', () async {
       final fake = _Fake()..createFailure = JovxApiException('REQUEST_ID_REUSED');
-      final controller = FamilyController(repository: fake, isFamilyAccount: false, random: Random(1));
+      final controller = FamilyController(repository: fake, random: Random(1));
       expect((await controller.add(name: 'ليلى', phone: '0911', pin: '482917')).code, 'REQUEST_ID_REUSED');
       await controller.add(name: 'ليلى', phone: '0911', pin: '482917');
       expect(fake.created[1]['requestId'], isNot(fake.created[0]['requestId']));
@@ -237,7 +206,7 @@ void main() {
 
     test('a created account is listed and removal frees the seat', () async {
       final fake = _Fake();
-      final controller = FamilyController(repository: fake, isFamilyAccount: false);
+      final controller = FamilyController(repository: fake);
       await controller.load();
       expect(controller.overview!.used, 0);
       final added = await controller.add(name: 'ليلى', phone: '0911', pin: '123456');
@@ -251,7 +220,7 @@ void main() {
 
     test('an added account is on the list before the reload answers', () async {
       final fake = _Fake();
-      final controller = FamilyController(repository: fake, isFamilyAccount: false);
+      final controller = FamilyController(repository: fake);
       await controller.load();
       final gate = fake.overviewGate = Completer<void>();
       final added = await controller.add(name: 'ليلى', phone: '0987654321', pin: '482917');
@@ -267,7 +236,7 @@ void main() {
 
     test('a removed account leaves the list before the reload answers', () async {
       final fake = _Fake()..accounts = [const FamilyAccount(id: 'a1', name: 'ليلى', phone: '0911')];
-      final controller = FamilyController(repository: fake, isFamilyAccount: false);
+      final controller = FamilyController(repository: fake);
       await controller.load();
       fake.overviewGate = Completer<void>();
       expect(await controller.remove('a1'), isNull);
@@ -278,7 +247,7 @@ void main() {
 
     test('a reload that fails after a change keeps the change and shows no error', () async {
       final fake = _Fake();
-      final controller = FamilyController(repository: fake, isFamilyAccount: false);
+      final controller = FamilyController(repository: fake);
       await controller.load();
       fake.overviewFailure = JovxApiException('NETWORK_ERROR');
       await controller.add(name: 'ليلى', phone: '0911', pin: '482917');
@@ -289,7 +258,7 @@ void main() {
 
     test('a change made during a refresh still lets the refresh end', () async {
       final fake = _Fake()..accounts = [const FamilyAccount(id: 'a1', name: 'ليلى', phone: '0911')];
-      final controller = FamilyController(repository: fake, isFamilyAccount: false);
+      final controller = FamilyController(repository: fake);
       await controller.load();
       final gate = fake.overviewGate = Completer<void>();
       final refresh = controller.load(refresh: true);
@@ -302,18 +271,8 @@ void main() {
       expect(controller.overview!.accounts, isEmpty);
     });
 
-    test('a family account loads its profile, not the account list', () async {
-      final fake = _Fake();
-      final controller = FamilyController(repository: fake, isFamilyAccount: true);
-      await controller.load();
-      expect(controller.profile!.holderName, 'سامر');
-      expect(controller.overview, isNull);
-      expect(fake.overviews, 0);
-      expect(controller.wallet!.personalSavings, 1200);
-    });
-
     test('a failed load keeps the code for the screen', () async {
-      final controller = FamilyController(repository: _Failing(), isFamilyAccount: false);
+      final controller = FamilyController(repository: _Failing());
       await controller.load();
       expect(controller.loadError, 'NETWORK_ERROR');
       expect(controller.loading, isFalse);
@@ -339,7 +298,7 @@ void main() {
     }
 
     testWidgets('the head is the shared green head, with no app bar', (tester) async {
-      await open(tester, FamilyScreen(isFamilyAccount: false, repository: _Fake()));
+      await open(tester, FamilyScreen(repository: _Fake()));
       expect(find.byKey(const Key('family-head')), findsOneWidget);
       expect(find.byType(JovxBrandTopPanel), findsOneWidget);
       expect(find.byType(AppBar), findsNothing);
@@ -348,7 +307,7 @@ void main() {
 
     testWidgets('the holder sees each phone in the international form and the seats left', (tester) async {
       final fake = _Fake(slots: 4)..accounts = [const FamilyAccount(id: 'a1', name: 'ليلى', phone: '+963911000111')];
-      await open(tester, FamilyScreen(isFamilyAccount: false, repository: fake));
+      await open(tester, FamilyScreen(repository: fake));
       expect(find.text('ليلى'), findsOneWidget);
       expect(find.text('+963 911 000 111'), findsOneWidget);
       expect(find.text(JovxFamilyStrings.seatsLeft(1, 4)), findsOneWidget);
@@ -357,7 +316,7 @@ void main() {
 
     testWidgets('the holder removes an account with its visible button, after confirming', (tester) async {
       final fake = _Fake()..accounts = [const FamilyAccount(id: 'a1', name: 'ليلى', phone: '0911')];
-      await open(tester, FamilyScreen(isFamilyAccount: false, repository: fake));
+      await open(tester, FamilyScreen(repository: fake));
       await tester.tap(find.byKey(const Key('family-remove-a1')));
       await tester.pumpAndSettle();
       expect(fake.removed, isEmpty);
@@ -369,7 +328,7 @@ void main() {
 
     testWidgets('a new PIN is given from the visible button, and the dialog says what it does', (tester) async {
       final fake = _Fake()..accounts = [const FamilyAccount(id: 'a1', name: 'ليلى', phone: '0911')];
-      await open(tester, FamilyScreen(isFamilyAccount: false, repository: fake));
+      await open(tester, FamilyScreen(repository: fake));
       await tester.tap(find.byKey(const Key('family-reset-a1')));
       await tester.pumpAndSettle();
       expect(find.text(JovxFamilyStrings.resetNote), findsOneWidget);
@@ -385,14 +344,14 @@ void main() {
           const FamilyAccount(id: 'a1', name: 'ليلى', phone: '0911'),
           const FamilyAccount(id: 'a2', name: 'عمر', phone: '0922'),
         ];
-      await open(tester, FamilyScreen(isFamilyAccount: false, repository: fake));
+      await open(tester, FamilyScreen(repository: fake));
       expect(find.byType(FamilyFreeSeatCard), findsNothing);
       expect(find.text(JovxFamilyStrings.seatsFull), findsOneWidget);
     });
 
     testWidgets('each free seat is a card after the members, and any of them opens the form', (tester) async {
       final fake = _Fake(slots: 3)..accounts = [const FamilyAccount(id: 'a1', name: 'ليلى', phone: '0911')];
-      await open(tester, FamilyScreen(isFamilyAccount: false, repository: fake));
+      await open(tester, FamilyScreen(repository: fake));
       final seats = find.byType(FamilyFreeSeatCard);
       expect(seats, findsNWidgets(2));
       expect(tester.getTopLeft(seats.first).dy, greaterThanOrEqualTo(tester.getBottomLeft(find.byType(FamilyAccountCard)).dy));
@@ -403,7 +362,7 @@ void main() {
     });
 
     testWidgets('a plan with many free seats lists four; the seats line has the real number', (tester) async {
-      await open(tester, FamilyScreen(isFamilyAccount: false, repository: _Fake(slots: 9)));
+      await open(tester, FamilyScreen(repository: _Fake(slots: 9)));
       expect(find.byType(FamilyFreeSeatCard), findsNWidgets(4));
       expect(find.text(JovxFamilyStrings.seatsLeft(0, 9)), findsOneWidget);
       expect(find.text(JovxFamilyStrings.emptyBody), findsOneWidget);
@@ -420,7 +379,7 @@ void main() {
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
           child: Directionality(textDirection: TextDirection.rtl, child: child!),
         ),
-        home: FamilyScreen(isFamilyAccount: false, memberNumber: 'JVX-000001', repository: fake),
+        home: FamilyScreen(memberNumber: 'JVX-000001', repository: fake),
       );
       await tester.pumpWidget(page(1));
       await tester.pumpAndSettle();
@@ -434,23 +393,15 @@ void main() {
     });
 
     testWidgets('a plan without family seats says so and lists no free seat', (tester) async {
-      await open(tester, FamilyScreen(isFamilyAccount: false, repository: _Fake(slots: 0)));
+      await open(tester, FamilyScreen(repository: _Fake(slots: 0)));
       expect(find.byType(FamilyFreeSeatCard), findsNothing);
       expect(find.text(JovxFamilyStrings.noSeats), findsOneWidget);
       expect(find.byKey(const Key('family-seats')), findsNothing);
     });
 
-    testWidgets('a family account sees the holder and no add button', (tester) async {
-      await open(tester, FamilyScreen(isFamilyAccount: true, repository: _Fake()));
-      expect(find.textContaining('سامر'), findsWidgets);
-      expect(find.byKey(const Key('family-head')), findsOneWidget);
-      expect(find.byType(FilledButton), findsNothing);
-      expect(find.byType(FamilyFreeSeatCard), findsNothing);
-    });
-
     testWidgets('adding shows the stored phone and the chosen PIN, and the PIN is gone once closed', (tester) async {
       final fake = _Fake();
-      await open(tester, FamilyScreen(isFamilyAccount: false, repository: fake));
+      await open(tester, FamilyScreen(repository: fake));
       await tester.tap(find.byKey(const Key('family-add')));
       await tester.pumpAndSettle();
       expect(find.text(JovxFamilyStrings.phoneHelp), findsOneWidget);
@@ -476,7 +427,7 @@ void main() {
     testWidgets('while the account is being created the form shows it and cannot be closed', (tester) async {
       final fake = _Fake();
       final gate = fake.createGate = Completer<void>();
-      await open(tester, FamilyScreen(isFamilyAccount: false, repository: fake));
+      await open(tester, FamilyScreen(repository: fake));
       await tester.tap(find.byKey(const Key('family-add')));
       await tester.pumpAndSettle();
       await fill(tester);
@@ -500,7 +451,7 @@ void main() {
 
     testWidgets('the list has the new account as soon as the server answers, before the reload', (tester) async {
       final fake = _Fake();
-      await open(tester, FamilyScreen(isFamilyAccount: false, repository: fake));
+      await open(tester, FamilyScreen(repository: fake));
       fake.overviewGate = Completer<void>();
       await tester.tap(find.byKey(const Key('family-add')));
       await tester.pumpAndSettle();
@@ -517,7 +468,7 @@ void main() {
 
     testWidgets('a weak PIN is explained under the PIN field', (tester) async {
       final fake = _Fake()..createFailure = JovxApiException('PIN_TOO_WEAK');
-      await open(tester, FamilyScreen(isFamilyAccount: false, repository: fake));
+      await open(tester, FamilyScreen(repository: fake));
       await tester.tap(find.byKey(const Key('family-add')));
       await tester.pumpAndSettle();
       await fill(tester, pin: '123456');
@@ -530,7 +481,7 @@ void main() {
 
     testWidgets('a phone the server refuses is explained under the phone field', (tester) async {
       final fake = _Fake()..createFailure = JovxApiException('PHONE_ALREADY_REGISTERED');
-      await open(tester, FamilyScreen(isFamilyAccount: false, repository: fake));
+      await open(tester, FamilyScreen(repository: fake));
       await tester.tap(find.byKey(const Key('family-add')));
       await tester.pumpAndSettle();
       await fill(tester);
@@ -542,7 +493,7 @@ void main() {
 
     testWidgets('an empty form names each missing field and sends nothing', (tester) async {
       final fake = _Fake();
-      await open(tester, FamilyScreen(isFamilyAccount: false, repository: fake));
+      await open(tester, FamilyScreen(repository: fake));
       await tester.tap(find.byKey(const Key('family-add')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('family-add-submit')));
@@ -554,7 +505,7 @@ void main() {
     });
 
     testWidgets('the PIN can be shown while it is typed, and the phone field takes digits and + only', (tester) async {
-      await open(tester, FamilyScreen(isFamilyAccount: false, repository: _Fake()));
+      await open(tester, FamilyScreen(repository: _Fake()));
       await tester.tap(find.byKey(const Key('family-add')));
       await tester.pumpAndSettle();
       TextField pin() => tester.widget<TextField>(find.byKey(const Key('family-add-pin')));
@@ -568,11 +519,11 @@ void main() {
     });
 
     testWidgets('coming from the card to add opens the form when a seat is free, not otherwise', (tester) async {
-      await open(tester, FamilyScreen(isFamilyAccount: false, repository: _Fake(), openAdd: true));
+      await open(tester, FamilyScreen(repository: _Fake(), openAdd: true));
       expect(find.byKey(const Key('family-add-name')), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
-      await open(tester, FamilyScreen(isFamilyAccount: false, repository: _Fake(slots: 0), openAdd: true));
+      await open(tester, FamilyScreen(repository: _Fake(slots: 0), openAdd: true));
       expect(find.byKey(const Key('family-add-name')), findsNothing);
     });
   });

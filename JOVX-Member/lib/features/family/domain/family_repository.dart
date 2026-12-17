@@ -19,31 +19,6 @@ final class FamilyOverview {
   bool get full => slots > 0 && used >= slots;
 }
 
-/// What a family account sees about itself and the membership it uses.
-final class FamilyProfile {
-  const FamilyProfile({
-    required this.name,
-    required this.holderName,
-    required this.holderMemberNumber,
-    required this.planName,
-    required this.expired,
-    required this.daysRemaining,
-    required this.canShowQr,
-    this.expiresAt,
-  });
-
-  final String name;
-  final String holderName;
-  final String holderMemberNumber;
-  final String planName;
-  final DateTime? expiresAt;
-
-  /// The holder's term has ended.
-  final bool expired;
-  final int daysRemaining;
-  final bool canShowQr;
-}
-
 /// The household's savings and points. The balance of a family account is the holder's.
 final class FamilyWallet {
   const FamilyWallet({required this.familySavings, required this.personalSavings, required this.points});
@@ -55,14 +30,10 @@ final class FamilyWallet {
   final int? points;
 }
 
-/// Family data of the signed-in member. The holder manages accounts; a family
-/// account only reads. Failures are `JovxApiException`s carrying the server's code.
+/// Family data of the card holder, who manages the accounts. Failures are `JovxApiException`s carrying the server's code.
 abstract interface class FamilyRepository {
   /// The holder's accounts and seats.
   Future<FamilyOverview> loadOverview();
-
-  /// The signed-in family account's own page.
-  Future<FamilyProfile> loadProfile();
 
   /// Household and personal savings plus the points balance.
   Future<FamilyWallet> loadWallet();

@@ -87,7 +87,7 @@ final Map<String, Widget Function(JovxController)> memberPages = {
   'support chat': (c) =>
       const SupportChatScreen(ticketId: 't1', fallbackSubject: 'خدمة العملاء'),
   'notifications': (c) => NotificationsScreen(controller: c),
-  'family': (c) => const FamilyScreen(isFamilyAccount: false),
+  'family': (c) => const FamilyScreen(),
   'renewal': (c) => RenewalScreen(controller: c),
   'member location': (c) => MemberLocationScreen(
     controller: MemberLocationController(
