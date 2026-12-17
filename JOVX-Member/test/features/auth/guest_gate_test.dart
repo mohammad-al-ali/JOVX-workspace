@@ -255,7 +255,7 @@ void main() {
           _host(
             c,
             scale: scale,
-            body: (_) => ProfileGuestBody(controller: c, onSupportInfo: () {}),
+            body: (_) => ProfileGuestBody(controller: c),
           ),
         );
         await t.scrollUntilVisible(
@@ -273,14 +273,27 @@ void main() {
     testWidgets('the activate button opens the activation screen', (t) async {
       final c = JovxController()..continueAsGuest();
       await t.pumpWidget(
-        _host(
-          c,
-          body: (_) => ProfileGuestBody(controller: c, onSupportInfo: () {}),
-        ),
+        _host(c, body: (_) => ProfileGuestBody(controller: c)),
       );
       await t.tap(find.byKey(const Key('guest-profile-activate')));
       await _go(t);
       expect(find.byType(CardActivationScreen), findsOneWidget);
+    });
+
+    testWidgets('the support row opens the shared gate sheet, no old dialog', (
+      t,
+    ) async {
+      final c = JovxController()..continueAsGuest();
+      await t.pumpWidget(
+        _host(c, body: (_) => ProfileGuestBody(controller: c)),
+      );
+      await t.scrollUntilVisible(find.byIcon(Icons.support_agent), 100);
+      await t.tap(find.byIcon(Icons.support_agent));
+      await t.pumpAndSettle();
+      expect(find.byType(JovxGateSheet), findsOneWidget);
+      expect(find.byKey(const Key('guest-gate-activate')), findsOneWidget);
+      expect(find.byKey(const Key('guest-gate-sign-in')), findsOneWidget);
+      expect(c.guest, isTrue);
     });
   });
 }

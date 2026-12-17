@@ -1,5 +1,4 @@
 import '../../app_update/presentation/app_update_tile.dart';
-import '../../../core/localization/jovx_guest_gate_strings.dart';
 import '../../../core/localization/jovx_shell_strings.dart';
 import 'profile_guest_body.dart';
 import '../../../core/widgets/jovx_brand_panel.dart';
@@ -203,20 +202,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  Future<void> _guestSupportInfo(BuildContext context) async {
-    final login = await showJovxConfirm(
-      context,
-      title: JovxGuestGateStrings.profileSupportTitle,
-      body: JovxGuestGateStrings.supportDialogBody,
-      confirmText: JovxGuestGateStrings.signIn,
-      cancelText: JovxGuestGateStrings.supportDialogContinue,
-    );
-
-    if (login == true) {
-      CustomerHomeNavigation.goLogin(context);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final content = widget.listenToController
@@ -332,12 +317,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       );
     }
     if (m == null) {
-      return _lightPage(
-        ProfileGuestBody(
-          controller: controller,
-          onSupportInfo: () => _guestSupportInfo(context),
-        ),
-      );
+      return _lightPage(ProfileGuestBody(controller: controller));
     }
 
     final family = controller.isFamilyAccount;

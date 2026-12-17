@@ -9,14 +9,9 @@ import '../../auth/presentation/guest_gate.dart';
 /// The profile page's body for a visitor: sign in, activate the card, the
 /// privacy pages and the support note. It stays a page (not the gate sheet).
 class ProfileGuestBody extends StatelessWidget {
-  const ProfileGuestBody({
-    super.key,
-    required this.controller,
-    required this.onSupportInfo,
-  });
+  const ProfileGuestBody({super.key, required this.controller});
 
   final JovxController controller;
-  final VoidCallback onSupportInfo;
 
   @override
   Widget build(BuildContext context) {
@@ -86,7 +81,8 @@ class ProfileGuestBody extends StatelessWidget {
                   JovxGuestGateStrings.profileSupportSubtitle,
                 ),
                 trailing: const Icon(Icons.login),
-                onTap: onSupportInfo,
+                onTap: () =>
+                    showGuestGateSheet(context, controller: controller),
               ),
             ],
           ),

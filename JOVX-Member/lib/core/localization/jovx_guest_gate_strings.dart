@@ -39,7 +39,4 @@ abstract final class JovxGuestGateStrings {
   static const profilePrivacySubtitle = 'سياسة الخصوصية وشروط الاستخدام';
   static const profileSupportTitle = 'خدمة العملاء';
   static const profileSupportSubtitle = 'المحادثات متاحة بعد تسجيل الدخول';
-  static const supportDialogBody =
-      'حتى نحافظ على المحادثة ونربط الردود بصاحبها، خدمة العملاء داخل التطبيق متاحة بعد تسجيل الدخول أو تفعيل بطاقة JOVX.';
-  static const supportDialogContinue = 'متابعة كزائر';
 }
