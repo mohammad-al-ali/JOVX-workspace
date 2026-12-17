@@ -160,6 +160,22 @@ public final class MembershipRepository {
         (r, i) -> UUID.fromString(r.getString(1).strip()), Timestamp.from(now), Timestamp.from(now));
   }
 
+  /**
+   * Who an administration broadcast reaches (owner decision 2026-12-17): the accounts of {@link #currentMemberAccounts}
+   * plus the ACTIVE family accounts, not removed, of those same holders. Only that message uses it: expiry reminders,
+   * renewals and points events never reach a family account.
+   */
+  public List<UUID> currentBroadcastAccounts(Instant now) {
+    Timestamp t = Timestamp.from(now);
+    return jdbc.query("SELECT m.account_id FROM members m JOIN users u ON u.id=m.account_id"
+            + " WHERE m.starts_at<=? AND m.expires_at>? AND m.deleted_at IS NULL AND u.status='ACTIVE'"
+            + " UNION SELECT f.account_id FROM family_accounts f JOIN users fu ON fu.id=f.account_id"
+            + " JOIN members m ON m.account_id=f.holder_account_id JOIN users u ON u.id=m.account_id"
+            + " WHERE f.removed_at IS NULL AND fu.status='ACTIVE'"
+            + " AND m.starts_at<=? AND m.expires_at>? AND m.deleted_at IS NULL AND u.status='ACTIVE'",
+        (rs, i) -> UUID.fromString(rs.getString(1).strip()), t, t, t, t);
+  }
+
   /** As {@link #currentMemberAccounts}, keeping only those whose card is assigned and not suspended. */
   public List<UUID> currentCardHolders(Instant now) {
     return jdbc.query("SELECT m.account_id FROM members m JOIN users u ON u.id=m.account_id"
