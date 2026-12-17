@@ -1,12 +1,9 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_flutter_clean/core/storage/session_store.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/data/partner_repository.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/domain/partner_product_pricing.dart';
-import 'package:jovx_flutter_clean/features/partner_mode/domain/partner_store_order_models.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_product_editor_screen.dart';
-import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_store_orders_screen.dart';
 
 class _Sessions extends SessionStore {
   @override
@@ -16,15 +13,6 @@ class _Sessions extends SessionStore {
 class _Repository extends PartnerRepository {
   _Repository() : super(sessions: _Sessions());
   int creates = 0;
-  int loads = 0;
-  bool failOrders = false;
-  Completer<List<PartnerStoreOrder>>? response;
-  @override
-  Future<List<PartnerStoreOrder>> storeOrders() async {
-    loads++;
-    if (failOrders) throw Exception('offline');
-    return response == null ? [] : response!.future;
-  }
   @override
   Future<Map<String, dynamic>> createStoreProduct({
     required String sellerId, required String name, required String category,
@@ -103,24 +91,6 @@ void main() {
     expect(find.byType(PartnerProductEditorScreen), findsNothing);
     expect(find.text('فتح'), findsOneWidget);
     expect(repository.creates, 0);
-    await tester.pumpWidget(const SizedBox());
-  });
-
-  testWidgets('order refreshes share one request and a failed refresh is visible', (tester) async {
-    final repository = _Repository()..response = Completer<List<PartnerStoreOrder>>();
-    await tester.pumpWidget(MaterialApp(home: PartnerStoreOrdersScreen(repository:repository)));
-    await tester.pump();
-    expect(repository.loads,1);
-    await tester.pump(const Duration(seconds:30));
-    expect(repository.loads,1);
-    repository.response!.complete([]);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('آخر تحديث'),findsOneWidget);
-    repository.failOrders = true;
-    await tester.pump(const Duration(seconds:30));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('تعذر تحديث الطلبات'),findsOneWidget);
-    expect(find.text('يحتاج تحديثًا'),findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 }

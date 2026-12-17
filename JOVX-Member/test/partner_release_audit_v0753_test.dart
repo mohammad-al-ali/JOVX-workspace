@@ -13,14 +13,6 @@ void main() {
     expect(repo, contains('await sessions.clearPartner()'));
   });
 
-  test('partner order polling runs only while screen is active', () {
-    final orders = File('lib/features/partner_mode/presentation/partner_store_orders_screen.dart').readAsStringSync();
-    expect(orders, contains('WidgetsBindingObserver'));
-    expect(orders, contains('ModalRoute.of(context)?.isCurrent'));
-    expect(orders, contains('AppLifecycleState.resumed'));
-    expect(orders, contains('Duration(seconds: 30)'));
-  });
-
   test('stale refresh session is cleared but network timeout is not treated as logout', () {
     final api = File('lib/core/network/jovx_api.dart').readAsStringSync();
     expect(api, contains("error.code == 'SESSION_REFRESH_FAILED'"));

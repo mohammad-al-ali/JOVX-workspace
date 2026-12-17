@@ -26,15 +26,6 @@ void main() {
     expect(push, contains("action == 'partner_orders'"));
   });
 
-  test('partner order screen refreshes on foreground push', () {
-    final screen = File(
-      'lib/features/partner_mode/presentation/partner_store_orders_screen.dart',
-    ).readAsStringSync();
-    expect(screen, contains('PartnerPushSignal.revision.addListener'));
-    expect(screen, contains('PartnerPushSignal.revision.removeListener'));
-    expect(screen, contains('load(silent: orders.isNotEmpty)'));
-  });
-
   test('manual product creation inherits seller fulfillment settings', () {
     final editor = File(
       'lib/features/partner_mode/presentation/partner_product_editor_screen.dart',

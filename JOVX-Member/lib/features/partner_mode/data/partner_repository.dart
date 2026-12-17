@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
-import '../../delivery/domain/delivery_models.dart';
 
 import 'package:http/http.dart' as http;
 
@@ -13,7 +12,6 @@ import '../../../core/storage/session_store.dart';
 import '../domain/partner_models.dart';
 import 'partner_draft_store.dart';
 import '../domain/partner_profile_models.dart';
-import '../domain/partner_store_order_models.dart';
 
 class PartnerRepository {
   final JovxApi api;
@@ -335,69 +333,6 @@ class PartnerRepository {
       session: session,
       sessionRole: JovxSessionRole.partner,
     );
-  }
-
-  Future<JovxDeliverySnapshot> fulfillmentSnapshot() async {
-    final session = await _requireSession();
-    final data = await api.function(
-      JovxEndpoints.partnerFulfillment,
-      method: 'GET',
-      session: session,
-      sessionRole: JovxSessionRole.partner,
-    );
-    final fulfillments = (data['fulfillments'] as List? ?? const [])
-        .whereType<Map>()
-        .map((e) => JovxFulfillment.fromJson(Map<String, dynamic>.from(e)))
-        .toList();
-    final jobs = (data['jobs'] as List? ?? const [])
-        .whereType<Map>()
-        .map((e) => JovxDeliveryJob.fromJson(Map<String, dynamic>.from(e)))
-        .toList();
-    return JovxDeliverySnapshot(fulfillments: fulfillments, jobs: jobs);
-  }
-
-  Future<List<PartnerStoreOrder>> storeOrders() async {
-    final session = await _requireSession();
-
-    final data = await api.rpc(
-      'partner_store_orders_v1',
-      session: session,
-      sessionRole: JovxSessionRole.partner,
-    );
-
-    return (data['rows'] as List? ?? const [])
-        .whereType<Map>()
-        .map(
-          (e) => PartnerStoreOrder.fromJson(
-            Map<String, dynamic>.from(e),
-          ),
-        )
-        .toList();
-  }
-
-  Future<void> setStoreOrderStatus({
-    required String suborderId,
-    required String status,
-    String handoffCode = '',
-  }) async {
-    final session = await _requireSession();
-
-    final data = await api.rpc(
-      'partner_store_set_status_v2',
-      session: session,
-      sessionRole: JovxSessionRole.partner,
-      body: {
-        'p_suborder_id': suborderId,
-        'p_new_status': status,
-        'p_handoff_code': handoffCode.trim().isEmpty ? null : handoffCode.trim(),
-      },
-    );
-    if (data['ok'] == false) {
-      throw JovxApiException(
-        (data['error'] ?? 'PARTNER_STORE_STATUS_FAILED').toString(),
-        data: data,
-      );
-    }
   }
 
   Future<void> deleteStoreProduct(String productId) async {
