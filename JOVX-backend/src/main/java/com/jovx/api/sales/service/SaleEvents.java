@@ -2,6 +2,7 @@ package com.jovx.api.sales.service;
 
 import com.jovx.api.notifications.api.Notifier;
 import com.jovx.api.partners.api.PartnerLookup;
+import com.jovx.api.security.api.AccountDirectory;
 import com.jovx.api.sales.model.SalesModels.*;
 import java.util.Map;
 import org.springframework.context.annotation.Profile;
@@ -13,9 +14,10 @@ import org.springframework.stereotype.Component;
 class SaleEvents {
   private final Notifier notifier;
   private final PartnerLookup partners;
+  private final AccountDirectory accounts;
 
-  SaleEvents(Notifier notifier, PartnerLookup partners) {
-    this.notifier = notifier; this.partners = partners;
+  SaleEvents(Notifier notifier, PartnerLookup partners, AccountDirectory accounts) {
+    this.notifier = notifier; this.partners = partners; this.accounts = accounts;
   }
 
   /**
@@ -27,6 +29,15 @@ class SaleEvents {
     notifier.notify(sale.boughtBy(), Notifier.SALE_RECEIPT, "شراء من " + store(sale),
         sale.buyer() == null ? paid + "، وأُضيفت " + number(sale.points()) + " نقطة إلى رصيدك." : paid + ".",
         Map.of("saleId", sale.id().toString()), sale.createdAt());
+    // Owner decision 2026-12-17: the holder, whose points grew, learns it was a family member's purchase.
+    // Raised once per sale, as the receipt is: saleCompleted runs only for a newly inserted sale.
+    if (sale.buyer() != null && sale.points() > 0) {
+      var who = accounts.summaries(java.util.List.of(sale.buyer())).get(sale.buyer());
+      String name = who == null || "DELETED".equals(who.status()) ? "" : who.name();
+      notifier.notify(sale.memberAccount(), Notifier.SALE_RECEIPT, "نقاط جديدة من شراء العائلة",
+          "أضيفت " + number(sale.points()) + " نقطة إلى رصيدك من شراء " + (name.isBlank() ? "أحد أفراد العائلة" : name) + ".",
+          Map.of("saleId", sale.id().toString()), sale.createdAt());
+    }
   }
 
   /**
