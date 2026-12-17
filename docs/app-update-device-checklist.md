@@ -2,7 +2,8 @@
 
 The updater (`lib/features/app_update` in both apps) is covered by unit and widget tests and builds cleanly,
 but none of the following has been observed on a device. Run this list once with release-signed builds
-before relying on in-app updates, and again after changing the signing key, the releases repository or `open_filex`.
+before relying on in-app updates, and again after changing the signing key, the releases repository or the
+hand-off to the installer (`AppUpdateInstaller` in each app's Android project).
 
 Setup: install release build N on the device, publish release N+1 through the pipeline (`docs/app-releases.md`).
 
@@ -16,9 +17,10 @@ Setup: install release build N on the device, publish release N+1 through the pi
 | 6 | Two failed attempts in a row (for example airplane mode during download) | "Download in browser" appears and opens the APK link, which downloads from the public releases repository |
 | 7 | "Later" on an optional update | The card disappears and does not return for the same build; it returns for N+2 |
 | 8 | The build number shown by the server for N+1 equals the app's own build number after updating | No further prompt on N+1 |
-| 9 | Merged manifest of the release APK | Exactly one `com.crazecoder.openfile.FileProvider`, using `@xml/app_update_file_paths`; `REQUEST_INSTALL_PACKAGES` present; no `READ_MEDIA_*` / `READ_EXTERNAL_STORAGE` |
+| 9 | Merged manifest of the release APK | One `AppUpdateFileProvider` with authority `{applicationId}.app_update`, using `@xml/app_update_file_paths`; `REQUEST_INSTALL_PACKAGES` present; no `READ_MEDIA_*` / `READ_EXTERNAL_STORAGE`; a `<queries>` entry for viewing `application/vnd.android.package-archive` |
 | 10 | Member: during the download, switch the network off and on a few times | The bar waits and goes on by itself; it never falls back to zero; the megabytes shown keep growing |
 | 11 | Member: "Stop download", then "Continue download"; repeat with the app closed in between | The download continues after the megabytes it had (after reopening the app the button reads "Update now" but still continues) |
+| 12 | Update on a phone where another app opens APK files (SHAREit, a file manager), also when it is set as the default for them | The **system** installer opens, with no chooser, and the update installs |
 
 ## Seen on a device
 
@@ -27,7 +29,8 @@ Setup: install release build N on the device, publish release N+1 through the pi
   by itself and continues after the bytes it has (checks 10 and 11). Not repeated on the phone yet.
 - The same day it was reported that Android gave the downloaded file to SHAREit instead of the installer. That could
   not be confirmed: on that phone SHAREit registers nothing for APK files and the system installer is the only app
-  that opens them. A full in-app install has still not been observed on a device.
+  that opens them. The apps now address the system's package installer by name anyway (`AppUpdateInstaller`,
+  check 12) and no longer use `open_filex`. A full in-app install has still not been observed on a device.
 
 ## Configuration that must match
 

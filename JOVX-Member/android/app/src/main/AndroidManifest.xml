@@ -1,15 +1,9 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- In-app updates: lets the user install the verified APK downloaded from the JOVX server. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- The installer plugin declares storage/media permissions for opening arbitrary files.
-         JOVX only opens its own cache file, so they are removed. -->
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" tools:node="remove" />
-    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" tools:node="remove" />
-    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" tools:node="remove" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
@@ -52,21 +46,25 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="jovx_general" />
-        <!-- In-app updates: the installer plugin's provider would expose the whole app storage.
-             It is narrowed to the update cache folder (res/xml/app_update_file_paths.xml). -->
+        <!-- In-app updates: lets the system installer read the downloaded update, and only that:
+             the update cache folder (res/xml/app_update_file_paths.xml). See AppUpdateInstaller. -->
         <provider
-            android:name="com.crazecoder.openfile.FileProvider"
-            android:authorities="${applicationId}.fileProvider.com.crazecoder.openfile"
+            android:name=".AppUpdateFileProvider"
+            android:authorities="${applicationId}.app_update"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/app_update_file_paths"
-                tools:replace="android:resource" />
+                android:resource="@xml/app_update_file_paths" />
         </provider>
         <meta-data android:name="flutterEmbedding" android:value="2" />
     </application>
     <queries>
+        <!-- In-app updates: to find the system installer and address the update to it by name. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:mimeType="application/vnd.android.package-archive"/>
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
