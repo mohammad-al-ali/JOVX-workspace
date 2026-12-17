@@ -5,10 +5,8 @@ import 'package:flutter/material.dart';
 import '../data/partner_repository.dart';
 import '../domain/partner_models.dart';
 import 'partner_dashboard_screen.dart';
-import 'partner_store_orders_screen.dart';
 import 'partner_visual.dart';
 import '../services/partner_push_registration.dart';
-import '../services/partner_push_signal.dart';
 import '../../../core/design/jovx_spacing.dart';
 
 class PartnerPinSetupScreen extends StatefulWidget {
@@ -71,13 +69,10 @@ class _PartnerPinSetupScreenState extends State<PartnerPinSetupScreen> {
             .requestPermissionAndRegister(widget.repository),
       );
       if (!mounted) return;
-      final openOrders = PartnerPushSignal.takePendingOrdersOpen();
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(
-          builder: (_) => openOrders
-              ? PartnerStoreOrdersScreen(repository: widget.repository)
-              : PartnerDashboardScreen(repository: widget.repository),
+          builder: (_) => PartnerDashboardScreen(repository: widget.repository),
         ),
         (_) => false,
       );

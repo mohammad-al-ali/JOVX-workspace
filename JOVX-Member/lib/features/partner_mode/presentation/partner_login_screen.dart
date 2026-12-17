@@ -7,10 +7,8 @@ import '../domain/partner_product_pricing.dart';
 import 'partner_dashboard_screen.dart';
 import 'partner_activation_screen.dart';
 import 'partner_pin_setup_screen.dart';
-import 'partner_store_orders_screen.dart';
 import 'partner_visual.dart';
 import '../services/partner_push_registration.dart';
-import '../services/partner_push_signal.dart';
 import '../../../core/design/jovx_spacing.dart';
 
 class PartnerLoginScreen extends StatefulWidget {
@@ -42,11 +40,7 @@ class _PartnerLoginScreenState extends State<PartnerLoginScreen> {
     try {
       final session = await repo.sessions.readPartner().timeout(const Duration(seconds: 3));
       if (session == null || !mounted) return;
-      final openOrders = PartnerPushSignal.takePendingOrdersOpen();
-      final focusOrderId = openOrders ? PartnerPushSignal.takePendingOrderId() : null;
-      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => openOrders
-          ? PartnerStoreOrdersScreen(repository: repo, focusOrderId: focusOrderId)
-          : PartnerDashboardScreen(repository: repo)));
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => PartnerDashboardScreen(repository: repo)));
     } catch (_) {
       // Login remains available when no durable session can be restored.
     } finally { if (mounted) setState(() => busy = false); }
@@ -86,17 +80,12 @@ class _PartnerLoginScreenState extends State<PartnerLoginScreen> {
         );
       }
       if (!mounted) return;
-      final openOrders =
-          !firstLogin && PartnerPushSignal.takePendingOrdersOpen();
-      final focusOrderId = openOrders ? PartnerPushSignal.takePendingOrderId() : null;
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
           builder: (_) => firstLogin
               ? PartnerPinSetupScreen(repository: repo, phone: loginPhone)
-              : openOrders
-                  ? PartnerStoreOrdersScreen(repository: repo, focusOrderId: focusOrderId)
-                  : PartnerDashboardScreen(repository: repo),
+              : PartnerDashboardScreen(repository: repo),
         ),
       );
     } catch (e) {

@@ -10,7 +10,6 @@ abstract final class JovxEndpoints {
   static const deliveryRoute = 'delivery-route';
   static const memberHomeBootstrap = 'member-home-bootstrap';
   static const memberPersonalAssistant = 'member-personal-assistant';
-  static const partnerFulfillment = 'partner-fulfillment';
   static const publicAppCatalog = 'public-app-catalog';
   static const memberSavings = 'member-savings';
   static const jovxAds = 'jovx-ads';
