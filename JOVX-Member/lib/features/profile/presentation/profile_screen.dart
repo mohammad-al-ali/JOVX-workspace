@@ -1,5 +1,7 @@
 import '../../app_update/presentation/app_update_tile.dart';
+import '../../../core/localization/jovx_guest_gate_strings.dart';
 import '../../../core/localization/jovx_shell_strings.dart';
+import 'profile_guest_body.dart';
 import '../../../core/widgets/jovx_brand_panel.dart';
 import '../../../core/widgets/jovx_member_bar.dart';
 import '../../../core/widgets/jovx_brand_stats.dart';
@@ -204,11 +206,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _guestSupportInfo(BuildContext context) async {
     final login = await showJovxConfirm(
       context,
-      title: 'خدمة العملاء',
-      body:
-          'حتى نحافظ على المحادثة ونربط الردود بصاحبها، خدمة العملاء داخل التطبيق متاحة بعد تسجيل الدخول أو تفعيل بطاقة JOVX.',
-      confirmText: 'تسجيل الدخول',
-      cancelText: 'متابعة كزائر',
+      title: JovxGuestGateStrings.profileSupportTitle,
+      body: JovxGuestGateStrings.supportDialogBody,
+      confirmText: JovxGuestGateStrings.signIn,
+      cancelText: JovxGuestGateStrings.supportDialogContinue,
     );
 
     if (login == true) {
@@ -332,62 +333,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
     if (m == null) {
       return _lightPage(
-        ListView(
-          padding: const EdgeInsets.fromLTRB(16, 28, 16, 110),
-          children: [
-            const CircleAvatar(
-              radius: 38,
-              child: Icon(Icons.person_outline, size: 38),
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'أنت تستخدم التطبيق كزائر',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'تقدر تستكشف الشركاء والعروض والمتجر. سجّل الدخول لتظهر بطاقتك وتوفيرك ونقاطك وخدمة العملاء.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 18),
-            FilledButton.icon(
-              onPressed: () => CustomerHomeNavigation.goLogin(context),
-              icon: const Icon(Icons.login),
-              label: const Text('تسجيل الدخول أو تفعيل البطاقة'),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Card(
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.shield_outlined),
-                    title: const Text('الخصوصية والشروط'),
-                    subtitle: const Text('سياسة الخصوصية وشروط الاستخدام'),
-                    trailing: const Icon(Icons.chevron_left),
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            const PrivacyHubScreen(allowAccountDeletion: false),
-                      ),
-                    ),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.support_agent),
-                    title: const Text('خدمة العملاء'),
-                    subtitle: const Text('المحادثات متاحة بعد تسجيل الدخول'),
-                    trailing: const Icon(Icons.login),
-                    onTap: () => _guestSupportInfo(context),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        ProfileGuestBody(
+          controller: controller,
+          onSupportInfo: () => _guestSupportInfo(context),
         ),
       );
     }

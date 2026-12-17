@@ -24,6 +24,7 @@ import '../../family/domain/family_repository.dart';
 import '../../family/presentation/family_screen.dart';
 import '../../../core/widgets/jovx_member_bar.dart';
 import '../data/card_repository.dart';
+import 'card_guest_invitation.dart';
 import '../../../core/design/jovx_spacing.dart';
 
 class CardScreen extends StatefulWidget {
@@ -283,17 +284,7 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
     }
 
     if (member == null) {
-      return const ColoredBox(
-        color: JovxColors.softWhite,
-        child: Column(
-          children: [
-            JovxMemberBar(),
-            Expanded(
-              child: Center(child: Text('سجل دخولك لفتح البطاقة الرقمية')),
-            ),
-          ],
-        ),
-      );
+      return CardGuestInvitation(controller: widget.controller);
     }
 
     final current = credential;

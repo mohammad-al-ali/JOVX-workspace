@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_typography.dart';
 import '../../../core/design/jovx_radius.dart';
+import '../../../core/localization/jovx_daily_reward_strings.dart';
 import '../../../core/widgets/jovx_snack.dart';
 
 /// The corner radius of the sponsored ad banner this card sits under.
@@ -13,13 +14,21 @@ const double _adRadius = 16;
 /// The scratch, daily prizes and "my rewards" pages behind it were removed
 /// (owner, 2026-12-14) until they are rebuilt on Spring.
 class DailyRewardHomeCard extends StatelessWidget {
-  static const comingSoonMessage =
-      'امسح واربح قريباً. خلّيك قريب لتكون أول الرابحين';
+  static const comingSoonMessage = JovxDailyRewardStrings.comingSoon;
 
-  const DailyRewardHomeCard({super.key});
+  const DailyRewardHomeCard({super.key, this.onVisitorTap});
+
+  /// Set for a signed-out visitor: a tap then calls it (the shared gate sheet)
+  /// instead of showing the member's «coming soon» notice.
+  final VoidCallback? onVisitorTap;
 
   void _open(BuildContext context) {
     HapticFeedback.selectionClick();
+    final visitorTap = onVisitorTap;
+    if (visitorTap != null) {
+      visitorTap();
+      return;
+    }
     showJovxSnack(context, comingSoonMessage);
   }
 
@@ -68,7 +77,7 @@ class DailyRewardHomeCard extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     alignment: AlignmentDirectional.centerStart,
                     child: Text(
-                      'امسح واربح',
+                      JovxDailyRewardStrings.title,
                       style: JovxTypography.title.copyWith(
                         color: JovxColors.evergreen,
                         fontSize: 20,
@@ -77,7 +86,7 @@ class DailyRewardHomeCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'شي حلو عم يتحضّر…',
+                    JovxDailyRewardStrings.teaser,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: JovxTypography.caption.copyWith(
@@ -96,7 +105,7 @@ class DailyRewardHomeCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(JovxRadii.md),
               ),
               child: Text(
-                'امسح',
+                JovxDailyRewardStrings.action,
                 textAlign: TextAlign.center,
                 style: JovxTypography.buttonLabel.copyWith(
                   color: Colors.white,

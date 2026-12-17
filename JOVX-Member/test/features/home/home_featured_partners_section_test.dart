@@ -98,6 +98,7 @@ Future<HomeFeaturedPartnersController> _pump(
   double width = 390,
   double textScale = 1,
   PartnerFavouritesController? favourites,
+  VoidCallback? onSignedOutHeartTap,
 }) async {
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -118,6 +119,7 @@ Future<HomeFeaturedPartnersController> _pump(
               HomeFeaturedPartnersSection(
                 controller: controller,
                 favourites: favourites,
+                onSignedOutHeartTap: onSignedOutHeartTap,
                 catalogPartners: legacy,
                 onPartnerTap: onTap ?? (_, _, _) {},
                 onSeeAll: onSeeAll ?? () {},
@@ -229,6 +231,22 @@ void main() {
       expect(heartOf('g'), findsOneWidget);
       expect(filled(tester, 'g'), isFalse);
       expect(tester.widget<InkWell>(heartOf('g')).onTap, isNull);
+      expect(server.sets, isEmpty);
+    });
+
+    testWidgets('a visitor\'s heart opens the gate callback and asks nothing',
+        (tester) async {
+      final server = _Hearts({});
+      final favourites = await _loaded(server, account: null);
+      var gate = 0;
+      await _pump(
+        tester,
+        _Featured([_partner('g', PartnerTier.gold, partnerId: 'spring-g')]),
+        favourites: favourites,
+        onSignedOutHeartTap: () => gate++,
+      );
+      await tester.tap(heartOf('g'));
+      expect(gate, 1);
       expect(server.sets, isEmpty);
     });
 

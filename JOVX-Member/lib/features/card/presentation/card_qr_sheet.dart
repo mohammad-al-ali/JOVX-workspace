@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/app/jovx_controller.dart';
+import '../../../core/localization/jovx_guest_gate_strings.dart';
 import '../../../core/network/jovx_api.dart';
 import '../data/card_repository.dart';
 import 'card_screen.dart';
@@ -156,7 +157,7 @@ class _CardQrSheetState extends State<CardQrSheet> {
           Text(
             signedIn
                 ? 'اعرض الرمز عند الشريك'
-                : 'سجّل دخولك لعرض رمز بطاقتك',
+                : JovxGuestGateStrings.cardSheetSignedOut,
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: _ink,

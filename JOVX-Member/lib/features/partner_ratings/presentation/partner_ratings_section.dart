@@ -23,6 +23,7 @@ class PartnerRatingsSection extends StatefulWidget {
     this.repository,
     this.controller,
     this.signedIn,
+    this.onSignedOutTap,
   }) : assert((repository == null) != (controller == null), 'Give a repository or a controller, not both.');
 
   final String partnerId;
@@ -33,6 +34,10 @@ class PartnerRatingsSection extends StatefulWidget {
   /// rate button ask for a sign-in instead of opening the form; null (unknown)
   /// opens the form and leaves the answer to the server.
   final bool? signedIn;
+
+  /// What the rate button does while [signedIn] is false: the visitor's gate
+  /// sheet. Null: nothing.
+  final VoidCallback? onSignedOutTap;
 
   @override
   State<PartnerRatingsSection> createState() => _PartnerRatingsSectionState();
@@ -76,7 +81,7 @@ class _PartnerRatingsSectionState extends State<PartnerRatingsSection> {
 
   Future<void> _rate() async {
     if (widget.signedIn == false) {
-      showJovxSnack(context, JovxPartnerRatingStrings.errorAuthRequired);
+      widget.onSignedOutTap?.call();
       return;
     }
     // An own rating that could not be read is asked for again, so the form

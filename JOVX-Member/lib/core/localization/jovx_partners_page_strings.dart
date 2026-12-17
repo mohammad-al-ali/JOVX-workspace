@@ -56,6 +56,9 @@ abstract final class JovxPartnersPageStrings {
   static String distanceAway(String distance) => 'يبعد $distance';
   static const addFavorite = 'إضافة للمفضلة';
   static const removeFavorite = 'إزالة من المفضلة';
+
+  /// Tooltip of the heart on a partner page's cover.
+  static const coverAddFavorite = 'إضافة إلى المفضلة';
   static const signInForFavorites = 'سجّل دخولك حتى تعرض المفضلة.';
   static const favoriteFailed = 'تعذر تحديث المفضلة. حاول مرة ثانية.';
   static const favoritePartnerGone = 'هذا الشريك لم يعد متاحًا.';

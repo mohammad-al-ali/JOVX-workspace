@@ -18,7 +18,7 @@ import '../../ads/presentation/sponsored_ad_banner.dart';
 import '../../ads/presentation/sponsored_ad_destination.dart';
 import '../../ads/presentation/sponsored_ads_controller.dart';
 import '../../catalog/data/catalog_repository.dart';
-import '../../store/presentation/store_member_gate.dart';
+import '../../auth/presentation/guest_gate.dart';
 import '../data/partner_directory_repository.dart';
 import '../domain/partner_directory.dart';
 import '../domain/partner_experience_utils.dart';
@@ -373,12 +373,9 @@ class _PartnersScreenState extends State<PartnersScreen> {
   }
 
   /// The heart beside the search box: the list narrows to the favorites and
-  /// back. A guest is asked to sign in, as in the Store.
+  /// back. A visitor gets the shared gate sheet.
   Future<void> _toggleFavourites() async {
-    if (!controller.loggedIn) {
-      await requireStoreMemberLogin(context, controller);
-      return;
-    }
+    if (!requireMemberOrGate(context, controller)) return;
     if (!mounted) return;
     unawaited(
       directory.apply(
@@ -707,6 +704,9 @@ class _PartnersScreenState extends State<PartnersScreen> {
                   context,
                   favourites,
                   springId,
+                  onSignedOutTap: () => unawaited(
+                    showGuestGateSheet(context, controller: controller),
+                  ),
                   onChanged: (favourite) {
                     // Switched off inside the list of favorites: the card
                     // leaves it, as the Store's products do.

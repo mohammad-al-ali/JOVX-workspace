@@ -21,7 +21,7 @@ import '../domain/store_catalog.dart';
 import '../domain/store_sections.dart';
 import 'product_sheet_launcher.dart';
 import 'store_grid_layout.dart';
-import 'store_member_gate.dart';
+import '../../auth/presentation/guest_gate.dart';
 import 'store_modern_widgets.dart';
 import 'store_partner_destination.dart';
 import 'store_products_controller.dart';
@@ -264,10 +264,7 @@ class _StoreScreenState extends State<StoreScreen> {
   }
 
   Future<void> _openPointsStore() async {
-    if (!widget.controller.loggedIn) {
-      await requireStoreMemberLogin(context, widget.controller);
-      return;
-    }
+    if (!requireMemberOrGate(context, widget.controller)) return;
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => PointsScreen(controller: widget.controller),
@@ -285,20 +282,14 @@ class _StoreScreenState extends State<StoreScreen> {
       showProductSheet(context, product, controller: widget.controller);
 
   Future<void> _toggleFavoritesOnly() async {
-    if (!widget.controller.loggedIn) {
-      await requireStoreMemberLogin(context, widget.controller);
-      return;
-    }
+    if (!requireMemberOrGate(context, widget.controller)) return;
     unawaited(
       store.show(store.query.withFavoritesOnly(!store.query.favoritesOnly)),
     );
   }
 
   Future<void> _toggleFavorite(HomeOffer product) async {
-    if (!widget.controller.loggedIn) {
-      await requireStoreMemberLogin(context, widget.controller);
-      return;
-    }
+    if (!requireMemberOrGate(context, widget.controller)) return;
     try {
       final favorite = await store.toggleFavorite(product.id);
       if (favorite == null || !mounted) return;

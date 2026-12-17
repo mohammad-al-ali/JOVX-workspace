@@ -17,6 +17,7 @@ import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/store/presentation/store_screen.dart';
 import '../app/jovx_controller.dart';
 import '../diagnostics/jovx_performance_telemetry.dart';
+import '../../features/auth/presentation/guest_gate.dart';
 import '../localization/jovx_shell_strings.dart';
 import 'member_shell_scope.dart';
 import '../widgets/jovx_premium_bottom_nav.dart';
@@ -305,6 +306,8 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
   /// A tap on the card button: the code, without leaving the current page.
   Future<void> _openCardSheet() async {
     if (_cardSheetOpen) return;
+    // A visitor has no card code: the shared gate sheet (V4).
+    if (!requireMemberOrGate(context, widget.controller)) return;
     _cardSheetOpen = true;
     try {
       await showCardQrSheet(
@@ -333,10 +336,7 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
   /// still showing, and asks for the count again when it closes. When that
   /// page is already on top nothing happens; a guest gets a notice, as before.
   Future<void> openNotifications() async {
-    if (!widget.controller.loggedIn) {
-      showJovxSnack(context, JovxShellStrings.notificationsGuestNotice);
-      return;
-    }
+    if (!requireMemberOrGate(context, widget.controller)) return;
     if (_navObserver.topName == jovxNotificationsRouteName) return;
     await (_nav.currentState ?? Navigator.of(context)).push<void>(
       MaterialPageRoute(
@@ -361,6 +361,8 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
   /// its time starts again ([showJovxSnack]).
   void announceWatchEarn() {
     HapticFeedback.selectionClick();
+    // A visitor gets the shared gate sheet instead of the notice.
+    if (!requireMemberOrGate(context, widget.controller)) return;
     showJovxSnack(context, JovxShellStrings.watchEarnComingSoon);
   }
 

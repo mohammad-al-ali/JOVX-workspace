@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
+import 'package:jovx_flutter_clean/core/localization/jovx_guest_gate_strings.dart';
 import 'package:jovx_flutter_clean/core/localization/jovx_member_location_strings.dart';
 import 'package:jovx_flutter_clean/core/localization/jovx_shell_strings.dart';
 import 'package:jovx_flutter_clean/core/router/app_shell.dart';
@@ -555,15 +556,13 @@ void main() {
 
       await tester.tap(find.byKey(_bell));
       await settle(tester);
-      expect(
-        find.text(JovxShellStrings.notificationsGuestNotice),
-        findsOneWidget,
-      );
+      expect(find.text(JovxGuestGateStrings.sheetTitle), findsOneWidget);
       expect(find.byType(NotificationsScreen), findsNothing);
 
-      // The notice floats over the top of the screen for a few seconds.
-      await tester.pump(const Duration(seconds: 4));
+      // Close the sheet by its barrier; the page below is still there.
+      await tester.tapAt(const Offset(10, 10));
       await settle(tester);
+      expect(find.text(JovxGuestGateStrings.sheetTitle), findsNothing);
       await tester.tap(find.byKey(_account));
       await settle(tester);
       expect(find.byType(ProfileScreen), findsOneWidget);

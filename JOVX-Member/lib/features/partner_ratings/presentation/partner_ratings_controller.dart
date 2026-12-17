@@ -35,8 +35,9 @@ class PartnerRatingsController extends ChangeNotifier {
   /// The member's own rating; null when there is none or nobody is signed in.
   MyPartnerRating? mine;
 
-  /// The own rating could not be read (not: nobody is signed in), so [mine]
-  /// being null does not mean there is none. [retryMine] asks again.
+  /// The own rating could not be read (not: nobody is signed in) or was not
+  /// asked for ([load] with `withMine: false`, a visitor), so [mine] being null
+  /// does not mean there is none. [retryMine] asks again.
   bool mineLoadFailed = false;
 
   List<RatingReason> reasons = const [];
@@ -62,14 +63,17 @@ class PartnerRatingsController extends ChangeNotifier {
   bool get hasMore => !_exhausted && items.length < summary.count;
 
   /// Reads the totals and the first page, and the member's own rating beside
-  /// them: the public part is shown as soon as it arrives.
-  Future<void> load() async {
+  /// them: the public part is shown as soon as it arrives. A visitor has no own
+  /// rating: [withMine] `false` does not ask for it (it would only answer
+  /// AUTH_REQUIRED), and [retryMine] reads it if he signs in on the page.
+  Future<void> load({bool withMine = true}) async {
     if (loading) return;
     loading = true;
     loadFailed = false;
     _notify();
     final epoch = ++_epoch;
-    final own = retryMine(force: true);
+    if (!withMine) mineLoadFailed = true;
+    final own = withMine ? retryMine(force: true) : Future<void>.value();
     try {
       final page = await repository.loadRatings(partnerId, offset: 0, limit: pageSize);
       if (epoch == _epoch) _showFirst(page);

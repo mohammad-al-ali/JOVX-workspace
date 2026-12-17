@@ -35,10 +35,15 @@ class HomeFeaturedPartnersSection extends StatelessWidget {
   /// whose partner has no Spring id shows no heart either.
   final PartnerFavouritesController? favourites;
 
+  /// What a heart does for a signed-out visitor (the shared gate sheet); null
+  /// leaves it unpressable.
+  final VoidCallback? onSignedOutHeartTap;
+
   const HomeFeaturedPartnersSection({
     super.key,
     required this.controller,
     this.favourites,
+    this.onSignedOutHeartTap,
     required this.catalogPartners,
     required this.onPartnerTap,
     required this.onSeeAll,
@@ -126,7 +131,12 @@ class HomeFeaturedPartnersSection extends StatelessWidget {
       ratingLine: ratingLine,
       favorite: hasHeart ? partnerIsFavorite(favourites, springId) : null,
       onFavoriteTap: hasHeart
-          ? partnerFavoriteAction(context, favourites, springId)
+          ? partnerFavoriteAction(
+              context,
+              favourites,
+              springId,
+              onSignedOutTap: onSignedOutHeartTap,
+            )
           : null,
       onTap: () => onPartnerTap(partner, item.store.partnerId, item.store.tier),
     );

@@ -11,16 +11,18 @@ bool partnerIsFavorite(
   String springPartnerId,
 ) => favourites.isFavourite(springPartnerId);
 
-/// The heart's action on a partner card: null while signed out, so the heart
-/// shows but cannot be pressed. A refusal from the server is shown; when the
+/// The heart's action on a partner card. While signed out it is
+/// [onSignedOutTap] (the visitor's gate sheet), or null so the heart shows but
+/// cannot be pressed. A refusal from the server is shown; when the
 /// server accepted, [onChanged] hears the heart's new state.
 VoidCallback? partnerFavoriteAction(
   BuildContext context,
   PartnerFavouritesController favourites,
   String springPartnerId, {
   ValueChanged<bool>? onChanged,
+  VoidCallback? onSignedOutTap,
 }) {
-  if (!favourites.signedIn) return null;
+  if (!favourites.signedIn) return onSignedOutTap;
   return () async {
     final outcome = await favourites.toggle(springPartnerId);
     final error = outcome.error;

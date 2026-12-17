@@ -17,6 +17,7 @@ import '../../../core/localization/jovx_whatsapp_strings.dart';
 import '../../../core/storage/jovx_disk_image_cache.dart';
 import '../../../core/widgets/jovx_cached_network_image.dart';
 import '../../catalog/data/catalog_repository.dart';
+import '../../auth/presentation/guest_gate.dart';
 import '../../partner_ratings/data/api_partner_ratings_repository.dart';
 import '../../partner_ratings/domain/partner_ratings_repository.dart';
 import '../../partner_ratings/presentation/partner_ratings_controller.dart';
@@ -195,7 +196,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
       _ratings = PartnerRatingsController(
         repository: widget.ratingsRepository ?? ApiPartnerRatingsRepository(),
         partnerId: springPartnerId,
-      )..load();
+      )..load(withMine: controller.loggedIn);
     }
     unawaited(_loadPartnerAccent());
     _scheduleInitialData();
@@ -735,6 +736,9 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
           partnerId: ratings.partnerId,
           controller: ratings,
           signedIn: controller.loggedIn,
+          onSignedOutTap: () => unawaited(
+            showGuestGateSheet(context, controller: controller),
+          ),
         ),
       ]);
     }
@@ -817,8 +821,8 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
                     top: 10,
                     child: _HeroActionButton(
                       tooltip: favorite
-                          ? 'إزالة من المفضلة'
-                          : 'إضافة إلى المفضلة',
+                          ? JovxPartnersPageStrings.removeFavorite
+                          : JovxPartnersPageStrings.coverAddFavorite,
                       icon: favorite
                           ? Icons.favorite_rounded
                           : Icons.favorite_border_rounded,
@@ -833,7 +837,9 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
                                 showJovxSnack(context, error);
                               }
                             }
-                          : () => _memberOnly(context),
+                          : () => unawaited(
+                              showGuestGateSheet(context, controller: controller),
+                            ),
                     ),
                   ),
                 if (partner.discount > 0)
@@ -1728,10 +1734,6 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
 
   void _launchError(BuildContext context) {
     showJovxSnack(context, 'تعذر فتح الرابط على هذا الجهاز.');
-  }
-
-  void _memberOnly(BuildContext context) {
-    showJovxSnack(context, 'المفضلة متاحة بعد تسجيل الدخول كعضو.');
   }
 
   Widget _sectionTitle(
