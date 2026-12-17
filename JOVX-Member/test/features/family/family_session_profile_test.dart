@@ -104,15 +104,14 @@ void main() {
     await tester.pump();
 
     expect(find.text('ابن العضو'), findsOneWidget);
-    expect(find.text('العائلة'), findsOneWidget);
-    expect(find.byKey(const Key('profile-family-privacy')), findsOneWidget);
+    // The family page is the card holder's; the holder-only rows show locked
+    // (details in family_member_rules_test.dart).
+    expect(find.text('العائلة'), findsNothing);
+    expect(find.byKey(const Key('profile-locked-privacy')), findsOneWidget);
     expect(find.text(JovxFamilyStrings.accountPrivacyTitle), findsOneWidget);
-    // /member/me, PIN recovery, location, support and the picture are the card holder's.
-    expect(find.text('بياناتي الشخصية'), findsNothing);
-    expect(find.text('الأمان والخصوصية'), findsNothing);
-    expect(find.text('خدمة العملاء'), findsNothing);
+    expect(find.byKey(const Key('profile-family-security')), findsOneWidget);
+    // The location page is not on a family account's profile.
     expect(find.byType(MemberLocationTile), findsNothing);
-    expect(find.byTooltip('تغيير الصورة'), findsNothing);
     controller.dispose();
   });
 }

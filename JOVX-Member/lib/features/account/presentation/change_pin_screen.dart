@@ -20,7 +20,12 @@ class ChangePinScreen extends StatefulWidget {
     required this.identifier,
     this.repository,
     this.onPinChanged,
+    this.allowRecovery = true,
   });
+
+  /// The «forgot the PIN» route (the card's recovery code). A family member
+  /// has none: the holder resets his PIN.
+  final bool allowRecovery;
 
   /// The member number or phone the recovery code is checked against.
   final String identifier;
@@ -120,14 +125,15 @@ class _ChangePinScreenState extends State<ChangePinScreen> {
                     validator: (value) =>
                         RegExp(r'^\d{6}$').hasMatch(value) ? null : JovxSecurityStrings.pinSixDigits,
                   ),
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: TextButton(
-                      key: const Key('forgot-pin'),
-                      onPressed: busy ? null : _forgot,
-                      child: const Text(JovxSecurityStrings.forgotPin),
+                  if (widget.allowRecovery)
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: TextButton(
+                        key: const Key('forgot-pin'),
+                        onPressed: busy ? null : _forgot,
+                        child: const Text(JovxSecurityStrings.forgotPin),
+                      ),
                     ),
-                  ),
                   PinField(
                     key: const Key('new-pin'),
                     controller: _newPin,

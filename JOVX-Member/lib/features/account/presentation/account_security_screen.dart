@@ -18,8 +18,13 @@ class AccountSecurityScreen extends StatelessWidget {
   final Future<void> Function()? onPinChanged;
   final MemberPinRepository? pinRepository;
 
+  /// A family member's screen: only his own PIN (`PUT /account/pin`); the
+  /// legal pages, account deletion and the rest are the card holder's.
+  final bool pinOnly;
+
   const AccountSecurityScreen({
     super.key,
+    this.pinOnly = false,
     this.identifier = '',
     this.onPinChanged,
     this.pinRepository,
@@ -52,10 +57,12 @@ class AccountSecurityScreen extends StatelessWidget {
                   identifier: identifier,
                   repository: pinRepository,
                   onPinChanged: onPinChanged,
+                  allowRecovery: !pinOnly,
                 ),
               ),
             ),
           ),
+          if (!pinOnly) ...[
           const SizedBox(height: 18),
           Card(
             child: Column(
@@ -95,6 +102,7 @@ class AccountSecurityScreen extends StatelessWidget {
               ],
             ),
           ),
+          ],
           const SizedBox(height: 18),
           const Card(
             child: Padding(

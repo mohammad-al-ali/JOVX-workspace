@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import '../../member_location/presentation/member_location_tile.dart';
 
 import '../../../core/app/jovx_controller.dart';
+import '../../member/data/member_repository.dart';
 import '../../../core/network/jovx_api.dart';
 import '../../../core/network/jovx_image_headers.dart';
 import '../../../core/widgets/jovx_cached_network_image.dart';
@@ -24,8 +25,8 @@ import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../account/presentation/account_details_screen.dart';
 import '../../account/presentation/account_security_screen.dart';
-import '../../account/presentation/privacy_hub_screen.dart';
 import '../../family/presentation/family_screen.dart';
+import '../../../core/widgets/holder_only_sheet.dart';
 import '../../points/presentation/points_screen.dart';
 import '../../savings/presentation/savings_screen.dart';
 import '../../support/presentation/support_screen.dart';
@@ -33,6 +34,7 @@ import 'package:jovx_flutter_clean/core/utils/jovx_currency.dart';
 import '../../../core/widgets/jovx_dialogs.dart';
 import '../../../core/design/jovx_spacing.dart';
 import '../../../core/localization/jovx_family_strings.dart';
+import '../../../core/localization/jovx_security_strings.dart';
 
 class ProfileScreen extends StatefulWidget {
   final JovxController controller;
@@ -202,6 +204,51 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  void _showHolderOnly() => unawaited(showHolderOnlySheet(context));
+
+  /// A row of the card holder's that a family member sees locked.
+  Widget _lockedTile(Key key, IconData icon, String title, {String? subtitle}) =>
+      ListTile(
+        key: key,
+        leading: _ProfileIcon(icon),
+        title: Text(title),
+        subtitle: subtitle == null ? null : Text(subtitle),
+        trailing: const Icon(
+          Icons.lock_outline_rounded,
+          color: JovxColors.gray,
+          size: 20,
+        ),
+        onTap: _showHolderOnly,
+      );
+
+  /// The security screen: the holder's full one, or the family member's
+  /// PIN-only one. A changed PIN ends the session and goes to sign-in.
+  void _openSecurity(MemberSnapshot m, {bool pinOnly = false}) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AccountSecurityScreen(
+          pinOnly: pinOnly,
+          identifier: m.displayMemberNumber != '—'
+              ? m.displayMemberNumber
+              : m.phone,
+          onPinChanged: () async {
+            // Close the security screens first: sign-in replaces the home below them.
+            // The PIN page covers the shell (it is on the
+            // root navigator), so both stacks are closed.
+            Navigator.of(
+              context,
+              rootNavigator: true,
+            ).popUntil((route) => route.isFirst);
+            Navigator.of(context).popUntil((route) => route.isFirst);
+            await controller.logout();
+            if (context.mounted) CustomerHomeNavigation.goLogin(context);
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final content = widget.listenToController
@@ -339,8 +386,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
-                        // The picture is the card holder's (`/member/avatar`).
-                        onTap: avatarBusy || family ? null : _showAvatarActions,
+                        // The picture is the card holder's (`/member/avatar`): a
+                        // family member's tap opens the holder-only sheet.
+                        onTap: family
+                            ? _showHolderOnly
+                            : avatarBusy
+                            ? null
+                            : _showAvatarActions,
                         child: SizedBox.square(
                           dimension: 68,
                           child: m.avatarUrl.isNotEmpty
@@ -366,17 +418,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
                     ),
-                    if (!family)
-                      PositionedDirectional(
+                    PositionedDirectional(
                         end: -4,
                         bottom: -4,
                         child: CircleAvatar(
                           radius: 14.5,
                           backgroundColor: JovxColors.mintSoft,
                           child: IconButton(
+                            key: const Key('profile-avatar-badge'),
                             padding: EdgeInsets.zero,
                             tooltip: 'تغيير الصورة',
-                            onPressed: avatarBusy ? null : _showAvatarActions,
+                            onPressed: family
+                                ? _showHolderOnly
+                                : avatarBusy
+                                ? null
+                                : _showAvatarActions,
                             icon: avatarBusy
                                 ? const SizedBox.square(
                                     dimension: 12,
@@ -445,7 +501,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     JovxBrandStat(
                       icon: Icons.stars_rounded,
-                      label: 'نقاطك',
+                      // A family member's points are the holder's whole
+                      // balance, never «my points».
+                      label: family
+                          ? JovxFamilyStrings.pointsBalanceLabel
+                          : 'نقاطك',
                       value: JovxCurrency.formatNumber(
                         controller.pointsBalance,
                       ),
@@ -511,7 +571,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           value: true,
                         ),
                         title: const Text('النقاط والمكافآت'),
-                        subtitle: Text('رصيدك وسجل النقاط والمكافآت'),
+                        subtitle: Text(
+                          family
+                              ? JovxFamilyStrings.pointsReadOnlyNote
+                              : 'رصيدك وسجل النقاط والمكافآت',
+                        ),
                         trailing: const Icon(
                           Icons.chevron_left,
                           color: JovxColors.emerald,
@@ -519,36 +583,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         onTap: () => Navigator.push(
                           context,
                           MaterialPageRoute(
+                            // A family member has no ledger: the balance page.
                             builder: (_) => PointsScreen(
                               controller: controller,
-                              historyOnly: true,
+                              historyOnly: !family,
                             ),
                           ),
                         ),
                       ),
-                      const Divider(height: 1),
-                      ListTile(
-                        leading: const _ProfileIcon(Icons.family_restroom),
-                        title: const Text('العائلة'),
-                        subtitle: Text(
-                          m.isFamily
-                              ? 'محفظة العائلة ومساهمتك الشخصية'
-                              : 'إدارة الأفراد وتفاصيل التوفير العائلي',
-                        ),
-                        trailing: const Icon(
-                          Icons.chevron_left,
-                          color: JovxColors.emerald,
-                        ),
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => FamilyScreen(
-                              isFamilyAccount: m.isFamily,
-                              memberNumber: m.memberNumber,
+                      // The family page is the card holder's: a family member
+                      // never sees it.
+                      if (!family) ...[
+                        const Divider(height: 1),
+                        ListTile(
+                          key: const Key('profile-family-row'),
+                          leading: const _ProfileIcon(Icons.family_restroom),
+                          title: const Text('العائلة'),
+                          subtitle: const Text(
+                            'إدارة الأفراد وتفاصيل التوفير العائلي',
+                          ),
+                          trailing: const Icon(
+                            Icons.chevron_left,
+                            color: JovxColors.emerald,
+                          ),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => FamilyScreen(
+                                memberNumber: m.memberNumber,
+                              ),
                             ),
                           ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
@@ -561,30 +628,40 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 Card(
                   child: Column(
                     children: [
-                      // A family account's details, PIN, location and support routes are
-                      // the card holder's on the server; its own page is under "العائلة".
+                      // A family member changes only his own PIN; everything else
+                      // here is the card holder's: shown, locked.
                       if (family) ...[
+                        _lockedTile(
+                          const Key('profile-locked-details'),
+                          Icons.manage_accounts_outlined,
+                          'بياناتي الشخصية',
+                        ),
+                        const Divider(height: 1),
                         ListTile(
-                          key: const Key('profile-family-privacy'),
-                          leading: const _ProfileIcon(Icons.shield_outlined),
-                          title: const Text(
-                            JovxFamilyStrings.accountPrivacyTitle,
-                          ),
+                          key: const Key('profile-family-security'),
+                          leading: const _ProfileIcon(Icons.lock_reset),
+                          title: const Text(JovxSecurityStrings.changePinTitle),
                           subtitle: const Text(
-                            JovxFamilyStrings.accountPrivacySubtitle,
+                            JovxSecurityStrings.changePinSubtitle,
                           ),
                           trailing: const Icon(
                             Icons.chevron_left,
                             color: JovxColors.emerald,
                           ),
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const PrivacyHubScreen(
-                                allowAccountDeletion: false,
-                              ),
-                            ),
-                          ),
+                          onTap: () => _openSecurity(m, pinOnly: true),
+                        ),
+                        const Divider(height: 1),
+                        _lockedTile(
+                          const Key('profile-locked-privacy'),
+                          Icons.shield_outlined,
+                          JovxFamilyStrings.accountPrivacyTitle,
+                          subtitle: JovxFamilyStrings.accountPrivacySubtitle,
+                        ),
+                        const Divider(height: 1),
+                        _lockedTile(
+                          const Key('profile-locked-delete'),
+                          Icons.delete_forever_outlined,
+                          JovxFamilyStrings.deleteAccountRow,
                         ),
                       ] else ...[
                         ListTile(
@@ -615,31 +692,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             Icons.chevron_left,
                             color: JovxColors.emerald,
                           ),
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => AccountSecurityScreen(
-                                identifier: m.displayMemberNumber != '—'
-                                    ? m.displayMemberNumber
-                                    : m.phone,
-                                onPinChanged: () async {
-                                  // Close the security screens first: sign-in replaces the home below them.
-                                  // The PIN page covers the shell (it is on the
-                                  // root navigator), so both stacks are closed.
-                                  Navigator.of(
-                                    context,
-                                    rootNavigator: true,
-                                  ).popUntil((route) => route.isFirst);
-                                  Navigator.of(
-                                    context,
-                                  ).popUntil((route) => route.isFirst);
-                                  await controller.logout();
-                                  if (context.mounted)
-                                    CustomerHomeNavigation.goLogin(context);
-                                },
-                              ),
-                            ),
-                          ),
+                          onTap: () => _openSecurity(m),
                         ),
                         const Divider(height: 1),
                         const MemberLocationTile(
@@ -658,7 +711,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 Card(
                   child: Column(
                     children: [
-                      if (!family) ...[
+                      if (family) ...[
+                        _lockedTile(
+                          const Key('profile-locked-support'),
+                          Icons.support_agent,
+                          'خدمة العملاء',
+                        ),
+                        const Divider(height: 1),
+                      ] else ...[
                         ListTile(
                           leading: const _ProfileIcon(Icons.support_agent),
                           title: const Text('خدمة العملاء'),

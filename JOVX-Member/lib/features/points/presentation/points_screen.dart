@@ -7,6 +7,7 @@ import '../../../core/network/jovx_api.dart';
 import '../../../core/app/jovx_controller.dart';
 import '../../../core/widgets/jovx_skeleton.dart';
 import '../../../core/design/jovx_colors.dart';
+import '../../../core/localization/jovx_family_strings.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../data/points_repository.dart';
 import '../domain/points_models.dart';
@@ -64,7 +65,7 @@ class _PointsScreenState extends State<PointsScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    snapshot = repository.cachedSnapshot;
+    snapshot = _familyView ? null : repository.cachedSnapshot;
     SessionManager.instance.addMemberIdentityListener(_accountChanged);
     load();
   }
@@ -82,6 +83,10 @@ class _PointsScreenState extends State<PointsScreen>
     if (state == AppLifecycleState.resumed) load(refresh: true);
   }
 
+  /// A family member sees the holder's balance and nothing else: no ledger,
+  /// no sources, no «my points» wording.
+  bool get _familyView => widget.controller?.isFamilyAccount == true;
+
   PointsViewState _view(PointsSnapshot data) =>
       PointsViewState(data, fresh: !refreshing && error.isEmpty);
 
@@ -96,7 +101,9 @@ class _PointsScreenState extends State<PointsScreen>
     if (mounted) setState(() {});
 
     try {
-      final result = await repository.load();
+      final result = _familyView
+          ? await repository.loadBalanceOnly()
+          : await repository.load();
       if (!mounted || generation != _loadGeneration) return;
       snapshot = result;
       final balance = snapshot?.balance;
@@ -122,7 +129,7 @@ class _PointsScreenState extends State<PointsScreen>
   @override
   Widget build(BuildContext context) {
     final data = snapshot;
-    if (widget.historyOnly) {
+    if (widget.historyOnly && !_familyView) {
       if (data != null && !refreshing && !_historyOpened) {
         _historyOpened = true;
         final accountGeneration = _accountGeneration;
@@ -162,17 +169,19 @@ class _PointsScreenState extends State<PointsScreen>
       appBar: JovxMemberBar(
         title: 'متجر النقاط',
         actions: [
-          IconButton(
-            key: const Key('points-history-action'),
-            tooltip: 'سجل حركات النقاط الأسبوعي',
-            onPressed: data == null ? null : () => _openFullHistory(data),
-            icon: const Icon(Icons.history_rounded),
-          ),
-          IconButton(
-            tooltip: 'تفاصيل النقاط',
-            onPressed: data == null ? null : () => _openPointsDetails(data),
-            icon: const Icon(Icons.info_outline_rounded),
-          ),
+          if (!_familyView) ...[
+            IconButton(
+              key: const Key('points-history-action'),
+              tooltip: 'سجل حركات النقاط الأسبوعي',
+              onPressed: data == null ? null : () => _openFullHistory(data),
+              icon: const Icon(Icons.history_rounded),
+            ),
+            IconButton(
+              tooltip: 'تفاصيل النقاط',
+              onPressed: data == null ? null : () => _openPointsDetails(data),
+              icon: const Icon(Icons.info_outline_rounded),
+            ),
+          ],
           IconButton(
             tooltip: 'تحديث',
             onPressed: refreshing ? null : () => load(refresh: true),
@@ -257,17 +266,19 @@ class _PointsScreenState extends State<PointsScreen>
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const Text(
-                          'حوّل نقاطك إلى مكافآت',
-                          style: TextStyle(
+                        Text(
+                          _familyView
+                              ? JovxFamilyStrings.pointsReadOnlyNote
+                              : 'حوّل نقاطك إلى مكافآت',
+                          style: const TextStyle(
                             color: JovxColors.mint,
                             fontSize: 12,
                           ),
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          data.isFamilyWallet
-                              ? 'رصيد نقاط العائلة'
+                          data.isFamilyWallet || _familyView
+                              ? JovxFamilyStrings.pointsBalanceLabel
                               : 'رصيد نقاطي',
                           style: const TextStyle(
                             color: Colors.white,
@@ -366,34 +377,6 @@ class _PointsScreenState extends State<PointsScreen>
       'النقاط على قيمة البضاعة بعد الخصم. التوصيل والدفع بالنقاط لا يكسبان نقاطًا. '
       'كسور المشتريات تتراكم ولا تضيع. رصيدك الحالي محفوظ.',
       style: TextStyle(color: JovxColors.gray, height: 1.5),
-    );
-  }
-
-  Widget _familyWalletNotice() {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(JovxRadii.md),
-        border: Border.all(color: JovxColors.lightGray),
-      ),
-      child: const Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.info_outline_rounded, color: JovxColors.evergreen),
-          SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'الحركات المعروضة هنا هي مساهمتك أنت. الرقم الكبير بالأعلى هو رصيد العائلة كله.',
-              style: TextStyle(
-                color: JovxColors.evergreen,
-                fontWeight: FontWeight.w700,
-                height: 1.4,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -563,10 +546,6 @@ class _PointsScreenState extends State<PointsScreen>
               ],
             ),
             const SizedBox(height: 8),
-            if (data.membershipKind == 'family') ...[
-              _familyWalletNotice(),
-              const SizedBox(height: 12),
-            ],
             _earningRule(data),
             const SizedBox(height: 12),
             _redemptionState(data),
