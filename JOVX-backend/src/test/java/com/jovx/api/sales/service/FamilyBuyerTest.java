@@ -54,7 +54,8 @@ class FamilyBuyerTest {
   private final PartnerLookup partners = mock(PartnerLookup.class);
   private final ActorAccess actors = mock(ActorAccess.class);
   private final Households households = mock(Households.class);
-  private final SaleEvents events = new SaleEvents(notifier, partners);
+  private final com.jovx.api.security.api.AccountDirectory directory = mock(com.jovx.api.security.api.AccountDirectory.class);
+  private final SaleEvents events = new SaleEvents(notifier, partners, directory);
   private final TransactionTemplate tx = new TransactionTemplate(mock(PlatformTransactionManager.class));
   private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
   private final SaleService sales = new SaleService(repository, sellers, scans, mock(ProductSales.class), wallets,
@@ -146,7 +147,9 @@ class FamilyBuyerTest {
     var body = ArgumentCaptor.forClass(String.class);
     verify(notifier).notify(eq(sara), eq(Notifier.SALE_RECEIPT), anyString(), body.capture(), any(), any());
     assertFalse(body.getValue().contains("نقطة"), "a family account earns no points: " + body.getValue());
-    verify(notifier, never()).notify(eq(holder), any(), any(), any(), any(), any());
+    // The holder gets only the points notice of 2026-12-17, never the buyer's receipt.
+    verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), anyString(), argThat(t -> t.startsWith("أضيفت")), any(), any());
+    verify(notifier, times(2)).notify(any(), any(), any(), any(), any(), any());
   }
 
   @Test
@@ -171,6 +174,34 @@ class FamilyBuyerTest {
     verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), anyString(), body.capture(), any(), any());
     assertTrue(body.getValue().contains("50 نقطة"), body.getValue());
     verifyNoMoreInteractions(notifier);
+  }
+
+  @Test
+  void aFamilyPurchaseTellsTheHolderWhoseBasketAddedThePoints() {
+    when(directory.summaries(List.of(sara))).thenReturn(Map.of(sara,
+        new com.jovx.api.security.api.AccountDirectory.AccountSummary(sara, "سارة", "+12025550101", "ACTIVE", NOW)));
+    events.saleCompleted(sale(sara));
+    var body = ArgumentCaptor.forClass(String.class);
+    verify(notifier).notify(eq(sara), eq(Notifier.SALE_RECEIPT), anyString(), argThat(b -> !b.contains("نقطة")), any(), any());
+    verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), anyString(), body.capture(), any(), any());
+    assertEquals("أضيفت 50 نقطة إلى رصيدك من شراء سارة.", body.getValue());
+    verifyNoMoreInteractions(notifier);
+  }
+
+  @Test
+  void theHolderIsToldNothingExtraForHisOwnPurchaseOrAFamilyPurchaseWithoutPoints() {
+    events.saleCompleted(sale(null));
+    verify(notifier, times(1)).notify(any(), any(), any(), any(), any(), any());
+    verifyNoInteractions(directory);
+  }
+
+  @Test
+  void aRemovedBuyerIsNamedAsAFamilyMemberNotAsThePlaceholder() {
+    when(directory.summaries(List.of(sara))).thenReturn(Map.of(sara,
+        new com.jovx.api.security.api.AccountDirectory.AccountSummary(sara, "حساب محذوف", null, "DELETED", NOW)));
+    events.saleCompleted(sale(sara));
+    verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), anyString(),
+        eq("أضيفت 50 نقطة إلى رصيدك من شراء أحد أفراد العائلة."), any(), any());
   }
 
   @Test
