@@ -3713,9 +3713,6 @@ void main() {
               .icon ==
           Icons.favorite_rounded;
 
-      VoidCallback? onTapOf(WidgetTester tester, String cardId) =>
-          tester.widget<InkWell>(heartOf(cardId)).onTap;
-
       _Directory directory({Set<String> favouritePartners = const {}}) =>
           _Directory([
             DirectoryPage([
