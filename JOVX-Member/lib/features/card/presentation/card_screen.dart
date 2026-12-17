@@ -20,6 +20,7 @@ import '../../../core/utils/jovx_member_presentation.dart';
 import '../../../core/widgets/jovx_skeleton.dart';
 import '../../../core/localization/jovx_family_strings.dart';
 import '../../family/data/api_family_repository.dart';
+import '../../../core/widgets/holder_only_sheet.dart';
 import '../../family/domain/family_repository.dart';
 import '../../family/presentation/family_screen.dart';
 import '../../../core/widgets/jovx_member_bar.dart';
@@ -43,7 +44,6 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
 
   MemberScanToken? credential;
   FamilyOverview? familyOverview;
-  FamilyProfile? familyProfile;
   Timer? expiryTicker;
   bool _tickerEnabled = true;
   bool _appResumed = true;
@@ -99,7 +99,6 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
     expiryTicker?.cancel();
     credential = null;
     familyOverview = null;
-    familyProfile = null;
     error = '';
     familyError = '';
     busy = false;
@@ -140,7 +139,10 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
     } on JovxApiException catch (e) {
       if (!_isCurrent(epoch, owner)) return;
       credential = null;
-      error = memberCardError(e.code);
+      error = memberCardError(
+        e.code,
+        family: widget.controller.isFamilyAccount,
+      );
     } catch (_) {
       if (!_isCurrent(epoch, owner)) return;
       credential = null;
@@ -151,25 +153,23 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _loadFamily() async {
-    if (!mounted || !widget.controller.loggedIn || familyLoading) return;
+    // The family page is the holder's: a family member loads none of it.
+    if (!mounted ||
+        !widget.controller.loggedIn ||
+        widget.controller.isFamilyAccount ||
+        familyLoading) {
+      return;
+    }
     final epoch = _accountEpoch;
     final owner = widget.controller.sessions.memberIdentity;
     familyLoading = true;
     if (mounted) setState(() {});
     try {
-      if (widget.controller.member?.isFamily == true) {
-        final profile = await familyRepository.loadProfile().timeout(
-          const Duration(seconds: 15),
-        );
-        if (!_isCurrent(epoch, owner)) return;
-        familyProfile = profile;
-      } else {
-        final overview = await familyRepository.loadOverview().timeout(
-          const Duration(seconds: 15),
-        );
-        if (!_isCurrent(epoch, owner)) return;
-        familyOverview = overview;
-      }
+      final overview = await familyRepository.loadOverview().timeout(
+        const Duration(seconds: 15),
+      );
+      if (!_isCurrent(epoch, owner)) return;
+      familyOverview = overview;
       familyError = '';
     } on JovxApiException catch (e) {
       if (!_isCurrent(epoch, owner)) return;
@@ -187,10 +187,9 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
       context,
       MaterialPageRoute(
         builder: (_) => FamilyScreen(
-          isFamilyAccount: widget.controller.member?.isFamily == true,
           memberNumber: widget.controller.member?.memberNumber ?? '',
           // The holder's button here says "add": the form opens when a seat is free.
-          openAdd: widget.controller.member?.isFamily != true,
+          openAdd: true,
         ),
       ),
     );
@@ -211,7 +210,10 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
     try {
       token = await repository.scanToken().timeout(const Duration(seconds: 15));
     } on JovxApiException catch (e) {
-      failure = memberCardError(e.code);
+      failure = memberCardError(
+        e.code,
+        family: widget.controller.isFamilyAccount,
+      );
     } catch (_) {
       failure = memberCardError('');
     }
@@ -290,6 +292,11 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
     final current = credential;
     final remaining = current?.remainingSeconds() ?? 0;
     final valid = current != null && remaining > 0;
+    final family = widget.controller.isFamilyAccount;
+    // The holder's term has ended: the family member is told to ask the holder
+    // to renew; renewal is the holder's and he has no button for it.
+    final holderEnded =
+        family && member.membershipState == JovxMembershipState.expired;
     return JovxBarOverGreen(
       child: RefreshIndicator(
         onRefresh: load,
@@ -321,6 +328,13 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
                     onRefreshQr: load,
                     onCopyMemberNumber: () =>
                         _copyMemberNumber(member.displayMemberNumber),
+                    underFamilyLine: !family
+                        ? null
+                        : member.holderName.trim().isEmpty
+                        ? JovxFamilyStrings.cardUnderFamilyFallback
+                        : JovxFamilyStrings.cardUnderFamily(
+                            member.holderName.trim(),
+                          ),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -329,19 +343,32 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Support tickets are the card holder's (`/member/support-tickets`).
-                      if (!widget.controller.isFamilyAccount)
-                        OutlinedButton.icon(
-                          onPressed: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const SupportScreen(),
-                            ),
-                          ),
-                          icon: const Icon(Icons.support_agent_rounded),
-                          label: const Text('الدعم وخدمة العملاء'),
+                      // Support tickets are the card holder's (`/member/support-tickets`):
+                      // a family member sees the button locked.
+                      OutlinedButton.icon(
+                        key: const Key('card-support-button'),
+                        onPressed: family
+                            ? () => unawaited(showHolderOnlySheet(context))
+                            : () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const SupportScreen(),
+                                ),
+                              ),
+                        icon: Icon(
+                          family
+                              ? Icons.lock_outline_rounded
+                              : Icons.support_agent_rounded,
                         ),
-                      if (error.isNotEmpty) ...[
+                        label: const Text('الدعم وخدمة العملاء'),
+                      ),
+                      if (holderEnded) ...[
+                        const SizedBox(height: 10),
+                        const _InlineNote(
+                          key: Key('card-holder-ended'),
+                          message: JovxFamilyStrings.holderMembershipEnded,
+                        ),
+                      ] else if (error.isNotEmpty) ...[
                         const SizedBox(height: 10),
                         _InlineError(message: error, onRetry: load),
                       ],
@@ -350,9 +377,7 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
                         _FamilyOverviewCard(
                           memberName: member.name,
                           memberStatus: member.status,
-                          isPrimary: member.isPrimary,
                           overview: familyOverview,
-                          profile: familyProfile,
                           loading: familyLoading,
                           error: familyError,
                           onManage: _openFamily,
@@ -370,7 +395,8 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
   }
 
   bool _familySectionRelevant(dynamic member) {
-    if (member.isFamily == true) return true;
+    // The family overview is the holder's; a family member never sees it.
+    if (widget.controller.isFamilyAccount) return false;
     if ((member.familySlots as int) > 0) return true;
     final current = familyOverview;
     return current != null &&
@@ -392,6 +418,9 @@ class _MembershipCardHero extends StatelessWidget {
   final VoidCallback onRefreshQr;
   final VoidCallback onCopyMemberNumber;
 
+  /// A family member's line under his name («ضمن عائلة …»); null for a holder.
+  final String? underFamilyLine;
+
   const _MembershipCardHero({
     required this.memberName,
     required this.memberNumber,
@@ -405,6 +434,7 @@ class _MembershipCardHero extends StatelessWidget {
     required this.loadingQr,
     required this.onRefreshQr,
     required this.onCopyMemberNumber,
+    this.underFamilyLine,
   });
 
   @override
@@ -493,6 +523,20 @@ class _MembershipCardHero extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
+                        if (underFamilyLine != null) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            underFamilyLine!,
+                            key: const Key('card-under-family'),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: jovxBrandCream.withValues(alpha: .82),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 11),
                         const JovxBrandLabel('رقم العضوية'),
                         const SizedBox(height: 3),
@@ -658,9 +702,7 @@ class _QrPanel extends StatelessWidget {
 class _FamilyOverviewCard extends StatelessWidget {
   final String memberName;
   final String memberStatus;
-  final bool isPrimary;
   final FamilyOverview? overview;
-  final FamilyProfile? profile;
   final bool loading;
   final String error;
   final VoidCallback onManage;
@@ -668,9 +710,7 @@ class _FamilyOverviewCard extends StatelessWidget {
   const _FamilyOverviewCard({
     required this.memberName,
     required this.memberStatus,
-    required this.isPrimary,
     required this.overview,
-    required this.profile,
     required this.loading,
     required this.error,
     required this.onManage,
@@ -678,7 +718,6 @@ class _FamilyOverviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final data = isPrimary ? overview : profile;
     final slots = overview?.slots ?? 0;
     final used = overview?.used ?? 0;
     final people = _people();
@@ -707,23 +746,16 @@ class _FamilyOverviewCard extends StatelessWidget {
               const Spacer(),
               TextButton.icon(
                 onPressed: onManage,
-                icon: Icon(
-                  isPrimary
-                      ? Icons.person_add_alt_1_rounded
-                      : Icons.manage_accounts_outlined,
-                  size: 18,
-                ),
+                icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
                 label: Text(
-                  isPrimary
-                      ? (slots > 0 && used >= slots
-                            ? JovxFamilyStrings.cardManage
-                            : JovxFamilyStrings.cardAdd)
-                      : JovxFamilyStrings.cardDetails,
+                  slots > 0 && used >= slots
+                      ? JovxFamilyStrings.cardManage
+                      : JovxFamilyStrings.cardAdd,
                 ),
               ),
             ],
           ),
-          if (loading && data == null) ...[
+          if (loading && overview == null) ...[
             const SizedBox(height: 8),
             const JovxSkeletonBar(height: 88, radius: 18),
           ] else if (people.isNotEmpty) ...[
@@ -737,11 +769,7 @@ class _FamilyOverviewCard extends StatelessWidget {
           ] else ...[
             const SizedBox(height: 8),
             Text(
-              error.isNotEmpty
-                  ? error
-                  : isPrimary
-                  ? JovxFamilyStrings.cardEmptyHolder
-                  : JovxFamilyStrings.cardEmptyMember,
+              error.isNotEmpty ? error : JovxFamilyStrings.cardEmptyHolder,
               textAlign: TextAlign.center,
               style: JovxTypography.caption,
             ),
@@ -761,36 +789,19 @@ class _FamilyOverviewCard extends StatelessWidget {
   }
 
   List<_FamilyPerson> _people() {
-    final result = <_FamilyPerson>[];
-    if (isPrimary) {
-      result.add(
-        _FamilyPerson(
-          name: memberName.trim().isEmpty
-              ? JovxFamilyStrings.cardHolderFallback
-              : memberName,
-          status: memberStatus,
-          primary: true,
-        ),
-      );
-      for (final account in overview?.accounts ?? const <FamilyAccount>[]) {
-        final name = account.name.trim();
-        if (name.isEmpty) continue;
-        result.add(_FamilyPerson(name: name, status: 'active', primary: false));
-      }
-    } else {
-      final owner = profile?.holderName.trim() ?? '';
-      if (owner.isNotEmpty) {
-        result.add(_FamilyPerson(name: owner, status: 'active', primary: true));
-      }
-      result.add(
-        _FamilyPerson(
-          name: memberName.trim().isEmpty
-              ? JovxFamilyStrings.youFallback
-              : memberName,
-          status: memberStatus,
-          primary: false,
-        ),
-      );
+    final result = <_FamilyPerson>[
+      _FamilyPerson(
+        name: memberName.trim().isEmpty
+            ? JovxFamilyStrings.cardHolderFallback
+            : memberName,
+        status: memberStatus,
+        primary: true,
+      ),
+    ];
+    for (final account in overview?.accounts ?? const <FamilyAccount>[]) {
+      final name = account.name.trim();
+      if (name.isEmpty) continue;
+      result.add(_FamilyPerson(name: name, status: 'active', primary: false));
     }
     return result;
   }
@@ -1078,6 +1089,37 @@ class _InlineError extends StatelessWidget {
   }
 }
 
+/// A plain notice with no retry: the family member's «the holder's membership
+/// ended» line.
+class _InlineNote extends StatelessWidget {
+  final String message;
+
+  const _InlineNote({super.key, required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(JovxSpacing.sm),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF0EF),
+        borderRadius: BorderRadius.circular(JovxRadii.md),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.info_outline_rounded, color: JovxColors.error),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(color: JovxColors.error, fontSize: 12),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class MemberQrCode extends StatelessWidget {
   final String data;
   final double size;
@@ -1137,7 +1179,11 @@ String _firstName(String value) {
   return clean.split(RegExp(r'\s+')).first;
 }
 
-String memberCardError(String code) {
+String memberCardError(String code, {bool family = false}) {
+  // The term is the holder's: his family member is told to ask for renewal.
+  if (family && code == 'MEMBERSHIP_EXPIRED') {
+    return JovxFamilyStrings.holderMembershipEnded;
+  }
   return switch (code) {
     'AUTH_REQUIRED' ||
     'INVALID_SESSION' => 'انتهت جلسة العضو. سجّل الدخول من جديد.',

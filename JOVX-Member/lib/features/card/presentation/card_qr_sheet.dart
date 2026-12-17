@@ -99,7 +99,10 @@ class _CardQrSheetState extends State<CardQrSheet> {
     try {
       code = await _repository.scanToken().timeout(const Duration(seconds: 15));
     } on JovxApiException catch (e) {
-      error = memberCardError(e.code);
+      error = memberCardError(
+        e.code,
+        family: widget.controller.isFamilyAccount,
+      );
     } catch (_) {
       error = memberCardError('');
     }

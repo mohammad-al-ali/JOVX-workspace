@@ -31,6 +31,10 @@ class MemberSnapshot {
   /// it. Null or zero when nothing is recorded.
   final int? paidAmount;
 
+  /// A family account's holder name (from the family profile the app already
+  /// reads); empty for a holder and when the server sent none.
+  final String holderName;
+
   const MemberSnapshot({
     required this.name,
     required this.phone,
@@ -47,6 +51,7 @@ class MemberSnapshot {
     required this.primaryMembershipId,
     required this.recentTransactions,
     this.paidAmount,
+    this.holderName = '',
   }) : _serverDaysRemaining = daysRemaining;
 
   /// The price savings are measured against; null when there is none to use.
@@ -144,6 +149,7 @@ MemberSnapshot memberSnapshotFromFamilyProfile(spring.FamilyProfile profile) {
     membershipKind: 'family',
     primaryMembershipId: '',
     recentTransactions: const [],
+    holderName: profile.holderName ?? '',
   );
 }
 
