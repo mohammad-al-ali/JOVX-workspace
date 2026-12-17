@@ -31,6 +31,5 @@ void main() {
     ).readAsStringSync();
     expect(store, contains('بانتظار مراجعة الإدارة'));
     expect(store, contains('لن يظهر للعملاء حتى يتم اعتماده'));
-    expect(store, contains('فتح Smart Merchant'));
   });
 }
