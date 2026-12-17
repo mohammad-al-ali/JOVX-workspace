@@ -1,5 +1,6 @@
 import '../../../core/widgets/order_week_selector.dart';
 import '../../../core/localization/jovx_shell_strings.dart';
+import '../../../core/widgets/holder_only_sheet.dart';
 import '../../../core/widgets/jovx_member_bar.dart';
 import '../../../core/widgets/jovx_brand_panel.dart';
 import 'dart:async';
@@ -180,13 +181,22 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       appBar: JovxMemberBar(
         title: JovxShellStrings.notificationsTitle,
         actions: [
-          // The preferences are the card holder's; a family account has none here.
-          if (!widget.controller.isFamilyAccount)
-            IconButton.filledTonal(
-              tooltip: 'تفضيلات الإشعارات',
-              onPressed: data?.preferences == null ? null : _showPreferences,
-              icon: const Icon(Icons.tune_rounded),
+          // The preferences are the card holder's: a family member sees the
+          // icon locked and a tap opens the holder-only sheet.
+          IconButton.filledTonal(
+            key: const Key('notifications-preferences'),
+            tooltip: 'تفضيلات الإشعارات',
+            onPressed: widget.controller.isFamilyAccount
+                ? () => unawaited(showHolderOnlySheet(context))
+                : data?.preferences == null
+                ? null
+                : _showPreferences,
+            icon: Icon(
+              widget.controller.isFamilyAccount
+                  ? Icons.lock_outline_rounded
+                  : Icons.tune_rounded,
             ),
+          ),
           const SizedBox(width: 6),
           IconButton.filledTonal(
             tooltip: 'تحديث',

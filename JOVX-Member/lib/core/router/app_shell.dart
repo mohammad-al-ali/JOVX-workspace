@@ -18,6 +18,7 @@ import '../../features/store/presentation/store_screen.dart';
 import '../app/jovx_controller.dart';
 import '../diagnostics/jovx_performance_telemetry.dart';
 import '../../features/auth/presentation/guest_gate.dart';
+import '../../features/family/presentation/family_buy_card_sheet.dart';
 import '../localization/jovx_shell_strings.dart';
 import 'member_shell_scope.dart';
 import '../widgets/jovx_premium_bottom_nav.dart';
@@ -363,6 +364,11 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
     HapticFeedback.selectionClick();
     // A visitor gets the shared gate sheet instead of the notice.
     if (!requireMemberOrGate(context, widget.controller)) return;
+    // A family member gets the locked sheet: the feature is the holder's.
+    if (widget.controller.isFamilyAccount) {
+      unawaited(showFamilyBuyCardSheet(context));
+      return;
+    }
     showJovxSnack(context, JovxShellStrings.watchEarnComingSoon);
   }
 

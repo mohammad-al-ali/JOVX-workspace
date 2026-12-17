@@ -16,12 +16,9 @@ abstract final class JovxFamilyStrings {
 
   static const walletTitleHolder = 'محفظة العائلة';
   static const cardHolderFallback = 'صاحب البطاقة';
-  static const youFallback = 'أنت';
   static const familySavings = 'توفير العائلة';
-  static const yourSavings = 'توفيرك أنت';
   static const familyPoints = 'رصيد النقاط';
 
-  static String holderIs(String name) => 'صاحب العضوية: $name';
   static String seatsUsed(int used, int slots) => '$used من $slots مقاعد مستخدمة';
 
   /// The seats line above the holder's list: how many are taken and how many are left.
@@ -39,9 +36,7 @@ abstract final class JovxFamilyStrings {
   static const noSeats = 'خطتك الحالية لا تتضمن مقاعد للعائلة.';
   static const cardAdd = 'إضافة فرد';
   static const cardManage = 'إدارة';
-  static const cardDetails = 'التفاصيل';
   static const cardEmptyHolder = 'أضف أفراد عائلتك للاستفادة من العضوية المشتركة.';
-  static const cardEmptyMember = 'تفاصيل العائلة متاحة من صفحة إدارة العائلة.';
   static const memberDefaultName = 'فرد العائلة';
   static String addedOn(String date) => 'أُضيف في $date';
   static const resetPin = 'تغيير الرمز';
@@ -84,14 +79,29 @@ abstract final class JovxFamilyStrings {
       'سلّم الفرد الرقم والرمز، ويدخل من شاشة الدخول عبر «دخول فرد العائلة». لن يظهر الرمز مرة أخرى بعد إغلاق هذه الشاشة.';
   static const done = 'تم';
 
-  static const policyTitle = 'كيف تعمل عضويتك العائلية؟';
-  static const policyDiscounts = 'تشتري برمزك الخاص على بطاقة صاحب العضوية وتستفيد من الخصومات.';
-  static const policyWallet = 'التوفير والنقاط يُسجَّلان في محفظة صاحب العضوية.';
-  static const policyPoints = 'صرف النقاط والجوائز لصاحب العضوية فقط.';
-  static const policyPin = 'إذا نسيت رمز الدخول، يغيّره لك صاحب العضوية.';
-  static String planLine(String plan, int days) =>
-      plan.isEmpty ? 'متبقٍ $days يوماً' : '$plan • متبقٍ $days يوماً';
-  static const expiredNote = 'انتهت عضوية صاحب البطاقة. يمكنك الدخول لكن الشراء متوقف حتى التجديد.';
+  // What a family member (not the card holder) may not do: the shared sheet
+  // «لصاحب البطاقة فقط», his profile, points, card tab and Home.
+  static const holderOnlyTitle = 'لصاحب البطاقة فقط';
+  static const holderOnlyBody =
+      'هذه الميزة متاحة لصاحب البطاقة وحده. تستطيع تصفّح الشركاء والمتجر والعروض كما تشاء.';
+  static const holderOnlyClose = 'حسناً';
+  static const holderOnlyBuyBody =
+      'هذه الميزة لصاحب البطاقة وحده. إن أحببت أن تجمع مكافآتك بنفسك فاشترِ بطاقتك الخاصة.';
+  static const buyOwnCard = 'اشترِ بطاقتك الخاصة';
+
+  /// The family member's points: the holder's whole balance, read only.
+  static const pointsBalanceLabel = 'رصيد نقاط العائلة';
+  static const pointsReadOnlyNote = 'رصيد صاحب البطاقة، للعرض فقط.';
+
+  /// The profile row that deletes the account (the holder's, locked here).
+  static const deleteAccountRow = 'حذف الحساب والبيانات';
+
+  /// Under the family member's name on his card.
+  static String cardUnderFamily(String holderName) => 'ضمن عائلة $holderName';
+  static const cardUnderFamilyFallback = 'ضمن عائلة صاحب البطاقة';
+
+  /// The family member's card tab when the holder's term has ended.
+  static const holderMembershipEnded = 'انتهت عضوية صاحب البطاقة، يجب التجديد';
 
   /// The Arabic text for a server failure code.
   static String error(String code) {

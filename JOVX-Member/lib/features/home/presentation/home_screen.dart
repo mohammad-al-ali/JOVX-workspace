@@ -30,6 +30,7 @@ import '../../partners/presentation/partners_screen.dart';
 import '../../store/presentation/store_screen.dart';
 import '../../../core/widgets/jovx_snack.dart';
 import '../../auth/presentation/guest_gate.dart';
+import '../../family/presentation/family_buy_card_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
   final JovxController controller;
@@ -378,6 +379,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       DailyRewardHomeCard(
                         onVisitorTap:
                             controller.loggedIn ? null : _openGuestGate,
+                        onFamilyTap: controller.isFamilyAccount
+                            ? () => unawaited(showFamilyBuyCardSheet(context))
+                            : null,
                       ),
                       HomeDiscountsSection(
                         controller: discounts,
