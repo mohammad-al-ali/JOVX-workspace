@@ -74,27 +74,30 @@ void main() {
       expect(find.byType(JovxGateSheet), findsNothing);
     });
 
-    testWidgets('sign in opens on top; backing out leaves a visitor on the page',
-        (t) async {
-      final c = JovxController()..continueAsGuest();
-      await t.pumpWidget(_host(c));
-      await t.tap(find.byKey(const Key('host-button')));
-      await t.pumpAndSettle();
-      await t.tap(find.byKey(const Key('guest-gate-sign-in')));
-      await t.pumpAndSettle();
-      expect(find.byType(JovxGateSheet), findsNothing);
-      expect(find.byType(LoginScreen), findsOneWidget);
+    testWidgets(
+      'sign in opens on top; backing out leaves a visitor on the page',
+      (t) async {
+        final c = JovxController()..continueAsGuest();
+        await t.pumpWidget(_host(c));
+        await t.tap(find.byKey(const Key('host-button')));
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const Key('guest-gate-sign-in')));
+        await t.pumpAndSettle();
+        expect(find.byType(JovxGateSheet), findsNothing);
+        expect(find.byType(LoginScreen), findsOneWidget);
 
-      Navigator.of(t.element(find.byType(LoginScreen))).pop();
-      await t.pumpAndSettle();
-      expect(find.byType(LoginScreen), findsNothing);
-      expect(find.text('host-page'), findsOneWidget);
-      expect(c.guest, isTrue);
-      expect(c.loggedIn, isFalse);
-    });
+        Navigator.of(t.element(find.byType(LoginScreen))).pop();
+        await t.pumpAndSettle();
+        expect(find.byType(LoginScreen), findsNothing);
+        expect(find.text('host-page'), findsOneWidget);
+        expect(c.guest, isTrue);
+        expect(c.loggedIn, isFalse);
+      },
+    );
 
-    testWidgets('a pushed sign-in that succeeds pops back to the first route',
-        (t) async {
+    testWidgets('a pushed sign-in that succeeds pops back to the first route', (
+      t,
+    ) async {
       // LoginScreen finishes a successful sign-in with
       // popUntil(isFirst); the first route is the app's home, which builds the
       // shell for a signed-in account (same AppShell key as for a guest).
@@ -121,6 +124,70 @@ void main() {
       await t.tap(find.byKey(const Key('guest-gate-activate')));
       await _go(t);
       expect(find.byType(CardActivationScreen), findsOneWidget);
+      expect(c.guest, isTrue);
+    });
+
+    testWidgets('a finished activation opens the sign-in screen on top, the '
+        'visitor is still a guest', (t) async {
+      final c = JovxController()..continueAsGuest();
+      await t.pumpWidget(
+        _host(
+          c,
+          body: (context) => TextButton(
+            key: const Key('host-activate'),
+            onPressed: () => openGuestCardActivation(
+              Navigator.of(context),
+              c,
+              activationBuilder: (inner) => Scaffold(
+                body: TextButton(
+                  key: const Key('fake-done'),
+                  onPressed: () => Navigator.of(inner).pop(true),
+                  child: const Text('done'),
+                ),
+              ),
+            ),
+            child: const Text('go'),
+          ),
+        ),
+      );
+      await t.tap(find.byKey(const Key('host-activate')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('fake-done')));
+      await _go(t);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(c.guest, isTrue);
+    });
+
+    testWidgets('backing out of the activation leaves him on his page', (
+      t,
+    ) async {
+      final c = JovxController()..continueAsGuest();
+      await t.pumpWidget(
+        _host(
+          c,
+          body: (context) => TextButton(
+            key: const Key('host-activate'),
+            onPressed: () => openGuestCardActivation(
+              Navigator.of(context),
+              c,
+              activationBuilder: (inner) => Scaffold(
+                body: TextButton(
+                  key: const Key('fake-back'),
+                  onPressed: () => Navigator.of(inner).pop(),
+                  child: const Text('back'),
+                ),
+              ),
+            ),
+            child: const Text('go'),
+          ),
+        ),
+      );
+      await t.tap(find.byKey(const Key('host-activate')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('fake-back')));
+      await _go(t);
+      expect(find.byType(LoginScreen), findsNothing);
+      expect(find.byKey(const Key('host-activate')), findsOneWidget);
       expect(c.guest, isTrue);
     });
 
@@ -206,7 +273,10 @@ void main() {
     testWidgets('the activate button opens the activation screen', (t) async {
       final c = JovxController()..continueAsGuest();
       await t.pumpWidget(
-        _host(c, body: (_) => ProfileGuestBody(controller: c, onSupportInfo: () {})),
+        _host(
+          c,
+          body: (_) => ProfileGuestBody(controller: c, onSupportInfo: () {}),
+        ),
       );
       await t.tap(find.byKey(const Key('guest-profile-activate')));
       await _go(t);

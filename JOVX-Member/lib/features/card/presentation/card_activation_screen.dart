@@ -10,7 +10,8 @@ import 'card_claim_scan_view.dart';
 
 /// First PIN with the physical card: scan (or type) the code, phone, PIN twice.
 /// The Spring claim does not sign the member in, so a success goes back to the
-/// sign-in screen that opened this one.
+/// sign-in screen that opened this one. The done button pops with `true`, so a
+/// caller that is not the sign-in screen (the visitor's gate) can open it.
 class CardActivationScreen extends StatefulWidget {
   const CardActivationScreen({super.key, this.controller});
 
@@ -23,7 +24,8 @@ class CardActivationScreen extends StatefulWidget {
 
 class _CardActivationScreenState extends State<CardActivationScreen> {
   late final CardClaimController _controller =
-      widget.controller ?? CardClaimController(repository: ApiCardClaimRepository());
+      widget.controller ??
+      CardClaimController(repository: ApiCardClaimRepository());
 
   @override
   void dispose() {
@@ -33,34 +35,42 @@ class _CardActivationScreenState extends State<CardActivationScreen> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: _controller,
-        builder: (context, _) {
-          final step = _controller.step;
-          return PopScope(
-            canPop: step != CardClaimStep.recovery,
-            onPopInvokedWithResult: (didPop, _) {
-              if (!didPop) showJovxSnack(context, JovxCardClaimStrings.recoveryLeaveBlocked);
-            },
-            child: Scaffold(
-              appBar: AppBar(
-                title: const FittedBox(fit: BoxFit.scaleDown, child: Text(JovxCardClaimStrings.title)),
-                actions: [
-                  if (step == CardClaimStep.form)
-                    IconButton(
-                      tooltip: JovxCardClaimStrings.rescan,
-                      onPressed: _controller.busy ? null : _controller.rescan,
-                      icon: const Icon(Icons.qr_code_scanner),
-                    ),
-                ],
-              ),
-              body: switch (step) {
-                CardClaimStep.scan => CardClaimScanView(controller: _controller),
-                CardClaimStep.form => CardClaimFormView(controller: _controller),
-                CardClaimStep.recovery => CardClaimRecoveryView(controller: _controller),
-                CardClaimStep.done => CardClaimDoneView(onBackToSignIn: () => Navigator.of(context).maybePop()),
-              },
-            ),
-          );
+    listenable: _controller,
+    builder: (context, _) {
+      final step = _controller.step;
+      return PopScope(
+        canPop: step != CardClaimStep.recovery,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop)
+            showJovxSnack(context, JovxCardClaimStrings.recoveryLeaveBlocked);
         },
+        child: Scaffold(
+          appBar: AppBar(
+            title: const FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(JovxCardClaimStrings.title),
+            ),
+            actions: [
+              if (step == CardClaimStep.form)
+                IconButton(
+                  tooltip: JovxCardClaimStrings.rescan,
+                  onPressed: _controller.busy ? null : _controller.rescan,
+                  icon: const Icon(Icons.qr_code_scanner),
+                ),
+            ],
+          ),
+          body: switch (step) {
+            CardClaimStep.scan => CardClaimScanView(controller: _controller),
+            CardClaimStep.form => CardClaimFormView(controller: _controller),
+            CardClaimStep.recovery => CardClaimRecoveryView(
+              controller: _controller,
+            ),
+            CardClaimStep.done => CardClaimDoneView(
+              onBackToSignIn: () => Navigator.of(context).maybePop(true),
+            ),
+          },
+        ),
       );
+    },
+  );
 }

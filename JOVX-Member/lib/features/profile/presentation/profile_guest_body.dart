@@ -51,6 +51,7 @@ class ProfileGuestBody extends StatelessWidget {
           key: const Key('guest-profile-activate'),
           onPressed: () => openGuestCardActivation(
             Navigator.of(context, rootNavigator: true),
+            controller,
           ),
           icon: const Icon(Icons.credit_card),
           label: const Text(JovxGuestGateStrings.activateCard),

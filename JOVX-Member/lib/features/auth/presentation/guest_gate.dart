@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
 
 import '../../../core/app/jovx_controller.dart';
@@ -23,17 +24,27 @@ Future<void> openGuestSignIn(
   ),
 );
 
-/// Opens the card activation screen on top of the current page. Its way back
-/// ends on the page the visitor was on.
-Future<void> openGuestCardActivation(NavigatorState navigator) =>
-    navigator.push<void>(
-      MaterialPageRoute(
-        builder: (_) => Directionality(
-          textDirection: TextDirection.rtl,
-          child: CardActivationScreen(),
-        ),
+/// Opens the card activation screen on top of the current page. Backing out
+/// ends on the page the visitor was on. A finished activation does not sign him
+/// in (owner decision 2026-12-17): its «back to sign-in» button closes it and
+/// the sign-in screen opens on top of the same page.
+Future<void> openGuestCardActivation(
+  NavigatorState navigator,
+  JovxController controller, {
+  @visibleForTesting WidgetBuilder? activationBuilder,
+}) async {
+  final activated = await navigator.push<bool>(
+    MaterialPageRoute(
+      builder: (context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: activationBuilder?.call(context) ?? CardActivationScreen(),
       ),
-    );
+    ),
+  );
+  if (activated == true && navigator.mounted) {
+    await openGuestSignIn(navigator, controller);
+  }
+}
 
 /// The two buttons of every visitor gate: [JovxGuestGateStrings.activateCard]
 /// (filled) and [JovxGuestGateStrings.signIn]. [closeSheet] pops the sheet
@@ -49,7 +60,7 @@ List<JovxGateAction> guestGateActions(
     onPressed: (context) {
       final navigator = Navigator.of(context, rootNavigator: true);
       if (closeSheet) navigator.pop();
-      openGuestCardActivation(navigator);
+      openGuestCardActivation(navigator, controller);
     },
   ),
   JovxGateAction(
