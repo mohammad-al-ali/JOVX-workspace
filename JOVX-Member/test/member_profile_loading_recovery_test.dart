@@ -214,7 +214,7 @@ void main() {
       home: ProfileScreen(controller: controller),
     ));
     await tester.pump();
-    expect(find.text('تسجيل الدخول أو تفعيل البطاقة'), findsOneWidget);
+    expect(find.text('سجّل الدخول'), findsOneWidget);
     expect(find.text('تعذر تحميل الحساب'), findsNothing);
   });
 }

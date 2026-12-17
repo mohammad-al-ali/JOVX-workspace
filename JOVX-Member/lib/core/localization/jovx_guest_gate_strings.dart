@@ -34,7 +34,7 @@ abstract final class JovxGuestGateStrings {
   static const profileTitle = 'أنت تستخدم التطبيق كزائر';
   static const profileBody =
       'تقدر تستكشف الشركاء والعروض والمتجر. سجّل الدخول لتظهر بطاقتك وتوفيرك ونقاطك وخدمة العملاء.';
-  static const profileSignIn = 'تسجيل الدخول أو تفعيل البطاقة';
+  static const profileSignIn = 'سجّل الدخول';
   static const profilePrivacyTitle = 'الخصوصية والشروط';
   static const profilePrivacySubtitle = 'سياسة الخصوصية وشروط الاستخدام';
   static const profileSupportTitle = 'خدمة العملاء';
