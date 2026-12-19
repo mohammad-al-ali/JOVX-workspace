@@ -126,6 +126,44 @@ class MigrationGuardTest {
     assertFalse(sql.toLowerCase(Locale.ROOT).replaceAll("--[^\n]*", "").contains("insert "), "V41 must copy no data");
   }
 
+  /**
+   * The points store reads and writes only V43 tables and the two permission rows and five notification kinds it adds:
+   * without them every reward route, the expiry job and account deletion fail. Fails until the owner renames
+   * {@code V43__rewards_store.sql.pending} and applies it with {@code backend-migrate}.
+   */
+  @Test
+  void theRewardsStoreMigrationV43IsPresentAndCarriesWhatTheCodeReads() throws Exception {
+    var found = migrations().stream().filter(r -> Objects.requireNonNull(r.getFilename()).startsWith("V43__")).toList();
+    assertEquals(1, found.size(),
+        "V43__rewards_store.sql is missing from src/main/resources/db/postgresql (rename the .pending file): the"
+            + " points store, the account deletion that closes its reservations and the expiry job need it, and"
+            + " `backend-migrate` must apply it before this code reaches main");
+    assertRewardsMigration(new String(found.getFirst().getInputStream().readAllBytes(), StandardCharsets.UTF_8));
+  }
+
+  /** The same content check on the file as the owner receives it, so a wrong .pending file is caught before the rename. */
+  @Test
+  void theRewardsStoreMigrationFileCarriesWhatTheCodeReads() throws Exception {
+    var resolver = new PathMatchingResourcePatternResolver();
+    var files = new ArrayList<>(List.of(resolver.getResources("classpath:db/postgresql/V43__rewards_store.sql*")));
+    assertEquals(1, files.size(), "Exactly one V43__rewards_store.sql or .sql.pending file is expected");
+    assertRewardsMigration(new String(files.getFirst().getInputStream().readAllBytes(), StandardCharsets.UTF_8));
+  }
+
+  private static void assertRewardsMigration(String sql) {
+    for (String needed : List.of(
+        "SET LOCAL lock_timeout", "(49,'rewards.manage'", "(50,'rewards.handover'", "CREATE TABLE \"reward_products\"",
+        "\"request_id\"", "\"image_key\"", "\"pickup_months\" smallint NOT NULL DEFAULT 3",
+        "CREATE TABLE \"reward_reservations\"", "\"expires_at\"", "\"reminder_sent_at\"",
+        "CREATE TABLE \"reward_pickup_scans\"", "CREATE TABLE \"reward_admin_events\"", "'REWARD_RESERVED'",
+        "'REWARD_REMINDER'", "'REWARD_EXPIRED'", "'REWARD_DELIVERED'", "'REWARD_CANCELLED'"))
+      assertTrue(sql.contains(needed), "V43 does not contain: " + needed);
+    // Additive only: nothing existing is altered or dropped.
+    String code = sql.toLowerCase(Locale.ROOT).replaceAll("--[^\n]*", "");
+    assertFalse(code.contains("drop "), "V43 must not drop anything");
+    assertFalse(code.contains("alter table"), "V43 must not alter an existing table");
+  }
+
   /** The ads module reads and writes only V34 tables: without them every ad route fails. */
   @Test
   void theAdsMigrationV34IsPresentAndCarriesWhatTheCodeReads() throws Exception {
