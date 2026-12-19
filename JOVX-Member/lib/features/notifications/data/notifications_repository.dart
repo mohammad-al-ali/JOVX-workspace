@@ -7,9 +7,9 @@ import '../../../core/network/api_error_bridge.dart';
 import '../../../core/network/api_providers.dart';
 import '../../../core/network/jovx_api.dart';
 import '../../../core/storage/home_swr_cache.dart';
-import '../../../core/storage/member_session_identity.dart';
 import '../../../core/storage/session_store.dart';
 import '../domain/notification_models.dart';
+import '../domain/notification_receipt.dart';
 
 /// The mark the screens and the push router use on an inbox notification's id.
 /// The API itself uses the bare id.
@@ -51,53 +51,19 @@ class NotificationsRepository {
     }
   }
 
-  /// One week of the inbox, Saturday to Friday. [beforeDate] and [beforeId] are
-  /// the previous page's cursor, passed back exactly as received.
-  Future<JovxNotificationsSnapshot> load({int weekOffset = 0, String? beforeDate, String? beforeId}) async {
-    final session = await _requireMember();
-    Future<spring.WeeklyInboxView> week({String? createdAt, String? id}) => _call(
-          (client) => client.notificationController.weeklyInbox(
-            weekOffset: weekOffset,
-            beforeCreatedAt: createdAt,
-            beforeId: id,
-          ),
-        );
-    // The push settings are the card holder's (`/notifications/settings` refuses a
-    // family account): a family account's inbox shows the defaults, unsaved.
-    final Future<spring.PushSettingsBody>? settings = isFamilyMemberSession(session)
-        ? null
-        : _call((client) => client.notificationController.readPushSettings())
-            // Counted from the request, so waiting for the page never adds to it.
-            .timeout(const Duration(seconds: 5));
-    // Observed below; this keeps an early settings failure from going unhandled.
-    settings?.ignore();
+  /// How many notifications one request asks for (the server allows 100).
+  static const pageSize = 30;
 
-    spring.WeeklyInboxView page;
-    final paging = beforeDate != null && beforeId != null;
-    try {
-      page = await week(createdAt: paging ? beforeDate : null, id: paging ? beforeId : null);
-    } on JovxApiException catch (error) {
-      // The week changed under the cursor: start the new week from its top.
-      if (!paging || error.code != 'INVALID_CURSOR') rethrow;
-      page = await week();
-    }
-    JovxNotificationPreferences? preferences;
-    if (settings == null) {
-      preferences = JovxNotificationPreferences.fromJson(const {});
-    } else {
-      try {
-        preferences = _preferences(await settings);
-      } catch (_) {
-        // The inbox does not wait for, or fail with, its settings.
-      }
-    }
+  /// The account's notifications, newest first, [limit] from [offset]; the
+  /// notifications of any age, and the account's unread total. The weekly
+  /// route stays for the counts [unreadCount] reads.
+  Future<JovxNotificationsSnapshot> load({int offset = 0, int limit = pageSize}) async {
+    final view = await _call(
+      (client) => client.notificationController.inbox(offset: offset, limit: limit),
+    );
     return JovxNotificationsSnapshot(
-      unread: _remember(page.unread, session),
-      preferences: preferences,
-      rows: page.items.map(_item).toList(),
-      hasMore: page.hasMore,
-      nextBeforeDate: page.nextBeforeCreatedAt,
-      nextBeforeId: page.nextBeforeId,
+      unread: JovxNotificationCount(total: view.unread ?? 0, store: 0, support: 0, rewards: 0, jovx: 0),
+      rows: (view.items ?? const <spring.NotificationView>[]).map(_item).toList(),
     );
   }
 
@@ -118,30 +84,6 @@ class NotificationsRepository {
     await _call((client) => client.notificationController.readAll());
     return unreadCount();
   }
-
-  Future<JovxNotificationPreferences> savePreferences(
-    JovxNotificationPreferences preferences,
-  ) async =>
-      _preferences(
-        await _call(
-          (client) => client.notificationController.savePushSettings(
-            body: spring.PushSettingsBody(
-              offers: preferences.offers,
-              partners: preferences.partners,
-              prizes: preferences.prizes,
-              store: preferences.store,
-              savings: preferences.savings,
-              orders: preferences.orders,
-              support: preferences.support,
-              quietHours: spring.QuietHoursBody(
-                enabled: preferences.quietHoursEnabled,
-                start: preferences.quietStart,
-                end: preferences.quietEnd,
-              ),
-            ),
-          ),
-        ),
-      );
 
   Future<void> registerDevice({
     required String token,
@@ -226,10 +168,12 @@ class NotificationsRepository {
 
 String _bareId(String id) => id.startsWith(_inboxPrefix) ? id.substring(_inboxPrefix.length) : id;
 
-JovxNotificationItem _item(spring.NotificationView view) => JovxNotificationItem(
+JovxNotificationItem _item(spring.NotificationView view) {
+  final kind = view.kind.toLowerCase();
+  return JovxNotificationItem(
       id: '$_inboxPrefix${view.id}',
       source: 'jovx',
-      kind: view.kind.toLowerCase(),
+      kind: kind,
       category: view.category.toJson().toLowerCase(),
       title: view.title,
       body: view.body,
@@ -246,23 +190,9 @@ JovxNotificationItem _item(spring.NotificationView view) => JovxNotificationItem
       subject: '',
       productCode: '',
       productName: '',
+      receipt: kind == 'sale_receipt' ? NotificationReceipt.fromData(view.data) : null,
     );
-
-/// Membership and account pushes are always on: the server stores no switch for them.
-JovxNotificationPreferences _preferences(spring.PushSettingsBody body) => JovxNotificationPreferences(
-      offers: body.offers,
-      partners: body.partners,
-      prizes: body.prizes,
-      store: body.store,
-      membership: true,
-      savings: body.savings,
-      support: body.support,
-      account: true,
-      orders: body.orders,
-      quietHoursEnabled: body.quietHours.enabled,
-      quietStart: body.quietHours.start,
-      quietEnd: body.quietHours.end,
-    );
+}
 
 String notificationsErrorText(JovxApiException error) {
   switch (error.code) {

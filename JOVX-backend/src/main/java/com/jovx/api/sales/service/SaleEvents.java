@@ -21,14 +21,19 @@ class SaleEvents {
   }
 
   /**
-   * Decision 15: the receipt as a push, to the one who bought only (owner decision 2026-11-30). A family
-   * account earns no points, so its text names none.
+   * Decision 15: the receipt as a push, to the one who bought (owner decision 2026-11-30). A family account
+   * earns no points itself, so its text says they went to the card holder (owner decision 2026-12-19). The
+   * amounts also travel as data (paid, saved, points, pointsFor), so the app shows them without parsing text.
    */
   void saleCompleted(Sale sale) {
     String paid = "دفعت " + money(sale.netAmount()) + " ووفّرت " + money(sale.discountAmount());
     notifier.notify(sale.boughtBy(), Notifier.SALE_RECEIPT, "شراء من " + store(sale),
-        sale.buyer() == null ? paid + "، وأُضيفت " + number(sale.points()) + " نقطة إلى رصيدك." : paid + ".",
-        Map.of("saleId", sale.id().toString()), sale.createdAt());
+        // A sale that earned no points says nothing about points (owner decision 2026-12-19).
+        sale.points() <= 0 ? paid + "." : paid + "، وأُضيفت " + number(sale.points()) + " نقطة إلى "
+            + (sale.buyer() == null ? "رصيدك." : "رصيد صاحب البطاقة."),
+        Map.of("saleId", sale.id().toString(), "paid", Long.toString(sale.netAmount()),
+            "saved", Long.toString(sale.discountAmount()), "points", Long.toString(sale.points()),
+            "pointsFor", sale.buyer() == null ? "SELF" : "HOLDER"), sale.createdAt());
     // Owner decision 2026-12-17: the holder, whose points grew, learns it was a family member's purchase.
     // Raised once per sale, as the receipt is: saleCompleted runs only for a newly inserted sale.
     if (sale.buyer() != null && sale.points() > 0) {
@@ -36,7 +41,8 @@ class SaleEvents {
       String name = who == null || "DELETED".equals(who.status()) ? "" : who.name();
       notifier.notify(sale.memberAccount(), Notifier.SALE_RECEIPT, "نقاط جديدة من شراء العائلة",
           "أضيفت " + number(sale.points()) + " نقطة إلى رصيدك من شراء " + (name.isBlank() ? "أحد أفراد العائلة" : name) + ".",
-          Map.of("saleId", sale.id().toString()), sale.createdAt());
+          Map.of("saleId", sale.id().toString(), "points", Long.toString(sale.points()), "pointsFor", "SELF"),
+          sale.createdAt());
     }
   }
 

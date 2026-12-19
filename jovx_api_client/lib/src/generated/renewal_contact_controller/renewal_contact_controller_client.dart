@@ -137,6 +137,55 @@ abstract class RenewalContactControllerClient {
     Options? options,
     @Body() required RenewalContactRequest body,
   });
+  Future<RenewalContactView> _publicCardContactWithOptions({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/v1/public/card-contact",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return RenewalContactView.fromJson(response.data as Map<String, Object?>);
+  }
+
+  /// Where anyone asks the staff on WhatsApp how to get a card
+  ///
+  /// Public, no session. The same number as the renewal contact. whatsappPhone is E.164, or null: then the app hides the button.
+  @GET('/api/v1/public/card-contact')
+  Future<RenewalContactView> publicCardContact({
+    @Extras()
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    @CancelRequest() CancelToken? cancelToken,
+    Options? options,
+  });
   Future<RenewalContactView> _memberRenewalContactWithOptions({
     Map<String, Object?> extra = const {
       "openapi.servers": [
@@ -250,6 +299,35 @@ class _RenewalContactControllerClientWithOptions
             cancelToken: cancelToken,
             options: options,
             body: body,
+          );
+  }
+
+  @override
+  Future<RenewalContactView> publicCardContact({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+  }) {
+    return options == null
+        ? super.publicCardContact(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+          )
+        : _publicCardContactWithOptions(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
           );
   }
 

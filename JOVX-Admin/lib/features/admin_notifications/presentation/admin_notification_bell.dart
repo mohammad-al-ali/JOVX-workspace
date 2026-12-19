@@ -5,21 +5,32 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../notifications/admin_push_service.dart';
 import '../admin_notifications_providers.dart';
 import '../domain/admin_notifications.dart';
-import 'admin_inbox_screen.dart';
+import '../../admin_messages/domain/admin_messages.dart';
+import 'admin_notifications_screen.dart';
 import 'admin_notifications_strings.dart';
 
 /// The bell in the shell's bar: shows the unread count, refreshes when a push
-/// arrives, and opens the inbox.
+/// arrives, and opens the notifications screen.
 class AdminNotificationBell extends ConsumerStatefulWidget {
   const AdminNotificationBell({
     super.key,
     required this.onOpenNotice,
+    this.canSend = false,
+    this.canSwitchKinds = false,
     this.repository,
+    this.messagesRepository,
     this.incoming,
   });
 
   final void Function(AdminNotice notice) onOpenNotice;
+
+  /// The staff member may send messages (the «المرسَل» tab and send button).
+  final bool canSend;
+
+  /// The staff member may switch notification kinds on and off (SUPER_ADMIN).
+  final bool canSwitchKinds;
   final AdminNotificationsRepository? repository;
+  final AdminMessagesRepository? messagesRepository;
 
   /// Changes whenever a push arrives; the push service's by default.
   final ValueListenable<int>? incoming;
@@ -73,8 +84,12 @@ class _AdminNotificationBellState extends ConsumerState<AdminNotificationBell>
   Future<void> _open() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => AdminInboxScreen(
+        builder: (_) => AdminNotificationsScreen(
           repository: _repository,
+          messagesRepository: widget.messagesRepository,
+          incoming: _incoming,
+          canSend: widget.canSend,
+          canSwitchKinds: widget.canSwitchKinds,
           onOpenNotice: widget.onOpenNotice,
         ),
       ),

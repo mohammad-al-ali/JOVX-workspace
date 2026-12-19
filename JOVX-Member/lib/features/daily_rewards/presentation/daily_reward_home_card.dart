@@ -18,12 +18,12 @@ class DailyRewardHomeCard extends StatelessWidget {
 
   const DailyRewardHomeCard({super.key, this.onVisitorTap, this.onFamilyTap});
 
-  /// Set for a signed-out visitor: a tap then calls it (the shared gate sheet)
-  /// instead of showing the member's «coming soon» notice.
+  /// Set for a signed-out visitor: a tap then calls it (the «احصل على البطاقة»
+  /// sheet) instead of showing the member's «coming soon» notice.
   final VoidCallback? onVisitorTap;
 
   /// Set for a family member: the card is locked for him (the holder's), a tap
-  /// calls it (the holder-only sheet with the buy-your-card button).
+  /// calls it (the holder-only sheet with the «احصل على البطاقة» button).
   final VoidCallback? onFamilyTap;
 
   void _open(BuildContext context) {

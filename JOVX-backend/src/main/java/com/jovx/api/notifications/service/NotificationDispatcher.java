@@ -26,7 +26,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 @Profile("local-postgres")
 public class NotificationDispatcher {
-  private static final int BATCH = 20;
+  /** Pushes sent per run; a message to every member is one row each, so this sets how fast it reaches them. */
+  static final int DEFAULT_BATCH = 100;
   /** Deferred rows take no place in the batch; this bounds how many rows one run may look at. */
   static final int MAX_EXAMINED = 500;
   static final String QUIET_HOURS = "QUIET_HOURS";
@@ -40,6 +41,8 @@ public class NotificationDispatcher {
   private final TransactionTemplate tx;
   private final Clock clock;
   private final boolean enabled;
+  @Value("${jovx.notifications.dispatch-batch:100}")
+  private int batch = DEFAULT_BATCH;
 
   public NotificationDispatcher(NotificationRepository repository, PushSender sender,
       @Qualifier("notificationTransactions") TransactionTemplate tx, Clock clock,
@@ -47,7 +50,7 @@ public class NotificationDispatcher {
     this.repository = repository; this.sender = sender; this.tx = tx; this.clock = clock; this.enabled = enabled;
   }
 
-  @Scheduled(fixedDelayString = "${jovx.notifications.dispatch-interval:10s}", initialDelayString = "20s")
+  @Scheduled(fixedDelayString = "${jovx.notifications.dispatch-interval:5s}", initialDelayString = "20s")
   void scheduled() {
     if (enabled) dispatchDue();
   }
@@ -70,7 +73,7 @@ public class NotificationDispatcher {
   public int dispatchDue() {
     // Only rows due when the run starts: one retried during a long run waits for a later run.
     Instant started = clock.instant();
-    int examined = 0, places = BATCH;
+    int examined = 0, places = Math.max(1, Math.min(batch, MAX_EXAMINED));
     while (places > 0 && examined < MAX_EXAMINED) {
       Step step = tx.execute(s -> next(started));
       if (step == Step.IDLE) break;

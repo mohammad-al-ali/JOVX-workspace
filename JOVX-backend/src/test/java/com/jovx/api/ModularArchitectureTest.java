@@ -34,6 +34,8 @@ class ModularArchitectureTest {
         "PublicPartnerController#publicStoreCategories", "PublicPartnerController#storeCategoryIcon",
         // A partner's ratings (with the raters' names) and the reasons list: public like the stores list (owner decision 2026-12-04).
         "PublicRatingController#publicPartnerRatings", "PublicRatingController#publicRatingReasons",
+        // The staff WhatsApp number for "how do I get a card": a visitor has no session (owner decision 2026-12-19).
+        "RenewalContactController#publicCardContact",
         "ReleaseController#check", "LegalDocumentController#readLegalDocument",
         // Token-protected, not role-protected: the release pipeline has no account (owner decision 2026-11-24).
         "ReleaseCiController#publishLatest",

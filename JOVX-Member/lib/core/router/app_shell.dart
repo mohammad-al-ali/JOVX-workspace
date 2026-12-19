@@ -342,7 +342,10 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
     await (_nav.currentState ?? Navigator.of(context)).push<void>(
       MaterialPageRoute(
         settings: const RouteSettings(name: jovxNotificationsRouteName),
-        builder: (_) => NotificationsScreen(controller: widget.controller),
+        builder: (_) => NotificationsScreen(
+          controller: widget.controller,
+          offerNotificationsPermission: true,
+        ),
       ),
     );
     if (mounted) unawaited(unread.refresh());

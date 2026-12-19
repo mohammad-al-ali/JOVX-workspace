@@ -48,4 +48,13 @@ public class RenewalContactController {
   public RenewalContactView memberRenewalContact(JwtAuthenticationToken a) {
     return service.forMember(id(a), sid(a));
   }
+
+  /** Public: a visitor or a family member asks the staff how to get a card (owner decision 2026-12-19). */
+  @GetMapping("/api/v1/public/card-contact")
+  @Operation(summary = "Where anyone asks the staff on WhatsApp how to get a card",
+      description = "Public, no session. The same number as the renewal contact. whatsappPhone is E.164, or null:"
+          + " then the app hides the button.")
+  public RenewalContactView publicCardContact() {
+    return service.forPublic();
+  }
 }

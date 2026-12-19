@@ -8,7 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_admin_flutter/features/admin_messages/data/api_admin_messages_repository.dart';
 import 'package:jovx_admin_flutter/features/admin_messages/domain/admin_messages.dart';
 import 'package:jovx_admin_flutter/features/admin_messages/presentation/admin_messages_controller.dart';
-import 'package:jovx_admin_flutter/features/admin_messages/presentation/admin_messages_screen.dart';
+import 'package:jovx_admin_flutter/features/admin_messages/presentation/admin_compose_screen.dart';
+import 'package:jovx_admin_flutter/features/admin_messages/presentation/admin_messages_strings.dart';
 import 'package:jovx_api_client/jovx_api_client.dart';
 
 class _Server implements HttpClientAdapter {
@@ -230,35 +231,57 @@ void main() {
     });
   });
 
-  group('AdminMessagesScreen', () {
-    Future<_Fake> open(
+  group('AdminComposeScreen', () {
+    // The compose screen closes with the number it reached on success.
+    Future<({_Fake fake, List<int?> results})> open(
       WidgetTester tester, {
-      bool historyOnly = false,
       void Function(_Fake)? setUp,
     }) async {
       final fake = _Fake();
       setUp?.call(fake);
+      final controller = AdminMessagesController(fake);
+      addTearDown(controller.dispose);
+      final results = <int?>[];
       await tester.pumpWidget(
         MaterialApp(
-          home: AdminMessagesScreen(repository: fake, historyOnly: historyOnly),
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async => results.add(
+                await Navigator.of(context).push<int>(
+                  MaterialPageRoute<int>(
+                    builder: (_) => AdminComposeScreen(controller: controller),
+                  ),
+                ),
+              ),
+              child: const Text('open'),
+            ),
+          ),
         ),
       );
+      await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      return fake;
+      return (fake: fake, results: results);
+    }
+
+    Future<void> fill(WidgetTester tester, String title, String body) async {
+      await tester.enterText(find.widgetWithText(TextField, 'عنوان الرسالة'), title);
+      await tester.enterText(find.widgetWithText(TextField, 'نص الرسالة'), body);
+    }
+
+    Future<void> confirm(WidgetTester tester) async {
+      await tester.tap(
+        find.descendant(of: find.byType(AlertDialog), matching: find.text('إرسال')),
+      );
+      await tester.pumpAndSettle();
     }
 
     testWidgets(
       'nothing is sent until the confirmation shows the count and the text and is accepted',
       (tester) async {
-        final fake = await open(tester);
-        await tester.enterText(
-          find.widgetWithText(TextField, 'عنوان الرسالة'),
-          'عرض',
-        );
-        await tester.enterText(
-          find.widgetWithText(TextField, 'نص الرسالة'),
-          'خصم اليوم',
-        );
+        final (:fake, :results) = await open(tester);
+        expect(find.text('سجل الرسائل'), findsNothing, reason: 'no history under the form');
+        expect(find.byTooltip('إحصاءات الإرسال'), findsNothing);
+        await fill(tester, 'عرض', 'خصم اليوم');
         await tester.tap(find.text('إرسال').last);
         await tester.pumpAndSettle();
 
@@ -270,147 +293,63 @@ void main() {
         await tester.tap(find.text('إلغاء'));
         await tester.pumpAndSettle();
         expect(fake.sent, isEmpty, reason: 'cancelling sends nothing');
+        expect(results, isEmpty);
 
         await tester.tap(find.text('إرسال').last);
         await tester.pumpAndSettle();
-        await tester.tap(
-          find.descendant(
-            of: find.byType(AlertDialog),
-            matching: find.text('إرسال'),
-          ),
-        );
-        await tester.pumpAndSettle();
+        await confirm(tester);
         expect(fake.sent, ['MEMBERS|عرض|خصم اليوم']);
-        expect(find.text('تم إرسال الرسالة إلى 7.'), findsOneWidget);
-        expect(
-          fake.historyCalls,
-          2,
-          reason: 'the history is refreshed after sending',
-        );
+        expect(results, [7], reason: 'the screen closed with how many it reached');
+        expect(fake.historyCalls, 1, reason: 'the sent list is refreshed after sending');
       },
     );
 
-    testWidgets('partners can be chosen and the confirmation names them', (
-      tester,
-    ) async {
-      final fake = await open(tester, setUp: (f) => f.size = 3);
+    testWidgets('partners can be chosen and the confirmation names them', (tester) async {
+      final (:fake, results: _) = await open(tester, setUp: (f) => f.size = 3);
       await tester.tap(find.text('كل الشركاء'));
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.widgetWithText(TextField, 'عنوان الرسالة'),
-        'تنبيه',
-      );
-      await tester.enterText(
-        find.widgetWithText(TextField, 'نص الرسالة'),
-        'نص',
-      );
+      await fill(tester, 'تنبيه', 'نص');
       await tester.tap(find.text('إرسال').last);
       await tester.pumpAndSettle();
       expect(find.textContaining('كل الشركاء (3)'), findsOneWidget);
-      await tester.tap(
-        find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.text('إرسال'),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await confirm(tester);
       expect(fake.sent, ['PARTNERS|تنبيه|نص']);
     });
 
-    testWidgets('an empty title or text asks nothing of the server', (
-      tester,
-    ) async {
-      final fake = await open(tester);
+    testWidgets('an empty title or text asks nothing of the server', (tester) async {
+      final (:fake, :results) = await open(tester);
       await tester.tap(find.text('إرسال').last);
       await tester.pumpAndSettle();
       expect(find.text('العنوان والنص مطلوبان.'), findsOneWidget);
       expect(find.byType(AlertDialog), findsNothing);
       expect(fake.sent, isEmpty);
+      expect(results, isEmpty);
     });
 
-    testWidgets('a failed send says so and keeps the text for a retry', (
-      tester,
-    ) async {
-      await open(
+    testWidgets('a failed send says so, keeps the text and stays open for a retry', (tester) async {
+      final (:fake, :results) = await open(
         tester,
-        setUp: (f) => f.sendFails = const AdminMessagesException(
-          AdminMessagesFailure.network,
-        ),
+        setUp: (f) => f.sendFails = const AdminMessagesException(AdminMessagesFailure.network),
       );
-      await tester.enterText(
-        find.widgetWithText(TextField, 'عنوان الرسالة'),
-        'عرض',
-      );
-      await tester.enterText(
-        find.widgetWithText(TextField, 'نص الرسالة'),
-        'خصم',
-      );
+      await fill(tester, 'عرض', 'خصم');
       await tester.tap(find.text('إرسال').last);
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.text('إرسال'),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await confirm(tester);
       expect(find.textContaining('لن تصل الرسالة مرتين'), findsOneWidget);
-      expect(
-        find.widgetWithText(TextField, 'عرض'),
-        findsOneWidget,
-        reason: 'the text is kept',
-      );
+      expect(find.widgetWithText(TextField, 'عرض'), findsOneWidget, reason: 'the text is kept');
+      expect(fake.sent, isEmpty);
+      expect(results, isEmpty);
     });
 
-    testWidgets('a message that reached nobody is reported as such', (
-      tester,
-    ) async {
-      await open(tester, setUp: (f) => f.reached = 0);
-      await tester.enterText(
-        find.widgetWithText(TextField, 'عنوان الرسالة'),
-        'عرض',
-      );
-      await tester.enterText(
-        find.widgetWithText(TextField, 'نص الرسالة'),
-        'خصم',
-      );
+    testWidgets('a message that reached nobody closes with zero and is reported as such', (tester) async {
+      final (fake: _, :results) = await open(tester, setUp: (f) => f.reached = 0);
+      await fill(tester, 'عرض', 'خصم');
       await tester.tap(find.text('إرسال').last);
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.text('إرسال'),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.textContaining('لم تصل الرسالة إلى أحد'), findsOneWidget);
+      await confirm(tester);
+      expect(results, [0]);
+      expect(const AdminMessagesStrings().sent(0), contains('لم تصل الرسالة إلى أحد'));
     });
-
-    testWidgets(
-      'the history lists sent messages and the records view has no composer',
-      (tester) async {
-        await open(
-          tester,
-          historyOnly: true,
-          setUp: (f) => f.rows = [
-            SentMessage(
-              id: 'm1',
-              audience: MessageAudience.partners,
-              title: 'تنبيه الشركاء',
-              body: 'نص',
-              recipients: 9,
-              sentAt: DateTime(2026, 12, 16, 9, 5),
-            ),
-          ],
-        );
-        expect(find.text('تنبيه الشركاء'), findsOneWidget);
-        expect(
-          find.textContaining('كل الشركاء · وصلت إلى 9 · 2026-12-16 09:05'),
-          findsOneWidget,
-        );
-        expect(find.widgetWithText(TextField, 'عنوان الرسالة'), findsNothing);
-      },
-    );
   });
 
   group('AdminMessagesController', () {

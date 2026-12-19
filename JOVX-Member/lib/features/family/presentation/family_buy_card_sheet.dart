@@ -7,7 +7,8 @@ import '../../../core/widgets/jovx_gate_sheet.dart';
 import '../../../core/app/jovx_controller.dart';
 import '../../auth/presentation/guest_gate.dart';
 
-/// «امسح واربح» and the bar's «شاهد واربح» are locked for a family member: the
+/// The bar's «شاهد واربح» is locked for a family member («امسح واربح» has its
+/// own sheet since 2026-12-19, `showGetCardSheet`): the
 /// holder-only sheet with one button that opens the card activation screen on
 /// top of the page, so he can buy a card of his own. Backing out of the
 /// activation returns to the page he was on; a finished activation opens the

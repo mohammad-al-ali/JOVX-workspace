@@ -10,6 +10,7 @@ import 'package:jovx_flutter_clean/core/storage/home_swr_cache.dart';
 import 'package:jovx_flutter_clean/core/storage/session_store.dart';
 import 'package:jovx_flutter_clean/features/notifications/data/notifications_repository.dart';
 import 'package:jovx_flutter_clean/features/notifications/domain/notification_payload.dart';
+import 'package:jovx_flutter_clean/features/notifications/domain/notification_receipt.dart';
 
 class _Sessions extends SessionStore {
   _Sessions([this.accessToken = 'a']);
@@ -51,17 +52,6 @@ ResponseBody _json(int status, Object body) => ResponseBody.fromString(
       },
     );
 
-const _settings = {
-  'offers': true,
-  'partners': true,
-  'prizes': true,
-  'store': true,
-  'savings': false,
-  'orders': true,
-  'support': true,
-  'quietHours': {'enabled': true, 'start': '22:00', 'end': '08:00'},
-};
-
 Map<String, Object?> _week({bool more = true}) => {
       'weekStart': '2026-11-21T00:00:00+03:00',
       'weekEnd': '2026-11-28T00:00:00+03:00',
@@ -86,6 +76,12 @@ Map<String, Object?> _week({bool more = true}) => {
       'unread': {'total': 3, 'support': 1, 'store': 0, 'rewards': 0, 'jovx': 2},
     };
 
+/// The flat inbox: the account's unread total and its notifications, newest first.
+Map<String, Object?> _feed() => {
+      'unread': 3,
+      'items': (_week()['items'] as List),
+    };
+
 void main() {
   NotificationsRepository repository(_Server server, {String accessToken = 'a'}) {
     final dio = Dio(BaseOptions(baseUrl: 'http://test'))..httpClientAdapter = server;
@@ -96,10 +92,11 @@ void main() {
     );
   }
 
+  /// The weekly route answers the unread counts; the flat one, the inbox.
   ResponseBody inbox(RequestOptions o) =>
-      o.path.endsWith('/settings') ? _json(200, _settings) : _json(200, _week());
+      _json(200, o.path.endsWith('/weekly') ? _week() : _feed());
 
-  test('a week becomes the rows, counts, settings and cursor the screen shows', () async {
+  test('the flat inbox becomes the rows and unread total the screen shows', () async {
     final snapshot = await repository(_Server(inbox)).load();
 
     final row = snapshot.rows.single;
@@ -109,52 +106,33 @@ void main() {
     expect(row.unread, isTrue);
     expect(row.actionValue, 't1');
     expect(snapshot.unread.total, 3);
-    expect(snapshot.preferences!.savings, isFalse);
-    expect(snapshot.preferences!.membership, isTrue);
-    expect(snapshot.nextBeforeDate, '2026-11-25T10:00:00.123456Z');
   });
 
-  test("a family account's inbox loads without the card holder's push settings", () async {
-    final server = _Server((o) => o.path.endsWith('/settings')
-        ? _json(403, {'code': 'FORBIDDEN', 'status': 403})
-        : _json(200, _week()));
+  test('loading asks one flat request with its offset and limit, for a member and a family account', () async {
+    final member = _Server(inbox);
+    final family = _Server(inbox);
 
-    final snapshot = await repository(server, accessToken: _familyToken).load();
+    await repository(member).load();
+    await repository(family, accessToken: _familyToken).load(offset: 30, limit: 30);
 
-    expect(server.calls.map((c) => c.path), isNot(contains(endsWith('/settings'))));
-    expect(snapshot.rows, hasLength(1));
-    expect(snapshot.preferences!.savings, isTrue, reason: 'the defaults, never saved');
+    expect(member.calls, hasLength(1));
+    expect(member.calls.single.path, '/api/v1/notifications');
+    expect(member.calls.single.queryParameters, {'offset': 0, 'limit': NotificationsRepository.pageSize});
+    expect(family.calls, hasLength(1));
+    expect(family.calls.single.path, '/api/v1/notifications');
+    expect(family.calls.single.queryParameters, {'offset': 30, 'limit': 30});
   });
 
-  test('the inbox shows even when the push settings fail', () async {
-    final server = _Server((o) => o.path.endsWith('/settings')
-        ? _json(500, {'code': 'INTERNAL_ERROR', 'status': 500})
-        : _json(200, _week()));
+  test('an empty inbox is no rows and a zero total', () async {
+    final server = _Server((o) => _json(200, {'unread': 0, 'items': <Object>[]}));
 
     final snapshot = await repository(server).load();
 
-    expect(snapshot.rows, hasLength(1));
-    expect(snapshot.unread.total, 3);
-    expect(snapshot.preferences, isNull, reason: 'defaults could be saved over the stored ones');
+    expect(snapshot.rows, isEmpty);
+    expect(snapshot.unread.total, 0);
   });
 
-  test('the cursor is sent back unchanged and a stale one restarts the week', () async {
-    final server = _Server((o) {
-      if (o.queryParameters['beforeId'] != null) {
-        return _json(400, {'code': 'INVALID_CURSOR', 'status': 400});
-      }
-      return inbox(o);
-    });
-
-    final snapshot = await repository(server).load(beforeDate: '2026-11-25T10:00:00.123456Z', beforeId: 'n1');
-
-    final weekly = server.calls.where((c) => c.path.endsWith('/weekly')).toList();
-    expect(weekly.first.queryParameters['beforeCreatedAt'], '2026-11-25T10:00:00.123456Z');
-    expect(weekly.last.queryParameters.containsKey('beforeId'), isFalse);
-    expect(snapshot.rows, hasLength(1));
-  });
-
-  test('reading, events and settings use the bare id and the server shapes', () async {
+  test('reading, events and the device use the bare id and the server shapes', () async {
     final server = _Server((o) {
       if (o.method == 'POST') return ResponseBody.fromString('', 204);
       return inbox(o);
@@ -163,8 +141,6 @@ void main() {
 
     await notifications.markRead('jovx:n1');
     await notifications.track(notificationId: 'jovx:n1', eventType: 'destination_opened');
-    final preferences = (await notifications.load()).preferences!;
-    await notifications.savePreferences(preferences.copyWith(offers: false));
     await notifications.registerDevice(token: 'device', platform: 'android', appVersion: '1.0');
 
     final paths = server.calls.map((c) => '${c.method} ${c.path}').toList();
@@ -173,8 +149,6 @@ void main() {
     Map sent(String method, String end) => jsonDecode(
         jsonEncode(server.calls.firstWhere((c) => c.method == method && c.path.endsWith(end)).data)) as Map;
     expect(sent('POST', '/events')['eventType'], 'DESTINATION_OPENED');
-    expect(sent('PUT', '/settings')['offers'], false);
-    expect(sent('PUT', '/settings')['quietHours'], {'enabled': true, 'start': '22:00', 'end': '08:00'});
     expect(sent('PUT', '/devices/token')['platform'], 'ANDROID');
   });
 
@@ -238,5 +212,74 @@ void main() {
         reason: action,
       );
     }
+  });
+
+  group('a purchase notice carries its numbers to the row', () {
+    Future<List<dynamic>> rowsOf(List<Map<String, Object?>> notices) async {
+      final server = _Server((o) {
+        final week = <String, Object?>{'unread': 1};
+        week['items'] = [
+          for (var i = 0; i < notices.length; i++)
+            {
+              'id': 'r$i',
+              'title': 'Purchase',
+              'body': 'Body text',
+              'createdAt': '2026-11-25T10:00:00Z',
+              'read': false,
+              'category': 'SAVINGS',
+              'actionType': 'savings',
+              'actionValue': '',
+              'priority': 'NORMAL',
+              ...notices[i],
+            },
+        ];
+        return _json(200, week);
+      });
+      return (await repository(server).load()).rows;
+    }
+
+    test("the buyer's receipt, the holder's notice and a legacy one", () async {
+      final rows = await rowsOf([
+        {
+          'kind': 'SALE_RECEIPT',
+          'data': {'saleId': 's1', 'paid': '87500', 'saved': '12500', 'points': '125', 'pointsFor': 'HOLDER'},
+        },
+        {
+          'kind': 'SALE_RECEIPT',
+          'data': {'saleId': 's2', 'points': '40', 'pointsFor': 'SELF'},
+        },
+        {'kind': 'SALE_RECEIPT', 'data': {'saleId': 's3'}},
+        {'kind': 'SALE_RECEIPT', 'data': {}},
+      ]);
+
+      final buyer = rows[0].receipt as NotificationReceipt;
+      expect(rows[0].kind, 'sale_receipt');
+      expect(buyer.paid, 87500);
+      expect(buyer.saved, 12500);
+      expect(buyer.points, 125);
+      expect(buyer.pointsFor, NotificationPointsFor.holder);
+
+      final holder = rows[1].receipt as NotificationReceipt;
+      expect(holder.paid, isNull);
+      expect(holder.saved, isNull);
+      expect(holder.points, 40);
+      expect(holder.pointsFor, NotificationPointsFor.self);
+
+      expect(rows[2].receipt, isNull);
+      expect(rows[3].receipt, isNull);
+      expect(rows[3].body, 'Body text', reason: 'the legacy row keeps the server text');
+    });
+
+    test('only a purchase notice has numbers, whatever else its data holds', () async {
+      final rows = await rowsOf([
+        {
+          'kind': 'SUPPORT_REPLY',
+          'data': {'ticketId': 't1', 'paid': '100', 'points': '5'},
+        },
+      ]);
+
+      expect(rows.single.receipt, isNull);
+      expect(rows.single.ticketId, 't1');
+    });
   });
 }

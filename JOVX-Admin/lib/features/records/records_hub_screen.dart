@@ -11,7 +11,8 @@ import '../grocery/grocery_weekly_register.dart';
 import '../members/members_screen.dart';
 import '../members/membership_review_screen.dart';
 import '../members/renewal_review_screen.dart';
-import '../admin_messages/presentation/admin_messages_screen.dart';
+import '../../core/navigation/admin_destination.dart';
+import '../admin_notifications/presentation/admin_notifications_screen.dart';
 import 'legacy_partner_records_picker.dart';
 import '../points/points_control_screen.dart';
 import '../rewards/rewards_admin_screen.dart';
@@ -20,9 +21,11 @@ import 'records_model.dart';
 import 'source_records_screen.dart';
 
 class RecordsHubScreen extends StatefulWidget {
-  const RecordsHubScreen({super.key, required this.repository, required this.capabilities});
+  const RecordsHubScreen({super.key, required this.repository, required this.capabilities, this.onOpenDestination});
   final AdminRepository repository;
   final AdminCapabilities capabilities;
+  /// Opens the destination a notification is about (the shell's opener).
+  final AdminDestinationOpener? onOpenDestination;
   @override
   State<RecordsHubScreen> createState() => RecordsHubScreenState();
 }
@@ -97,7 +100,12 @@ class RecordsHubScreenState extends State<RecordsHubScreen> {
     ]),
     _RecordGroup('administration', 'الإدارة والإعلانات', Icons.admin_panel_settings_outlined, [
       if(can(AdminCapability.audit)) _RecordLink('audit', 'نشاط الإدارة', 'من نفّذ الإجراء ومتى وما الذي تغيّر', () => register('الإدارة · سجل النشاط', RecordKind.audit)),
-      if(can(AdminCapability.notifications)) _RecordLink('notifications', 'سجل الإشعارات', 'الرسائل المرسلة إلى الأعضاء والشركاء وعدد من وصلت إليه', () => const AdminMessagesScreen(historyOnly: true)),
+      if(can(AdminCapability.notifications)) _RecordLink('notifications', 'سجل الإشعارات', 'الرسائل المرسلة إلى الأعضاء والشركاء وعدد من وصلت إليه', () => AdminNotificationsScreen(
+        initialTab: AdminNotificationsTab.sent,
+        canSend: true,
+        canSwitchKinds: widget.capabilities.role == 'super_admin',
+        onOpenNotice: (notice) => widget.onOpenDestination?.call(AdminRouteIntent.fromPayload(notice.tapPayload)),
+      )),
       if(can(AdminCapability.ads)) _RecordLink('ads', 'سجل الحملات الإعلانية', 'الإعلانات والحملات العامة', () => AdsAdminScreen(repository: widget.repository, role: widget.capabilities.role, historyOnly: true)),
     ]),
   ].where((g) => g.links.isNotEmpty).toList();

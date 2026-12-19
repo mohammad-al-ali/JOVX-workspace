@@ -130,6 +130,8 @@ public class LocalSessionSecurity {
                 // The administration's points store, visible to guests like the other store pages (owner decisions 2026-12-18);
                 // reserving needs a MEMBER session.
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/rewards/products","/api/v1/public/rewards/products/*","/api/v1/public/images/rewards/*/*").permitAll()
+                // The staff WhatsApp number a visitor or a family member asks about getting a card (owner decision 2026-12-19).
+                .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/card-contact").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/member/claim").permitAll()
                 // Sign-in by the scanned printed card (owner decision 2026-12-14): which screen the card opens, then the PIN.
                 // Both are rate limited by AuthRequestFilter like the claim, and POST so the card code is never in a URL.

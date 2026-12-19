@@ -4,11 +4,35 @@ import '../domain/admin_notifications.dart';
 final class AdminNotificationsStrings {
   const AdminNotificationsStrings();
 
-  String get inboxTitle => 'إشعارات الإدارة';
+  String get screenTitle => 'الإشعارات';
   String get inboxTooltip => 'الإشعارات';
-  String get markAllRead => 'تعليم الكل كمقروء';
+  String get markAllRead => 'قراءة الكل';
   String get emptyInbox => 'لا توجد إشعارات.';
   String get retry => 'إعادة المحاولة';
+  String get moreMenuTooltip => 'المزيد';
+  String get refresh => 'تحديث';
+
+  String get tabInbox => 'الوارد';
+  String get tabSent => 'المرسَل';
+  String get composeButton => 'إرسال رسالة';
+
+  /// The inbox tab label; the unread count shows only when there is one.
+  String inboxTab(int unread) => unread > 0 ? '$tabInbox ($unread)' : tabInbox;
+
+  String get sectionNeedsAction => 'تحتاج إجراء';
+  String get sectionToday => 'اليوم';
+  String get sectionYesterday => 'أمس';
+  String get sectionOlder => 'أقدم';
+
+  /// Short age of a notice: minutes and hours on the same day, the date after that.
+  String relativeTime(DateTime when, DateTime now) {
+    final age = now.difference(when);
+    if (age.inMinutes < 1) return 'الآن';
+    if (age.inMinutes < 60) return 'قبل ${age.inMinutes} د';
+    if (age.inHours < 24) return 'قبل ${age.inHours} س';
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${when.year}-${two(when.month)}-${two(when.day)}';
+  }
 
   String get statsTitle => 'إحصاءات الإرسال';
   String get statsTooltip => 'إحصاءات الإرسال';

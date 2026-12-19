@@ -148,6 +148,7 @@ class _NotificationBellState extends State<NotificationBell>
       MaterialPageRoute(
         builder: (_) => NotificationsScreen(
           controller: widget.controller,
+          offerNotificationsPermission: true,
         ),
       ),
     );
