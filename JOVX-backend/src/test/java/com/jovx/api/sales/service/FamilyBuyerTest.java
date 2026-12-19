@@ -99,6 +99,16 @@ class FamilyBuyerTest {
   }
 
   @Test
+  void aSaleThatEarnedNoPointsSaysNothingAboutPoints() {
+    var noPoints = new Sale(UUID.randomUUID(), UUID.randomUUID(), "digest", partnerId, storeId, holder, cardId,
+        UUID.randomUUID(), SaleKind.FREE, "SYP", 100_000, 10_000, 90_000, java.math.BigDecimal.TEN, 0, seller, NOW,
+        SaleStatus.COMPLETED, null, null, null);
+    events.saleCompleted(noPoints);
+    verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), anyString(),
+        argThat(body -> !body.contains("نقطة") && body.endsWith(".")), argThat(d -> "0".equals(d.get("points"))), any());
+  }
+
+  @Test
   void aScannedFamilyCodeIsRememberedAsTheBuyerAndThePrintedCardIsTheHolder() {
     when(scans.consumeQr("JX2.sara", NOW)).thenReturn(Optional.of(scanned(sara)));
     sales.scan(seller, session, "PARTNER", new ScanRequest(storeId, "JX2.sara"));

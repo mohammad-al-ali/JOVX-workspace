@@ -76,6 +76,12 @@ Map<String, Object?> _week({bool more = true}) => {
       'unread': {'total': 3, 'support': 1, 'store': 0, 'rewards': 0, 'jovx': 2},
     };
 
+/// The flat inbox: the account's unread total and its notifications, newest first.
+Map<String, Object?> _feed() => {
+      'unread': 3,
+      'items': (_week()['items'] as List),
+    };
+
 void main() {
   NotificationsRepository repository(_Server server, {String accessToken = 'a'}) {
     final dio = Dio(BaseOptions(baseUrl: 'http://test'))..httpClientAdapter = server;
@@ -86,10 +92,11 @@ void main() {
     );
   }
 
+  /// The weekly route answers the unread counts; the flat one, the inbox.
   ResponseBody inbox(RequestOptions o) =>
-      _json(200, _week());
+      _json(200, o.path.endsWith('/weekly') ? _week() : _feed());
 
-  test('a week becomes the rows, counts and cursor the screen shows', () async {
+  test('the flat inbox becomes the rows and unread total the screen shows', () async {
     final snapshot = await repository(_Server(inbox)).load();
 
     final row = snapshot.rows.single;
@@ -99,36 +106,30 @@ void main() {
     expect(row.unread, isTrue);
     expect(row.actionValue, 't1');
     expect(snapshot.unread.total, 3);
-    expect(snapshot.nextBeforeDate, '2026-11-25T10:00:00.123456Z');
   });
 
-  test('loading the inbox asks for the week only, for a member and for a family account', () async {
+  test('loading asks one flat request with its offset and limit, for a member and a family account', () async {
     final member = _Server(inbox);
     final family = _Server(inbox);
 
     await repository(member).load();
-    await repository(family, accessToken: _familyToken).load();
+    await repository(family, accessToken: _familyToken).load(offset: 30, limit: 30);
 
-    for (final server in [member, family]) {
-      expect(server.calls, hasLength(1));
-      expect(server.calls.single.path, endsWith('/weekly'));
-    }
+    expect(member.calls, hasLength(1));
+    expect(member.calls.single.path, '/api/v1/notifications');
+    expect(member.calls.single.queryParameters, {'offset': 0, 'limit': NotificationsRepository.pageSize});
+    expect(family.calls, hasLength(1));
+    expect(family.calls.single.path, '/api/v1/notifications');
+    expect(family.calls.single.queryParameters, {'offset': 30, 'limit': 30});
   });
 
-  test('the cursor is sent back unchanged and a stale one restarts the week', () async {
-    final server = _Server((o) {
-      if (o.queryParameters['beforeId'] != null) {
-        return _json(400, {'code': 'INVALID_CURSOR', 'status': 400});
-      }
-      return inbox(o);
-    });
+  test('an empty inbox is no rows and a zero total', () async {
+    final server = _Server((o) => _json(200, {'unread': 0, 'items': <Object>[]}));
 
-    final snapshot = await repository(server).load(beforeDate: '2026-11-25T10:00:00.123456Z', beforeId: 'n1');
+    final snapshot = await repository(server).load();
 
-    final weekly = server.calls.where((c) => c.path.endsWith('/weekly')).toList();
-    expect(weekly.first.queryParameters['beforeCreatedAt'], '2026-11-25T10:00:00.123456Z');
-    expect(weekly.last.queryParameters.containsKey('beforeId'), isFalse);
-    expect(snapshot.rows, hasLength(1));
+    expect(snapshot.rows, isEmpty);
+    expect(snapshot.unread.total, 0);
   });
 
   test('reading, events and the device use the bare id and the server shapes', () async {
@@ -216,7 +217,7 @@ void main() {
   group('a purchase notice carries its numbers to the row', () {
     Future<List<dynamic>> rowsOf(List<Map<String, Object?>> notices) async {
       final server = _Server((o) {
-        final week = _week(more: false);
+        final week = <String, Object?>{'unread': 1};
         week['items'] = [
           for (var i = 0; i < notices.length; i++)
             {

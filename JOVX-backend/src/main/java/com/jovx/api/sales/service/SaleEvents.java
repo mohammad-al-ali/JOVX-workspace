@@ -28,7 +28,8 @@ class SaleEvents {
   void saleCompleted(Sale sale) {
     String paid = "دفعت " + money(sale.netAmount()) + " ووفّرت " + money(sale.discountAmount());
     notifier.notify(sale.boughtBy(), Notifier.SALE_RECEIPT, "شراء من " + store(sale),
-        paid + "، وأُضيفت " + number(sale.points()) + " نقطة إلى "
+        // A sale that earned no points says nothing about points (owner decision 2026-12-19).
+        sale.points() <= 0 ? paid + "." : paid + "، وأُضيفت " + number(sale.points()) + " نقطة إلى "
             + (sale.buyer() == null ? "رصيدك." : "رصيد صاحب البطاقة."),
         Map.of("saleId", sale.id().toString(), "paid", Long.toString(sale.netAmount()),
             "saved", Long.toString(sale.discountAmount()), "points", Long.toString(sale.points()),

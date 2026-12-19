@@ -101,17 +101,13 @@ class JovxNotificationItem {
 }
 
 class JovxNotificationsSnapshot {
+  /// Only [JovxNotificationCount.total] is known here: the flat inbox gives the
+  /// account's unread total and no split by kind.
   final JovxNotificationCount unread;
   final List<JovxNotificationItem> rows;
-  final bool hasMore;
-  final String? nextBeforeDate;
-  final String? nextBeforeId;
 
   const JovxNotificationsSnapshot({
     required this.unread,
     required this.rows,
-    this.hasMore = false,
-    this.nextBeforeDate,
-    this.nextBeforeId,
   });
 }

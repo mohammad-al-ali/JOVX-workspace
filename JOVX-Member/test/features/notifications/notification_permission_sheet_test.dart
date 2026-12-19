@@ -42,7 +42,7 @@ class _Gateway implements NotificationPermissionGateway {
 
 class _EmptyInbox extends NotificationsRepository {
   @override
-  Future<JovxNotificationsSnapshot> load({int weekOffset = 0, String? beforeDate, String? beforeId}) async =>
+  Future<JovxNotificationsSnapshot> load({int offset = 0, int limit = NotificationsRepository.pageSize}) async =>
       const JovxNotificationsSnapshot(
         unread: JovxNotificationCount(total: 0, store: 0, support: 0, rewards: 0, jovx: 0),
         rows: [],

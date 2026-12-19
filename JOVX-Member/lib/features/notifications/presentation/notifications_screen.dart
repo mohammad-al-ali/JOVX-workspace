@@ -18,15 +18,6 @@ import 'notification_row.dart';
 import 'notification_states.dart';
 import 'notifications_strings.dart';
 
-/// How many weeks one load looks through, one call after the other and
-/// stopping at the first with notifications, so a quiet stretch does not hide
-/// the older inbox. The server keeps 90 days (about 13 weeks); one more week
-/// covers the part-week at either end.
-const _retentionWeeks = 14;
-
-/// The oldest week the inbox reaches back to (100 years).
-const _maxWeekOffset = 5200;
-
 /// The member's notifications: one list under day headers.
 class NotificationsScreen extends StatefulWidget {
   final JovxController controller;
@@ -64,16 +55,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   String busyId = '';
   String error = '';
 
-  /// The week the loaded notifications reach back to; the server serves one
-  /// week at a time, newest first.
-  int weekOffset = 0;
   bool loadingMore = false;
-  bool hasMore = false;
 
-  /// Looking further back found nothing: there is nothing older to ask for.
-  bool olderExhausted = false;
-  String? nextBeforeDate;
-  String? nextBeforeId;
+  /// How many notifications the server has given so far: where the next page
+  /// starts. New notices push the older ones down, so a page can repeat a few
+  /// rows; they are merged by id.
+  int fetched = 0;
+
+  /// The last page was short: there is nothing older to ask for.
+  bool exhausted = false;
   bool pushRefreshQueued = false;
   int _loadEpoch = 0;
   String? _identity;
@@ -90,8 +80,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     _identityGeneration = generation;
     _loadEpoch++;
     setState(() { snapshot = null; error = ''; busyId = ''; markingAll = false; pushRefreshQueued = false;
-      weekOffset = 0; loadingMore = false; hasMore = false; olderExhausted = false;
-      nextBeforeDate = null; nextBeforeId = null; });
+      loadingMore = false; fetched = 0; exhausted = false; });
     unawaited(load());
   }
 
@@ -134,15 +123,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     load(refresh: true, merge: true);
   }
 
-  /// Loads the inbox. By default and with [refresh] it starts from the newest
-  /// week; with [append] it continues the list: the next page of the week, or,
-  /// with [older], the week before the last one loaded. With [merge] (a push
-  /// arrived) the newest week is folded into what is already loaded, by id, so
-  /// the older weeks stay.
-  Future<void> load({bool refresh = false, bool append = false, bool older = false, bool merge = false}) async {
-    final paging = append && !older;
-    final merging = merge && snapshot != null;
-    if (!mounted || (append && (loading || refreshing || loadingMore || (paging && !hasMore)))) return;
+  /// Loads the inbox from the newest notification. With [append] it continues
+  /// the list with the next page. With [merge] (a push arrived) the newest page
+  /// is folded into what is already loaded, by id, so the older ones stay.
+  Future<void> load({bool refresh = false, bool append = false, bool merge = false}) async {
+    if (!mounted || (append && (loading || refreshing || loadingMore || exhausted))) return;
     final epoch = ++_loadEpoch;
     final identity = widget.controller.sessions.memberIdentity;
     final generation = widget.controller.sessions.memberGeneration;
@@ -150,6 +135,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       setState(() { snapshot = null; loading = false; refreshing = false; });
       return;
     }
+    final merging = merge && snapshot != null;
     if (append) {
       loadingMore = true;
     } else if (refresh) {
@@ -160,40 +146,36 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     error = '';
     if (mounted) setState(() {});
     try {
-      var offset = !append ? 0 : (older ? weekOffset + 1 : weekOffset);
-      Future<JovxNotificationsSnapshot> fetch() => repository.load(weekOffset: offset,
-        beforeDate: paging ? nextBeforeDate : null,
-        beforeId: paging ? nextBeforeId : null).timeout(const Duration(seconds: 15));
-      var result = await fetch();
+      final result = await repository
+          .load(offset: append ? fetched : 0, limit: NotificationsRepository.pageSize)
+          .timeout(const Duration(seconds: 15));
       if (!_sameIdentity(identity, generation) || epoch != _loadEpoch) return;
-      if (merging && !result.hasMore) {
-        _mergeNewest(result);
-        return;
-      }
-      if (!paging) {
-        // An empty week says nothing about the weeks before it: look further back.
-        for (var looked = 1; looked < _retentionWeeks &&
-            result.rows.isEmpty && !result.hasMore && offset < _maxWeekOffset; looked++) {
-          offset++;
-          result = await fetch();
-          if (!_sameIdentity(identity, generation) || epoch != _loadEpoch) return;
-        }
-        olderExhausted = result.rows.isEmpty && !result.hasMore;
-      }
       final previous = snapshot;
-      if (append && previous != null) {
-        final merged = {for (final row in previous.rows) row.id: row};
-        for (final row in result.rows) { merged[row.id] = row; }
-        snapshot = JovxNotificationsSnapshot(unread: result.unread,
-          rows: merged.values.toList());
-      } else {
-        snapshot = JovxNotificationsSnapshot(unread: result.unread,
-          rows: result.rows);
+      if (previous != null && (append || merging)) {
+        final known = {for (final row in previous.rows) row.id};
+        final added = result.rows.where((row) => !known.contains(row.id)).length;
+        // A whole page of notices all newer than the loaded ones leaves a gap
+        // between them: start again from the newest.
+        final gap = merging && !append && added == result.rows.length &&
+            result.rows.length >= NotificationsRepository.pageSize;
+        if (!gap) {
+          snapshot = JovxNotificationsSnapshot(
+            unread: result.unread,
+            rows: _mergeRows(previous.rows, result.rows),
+          );
+          if (append) {
+            fetched += result.rows.length;
+            exhausted = result.rows.length < NotificationsRepository.pageSize;
+          } else {
+            // Newer notices shifted the older ones down by as many.
+            fetched += added;
+          }
+          return;
+        }
       }
-      weekOffset = offset;
-      hasMore = result.hasMore;
-      nextBeforeDate = result.nextBeforeDate;
-      nextBeforeId = result.nextBeforeId;
+      snapshot = JovxNotificationsSnapshot(unread: result.unread, rows: result.rows);
+      fetched = result.rows.length;
+      exhausted = result.rows.length < NotificationsRepository.pageSize;
     } on JovxApiException catch (e) {
       if (!_sameIdentity(identity, generation) || epoch != _loadEpoch) return;
       error = notificationsErrorText(e);
@@ -214,13 +196,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
-  /// The newest week, folded into the loaded notifications by id (the server's
-  /// version wins), newest first. The oldest end (paging cursor, week reached)
-  /// is as it was.
-  void _mergeNewest(JovxNotificationsSnapshot result) {
-    final previous = snapshot!;
-    final byId = {for (final row in previous.rows) row.id: row};
-    for (final row in result.rows) { byId[row.id] = row; }
+  /// [loaded] and [incoming] by id (the server's version wins), newest first.
+  List<JovxNotificationItem> _mergeRows(List<JovxNotificationItem> loaded, List<JovxNotificationItem> incoming) {
+    final byId = {for (final row in loaded) row.id: row};
+    for (final row in incoming) { byId[row.id] = row; }
     final rows = byId.values.toList();
     final order = {for (var i = 0; i < rows.length; i++) rows[i].id: i};
     rows.sort((a, b) {
@@ -230,10 +209,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           : right.compareTo(left);
       return byDate != 0 ? byDate : order[a.id]!.compareTo(order[b.id]!);
     });
-    snapshot = JovxNotificationsSnapshot(unread: result.unread, rows: rows);
+    return rows;
   }
 
-  void _loadMore() => unawaited(load(append: true, older: !hasMore));
+  void _loadMore() => unawaited(load(append: true));
 
   @override
   Widget build(BuildContext context) {
@@ -292,7 +271,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final entries = <Object>[
       for (final group in groupNotificationsByDay(rows, now)) ...[group.day, ...group.items],
     ];
-    final canLoadMore = hasMore || !olderExhausted;
+    final canLoadMore = !exhausted;
     final top = error.isEmpty ? 0 : 1;
     return ListView.builder(
       physics: physics,

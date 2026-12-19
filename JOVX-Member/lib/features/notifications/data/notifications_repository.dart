@@ -51,32 +51,19 @@ class NotificationsRepository {
     }
   }
 
-  /// One week of the inbox, Saturday to Friday. [beforeDate] and [beforeId] are
-  /// the previous page's cursor, passed back exactly as received.
-  Future<JovxNotificationsSnapshot> load({int weekOffset = 0, String? beforeDate, String? beforeId}) async {
-    final session = await _requireMember();
-    Future<spring.WeeklyInboxView> week({String? createdAt, String? id}) => _call(
-          (client) => client.notificationController.weeklyInbox(
-            weekOffset: weekOffset,
-            beforeCreatedAt: createdAt,
-            beforeId: id,
-          ),
-        );
-    spring.WeeklyInboxView page;
-    final paging = beforeDate != null && beforeId != null;
-    try {
-      page = await week(createdAt: paging ? beforeDate : null, id: paging ? beforeId : null);
-    } on JovxApiException catch (error) {
-      // The week changed under the cursor: start the new week from its top.
-      if (!paging || error.code != 'INVALID_CURSOR') rethrow;
-      page = await week();
-    }
+  /// How many notifications one request asks for (the server allows 100).
+  static const pageSize = 30;
+
+  /// The account's notifications, newest first, [limit] from [offset]; the
+  /// notifications of any age, and the account's unread total. The weekly
+  /// route stays for the counts [unreadCount] reads.
+  Future<JovxNotificationsSnapshot> load({int offset = 0, int limit = pageSize}) async {
+    final view = await _call(
+      (client) => client.notificationController.inbox(offset: offset, limit: limit),
+    );
     return JovxNotificationsSnapshot(
-      unread: _remember(page.unread, session),
-      rows: page.items.map(_item).toList(),
-      hasMore: page.hasMore,
-      nextBeforeDate: page.nextBeforeCreatedAt,
-      nextBeforeId: page.nextBeforeId,
+      unread: JovxNotificationCount(total: view.unread ?? 0, store: 0, support: 0, rewards: 0, jovx: 0),
+      rows: (view.items ?? const <spring.NotificationView>[]).map(_item).toList(),
     );
   }
 
