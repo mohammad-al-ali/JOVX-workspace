@@ -301,6 +301,14 @@ public class CatalogService {
       long day = PartnerTime.today(clock).toEpochDay();
       var ranked = order == ProductSort.RANDOM ? RandomProducts.order(keys, partners.dailyOrder(cityId), day, seed)
           : RecommendedProducts.order(keys, partners.dailyOrder(cityId), day);
+      // With a text, the products whose name matches come first, each group keeping the ranked order.
+      var byName = repository.nameMatches(ids, minimums, pointsPercents, q, matching);
+      if (!byName.isEmpty()) {
+        var nameFirst = new ArrayList<UUID>(ranked.size());
+        nameFirst.addAll(ranked.stream().filter(byName::contains).toList());
+        nameFirst.addAll(ranked.stream().filter(id -> !byName.contains(id)).toList());
+        ranked = nameFirst;
+      }
       var wanted = ranked.subList(Math.min(from, ranked.size()), Math.min(from + size, ranked.size()));
       var found = new HashMap<UUID, SearchHit>();
       for (var hit : repository.hits(ids, minimums, wanted)) found.put(hit.product().id(), hit);

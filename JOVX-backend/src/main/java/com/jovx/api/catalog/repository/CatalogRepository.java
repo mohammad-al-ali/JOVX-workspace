@@ -25,6 +25,8 @@ public final class CatalogRepository {
    * The discount percent as an exact sort key: saving x 10^30 / price, whole part. Prices are at most
    * 10^12, so two different percents never share a key (plain numeric division keeps about 16 digits).
    */
+  /** The product's own name contains the (normalized) text; the pattern is added as the last argument before the page. */
+  private static final String NAME_MATCH = "(jovx_ar_norm(name) LIKE ?)";
   private static final String PERCENT_KEY =
       "div((price_amount-member_price)::numeric*1000000000000000000000000000000,price_amount::numeric)";
   private final JdbcTemplate jdbc;
@@ -102,9 +104,12 @@ public final class CatalogRepository {
       case RECOMMENDED, RANDOM -> throw new IllegalArgumentException(q.sort() + " is ranked by the service: searchKeys");
     };
     var args = matching.args();
+    // With a text, products whose name matches come before those that match only elsewhere (description, store name).
+    String nameFirst = "";
+    if (!q.text().isEmpty()) { nameFirst = NAME_MATCH + " DESC,"; args.add(like(q.text())); }
     args.add(q.limit()); args.add(q.offset());
     String sql = matching.with() + " SELECT " + PRODUCT_COLUMNS + ",member_price,COUNT(*) OVER()" + matching.from()
-        + " ORDER BY " + order + ",id LIMIT ? OFFSET ?";
+        + " ORDER BY " + nameFirst + order + ",id LIMIT ? OFFSET ?";
     long[] total = {0};
     var hits = jdbc.query(sql, (r, i) -> {
       total[0] = r.getLong(21);
@@ -126,6 +131,21 @@ public final class CatalogRepository {
             + "(stock_tracked AND COALESCE(stock,0)=0)" + matching.from(),
         (r, i) -> new RecommendedProducts.Item(uuid(r, 1), uuid(r, 2), uuid(r, 3), r.getTimestamp(4).toInstant(),
             r.getBoolean(5)), matching.args().toArray());
+  }
+
+  /**
+   * The ids, among everything {@link #searchKeys} finds for the same filters, of the products whose own name
+   * contains the text. Empty without a text. The service puts them before the others in the recommended and
+   * random orders, as {@link #search} does for the other orders.
+   */
+  public Set<UUID> nameMatches(List<UUID> stores, List<java.math.BigDecimal> minimums, List<Integer> pointsPercents,
+      ProductSearch q, Collection<UUID> storesMatchingText) {
+    if (q.text().isEmpty()) return Set.of();
+    var matching = matching(stores, minimums, pointsPercents, q, storesMatchingText);
+    var args = matching.args();
+    args.add(like(q.text()));
+    return new HashSet<>(jdbc.query(matching.with() + " SELECT id" + matching.from() + " AND " + NAME_MATCH,
+        (r, i) -> uuid(r, 1), args.toArray()));
   }
 
   /**
@@ -159,6 +179,10 @@ public final class CatalogRepository {
         products.stream().map(UUID::toString).toArray(String[]::new));
   }
 
+  private static String like(String text) {
+    return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+  }
+
   /** The stores, the computed columns and the filters of a public search; the caller adds what it selects. */
   private record Matching(String with, String from, List<Object> args) {}
 
@@ -176,7 +200,7 @@ public final class CatalogRepository {
       args.add(q.favouritesOf().toString());
     }
     if (!q.text().isEmpty()) {
-      String like = "%" + q.text().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+      String like = like(q.text());
       where.append(" AND (jovx_ar_norm(p.name) LIKE ? OR jovx_ar_norm(p.description) LIKE ?");
       args.add(like); args.add(like);
       if (!storesMatchingText.isEmpty()) {
