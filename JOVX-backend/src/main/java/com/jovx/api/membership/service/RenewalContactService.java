@@ -14,6 +14,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * The staff WhatsApp number for membership renewal (owner decision 2026-12-13). Only SUPER_ADMIN sets it; the
  * card holder reads it to open WhatsApp after sending a renewal request. Family accounts do not renew.
+ * The same number is public for "how do I get a card" (owner decision 2026-12-19): a visitor has no session.
  */
 @Service
 @Profile("local-postgres")
@@ -51,6 +52,11 @@ public class RenewalContactService {
       actors.requireRole(actor, sid, "MEMBER");
       return view();
     });
+  }
+
+  /** No session: the number is the staff's public contact for getting a card. */
+  public RenewalContactView forPublic() {
+    return tx.execute(s -> view());
   }
 
   /** Null or blank clears; anything else must be a valid number with a country code, or a Syrian number without one (400 INVALID_PHONE_NUMBER). */

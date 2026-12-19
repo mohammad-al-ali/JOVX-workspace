@@ -30,7 +30,7 @@ import '../../partners/presentation/partners_screen.dart';
 import '../../store/presentation/store_screen.dart';
 import '../../../core/widgets/jovx_snack.dart';
 import '../../auth/presentation/guest_gate.dart';
-import '../../family/presentation/family_buy_card_sheet.dart';
+import '../../get_card/presentation/get_card_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
   final JovxController controller;
@@ -376,16 +376,17 @@ class _HomeScreenState extends State<HomeScreen> {
                         onOpen: (ad) =>
                             openSponsoredAd(context, controller, ad),
                       ),
+                      // Not the holder: one button, «احصل على البطاقة», that
+                      // asks the staff on WhatsApp (owner decision 2026-12-19).
                       DailyRewardHomeCard(
                         onVisitorTap: controller.loggedIn
                             ? null
-                            : _openGuestGate,
+                            : () => unawaited(
+                                showGetCardSheet(context, family: false),
+                              ),
                         onFamilyTap: controller.isFamilyAccount
                             ? () => unawaited(
-                                showFamilyBuyCardSheet(
-                                  context,
-                                  controller: controller,
-                                ),
+                                showGetCardSheet(context, family: true),
                               )
                             : null,
                       ),

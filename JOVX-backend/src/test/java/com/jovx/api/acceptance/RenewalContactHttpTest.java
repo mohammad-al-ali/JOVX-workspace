@@ -48,6 +48,7 @@ class RenewalContactHttpTest {
   static final String ISSUER = "https://identity.jovx.test";
   static final String ADMIN = "/api/v1/admin/settings/renewal-contact";
   static final String MEMBER = "/api/v1/member/renewal-contact";
+  static final String PUBLIC = "/api/v1/public/card-contact";
   static final List<String> NOT_SUPER_ADMIN =
       List.of("ADMIN", "ADMIN_EMPLOYEE", "MEMBER", "FAMILY_MEMBER", "PARTNER", "PARTNER_EMPLOYEE");
   static final List<String> NOT_MEMBER =
@@ -219,5 +220,30 @@ class RenewalContactHttpTest {
     assertStatus(200, set);
     assertEquals("{\"whatsappPhone\":\"+963944123456\"}", set.body());
     verify(sessions, times(2)).requireRole(eq(actor), any(), eq("MEMBER"));
+  }
+
+  /** Owner decision 2026-12-19: a visitor and a family member ask the staff how to get a card. */
+  @Test
+  void anyoneReadsTheCardContactWithoutASession() throws Exception {
+    when(repository.whatsappPhone()).thenReturn(Optional.empty());
+    var none = send("GET", PUBLIC, null, null);
+    assertStatus(200, none);
+    assertEquals("{\"whatsappPhone\":null}", none.body());
+
+    when(repository.whatsappPhone()).thenReturn(Optional.of("+963944123456"));
+    var visitor = send("GET", PUBLIC, null, null);
+    assertStatus(200, visitor);
+    assertEquals("{\"whatsappPhone\":\"+963944123456\"}", visitor.body());
+    var family = send("GET", PUBLIC, null, token("FAMILY_MEMBER"));
+    assertStatus(200, family);
+    assertEquals("{\"whatsappPhone\":\"+963944123456\"}", family.body());
+    verify(sessions, never()).requireRole(any(), any(), any());
+  }
+
+  @Test
+  void theCardContactIsReadOnly() throws Exception {
+    for (String method : List.of("PUT", "POST", "DELETE"))
+      assertStatus(401, send(method, PUBLIC, body("+963944123456"), null));
+    verify(repository, never()).saveWhatsappPhone(any(), any(), any());
   }
 }
