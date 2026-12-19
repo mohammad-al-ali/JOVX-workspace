@@ -208,7 +208,7 @@ void main() {
       },
     );
 
-    testWidgets('$who: a search keeps the recommended order, no seed', (
+    testWidgets('$who: a search in the default order is random with a seed', (
       tester,
     ) async {
       final server = await pump(tester, member: member);
@@ -218,8 +218,8 @@ void main() {
       await tester.pump();
 
       expect(lastList(server)['q'], 'قهوة');
-      expect(lastList(server)['sort'], 'RECOMMENDED');
-      expect(lastList(server).containsKey('seed'), isFalse);
+      expect(lastList(server)['sort'], 'RANDOM');
+      expect(lastList(server).containsKey('seed'), isTrue);
     });
 
     testWidgets('$who: a chosen order keeps its own sort, no seed', (
@@ -280,18 +280,24 @@ void main() {
     expect(lastList(server).containsKey('seed'), isFalse);
   });
 
-  testWidgets('a category narrows the list: no random order; it asks its '
-      'sections, and a search inside it the flat list', (tester) async {
+  testWidgets('a category is one flat random list with its own seed, and a '
+      'search inside it asks a new one (no sections)', (tester) async {
     final server = await pump(tester);
+    final openingSeed = lastList(server)['seed'];
 
     await tester.tap(find.byKey(const ValueKey('store-category-c1')));
     await answered(tester);
 
-    final sections = server.requests.last;
-    expect(sections.path, '/api/v1/public/products/by-partner');
-    expect(sections.queryParameters['categoryId'], 'c1');
-    expect(sections.queryParameters.containsKey('sort'), isFalse);
-    expect(sections.queryParameters.containsKey('seed'), isFalse);
+    expect(
+      server.requests.any((r) => r.path.endsWith('/by-partner')),
+      isFalse,
+      reason: 'the partner sections are not asked any more',
+    );
+    expect(lastList(server)['categoryId'], 'c1');
+    expect(lastList(server)['sort'], 'RANDOM');
+    final categorySeed = lastList(server)['seed'];
+    expect(categorySeed, isNotNull);
+    expect(openingSeed, isNotNull);
 
     await tester.enterText(find.byKey(const Key('store-search')), 'قهوة');
     await tester.pump(const Duration(milliseconds: 500));
@@ -299,8 +305,8 @@ void main() {
 
     expect(lastList(server)['categoryId'], 'c1');
     expect(lastList(server)['q'], 'قهوة');
-    expect(lastList(server)['sort'], 'RECOMMENDED');
-    expect(lastList(server).containsKey('seed'), isFalse);
+    expect(lastList(server)['sort'], 'RANDOM');
+    expect(lastList(server).containsKey('seed'), isTrue);
   });
 
   testWidgets('an older server that refuses RANDOM: the page still shows its '

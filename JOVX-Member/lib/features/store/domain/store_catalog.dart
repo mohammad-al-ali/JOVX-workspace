@@ -68,15 +68,12 @@ class StoreQuery {
       favoritesOnly ||
       order != StoreOrder.recommended;
 
-  /// A category chosen and nothing else narrows the list: the tab shows the
-  /// category's products in sections, one per partner. A search text,
-  /// favourites-only, a chosen order or the stock filter show the flat list.
-  bool get showsPartnerSections =>
-      categoryId != null &&
-      text.isEmpty &&
-      !inStockOnly &&
-      !favoritesOnly &&
-      order == StoreOrder.recommended;
+  /// The list is asked in the random order, with a seed (owner decision
+  /// 2026-12-19): the default order «الكل», with a category, a search text or
+  /// neither. Favourites-only and the stock filter keep the recommended
+  /// order; a chosen order is that order.
+  bool get isRandomListing =>
+      order == StoreOrder.recommended && !favoritesOnly && !inStockOnly;
 
   @override
   bool operator ==(Object other) =>

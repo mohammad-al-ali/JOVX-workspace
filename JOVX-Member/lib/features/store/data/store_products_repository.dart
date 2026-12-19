@@ -5,9 +5,7 @@ import '../../../core/network/api_error_bridge.dart';
 import '../../../core/network/api_providers.dart';
 import '../../home/domain/home_offer.dart';
 import '../../member/data/member_repository.dart' show memberImageUrls;
-import '../../partners/domain/partner_directory.dart' show PartnerTier;
 import '../domain/store_catalog.dart';
-import '../domain/store_sections.dart';
 
 /// Where the Store's product list comes from.
 abstract interface class StoreProductsSource {
@@ -15,8 +13,9 @@ abstract interface class StoreProductsSource {
   /// starting at [offset].
   ///
   /// [seed] (0 to [StoreProductsRepository.maxSeed]) asks for the random order
-  /// of the Store's «الكل» tab, for the query that narrows nothing; every page
-  /// of one listing carries the same one. It is ignored for any other query.
+  /// of the Store's «الكل» tab, for a query in the default order
+  /// ([StoreQuery.isRandomListing]); every page of one listing carries the
+  /// same one. It is ignored for any other query.
   /// A source that cannot order randomly ignores it too. A server that does
   /// not know the random order makes the call throw [StoreRandomUnsupported].
   Future<HomeOfferPage> products(StoreQuery query, {int offset = 0, int? seed});
@@ -30,23 +29,6 @@ abstract interface class StoreFavoritesSource {
   /// Marks [productId] as a favourite, or removes the mark. Sending the same
   /// again changes nothing on the server.
   Future<void> setFavorite(String productId, {required bool favorite});
-}
-
-/// A category's products in sections, one per partner.
-abstract interface class StoreSectionsSource {
-  /// One page of the sections of [categoryId], in the server's order, starting
-  /// at [offset] (counted in sections). A server without the route makes the
-  /// call throw [StoreSectionsUnsupported].
-  Future<StoreSectionPage> sections(String categoryId, {int offset = 0});
-}
-
-/// The server answered 404 to the sections route: it is an older server that
-/// does not have it. Any other failure is not this one.
-class StoreSectionsUnsupported implements Exception {
-  const StoreSectionsUnsupported();
-
-  @override
-  String toString() => 'StoreSectionsUnsupported';
 }
 
 /// The server answered 400 to a request for the random order (`sort=RANDOM`
@@ -72,11 +54,9 @@ class StoreRandomUnsupported implements Exception {
 /// the member's route, where every product says whether the account marked it
 /// as a favourite, and which can be narrowed to those.
 class StoreProductsRepository
-    implements StoreProductsSource, StoreFavoritesSource, StoreSectionsSource {
+    implements StoreProductsSource, StoreFavoritesSource {
   static const pageSize = 20;
 
-  /// Sections asked for in one page (the server's default; at most 20).
-  static const sectionPageSize = 10;
 
   /// The largest seed the server accepts for `sort=RANDOM`.
   static const maxSeed = 2147483647;
@@ -103,8 +83,8 @@ class StoreProductsRepository
     int offset = 0,
     int? seed,
   }) => _call(() async {
-    // Only the query that narrows nothing is the random listing.
-    final random = seed != null && !query.narrowed;
+    // Only a query in the default order «الكل» is a random listing.
+    final random = seed != null && query.isRandomListing;
     final spring.PublicProductPage answer;
     try {
       answer = await _page(query, offset, random ? seed : null);
@@ -125,71 +105,6 @@ class StoreProductsRepository
     );
   });
 
-  /// A signed-in member reads the member route, whose products say which are
-  /// favourites; a guest reads the public one. A member route that answers
-  /// with an error falls back to the public one, as the product list does
-  /// (the Store still opens, without the hearts). A 404 from the public route
-  /// too is an older server without the route.
-  @override
-  Future<StoreSectionPage> sections(String categoryId, {int offset = 0}) =>
-      _call(() async {
-        final spring.PartnerSectionPage answer;
-        try {
-          answer = await _sectionsPage(categoryId, offset);
-        } on DioException catch (error) {
-          if (error.response?.statusCode == 404) {
-            throw const StoreSectionsUnsupported();
-          }
-          rethrow;
-        }
-        final sections = <StoreSection>[
-          for (final item in answer.sections) ?_section(item),
-        ];
-        return StoreSectionPage(
-          sections,
-          // The server's own next page: one page whose sections cannot be
-          // shown does not end the list. An empty page does.
-          nextOffset: answer.sections.isEmpty ? null : answer.nextOffset,
-          total: answer.total,
-        );
-      });
-
-  Future<spring.PartnerSectionPage> _sectionsPage(
-    String categoryId,
-    int offset,
-  ) async {
-    if (signedIn?.call() ?? false) {
-      try {
-        return await _client.catalogController.memberProductsByPartner(
-          categoryId: categoryId,
-          offset: offset,
-          limit: sectionPageSize,
-        );
-      } on DioException catch (error) {
-        if (error.response == null) rethrow;
-      }
-    }
-    return _client.catalogController.publicProductsByPartner(
-      categoryId: categoryId,
-      offset: offset,
-      limit: sectionPageSize,
-    );
-  }
-
-  /// Null for a section none of whose products a card can show.
-  static StoreSection? _section(spring.PartnerProductSection item) {
-    final products = [for (final product in item.products) ?_product(product)];
-    if (products.isEmpty) return null;
-    return StoreSection(
-      partnerId: item.partnerId,
-      partnerName: item.partnerName.trim(),
-      tier: PartnerTier.parse(item.tier),
-      storeIds: List.unmodifiable(item.storeIds),
-      productCount: item.productCount,
-      products: products,
-    );
-  }
-
   @override
   Future<void> setFavorite(String productId, {required bool favorite}) => _call(
     () => favorite
@@ -199,6 +114,11 @@ class StoreProductsRepository
           ),
   );
 
+  /// A signed-in member reads the member route, whose products say which are
+  /// favourites; a guest reads the public one. A member route that answers
+  /// with an error falls back to the public one, as the product list does
+  /// (the Store still opens, without the hearts). A 404 from the public route
+  /// too is an older server without the route.
   Future<spring.PublicProductPage> _page(
     StoreQuery query,
     int offset,
