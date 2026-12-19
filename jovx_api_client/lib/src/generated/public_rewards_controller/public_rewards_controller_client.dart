@@ -56,7 +56,7 @@ abstract class PublicRewardsControllerClient {
 
   /// The points store's products
   ///
-  /// Public. Published products with at least one piece left, newest first. A hidden product or one with no piece left is not listed. Each item gives the price in points, the pickup place (free text) and the months a reservation stays collectable. 400 INVALID_QUERY for offset outside 0-10000 or limit outside 1-100.
+  /// Public. Published products with at least one piece left, newest first. A hidden product or one with no piece left is not listed. Each item gives the price in points, the pickup place (free text) and the months a reservation stays collectable. A product with no picture yet is still listed, with imageUrl null (the app shows a placeholder). 400 INVALID_QUERY for offset outside 0-10000 or limit outside 1-100.
   @GET('/api/v1/public/rewards/products')
   Future<PublicRewardPage> publicRewardProducts({
     @Extras()

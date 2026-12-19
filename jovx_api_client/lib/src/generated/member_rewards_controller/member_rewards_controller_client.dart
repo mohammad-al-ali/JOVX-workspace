@@ -29,7 +29,7 @@ abstract class MemberRewardsControllerClient {
 
   /// The card holder's own reservations
   ///
-  /// Newest first, paged, every state (READY, DELIVERED, EXPIRED, CANCELLED) unless status is given. 400 INVALID_REWARD_STATUS, or INVALID_QUERY for offset outside 0-10000 or limit outside 1-100.
+  /// Newest first, paged, every state (READY, DELIVERED, EXPIRED, CANCELLED) unless status is given. A reservation cancelled by administration carries its reason (cancelReason). 400 INVALID_REWARD_STATUS, or INVALID_QUERY for offset outside 0-10000 or limit outside 1-100.
   Future<models.RewardReservationPage> myRewardReservations({
     Map<String, Object?> extra = const {
       "openapi.servers": [

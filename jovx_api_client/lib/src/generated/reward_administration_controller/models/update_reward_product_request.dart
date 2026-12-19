@@ -33,6 +33,14 @@ class const UpdateRewardProductRequest({
   )
   required final int stock,
 
+  @JsonKey(
+    required: true,
+    disallowNullValue: true,
+    fromJson: UpdateRewardProductRequest._read_expectedStock,
+    toJson: UpdateRewardProductRequest._write_expectedStock,
+  )
+  required final int expectedStock,
+
   @JsonKey(required: true, disallowNullValue: true)
   required final String pickupPlace,
 
@@ -56,6 +64,7 @@ class const UpdateRewardProductRequest({
     "description",
     "pointsPrice",
     "stock",
+    "expectedStock",
     "pickupPlace",
     "pickupMonths",
   };
@@ -67,6 +76,8 @@ class const UpdateRewardProductRequest({
   static Object? _write_pointsPrice(int value) => value;
   static int _read_stock(Object? value) => value as int;
   static Object? _write_stock(int value) => value;
+  static int _read_expectedStock(Object? value) => value as int;
+  static Object? _write_expectedStock(int value) => value;
   static int _read_pickupMonths(Object? value) => value as int;
   static Object? _write_pickupMonths(int value) => value;
   static Object? _extras(Map map, String _) => {

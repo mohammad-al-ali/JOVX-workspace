@@ -48,6 +48,7 @@ RewardReservationView _$RewardReservationViewFromJson(
     deliveredAt: RewardReservationView._read_deliveredAt(json['deliveredAt']),
     expiredAt: RewardReservationView._read_expiredAt(json['expiredAt']),
     cancelledAt: RewardReservationView._read_cancelledAt(json['cancelledAt']),
+    cancelReason: json['cancelReason'] as String?,
     additionalProperties:
         RewardReservationView._extras(json, 'additionalProperties') == null
         ? const {}
@@ -77,4 +78,5 @@ Map<String, dynamic> _$RewardReservationViewToJson(
   'cancelledAt': ?RewardReservationView._write_cancelledAt(
     instance.cancelledAt,
   ),
+  'cancelReason': ?instance.cancelReason,
 };

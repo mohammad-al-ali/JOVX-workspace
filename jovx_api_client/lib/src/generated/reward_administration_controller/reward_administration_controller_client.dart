@@ -142,7 +142,7 @@ abstract class RewardAdministrationControllerClient {
 
   /// Edit a points store product
   ///
-  /// Replaces every field except the picture and the visibility. The stock is the available quantity: the change is audited with the old and the new value. Reservations already made keep the name, price, pickup place and deadline they froze. 404 REWARD_PRODUCT_NOT_FOUND. name: 1-120 characters once trimmed, one line (400 INVALID_REWARD_NAME); description: optional, up to 1000 (400 INVALID_REWARD_DESCRIPTION); pointsPrice: 1 to 1000000000 (400 INVALID_REWARD_PRICE); stock: the quantity still available, 0 to 1000000 (400 INVALID_REWARD_STOCK); pickupPlace: 1-300 characters once trimmed, one line, free text (400 INVALID_PICKUP_PLACE); pickupMonths: 1 to 60 months, counted from the Damascus day of each reservation (400 INVALID_PICKUP_MONTHS).
+  /// Replaces every field except the picture and the visibility. stock is the final quantity available to reserve, and expectedStock is the stock the administrator saw when opening the product: if it no longer matches (a reservation came in meanwhile) nothing is saved and the answer is 409 REWARD_STOCK_CHANGED, so reload the product and edit again. The change is audited with the old and the new value. Reservations already made keep the name, price, pickup place and deadline they froze. 404 REWARD_PRODUCT_NOT_FOUND. name: 1-120 characters once trimmed, one line (400 INVALID_REWARD_NAME); description: optional, up to 1000 (400 INVALID_REWARD_DESCRIPTION); pointsPrice: 1 to 1000000000 (400 INVALID_REWARD_PRICE); stock: the quantity still available, 0 to 1000000 (400 INVALID_REWARD_STOCK); pickupPlace: 1-300 characters once trimmed, one line, free text (400 INVALID_PICKUP_PLACE); pickupMonths: 1 to 60 months, counted from the Damascus day of each reservation (400 INVALID_PICKUP_MONTHS).
   @PUT('/api/v1/admin/rewards/products/{productId}')
   @Headers({'Content-Type': 'application/json'})
   Future<AdminRewardProductView> updateRewardProduct({
@@ -318,7 +318,7 @@ abstract class RewardAdministrationControllerClient {
 
   /// Cancel a READY reservation
   ///
-  /// Administration only, with a mandatory reason (1 to 300 characters once trimmed). The points go back to the member, the piece goes back to the stock, the change is audited and the member is notified. Repeating it on a cancelled reservation changes nothing. 400 INVALID_CANCEL_REASON; 404 REWARD_RESERVATION_NOT_FOUND; 409 REWARD_ALREADY_DELIVERED, REWARD_EXPIRED, or REWARD_DEADLINE_PASSED (past its last day: it is expired and expiry returns no points).
+  /// Administration only, with a mandatory reason (1 to 300 characters once trimmed) that the member reads, in the reservation and in the notice. The points go back to the member, the piece goes back to the stock, the change is audited and the member is notified. Repeating it on a cancelled reservation changes nothing. 400 INVALID_CANCEL_REASON; 404 REWARD_RESERVATION_NOT_FOUND; 409 REWARD_ALREADY_DELIVERED, REWARD_EXPIRED, or REWARD_DEADLINE_PASSED (past its last day: it is expired and expiry returns no points).
   @POST('/api/v1/admin/rewards/reservations/{reservationId}/cancellation')
   @Headers({'Content-Type': 'application/json'})
   Future<AdminReservationView> cancelRewardReservation({

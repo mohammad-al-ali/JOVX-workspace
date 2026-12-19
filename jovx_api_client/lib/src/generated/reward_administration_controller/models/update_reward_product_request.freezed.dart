@@ -27,20 +27,20 @@ $UpdateRewardProductRequestCopyWith<UpdateRewardProductRequest> get copyWith => 
 @override
 bool operator ==(Object other) {
   final _this = this as UpdateRewardProductRequest;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is UpdateRewardProductRequest&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.description, _this.description) || other.description == _this.description)&&(identical(other.pointsPrice, _this.pointsPrice) || other.pointsPrice == _this.pointsPrice)&&(identical(other.stock, _this.stock) || other.stock == _this.stock)&&(identical(other.pickupPlace, _this.pickupPlace) || other.pickupPlace == _this.pickupPlace)&&(identical(other.pickupMonths, _this.pickupMonths) || other.pickupMonths == _this.pickupMonths)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UpdateRewardProductRequest&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.description, _this.description) || other.description == _this.description)&&(identical(other.pointsPrice, _this.pointsPrice) || other.pointsPrice == _this.pointsPrice)&&(identical(other.stock, _this.stock) || other.stock == _this.stock)&&(identical(other.expectedStock, _this.expectedStock) || other.expectedStock == _this.expectedStock)&&(identical(other.pickupPlace, _this.pickupPlace) || other.pickupPlace == _this.pickupPlace)&&(identical(other.pickupMonths, _this.pickupMonths) || other.pickupMonths == _this.pickupMonths)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
 }
 
 
 @override
 int get hashCode {
   final _this = this as UpdateRewardProductRequest;
-  return Object.hash(runtimeType,_this.name,_this.description,_this.pointsPrice,_this.stock,_this.pickupPlace,_this.pickupMonths,const DeepCollectionEquality().hash(_this.additionalProperties));
+  return Object.hash(runtimeType,_this.name,_this.description,_this.pointsPrice,_this.stock,_this.expectedStock,_this.pickupPlace,_this.pickupMonths,const DeepCollectionEquality().hash(_this.additionalProperties));
 }
 
 @override
 String toString() {
   final _this = this as UpdateRewardProductRequest;
-  return 'UpdateRewardProductRequest(name: ${_this.name}, description: ${_this.description}, pointsPrice: ${_this.pointsPrice}, stock: ${_this.stock}, pickupPlace: ${_this.pickupPlace}, pickupMonths: ${_this.pickupMonths}, additionalProperties: ${_this.additionalProperties})';
+  return 'UpdateRewardProductRequest(name: ${_this.name}, description: ${_this.description}, pointsPrice: ${_this.pointsPrice}, stock: ${_this.stock}, expectedStock: ${_this.expectedStock}, pickupPlace: ${_this.pickupPlace}, pickupMonths: ${_this.pickupMonths}, additionalProperties: ${_this.additionalProperties})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $UpdateRewardProductRequestCopyWith<$Res>  {
   factory $UpdateRewardProductRequestCopyWith(UpdateRewardProductRequest value, $Res Function(UpdateRewardProductRequest) _then) = _$UpdateRewardProductRequestCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(required: true, disallowNullValue: true) String name,@JsonKey(disallowNullValue: true, includeIfNull: false) String? description,@JsonKey(required: true, disallowNullValue: true, fromJson: UpdateRewardProductRequest._read_pointsPrice, toJson: UpdateRewardProductRequest._write_pointsPrice) int pointsPrice,@JsonKey(required: true, disallowNullValue: true, fromJson: UpdateRewardProductRequest._read_stock, toJson: UpdateRewardProductRequest._write_stock) int stock,@JsonKey(required: true, disallowNullValue: true) String pickupPlace,@JsonKey(required: true, disallowNullValue: true, fromJson: UpdateRewardProductRequest._read_pickupMonths, toJson: UpdateRewardProductRequest._write_pickupMonths) int pickupMonths,@JsonKey(readValue: UpdateRewardProductRequest._extras, fromJson: UpdateRewardProductRequest._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
+@JsonKey(required: true, disallowNullValue: true) String name,@JsonKey(disallowNullValue: true, includeIfNull: false) String? description,@JsonKey(required: true, disallowNullValue: true, fromJson: UpdateRewardProductRequest._read_pointsPrice, toJson: UpdateRewardProductRequest._write_pointsPrice) int pointsPrice,@JsonKey(required: true, disallowNullValue: true, fromJson: UpdateRewardProductRequest._read_stock, toJson: UpdateRewardProductRequest._write_stock) int stock,@JsonKey(required: true, disallowNullValue: true, fromJson: UpdateRewardProductRequest._read_expectedStock, toJson: UpdateRewardProductRequest._write_expectedStock) int expectedStock,@JsonKey(required: true, disallowNullValue: true) String pickupPlace,@JsonKey(required: true, disallowNullValue: true, fromJson: UpdateRewardProductRequest._read_pickupMonths, toJson: UpdateRewardProductRequest._write_pickupMonths) int pickupMonths,@JsonKey(readValue: UpdateRewardProductRequest._extras, fromJson: UpdateRewardProductRequest._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
 });
 
 
@@ -68,12 +68,13 @@ class _$UpdateRewardProductRequestCopyWithImpl<$Res>
 
 /// Create a copy of UpdateRewardProductRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? description = freezed,Object? pointsPrice = null,Object? stock = null,Object? pickupPlace = null,Object? pickupMonths = null,Object? additionalProperties = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? description = freezed,Object? pointsPrice = null,Object? stock = null,Object? expectedStock = null,Object? pickupPlace = null,Object? pickupMonths = null,Object? additionalProperties = null,}) {
   return _then(UpdateRewardProductRequest(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,description: freezed == description ? _self.description : description // ignore: cast_nullable_to_non_nullable
 as String?,pointsPrice: null == pointsPrice ? _self.pointsPrice : pointsPrice // ignore: cast_nullable_to_non_nullable
 as int,stock: null == stock ? _self.stock : stock // ignore: cast_nullable_to_non_nullable
+as int,expectedStock: null == expectedStock ? _self.expectedStock : expectedStock // ignore: cast_nullable_to_non_nullable
 as int,pickupPlace: null == pickupPlace ? _self.pickupPlace : pickupPlace // ignore: cast_nullable_to_non_nullable
 as String,pickupMonths: null == pickupMonths ? _self.pickupMonths : pickupMonths // ignore: cast_nullable_to_non_nullable
 as int,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable

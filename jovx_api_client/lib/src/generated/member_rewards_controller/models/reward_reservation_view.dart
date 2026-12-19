@@ -83,6 +83,8 @@ class const RewardReservationView({
   )
   final DateTime? cancelledAt,
 
+  @JsonKey(includeIfNull: false) final String? cancelReason,
+
   @JsonKey(
     readValue: RewardReservationView._extras,
     fromJson: RewardReservationView._readExtras,
@@ -104,6 +106,7 @@ class const RewardReservationView({
     "deliveredAt",
     "expiredAt",
     "cancelledAt",
+    "cancelReason",
   };
 
   factory RewardReservationView.fromJson(Map<String, Object?> json) =>

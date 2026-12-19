@@ -15,6 +15,7 @@ UpdateRewardProductRequest _$UpdateRewardProductRequestFromJson(
       'name',
       'pointsPrice',
       'stock',
+      'expectedStock',
       'pickupPlace',
       'pickupMonths',
     ],
@@ -23,6 +24,7 @@ UpdateRewardProductRequest _$UpdateRewardProductRequestFromJson(
       'description',
       'pointsPrice',
       'stock',
+      'expectedStock',
       'pickupPlace',
       'pickupMonths',
     ],
@@ -34,6 +36,9 @@ UpdateRewardProductRequest _$UpdateRewardProductRequestFromJson(
       json['pointsPrice'],
     ),
     stock: UpdateRewardProductRequest._read_stock(json['stock']),
+    expectedStock: UpdateRewardProductRequest._read_expectedStock(
+      json['expectedStock'],
+    ),
     pickupPlace: json['pickupPlace'] as String,
     pickupMonths: UpdateRewardProductRequest._read_pickupMonths(
       json['pickupMonths'],
@@ -56,6 +61,9 @@ Map<String, dynamic> _$UpdateRewardProductRequestToJson(
     instance.pointsPrice,
   ),
   'stock': ?UpdateRewardProductRequest._write_stock(instance.stock),
+  'expectedStock': ?UpdateRewardProductRequest._write_expectedStock(
+    instance.expectedStock,
+  ),
   'pickupPlace': instance.pickupPlace,
   'pickupMonths': ?UpdateRewardProductRequest._write_pickupMonths(
     instance.pickupMonths,
