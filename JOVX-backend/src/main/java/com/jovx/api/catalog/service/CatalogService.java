@@ -299,15 +299,15 @@ public class CatalogService {
       // Ranked here, not by the database: the whole filtered list in today's order, then the asked page of it.
       var keys = repository.searchKeys(ids, minimums, pointsPercents, q, matching);
       long day = PartnerTime.today(clock).toEpochDay();
-      var ranked = order == ProductSort.RANDOM ? RandomProducts.order(keys, partners.dailyOrder(cityId), day, seed)
+      var ranked = order == ProductSort.RANDOM ? RandomProducts.order(keys, partners.dailyOrder(cityId), seed)
           : RecommendedProducts.order(keys, partners.dailyOrder(cityId), day);
-      // With a text, the products whose name matches come first, each group keeping the ranked order.
-      var byName = repository.nameMatches(ids, minimums, pointsPercents, q, matching);
-      if (!byName.isEmpty()) {
-        var nameFirst = new ArrayList<UUID>(ranked.size());
-        nameFirst.addAll(ranked.stream().filter(byName::contains).toList());
-        nameFirst.addAll(ranked.stream().filter(id -> !byName.contains(id)).toList());
-        ranked = nameFirst;
+      // With a text: name matches, then description-only matches, then store-name-only matches, each group
+      // keeping the ranked order.
+      var textRanks = repository.textRanks(ids, minimums, pointsPercents, q, matching);
+      if (!textRanks.isEmpty()) {
+        var byText = new ArrayList<>(ranked);
+        byText.sort(Comparator.comparingInt(id -> textRanks.getOrDefault(id, 0)));
+        ranked = byText;
       }
       var wanted = ranked.subList(Math.min(from, ranked.size()), Math.min(from + size, ranked.size()));
       var found = new HashMap<UUID, SearchHit>();

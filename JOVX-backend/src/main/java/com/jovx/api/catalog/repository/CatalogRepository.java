@@ -25,8 +25,12 @@ public final class CatalogRepository {
    * The discount percent as an exact sort key: saving x 10^30 / price, whole part. Prices are at most
    * 10^12, so two different percents never share a key (plain numeric division keeps about 16 digits).
    */
-  /** The product's own name contains the (normalized) text; the pattern is added as the last argument before the page. */
-  private static final String NAME_MATCH = "(jovx_ar_norm(name) LIKE ?)";
+  /**
+   * Where a product matched the (normalized) text: 0 by its own name, 1 by its description only, 2 only through its
+   * store's name. Takes the same pattern twice, as the last arguments before the page.
+   */
+  private static final String TEXT_RANK =
+      "CASE WHEN jovx_ar_norm(name) LIKE ? THEN 0 WHEN jovx_ar_norm(description) LIKE ? THEN 1 ELSE 2 END";
   private static final String PERCENT_KEY =
       "div((price_amount-member_price)::numeric*1000000000000000000000000000000,price_amount::numeric)";
   private final JdbcTemplate jdbc;
@@ -104,12 +108,12 @@ public final class CatalogRepository {
       case RECOMMENDED, RANDOM -> throw new IllegalArgumentException(q.sort() + " is ranked by the service: searchKeys");
     };
     var args = matching.args();
-    // With a text, products whose name matches come before those that match only elsewhere (description, store name).
-    String nameFirst = "";
-    if (!q.text().isEmpty()) { nameFirst = NAME_MATCH + " DESC,"; args.add(like(q.text())); }
+    // With a text: name matches, then description-only matches, then matches through the store's name only.
+    String textFirst = "";
+    if (!q.text().isEmpty()) { textFirst = TEXT_RANK + ","; args.add(like(q.text())); args.add(like(q.text())); }
     args.add(q.limit()); args.add(q.offset());
     String sql = matching.with() + " SELECT " + PRODUCT_COLUMNS + ",member_price,COUNT(*) OVER()" + matching.from()
-        + " ORDER BY " + nameFirst + order + ",id LIMIT ? OFFSET ?";
+        + " ORDER BY " + textFirst + order + ",id LIMIT ? OFFSET ?";
     long[] total = {0};
     var hits = jdbc.query(sql, (r, i) -> {
       total[0] = r.getLong(21);
@@ -134,18 +138,21 @@ public final class CatalogRepository {
   }
 
   /**
-   * The ids, among everything {@link #searchKeys} finds for the same filters, of the products whose own name
-   * contains the text. Empty without a text. The service puts them before the others in the recommended and
-   * random orders, as {@link #search} does for the other orders.
+   * For everything {@link #searchKeys} finds with the same filters: 0 when the product's own name contains the text,
+   * 1 when only its description does, 2 when only its store's name does. Empty without a text. The service puts
+   * the groups in that order in the recommended and random orders, as {@link #search} does for the other orders.
    */
-  public Set<UUID> nameMatches(List<UUID> stores, List<java.math.BigDecimal> minimums, List<Integer> pointsPercents,
-      ProductSearch q, Collection<UUID> storesMatchingText) {
-    if (q.text().isEmpty()) return Set.of();
+  public Map<UUID, Integer> textRanks(List<UUID> stores, List<java.math.BigDecimal> minimums,
+      List<Integer> pointsPercents, ProductSearch q, Collection<UUID> storesMatchingText) {
+    if (q.text().isEmpty()) return Map.of();
     var matching = matching(stores, minimums, pointsPercents, q, storesMatchingText);
     var args = matching.args();
-    args.add(like(q.text()));
-    return new HashSet<>(jdbc.query(matching.with() + " SELECT id" + matching.from() + " AND " + NAME_MATCH,
-        (r, i) -> uuid(r, 1), args.toArray()));
+    // The rank is in the select list, so its two patterns come right after the three of the WITH clause.
+    args.add(3, like(q.text())); args.add(3, like(q.text()));
+    var ranks = new HashMap<UUID, Integer>();
+    jdbc.query(matching.with() + " SELECT id," + TEXT_RANK + matching.from(),
+        (r, i) -> { ranks.put(uuid(r, 1), r.getInt(2)); return null; }, args.toArray());
+    return ranks;
   }
 
   /**

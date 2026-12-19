@@ -111,8 +111,11 @@ class CatalogRecommendedSearchTest {
     for (int n = 1; n <= 6; n++) items.add(new Item(product(n), PARTNER, CATEGORY, NOW.minusSeconds(n), false));
     when(repository.searchKeys(anyList(), anyList(), anyList(), any(), anyCollection())).thenReturn(items);
     var today = RecommendedProducts.order(items, ranked, PartnerTime.today(clock).toEpochDay());
-    var byName = new java.util.HashSet<>(List.of(today.get(1), today.get(4)));
-    when(repository.nameMatches(anyList(), anyList(), anyList(), any(), anyCollection())).thenReturn(byName);
+    var ranks = new java.util.HashMap<UUID, Integer>();
+    ranks.put(today.get(1), 0); ranks.put(today.get(4), 0);
+    ranks.put(today.get(5), 2); ranks.put(today.get(3), 2);
+    ranks.put(today.get(0), 1); ranks.put(today.get(2), 1);
+    when(repository.textRanks(anyList(), anyList(), anyList(), any(), anyCollection())).thenReturn(ranks);
     when(repository.hits(anyList(), anyList(), anyCollection())).thenAnswer(call -> {
       var found = new ArrayList<SearchHit>();
       for (var id : (Collection<UUID>) call.getArgument(2)) found.add(hit((int) id.getLeastSignificantBits()));
@@ -120,6 +123,7 @@ class CatalogRecommendedSearchTest {
     });
 
     var expected = List.of(today.get(1), today.get(4), today.get(0), today.get(2), today.get(3), today.get(5));
+    // name matches, then description-only matches, then store-name-only matches, each in the ranked order
     var first = service.publicSearch("منتج", null, CITY, null, null, null, null, "RECOMMENDED", null, 0, 4);
     var second = service.publicSearch("منتج", null, CITY, null, null, null, null, "RECOMMENDED", null, 4, 4);
 

@@ -22,7 +22,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 /**
- * The store search SQL ({@link CatalogRepository#search}, {@link CatalogRepository#nameMatches}) on the isolated local
+ * The store search SQL ({@link CatalogRepository#search}, {@link CatalogRepository#textRanks}) on the isolated local
  * PostgreSQL used by PartnerJourneyTest: a fresh database migrated from V1, dropped afterwards. Skipped without
  * JOVX_POSTGRES_TEST_ADMIN_PASSWORD_FILE (CI, cloud). The partner foreign keys are dropped: products are inserted
  * directly, the store facts (minimum discount, tier) are passed to the query as the service does.
@@ -206,8 +206,8 @@ class CatalogSearchPostgresTest {
       assertEquals(3, found.size(), sort.name());
       assertEquals(descriptionOnly, found.getLast(), sort + ": the description-only product is last");
       assertEquals(Set.of(nameOnly, both), new HashSet<>(found.subList(0, 2)), sort.name());
-      assertEquals(Set.of(nameOnly, both), repository.nameMatches(STORES, MINIMUMS, POINTS_PERCENTS,
-          query("قهوه", sort, 0, 50), List.of()), "the name group, by normalized text (ه for ة)");
+      var ranks = repository.textRanks(STORES, MINIMUMS, POINTS_PERCENTS, query("قهوه", sort, 0, 50), List.of());
+      assertEquals(Map.of(nameOnly, 0, both, 0, descriptionOnly, 1), ranks, "by normalized text (ه for ة)");
     }
   }
 
@@ -242,13 +242,18 @@ class CatalogSearchPostgresTest {
   }
 
   @Test
-  void aStoreNameMatchOnlyCountsAsNotByName() {
+  void aMatchThroughTheStoreNameOnlyComesAfterNameAndDescriptionMatches() {
     var byName = product(REGULAR, "متجر الحلويات", null, 10_000, 9_000L, 0, 5);
     var inGold = product(GOLD, "عصير", "برتقال", 10_000, 9_000L, 0, 5);   // newer, so first by NEWEST alone
 
-    var page = repository.search(STORES, MINIMUMS, POINTS_PERCENTS, query("متجر", ProductSort.NEWEST, 0, 50), List.of(GOLD));
+    var byDescription = product(REGULAR, "كتاب", "من متجر قريب", 10_000, 9_000L, 0, 5);   // newest of all
 
-    assertEquals(List.of(byName, inGold), ids(page));
+    var q = query("متجر", ProductSort.NEWEST, 0, 50);
+    var page = repository.search(STORES, MINIMUMS, POINTS_PERCENTS, q, List.of(GOLD));
+
+    assertEquals(List.of(byName, byDescription, inGold), ids(page), "name, then description, then store name only");
+    assertEquals(Map.of(byName, 0, byDescription, 1, inGold, 2),
+        repository.textRanks(STORES, MINIMUMS, POINTS_PERCENTS, q, List.of(GOLD)));
   }
 
   @Test
