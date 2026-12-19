@@ -4,8 +4,6 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_api_client/jovx_api_client.dart' as spring;
-import 'package:jovx_flutter_clean/features/partners/domain/partner_directory.dart'
-    show PartnerTier;
 import 'package:jovx_flutter_clean/features/store/data/store_products_repository.dart';
 import 'package:jovx_flutter_clean/features/store/domain/store_catalog.dart';
 
@@ -201,7 +199,6 @@ void main() {
       const StoreQuery(
         text: 'قهوة',
         categoryId: 'c1',
-        inStockOnly: true,
         order: StoreOrder.highestPoints,
       ),
       offset: 20,
@@ -210,7 +207,7 @@ void main() {
     final sent = server.requests.single.queryParameters;
     expect(sent['q'], 'قهوة');
     expect(sent['categoryId'], 'c1');
-    expect(sent['inStock'], true);
+    expect(sent.containsKey('inStock'), false, reason: 'no stock filter');
     expect(sent['sort'], 'POINTS_DESC');
     expect(sent['offset'], 20);
     expect(page.nextOffset, isNull, reason: 'the last page');
@@ -296,7 +293,6 @@ void main() {
 
     final narrowed = <String, (StoreQuery, String)>{
       'favourites only': (const StoreQuery(favoritesOnly: true), 'RECOMMENDED'),
-      'the stock filter': (const StoreQuery(inStockOnly: true), 'RECOMMENDED'),
       'a chosen order (discount)': (
         const StoreQuery(order: StoreOrder.biggestDiscount),
         'DISCOUNT_PERCENT_DESC',

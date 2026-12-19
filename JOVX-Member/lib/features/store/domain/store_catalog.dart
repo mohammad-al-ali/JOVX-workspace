@@ -11,7 +11,6 @@ class StoreQuery {
 
   /// Null shows every category.
   final String? categoryId;
-  final bool inStockOnly;
 
   /// Only the products the signed-in account marked as favourites.
   final bool favoritesOnly;
@@ -20,7 +19,6 @@ class StoreQuery {
   const StoreQuery({
     this.text = '',
     this.categoryId,
-    this.inStockOnly = false,
     this.favoritesOnly = false,
     this.order = StoreOrder.recommended,
   });
@@ -28,7 +26,6 @@ class StoreQuery {
   StoreQuery withText(String value) => StoreQuery(
     text: value.trim(),
     categoryId: categoryId,
-    inStockOnly: inStockOnly,
     favoritesOnly: favoritesOnly,
     order: order,
   );
@@ -36,7 +33,6 @@ class StoreQuery {
   StoreQuery withCategory(String? id) => StoreQuery(
     text: text,
     categoryId: id,
-    inStockOnly: inStockOnly,
     favoritesOnly: favoritesOnly,
     order: order,
   );
@@ -44,18 +40,13 @@ class StoreQuery {
   StoreQuery withFavoritesOnly(bool value) => StoreQuery(
     text: text,
     categoryId: categoryId,
-    inStockOnly: inStockOnly,
     favoritesOnly: value,
     order: order,
   );
 
-  StoreQuery withFilters({
-    required bool inStockOnly,
-    required StoreOrder order,
-  }) => StoreQuery(
+  StoreQuery withOrder(StoreOrder order) => StoreQuery(
     text: text,
     categoryId: categoryId,
-    inStockOnly: inStockOnly,
     favoritesOnly: favoritesOnly,
     order: order,
   );
@@ -64,29 +55,27 @@ class StoreQuery {
   bool get narrowed =>
       text.isNotEmpty ||
       categoryId != null ||
-      inStockOnly ||
       favoritesOnly ||
       order != StoreOrder.recommended;
 
   /// The list is asked in the random order, with a seed (owner decision
   /// 2026-12-19): the default order «الكل», with a category, a search text or
-  /// neither. Favourites-only and the stock filter keep the recommended
-  /// order; a chosen order is that order.
+  /// neither. Favourites-only keeps the recommended order; a chosen order is
+  /// that order.
   bool get isRandomListing =>
-      order == StoreOrder.recommended && !favoritesOnly && !inStockOnly;
+      order == StoreOrder.recommended && !favoritesOnly;
 
   @override
   bool operator ==(Object other) =>
       other is StoreQuery &&
       other.text == text &&
       other.categoryId == categoryId &&
-      other.inStockOnly == inStockOnly &&
       other.favoritesOnly == favoritesOnly &&
       other.order == order;
 
   @override
   int get hashCode =>
-      Object.hash(text, categoryId, inStockOnly, favoritesOnly, order);
+      Object.hash(text, categoryId, favoritesOnly, order);
 }
 
 /// One product category the Store can be narrowed to.

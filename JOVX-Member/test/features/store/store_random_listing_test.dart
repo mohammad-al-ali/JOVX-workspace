@@ -185,8 +185,8 @@ void main() {
       expect(_ids(store), ['m1', 'm2']);
     });
 
-    test('a category with a search text is random too, and the stock filter '
-        'or favourites keep the recommended order', () async {
+    test('a category with a search text is random too, and '
+        'favourites keep the recommended order', () async {
       await store.open();
       for (final query in [
         opening.withCategory('c1').withText('قهوة'),
@@ -194,10 +194,6 @@ void main() {
         await store.show(query);
         expect(source.asked.last.$3, isNotNull, reason: '$query');
       }
-      await store.show(
-        opening.withFilters(inStockOnly: true, order: StoreOrder.recommended),
-      );
-      expect(source.asked.last.$3, isNull);
       await store.show(mine);
       expect(source.asked.last.$3, isNull);
     });
@@ -207,8 +203,7 @@ void main() {
       for (final other in [
         mine,
         discounts,
-        opening.withFilters(inStockOnly: true, order: StoreOrder.recommended),
-        opening.withFilters(inStockOnly: false, order: StoreOrder.highestPoints),
+        opening.withOrder(StoreOrder.highestPoints),
       ]) {
         await store.show(other);
         expect(source.asked.last.$1, other);

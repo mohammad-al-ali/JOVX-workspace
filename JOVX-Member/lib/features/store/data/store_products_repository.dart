@@ -125,14 +125,12 @@ class StoreProductsRepository
     int? seed,
   ) async {
     final text = query.text.isEmpty ? null : query.text;
-    final inStock = query.inStockOnly ? true : null;
     if (query.favoritesOnly || (signedIn?.call() ?? false)) {
       try {
         return await _client.catalogController.memberProducts(
           q: text,
           categoryId: query.categoryId,
           storeId: storeId,
-          inStock: inStock,
           favouritesOnly: query.favoritesOnly ? true : null,
           sort: seed != null
               ? spring.MemberProductsSort.random
@@ -159,7 +157,6 @@ class StoreProductsRepository
       q: text,
       categoryId: query.categoryId,
       storeId: storeId,
-      inStock: inStock,
       sort: seed != null
           ? spring.PublicSearchSort.random
           : switch (query.order) {

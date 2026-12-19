@@ -92,7 +92,7 @@ void main() {
     StoreFilterState? closed;
     await open(
       tester,
-      initial: const StoreFilterState(order: StoreOrder.biggestDiscount, inStockOnly: true),
+      initial: const StoreFilterState(order: StoreOrder.biggestDiscount),
       onClosed: (v) => closed = v,
     );
 
@@ -102,7 +102,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(closed?.order, StoreOrder.recommended);
-    expect(closed?.inStockOnly, isFalse);
   });
 
   for (final scale in [1.0, 2.0]) {

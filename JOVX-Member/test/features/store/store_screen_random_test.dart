@@ -238,22 +238,6 @@ void main() {
       expect(lastList(server).containsKey('seed'), isFalse);
     });
 
-    testWidgets('$who: the stock filter keeps the recommended order, no seed', (
-      tester,
-    ) async {
-      final server = await pump(tester, member: member);
-
-      await tester.tap(find.byKey(const Key('store-filter')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('store-filter-in-stock')));
-      await tester.tap(find.text('عرض النتائج'));
-      await tester.pumpAndSettle();
-
-      expect(lastList(server)['inStock'], true);
-      expect(lastList(server)['sort'], 'RECOMMENDED');
-      expect(lastList(server).containsKey('seed'), isFalse);
-    });
-
     testWidgets("$who: Home's biggest discounts request keeps its sort, no "
         'seed', (tester) async {
       final server = await pump(tester, member: member);

@@ -197,10 +197,7 @@ void main() {
     expect(mine.withFavoritesOnly(false), opening);
     expect(mine == opening, isFalse);
     expect(
-      mine.withText('قهوة').withCategory('c1').withFilters(
-        inStockOnly: true,
-        order: StoreOrder.highestPoints,
-      ).favoritesOnly,
+      mine.withText('قهوة').withCategory('c1').withOrder(StoreOrder.highestPoints).favoritesOnly,
       isTrue,
       reason: 'the other choices keep it',
     );

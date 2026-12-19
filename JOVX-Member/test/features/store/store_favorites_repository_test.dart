@@ -111,7 +111,7 @@ void main() {
       );
 
       final page = await repository.products(
-        const StoreQuery(text: 'قهوة', categoryId: 'c1', inStockOnly: true),
+        const StoreQuery(text: 'قهوة', categoryId: 'c1'),
         offset: 20,
       );
 
@@ -121,7 +121,7 @@ void main() {
       expect(sent['q'], 'قهوة');
       expect(sent['categoryId'], 'c1');
       expect(sent['storeId'], 's1');
-      expect(sent['inStock'], true);
+      expect(sent.containsKey('inStock'), false, reason: 'no stock filter');
       expect(sent['sort'], 'RECOMMENDED');
       expect(sent['offset'], 20);
       expect(sent['limit'], 20);
