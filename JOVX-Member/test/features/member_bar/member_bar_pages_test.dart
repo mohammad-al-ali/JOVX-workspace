@@ -21,7 +21,6 @@ import 'package:jovx_flutter_clean/features/app_update/presentation/app_update_s
 import 'package:jovx_flutter_clean/features/catalog/data/catalog_repository.dart';
 import 'package:jovx_flutter_clean/features/family/presentation/family_screen.dart';
 import 'package:jovx_flutter_clean/features/home/domain/home_offer.dart';
-import 'package:jovx_flutter_clean/features/home/presentation/home_discounts_screen.dart';
 import 'package:jovx_flutter_clean/features/member_location/domain/member_location_repository.dart';
 import 'package:jovx_flutter_clean/features/member_location/domain/member_place.dart';
 import 'package:jovx_flutter_clean/features/member_location/presentation/member_location_controller.dart';
@@ -98,7 +97,6 @@ final Map<String, Widget Function(JovxController)> memberPages = {
   'app update': (c) => const AppUpdateScreen(version: _version),
   'points': (c) => PointsScreen(controller: c),
   'points history': (c) => PointsScreen(controller: c, historyOnly: true),
-  'home discounts': (c) => HomeDiscountsScreen(appController: c),
   'product details': (c) => ProductDetailsScreen(
     offer: HomeOffer(
       id: 'p1',
