@@ -234,7 +234,8 @@ public class CatalogService {
     var store = partners.listedStores().stream().filter(st -> st.id().equals(storeId)).findFirst()
         .orElseThrow(() -> fail(Kind.NOT_FOUND, "STORE_NOT_FOUND"));
     var products = repository.storeProducts(storeId).stream()
-        .filter(p -> Rules.visibleToMembers(p, true, true)).toList();
+        .filter(p -> Rules.visibleToMembers(p, true, true))
+        .filter(p -> !(p.stockTracked() && (p.stock() == null || p.stock() == 0))).toList();
     return publicViews(products.stream()
         .map(p -> new SearchHit(p, Rules.effectiveMemberPrice(p, store.minimumDiscountPercent()))).toList(),
         Map.of(store.id(), store), null);
@@ -299,8 +300,16 @@ public class CatalogService {
       // Ranked here, not by the database: the whole filtered list in today's order, then the asked page of it.
       var keys = repository.searchKeys(ids, minimums, pointsPercents, q, matching);
       long day = PartnerTime.today(clock).toEpochDay();
-      var ranked = order == ProductSort.RANDOM ? RandomProducts.order(keys, partners.dailyOrder(cityId), day, seed)
+      var ranked = order == ProductSort.RANDOM ? RandomProducts.order(keys, partners.dailyOrder(cityId), seed)
           : RecommendedProducts.order(keys, partners.dailyOrder(cityId), day);
+      // With a text: name matches, then description-only matches, then store-name-only matches, each group
+      // keeping the ranked order.
+      var textRanks = repository.textRanks(ids, minimums, pointsPercents, q, matching);
+      if (!textRanks.isEmpty()) {
+        var byText = new ArrayList<>(ranked);
+        byText.sort(Comparator.comparingInt(id -> textRanks.getOrDefault(id, 0)));
+        ranked = byText;
+      }
       var wanted = ranked.subList(Math.min(from, ranked.size()), Math.min(from + size, ranked.size()));
       var found = new HashMap<UUID, SearchHit>();
       for (var hit : repository.hits(ids, minimums, wanted)) found.put(hit.product().id(), hit);

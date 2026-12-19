@@ -82,7 +82,7 @@ class CatalogRandomSearchTest {
   @Test
   void theAskedPageOfTodaysRandomOrderComesBackInItsOrderWithTheWholeTotal() {
     aStoreWithThirtyProducts();
-    var expected = RandomProducts.order(items, ranked, PartnerTime.today(clock).toEpochDay(), 777);
+    var expected = RandomProducts.order(items, ranked, 777);
 
     var page = service.publicSearch(null, null, CITY, null, null, null, null, "RANDOM", "777", 4, 9);
 
@@ -112,9 +112,14 @@ class CatalogRandomSearchTest {
 
     var other = ids(service.publicSearch(null, null, null, null, null, null, null, "RANDOM", "12346", 0, 50));
     assertNotEquals(whole, other);
-    assertEquals(whole.subList(0, 10), other.subList(0, 10),
-        "the gold partner's ten take the featured places whatever the seed");
-    assertNotEquals(whole.subList(10, 30), other.subList(10, 30), "the rest follows the seed");
+    for (var list : List.of(whole, other)) {
+      assertTrue(list.subList(0, 4).stream().allMatch(id -> id.getLeastSignificantBits() <= 10),
+          "four gold products first");
+      assertTrue(list.subList(4, 8).stream().allMatch(id -> id.getLeastSignificantBits() > 10),
+          "then four regular ones");
+    }
+    assertNotEquals(whole.subList(0, 4), other.subList(0, 4), "the front follows the seed");
+    assertNotEquals(whole.subList(8, 30), other.subList(8, 30), "the rest follows the seed");
     assertEquals(product(30), whole.getLast(), "the only product out of stock is last");
   }
 
@@ -176,7 +181,7 @@ class CatalogRandomSearchTest {
   @Test
   void aHiddenProductIsSkippedButTheTotalStillCountsTheRanking() {
     aStoreWithThirtyProducts();
-    var expected = RandomProducts.order(items, ranked, PartnerTime.today(clock).toEpochDay(), 3);
+    var expected = RandomProducts.order(items, ranked, 3);
     when(repository.hits(anyList(), anyList(), anyCollection())).thenAnswer(call -> {
       Collection<UUID> ids = call.getArgument(2);
       var found = new ArrayList<SearchHit>();

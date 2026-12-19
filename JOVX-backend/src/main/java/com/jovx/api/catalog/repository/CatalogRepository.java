@@ -25,6 +25,12 @@ public final class CatalogRepository {
    * The discount percent as an exact sort key: saving x 10^30 / price, whole part. Prices are at most
    * 10^12, so two different percents never share a key (plain numeric division keeps about 16 digits).
    */
+  /**
+   * Where a product matched the (normalized) text: 0 by its own name, 1 by its description only, 2 only through its
+   * store's name. Takes the same pattern twice, as the last arguments before the page.
+   */
+  private static final String TEXT_RANK =
+      "CASE WHEN jovx_ar_norm(name) LIKE ? THEN 0 WHEN jovx_ar_norm(description) LIKE ? THEN 1 ELSE 2 END";
   private static final String PERCENT_KEY =
       "div((price_amount-member_price)::numeric*1000000000000000000000000000000,price_amount::numeric)";
   private final JdbcTemplate jdbc;
@@ -102,9 +108,12 @@ public final class CatalogRepository {
       case RECOMMENDED, RANDOM -> throw new IllegalArgumentException(q.sort() + " is ranked by the service: searchKeys");
     };
     var args = matching.args();
+    // With a text: name matches, then description-only matches, then matches through the store's name only.
+    String textFirst = "";
+    if (!q.text().isEmpty()) { textFirst = TEXT_RANK + ","; args.add(like(q.text())); args.add(like(q.text())); }
     args.add(q.limit()); args.add(q.offset());
     String sql = matching.with() + " SELECT " + PRODUCT_COLUMNS + ",member_price,COUNT(*) OVER()" + matching.from()
-        + " ORDER BY " + order + ",id LIMIT ? OFFSET ?";
+        + " ORDER BY " + textFirst + order + ",id LIMIT ? OFFSET ?";
     long[] total = {0};
     var hits = jdbc.query(sql, (r, i) -> {
       total[0] = r.getLong(21);
@@ -126,6 +135,24 @@ public final class CatalogRepository {
             + "(stock_tracked AND COALESCE(stock,0)=0)" + matching.from(),
         (r, i) -> new RecommendedProducts.Item(uuid(r, 1), uuid(r, 2), uuid(r, 3), r.getTimestamp(4).toInstant(),
             r.getBoolean(5)), matching.args().toArray());
+  }
+
+  /**
+   * For everything {@link #searchKeys} finds with the same filters: 0 when the product's own name contains the text,
+   * 1 when only its description does, 2 when only its store's name does. Empty without a text. The service puts
+   * the groups in that order in the recommended and random orders, as {@link #search} does for the other orders.
+   */
+  public Map<UUID, Integer> textRanks(List<UUID> stores, List<java.math.BigDecimal> minimums,
+      List<Integer> pointsPercents, ProductSearch q, Collection<UUID> storesMatchingText) {
+    if (q.text().isEmpty()) return Map.of();
+    var matching = matching(stores, minimums, pointsPercents, q, storesMatchingText);
+    var args = matching.args();
+    // The rank is in the select list, so its two patterns come right after the three of the WITH clause.
+    args.add(3, like(q.text())); args.add(3, like(q.text()));
+    var ranks = new HashMap<UUID, Integer>();
+    jdbc.query(matching.with() + " SELECT id," + TEXT_RANK + matching.from(),
+        (r, i) -> { ranks.put(uuid(r, 1), r.getInt(2)); return null; }, args.toArray());
+    return ranks;
   }
 
   /**
@@ -153,10 +180,15 @@ public final class CatalogRepository {
             + " SELECT " + PRODUCT_COLUMNS + ",member_price FROM (SELECT p.*,"
             + " COALESCE(p.member_price_amount,round(p.price_amount*(100-s.minimum)/100)::bigint) AS member_price"
             + " FROM products p JOIN s ON s.store_id=p.store_id::text"
-            + " WHERE p.deleted_at IS NULL AND p.review_status='APPROVED' AND p.published AND p.id::text = ANY(?)) x",
+            + " WHERE p.deleted_at IS NULL AND p.review_status='APPROVED' AND p.published"
+            + " AND NOT (p.stock_tracked AND COALESCE(p.stock,0)=0) AND p.id::text = ANY(?)) x",
         (r, i) -> new SearchHit(PRODUCT.mapRow(r, i), r.getLong(20)),
         stores.stream().map(UUID::toString).toArray(String[]::new), minimums.toArray(java.math.BigDecimal[]::new),
         products.stream().map(UUID::toString).toArray(String[]::new));
+  }
+
+  private static String like(String text) {
+    return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
   }
 
   /** The stores, the computed columns and the filters of a public search; the caller adds what it selects. */
@@ -168,15 +200,18 @@ public final class CatalogRepository {
     args.add(stores.stream().map(UUID::toString).toArray(String[]::new));
     args.add(minimums.toArray(java.math.BigDecimal[]::new));
     args.add(pointsPercents.toArray(Integer[]::new));
-    var where = new StringBuilder(" WHERE p.deleted_at IS NULL AND p.review_status='APPROVED' AND p.published");
+    // A product out of stock is not shown to members and visitors anywhere (owner decision 2026-12-19): it is out of
+    // every list, total and page, and is back when it is back in stock. Untracked stock counts as in stock.
+    var where = new StringBuilder(" WHERE p.deleted_at IS NULL AND p.review_status='APPROVED' AND p.published"
+        + " AND NOT (p.stock_tracked AND COALESCE(p.stock,0)=0)");
     if (q.categoryId() != null) { where.append(" AND p.category_id=?"); args.add(q.categoryId().toString()); }
-    if (q.inStockOnly()) where.append(" AND NOT (p.stock_tracked AND COALESCE(p.stock,0)=0)");
+    // q.inStockOnly() asks for what is always the case now.
     if (q.favouritesOf() != null) {
       where.append(" AND EXISTS (SELECT 1 FROM product_favourites f WHERE f.account_id=? AND f.product_id=p.id)");
       args.add(q.favouritesOf().toString());
     }
     if (!q.text().isEmpty()) {
-      String like = "%" + q.text().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+      String like = like(q.text());
       where.append(" AND (jovx_ar_norm(p.name) LIKE ? OR jovx_ar_norm(p.description) LIKE ?");
       args.add(like); args.add(like);
       if (!storesMatchingText.isEmpty()) {
