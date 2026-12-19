@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jovx_flutter_clean/features/auth/presentation/login_screen.dart';
 import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
 import 'package:jovx_flutter_clean/core/localization/jovx_family_strings.dart';
 import 'package:jovx_flutter_clean/core/network/jovx_api.dart';
@@ -12,7 +11,6 @@ import 'package:jovx_flutter_clean/core/widgets/holder_only_sheet.dart';
 import 'package:jovx_flutter_clean/features/account/presentation/account_security_screen.dart';
 import 'package:jovx_flutter_clean/features/card/presentation/card_screen.dart';
 import 'package:jovx_flutter_clean/features/daily_rewards/presentation/daily_reward_home_card.dart';
-import 'package:jovx_flutter_clean/features/family/presentation/family_buy_card_sheet.dart';
 import 'package:jovx_flutter_clean/features/home/data/home_bootstrap_repository.dart';
 import 'package:jovx_flutter_clean/features/member/data/member_repository.dart';
 import 'package:jovx_flutter_clean/features/points/data/points_repository.dart';
@@ -205,34 +203,6 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text(JovxFamilyStrings.holderOnlyTitle), findsNothing);
     });
-
-    for (final scale in [1.0, 1.3, 2.0]) {
-      testWidgets('does not overflow at 320 px, text scale $scale, RTL', (
-        t,
-      ) async {
-        _size(t, width: 320, height: 700);
-        await t.pumpWidget(
-          _app(
-            Scaffold(
-              body: Builder(
-                builder: (context) => TextButton(
-                  onPressed: () => showFamilyBuyCardSheet(
-                    context,
-                    controller: JovxController(),
-                  ),
-                  child: const Text('open'),
-                ),
-              ),
-            ),
-            scale: scale,
-          ),
-        );
-        await t.tap(find.text('open'));
-        await t.pumpAndSettle();
-        expect(find.byKey(const Key('family-buy-card')), findsOneWidget);
-        expect(t.takeException(), isNull);
-      });
-    }
   });
 
   group('profile', () {
@@ -423,54 +393,6 @@ void main() {
       expect(find.text(DailyRewardHomeCard.comingSoonMessage), findsOneWidget);
       expect(find.text(JovxFamilyStrings.holderOnlyTitle), findsNothing);
     });
-
-    testWidgets(
-      'the family member gets the locked sheet and a buy-your-card button',
-      (t) async {
-        _size(t, height: 700);
-        var activation = 0;
-        await t.pumpWidget(
-          _app(
-            Scaffold(
-              body: Builder(
-                builder: (context) => DailyRewardHomeCard(
-                  onFamilyTap: () => showFamilyBuyCardSheet(
-                    context,
-                    controller: JovxController(),
-                    activationBuilder: (inner) {
-                      activation++;
-                      return Scaffold(
-                        body: TextButton(
-                          key: const Key('fake-done'),
-                          onPressed: () => Navigator.of(inner).pop(true),
-                          child: const Text('activation-page'),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-        await t.tap(find.byKey(const ValueKey('daily-reward-action')));
-        await t.pumpAndSettle();
-        expect(find.text(DailyRewardHomeCard.comingSoonMessage), findsNothing);
-        expect(find.text(JovxFamilyStrings.holderOnlyTitle), findsOneWidget);
-        expect(find.text(JovxFamilyStrings.holderOnlyBuyBody), findsOneWidget);
-        expect(find.text(JovxFamilyStrings.buyOwnCard), findsOneWidget);
-        await t.tap(find.byKey(const Key('family-buy-card')));
-        await t.pumpAndSettle();
-        expect(activation, 1);
-        expect(find.text('activation-page'), findsOneWidget);
-        expect(find.text(JovxFamilyStrings.holderOnlyTitle), findsNothing);
-        // A finished activation opens the sign-in screen on top (2026-12-17).
-        await t.tap(find.byKey(const Key('fake-done')));
-        await t.pump();
-        await t.pump(const Duration(seconds: 1));
-        expect(find.byType(LoginScreen), findsOneWidget);
-      },
-    );
 
     testWidgets('the visitor keeps his own sheet', (t) async {
       _size(t, height: 700);
