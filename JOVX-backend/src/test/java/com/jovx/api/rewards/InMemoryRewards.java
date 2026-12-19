@@ -26,6 +26,14 @@ public final class InMemoryRewards {
   public Map<UUID, Scan> scans = new LinkedHashMap<>();
   public List<Audit> audits = new ArrayList<>();
 
+  /** Empties every table (for a test that keeps one instance across tests). */
+  public void clear() {
+    products = new LinkedHashMap<>();
+    reservations = new LinkedHashMap<>();
+    scans = new LinkedHashMap<>();
+    audits = new ArrayList<>();
+  }
+
   /** Wires every repository method to these tables. */
   public InMemoryRewards install(RewardsRepository repository) {
     doAnswer(i -> products.put(i.<Product>getArgument(0).id(), i.getArgument(0))).when(repository).insertProduct(any());
