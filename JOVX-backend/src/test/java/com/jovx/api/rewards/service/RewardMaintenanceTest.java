@@ -21,8 +21,8 @@ class RewardMaintenanceTest extends RewardsFixture {
 
   @BeforeEach
   void jobs() {
-    expiry = new RewardExpiry(repository, events, db.transactions(), clock, true);
-    reminders = new RewardReminders(repository, events, db.transactions(), clock, true);
+    expiry = new RewardExpiry(repository, locks, events, db.transactions(), clock, true);
+    reminders = new RewardReminders(repository, locks, events, db.transactions(), clock, true);
     erasure = new RewardsErasureService(repository);
     product = product("سماعة", 500, 2, Visibility.PUBLISHED);
   }
@@ -85,7 +85,7 @@ class RewardMaintenanceTest extends RewardsFixture {
 
   @Test
   void aSwitchedOffJobDoesNothingWhenScheduled() {
-    var off = new RewardExpiry(repository, events, db.transactions(), clock, false);
+    var off = new RewardExpiry(repository, locks, events, db.transactions(), clock, false);
     reservation(member, product, Instant.parse("2026-01-18T10:00:00Z"));
     off.scheduled();
     assertEquals(2, stored(product).stock());
@@ -165,5 +165,81 @@ class RewardMaintenanceTest extends RewardsFixture {
 
   private void tx(Runnable work) {
     db.transactions().executeWithoutResult(s -> work.run());
+  }
+
+  // ---- lock order and paging past failures ----
+
+  @Test
+  void expiringHoldsTheMemberBeforeTheReservationThenTheProductThenTheNotice() {
+    var r = reservation(member, product, Instant.parse("2026-09-18T10:00:00Z"));
+    clock.now = r.expiresAt();
+
+    assertEquals(1, expiry.run());
+
+    var order = inOrder(repository, members, erased, notifier);
+    order.verify(repository).expired(any(), isNull(), eq(RewardExpiry.BATCH));
+    order.verify(members).hold(member);
+    order.verify(erased).erased(member);
+    order.verify(repository).lockReservation(r.id());
+    order.verify(repository).lockProduct(product.id());
+    order.verify(notifier).notify(eq(member), eq(Notifier.REWARD_EXPIRED), any(), any(), any(), any());
+  }
+
+  @Test
+  void remindingHoldsTheMemberBeforeTheReservationAndTheNotice() {
+    var r = reservation(member, product, Instant.parse("2026-09-18T10:00:00Z"));
+    clock.now = Instant.parse("2026-12-17T10:00:00Z");
+
+    assertEquals(1, reminders.run());
+
+    var order = inOrder(members, erased, repository, notifier);
+    order.verify(members).hold(member);
+    order.verify(erased).erased(member);
+    order.verify(repository).lockReservation(r.id());
+    order.verify(notifier).notify(eq(member), eq(Notifier.REWARD_REMINDER), any(), any(), any(), any());
+  }
+
+  @Test
+  void aReservationOfAnErasedMemberIsLeftAlone() {
+    var r = reservation(member, product, Instant.parse("2026-09-18T10:00:00Z"));
+    clock.now = r.expiresAt();
+    when(erased.erased(member)).thenReturn(true);
+
+    assertEquals(0, expiry.run());
+
+    verify(repository, never()).lockReservation(any());
+    assertEquals(Status.READY, stored(r.id()).status());
+  }
+
+  @Test
+  void aWholeBatchOfFailingReservationsDoesNotKeepTheLaterDueOnesFromExpiring() {
+    var bad = UUID.randomUUID();
+    var first = Instant.parse("2026-01-18T10:00:00Z");
+    for (int i = 0; i < RewardExpiry.BATCH + 5; i++) reservation(bad, product, first.plusSeconds(i));
+    var good = reservation(member, product, Instant.parse("2026-01-19T10:00:00Z"));
+    when(notifier.notify(eq(bad), any(), any(), any(), any(), any())).thenThrow(new IllegalStateException("push down"));
+
+    assertEquals(1, expiry.run());
+
+    assertEquals(Status.EXPIRED, stored(good.id()).status());
+    assertEquals(RewardExpiry.BATCH + 5, db.reservations.values().stream()
+        .filter(r -> r.memberAccount().equals(bad) && r.status() == Status.READY).count(),
+        "the failing ones rolled back and wait for the next run");
+    assertEquals(0, db.reservations.values().stream().filter(r -> r.status() == Status.EXPIRED
+        && r.memberAccount().equals(bad)).count());
+  }
+
+  @Test
+  void aWholeBatchOfFailingRemindersDoesNotKeepTheLaterDueOnesFromBeingReminded() {
+    var bad = UUID.randomUUID();
+    var first = Instant.parse("2026-09-18T10:00:00Z");
+    for (int i = 0; i < RewardReminders.BATCH + 5; i++) reservation(bad, product, first.plusSeconds(i));
+    var good = reservation(member, product, Instant.parse("2026-09-19T10:00:00Z"));
+    clock.now = Instant.parse("2026-12-17T10:00:00Z");
+    when(notifier.notify(eq(bad), any(), any(), any(), any(), any())).thenThrow(new IllegalStateException("push down"));
+
+    assertEquals(1, reminders.run());
+
+    assertNotNull(stored(good.id()).reminderSentAt());
   }
 }

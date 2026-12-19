@@ -1,6 +1,7 @@
 package com.jovx.api.rewards.repository;
 
 import com.jovx.api.rewards.model.RewardModels.*;
+import com.jovx.api.rewards.model.RewardRules;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -15,8 +16,23 @@ import org.springframework.stereotype.Repository;
 /**
  * Points store tables only (V43). Every time is UTC; days are Damascus calendar days computed by the caller.
  *
- * <p>Lock order of the module, which every caller keeps: reservation, then product, then (outside this class) the
- * member's points account. A reservation being made takes the product first and has no earlier reservation to lock.
+ * <p><b>Lock order of the module.</b> Every flow takes the locks it needs in this order and never goes back up:
+ * <ol>
+ *   <li>The member's advisory lock {@code member-account:<id>} (membership module): taken shared by every writer for
+ *       the member ({@code MemberRecords.hold}, {@code MemberScans.holdForSale}) and exclusive by the account deletion.
+ *   <li>The member's {@code users} row: FOR UPDATE by the session check of the member's own commands
+ *       ({@code ActorAccess.requireRole}), FOR KEY SHARE by {@code ErasedAccounts.erased} and by the notifier (which
+ *       calls it), FOR NO KEY UPDATE by the deletion. Flows that act on a member but are not the member's own command
+ *       (cancel, expire, remind, deliver) take it with {@code erased} before any row below, because the notice they
+ *       raise at the end would otherwise take it after the product and wait for a reservation that holds it first.
+ *   <li>The request advisory lock ({@link #lockRequest}).
+ *   <li>The reservation row ({@link #lockReservation}, {@link #lockReady} in id order).
+ *   <li>The product row ({@link #lockProduct}; several in id order).
+ *   <li>The member's points account (points module, outside this class).
+ * </ol>
+ * The staff's own {@code users} row (the permission check) comes before all of these and is a different row from any
+ * member's. A flow reads what it needs to know about the member (for a reservation: who the member is) without a lock,
+ * takes the member-level locks, then locks the rows and re-checks the state under the lock.
  */
 @Repository
 @Profile("local-postgres")
@@ -212,17 +228,42 @@ public class RewardsRepository {
         ts(now), by == null ? null : by.toString(), reason, id.toString());
   }
 
-  /** READY reservations whose deadline has passed, soonest first: the expiry job's work list. */
-  public List<UUID> expiredIds(Instant now, int limit) {
-    return jdbc.queryForList("SELECT id FROM reward_reservations WHERE status='READY' AND expires_at<=?"
-        + " ORDER BY expires_at,id LIMIT ?", String.class, ts(now), limit).stream().map(UUID::fromString).toList();
+  /**
+   * READY reservations whose deadline has passed, soonest first: the expiry job's work list, read without a lock. It
+   * is paged by keyset: pass the last row of the previous page as {@code after} (null for the first page), so rows
+   * that keep failing are passed over inside one run instead of being read again.
+   */
+  public List<Reservation> expired(Instant now, Reservation after, int limit) {
+    var sql = new StringBuilder("SELECT " + RESERVATION_COLUMNS
+        + " FROM reward_reservations r WHERE r.status='READY' AND r.expires_at<=?");
+    var args = new ArrayList<Object>(List.of(ts(now)));
+    keyset(sql, args, after);
+    sql.append(" ORDER BY r.expires_at,r.id LIMIT ?");
+    args.add(limit);
+    return jdbc.query(sql.toString(), this::mapReservation, args.toArray());
   }
 
-  /** READY, not yet reminded, not past the deadline, with the last day at most {@code horizon} (a Damascus day) away. */
-  public List<Reservation> remindable(Instant now, LocalDate horizon, int limit) {
-    return jdbc.query("SELECT " + RESERVATION_COLUMNS + " FROM reward_reservations r WHERE r.status='READY'"
-            + " AND r.reminder_sent_at IS NULL AND r.expires_at>? AND r.last_day<=? ORDER BY r.expires_at,r.id LIMIT ?",
-        this::mapReservation, ts(now), java.sql.Date.valueOf(horizon), limit);
+  /**
+   * READY, not yet reminded, not past the deadline, with the last day at most {@code horizon} (a Damascus day) away,
+   * soonest first, paged by keyset like {@link #expired}. The bound on {@code expires_at} says the same as the one on
+   * {@code last_day} (the deadline is the end of the last day), so the partial index on the deadline limits the scan.
+   */
+  public List<Reservation> remindable(Instant now, LocalDate horizon, Reservation after, int limit) {
+    var sql = new StringBuilder("SELECT " + RESERVATION_COLUMNS + " FROM reward_reservations r WHERE r.status='READY'"
+        + " AND r.reminder_sent_at IS NULL AND r.expires_at>? AND r.expires_at<=? AND r.last_day<=?");
+    var args = new ArrayList<Object>(List.of(ts(now), ts(RewardRules.expiresAt(horizon)), java.sql.Date.valueOf(horizon)));
+    keyset(sql, args, after);
+    sql.append(" ORDER BY r.expires_at,r.id LIMIT ?");
+    args.add(limit);
+    return jdbc.query(sql.toString(), this::mapReservation, args.toArray());
+  }
+
+  private static void keyset(StringBuilder sql, List<Object> args, Reservation after) {
+    if (after == null) return;
+    sql.append(" AND (r.expires_at>? OR (r.expires_at=? AND r.id>?))");
+    args.add(ts(after.expiresAt()));
+    args.add(ts(after.expiresAt()));
+    args.add(after.id().toString());
   }
 
   /** True when this call set the mark; false when the reservation was reminded (or closed) already. */
@@ -262,9 +303,10 @@ public class RewardsRepository {
         s.scannedBy().toString(), ts(s.createdAt()), ts(s.expiresAt()));
   }
 
-  public Optional<Scan> lockScan(UUID id) {
+  /** A scan is only read: nothing about it changes at delivery, so it is not locked (the reservation is). */
+  public Optional<Scan> scan(UUID id) {
     return first(jdbc.query("SELECT id,member_account_id,card_id,method,scanned_by,created_at,expires_at"
-        + " FROM reward_pickup_scans WHERE id=? FOR UPDATE", (r, i) -> new Scan(uuid(r.getString(1)),
+        + " FROM reward_pickup_scans WHERE id=?", (r, i) -> new Scan(uuid(r.getString(1)),
         uuid(r.getString(2)), uuid(r.getString(3)), Method.valueOf(r.getString(4)), uuid(r.getString(5)),
         r.getTimestamp(6).toInstant(), r.getTimestamp(7).toInstant()), id.toString()));
   }

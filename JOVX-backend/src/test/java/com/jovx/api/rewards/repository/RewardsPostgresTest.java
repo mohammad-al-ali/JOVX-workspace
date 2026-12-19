@@ -179,7 +179,7 @@ class RewardsPostgresTest {
     var p = product(3, Visibility.PUBLISHED, NOW);
     var scan = new Scan(UUID.randomUUID(), MEMBER, CARD, Method.QR, STAFF, NOW, NOW.plusSeconds(300));
     repository.insertScan(scan);
-    assertEquals(scan, repository.lockScan(scan.id()).orElseThrow());
+    assertEquals(scan, repository.scan(scan.id()).orElseThrow());
 
     var delivered = reservation(MEMBER, p, NOW);
     repository.markDelivered(delivered.id(), NOW.plusSeconds(5), STAFF, Method.QR, scan.id());
@@ -233,16 +233,19 @@ class RewardsPostgresTest {
     var p = product(5, Visibility.PUBLISHED, NOW);
     var due = reservation(MEMBER, p, Instant.parse("2026-01-10T10:00:00Z"));
     var fresh = reservation(MEMBER, p, NOW);
-    assertEquals(List.of(due.id()), repository.expiredIds(NOW, 10));
-    assertEquals(List.of(), repository.expiredIds(due.expiresAt().minusSeconds(1), 10));
-    assertEquals(List.of(due.id()), repository.expiredIds(due.expiresAt(), 10));
+    assertEquals(List.of(due.id()), ids(repository.expired(NOW, null, 10)));
+    assertEquals(List.of(), ids(repository.expired(due.expiresAt().minusSeconds(1), null, 10)));
+    assertEquals(List.of(due.id()), ids(repository.expired(due.expiresAt(), null, 10)));
+    assertEquals(List.of(), ids(repository.expired(NOW, due, 10)), "nothing after the last row");
 
     var horizon = fresh.lastDay().minusDays(RewardRules.REMINDER_DAYS);
-    assertEquals(List.of(), repository.remindable(NOW, horizon.minusDays(1), 10));
-    assertEquals(List.of(fresh.id()), repository.remindable(NOW, horizon.plusDays(3), 10).stream().map(Reservation::id).toList());
+    assertEquals(List.of(), repository.remindable(NOW, horizon.minusDays(1), null, 10));
+    assertEquals(List.of(fresh.id()), ids(repository.remindable(NOW, horizon.plusDays(3), null, 10)));
+    assertEquals(List.of(), ids(repository.remindable(NOW, horizon.plusDays(3), fresh, 10)));
+    assertEquals(List.of(fresh.id()), ids(repository.remindable(NOW, horizon, null, 10)), "the last day itself is in");
     assertTrue(repository.markReminded(fresh.id(), NOW));
     assertFalse(repository.markReminded(fresh.id(), NOW));
-    assertEquals(List.of(), repository.remindable(NOW, horizon.plusDays(3), 10));
+    assertEquals(List.of(), repository.remindable(NOW, horizon.plusDays(3), null, 10));
   }
 
   @Test
@@ -271,6 +274,10 @@ class RewardsPostgresTest {
       pool.shutdownNow();
     }
     assertEquals(0, repository.product(p.id()).orElseThrow().stock());
+  }
+
+  static List<UUID> ids(List<Reservation> found) {
+    return found.stream().map(Reservation::id).toList();
   }
 
   static void sleep(long millis) {
@@ -303,8 +310,8 @@ class RewardsPostgresTest {
     repository.clearCancelReasons(MEMBER);
     assertNull(repository.reservation(cancelled.id()).orElseThrow().cancelReason());
     repository.deleteUnusedScans(MEMBER);
-    assertTrue(repository.lockScan(used.id()).isPresent(), "a delivery refers to it");
-    assertTrue(repository.lockScan(unused.id()).isEmpty());
+    assertTrue(repository.scan(used.id()).isPresent(), "a delivery refers to it");
+    assertTrue(repository.scan(unused.id()).isEmpty());
     assertEquals(Status.READY, repository.reservation(theirs.id()).orElseThrow().status());
   }
 
@@ -317,5 +324,74 @@ class RewardsPostgresTest {
     assertEquals(2, jdbc.queryForObject("SELECT count(*) FROM reward_admin_events", Integer.class));
     assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
         () -> repository.audit(null, null, STAFF, "NOTHING", null, NOW));
+  }
+
+  // ---- concurrency (the repository calls of RewardReservationService.reserve, in its order) ----
+
+  /** One transaction as the service runs it: the request, then the product, the reservation and the piece. */
+  UUID reserveOnce(TransactionTemplate tx, UUID productId, UUID owner, UUID requestId) {
+    return tx.execute(s -> {
+      repository.lockRequest(requestId);
+      var earlier = repository.reservationByRequest(requestId);
+      if (earlier.isPresent()) return earlier.get().id();
+      var p = repository.lockProduct(productId).orElseThrow();
+      if (p.stock() < 1) return null;
+      var last = RewardRules.lastDay(NOW, p.pickupMonths());
+      var r = new Reservation(UUID.randomUUID(), requestId, owner, productId, p.name(), p.pointsPrice(),
+          p.pickupPlace(), last, RewardRules.expiresAt(last), Status.READY, NOW, null, null, null, null, null, null,
+          null, null, null);
+      repository.insertReservation(r);
+      repository.takePiece(productId, NOW);
+      return r.id();
+    });
+  }
+
+  /** Runs both calls at the same moment on their own connections and returns their answers. */
+  static List<UUID> inParallel(java.util.concurrent.Callable<UUID> one, java.util.concurrent.Callable<UUID> two)
+      throws Exception {
+    var pool = Executors.newFixedThreadPool(2);
+    var start = new CyclicBarrier(2);
+    try {
+      var results = new ArrayList<Future<UUID>>();
+      for (var call : List.of(one, two))
+        results.add(pool.submit(() -> {
+          start.await(5, TimeUnit.SECONDS);
+          return call.call();
+        }));
+      var answers = new ArrayList<UUID>();
+      for (var f : results) answers.add(f.get(20, TimeUnit.SECONDS));
+      return answers;
+    } finally {
+      pool.shutdownNow();
+    }
+  }
+
+  @Test
+  void twoParallelReservationsForTheLastPieceGiveItToExactlyOne() throws Exception {
+    var p = product(1, Visibility.PUBLISHED, NOW);
+    var tx = new TransactionTemplate(new JdbcTransactionManager(source));
+
+    var answers = inParallel(() -> reserveOnce(tx, p.id(), MEMBER, UUID.randomUUID()),
+        () -> reserveOnce(tx, p.id(), OTHER, UUID.randomUUID()));
+
+    assertEquals(1, answers.stream().filter(Objects::nonNull).count(), "one got the piece, the other found none");
+    assertEquals(0, repository.product(p.id()).orElseThrow().stock());
+    assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM reward_reservations WHERE product_id=?", Integer.class,
+        p.id().toString()));
+  }
+
+  @Test
+  void twoParallelReservationsWithOneRequestIdMakeOneReservationAndTakeOnePiece() throws Exception {
+    var p = product(5, Visibility.PUBLISHED, NOW);
+    var tx = new TransactionTemplate(new JdbcTransactionManager(source));
+    var request = UUID.randomUUID();
+
+    var answers = inParallel(() -> reserveOnce(tx, p.id(), MEMBER, request), () -> reserveOnce(tx, p.id(), MEMBER, request));
+
+    assertNotNull(answers.get(0));
+    assertEquals(answers.get(0), answers.get(1), "the retry is answered with the first reservation");
+    assertEquals(4, repository.product(p.id()).orElseThrow().stock());
+    assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM reward_reservations WHERE request_id=?", Integer.class,
+        request.toString()));
   }
 }

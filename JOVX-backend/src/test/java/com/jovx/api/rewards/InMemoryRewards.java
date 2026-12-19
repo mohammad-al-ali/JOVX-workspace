@@ -123,15 +123,17 @@ public final class InMemoryRewards {
             i.getArgument(3)));
       return null;
     }).when(repository).markCancelled(any(), any(), any(), any());
-    when(repository.expiredIds(any(), anyInt())).thenAnswer(i -> reservations.values().stream()
+    when(repository.expired(any(), any(), anyInt())).thenAnswer(i -> reservations.values().stream()
         .filter(r -> r.status() == Status.READY && !r.expiresAt().isAfter(i.<Instant>getArgument(0)))
-        .sorted(Comparator.comparing(Reservation::expiresAt).thenComparing(Reservation::id))
-        .limit(i.<Integer>getArgument(1)).map(Reservation::id).toList());
-    when(repository.remindable(any(), any(), anyInt())).thenAnswer(i -> reservations.values().stream()
-        .filter(r -> r.status() == Status.READY && r.reminderSentAt() == null
-            && r.expiresAt().isAfter(i.<Instant>getArgument(0)) && !r.lastDay().isAfter(i.<LocalDate>getArgument(1)))
+        .filter(r -> afterKey(r, i.getArgument(1)))
         .sorted(Comparator.comparing(Reservation::expiresAt).thenComparing(Reservation::id))
         .limit(i.<Integer>getArgument(2)).toList());
+    when(repository.remindable(any(), any(), any(), anyInt())).thenAnswer(i -> reservations.values().stream()
+        .filter(r -> r.status() == Status.READY && r.reminderSentAt() == null
+            && r.expiresAt().isAfter(i.<Instant>getArgument(0)) && !r.lastDay().isAfter(i.<LocalDate>getArgument(1)))
+        .filter(r -> afterKey(r, i.getArgument(2)))
+        .sorted(Comparator.comparing(Reservation::expiresAt).thenComparing(Reservation::id))
+        .limit(i.<Integer>getArgument(3)).toList());
     when(repository.markReminded(any(), any())).thenAnswer(i -> {
       var r = reservations.get(i.<UUID>getArgument(0));
       if (r.status() != Status.READY || r.reminderSentAt() != null) return false;
@@ -158,10 +160,17 @@ public final class InMemoryRewards {
       return null;
     }).when(repository).deleteUnusedScans(any());
     doAnswer(i -> scans.put(i.<Scan>getArgument(0).id(), i.getArgument(0))).when(repository).insertScan(any());
-    when(repository.lockScan(any())).thenAnswer(i -> Optional.ofNullable(scans.get(i.<UUID>getArgument(0))));
+    when(repository.scan(any())).thenAnswer(i -> Optional.ofNullable(scans.get(i.<UUID>getArgument(0))));
     doAnswer(i -> audits.add(new Audit(i.getArgument(0), i.getArgument(1), i.getArgument(2), i.getArgument(3),
         i.getArgument(4)))).when(repository).audit(any(), any(), any(), any(), any(), any());
     return this;
+  }
+
+  /** The keyset of the SQL: after the cursor row in (expiresAt, id) order; no cursor means from the start. */
+  private static boolean afterKey(Reservation r, Reservation after) {
+    if (after == null) return true;
+    int byTime = r.expiresAt().compareTo(after.expiresAt());
+    return byTime > 0 || (byTime == 0 && r.id().compareTo(after.id()) > 0);
   }
 
   private ReservationPage page(ReservationFilter f, int offset, int limit) {

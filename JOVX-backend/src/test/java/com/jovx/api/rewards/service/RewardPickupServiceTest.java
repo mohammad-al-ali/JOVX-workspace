@@ -34,7 +34,7 @@ class RewardPickupServiceTest extends RewardsFixture {
 
   @BeforeEach
   void aScannableMember() {
-    service = new RewardPickupService(repository, admin, scans, accounts, events, views, db.transactions(), clock);
+    service = new RewardPickupService(repository, admin, scans, locks, accounts, events, views, db.transactions(), clock);
     when(scans.consumeQr(any(), any())).thenReturn(Optional.empty());
     when(scans.consumeQr(eq(QR), any())).thenReturn(Optional.of(holder(true, true)));
     when(scans.consumeQr(eq(OFFLINE), any())).thenReturn(Optional.of(holder(true, true)));
@@ -207,5 +207,24 @@ class RewardPickupServiceTest extends RewardsFixture {
     repository.markExpired(expired.id(), START);
     fails(Kind.CONFLICT, "REWARD_CANCELLED", () -> service.deliver(actor, session, scan, cancelled.id()));
     fails(Kind.CONFLICT, "REWARD_EXPIRED", () -> service.deliver(actor, session, scan, expired.id()));
+  }
+
+  // ---- lock order (RewardsRepository documents it) ----
+
+  @Test
+  void deliveringHoldsTheMemberBeforeItLocksTheReservationAndNeverLocksTheScan() {
+    var r = reservation(member, product, START.minusSeconds(86_400));
+    var scan = scanned();
+    clearInvocations(repository, scans, erased);
+
+    service.deliver(actor, session, scan, r.id());
+
+    var order = inOrder(repository, scans, erased, notifier);
+    order.verify(repository).scan(scan);
+    order.verify(scans).holdForSale(cardId);
+    order.verify(erased).erased(member);
+    order.verify(repository).lockReservation(r.id());
+    order.verify(repository).markDelivered(eq(r.id()), any(), eq(actor), any(), eq(scan));
+    order.verify(notifier).notify(eq(member), eq(Notifier.REWARD_DELIVERED), any(), any(), any(), any());
   }
 }

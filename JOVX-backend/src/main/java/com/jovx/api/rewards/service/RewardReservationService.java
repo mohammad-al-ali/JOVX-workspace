@@ -2,6 +2,7 @@ package com.jovx.api.rewards.service;
 
 import com.jovx.api.common.DomainException;
 import com.jovx.api.common.DomainException.Kind;
+import com.jovx.api.membership.api.MemberRecords;
 import com.jovx.api.membership.api.MemberStanding;
 import com.jovx.api.points.api.PointsDebits;
 import com.jovx.api.rewards.dto.RewardDtos.*;
@@ -20,8 +21,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * The card holder's side of the points store: reserve one piece of a product, and read the own reservations.
  *
  * <p>A reservation is ONE transaction: the product row is locked, one piece is taken, the reservation is stored and the
- * points are debited, all together or not at all. Lock order: account (the session re-check), the request, the product,
- * the points account. Only the card holder (MEMBER) reserves; a family account is refused with its own error.
+ * points are debited, all together or not at all. Lock order (the module's, written in {@code RewardsRepository}): the
+ * member's advisory lock, the member's account row (the session re-check), the request, the product, the points
+ * account. Only the card holder (MEMBER) reserves; a family account is refused with its own error.
  */
 @Service
 @Profile("local-postgres")
@@ -31,6 +33,7 @@ public class RewardReservationService {
   private final RewardsRepository repository;
   private final ActorAccess actors;
   private final MemberStanding standing;
+  private final MemberRecords members;
   private final PointsDebits points;
   private final RewardViews views;
   private final RewardEvents events;
@@ -38,11 +41,12 @@ public class RewardReservationService {
   private final Clock clock;
 
   public RewardReservationService(RewardsRepository repository, ActorAccess actors, MemberStanding standing,
-      PointsDebits points, RewardViews views, RewardEvents events,
+      MemberRecords members, PointsDebits points, RewardViews views, RewardEvents events,
       @Qualifier("rewardsTransactions") TransactionTemplate tx, Clock clock) {
     this.repository = repository;
     this.actors = actors;
     this.standing = standing;
+    this.members = members;
     this.points = points;
     this.views = views;
     this.events = events;
@@ -59,7 +63,10 @@ public class RewardReservationService {
   public RewardReservationView reserve(UUID actor, UUID sid, String role, ReserveRequest request) {
     if ("FAMILY_MEMBER".equals(role)) throw fail(Kind.FORBIDDEN, "REWARD_FAMILY_NOT_ALLOWED");
     return tx.execute(s -> {
+      // Held before the account row that the session check locks: a deletion of the member takes them in that order.
+      boolean member = members.hold(actor);
       actors.requireRole(actor, sid, "MEMBER");
+      if (!member) throw fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND");
       repository.lockRequest(request.requestId());
       var earlier = repository.reservationByRequest(request.requestId());
       if (earlier.isPresent()) {

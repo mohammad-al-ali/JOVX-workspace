@@ -33,6 +33,7 @@ public class RewardPickupService {
   private final RewardsRepository repository;
   private final AdministrationAccess admin;
   private final MemberScans scans;
+  private final RewardMemberLocks locks;
   private final AccountDirectory accounts;
   private final RewardEvents events;
   private final RewardViews views;
@@ -40,11 +41,12 @@ public class RewardPickupService {
   private final Clock clock;
 
   public RewardPickupService(RewardsRepository repository, AdministrationAccess admin, MemberScans scans,
-      AccountDirectory accounts, RewardEvents events, RewardViews views,
+      RewardMemberLocks locks, AccountDirectory accounts, RewardEvents events, RewardViews views,
       @Qualifier("rewardsTransactions") TransactionTemplate tx, Clock clock) {
     this.repository = repository;
     this.admin = admin;
     this.scans = scans;
+    this.locks = locks;
     this.accounts = accounts;
     this.events = events;
     this.views = views;
@@ -79,22 +81,27 @@ public class RewardPickupService {
   /**
    * Closes one READY reservation of the scanned member as DELIVERED. Repeating the call for a reservation this same
    * scan already delivered answers it again (a lost reply is safe to retry); any other delivered, expired or
-   * cancelled reservation is a 409, so a reservation can never be delivered twice.
+   * cancelled reservation is a 409, so a reservation can never be delivered twice. Lock order (see
+   * {@code RewardsRepository}): the member's advisory lock (the hold of {@code MemberScans}) and account row, then the
+   * reservation. The scan is only read, and the reservation's state is checked again under its lock.
    */
   public AdminReservationView deliver(UUID actor, UUID sid, UUID scanId, UUID reservationId) {
     return tx.execute(s -> {
       admin.require(actor, sid, PERMISSION);
       var now = clock.instant();
-      var scan = repository.lockScan(scanId).filter(x -> x.scannedBy().equals(actor))
+      var scan = repository.scan(scanId).filter(x -> x.scannedBy().equals(actor))
           .orElseThrow(() -> fail(Kind.NOT_FOUND, "SCAN_NOT_FOUND"));
+      // The member first, as an account deletion takes them; held to the end of the delivery and read again (the term
+      // or the card may have changed since the scan).
+      var held = scans.holdForSale(scan.cardId());
+      locks.lockAccountRow(scan.memberAccount());
       var current = repository.lockReservation(reservationId)
           .filter(r -> r.memberAccount().equals(scan.memberAccount()))
           .orElseThrow(() -> fail(Kind.NOT_FOUND, "REWARD_RESERVATION_NOT_FOUND"));
       if (current.status() == Status.DELIVERED && scan.id().equals(current.deliveryScanId()))
         return views.admin(current);
       if (!now.isBefore(scan.expiresAt())) throw fail(Kind.CONFLICT, "SCAN_EXPIRED");
-      // Held to the end of the delivery, and re-read: the term or the card may have changed since the scan.
-      requireCanCollect(scans.holdForSale(scan.cardId()).orElseThrow(() -> fail(Kind.CONFLICT, "CARD_NOT_ACTIVE")));
+      requireCanCollect(held.orElseThrow(() -> fail(Kind.CONFLICT, "CARD_NOT_ACTIVE")));
       switch (current.status()) {
         case DELIVERED -> throw fail(Kind.CONFLICT, "REWARD_ALREADY_DELIVERED");
         case EXPIRED -> throw fail(Kind.CONFLICT, "REWARD_EXPIRED");

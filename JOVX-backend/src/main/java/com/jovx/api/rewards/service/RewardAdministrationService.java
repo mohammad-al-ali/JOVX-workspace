@@ -45,6 +45,7 @@ public class RewardAdministrationService {
   private final AdministrationAccess admin;
   private final AccountDirectory accounts;
   private final PointsCredits points;
+  private final RewardMemberLocks locks;
   private final RewardViews views;
   private final RewardEvents events;
   private final ImageStore images;
@@ -55,13 +56,15 @@ public class RewardAdministrationService {
   private final UploadsInProgress uploads = new UploadsInProgress();
 
   public RewardAdministrationService(RewardsRepository repository, AdministrationAccess admin,
-      AccountDirectory accounts, PointsCredits points, RewardViews views, RewardEvents events, ImageStore images,
+      AccountDirectory accounts, PointsCredits points, RewardMemberLocks locks, RewardViews views, RewardEvents events,
+      ImageStore images,
       ImageProcessor processor, ObjectDeletions deletions, @Qualifier("rewardsTransactions") TransactionTemplate tx,
       Clock clock) {
     this.repository = repository;
     this.admin = admin;
     this.accounts = accounts;
     this.points = points;
+    this.locks = locks;
     this.views = views;
     this.events = events;
     this.images = images;
@@ -248,13 +251,17 @@ public class RewardAdministrationService {
    * Cancels a READY reservation: the points go back to the member, the piece goes back to the stock, the change is
    * audited and the member is told. The reason is mandatory. Repeating the call on a cancelled reservation changes
    * nothing and answers it. A delivered or expired reservation, or one past its deadline (it is expired, and expiry
-   * returns no points), is a 409.
+   * returns no points), is a 409. Lock order: the member's locks, the reservation, the product, the points account
+   * (see {@code RewardsRepository}); the state is read again under the reservation lock.
    */
   public AdminReservationView cancel(UUID actor, UUID sid, UUID id, String reasonText) {
     String reason = RewardRules.normalized(reasonText);
     if (!RewardRules.validText(reason, RewardRules.MAX_REASON)) throw fail(Kind.INVALID, "INVALID_CANCEL_REASON");
     return tx.execute(s -> {
       admin.require(actor, sid, PERMISSION);
+      // Read without a lock only to learn the member; the member's locks come before any reservation or product row.
+      var seen = repository.reservation(id).orElseThrow(() -> fail(Kind.NOT_FOUND, "REWARD_RESERVATION_NOT_FOUND"));
+      boolean member = locks.hold(seen.memberAccount());
       var current = repository.lockReservation(id).orElseThrow(() -> fail(Kind.NOT_FOUND, "REWARD_RESERVATION_NOT_FOUND"));
       var now = clock.instant();
       switch (current.status()) {
@@ -264,6 +271,7 @@ public class RewardAdministrationService {
         case READY -> { }
       }
       if (current.pastDeadline(now)) throw fail(Kind.CONFLICT, "REWARD_DEADLINE_PASSED");
+      if (!member) throw fail(Kind.NOT_FOUND, "REWARD_RESERVATION_NOT_FOUND");
       repository.lockProduct(current.productId());
       repository.returnPiece(current.productId(), now);
       repository.markCancelled(id, now, actor, reason);

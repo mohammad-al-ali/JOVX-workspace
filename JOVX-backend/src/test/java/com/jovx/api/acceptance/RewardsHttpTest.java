@@ -14,6 +14,8 @@ import com.jovx.api.points.service.PointsCreditService;
 import com.jovx.api.rewards.InMemoryRewards;
 import com.jovx.api.rewards.repository.RewardsRepository;
 import com.jovx.api.security.api.AccountDirectory;
+import com.jovx.api.security.api.ErasedAccounts;
+import com.jovx.api.security.api.MemberAccountErasure;
 import com.jovx.api.security.internal.sessions.AttemptLimiter;
 import com.jovx.api.security.internal.sessions.AuthSessionService;
 import com.nimbusds.jose.JWSAlgorithm;
@@ -80,6 +82,7 @@ class RewardsHttpTest {
   @MockitoBean PointsCreditService points;
   @MockitoBean NotificationService notifier;
   @MockitoBean AccountDirectory directory;
+  @MockitoBean(extraInterfaces = MemberAccountErasure.class) ErasedAccounts erased;
   @TestBean(name = "rewardsTransactions", methodName = "noDatabaseTransactions") TransactionTemplate transactions;
   final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
   final UUID actor = UUID.randomUUID();
@@ -146,6 +149,8 @@ class RewardsHttpTest {
     DB.clear();
     DB.install(repository);
     when(sessions.authorities(any())).thenAnswer(i -> GRANTS.get(i.<org.springframework.security.oauth2.jwt.Jwt>getArgument(0).getId()));
+    when(records.hold(any())).thenReturn(true);
+    when(erased.erased(any())).thenReturn(false);
     when(standing.termActive(any())).thenReturn(true);
     when(standing.canTransact(any())).thenReturn(true);
     when(points.debit(any(), anyLong(), any(), any(), any())).thenReturn(true);

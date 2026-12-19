@@ -28,6 +28,7 @@ public class RewardsErasureService implements RewardsErasure {
   public void eraseMember(UUID memberAccount, Instant now) {
     if (!TransactionSynchronizationManager.isActualTransactionActive())
       throw new IllegalStateException("Rewards erasure must join the caller's transaction");
+    // The caller holds the member's advisory lock and account row (the module's lock order, see RewardsRepository).
     // Every reservation first, then the products in id order: no two erasures or expiries can wait on each other.
     var ready = repository.lockReady(memberAccount);
     var products = new TreeSet<UUID>();

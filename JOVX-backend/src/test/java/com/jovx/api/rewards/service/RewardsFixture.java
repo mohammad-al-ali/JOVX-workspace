@@ -15,6 +15,7 @@ import com.jovx.api.rewards.model.RewardRules;
 import com.jovx.api.rewards.repository.RewardsRepository;
 import com.jovx.api.security.api.AccountDirectory;
 import com.jovx.api.security.api.AccountDirectory.AccountSummary;
+import com.jovx.api.security.api.ErasedAccounts;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -42,6 +43,8 @@ abstract class RewardsFixture {
   final Notifier notifier = mock(Notifier.class);
   final AccountDirectory accounts = mock(AccountDirectory.class);
   final MemberRecords members = mock(MemberRecords.class);
+  final ErasedAccounts erased = mock(ErasedAccounts.class);
+  final RewardMemberLocks locks = new RewardMemberLocks(members, erased);
   final ImageStore images = mock(ImageStore.class);
   final RewardViews views = new RewardViews(repository, accounts, members, images);
   final RewardEvents events = new RewardEvents(notifier);
@@ -52,6 +55,8 @@ abstract class RewardsFixture {
     when(images.publicUrl(any())).thenAnswer(i -> "/api/v1/public/images/" + i.getArgument(0));
     when(images.configured()).thenReturn(true);
     when(notifier.notify(any(), any(), any(), any(), any(), any())).thenReturn(true);
+    when(members.hold(any())).thenReturn(true);
+    when(erased.erased(any())).thenReturn(false);
     when(accounts.summaries(any())).thenAnswer(i -> {
       var map = new HashMap<UUID, AccountSummary>();
       for (UUID id : i.<Collection<UUID>>getArgument(0))

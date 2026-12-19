@@ -24,7 +24,7 @@ class RewardReservationServiceTest extends RewardsFixture {
 
   @BeforeEach
   void aMemberWithPoints() {
-    service = new RewardReservationService(repository, actors, standing, points, views, events, db.transactions(), clock);
+    service = new RewardReservationService(repository, actors, standing, members, points, views, events, db.transactions(), clock);
     when(standing.termActive(member)).thenReturn(true);
     when(standing.canTransact(member)).thenReturn(true);
     when(points.debit(any(), anyLong(), any(), any(), any())).thenReturn(true);
@@ -166,5 +166,34 @@ class RewardReservationServiceTest extends RewardsFixture {
     fails(Kind.INVALID, "INVALID_QUERY", () -> service.mine(member, session, null, null, 101));
     fails(Kind.INVALID, "INVALID_QUERY", () -> service.mine(member, session, null, -1, null));
     verify(actors, atLeastOnce()).requireRole(member, session, "MEMBER");
+  }
+
+  // ---- lock order (RewardsRepository documents it) ----
+
+  @Test
+  void theMemberIsHeldBeforeTheAccountRowTheRequestTheProductAndThePoints() {
+    var p = product("سماعة", 500, 3, Visibility.PUBLISHED);
+    var request = ask(p);
+
+    service.reserve(member, session, "MEMBER", request);
+
+    var order = inOrder(members, actors, repository, points);
+    order.verify(members).hold(member);
+    order.verify(actors).requireRole(member, session, "MEMBER");
+    order.verify(repository).lockRequest(request.requestId());
+    order.verify(repository).lockProduct(p.id());
+    order.verify(points).debit(eq(member), eq(500L), any(), any(), any());
+  }
+
+  @Test
+  void aMemberWithoutAMembershipIsRefusedBeforeAnyRewardsRowIsTouched() {
+    var p = product("سماعة", 500, 3, Visibility.PUBLISHED);
+    when(members.hold(member)).thenReturn(false);
+
+    fails(Kind.NOT_FOUND, "MEMBER_NOT_FOUND", () -> service.reserve(member, session, "MEMBER", ask(p)));
+
+    verify(repository, never()).lockRequest(any());
+    verify(repository, never()).lockProduct(any());
+    assertEquals(3, stored(p).stock());
   }
 }

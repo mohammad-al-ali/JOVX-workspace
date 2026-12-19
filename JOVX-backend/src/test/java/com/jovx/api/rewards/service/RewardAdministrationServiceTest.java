@@ -29,7 +29,7 @@ class RewardAdministrationServiceTest extends RewardsFixture {
 
   @BeforeEach
   void aService() {
-    service = new RewardAdministrationService(repository, admin, accounts, points, views, events, images,
+    service = new RewardAdministrationService(repository, admin, accounts, points, locks, views, events, images,
         new ImageProcessor(), deletions, db.transactions(), clock);
   }
 
@@ -309,5 +309,37 @@ class RewardAdministrationServiceTest extends RewardsFixture {
     assertDoesNotThrow(() -> service.products(actor, session, null, null, null));
     assertDoesNotThrow(() -> service.reservations(actor, session, null, null, null, null, null, null, null, null));
     assertThrows(DomainException.class, () -> service.product(actor, session, UUID.randomUUID()));
+  }
+
+  // ---- lock order (RewardsRepository documents it) ----
+
+  @Test
+  void cancellingHoldsTheMemberBeforeTheReservationThenTheProductThenThePointsAndTheNotice() {
+    var p = product("سماعة", 500, 2, Visibility.PUBLISHED);
+    var r = reservation(member, p, START.minusSeconds(86_400));
+
+    service.cancel(actor, session, r.id(), "سبب");
+
+    var order = inOrder(admin, repository, members, erased, points, notifier);
+    order.verify(admin).require(actor, session, "rewards.manage");
+    order.verify(members).hold(member);
+    order.verify(erased).erased(member);
+    order.verify(repository).lockReservation(r.id());
+    order.verify(repository).lockProduct(p.id());
+    order.verify(points).credit(eq(member), eq(500L), any(), eq(r.id()), any());
+    order.verify(notifier).notify(eq(member), eq(Notifier.REWARD_CANCELLED), any(), any(), any(), any());
+  }
+
+  @Test
+  void aReadyReservationOfAnErasedMemberIsNotCancelledAndNoPointsAreCredited() {
+    var p = product("سماعة", 500, 2, Visibility.PUBLISHED);
+    var r = reservation(member, p, START.minusSeconds(86_400));
+    when(erased.erased(member)).thenReturn(true);
+
+    fails(Kind.NOT_FOUND, "REWARD_RESERVATION_NOT_FOUND", () -> service.cancel(actor, session, r.id(), "سبب"));
+
+    verify(points, never()).credit(any(), anyLong(), any(), any(), any());
+    assertEquals(Status.READY, stored(r.id()).status());
+    assertEquals(2, stored(p).stock());
   }
 }
