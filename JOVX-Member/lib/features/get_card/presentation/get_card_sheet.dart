@@ -12,13 +12,15 @@ import '../domain/get_card_contact.dart';
 /// Opens a link outside the app; true when something took it.
 typedef OpenWhatsApp = Future<bool> Function(Uri link);
 
-/// What «امسح واربح» opens for a visitor and for a family member (owner
-/// decision 2026-12-19): the gate sheet with one button, «احصل على البطاقة»,
-/// which opens WhatsApp to the staff with the question typed. [family] picks
-/// the title, the sentence and the message.
+/// What «امسح واربح» and the bar's «شاهد واربح» open for a visitor and for a
+/// family member (owner decisions 2026-12-19): the gate sheet with one button,
+/// «احصل على البطاقة», which opens WhatsApp to the staff with the question
+/// typed. [family] picks the title, the sentence and the message; [feature] is
+/// the name of what was tapped, said to a visitor.
 Future<void> showGetCardSheet(
   BuildContext context, {
   required bool family,
+  required String feature,
   CardContactRepository? repository,
   OpenWhatsApp? openWhatsApp,
 }) {
@@ -31,7 +33,7 @@ Future<void> showGetCardSheet(
         : JovxGuestGateStrings.sheetTitle,
     body: family
         ? JovxGetCardStrings.familyBody
-        : JovxGetCardStrings.visitorBody,
+        : JovxGetCardStrings.visitorBody(feature),
     actions: [
       JovxGateAction(
         key: const Key('get-card-whatsapp'),
