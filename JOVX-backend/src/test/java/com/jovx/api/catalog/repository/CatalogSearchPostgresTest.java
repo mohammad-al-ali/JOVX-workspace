@@ -142,7 +142,7 @@ class CatalogSearchPostgresTest {
     var shown = all.hits().stream().map(CatalogSearchPostgresTest::shownPoints).toList();
     assertEquals(shown.stream().sorted(Comparator.reverseOrder()).toList(), shown, "descending by the shown points");
     assertEquals(900, shown.getFirst());
-    assertEquals(500, shown.get(1));
+    assertEquals(List.of(800L, 800L, 500L), shown.subList(1, 4), "two gold products at 800, then the set 500");
     // equal points keep one order, by id, however often it is asked
     var expected = all.hits().stream().sorted(Comparator.comparing((SearchHit h) -> -shownPoints(h))
         .thenComparing(h -> h.product().id().toString())).map(h -> h.product().id()).toList();
