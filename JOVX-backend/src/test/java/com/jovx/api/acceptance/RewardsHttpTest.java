@@ -348,7 +348,8 @@ class RewardsHttpTest {
         new String[] {"POST", ADMIN + "/products", productBody(UUID.randomUUID(), "a", 1, "HIDDEN", null)},
         new String[] {"GET", ADMIN + "/products/" + id, null},
         new String[] {"PUT", ADMIN + "/products/" + id,
-            "{\"name\":\"a\",\"pointsPrice\":5,\"stock\":1,\"pickupPlace\":\"p\",\"pickupMonths\":3}"},
+            "{\"name\":\"a\",\"pointsPrice\":5,\"stock\":1,\"expectedStock\":1,\"pickupPlace\":\"p\","
+            + "\"pickupMonths\":3}"},
         new String[] {"PUT", ADMIN + "/products/" + id + "/visibility", "{\"visibility\":\"HIDDEN\"}"},
         new String[] {"GET", ADMIN + "/reservations", null},
         new String[] {"GET", ADMIN + "/reservations/" + id, null},
@@ -397,8 +398,13 @@ class RewardsHttpTest {
         "{\"name\":\"x\"}"))
       assertError(400, "INVALID_REQUEST", send("POST", ADMIN + "/products", bad, access));
 
+    // Another administrator's view is stale: the stock is 7, not 3.
+    assertError(409, "REWARD_STOCK_CHANGED", send("PUT", ADMIN + "/products/" + id,
+        "{\"name\":\"x\",\"pointsPrice\":800,\"stock\":9,\"expectedStock\":3,\"pickupPlace\":\"p\",\"pickupMonths\":6}", access));
+    assertError(400, "INVALID_REQUEST", send("PUT", ADMIN + "/products/" + id,
+        "{\"name\":\"x\",\"pointsPrice\":800,\"stock\":9,\"pickupPlace\":\"p\",\"pickupMonths\":6}", access));
     var edited = send("PUT", ADMIN + "/products/" + id,
-        "{\"name\":\"سماعة 2\",\"pointsPrice\":800,\"stock\":9,\"pickupPlace\":\"فرع المزة\",\"pickupMonths\":6}", access);
+        "{\"name\":\"سماعة 2\",\"pointsPrice\":800,\"stock\":9,\"expectedStock\":7,\"pickupPlace\":\"فرع المزة\",\"pickupMonths\":6}", access);
     assertEquals(200, edited.statusCode(), edited.body());
     assertEquals(9, JSON.readTree(edited.body()).get("stock").asInt());
     assertEquals(200, upload(ADMIN + "/products/" + id + "/image", access, png()).statusCode());
@@ -481,6 +487,11 @@ class RewardsHttpTest {
     var gone = JSON.readTree(cancelled.body());
     assertEquals("CANCELLED", gone.get("status").asString());
     assertEquals("خطأ في الحجز", gone.get("cancelReason").asString());
+    var memberSees = JSON.readTree(send("GET", MEMBER + "?status=CANCELLED", null, holder).body()).get("items").get(0);
+    assertEquals("خطأ في الحجز", memberSees.get("cancelReason").asString(), "the member reads the reason");
+    assertTrue(JSON.readTree(send("GET", MEMBER + "?status=DELIVERED", null, holder).body()).get("items").get(0)
+        .get("cancelReason") == null || JSON.readTree(send("GET", MEMBER + "?status=DELIVERED", null, holder).body())
+        .get("items").get(0).get("cancelReason").isNull(), "no reason for another state");
     assertEquals(actor.toString(), gone.get("cancelledById").asString());
     assertEquals(2, DB.products.get(id).stock());
     verify(points).credit(eq(actor), eq(500L), eq("REWARD_CANCELLED"), eq(UUID.fromString(second)), any());

@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 /**
  * Notifications of the points store, raised inside the caller's own transaction so a notice commits or rolls back
  * with the change it reports. They go to the card holder only and carry the product name, never any other member's data.
+ * The cancellation notice also carries the reason administration wrote (owner decision 2026-12-19).
  */
 @Component
 @Profile("local-postgres")
@@ -44,7 +45,8 @@ class RewardEvents {
 
   void cancelled(Reservation r, Instant now) {
     notifier.notify(r.memberAccount(), Notifier.REWARD_CANCELLED, "أُلغي حجزك",
-        "ألغت الإدارة حجز «" + r.productName() + "» وأُعيدت " + r.pointsPaid() + " نقطة إلى رصيدك.", data(r), now);
+        "ألغت الإدارة حجز «" + r.productName() + "» وأُعيدت " + r.pointsPaid() + " نقطة إلى رصيدك."
+            + (r.cancelReason() == null ? "" : " السبب: " + r.cancelReason()), data(r), now);
   }
 
   private static Map<String, String> data(Reservation r) {

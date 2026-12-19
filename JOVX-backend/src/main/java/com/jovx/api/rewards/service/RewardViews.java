@@ -49,7 +49,7 @@ class RewardViews {
       keys.computeIfAbsent(r.productId(), id -> repository.product(id).map(Product::imageKey).orElse(null));
     return reservations.stream().map(r -> new RewardReservationView(r.id(), r.status().name(), r.productId(),
         r.productName(), imageUrl(keys.get(r.productId())), r.pointsPaid(), r.pickupPlace(), r.createdAt(),
-        r.lastDay(), r.expiresAt(), r.deliveredAt(), r.expiredAt(), r.cancelledAt())).toList();
+        r.lastDay(), r.expiresAt(), r.deliveredAt(), r.expiredAt(), r.cancelledAt(), r.cancelReason())).toList();
   }
 
   RewardReservationView member(Reservation r) {

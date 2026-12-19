@@ -21,7 +21,10 @@ public final class RewardDtos {
 
   // ---- public ----
 
-  /** One product members and guests can see: published and with at least one piece left. */
+  /**
+   * One product members and guests can see: published and with at least one piece left. A product with no picture yet
+   * is still listed, with imageUrl null (owner decision 2026-12-19): the app shows its own placeholder picture.
+   */
   @Schema(requiredProperties = {"id", "name", "pointsPrice", "pickupPlace", "pickupMonths"})
   public record PublicRewardProduct(
       UUID id,
@@ -43,6 +46,8 @@ public final class RewardDtos {
   /**
    * The member's own reservation. productName, pointsPaid, pickupPlace, lastDay and expiresAt are frozen at the
    * moment of reserving. lastDay is the last Damascus day to collect; the reservation expires when that day ends.
+   * cancelReason is the reason administration wrote when it cancelled the reservation, and the member reads it; it is
+   * null for every other state, and for a reservation closed because the member's account was deleted.
    */
   @Schema(requiredProperties = {"id", "status", "productId", "productName", "pointsPaid", "pickupPlace", "reservedAt",
       "lastDay", "expiresAt"})
@@ -59,7 +64,8 @@ public final class RewardDtos {
       Instant expiresAt,
       @Schema(types = {"string", "null"}, format = "date-time") Instant deliveredAt,
       @Schema(types = {"string", "null"}, format = "date-time") Instant expiredAt,
-      @Schema(types = {"string", "null"}, format = "date-time") Instant cancelledAt) {}
+      @Schema(types = {"string", "null"}, format = "date-time") Instant cancelledAt,
+      @Schema(types = {"string", "null"}) String cancelReason) {}
 
   @Schema(requiredProperties = {"items", "total", "offset", "limit"})
   public record RewardReservationPage(List<RewardReservationView> items, int total, int offset, int limit) {}
@@ -80,19 +86,25 @@ public final class RewardDtos {
       @Min(1) @Max(60) Integer pickupMonths,
       @NotBlank @Size(max = 16) @Schema(allowableValues = {"PUBLISHED", "HIDDEN"}) String visibility) {}
 
-  /** Replaces every editable field except the image and the visibility, which have their own calls. */
+  /**
+   * Replaces every editable field except the image and the visibility, which have their own calls. stock is the final
+   * quantity available to reserve. expectedStock is the stock the administrator saw when opening the product: if
+   * reservations changed it since, nothing is saved and the answer is 409 REWARD_STOCK_CHANGED, so a stale screen can
+   * never put back pieces that were reserved in the meantime; the app then reloads the product.
+   */
   public record UpdateRewardProductRequest(
       @NotBlank @Size(max = MAX_NAME_AS_SENT) String name,
       @Size(max = MAX_DESCRIPTION_AS_SENT) String description,
       @NotNull @Min(1) @Max(1_000_000_000) Long pointsPrice,
       @NotNull @Min(0) @Max(1_000_000) Integer stock,
+      @NotNull @Min(0) @Max(1_000_000) Integer expectedStock,
       @NotBlank @Size(max = MAX_PLACE_AS_SENT) String pickupPlace,
       @NotNull @Min(1) @Max(60) Integer pickupMonths) {}
 
   public record RewardVisibilityRequest(
       @NotBlank @Size(max = 16) @Schema(allowableValues = {"PUBLISHED", "HIDDEN"}) String visibility) {}
 
-  /** stock: the quantity still available to reserve. */
+  /** stock: the quantity still available to reserve; send it back as expectedStock when editing. */
   @Schema(requiredProperties = {"id", "name", "pointsPrice", "stock", "pickupPlace", "pickupMonths", "visibility",
       "shown", "createdBy", "createdAt", "updatedAt"})
   public record AdminRewardProductView(
@@ -118,7 +130,8 @@ public final class RewardDtos {
   /**
    * One reservation as administration sees it. memberNumber and memberName are empty for a deleted account;
    * deliveredBy* and cancelledBy* name the staff account (cancelledBy* are empty when the system closed the
-   * reservation because the member's account was deleted). cancelReason is administration's own text.
+   * reservation because the member's account was deleted). cancelReason is administration's own text, and the member
+   * reads it too (in the reservation and in the cancellation notice).
    */
   @Schema(requiredProperties = {"id", "status", "productId", "productName", "pointsPaid", "pickupPlace", "reservedAt",
       "lastDay", "expiresAt", "memberAccountId"})
@@ -148,7 +161,10 @@ public final class RewardDtos {
   @Schema(requiredProperties = {"items", "total", "offset", "limit"})
   public record AdminReservationPage(List<AdminReservationView> items, int total, int offset, int limit) {}
 
-  /** reason: why administration cancels (required, 1 to 300 characters once trimmed). */
+  /**
+   * reason: why administration cancels (required, 1 to 300 characters once trimmed). The member reads it, in the
+   * reservation and in the notice, so write it for the member.
+   */
   public record CancelReservationRequest(@NotBlank @Size(max = MAX_REASON_AS_SENT) String reason) {}
 
   /** code: what the scanner read: the member app's code (JX2. or JX3.) or the printed card's code. */

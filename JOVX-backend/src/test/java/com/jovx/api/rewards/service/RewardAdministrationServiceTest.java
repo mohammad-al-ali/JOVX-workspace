@@ -97,7 +97,7 @@ class RewardAdministrationServiceTest extends RewardsFixture {
     var p = product("سماعة", 500, 7, Visibility.PUBLISHED);
 
     var view = service.update(actor, session, p.id(),
-        new UpdateRewardProductRequest("سماعة 2", null, 800L, 12, "مكان جديد", 6));
+        new UpdateRewardProductRequest("سماعة 2", null, 800L, 12, 7, "مكان جديد", 6));
 
     assertEquals("سماعة 2", view.name());
     assertNull(view.description());
@@ -107,10 +107,38 @@ class RewardAdministrationServiceTest extends RewardsFixture {
     assertEquals("PUBLISHED", view.visibility());
     assertEquals(List.of("PRODUCT_UPDATED", "STOCK_CHANGED"), db.audits.stream().map(InMemoryRewards.Audit::action).toList());
     assertEquals("7>12", db.audits.get(1).detail());
-    service.update(actor, session, p.id(), new UpdateRewardProductRequest("سماعة 2", null, 800L, 12, "مكان جديد", 6));
+    service.update(actor, session, p.id(), new UpdateRewardProductRequest("سماعة 2", null, 800L, 12, 12, "مكان جديد", 6));
     assertEquals(3, db.audits.size(), "an edit that leaves the stock alone records no stock change");
     fails(Kind.NOT_FOUND, "REWARD_PRODUCT_NOT_FOUND", () -> service.update(actor, session, UUID.randomUUID(),
-        new UpdateRewardProductRequest("a", null, 1L, 1, "p", 3)));
+        new UpdateRewardProductRequest("a", null, 1L, 1, 1, "p", 3)));
+  }
+
+  @Test
+  void anEditFromAStaleStockIsRefusedAndAFreshOneGoesThrough() {
+    var p = product("سماعة", 500, 5, Visibility.PUBLISHED);
+    var edit = new UpdateRewardProductRequest("سماعة 2", null, 800L, 5, 5, "مكان جديد", 6);
+    // Two members reserve while the administrator has the product open at stock 5.
+    db.products.put(p.id(), new Product(p.id(), p.requestId(), p.name(), p.description(), null, p.pointsPrice(), 3,
+        p.pickupPlace(), p.pickupMonths(), p.visibility(), p.createdBy(), p.createdAt(), p.updatedAt()));
+
+    fails(Kind.CONFLICT, "REWARD_STOCK_CHANGED", () -> service.update(actor, session, p.id(), edit));
+
+    assertEquals(3, stored(p).stock(), "nothing was saved");
+    assertEquals("سماعة", stored(p).name());
+    assertEquals(0, db.audits.size());
+    var fresh = service.update(actor, session, p.id(), new UpdateRewardProductRequest("سماعة 2", null, 800L, 5, 3, "مكان جديد", 6));
+    assertEquals(5, fresh.stock());
+    assertEquals("3>5", db.audits.get(1).detail());
+    fails(Kind.CONFLICT, "REWARD_STOCK_CHANGED", () -> service.update(actor, session, p.id(),
+        new UpdateRewardProductRequest("x", null, 800L, 5, 3, "مكان جديد", 6)));
+  }
+
+  @Test
+  void aStaleEditLeavesNoStockChangeEvenWhenOnlyTheNameChanges() {
+    var p = product("سماعة", 500, 5, Visibility.PUBLISHED);
+    fails(Kind.CONFLICT, "REWARD_STOCK_CHANGED", () -> service.update(actor, session, p.id(),
+        new UpdateRewardProductRequest("اسم", null, 500L, 5, 4, "مكان", 3)));
+    assertEquals("سماعة", stored(p).name());
   }
 
   @Test
@@ -192,8 +220,22 @@ class RewardAdministrationServiceTest extends RewardsFixture {
     assertEquals(3, stored(p).stock());
     verify(points).credit(member, 500, "REWARD_CANCELLED", r.id(), START);
     assertEquals(new InMemoryRewards.Audit(p.id(), r.id(), actor, "RESERVATION_CANCELLED", null), db.audits.getFirst());
-    verify(notifier).notify(eq(member), eq(Notifier.REWARD_CANCELLED), any(), contains("500"),
+    verify(notifier).notify(eq(member), eq(Notifier.REWARD_CANCELLED), any(), contains("السبب: طلب العضو"),
         eq(Map.of("reservationId", r.id().toString())), eq(START));
+  }
+
+  @Test
+  void theMemberReadsTheCancellationReasonAndOnlyForACancelledReservation() {
+    var p = product("سماعة", 500, 2, Visibility.PUBLISHED);
+    var r = reservation(member, p, START.minusSeconds(86_400));
+    var other = reservation(member, p, START.minusSeconds(80_000));
+    assertNull(views.member(stored(r.id())).cancelReason());
+
+    service.cancel(actor, session, r.id(), "  طلب العضو  ");
+
+    assertEquals("طلب العضو", views.member(stored(r.id())).cancelReason());
+    assertNull(views.member(stored(other.id())).cancelReason());
+    verify(notifier).notify(eq(member), eq(Notifier.REWARD_CANCELLED), any(), contains("«سماعة»"), any(), any());
   }
 
   @Test

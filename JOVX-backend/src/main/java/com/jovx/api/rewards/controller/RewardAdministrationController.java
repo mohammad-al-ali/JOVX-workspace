@@ -69,9 +69,12 @@ public class RewardAdministrationController {
 
   @PutMapping("/api/v1/admin/rewards/products/{productId}")
   @Operation(operationId = "updateRewardProduct", summary = "Edit a points store product",
-      description = "Replaces every field except the picture and the visibility. The stock is the available quantity:"
-          + " the change is audited with the old and the new value. Reservations already made keep the name, price,"
-          + " pickup place and deadline they froze. 404 REWARD_PRODUCT_NOT_FOUND." + PRODUCT_RULES)
+      description = "Replaces every field except the picture and the visibility. stock is the final quantity available"
+          + " to reserve, and expectedStock is the stock the administrator saw when opening the product: if it no"
+          + " longer matches (a reservation came in meanwhile) nothing is saved and the answer is 409"
+          + " REWARD_STOCK_CHANGED, so reload the product and edit again. The change is audited with the old and the"
+          + " new value. Reservations already made keep the name, price, pickup place and deadline they froze. 404"
+          + " REWARD_PRODUCT_NOT_FOUND." + PRODUCT_RULES)
   public AdminRewardProductView updateRewardProduct(
       JwtAuthenticationToken actor, @PathVariable UUID productId, @Valid @RequestBody UpdateRewardProductRequest body) {
     return rewards.update(id(actor), sid(actor), productId, body);
@@ -146,8 +149,9 @@ public class RewardAdministrationController {
 
   @PostMapping("/api/v1/admin/rewards/reservations/{reservationId}/cancellation")
   @Operation(operationId = "cancelRewardReservation", summary = "Cancel a READY reservation",
-      description = "Administration only, with a mandatory reason (1 to 300 characters once trimmed). The points go back"
-          + " to the member, the piece goes back to the stock, the change is audited and the member is notified."
+      description = "Administration only, with a mandatory reason (1 to 300 characters once trimmed) that the member"
+          + " reads, in the reservation and in the notice. The points go back to the member, the piece goes back to"
+          + " the stock, the change is audited and the member is notified."
           + " Repeating it on a cancelled reservation changes nothing. 400 INVALID_CANCEL_REASON; 404"
           + " REWARD_RESERVATION_NOT_FOUND; 409 REWARD_ALREADY_DELIVERED, REWARD_EXPIRED, or REWARD_DEADLINE_PASSED"
           + " (past its last day: it is expired and expiry returns no points).")

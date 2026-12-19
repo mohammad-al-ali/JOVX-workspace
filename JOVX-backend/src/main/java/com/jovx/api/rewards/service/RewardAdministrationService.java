@@ -96,8 +96,10 @@ public class RewardAdministrationService {
   }
 
   /**
-   * Replaces the editable fields. The stock is the available quantity: editing it is audited with the old and the new
-   * value. Existing reservations keep what they froze.
+   * Replaces the editable fields. The stock is the final available quantity: editing it is audited with the old and
+   * the new value. It must come with the stock the administrator saw ({@code expectedStock}); under the product lock, a
+   * different current stock means reservations came in meanwhile, and the call is refused with 409
+   * REWARD_STOCK_CHANGED and changes nothing. Existing reservations keep what they froze.
    */
   public AdminRewardProductView update(UUID actor, UUID sid, UUID id, UpdateRewardProductRequest r) {
     return tx.execute(s -> {
@@ -105,6 +107,7 @@ public class RewardAdministrationService {
       var current = repository.lockProduct(id).orElseThrow(() -> fail(Kind.NOT_FOUND, "REWARD_PRODUCT_NOT_FOUND"));
       var now = clock.instant();
       var d = draft(r.name(), r.description(), r.pointsPrice(), r.stock(), r.pickupPlace(), r.pickupMonths());
+      if (r.expectedStock() == null || r.expectedStock() != current.stock()) throw fail(Kind.CONFLICT, "REWARD_STOCK_CHANGED");
       repository.updateProduct(id, d, now);
       repository.audit(id, null, actor, "PRODUCT_UPDATED", null, now);
       if (current.stock() != d.stock())

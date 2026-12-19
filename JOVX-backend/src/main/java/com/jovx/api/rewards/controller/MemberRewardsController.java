@@ -55,6 +55,7 @@ public class MemberRewardsController {
   @PreAuthorize("hasRole('MEMBER')")
   @Operation(operationId = "myRewardReservations", summary = "The card holder's own reservations",
       description = "Newest first, paged, every state (READY, DELIVERED, EXPIRED, CANCELLED) unless status is given."
+          + " A reservation cancelled by administration carries its reason (cancelReason)."
           + " 400 INVALID_REWARD_STATUS, or INVALID_QUERY for offset outside 0-10000 or limit outside 1-100.")
   public RewardReservationPage myRewardReservations(
       JwtAuthenticationToken actor,
