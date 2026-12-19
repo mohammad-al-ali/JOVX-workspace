@@ -161,24 +161,21 @@ void main() {
       const StoreQuery(favoritesOnly: true),
     );
     await repository.products(
-      const StoreQuery(favoritesOnly: true, order: StoreOrder.lowestPrice),
+      const StoreQuery(favoritesOnly: true, order: StoreOrder.highestPoints),
     );
     await repository.products(
       const StoreQuery(favoritesOnly: true, order: StoreOrder.biggestDiscount),
     );
-    await repository.products(
-      const StoreQuery(favoritesOnly: true, order: StoreOrder.name),
-    );
 
     expect(page.offers.single.favorite, isTrue);
-    expect([for (final r in server.requests) r.path], List.filled(4, member));
+    expect([for (final r in server.requests) r.path], List.filled(3, member));
     expect(
       [for (final r in server.requests) r.queryParameters['favouritesOnly']],
-      List.filled(4, true),
+      List.filled(3, true),
     );
     expect(
       [for (final r in server.requests) r.queryParameters['sort']],
-      ['RECOMMENDED', 'PRICE_ASC', 'DISCOUNT_PERCENT_DESC', 'NAME'],
+      ['RECOMMENDED', 'POINTS_DESC', 'DISCOUNT_PERCENT_DESC'],
     );
   });
 

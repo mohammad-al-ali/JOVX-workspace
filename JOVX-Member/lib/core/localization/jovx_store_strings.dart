@@ -47,9 +47,8 @@ abstract final class JovxStoreStrings {
   static const inStockOnly = 'متوفر فقط';
   static const orderTitle = 'الترتيب';
   static const orderAll = 'الكل';
-  static const orderBiggestDiscount = 'أعلى خصم';
-  static const orderLowestPrice = 'الأقل سعرًا';
-  static const orderName = 'حسب الاسم';
+  static const orderHighestPoints = 'الأعلى نقاطاً';
+  static const orderBiggestDiscount = 'الأعلى خصماً';
   static const clearAll = 'مسح الكل';
   static const showResults = 'عرض النتائج';
 }

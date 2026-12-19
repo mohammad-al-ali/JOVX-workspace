@@ -199,7 +199,7 @@ void main() {
     expect(
       mine.withText('قهوة').withCategory('c1').withFilters(
         inStockOnly: true,
-        order: StoreOrder.name,
+        order: StoreOrder.highestPoints,
       ).favoritesOnly,
       isTrue,
       reason: 'the other choices keep it',

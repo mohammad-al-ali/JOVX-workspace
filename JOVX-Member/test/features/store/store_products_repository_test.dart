@@ -202,7 +202,7 @@ void main() {
         text: 'قهوة',
         categoryId: 'c1',
         inStockOnly: true,
-        order: StoreOrder.lowestPrice,
+        order: StoreOrder.highestPoints,
       ),
       offset: 20,
     );
@@ -211,16 +211,14 @@ void main() {
     expect(sent['q'], 'قهوة');
     expect(sent['categoryId'], 'c1');
     expect(sent['inStock'], true);
-    expect(sent['sort'], 'PRICE_ASC');
+    expect(sent['sort'], 'POINTS_DESC');
     expect(sent['offset'], 20);
     expect(page.nextOffset, isNull, reason: 'the last page');
 
     await repository.products(
       const StoreQuery(order: StoreOrder.biggestDiscount),
     );
-    await repository.products(const StoreQuery(order: StoreOrder.name));
     expect(server.requests[1].queryParameters['sort'], 'DISCOUNT_PERCENT_DESC');
-    expect(server.requests[2].queryParameters['sort'], 'NAME');
   });
 
   test(
@@ -305,13 +303,9 @@ void main() {
         const StoreQuery(order: StoreOrder.biggestDiscount),
         'DISCOUNT_PERCENT_DESC',
       ),
-      'a chosen order (price)': (
-        const StoreQuery(order: StoreOrder.lowestPrice),
-        'PRICE_ASC',
-      ),
-      'a chosen order (name)': (
-        const StoreQuery(order: StoreOrder.name),
-        'NAME',
+      'a chosen order (points)': (
+        const StoreQuery(order: StoreOrder.highestPoints),
+        'POINTS_DESC',
       ),
     };
     for (final entry in narrowed.entries) {

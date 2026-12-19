@@ -212,7 +212,7 @@ void main() {
       ('favourites only', meals.withFavoritesOnly(true)),
       (
         'a chosen order',
-        meals.withFilters(inStockOnly: false, order: StoreOrder.lowestPrice),
+        meals.withFilters(inStockOnly: false, order: StoreOrder.highestPoints),
       ),
       (
         'the stock filter',

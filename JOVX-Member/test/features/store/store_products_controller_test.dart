@@ -202,7 +202,7 @@ void main() {
     );
     expect(
       opening
-          .withFilters(inStockOnly: false, order: StoreOrder.lowestPrice)
+          .withFilters(inStockOnly: false, order: StoreOrder.highestPoints)
           .narrowed,
       isTrue,
     );

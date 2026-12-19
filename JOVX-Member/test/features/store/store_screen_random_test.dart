@@ -229,12 +229,12 @@ void main() {
 
       await tester.tap(find.byKey(const Key('store-filter')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('الأقل سعرًا'));
+      await tester.tap(find.text('الأعلى نقاطاً'));
       await tester.pump();
       await tester.tap(find.text('عرض النتائج'));
       await tester.pumpAndSettle();
 
-      expect(lastList(server)['sort'], 'PRICE_ASC');
+      expect(lastList(server)['sort'], 'POINTS_DESC');
       expect(lastList(server).containsKey('seed'), isFalse);
     });
 

@@ -135,7 +135,7 @@ void main() {
       ),
       (
         'an order',
-        opening.withFilters(inStockOnly: false, order: StoreOrder.lowestPrice),
+        opening.withFilters(inStockOnly: false, order: StoreOrder.highestPoints),
       ),
       ("Home's biggest discounts", discounts),
     ]) {

@@ -161,7 +161,7 @@ void main() {
         discounts,
         opening.withCategory('c1'),
         opening.withFilters(inStockOnly: true, order: StoreOrder.recommended),
-        opening.withFilters(inStockOnly: false, order: StoreOrder.name),
+        opening.withFilters(inStockOnly: false, order: StoreOrder.highestPoints),
       ]) {
         await store.show(other);
         expect(source.asked.last.$1, other);

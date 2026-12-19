@@ -313,7 +313,7 @@ class _StoreFilterSheetState extends State<_StoreFilterSheet> {
       child: Material(
         color: Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
-        child: Padding(
+        child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -341,9 +341,8 @@ class _StoreFilterSheetState extends State<_StoreFilterSheet> {
             const SizedBox(height: 6),
             for (final (order, label) in const [
               (StoreOrder.recommended, JovxStoreStrings.orderAll),
+              (StoreOrder.highestPoints, JovxStoreStrings.orderHighestPoints),
               (StoreOrder.biggestDiscount, JovxStoreStrings.orderBiggestDiscount),
-              (StoreOrder.lowestPrice, JovxStoreStrings.orderLowestPrice),
-              (StoreOrder.name, JovxStoreStrings.orderName),
             ])
               _SortTile(
                 label: label,

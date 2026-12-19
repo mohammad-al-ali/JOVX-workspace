@@ -388,7 +388,7 @@ void main() {
     final meals = coffee.withCategory('c1');
     final cheapest = meals.withFilters(
       inStockOnly: true,
-      order: StoreOrder.lowestPrice,
+      order: StoreOrder.highestPoints,
     );
     final source = _Source()
       ..pages[(opening, 0)] = HomeOfferPage(_products(1, 4))
@@ -419,7 +419,7 @@ void main() {
       reason: 'the server has no such filter',
     );
     await tester.tap(find.byKey(const Key('store-filter-in-stock')));
-    await tester.tap(find.text('الأقل سعرًا'));
+    await tester.tap(find.text('الأعلى نقاطاً'));
     await tester.pump();
     await tester.tap(find.text('عرض النتائج'));
     await tester.pumpAndSettle();
@@ -569,7 +569,7 @@ void main() {
       const mine = StoreQuery(favoritesOnly: true);
       final cheapest = opening.withFilters(
         inStockOnly: true,
-        order: StoreOrder.lowestPrice,
+        order: StoreOrder.highestPoints,
       );
       source.pages[(mine, 0)] = HomeOfferPage([_product(70, favorite: true)]);
       source.pages[(cheapest, 0)] = HomeOfferPage([_product(71)]);
@@ -588,7 +588,7 @@ void main() {
       await tester.tap(find.byKey(const Key('store-filter')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('store-filter-in-stock')));
-      await tester.tap(find.text('الأقل سعرًا'));
+      await tester.tap(find.text('الأعلى نقاطاً'));
       await tester.pump();
       await tester.tap(find.text('عرض النتائج'));
       await tester.pumpAndSettle();

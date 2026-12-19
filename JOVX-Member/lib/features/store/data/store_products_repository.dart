@@ -219,10 +219,10 @@ class StoreProductsRepository
               : switch (query.order) {
                   StoreOrder.recommended =>
                     spring.MemberProductsSort.recommended,
+                  StoreOrder.highestPoints =>
+                    spring.MemberProductsSort.pointsDesc,
                   StoreOrder.biggestDiscount =>
                     spring.MemberProductsSort.discountPercentDesc,
-                  StoreOrder.lowestPrice => spring.MemberProductsSort.priceAsc,
-                  StoreOrder.name => spring.MemberProductsSort.name2,
                 },
           seed: seed,
           offset: offset,
@@ -244,10 +244,9 @@ class StoreProductsRepository
           ? spring.PublicSearchSort.random
           : switch (query.order) {
               StoreOrder.recommended => spring.PublicSearchSort.recommended,
+              StoreOrder.highestPoints => spring.PublicSearchSort.pointsDesc,
               StoreOrder.biggestDiscount =>
                 spring.PublicSearchSort.discountPercentDesc,
-              StoreOrder.lowestPrice => spring.PublicSearchSort.priceAsc,
-              StoreOrder.name => spring.PublicSearchSort.name2,
             },
       seed: seed,
       offset: offset,

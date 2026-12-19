@@ -1,6 +1,7 @@
 /// The order of the Store's products. The server does the ordering; the app
-/// only names the one the member picked.
-enum StoreOrder { recommended, biggestDiscount, lowestPrice, name }
+/// only names the one the member picked: all (the server's ranked order, the
+/// default), the most points earned first, or the biggest discount first.
+enum StoreOrder { recommended, highestPoints, biggestDiscount }
 
 /// What the member asked the Store to show. The server searches, filters and
 /// orders; a new query starts the list again from its first page.
