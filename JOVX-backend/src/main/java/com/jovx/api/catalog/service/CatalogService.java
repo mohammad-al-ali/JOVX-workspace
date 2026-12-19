@@ -234,7 +234,8 @@ public class CatalogService {
     var store = partners.listedStores().stream().filter(st -> st.id().equals(storeId)).findFirst()
         .orElseThrow(() -> fail(Kind.NOT_FOUND, "STORE_NOT_FOUND"));
     var products = repository.storeProducts(storeId).stream()
-        .filter(p -> Rules.visibleToMembers(p, true, true)).toList();
+        .filter(p -> Rules.visibleToMembers(p, true, true))
+        .filter(p -> !(p.stockTracked() && (p.stock() == null || p.stock() == 0))).toList();
     return publicViews(products.stream()
         .map(p -> new SearchHit(p, Rules.effectiveMemberPrice(p, store.minimumDiscountPercent()))).toList(),
         Map.of(store.id(), store), null);

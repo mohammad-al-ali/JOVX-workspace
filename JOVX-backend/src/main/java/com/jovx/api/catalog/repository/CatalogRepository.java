@@ -180,7 +180,8 @@ public final class CatalogRepository {
             + " SELECT " + PRODUCT_COLUMNS + ",member_price FROM (SELECT p.*,"
             + " COALESCE(p.member_price_amount,round(p.price_amount*(100-s.minimum)/100)::bigint) AS member_price"
             + " FROM products p JOIN s ON s.store_id=p.store_id::text"
-            + " WHERE p.deleted_at IS NULL AND p.review_status='APPROVED' AND p.published AND p.id::text = ANY(?)) x",
+            + " WHERE p.deleted_at IS NULL AND p.review_status='APPROVED' AND p.published"
+            + " AND NOT (p.stock_tracked AND COALESCE(p.stock,0)=0) AND p.id::text = ANY(?)) x",
         (r, i) -> new SearchHit(PRODUCT.mapRow(r, i), r.getLong(20)),
         stores.stream().map(UUID::toString).toArray(String[]::new), minimums.toArray(java.math.BigDecimal[]::new),
         products.stream().map(UUID::toString).toArray(String[]::new));
@@ -199,9 +200,12 @@ public final class CatalogRepository {
     args.add(stores.stream().map(UUID::toString).toArray(String[]::new));
     args.add(minimums.toArray(java.math.BigDecimal[]::new));
     args.add(pointsPercents.toArray(Integer[]::new));
-    var where = new StringBuilder(" WHERE p.deleted_at IS NULL AND p.review_status='APPROVED' AND p.published");
+    // A product out of stock is not shown to members and visitors anywhere (owner decision 2026-12-19): it is out of
+    // every list, total and page, and is back when it is back in stock. Untracked stock counts as in stock.
+    var where = new StringBuilder(" WHERE p.deleted_at IS NULL AND p.review_status='APPROVED' AND p.published"
+        + " AND NOT (p.stock_tracked AND COALESCE(p.stock,0)=0)");
     if (q.categoryId() != null) { where.append(" AND p.category_id=?"); args.add(q.categoryId().toString()); }
-    if (q.inStockOnly()) where.append(" AND NOT (p.stock_tracked AND COALESCE(p.stock,0)=0)");
+    // q.inStockOnly() asks for what is always the case now.
     if (q.favouritesOf() != null) {
       where.append(" AND EXISTS (SELECT 1 FROM product_favourites f WHERE f.account_id=? AND f.product_id=p.id)");
       args.add(q.favouritesOf().toString());

@@ -73,6 +73,7 @@ class CatalogSearchPostgresTest {
   void clean() {
     jdbc = new JdbcTemplate(source);
     repository = new CatalogRepository(source);
+    jdbc.update("DELETE FROM product_favourites");
     jdbc.update("DELETE FROM products");
     offsetSeconds = 0;
   }
@@ -138,7 +139,7 @@ class CatalogSearchPostgresTest {
 
     var all = search("", ProductSort.POINTS_DESC, 0, 50);
 
-    assertEquals(11, all.total());
+    assertEquals(10, all.total(), "the out of stock product is not counted");
     var shown = all.hits().stream().map(CatalogSearchPostgresTest::shownPoints).toList();
     assertEquals(shown.stream().sorted(Comparator.reverseOrder()).toList(), shown, "descending by the shown points");
     assertEquals(900, shown.getFirst());
@@ -159,8 +160,7 @@ class CatalogSearchPostgresTest {
     var percents = all.hits().stream().map(CatalogSearchPostgresTest::shownPercent).toList();
     assertEquals(percents.stream().sorted(Comparator.reverseOrder()).toList(), percents,
         "the shown percent never goes up down the list");
-    assertEquals(100, percents.getFirst());
-    assertEquals(50, percents.get(1));
+    assertEquals(50, percents.getFirst(), "the free but out of stock product is not shown");
     assertEquals(0, percents.getLast());
     // i and j show 24 both; the larger exact percent (j, 833/3333) comes first, then equal percents by id
     var names = all.hits().stream().map(h -> h.product().name()).toList();
@@ -175,22 +175,54 @@ class CatalogSearchPostgresTest {
     for (var sort : List.of(ProductSort.POINTS_DESC, ProductSort.DISCOUNT_PERCENT_DESC)) {
       var whole = ids(search("", sort, 0, 50));
       var pages = new ArrayList<UUID>();
-      for (int offset = 0; offset < 11; offset += 4) {
+      for (int offset = 0; offset < 10; offset += 4) {
         var page = search("", sort, offset, 4);
-        assertEquals(11, page.total());
+        assertEquals(10, page.total());
         pages.addAll(ids(page));
       }
       assertEquals(whole, pages, sort + ": pages of 4 add up to the whole list");
-      assertEquals(11, new HashSet<>(pages).size(), sort + ": no product twice");
+      assertEquals(10, new HashSet<>(pages).size(), sort + ": no product twice");
     }
   }
 
   @Test
-  void anOutOfStockProductIsRankedByItsNumbersLikeAnyOtherInTheseSorts() {
-    pointsAndDiscountCatalog();
+  void aProductOutOfStockIsInNoSortNoTotalNoPageAndNoFavouritesListAndComesBackWithItsStock() {
+    pointsAndDiscountCatalog();   // "f" is tracked with stock 0
+    var sold = jdbc.queryForObject("SELECT id FROM products WHERE name='f'", String.class);
+    var free = UUID.fromString(sold);
+    var untracked = product(REGULAR, "u", null, 10_000, 5_000L, 0, null);   // stock not tracked: always in stock
 
-    var byDiscount = search("", ProductSort.DISCOUNT_PERCENT_DESC, 0, 50);
-    assertEquals("f", byDiscount.hits().getFirst().product().name(), "the free, out of stock product tops the discount sort");
+    for (var sort : List.of(ProductSort.NEWEST, ProductSort.PRICE_ASC, ProductSort.PRICE_DESC, ProductSort.SAVING_DESC,
+        ProductSort.POINTS_DESC, ProductSort.NAME, ProductSort.DISCOUNT_PERCENT_DESC)) {
+      var page = search("", sort, 0, 50);
+      assertEquals(11, page.total(), sort.name());
+      assertFalse(ids(page).contains(free), sort + ": absent");
+      assertTrue(ids(page).contains(untracked), sort + ": an untracked product stays");
+      assertFalse(ids(search("", sort, 5, 3)).contains(free));
+    }
+    var keys = repository.searchKeys(STORES, MINIMUMS, POINTS_PERCENTS, query("", ProductSort.RECOMMENDED, 0, 20), List.of());
+    assertEquals(11, keys.size());
+    assertTrue(keys.stream().noneMatch(k -> k.productId().equals(free) || k.outOfStock()));
+    assertTrue(repository.hits(STORES, MINIMUMS, List.of(free)).isEmpty(), "a page read skips it too");
+    assertEquals(11, repository.categoryEntries(STORES, MINIMUMS, POINTS_PERCENTS, UUID.fromString(CATEGORY)).size());
+    assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM products WHERE id=? AND stock=0", Integer.class, sold),
+        "the partner's own list still has it (it is a row read by storeProducts)");
+    assertEquals(12, repository.storeProducts(REGULAR).size() + repository.storeProducts(GOLD).size(),
+        "management lists keep every product");
+
+    // a favourite that ran out disappears, and is still a favourite when it is back
+    var account = UUID.randomUUID();
+    jdbc.execute("ALTER TABLE product_favourites DROP CONSTRAINT IF EXISTS product_favourites_fk_account");
+    jdbc.update("INSERT INTO product_favourites(account_id,product_id,created_at) VALUES (?,?,?)",
+        account.toString(), sold, Timestamp.from(NOW));
+    var mine = new ProductSearch("", null, null, null, null, null, false, account, ProductSort.NEWEST, 0, 50);
+    assertEquals(0, repository.search(STORES, MINIMUMS, POINTS_PERCENTS, mine, List.of()).total());
+
+    jdbc.update("UPDATE products SET stock=3 WHERE id=?", sold);
+    assertEquals(12, search("", ProductSort.NEWEST, 0, 50).total(), "back in stock: back in the list");
+    assertEquals(List.of(free), ids(repository.search(STORES, MINIMUMS, POINTS_PERCENTS, mine, List.of())));
+    jdbc.update("UPDATE products SET stock=0 WHERE id=?", sold);
+    assertEquals(11, search("", ProductSort.NEWEST, 0, 50).total());
   }
 
   @Test
