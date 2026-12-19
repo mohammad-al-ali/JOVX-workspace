@@ -146,7 +146,7 @@ class FamilyBuyerTest {
 
     var body = ArgumentCaptor.forClass(String.class);
     verify(notifier).notify(eq(sara), eq(Notifier.SALE_RECEIPT), anyString(), body.capture(), any(), any());
-    assertFalse(body.getValue().contains("نقطة"), "a family account earns no points: " + body.getValue());
+    assertTrue(body.getValue().contains("نقطة إلى رصيد صاحب البطاقة"), "the points went to the holder: " + body.getValue());
     // The holder gets only the points notice of 2026-12-17, never the buyer's receipt.
     verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), anyString(), argThat(t -> t.startsWith("أضيفت")), any(), any());
     verify(notifier, times(2)).notify(any(), any(), any(), any(), any(), any());
@@ -172,7 +172,9 @@ class FamilyBuyerTest {
     events.saleCompleted(sale(null));
     var body = ArgumentCaptor.forClass(String.class);
     verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), anyString(), body.capture(), any(), any());
-    assertTrue(body.getValue().contains("50 نقطة"), body.getValue());
+    assertTrue(body.getValue().contains("50 نقطة إلى رصيدك"), body.getValue());
+    verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), anyString(), anyString(),
+        argThat(d -> "SELF".equals(d.get("pointsFor")) && "50".equals(d.get("points"))), any());
     verifyNoMoreInteractions(notifier);
   }
 
@@ -182,8 +184,13 @@ class FamilyBuyerTest {
         new com.jovx.api.security.api.AccountDirectory.AccountSummary(sara, "سارة", "+12025550101", "ACTIVE", NOW)));
     events.saleCompleted(sale(sara));
     var body = ArgumentCaptor.forClass(String.class);
-    verify(notifier).notify(eq(sara), eq(Notifier.SALE_RECEIPT), anyString(), argThat(b -> !b.contains("نقطة")), any(), any());
-    verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), anyString(), body.capture(), any(), any());
+    // Owner decision 2026-12-19: the buyer's receipt names the points and says whose balance they joined.
+    verify(notifier).notify(eq(sara), eq(Notifier.SALE_RECEIPT), anyString(),
+        argThat(b -> b.contains("50 نقطة إلى رصيد صاحب البطاقة")),
+        argThat(d -> "HOLDER".equals(d.get("pointsFor")) && "50".equals(d.get("points"))
+            && d.containsKey("paid") && d.containsKey("saved")), any());
+    verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), anyString(), body.capture(),
+        argThat(d -> "SELF".equals(d.get("pointsFor")) && "50".equals(d.get("points")) && !d.containsKey("paid")), any());
     assertEquals("أضيفت 50 نقطة إلى رصيدك من شراء سارة.", body.getValue());
     verifyNoMoreInteractions(notifier);
   }

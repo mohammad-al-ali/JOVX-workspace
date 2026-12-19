@@ -5,7 +5,6 @@ final class AdminMessagesStrings {
   const AdminMessagesStrings();
 
   String get title => 'إرسال رسالة';
-  String get historyTitle => 'سجل الرسائل';
   String get audienceLabel => 'إلى من؟';
   String get titleField => 'عنوان الرسالة';
   String get bodyField => 'نص الرسالة';

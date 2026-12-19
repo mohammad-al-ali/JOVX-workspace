@@ -412,6 +412,21 @@ class JovxNotificationPushService {
     return raw.hashCode & 0x7fffffff;
   }
 
+  /// Whether the phone lets this app show notifications: null when that cannot
+  /// be asked (push is switched off, or unsupported on this platform).
+  Future<bool?> notificationsAllowed() async {
+    if (!jovxFirebaseEnabled || kIsWeb) return null;
+    // [initialized] is left alone: it is [initialize]'s, and setting it here
+    // would stop that from attaching the tap and foreground listeners.
+    try {
+      await Firebase.initializeApp();
+      final settings = await FirebaseMessaging.instance.getNotificationSettings();
+      return _authorized(settings.authorizationStatus);
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// True when this phone is registered, false when permission was not granted,
   /// null when permission was granted but registration has not succeeded yet.
   Future<bool?> requestPermissionAndRegister() async {

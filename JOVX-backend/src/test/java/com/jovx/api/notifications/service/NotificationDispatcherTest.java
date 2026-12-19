@@ -292,14 +292,14 @@ class NotificationDispatcherTest {
     var quiet = UUID.randomUUID();
     when(repository.pushSettings(quiet)).thenReturn(Optional.of(quietWith(true, true)));
     var rows = new ArrayList<>(messages(quiet, 30));
-    rows.addAll(messages(member, 25));
+    rows.addAll(messages(member, NotificationDispatcher.DEFAULT_BATCH + 5));
     due(rows);
 
-    assertEquals(50, dispatcher.dispatchDue(), "30 postponed and the 20 sends of one batch");
+    assertEquals(30 + NotificationDispatcher.DEFAULT_BATCH, dispatcher.dispatchDue(), "30 postponed and the sends of one batch");
 
     verify(repository, times(30)).defer(any(), any(), any(), any());
-    verify(sender, times(20)).send(any(), any(), any(), any());
-    verify(transactions, times(50)).commit(any());
+    verify(sender, times(NotificationDispatcher.DEFAULT_BATCH)).send(any(), any(), any(), any());
+    verify(transactions, times(30 + NotificationDispatcher.DEFAULT_BATCH)).commit(any());
   }
 
   @Test

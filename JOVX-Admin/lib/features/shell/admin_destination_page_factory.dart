@@ -14,7 +14,7 @@ import '../grocery/grocery_admin_screen.dart';
 import '../members/member_management_hub.dart';
 import '../members/members_screen.dart';
 import '../members/membership_review_screen.dart';
-import '../admin_messages/presentation/admin_messages_screen.dart';
+import '../admin_notifications/presentation/admin_notifications_screen.dart';
 import '../partners/partners_screen.dart';
 import '../points/points_control_screen.dart';
 import '../rewards/rewards_admin_screen.dart';
@@ -31,6 +31,7 @@ class AdminDestinationPageFactory {
     required AdminRepository repository,
     required String role,
     required AdminCapabilities capabilities,
+    AdminDestinationOpener? openDestination,
   }) {
     final section = switch (intent.payload['store_section']) {
       'points' => 'points',
@@ -164,8 +165,13 @@ class AdminDestinationPageFactory {
       case AdminDestinationId.rewards:
         return AdminRewardsFocus(child: RewardsAdminScreen(repository: repository));
       case AdminDestinationId.notifications:
-        return AdminMessagesScreen(
+        return AdminNotificationsScreen(
+          initialTab: AdminNotificationsTab.sent,
+          canSend: capabilities.allows(AdminCapability.notifications),
           canSwitchKinds: capabilities.role == 'super_admin',
+          onOpenNotice: (notice) => openDestination?.call(
+            AdminRouteIntent.fromPayload(notice.tapPayload),
+          ),
         );
       case AdminDestinationId.ads:
         final rewardedOnly = intent.payload['rewarded_only'] == true;

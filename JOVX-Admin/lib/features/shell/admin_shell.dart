@@ -98,6 +98,7 @@ class _AdminShellState extends State<AdminShell> {
       repository: widget.repository,
       role: widget.identity.role,
       capabilities: capabilities,
+      openDestination: _openDestination,
     );
     if (page == null) return;
 
@@ -179,6 +180,7 @@ class _AdminShellState extends State<AdminShell> {
           key: recordsKey,
           repository: widget.repository,
           capabilities: capabilities,
+          onOpenDestination: _openDestination,
         ),
       ),
   ];
@@ -314,6 +316,10 @@ class _AdminShellState extends State<AdminShell> {
                     textDirection: TextDirection.ltr,
                     children: [
                       AdminNotificationBell(
+                        canSend: capabilities.allows(
+                          AdminCapability.notifications,
+                        ),
+                        canSwitchKinds: capabilities.role == 'super_admin',
                         onOpenNotice: (notice) => unawaited(
                           _openDestination(
                             AdminRouteIntent.fromPayload(notice.tapPayload),
