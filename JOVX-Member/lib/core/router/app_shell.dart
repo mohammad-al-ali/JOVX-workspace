@@ -68,6 +68,7 @@ int? jovxShellTabForNotificationPayload(Map<String, dynamic> rawPayload) {
       'order_status' => 'order',
       'reward_won' => 'prize',
       'support_reply' => 'support',
+      _ when rewardNoticeKinds.contains(kind) => 'rewards',
       _ => '',
     };
   }

@@ -15,7 +15,7 @@ import '../../ads/presentation/sponsored_ad_destination.dart';
 import '../../ads/presentation/sponsored_ads_controller.dart';
 import '../../home/domain/home_offer.dart';
 import '../../partners/presentation/widgets/partners_tier_sections.dart';
-import '../../points/presentation/points_screen.dart';
+import '../../points_store/presentation/points_store_screen.dart';
 import '../data/store_products_repository.dart';
 import '../domain/store_catalog.dart';
 import '../domain/store_sections.dart';
@@ -77,6 +77,9 @@ class StoreScreen extends StatefulWidget {
   /// Opens a partner's page from its section's «عرض الكل»; replaced in tests.
   final void Function(BuildContext context, StoreSection section)? openPartner;
 
+  /// The points store page the «متجر النقاط» card opens; replaced in tests.
+  final Widget Function(BuildContext context)? pointsStorePage;
+
   const StoreScreen({
     super.key,
     required this.controller,
@@ -84,6 +87,7 @@ class StoreScreen extends StatefulWidget {
     this.activeTab,
     this.tabIndex = 2,
     this.openPartner,
+    this.pointsStorePage,
   });
 
   @override
@@ -263,11 +267,14 @@ class _StoreScreenState extends State<StoreScreen> {
     unawaited(store.show(const StoreQuery()));
   }
 
+  /// Open to everyone: a visitor and a family member see the products, and the
+  /// server refuses the reservation, so there is no gate at the entrance.
   Future<void> _openPointsStore() async {
-    if (!requireMemberOrGate(context, widget.controller)) return;
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => PointsScreen(controller: widget.controller),
+        builder: (context) =>
+            widget.pointsStorePage?.call(context) ??
+            PointsStoreScreen(controller: widget.controller),
       ),
     );
   }

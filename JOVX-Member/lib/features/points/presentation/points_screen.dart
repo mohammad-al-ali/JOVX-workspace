@@ -14,6 +14,9 @@ import '../domain/points_models.dart';
 import 'points_view_state.dart';
 import 'package:jovx_flutter_clean/core/utils/jovx_currency.dart';
 import '../../../core/design/jovx_spacing.dart';
+import '../../../core/localization/jovx_points_store_strings.dart';
+import '../../points_store/presentation/my_reservations_screen.dart';
+import '../../points_store/presentation/points_store_screen.dart';
 
 class PointsScreen extends StatefulWidget {
   final JovxController? controller;
@@ -215,10 +218,45 @@ class _PointsScreenState extends State<PointsScreen>
                   ],
                   if (data != null) ...[
                     _pointsHero(data),
+                    if (widget.controller != null) _pointsStoreEntries(widget.controller!),
                   ],
                 ],
               ),
             ),
+    );
+  }
+
+  /// The way into the points store, and into «حجوزاتي» for the card holder.
+  Widget _pointsStoreEntries(JovxController controller) {
+    Widget row(Key key, IconData icon, String title, String subtitle, Widget Function() page) => Card(
+          margin: const EdgeInsets.only(top: 10),
+          child: ListTile(
+            key: key,
+            leading: Icon(icon, color: JovxColors.evergreen),
+            title: Text(title),
+            subtitle: Text(subtitle),
+            trailing: const Icon(Icons.chevron_left, color: JovxColors.emerald),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page())),
+          ),
+        );
+    return Column(
+      children: [
+        row(
+          const Key('points-open-store'),
+          Icons.card_giftcard_rounded,
+          JovxPointsStoreStrings.title,
+          JovxPointsStoreStrings.entrySubtitle,
+          () => PointsStoreScreen(controller: controller),
+        ),
+        if (!_familyView)
+          row(
+            const Key('points-open-reservations'),
+            Icons.inventory_2_outlined,
+            JovxPointsStoreStrings.myReservations,
+            JovxPointsStoreStrings.myReservationsSubtitle,
+            () => const MyReservationsScreen(),
+          ),
+      ],
     );
   }
 
