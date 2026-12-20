@@ -291,10 +291,16 @@ class _PointsStoreScreenState extends State<PointsStoreScreen> {
               children: [
                 Text(
                   audience == PointsStoreAudience.family
-                      ? JovxFamilyStrings.pointsBalanceLabel
+                      ? JovxFamilyStrings.holderBalanceLabel
                       : JovxPointsStoreStrings.balanceLabel,
                   style: const TextStyle(color: JovxColors.mint, fontSize: 12),
                 ),
+                if (audience == PointsStoreAudience.family)
+                  const Text(
+                    JovxFamilyStrings.pointsGoToHolder,
+                    key: Key('points-store-holder-note'),
+                    style: TextStyle(color: JovxColors.mint, fontSize: 11),
+                  ),
                 Text(
                   JovxCurrency.formatNumber(widget.controller.pointsBalance),
                   key: const Key('points-store-balance-value'),

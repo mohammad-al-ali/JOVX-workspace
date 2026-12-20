@@ -361,6 +361,18 @@ void main() {
       expect(find.byKey(const Key('family-add-submit')), findsOneWidget);
     });
 
+    testWidgets('each member card shows the points his purchases produced, nothing when the server did not say', (tester) async {
+      final fake = _Fake(slots: 3)
+        ..accounts = [
+          const FamilyAccount(id: 'a1', name: 'ليلى', phone: '0911', pointsEarned: 1200),
+          const FamilyAccount(id: 'a2', name: 'عمر', phone: '0922'),
+        ];
+      await open(tester, FamilyScreen(repository: fake));
+      expect(find.byKey(const Key('family-points-a1')), findsOneWidget);
+      expect(find.text('1,200 ${JovxFamilyStrings.pointsUnit}'), findsOneWidget);
+      expect(find.byKey(const Key('family-points-a2')), findsNothing);
+    });
+
     testWidgets('a plan with many free seats lists four; the seats line has the real number', (tester) async {
       await open(tester, FamilyScreen(repository: _Fake(slots: 9)));
       expect(find.byType(FamilyFreeSeatCard), findsNWidgets(4));
@@ -518,14 +530,6 @@ void main() {
       expect(tester.widget<TextField>(find.byKey(const Key('family-add-phone'))).controller!.text, '+963987  654321');
     });
 
-    testWidgets('coming from the card to add opens the form when a seat is free, not otherwise', (tester) async {
-      await open(tester, FamilyScreen(repository: _Fake(), openAdd: true));
-      expect(find.byKey(const Key('family-add-name')), findsOneWidget);
-
-      await tester.pumpWidget(const SizedBox());
-      await open(tester, FamilyScreen(repository: _Fake(slots: 0), openAdd: true));
-      expect(find.byKey(const Key('family-add-name')), findsNothing);
-    });
   });
 }
 

@@ -12,7 +12,9 @@ import 'package:jovx_flutter_clean/core/widgets/holder_only_sheet.dart';
 import 'package:jovx_flutter_clean/features/account/presentation/account_security_screen.dart';
 import 'package:jovx_flutter_clean/features/card/presentation/card_screen.dart';
 import 'package:jovx_flutter_clean/features/daily_rewards/presentation/daily_reward_home_card.dart';
+import 'package:jovx_flutter_clean/features/family/domain/family_repository.dart';
 import 'package:jovx_flutter_clean/features/family/presentation/family_buy_card_sheet.dart';
+import 'package:jovx_flutter_clean/features/family/presentation/family_screen.dart';
 import 'package:jovx_flutter_clean/features/home/data/home_bootstrap_repository.dart';
 import 'package:jovx_flutter_clean/features/member/data/member_repository.dart';
 import 'package:jovx_flutter_clean/features/points/data/points_repository.dart';
@@ -170,6 +172,45 @@ class _BalanceOnlyPoints extends PointsRepository {
   }
 }
 
+/// The holder's family on the card tab: two members, one with points and one
+/// from an older server that does not say.
+class _CardFamily implements FamilyRepository {
+  _CardFamily({this.accounts = const []});
+  final List<FamilyAccount> accounts;
+
+  @override
+  Future<FamilyOverview> loadOverview() async =>
+      FamilyOverview(slots: 3, used: accounts.length, accounts: accounts);
+  @override
+  Future<FamilyWallet> loadWallet() async =>
+      const FamilyWallet(familySavings: 0, personalSavings: 0, points: 0);
+  @override
+  Future<FamilyAccount> create({
+    required String requestId,
+    required String name,
+    required String phone,
+    required String pin,
+  }) => throw UnimplementedError();
+  @override
+  Future<void> resetPin(String accountId, String pin) async {}
+  @override
+  Future<void> remove(String accountId) async {}
+}
+
+/// The holder's points page: the balance and nothing to load besides.
+class _HolderPoints extends PointsRepository {
+  @override
+  Future<PointsSnapshot> load() async => PointsSnapshot.fromJson({
+    'balance': 1234,
+    'available_balance': 1234,
+    'frozen_balance': 0,
+    'membership_active': true,
+    'wallet_status': 'active',
+    'rows': const [],
+    'has_more': false,
+  });
+}
+
 /// Lets the card tab's own 15 s scan-token timeout run out, then closes it.
 Future<void> _endCard(WidgetTester t) async {
   await t.pump(const Duration(seconds: 16));
@@ -262,14 +303,18 @@ void main() {
       addTearDown(family.dispose);
       await t.pumpWidget(_app(ProfileScreen(controller: family)));
       await t.pump();
-      expect(find.text(JovxFamilyStrings.pointsBalanceLabel), findsOneWidget);
+      expect(find.text(JovxFamilyStrings.holderBalanceLabel), findsOneWidget);
+      expect(find.text(JovxFamilyStrings.pointsGoToHolder), findsOneWidget);
       expect(find.text('نقاطك'), findsNothing);
+      expect(find.text('نقاطي'), findsNothing);
+      expect(find.text('رصيدي'), findsNothing);
 
       final holder = await _signedIn(family: false);
       addTearDown(holder.dispose);
       await t.pumpWidget(_app(ProfileScreen(controller: holder)));
       await t.pump();
       expect(find.text('نقاطك'), findsOneWidget);
+      expect(find.text(JovxFamilyStrings.pointsGoToHolder), findsNothing);
     });
 
     testWidgets('the holder-only items show locked and open the sheet', (
@@ -366,8 +411,13 @@ void main() {
         await t.pumpAndSettle();
         expect(repository.balanceReads, 1);
         expect(repository.ledgerReads, 0);
-        expect(find.text(JovxFamilyStrings.pointsBalanceLabel), findsOneWidget);
+        expect(find.text(JovxFamilyStrings.holderBalanceLabel), findsOneWidget);
         expect(find.text('1,234'), findsOneWidget);
+        // One sentence under the figure on this page; the shorter line of the
+        // other screens is not repeated beside it.
+        expect(find.text(JovxFamilyStrings.pointsPageHolderNote), findsOneWidget);
+        expect(find.text(JovxFamilyStrings.pointsGoToHolder), findsNothing);
+        expect(find.byKey(const Key('points-holder-note')), findsOneWidget);
         expect(find.byKey(const Key('points-history-action')), findsNothing);
         expect(find.byTooltip('تفاصيل النقاط'), findsNothing);
         expect(find.textContaining('مساهمتك'), findsNothing);
@@ -395,7 +445,7 @@ void main() {
         );
         await t.pumpAndSettle();
         expect(repository.ledgerReads, 0);
-        expect(find.text(JovxFamilyStrings.pointsBalanceLabel), findsOneWidget);
+        expect(find.text(JovxFamilyStrings.holderBalanceLabel), findsOneWidget);
       },
     );
 
@@ -411,6 +461,79 @@ void main() {
       );
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
+    });
+  });
+
+  group('points page header', () {
+    testWidgets('the holder has the same header without the family sentence', (
+      t,
+    ) async {
+      _size(t, height: 900);
+      final holder = await _signedIn(family: false);
+      addTearDown(holder.dispose);
+      await t.pumpWidget(
+        _app(PointsScreen(controller: holder, repository: _HolderPoints())),
+      );
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('points-balance')), findsOneWidget);
+      expect(find.text('رصيد نقاطي'), findsOneWidget);
+      expect(find.text('1,234'), findsOneWidget);
+      expect(find.byKey(const Key('points-holder-note')), findsNothing);
+      expect(find.text(JovxFamilyStrings.pointsPageHolderNote), findsNothing);
+      expect(find.text(JovxFamilyStrings.holderBalanceLabel), findsNothing);
+    });
+  });
+
+  group('memberSavings', () {
+    Future<JovxController> session({required bool holderShapedMember}) async {
+      SharedPreferences.setMockInitialValues({});
+      final controller = _Controller(
+        _Sessions(),
+        _Members(family: !holderShapedMember),
+      );
+      await controller.acceptMemberSession(
+        StoredSession(
+          accessToken: _token('FAMILY_MEMBER'),
+          refreshToken: 'r1.${'A' * 43}',
+        ),
+      );
+      controller.savingsSnapshot = SavingsSnapshot.fromJson({
+        'total_savings': 30000,
+        'personal_savings': 10000,
+        'family_total_savings': 30000,
+        'is_family': true,
+        'summary': {'confirmed_count': 2},
+      });
+      return controller;
+    }
+
+    test('a family session without a loaded member is his personal savings', () async {
+      final c = await session(holderShapedMember: true);
+      addTearDown(c.dispose);
+      expect(c.member, isNull);
+      expect(c.isFamilyAccount, isTrue);
+      expect(c.memberSavings, 10000);
+    });
+
+    test('a family session with a stale holder-shaped member is still personal', () async {
+      final c = await session(holderShapedMember: true);
+      addTearDown(c.dispose);
+      await c.refreshMember();
+      expect(c.member?.isFamily, isFalse);
+      expect(c.isFamilyAccount, isTrue);
+      expect(c.memberSavings, 10000);
+    });
+
+    test('the holder keeps the household figure', () async {
+      final c = await _signedIn(family: false);
+      addTearDown(c.dispose);
+      c.savingsSnapshot = SavingsSnapshot.fromJson({
+        'total_savings': 30000,
+        'personal_savings': 10000,
+        'family_total_savings': 30000,
+        'summary': {'confirmed_count': 2},
+      });
+      expect(c.memberSavings, 30000);
     });
   });
 
@@ -536,6 +659,89 @@ void main() {
         // overview header overflows here; this test is about what shows.
         t.takeException();
         await _endCard(t);
+      },
+    );
+
+    testWidgets(
+      'the family card says «إعدادات», shows points under each person and opens the family page',
+      (t) async {
+        _size(t);
+        final holder = await _signedIn(family: false);
+        addTearDown(holder.dispose);
+        holder.acceptAuthoritativePointsBalance(2500);
+        await t.pumpWidget(
+          _app(
+            CardScreen(
+              controller: holder,
+              familyRepository: _CardFamily(
+                accounts: const [
+                  FamilyAccount(id: 'a1', name: 'سامر', phone: '0911', pointsEarned: 1200),
+                  FamilyAccount(id: 'a2', name: 'ليلى', phone: '0922'),
+                ],
+              ),
+            ),
+          ),
+        );
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 300));
+        await t.pump(const Duration(milliseconds: 300));
+        // The holder: his own balance under «أساسي»; the member: pointsEarned;
+        // the member without the figure (older server): nothing, not 0.
+        final unit = JovxFamilyStrings.pointsUnit;
+        expect(find.text('2,500 $unit'), findsOneWidget);
+        expect(find.text('1,200 $unit'), findsOneWidget);
+        expect(find.byKey(const Key('card-family-points')), findsNWidgets(2));
+        expect(find.text('0 $unit'), findsNothing);
+        expect(find.text('إضافة فرد'), findsNothing);
+        expect(find.text('إدارة'), findsNothing);
+        expect(find.text(JovxFamilyStrings.cardSettings), findsOneWidget);
+        await t.ensureVisible(find.byKey(const Key('card-family-settings')));
+        await t.tap(find.byKey(const Key('card-family-settings')));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 500));
+        expect(find.byType(FamilyScreen), findsOneWidget);
+        await _endCard(t);
+      },
+    );
+
+    testWidgets(
+      'the family card does not overflow at 320 px, scale 2.0, holder and four members',
+      (t) async {
+        _size(t, width: 320, height: 900);
+        await t.pumpWidget(
+          _app(
+            Scaffold(
+              body: SingleChildScrollView(
+                child: FamilyOverviewCard(
+                  memberName: 'صاحب البطاقة',
+                  memberStatus: 'active',
+                  holderPoints: 99999,
+                  overview: FamilyOverview(
+                    slots: 4,
+                    used: 4,
+                    accounts: [
+                      for (var i = 1; i <= 4; i++)
+                        FamilyAccount(
+                          id: 'a$i',
+                          name: 'فرد $i',
+                          phone: '09$i',
+                          pointsEarned: 12345,
+                        ),
+                    ],
+                  ),
+                  loading: false,
+                  error: '',
+                  onManage: () {},
+                ),
+              ),
+            ),
+            scale: 2,
+          ),
+        );
+        await t.pump();
+        expect(find.text(JovxFamilyStrings.membersTitle), findsOneWidget);
+        expect(find.byKey(const Key('card-family-points')), findsNWidgets(5));
+        expect(t.takeException(), isNull);
       },
     );
 

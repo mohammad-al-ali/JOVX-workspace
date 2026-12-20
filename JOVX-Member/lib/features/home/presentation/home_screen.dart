@@ -338,6 +338,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   familySavings: savings?.totalSavings ?? 0,
                   cardPrice: member?.cardPrice,
                   pointsBalance: pointsBalance,
+                  showFamilyScope: !controller.isFamilyAccount,
+                  pointsOfHolder: controller.isFamilyAccount,
                   hasActivity: savings?.hasActivity ?? false,
                   loading: savingsBusy,
                   unavailable: savingsUnavailable,

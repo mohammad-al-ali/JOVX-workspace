@@ -9,6 +9,9 @@ import 'package:jovx_flutter_clean/features/points_store/presentation/points_sto
 
 import 'points_store_fakes.dart';
 
+/// Where the fixture reservations are dated (2026-12-20 10:00 UTC): the tests never read the real clock.
+final _firstSend = DateTime.utc(2026, 12, 20, 9, 59);
+
 void main() {
   group('PointsStoreController', () {
     late FakePointsStoreRepository repo;
@@ -19,7 +22,7 @@ void main() {
     setUp(() {
       repo = FakePointsStoreRepository()..catalogue = [product(1), product(2)];
       balanceReads = 0;
-      pending = PendingReservationRequests();
+      pending = PendingReservationRequests(clock: () => _firstSend);
       store = PointsStoreController(repository: repo, pending: pending, onReserved: () async => balanceReads++);
     });
     tearDown(() {
@@ -222,10 +225,17 @@ void main() {
       await store.reserve(store.products.first);
       expect(pending.idFor('p1'), isNotNull);
 
-      final other = PendingReservationRequests();
+      // The fixture reservation is dated 10:00 UTC; the attempt was first sent a minute before.
+      final other = PendingReservationRequests(clock: () => _firstSend);
       other.obtain('p1', () => 'x');
       other.settle([reservation(1)]);
       expect(other.idFor('p1'), isNull, reason: 'the attempt landed');
+
+      // A reservation made long before the first send is not this attempt's.
+      final later = PendingReservationRequests(clock: () => _firstSend.add(const Duration(days: 2)));
+      later.obtain('p1', () => 'y');
+      later.settle([reservation(1)]);
+      expect(later.idFor('p1'), 'y');
 
       repo.mine = [reservation(1)];
       final list = MyReservationsController(repository: repo, pending: pending);
