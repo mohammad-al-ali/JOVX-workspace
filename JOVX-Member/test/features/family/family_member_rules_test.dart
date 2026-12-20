@@ -12,7 +12,6 @@ import 'package:jovx_flutter_clean/features/account/presentation/account_securit
 import 'package:jovx_flutter_clean/features/card/presentation/card_screen.dart';
 import 'package:jovx_flutter_clean/features/daily_rewards/presentation/daily_reward_home_card.dart';
 import 'package:jovx_flutter_clean/features/family/domain/family_repository.dart';
-import 'package:jovx_flutter_clean/features/family/presentation/family_buy_card_sheet.dart';
 import 'package:jovx_flutter_clean/features/family/presentation/family_screen.dart';
 import 'package:jovx_flutter_clean/features/home/data/home_bootstrap_repository.dart';
 import 'package:jovx_flutter_clean/features/member/data/member_repository.dart';
