@@ -87,8 +87,9 @@ void main() {
     expect(identity.username, 'owner');
     expect(identity.isAllowed, isTrue);
     expect(tokens.value?.accessToken, 'access-1');
-    expect(server.calls, ['POST /api/v1/auth/login']);
-    expect(server.bodies.single, {'username': 'owner', 'password': '123456'});
+    // The session's authorities are read after sign-in (points store sections).
+    expect(server.calls, ['POST /api/v1/auth/login', 'GET /api/v1/session']);
+    expect(server.bodies.first, {'username': 'owner', 'password': '123456'});
   });
 
   test('a sign-in replaces an old Supabase session left on the device', () async {
@@ -161,7 +162,35 @@ void main() {
     final identity = await repository.restore();
     expect(identity?.role, 'admin');
     expect(identity?.userId, 'staff-1');
+    expect(identity?.authorities, {'partner.tier.manage', 'ROLE_ADMIN'});
     expect(server.calls, ['GET /api/v1/session']);
+  });
+
+  test('sign-in keeps the session authorities for the points store', () async {
+    serve((options) {
+      if (options.path.endsWith('/session')) {
+        return _json(200, {
+          'subject': 'staff-1',
+          'authorities': ['ROLE_ADMIN', 'rewards.handover'],
+        });
+      }
+      return _login('ADMIN');
+    });
+    final identity = await repository.signIn(username: 'staff', pin: '123456');
+    expect(identity.authorities, {'ROLE_ADMIN', 'rewards.handover'});
+  });
+
+  test('sign-in still succeeds when the session cannot be read', () async {
+    serve((options) {
+      if (options.path.endsWith('/session')) {
+        return _json(500, {'code': 'BOOM', 'message': 'x'});
+      }
+      return _login('ADMIN');
+    });
+    final identity = await repository.signIn(username: 'staff', pin: '123456');
+    expect(identity.role, 'admin');
+    expect(identity.authorities, isNull);
+    expect(tokens.value?.accessToken, 'access-1');
   });
 
   test('restore without tokens asks nothing and signs nobody in', () async {

@@ -48,10 +48,6 @@ class RecordsHubScreenState extends State<RecordsHubScreen> {
       repository: widget.repository, refreshToken: kind, initialKind: kind)]));
   List<_RecordGroup> get groups => [
     _RecordGroup('points', 'متجر النقاط', Icons.stars_outlined, [
-      if(can(AdminCapability.storeOperations)) ...[
-        _RecordLink('redemptions', 'طلبات الاستبدال المكتملة', 'المنتجات والكميات والنقاط وحالة التسليم', () => orders('متجر النقاط · الاستبدال المكتمل', AdminFocus.pointsStore, status: 'completed')),
-        _RecordLink('redemptions_cancelled', 'الطلبات الملغاة والمستردة', 'مراجعة تفاصيل الإلغاء والاسترداد المسجلة', () => orders('متجر النقاط · الإلغاء والاسترداد', AdminFocus.pointsStore, status: 'cancelled')),
-      ],
       if(can(AdminCapability.points)) ...[
         _RecordLink('points_summary', 'ملخص إصدار واستبدال النقاط', 'الأرصدة والنقاط الصادرة والمصروفة', () => PointsOperationsScreen(repository: widget.repository, section: 'summary')),
         _RecordLink('points_sources', 'مصادر النقاط', 'توزيع النقاط حسب سبب الكسب', () => PointsOperationsScreen(repository: widget.repository, section: 'sources')),

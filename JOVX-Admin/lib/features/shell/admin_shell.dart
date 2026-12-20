@@ -38,7 +38,8 @@ class AdminShell extends StatefulWidget {
 }
 
 class _AdminShellState extends State<AdminShell> {
-  late final AdminCapabilities capabilities;
+  /// Rebuilt when the session authorities are read again (points store retry).
+  late AdminCapabilities capabilities;
   late final AdminOverviewController overview;
   AdminRootSection selectedRoot = AdminRootSection.dashboard;
   final Set<AdminRootSection> builtRoots = {AdminRootSection.dashboard};
@@ -52,7 +53,10 @@ class _AdminShellState extends State<AdminShell> {
   @override
   void initState() {
     super.initState();
-    capabilities = AdminCapabilities.forRole(widget.identity.role);
+    capabilities = AdminCapabilities.forRole(
+      widget.identity.role,
+      authorities: widget.identity.authorities,
+    );
     overview = AdminOverviewController(
       repository: widget.repository,
       initial: widget.initialOverview,
@@ -68,6 +72,18 @@ class _AdminShellState extends State<AdminShell> {
     );
     overview.dispose();
     super.dispose();
+  }
+
+  /// The points store tab read the authorities again: the shell's
+  /// capabilities follow, so the sections appear without a restart.
+  void _authoritiesRead(Set<String> authorities) {
+    if (!mounted) return;
+    setState(() {
+      capabilities = AdminCapabilities.forRole(
+        widget.identity.role,
+        authorities: authorities,
+      );
+    });
   }
 
   Future<void> _openDestination(AdminRouteIntent intent) async {
@@ -155,6 +171,7 @@ class _AdminShellState extends State<AdminShell> {
           repository: widget.repository,
           capabilities: capabilities,
           onOpenDestination: _openDestination,
+          onAuthoritiesRead: _authoritiesRead,
         ),
       ),
     if (capabilities.hasProgramTools)

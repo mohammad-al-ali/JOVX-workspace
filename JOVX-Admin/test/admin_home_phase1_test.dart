@@ -197,10 +197,10 @@ void main() {
         {'status': 'preparing'},
       ],
     };
-    expect(homeMatches(HomeWorkSection.store, mixed, 'ready'), isTrue);
-    expect(homeMatches(HomeWorkSection.store, mixed, 'preparing'), isTrue);
+    expect(homeMatches(HomeWorkSection.generalStore, mixed, 'ready'), isTrue);
+    expect(homeMatches(HomeWorkSection.generalStore, mixed, 'preparing'), isTrue);
     expect(
-      homeMatches(HomeWorkSection.store, {
+      homeMatches(HomeWorkSection.generalStore, {
         ...mixed,
         'status': 'cancelled',
       }, 'ready'),
