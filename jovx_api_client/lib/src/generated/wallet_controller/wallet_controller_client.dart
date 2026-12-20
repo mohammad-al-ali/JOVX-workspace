@@ -26,6 +26,8 @@ import 'models/request_view.dart' show RequestView;
 import 'models/requests_status.dart' as models show RequestsStatus;
 import 'models/settings_request.dart' show SettingsRequest;
 import 'models/settings_view.dart' show SettingsView;
+import 'models/topup_contact_request.dart' show TopupContactRequest;
+import 'models/topup_contact_view.dart' show TopupContactView;
 import 'models/topup_request.dart' show TopupRequest;
 import 'models/wallet_summary.dart' as models show WalletSummary;
 import 'models/wallet_view.dart' show WalletView;
@@ -41,6 +43,114 @@ abstract class WalletControllerClient {
 
   final Dio _transport;
 
+  Future<TopupContactView> _topupContactWithOptions({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/v1/admin/wallets/topup-contact",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return TopupContactView.fromJson(response.data as Map<String, Object?>);
+  }
+
+  /// The WhatsApp number partners contact to top up a wallet
+  ///
+  /// whatsappPhone is E.164, or null while none is set. Partners read it as topupWhatsappPhone on GET /partner/wallet.
+  @GET('/api/v1/admin/wallets/topup-contact')
+  Future<TopupContactView> topupContact({
+    @Extras()
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    @CancelRequest() CancelToken? cancelToken,
+    Options? options,
+  });
+  Future<TopupContactView> _updateTopupContactWithOptions({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required TopupContactRequest body,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "PUT",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry
+            in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/v1/admin/wallets/topup-contact",
+      options: _options,
+      data: convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+    return TopupContactView.fromJson(response.data as Map<String, Object?>);
+  }
+
+  /// Set or clear the WhatsApp number partners contact to top up a wallet
+  ///
+  /// Null or blank clears it, and the partner app then hides the WhatsApp step. The number is typed with a country code (+ or 00), or as a Syrian number without one. The answer carries the stored E.164 form. 400 INVALID_PHONE_NUMBER or INVALID_REQUEST.
+  @PUT('/api/v1/admin/wallets/topup-contact')
+  @Headers({'Content-Type': 'application/json'})
+  Future<TopupContactView> updateTopupContact({
+    @Extras()
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    @CancelRequest() CancelToken? cancelToken,
+    Options? options,
+    @Body() required TopupContactRequest body,
+  });
   Future<SettingsView> _settingsWithOptions({
     Map<String, Object?> extra = const {
       "openapi.servers": [
@@ -637,6 +747,67 @@ abstract class WalletControllerClient {
 
 class _WalletControllerClientWithOptions extends _WalletControllerClient {
   _WalletControllerClientWithOptions(Dio dio) : super._(dio, dio);
+
+  @override
+  Future<TopupContactView> topupContact({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+  }) {
+    return options == null
+        ? super.topupContact(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+          )
+        : _topupContactWithOptions(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+          );
+  }
+
+  @override
+  Future<TopupContactView> updateTopupContact({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required TopupContactRequest body,
+  }) {
+    return options == null
+        ? super.updateTopupContact(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            body: body,
+          )
+        : _updateTopupContactWithOptions(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            body: body,
+          );
+  }
 
   @override
   Future<SettingsView> settings({

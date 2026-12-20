@@ -2,8 +2,8 @@
 
 Measured on the original imported code (2026-11-24). Do not count these against a change; fix them in their own change.
 
-**JOVX-Member** (3): `qa_hardening_v01733_test` (expects version 0.17.67, project is 0.17.88);
-`partner_portal_v1780_test` x2 ("wallet leads activity tab…", "pending sale remains blocked…": animation still running after dispose).
+**JOVX-Member** (1): `qa_hardening_v01733_test` (expects version 0.17.67, project is 0.17.88).
+`partner_portal_v1780_test` x2 were deleted with the old partner dashboard (partner shell slice, 2026-12-20).
 
 **JOVX-Member, since the member auth switch** (11, left failing on purpose): `ads_repository_identity_regression_test` x10 and
 `daily_delivery_v1782_test` ("delivery uses existing endpoint and customer session"). They exercise features that still call Supabase with

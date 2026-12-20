@@ -61,7 +61,7 @@ public class WalletService {
   public WalletView ownWallet(UUID actor, UUID sid, String role) {
     return tx.execute(s -> {
       var a = partnerActor(actor, sid, role);
-      return view(a.partner(), a.mayTopup(), a.owner());
+      return view(a.partner(), a.mayTopup(), a.owner(), repository.topupWhatsappPhone().orElse(null));
     });
   }
 
@@ -149,7 +149,7 @@ public class WalletService {
   public WalletView partnerWallet(UUID actor, UUID sid, UUID partnerId) {
     return tx.execute(s -> {
       administration.require(actor, sid, ADMIN_PERMISSION);
-      return view(partner(partnerId), false, false);
+      return view(partner(partnerId), false, false, null);
     });
   }
 
@@ -227,9 +227,32 @@ public class WalletService {
     });
   }
 
+  /** The administration's top-up WhatsApp number (owner decision 2026-12-20). */
+  public TopupContactView topupContact(UUID actor, UUID sid) {
+    return tx.execute(s -> {
+      administration.require(actor, sid, ADMIN_PERMISSION);
+      return new TopupContactView(repository.topupWhatsappPhone().orElse(null));
+    });
+  }
+
+  /** Idempotent: the same number again only refreshes who set it and when. */
+  public TopupContactView updateTopupContact(UUID actor, UUID sid, TopupContactRequest r) {
+    String phone = normalizedPhone(r.whatsappPhone());
+    return tx.execute(s -> {
+      administration.require(actor, sid, ADMIN_PERMISSION);
+      repository.saveTopupWhatsappPhone(phone, actor, clock.instant());
+      return new TopupContactView(phone);
+    });
+  }
+
+  /** Null or blank clears; anything else must be a valid number with a country code, or a Syrian number without one (400 INVALID_PHONE_NUMBER). */
+  static String normalizedPhone(String typed) {
+    return typed == null || typed.isBlank() ? null : PhoneNumbers.normalize(typed);
+  }
+
   // ---- helpers ----
 
-  private WalletView view(PartnerRef partner, boolean mayTopup, boolean owner) {
+  private WalletView view(PartnerRef partner, boolean mayTopup, boolean owner, String topupWhatsappPhone) {
     var settings = repository.settings();
     var wallet = repository.wallet(partner.id());
     var name = partner.name();
@@ -237,7 +260,8 @@ public class WalletService {
         settings.lowBalanceThreshold(), Rules.low(wallet.balance(), settings), settings.minTopup(), settings.maxTopup(),
         mayTopup && partner.active(), owner && partner.active(),
         repository.ledger(partner.id(), RECENT).stream().map(LedgerView::of).toList(),
-        repository.requests(partner.id(), null, RECENT).stream().map(q -> RequestView.of(q, name)).toList());
+        repository.requests(partner.id(), null, RECENT).stream().map(q -> RequestView.of(q, name)).toList(),
+        topupWhatsappPhone);
   }
 
   private RequestView replay(UUID requestId, UUID partnerId, RequestKind kind) {

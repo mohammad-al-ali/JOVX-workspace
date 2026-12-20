@@ -1,6 +1,8 @@
 import '../../features/card/data/offline_card_service.dart';
 import '../location/jovx_location.dart';
 import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderSubscription;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -21,6 +23,7 @@ import '../../features/savings/data/savings_repository.dart';
 import '../../features/savings/domain/savings_models.dart';
 import '../network/jovx_api.dart';
 import '../storage/app_cache.dart';
+import '../network/api_providers.dart';
 import '../storage/member_session_identity.dart';
 import '../storage/session_store.dart';
 import '../localization/jovx_locale.dart';
@@ -54,7 +57,10 @@ class JovxController extends ChangeNotifier {
       account: _signedInAccount,
     );
     SessionManager.instance.addMemberIdentityListener(_onMemberIdentityChanged);
+    _partnerExpiry = appContainer.listen<int>(partnerSessionExpiredProvider, (_, __) => _onPartnerSessionEnded());
   }
+
+  ProviderSubscription<int>? _partnerExpiry;
 
   final SessionStore sessions;
   final AppCache cache;
@@ -142,6 +148,11 @@ class JovxController extends ChangeNotifier {
   static const Duration _savingsFreshness = Duration(minutes: 2);
 
   bool get loggedIn => _memberSessionAvailable;
+
+  /// A partner (or a partner's employee) is signed in on this phone. The partner area
+  /// opens instead of the member area, and the phone's own security guards it the same way.
+  bool get partnerLoggedIn => _partnerSessionAvailable;
+  bool _partnerSessionAvailable = false;
 
   /// Who the favourites belong to: the signed-in account, null for a guest or
   /// when nobody is signed in.
@@ -363,6 +374,17 @@ class JovxController extends ChangeNotifier {
       if (session != null) session = await sessions.readMember();
 
       _memberSessionAvailable = session != null;
+      if (!_memberSessionAvailable && !signedOutPending) {
+        // No card holder here: a partner signed in on this phone comes back the same way.
+        // A session left by a build that used the old server is not used; the partner
+        // sign-in screen drops it.
+        try {
+          final partner = await sessions.readPartner();
+          _partnerSessionAvailable = partner != null && isSpringSession(partner);
+        } catch (_) {
+          _partnerSessionAvailable = false;
+        }
+      }
       if (_memberSessionAvailable && !onboardingCompleted) {
         // Existing signed-in members should never be interrupted by a newly
         // introduced onboarding flow after an app update.
@@ -371,6 +393,13 @@ class JovxController extends ChangeNotifier {
           unawaited(
             preferences.setBool('jovx_onboarding_completed_v1', true),
           );
+        }
+      }
+      if (_partnerSessionAvailable && !onboardingCompleted) {
+        // A partner who signed in never sees the onboarding again either.
+        onboardingCompleted = true;
+        if (preferences != null) {
+          unawaited(preferences.setBool('jovx_onboarding_completed_v1', true));
         }
       }
       member = _memberSessionAvailable ? cachedMember : null;
@@ -561,18 +590,34 @@ class JovxController extends ChangeNotifier {
   Future<bool> login(String id, String pin) =>
       _signIn(() => auth.login(identifier: id, pin: pin), family: false);
 
+  /// Ends the partner session (the account's own sign-out already ended it on the
+  /// server) and returns to sign-in.
+  Future<void> logoutPartner() => logout();
+
   /// Signs a family account in with its phone and PIN. The same member area
   /// opens; its profile comes from the family account's own route.
   Future<bool> familyLogin(String phone, String pin) =>
-      _signIn(() => auth.familyLogin(phone: phone, pin: pin), family: true);
+      _signIn(() async {
+        await auth.familyLogin(phone: phone, pin: pin);
+        return SignedInAccount.member;
+      }, family: true);
 
-  Future<bool> _signIn(Future<void> Function() signIn, {required bool family}) async {
+  Future<bool> _signIn(Future<SignedInAccount> Function() signIn, {required bool family}) async {
     busy = true;
     error = '';
     notifyListeners();
 
     try {
-      await signIn();
+      final account = await signIn();
+      if (account == SignedInAccount.partner) {
+        // A partner's session is stored in its own slot; the member area stays closed.
+        _partnerSessionAvailable = true;
+        guest = false;
+        _notifyAppGate();
+        notifyListeners();
+        if (_signedOutPending) await _forgetSignedOutPending();
+        return true;
+      }
       _invalidateMemberLoad();
       _memberSessionAvailable = true;
       member = null;
@@ -642,6 +687,16 @@ class JovxController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The server refused to refresh the partner's session: return to sign-in.
+  void _onPartnerSessionEnded() {
+    if (_disposed || _signingOut || !_partnerSessionAvailable) return;
+    _partnerSessionAvailable = false;
+    error = JovxEntryStrings(appLanguage).sessionExpired;
+    unawaited(sessions.clearPartner());
+    _notifyAppGate();
+    notifyListeners();
+  }
+
   Future<void> _forgetPlace() async {
     try {
       await memberPlaces.clear();
@@ -701,6 +756,7 @@ class JovxController extends ChangeNotifier {
       // caller always proceeds to sign-in.
       _signingOut = false;
       _memberSessionAvailable = false;
+      _partnerSessionAvailable = false;
       member = null;
       dailyRewardStatus = null;
       savingsSnapshot = null;
@@ -896,6 +952,7 @@ class JovxController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     SessionManager.instance.removeMemberIdentityListener(_onMemberIdentityChanged);
+    _partnerExpiry?.close();
     _invalidateMemberLoad();
     partnerFavourites.dispose();
     languageNotifier.dispose();

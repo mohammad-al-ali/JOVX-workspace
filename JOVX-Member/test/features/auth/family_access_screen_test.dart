@@ -48,7 +48,7 @@ class _Auth implements MemberAuthRepository {
   }
 
   @override
-  Future<void> login({required String identifier, required String pin}) async => fail('member sign-in is not used here');
+  Future<SignedInAccount> login({required String identifier, required String pin}) async => fail('member sign-in is not used here');
 
   @override
   Future<void> logout() async {}

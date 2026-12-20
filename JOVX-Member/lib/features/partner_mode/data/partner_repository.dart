@@ -11,11 +11,9 @@ import '../../../core/network/jovx_endpoints.dart';
 import '../../../core/storage/session_store.dart';
 import '../../../core/storage/member_session_identity.dart';
 import '../domain/partner_auth_repository.dart';
-import '../domain/partner_models.dart';
 import '../domain/partner_workspace_repository.dart';
 import 'api_partner_auth_repository.dart';
 import 'api_partner_workspace_repository.dart';
-import 'partner_draft_store.dart';
 import '../domain/partner_profile_models.dart';
 
 class PartnerRepository {
@@ -40,15 +38,6 @@ class PartnerRepository {
 
   PartnerWorkspaceRepository get workspace => _workspace ?? ApiPartnerWorkspaceRepository();
 
-  StoredSession _session(dynamic value) {
-    if (value is! Map) throw JovxApiException('SESSION_MISSING');
-    final session = StoredSession.fromJson(Map<String, dynamic>.from(value));
-    if (session.accessToken.isEmpty || session.refreshToken.isEmpty) {
-      throw JovxApiException('SESSION_MISSING');
-    }
-    return session;
-  }
-
   Future<StoredSession> _requireSession() async {
     final session = await sessions.readPartner();
     if (session == null) throw JovxApiException('AUTH_REQUIRED');
@@ -56,133 +45,6 @@ class PartnerRepository {
     // belongs to a screen that has not moved to the Spring API yet.
     if (isSpringSession(session)) throw JovxApiException('FEATURE_NOT_MIGRATED');
     return session;
-  }
-
-  /// Activates a newly invited partner account and stores the returned session.
-  /// Returns false only when the server confirms activation but requires a
-  /// normal login instead of returning a session.
-  Future<bool> activate({
-    required String fullName,
-    required String phone,
-    required String activationCode,
-    required String pin,
-  }) async {
-    final sessionGeneration = sessions.partnerGeneration;
-    final data = await api.function(
-      JovxEndpoints.internalPartnerActivate,
-      body: {
-        'full_name': fullName.trim(),
-        'phone': phone.trim(),
-        'activation_code': activationCode.trim().toUpperCase(),
-        'pin': pin,
-      },
-    );
-    if (data['login_required'] == true || data['session'] is! Map) {
-      await sessions.clearPartner();
-      return false;
-    }
-
-    final session = _session(data['session']);
-    await sessions.writePartner(
-      session,
-      expectedGeneration: sessionGeneration,
-    );
-    if (sessions.partnerGeneration != sessionGeneration ||
-        sessions.currentPartner?.accessToken != session.accessToken) {
-      throw JovxApiException('SESSION_CHANGED');
-    }
-    return true;
-  }
-
-  /// The dashboard's data from the Spring API. The business statistics of the
-  /// legacy `partner-stats` have no Spring source here yet, so they stay unavailable.
-  Future<PartnerDashboardData> dashboard({
-    int transactionLimit = 12,
-  }) async {
-    final me = await workspace.load(transactionLimit: transactionLimit.clamp(3, 50));
-    return PartnerDashboardData(me: me, stats: const PartnerBusinessStats.empty(), statsAvailable: false);
-  }
-
-  Future<PartnerScanSession> verify(String token) async {
-    final session = await _requireSession();
-    final data = await api.function(
-      JovxEndpoints.partnerVerifyScan,
-      session: session,
-      sessionRole: JovxSessionRole.partner,
-      body: {'scan_token': token},
-    );
-    return PartnerScanSession.fromJson(data);
-  }
-
-  Future<PartnerQuote> quote({
-    required String scanSessionId,
-    required int grossSyp,
-  }) async {
-    final session = await _requireSession();
-    final data = await api.function(
-      JovxEndpoints.partnerQuote,
-      session: session,
-      sessionRole: JovxSessionRole.partner,
-      body: {
-        'scan_session_id': scanSessionId,
-        'gross_syp': grossSyp,
-      },
-    );
-    return PartnerQuote.fromJson(data);
-  }
-
-  Future<PartnerTransactionReceipt> confirm({
-    required String scanSessionId,
-    required int grossSyp,
-    required String idempotencyKey,
-  }) async {
-    final session = await _requireSession();
-    const pendingStore = PartnerDraftStore();
-    await pendingStore.write(sessions, 'pending-transaction', {
-      'scan_session_id': scanSessionId, 'gross_syp': grossSyp,
-      'idempotency_key': idempotencyKey,
-    });
-    final data = await api.function(
-      JovxEndpoints.partnerTransaction,
-      session: session,
-      sessionRole: JovxSessionRole.partner,
-      body: {
-        'scan_session_id': scanSessionId,
-        'gross_syp': grossSyp,
-        'idempotency_key': idempotencyKey,
-        'device_ref': 'jovx-flutter-partner',
-      },
-    );
-    final receipt = PartnerTransactionReceipt.fromJson(data);
-    if (receipt.transactionId.isEmpty) throw JovxApiException('TRANSACTION_RESPONSE_INVALID');
-    await pendingStore.write(sessions, 'pending-transaction', null);
-    return receipt;
-  }
-
-  Future<Map<String, dynamic>?> pendingTransaction() => const PartnerDraftStore().read(sessions, 'pending-transaction');
-
-  Future<Map<String, dynamic>> pendingTransactionStatus(Map<String, dynamic> pending) async {
-    final session = await _requireSession();
-    return api.function(JovxEndpoints.partnerStore, session: session, sessionRole: JovxSessionRole.partner,
-      body: {'action': 'transaction_status', 'scan_session_id': pending['scan_session_id']});
-  }
-
-  Future<void> clearPendingTransaction() => const PartnerDraftStore().write(sessions, 'pending-transaction', null);
-
-  Future<void> reverse({
-    required String transactionId,
-    required String reason,
-  }) async {
-    final session = await _requireSession();
-    await api.function(
-      JovxEndpoints.partnerReversal,
-      session: session,
-      sessionRole: JovxSessionRole.partner,
-      body: {
-        'transaction_id': transactionId,
-        'reason': reason.trim(),
-      },
-    );
   }
 
   Future<PartnerProfileData> profile() async {
@@ -278,17 +140,6 @@ class PartnerRepository {
       query: const {'sales':'1','activity':'1'}, method: 'GET',
       session: session, sessionRole: JovxSessionRole.partner);
     return Map<String, dynamic>.from(result['activity'] as Map);
-  }
-
-  Future<Map<String, dynamic>> productSalesSnapshot() async {
-    final session = await _requireSession();
-    return api.function(JovxEndpoints.partnerStore, query: const {'sales':'1'}, method: 'GET', session: session, sessionRole: JovxSessionRole.partner);
-  }
-  Future<Map<String, dynamic>> requestWalletTopup(Map<String, dynamic> body) => confirmProductSale(body);
-
-  Future<Map<String, dynamic>> confirmProductSale(Map<String, dynamic> body) async {
-    final session = await _requireSession();
-    return api.function(JovxEndpoints.partnerStore, query: const {'sales':'1'}, session: session, sessionRole: JovxSessionRole.partner, body: body);
   }
 
   Future<Map<String, dynamic>> storeSnapshot() async {

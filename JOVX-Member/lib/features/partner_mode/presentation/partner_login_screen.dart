@@ -3,8 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/partner_repository.dart';
 import '../domain/partner_product_pricing.dart';
-import 'partner_dashboard_screen.dart';
-import 'partner_activation_screen.dart';
+import 'partner_shell.dart';
 import 'partner_visual.dart';
 import '../services/partner_push_registration.dart';
 import '../../../core/design/jovx_spacing.dart';
@@ -47,7 +46,7 @@ class _PartnerLoginScreenState extends State<PartnerLoginScreen> {
         await repo.sessions.clearPartner();
         return;
       }
-      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => PartnerDashboardScreen(repository: repo)));
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const PartnerShell()));
     } catch (_) {
       // Login remains available when no durable session can be restored.
     } finally { if (mounted) setState(() => busy = false); }
@@ -87,7 +86,7 @@ class _PartnerLoginScreenState extends State<PartnerLoginScreen> {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => PartnerDashboardScreen(repository: repo),
+          builder: (_) => const PartnerShell(),
         ),
       );
     } on PartnerLoginFailure catch (failure) {
@@ -112,22 +111,6 @@ class _PartnerLoginScreenState extends State<PartnerLoginScreen> {
       PartnerLoginFailureReason.unknown =>
         JovxPartnerAuthStrings.unknown,
     };
-  }
-
-  Future<void> _openActivation() async {
-    if (busy) return;
-    final activatedPhone = await Navigator.push<String>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => PartnerActivationScreen(repository: repo),
-      ),
-    );
-    if (!mounted || activatedPhone == null) return;
-    phone.text = activatedPhone;
-    setState(() {
-      error = '';
-      notice = JovxPartnerAuthStrings.activated;
-    });
   }
 
   @override
@@ -201,16 +184,6 @@ class _PartnerLoginScreenState extends State<PartnerLoginScreen> {
                     label: Text(busy ? JovxPartnerAuthStrings.signingIn : JovxPartnerAuthStrings.signIn),
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(54),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    key: const Key('partner-first-activation-button'),
-                    onPressed: busy ? null : _openActivation,
-                    icon: const Icon(Icons.how_to_reg_outlined),
-                    label: const Text(JovxPartnerAuthStrings.activateFirstTime),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(50),
                     ),
                   ),
                 ],

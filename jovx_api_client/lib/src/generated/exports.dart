@@ -342,6 +342,8 @@ export 'wallet_controller/models/request_view_status.dart';
 export 'wallet_controller/models/requests_status.dart';
 export 'wallet_controller/models/settings_request.dart';
 export 'wallet_controller/models/settings_view.dart';
+export 'wallet_controller/models/topup_contact_request.dart';
+export 'wallet_controller/models/topup_contact_view.dart';
 export 'wallet_controller/models/topup_request.dart';
 export 'wallet_controller/models/topup_request_method.dart';
 export 'wallet_controller/models/wallet_summary.dart';

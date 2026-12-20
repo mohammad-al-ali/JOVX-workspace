@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jovx_flutter_clean/core/network/jovx_api.dart' show JovxApiException;
 import 'package:jovx_flutter_clean/core/localization/jovx_partner_auth_strings.dart';
 import 'package:jovx_flutter_clean/core/storage/session_store.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/data/partner_repository.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/domain/partner_auth_repository.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/domain/partner_models.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/domain/partner_workspace_repository.dart';
-import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_dashboard_screen.dart';
+import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_shell.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_login_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -86,8 +85,7 @@ void main() {
     await submit(tester, phone: '0911 111 111', pin: '048291');
 
     expect(auth.calls, ['0911111111/048291']);
-    expect(find.byType(PartnerDashboardScreen), findsOneWidget);
-    expect(find.text('متجر التجربة'), findsOneWidget, reason: 'the partner name comes from the workspace answer');
+    expect(find.byType(PartnerShell), findsOneWidget);
   });
 
   testWidgets('input that cannot be a phone or a six-digit PIN is refused before any request', (tester) async {
@@ -112,7 +110,7 @@ void main() {
       auth.next = entry.key;
       await submit(tester);
       expect(find.text(entry.value), findsOneWidget, reason: entry.key.reason.name);
-      expect(find.byType(PartnerDashboardScreen), findsNothing);
+      expect(find.byType(PartnerShell), findsNothing);
     }
     expect(sessions.stored, isNull);
   });
@@ -121,35 +119,13 @@ void main() {
     sessions.stored = const StoredSession(accessToken: 'supabase-jwt', refreshToken: 'opaque');
     await open(tester);
     expect(sessions.stored, isNull);
-    expect(find.byType(PartnerDashboardScreen), findsNothing);
+    expect(find.byType(PartnerShell), findsNothing);
   });
 
   testWidgets('a stored Spring session opens the dashboard without signing in again', (tester) async {
     sessions.stored = StoredSession(accessToken: 'a', refreshToken: springRefresh('x'));
     await open(tester);
-    expect(find.byType(PartnerDashboardScreen), findsOneWidget);
+    expect(find.byType(PartnerShell), findsOneWidget);
     expect(auth.calls, isEmpty);
-  });
-
-  testWidgets('a screen that has not moved shows the Arabic notice, and the dashboard stays signed in', (tester) async {
-    sessions.stored = StoredSession(accessToken: 'a', refreshToken: springRefresh('x'));
-    await open(tester);
-    // The wallet card and the weekly harvest still call the old server: they fail
-    // with the clean message, the dashboard itself loaded.
-    expect(find.text('متجر التجربة'), findsOneWidget);
-    expect(find.text(JovxPartnerAuthStrings.featureNotMigrated), findsWidgets);
-    expect(sessions.stored, isNotNull);
-    expect(auth.logouts, 0);
-  });
-
-  testWidgets('a session the server refuses returns the partner to the sign-in', (tester) async {
-    sessions.stored = StoredSession(accessToken: 'a', refreshToken: springRefresh('x'));
-    workspace.error = JovxApiException('AUTH_REQUIRED');
-    await tester.binding.setSurfaceSize(const Size(390, 844));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(MaterialApp(home: PartnerDashboardScreen(repository: repository)));
-    await tester.pumpAndSettle();
-    expect(auth.logouts, 1);
-    expect(sessions.stored, isNull);
   });
 }

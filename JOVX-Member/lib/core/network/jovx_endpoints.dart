@@ -1,7 +1,6 @@
 abstract final class JovxEndpoints {
   static const internalCardAuth = 'internal-card-auth';
   static const internalMemberActivate = 'internal-member-activate';
-  static const internalPartnerActivate = 'internal-partner-activate';
   static const internalCourierLogin = 'internal-courier-login';
   static const courierFirstLoginPin = 'courier-first-login-pin';
   static const courierDelivery = 'courier-delivery';
@@ -13,10 +12,6 @@ abstract final class JovxEndpoints {
   static const jovxAds = 'jovx-ads';
   static const partnerProfile = 'partner-profile';
   static const partnerLocation = 'partner-location';
-  static const partnerQuote = 'partner-quote';
-  static const partnerVerifyScan = 'partner-verify-scan';
-  static const partnerTransaction = 'partner-transaction';
-  static const partnerReversal = 'partner-reversal';
   static const partnerStore = 'partner-store';
   static const storeImageUpload = 'store-image-upload';
   static const legal = 'jovx-legal';

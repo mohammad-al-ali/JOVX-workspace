@@ -48,11 +48,25 @@ public final class WalletDtos {
     }
   }
 
-  /** frozen: the partner is not ACTIVE, so no top-up and (later) no sales (decisions 22, 36). */
+  /**
+   * frozen: the partner is not ACTIVE, so no top-up and (later) no sales (decisions 22, 36). topupWhatsappPhone is
+   * the administration's top-up WhatsApp number in E.164 (owner decision 2026-12-20), null while none is set; it is
+   * filled on {@code GET /partner/wallet} only and is always null on the administration's {@code GET /admin/wallets/{partnerId}}.
+   */
   public record WalletView(
       UUID partnerId, String partnerName, String partnerStatus, boolean frozen, long balance, long held,
       long lowBalanceThreshold, boolean low, long minTopup, long maxTopup, boolean canRequestTopup,
-      boolean canRequestRefund, List<LedgerView> ledger, List<RequestView> requests) {}
+      boolean canRequestRefund, List<LedgerView> ledger, List<RequestView> requests,
+      @io.swagger.v3.oas.annotations.media.Schema(types = {"string", "null"}) String topupWhatsappPhone) {}
+
+  /** The WhatsApp number the administration answers top-up requests on, E.164; null while none is set. */
+  public record TopupContactView(@io.swagger.v3.oas.annotations.media.Schema(types = {"string", "null"}) String whatsappPhone) {}
+
+  /** Null or blank clears the number (the partner app then hides the WhatsApp step). */
+  public record TopupContactRequest(
+      @io.swagger.v3.oas.annotations.media.Schema(types = {"string", "null"},
+          description = "With a country code (+ or 00), or a Syrian number without one; null or blank clears it")
+      @Size(max = 64) String whatsappPhone) {}
 
   /**
    * Decision 35: per partner for a Damascus date range. bought = approved top-ups (requested or direct);

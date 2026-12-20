@@ -44,12 +44,20 @@ final jovxApiProvider = Provider<JovxApi>((ref) => JovxApi(ref.watch(apiDioProvi
 /// Where the partner's API session is persisted (its own slot). Override in tests.
 final partnerTokenStoreProvider = Provider<TokenStore>((ref) => PartnerSessionTokenStore());
 
+/// Increments every time the partner's server session can no longer be refreshed.
+final partnerSessionExpiredProvider =
+    NotifierProvider<SessionExpiredNotifier, int>(SessionExpiredNotifier.new);
+
 /// The HTTP client for the Spring API carrying the partner session. Separate from
 /// [apiDioProvider] so a member and a partner signed in on one phone never share tokens.
-/// A refresh the server rejects clears the partner session; the dashboard then
-/// sees `AUTH_REQUIRED` and returns to the partner sign-in.
+/// A refresh the server rejects clears the partner session and signals
+/// [partnerSessionExpiredProvider]; the app then returns to sign-in.
 final partnerApiDioProvider = Provider<Dio>((ref) {
-  final dio = createJovxDio(baseUrl: ApiConfig.baseUrl, tokens: ref.watch(partnerTokenStoreProvider));
+  final dio = createJovxDio(
+    baseUrl: ApiConfig.baseUrl,
+    tokens: ref.watch(partnerTokenStoreProvider),
+    onSessionExpired: () => ref.read(partnerSessionExpiredProvider.notifier).signal(),
+  );
   ref.onDispose(dio.close);
   return dio;
 });

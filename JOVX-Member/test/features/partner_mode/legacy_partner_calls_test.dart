@@ -56,8 +56,6 @@ void main() {
     final repository = PartnerRepository(api: legacy, sessions: sessions);
     expect(await code(repository.profile), 'FEATURE_NOT_MIGRATED');
     expect(await code(repository.weeklyActivity), 'FEATURE_NOT_MIGRATED');
-    expect(await code(repository.productSalesSnapshot), 'FEATURE_NOT_MIGRATED');
-    expect(await code(() => repository.verify('token')), 'FEATURE_NOT_MIGRATED');
     expect(requests, 0);
     expect(sessions.stored, isNotNull, reason: 'the session survives a screen that has not moved');
     expect(

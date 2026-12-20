@@ -1,6 +1,6 @@
 import '../../../core/widgets/jovx_snack.dart';
 import '../../partner_mode/presentation/partner_notifications_screen.dart';
-import '../../partner_mode/presentation/partner_dashboard_screen.dart';
+import '../../partner_mode/presentation/partner_shell.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -532,7 +532,7 @@ class JovxNotificationPushService {
     );
     await Navigator.of(context, rootNavigator: true).push<void>(
       MaterialPageRoute(
-        builder: (_) => adminNotice ? const PartnerNotificationsScreen() : PartnerDashboardScreen(repository:repository),
+        builder: (_) => adminNotice ? const PartnerNotificationsScreen() : const PartnerShell(),
       ),
     );
   }

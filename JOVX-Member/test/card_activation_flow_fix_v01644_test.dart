@@ -11,6 +11,6 @@ void main() {
     expect(source, contains('bottomNavigationBar: keyboardVisible'));
     expect(source, contains('_loginActionButton(c)'));
     expect(source, contains('if (!keyboardVisible)'));
-    expect(source, contains("const Text('دخول العضو')"));
+    expect(source, contains('Text(text.memberLogin)'));
   });
 }
