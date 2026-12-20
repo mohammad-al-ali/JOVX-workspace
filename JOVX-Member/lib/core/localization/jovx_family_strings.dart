@@ -85,9 +85,6 @@ abstract final class JovxFamilyStrings {
   static const holderOnlyBody =
       'هذه الميزة متاحة لصاحب البطاقة وحده. تستطيع تصفّح الشركاء والمتجر والعروض كما تشاء.';
   static const holderOnlyClose = 'حسناً';
-  static const holderOnlyBuyBody =
-      'هذه الميزة لصاحب البطاقة وحده. إن أحببت أن تجمع مكافآتك بنفسك فاشترِ بطاقتك الخاصة.';
-  static const buyOwnCard = 'اشترِ بطاقتك الخاصة';
 
   /// The family member's points: the holder's whole balance, read only.
   static const pointsBalanceLabel = 'رصيد نقاط العائلة';

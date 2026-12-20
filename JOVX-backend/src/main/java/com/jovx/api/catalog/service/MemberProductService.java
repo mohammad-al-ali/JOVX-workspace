@@ -44,12 +44,12 @@ public class MemberProductService {
    * the account marked it, and favouritesOnly narrowing the list to the marked ones.
    */
   public PublicProductPage search(UUID actor, UUID sid, String role, Boolean favouritesOnly, String text,
-      UUID categoryId, UUID cityId, UUID storeId, Long minPrice, Long maxPrice, Boolean inStockOnly, String sort,
-      String seed, Integer offset, Integer limit) {
+      UUID categoryId, UUID cityId, UUID storeId, Long minPrice, Long maxPrice, String sort, String seed,
+      Integer offset, Integer limit) {
     // The account row is locked only for the check, not while the list is read.
     tx.executeWithoutResult(s -> requireShopper(actor, sid, role));
     return catalog.search(actor, Boolean.TRUE.equals(favouritesOnly), text, categoryId, cityId, storeId, minPrice,
-        maxPrice, inStockOnly, sort, seed, offset, limit);
+        maxPrice, sort, seed, offset, limit);
   }
 
   /**

@@ -11,25 +11,14 @@ import '../../../core/localization/jovx_store_strings.dart';
 import '../../../core/widgets/jovx_search_row.dart';
 import '../../../core/design/jovx_radius.dart';
 
-/// What the filter sheet holds: the stock switch and the order. The server
-/// applies both.
+/// What the filter sheet holds: the order. The server applies it.
 class StoreFilterState {
-  final bool inStockOnly;
   final StoreOrder order;
 
-  const StoreFilterState({
-    this.inStockOnly = false,
-    this.order = StoreOrder.recommended,
-  });
+  const StoreFilterState({this.order = StoreOrder.recommended});
 
-  StoreFilterState copyWith({bool? inStockOnly, StoreOrder? order}) =>
-      StoreFilterState(
-        inStockOnly: inStockOnly ?? this.inStockOnly,
-        order: order ?? this.order,
-      );
-
-  int get activeCount =>
-      (inStockOnly ? 1 : 0) + (order == StoreOrder.recommended ? 0 : 1);
+  /// The filter button's badge: 1 when an order other than «الكل» is chosen.
+  int get activeCount => order == StoreOrder.recommended ? 0 : 1;
 }
 
 /// The Store's search row: the shared [JovxSearchRow] of the Partners page,
@@ -67,6 +56,8 @@ class JovxStoreSearchBar extends StatelessWidget {
     hintText: JovxStoreSearchStrings.hint,
     clearTooltip: JovxStoreSearchStrings.clear,
     onChanged: onChanged,
+    // The server refuses a longer search text.
+    maxLength: storeSearchMaxLength,
     actions: [
       JovxSearchAction(
         key: const Key('store-filter'),
@@ -313,7 +304,7 @@ class _StoreFilterSheetState extends State<_StoreFilterSheet> {
       child: Material(
         color: Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
-        child: Padding(
+        child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -323,33 +314,18 @@ class _StoreFilterSheetState extends State<_StoreFilterSheet> {
             const SizedBox(height: 18),
             const Text(JovxStoreStrings.filterTitle, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: JovxColors.ink)),
             const SizedBox(height: 18),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilterChip(
-                  key: const Key('store-filter-in-stock'),
-                  label: const Text(JovxStoreStrings.inStockOnly),
-                  avatar: const Icon(Icons.check_circle_outline_rounded, size: 17),
-                  selected: value.inStockOnly,
-                  onSelected: (v) => setState(() => value = value.copyWith(inStockOnly: v)),
-                ),
-              ],
-            ),
-            const SizedBox(height: 18),
             const Text(JovxStoreStrings.orderTitle, style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
             for (final (order, label) in const [
               (StoreOrder.recommended, JovxStoreStrings.orderAll),
+              (StoreOrder.highestPoints, JovxStoreStrings.orderHighestPoints),
               (StoreOrder.biggestDiscount, JovxStoreStrings.orderBiggestDiscount),
-              (StoreOrder.lowestPrice, JovxStoreStrings.orderLowestPrice),
-              (StoreOrder.name, JovxStoreStrings.orderName),
             ])
               _SortTile(
                 label: label,
                 value: order,
                 group: value.order,
-                onChanged: (v) => setState(() => value = value.copyWith(order: v)),
+                onChanged: (v) => setState(() => value = StoreFilterState(order: v)),
               ),
             const SizedBox(height: 12),
             Row(

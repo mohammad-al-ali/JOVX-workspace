@@ -130,12 +130,8 @@ void main() {
       ('a category', opening.withCategory('c1')),
       ('the favourites', mine),
       (
-        'a stock filter',
-        opening.withFilters(inStockOnly: true, order: StoreOrder.recommended),
-      ),
-      (
         'an order',
-        opening.withFilters(inStockOnly: false, order: StoreOrder.lowestPrice),
+        opening.withOrder(StoreOrder.highestPoints),
       ),
       ("Home's biggest discounts", discounts),
     ]) {

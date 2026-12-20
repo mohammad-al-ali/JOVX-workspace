@@ -1661,7 +1661,8 @@ class PartnerJourneyTest {
 
         var stocked=call("PUT","/api/v1/partner/products/"+id+"/stock",Map.of("stock",0),owner.access());
         assertEquals("APPROVED",stocked.text("reviewStatus"),"stock alone keeps the approval");
-        assertTrue(publicProducts(owner).json().get(0).path("outOfStock").asBoolean());
+        assertEquals(0,publicProducts(owner).json().size(),"out of stock is not shown to members and guests (2026-12-19)");
+        assertEquals(1,call("GET","/api/v1/partner/stores/"+owner.created().text("storeId")+"/products",null,owner.access()).json().size(),"the partner still manages it");
         var hidden=call("PUT","/api/v1/partner/products/"+id+"/published",Map.of("published",false),owner.access());
         assertEquals("APPROVED",hidden.text("reviewStatus"));assertEquals(0,publicProducts(owner).json().size());
         call("PUT","/api/v1/partner/products/"+id+"/published",Map.of("published",true),owner.access());
@@ -4326,7 +4327,7 @@ class PartnerJourneyTest {
         String goldStore=gold.created().text("storeId"),regularStore=regular.created().text("storeId");
         for(int i=1;i<=2;i++)named(root,regular,"عادي "+i+" "+token,10000,200,null,true);
         for(int i=1;i<=5;i++)named(root,gold,"ذهبي "+i+" "+token,10000,200,null,true);
-        String soldOut=named(root,gold,"نافد "+token,10000,200,0,true);
+        named(root,gold,"نافد "+token,10000,200,0,true);
         named(root,gold,"معلّق "+token,10000,200,null,false);
         assertEquals(204,setTier(root,gold,"GOLD",damascusToday().plusDays(30)).status());
         assertEquals(gold.created().text("partnerId"),call("GET","/api/v1/public/home/featured-partners",null,null).json().path("items").get(0).path("partnerId").asString(),"the only gold partner has today's Home card");
@@ -4334,24 +4335,22 @@ class PartnerJourneyTest {
         String base="/api/v1/public/products?sort=RECOMMENDED&q="+enc(token);
         var all=call("GET",base+"&limit=50",null,null);
         assertEquals(200,all.status(),all.json().toString());
-        assertEquals(8,all.json().path("total").asLong(),"guests see every visible product; the pending one stays hidden");
+        assertEquals(7,all.json().path("total").asLong(),"guests see every visible product in stock; the pending and the sold out stay hidden");
         var stores=new ArrayList<String>();for(var n:all.json().path("items"))stores.add(n.path("storeId").asString());
-        assertEquals(List.of(goldStore,goldStore,goldStore,goldStore,regularStore,regularStore,goldStore,goldStore),stores,
+        assertEquals(List.of(goldStore,goldStore,goldStore,goldStore,regularStore,regularStore,goldStore),stores,
             "four of the gold partner, then the regular partner's share, then the rest");
-        assertEquals(soldOut,all.json().path("items").get(7).path("id").asString(),"out of stock comes last");
-        assertTrue(all.json().path("items").get(7).path("outOfStock").asBoolean());
         assertEquals(800,all.json().path("items").get(0).path("points").asLong(),"the gold tier's points, as in every other order");
 
         var paged=new ArrayList<String>();
-        for(int from=0;from<8;from+=3){
+        for(int from=0;from<7;from+=3){
             var page=call("GET",base+"&limit=3&offset="+from,null,null);
-            assertEquals(8,page.json().path("total").asLong());assertEquals(from,page.json().path("offset").asInt());
+            assertEquals(7,page.json().path("total").asLong());assertEquals(from,page.json().path("offset").asInt());
             paged.addAll(names(page));
         }
         assertEquals(names(all),paged,"pages of three follow one another: nothing twice, nothing skipped");
         assertEquals(names(all),names(call("GET",base+"&limit=50",null,null)),"the same order all day");
-        assertEquals(0,call("GET",base+"&offset=8",null,null).json().path("items").size(),"past the end: an empty page");
-        assertEquals(8,call("GET",base+"&offset=8",null,null).json().path("total").asLong());
+        assertEquals(0,call("GET",base+"&offset=7",null,null).json().path("items").size(),"past the end: an empty page");
+        assertEquals(7,call("GET",base+"&offset=7",null,null).json().path("total").asLong());
 
         assertEquals(List.of(regularStore,regularStore),storesOf(call("GET",base+"&storeId="+regularStore,null,null)),"the filters still apply");
         assertEquals(7,call("GET",base+"&inStock=true",null,null).json().path("total").asLong());
@@ -4359,10 +4358,10 @@ class PartnerJourneyTest {
 
         clearTiers();
         var plain=storesOf(call("GET",base+"&limit=50",null,null));
-        assertEquals(8,plain.size());
-        assertEquals(6,plain.stream().filter(goldStore::equals).count(),"without a tier the partner keeps its products, only the priority goes");
+        assertEquals(7,plain.size());
+        assertEquals(5,plain.stream().filter(goldStore::equals).count(),"without a tier the partner keeps its products, only the priority goes");
     }
-    @Test void theRandomOrderGivesTheFeaturedPartnersTheFirstPlacesInRoundsAndShufflesTheRestByTheSeed() throws Exception {
+    @Test void theRandomOrderDrawsFourProductsPerTierThenShufflesTheRestByTheSeed() throws Exception {
         clearTiers();
         String root=superAccess();var gold=partner();var silver=partner();var regular=partner();
         String token=String.valueOf(System.nanoTime());
@@ -4380,23 +4379,23 @@ class PartnerJourneyTest {
         String search="/api/v1/public/products?q="+enc(token),base=search+"&sort=RANDOM&seed=";
         var all=call("GET",base+"7&limit=50",null,null);
         assertEquals(200,all.status(),all.json().toString());
-        assertEquals(11,all.json().path("total").asLong(),"the pending product stays hidden");
-        assertEquals(List.of(goldStore,silverStore,goldStore,silverStore,goldStore),storesOf(all).subList(0,5),"rounds, the gold partner first");
-        assertEquals(List.of(regularStore,regularStore,regularStore,regularStore),storesOf(all).subList(5,9),"then the rest in stock");
-        assertEquals(soldOut,new HashSet<>(ids(all).subList(9,11)),"out of stock takes no featured place and comes last");
-        assertEquals(11,new HashSet<>(ids(all)).size(),"nothing twice");
+        assertEquals(9,all.json().path("total").asLong(),"the pending and the sold out products stay hidden");
+        assertEquals(List.of(goldStore,goldStore,goldStore,silverStore,silverStore,regularStore,regularStore,regularStore,regularStore),storesOf(all),
+            "up to four of the gold partner, then of the silver one, then of the regular one: every tier has fewer than five here");
+        assertTrue(Collections.disjoint(soldOut,ids(all)),"out of stock is not shown");
+        assertEquals(9,new HashSet<>(ids(all)).size(),"nothing twice");
 
         assertEquals(ids(all),ids(call("GET",base+"7&limit=50",null,null)),"the same seed, the same list");
         var paged=new ArrayList<String>();
-        for(int from=0;from<11;from+=4)paged.addAll(ids(call("GET",base+"7&limit=4&offset="+from,null,null)));
+        for(int from=0;from<9;from+=4)paged.addAll(ids(call("GET",base+"7&limit=4&offset="+from,null,null)));
         assertEquals(ids(all),paged,"pages of one seed follow one another");
         var orders=new HashSet<List<String>>();
         for(int seed=1;seed<=12;seed++){
-            var other=ids(call("GET",base+seed+"&limit=50",null,null));
-            assertEquals(ids(all).subList(0,5),other.subList(0,5),"the featured places do not depend on the seed");
-            orders.add(other.subList(5,9));
+            var again=call("GET",base+seed+"&limit=50",null,null);
+            assertEquals(storesOf(all),storesOf(again),"the tier blocks stay in tier order whatever the seed");
+            orders.add(ids(again));
         }
-        assertTrue(orders.size()>1,"another seed shuffles the rest");
+        assertTrue(orders.size()>1,"another seed gives another list");
 
         for(String bad:List.of("&sort=RANDOM","&sort=RANDOM&seed=-1","&sort=RANDOM&seed=2147483648","&sort=RANDOM&seed=abc")){
             var refused=call("GET",search+bad,null,null);
@@ -4426,7 +4425,7 @@ class PartnerJourneyTest {
         var first=all.json().path("sections").get(0);var second=all.json().path("sections").get(1);
         assertEquals("GOLD",first.path("tier").asString());assertEquals("REGULAR",second.path("tier").asString());
         assertFalse(first.path("partnerName").asString().isBlank());
-        assertEquals(8,first.path("productCount").asInt(),"every visible product of the category, sold out or not; not the pending one");
+        assertEquals(7,first.path("productCount").asInt(),"every visible product of the category in stock; not the pending or the sold out one");
         assertEquals(1,first.path("storeIds").size());assertEquals(goldStore,first.path("storeIds").get(0).asString());
         assertEquals(6,first.path("products").size());
         for(var product:first.path("products")){
@@ -4434,9 +4433,9 @@ class PartnerJourneyTest {
             assertNotEquals(goldSoldOut,product.path("id").asString());assertNotEquals(elsewhere,product.path("id").asString());
             assertEquals(category,product.path("categoryId").asString());
         }
-        assertEquals(2,second.path("productCount").asInt());assertEquals(regularStore,second.path("storeIds").get(0).asString());
-        assertEquals(regularOne,second.path("products").get(0).path("id").asString(),"in stock before out of stock");
-        assertEquals(regularSoldOut,second.path("products").get(1).path("id").asString());
+        assertEquals(1,second.path("productCount").asInt());assertEquals(regularStore,second.path("storeIds").get(0).asString());
+        assertEquals(regularOne,second.path("products").get(0).path("id").asString());
+        assertEquals(1,second.path("products").size(),"the sold out product is not shown");
         assertEquals(all.json(),call("GET",open+category,null,null).json(),"the same all day");
 
         var one=call("GET",open+category+"&limit=1",null,null);
@@ -4452,7 +4451,6 @@ class PartnerJourneyTest {
         var marked=call("GET",mine,null,member);
         assertEquals(200,marked.status(),marked.json().toString());assertEquals(sectionPartners(all),sectionPartners(marked));
         assertTrue(marked.json().path("sections").get(1).path("products").get(0).path("favourite").asBoolean());
-        assertFalse(marked.json().path("sections").get(1).path("products").get(1).path("favourite").asBoolean());
 
         assertEquals(0,call("GET",open+UUID.randomUUID(),null,null).json().path("total").asLong(),"an unknown category has no sections");
         for(String bad:List.of("&limit=0","&limit=21","&offset=-1")){

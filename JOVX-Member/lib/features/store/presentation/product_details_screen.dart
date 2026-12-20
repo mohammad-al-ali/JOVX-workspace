@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/widgets/jovx_member_bar.dart';
+
 import 'package:flutter_map/flutter_map.dart' show TileLayer;
 import 'package:url_launcher/url_launcher.dart';
 
@@ -13,7 +15,6 @@ import '../../../core/localization/jovx_product_strings.dart';
 import '../../../core/localization/jovx_whatsapp_strings.dart';
 import '../../../core/widgets/jovx_error_state.dart';
 import '../../../core/widgets/jovx_snack.dart';
-import '../../catalog/data/catalog_repository.dart' show PartnerBranch;
 import '../../home/domain/home_offer.dart';
 import '../../partners/domain/partner_directory.dart';
 import '../../partners/domain/partner_experience_utils.dart';
@@ -54,7 +55,7 @@ class ProductDetailsScreen extends StatefulWidget {
   /// Replaces the OpenStreetMap tiles of the map, in tests.
   final TileLayer? mapTiles;
 
-  /// Replaces opening a link outside the app (directions), in tests.
+  /// Replaces opening a link outside the app (WhatsApp), in tests.
   final Future<bool> Function(Uri uri)? launchUri;
 
   const ProductDetailsScreen({
@@ -94,15 +95,6 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     super.dispose();
   }
 
-  PartnerBranch _branchOf(DirectoryStore store) => PartnerBranch(
-    id: store.id,
-    name: store.name,
-    city: store.cityName,
-    address: store.addressName,
-    latitude: store.hasLocation ? store.latitude : null,
-    longitude: store.hasLocation ? store.longitude : null,
-  );
-
   Future<void> _showOnMap(DirectoryStore store) => showPartnersMap(
     context,
     map: PartnersMapController.fixed([store]),
@@ -111,10 +103,6 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     userLongitude: widget.userLongitude,
     tiles: widget.mapTiles,
   );
-
-  /// The link carries only the store's place, never the member's position.
-  Future<void> _openDirections(DirectoryStore store) =>
-      _openLink(partnerDirectionsUri(store.name, _branchOf(store)));
 
   /// WhatsApp on the partner's contact phone (the server puts it on the
   /// store), with a message that names the product. Null when the partner has
@@ -236,8 +224,6 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     final name = store?.name ?? offer.storeName;
     final distance = store?.distanceKm;
     final place = store?.placeLabel ?? '';
-    final canNavigate =
-        store != null && (store.hasLocation || place.isNotEmpty);
     return Container(
       key: const Key('product-place-section'),
       padding: const EdgeInsets.all(JovxComponentMetrics.cardPadding),
@@ -324,47 +310,58 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             ),
           },
           const SizedBox(height: JovxSpacing.sm),
-          // The place's actions.
-          Wrap(
-            spacing: JovxSpacing.xs,
-            runSpacing: JovxSpacing.xs,
-            children: [
-              if (status == ProductPlaceStatus.found && store!.hasLocation)
-                OutlinedButton.icon(
-                  key: const Key('product-show-on-map'),
-                  style: _actionStyle,
-                  onPressed: () => _showOnMap(store),
-                  icon: const Icon(Icons.map_outlined),
-                  label: const Text(JovxPartnersPageStrings.showOnMap),
-                ),
-              if (status == ProductPlaceStatus.found && canNavigate)
-                OutlinedButton.icon(
-                  key: const Key('product-directions'),
-                  style: _actionStyle,
-                  onPressed: () => _openDirections(store),
-                  icon: const Icon(Icons.directions_outlined),
-                  label: const Text(JovxProductStrings.directions),
-                ),
-              if (status == ProductPlaceStatus.found &&
-                  _whatsappUri(store!) != null)
-                OutlinedButton.icon(
-                  key: const Key('product-whatsapp'),
-                  style: _actionStyle,
-                  onPressed: () => _openLink(_whatsappUri(store)!),
-                  icon: const Icon(Icons.chat_outlined),
-                  label: const Text(JovxWhatsappStrings.button),
-                ),
-              if (widget.onShowStore != null)
-                ShowStoreButton(
-                  key: const Key('product-show-store'),
-                  open: widget.onShowStore!,
-                  style: _actionStyle,
-                ),
-            ],
-          ),
+          // The place's actions: the map and WhatsApp side by side, then the
+          // store's page on its own line.
+          ..._actions(store, status),
         ],
       ),
     );
+  }
+
+  List<Widget> _actions(DirectoryStore? store, ProductPlaceStatus status) {
+    final found = status == ProductPlaceStatus.found && store != null;
+    final map = found && store.hasLocation
+        ? OutlinedButton.icon(
+            key: const Key('product-show-on-map'),
+            style: _actionStyle,
+            onPressed: () => _showOnMap(store),
+            icon: const Icon(Icons.map_outlined),
+            label: const Text(JovxPartnersPageStrings.showOnMap),
+          )
+        : null;
+    final chat = found && _whatsappUri(store) != null
+        ? OutlinedButton.icon(
+            key: const Key('product-whatsapp'),
+            style: _actionStyle,
+            onPressed: () => _openLink(_whatsappUri(store)!),
+            icon: const Icon(Icons.chat_outlined),
+            label: const Text(JovxWhatsappStrings.button),
+          )
+        : null;
+    return [
+      if (map != null || chat != null) ...[
+        const SizedBox(height: JovxSpacing.sm),
+        Row(
+          children: [
+            if (map != null) Expanded(child: map),
+            if (map != null && chat != null)
+              const SizedBox(width: JovxSpacing.xs),
+            if (chat != null) Expanded(child: chat),
+          ],
+        ),
+      ],
+      if (widget.onShowStore != null) ...[
+        const SizedBox(height: JovxSpacing.xs),
+        SizedBox(
+          width: double.infinity,
+          child: ShowStoreButton(
+            key: const Key('product-show-store'),
+            open: widget.onShowStore!,
+            style: _actionStyle,
+          ),
+        ),
+      ],
+    ];
   }
 
   /// The city the list already gave, while the store itself is not known.
@@ -384,6 +381,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     foregroundColor: JovxColors.brandForest,
     side: const BorderSide(color: JovxColors.brandForest),
     minimumSize: const Size(0, JovxComponentMetrics.touchTarget),
+    padding: const EdgeInsets.symmetric(horizontal: JovxSpacing.xs),
+    iconSize: 20,
   );
 }
 

@@ -21,15 +21,6 @@ abstract final class JovxStoreStrings {
   static const favoritesEmptyBody = 'اضغط على القلب في أي منتج ليظهر هنا.';
   static const showAllProducts = 'عرض كل المنتجات';
 
-  // A category in sections, one per partner.
-  static const sectionViewAll = 'عرض الكل';
-  static String sectionProducts(int count) => switch (count) {
-    1 => 'منتج واحد',
-    2 => 'منتجان',
-    <= 10 => '$count منتجات',
-    _ => '$count منتجًا',
-  };
-
   static const loginRequiredTitle = 'تسجيل الدخول مطلوب';
   static const loginRequiredBody = 'هذه الوظيفة متاحة لحساب عضو JOVX.';
   static const loginAction = 'تسجيل الدخول';
@@ -44,12 +35,10 @@ abstract final class JovxStoreStrings {
   static const emptyNote = 'الخدمات المتاحة مستمرة';
 
   static const filterTitle = 'رتّبها على كيفك';
-  static const inStockOnly = 'متوفر فقط';
   static const orderTitle = 'الترتيب';
   static const orderAll = 'الكل';
-  static const orderBiggestDiscount = 'أعلى خصم';
-  static const orderLowestPrice = 'الأقل سعرًا';
-  static const orderName = 'حسب الاسم';
+  static const orderHighestPoints = 'الأعلى نقاطاً';
+  static const orderBiggestDiscount = 'الأعلى خصماً';
   static const clearAll = 'مسح الكل';
   static const showResults = 'عرض النتائج';
 }

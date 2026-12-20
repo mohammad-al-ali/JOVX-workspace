@@ -30,6 +30,5 @@ abstract final class JovxProductStrings {
   static const placeNoAddress = 'عنوان المتجر غير مضاف بعد.';
   static const placeFailedTitle = 'تعذر تحميل عنوان المتجر';
   static const placeFailedMessage = 'تحقق من الاتصال ثم أعد المحاولة.';
-  static const directions = 'الاتجاهات';
   static const launchFailed = 'تعذر فتح الرابط على هذا الجهاز.';
 }

@@ -30,10 +30,11 @@ public final class CatalogModels {
   /**
    * A validated public query: every filter is optional; text is already normalized (ArabicText).
    * favouritesOf narrows the list to the products that account marked as favourites; null leaves it whole.
+   * There is no stock filter: a product out of stock is never in a public list (owner decision 2026-12-19).
    */
   public record ProductSearch(
       String text, UUID categoryId, UUID cityId, UUID storeId, Long minPrice, Long maxPrice,
-      boolean inStockOnly, UUID favouritesOf, ProductSort sort, int offset, int limit) {
+      UUID favouritesOf, ProductSort sort, int offset, int limit) {
     public static final int DEFAULT_LIMIT = 20, MAX_LIMIT = 50, MAX_OFFSET = 10_000, MAX_TEXT = 100;
   }
 

@@ -204,6 +204,5 @@ class TopDiscountHttpTest {
     var query = ArgumentCaptor.forClass(ProductSearch.class);
     verify(repository).search(any(), any(), any(), query.capture(), any());
     assertEquals(ProductSort.DISCOUNT_PERCENT_DESC, query.getValue().sort());
-    assertFalse(query.getValue().inStockOnly(), "an order only: no floor, no stock rule of the Home list");
   }
 }

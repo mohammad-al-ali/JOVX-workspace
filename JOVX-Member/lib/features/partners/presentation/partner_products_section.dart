@@ -75,18 +75,12 @@ class _PartnerProductsSectionState extends State<PartnerProductsSection> {
     final query = store.query;
     final picked = await showStoreFilterSheet(
       context,
-      initial: StoreFilterState(
-        inStockOnly: query.inStockOnly,
-        order: query.order,
-      ),
+      initial: StoreFilterState(order: query.order),
     );
     if (picked == null || !mounted) return;
     unawaited(
       store.show(
-        store.query.withFilters(
-          inStockOnly: picked.inStockOnly,
-          order: picked.order,
-        ),
+        store.query.withOrder(picked.order),
       ),
     );
   }
@@ -157,9 +151,7 @@ class _PartnerProductsSectionState extends State<PartnerProductsSection> {
         JovxStoreSearchBar(
           controller: search,
           onChanged: _onSearch,
-          filterCount:
-              (query.inStockOnly ? 1 : 0) +
-              (query.order == StoreOrder.recommended ? 0 : 1),
+          filterCount: StoreFilterState(order: query.order).activeCount,
           onFilter: _openFilters,
         ),
         if (store.waitingForFirstPage) ...[

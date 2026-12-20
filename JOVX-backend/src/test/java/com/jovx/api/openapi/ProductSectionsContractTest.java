@@ -42,7 +42,7 @@ class ProductSectionsContractTest {
       }
       assertEquals(List.of("categoryId", "cityId", "offset", "limit"), parameters, path);
       String text = get.path("description").asString();
-      for (String rule : List.of("one per partner", "gold partners first", "at most 6", "daily turns", "in stock before",
+      for (String rule : List.of("one per partner", "gold partners first", "at most 6", "daily turns", "out of stock is not returned",
           "productCount", "view all", "storeIds", "no section", "nextOffset", "INVALID_QUERY"))
         assertTrue(text.contains(rule), path + ": the description misses '" + rule + "'");
       assertEquals("#/components/schemas/PartnerSectionPage",

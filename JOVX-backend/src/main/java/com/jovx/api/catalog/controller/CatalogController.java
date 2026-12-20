@@ -32,33 +32,35 @@ public class CatalogController {
       + " SAVING_DESC is the saved amount, DISCOUNT_PERCENT_DESC the saved share of the price."
       + " RECOMMENDED is the Store's opening order: products of today's Home featured gold partners first,"
       + " then the other gold, silver, bronze and regular partners; one product per partner in turn, at most"
-      + " four per partner before every partner had its share, categories alternating, out of stock last."
+      + " four per partner before every partner had its share, categories alternating."
       + " The order is the same for everyone during a Damascus day, so offset and limit page through it."
-      + " RANDOM is the order of the Store's all tab and needs seed: the first 20 places belong to the featured"
-      + " partners, the ones with a gold, silver or bronze tier in force today, in rounds: in each round every"
-      + " featured partner gives one product, gold partners first, then silver, then bronze (inside a tier, the"
-      + " partners' order of today), until 20 places are filled or the featured partners have no product left. A"
-      + " partner's own products take daily turns, and with more than 20 featured partners the partners take daily"
-      + " turns too, so none is left out for ever. After them comes every other product, the featured partners'"
-      + " remaining products included, in a random order decided by the seed alone, and no product appears twice."
-      + " A product out of stock never takes one of the 20 places, and in the random part products in stock come"
-      + " before products out of stock. The 20 places are the same for everyone during a Damascus day whatever the"
-      + " seed; the same seed on the same day gives the same list, so offset and limit page through it, and a new"
-      + " seed gives a new order after them. Every other filter narrows the products first, and the rules run on"
-      + " what is left.";
+      + " RANDOM is the order of the Store's all tab and needs seed: the first places are four random products of"
+      + " the gold partners, then four of the silver partners, then of the bronze partners, then of the regular"
+      + " partners (a partner with no tier in force), the draw being over products, not partners; a tier with fewer"
+      + " than four gives what it has and the next follows at once. After them comes every other product in a"
+      + " random order, and no product appears twice. Both the draw and the rest are decided by the seed alone: the"
+      + " same seed gives the same list, so offset and limit page through it, and a new seed gives a new front and a"
+      + " new order after it. Every other filter narrows the products first, and the rules run on what is left."
+      + " With a text q, products whose name matches come first, then those matching only the description, then"
+      + " those matching only through their store's name; inside each group the order of the chosen sort is kept."
+      + " A product that is out of stock is not returned (and not counted) by any order.";
   private static final String BY_PARTNER = "A category's products in sections, one per partner, for a Store category tab."
       + " categoryId is required; cityId narrows the stores as in the product list. Sections come gold partners"
       + " first, then silver, bronze and regular partners, each group in the partners' order of today (regular"
       + " partners take daily turns too). A section holds at most 6 of the partner's products of the category:"
-      + " they take daily turns (today the first 6, tomorrow the next 6), products in stock before products out of"
-      + " stock, and productCount says how many products the partner has in this category in all, so the app can"
-      + " offer view all (the partner's own store page, opened with storeIds) when it is more than the products"
-      + " sent. A partner with no visible product in the category has no section. offset and limit count sections"
+      + " they take daily turns (today the first 6, tomorrow the next 6), and productCount says how many products"
+      + " the partner has in this category in all, so the app can offer view all (the partner's own store page,"
+      + " opened with storeIds) when it is more than the products sent. A product that is out of stock is not"
+      + " returned and not counted, so a partner whose products of the category are all out of stock has no"
+      + " section, like a partner with no visible product in the category. offset and limit count sections"
       + " (default 10, at most 20); total counts every section and nextOffset is the offset of the next page, null"
       + " on the last one. The order is the same for everyone during a Damascus day, so pages follow one another."
       + " Every item has the shape of the product list. A category nobody has a visible product in (unknown or"
       + " hidden) gives no sections, as the product list gives no products for it. 400 INVALID_QUERY for a limit"
       + " outside 1..20 or an offset outside 0..10000, and 400 for a missing or malformed categoryId or cityId.";
+  /** Still accepted because the released app sends it; nothing reads it. */
+  private static final String IN_STOCK = "Accepted and ignored: a product that is out of stock is never returned,"
+      + " with or without it.";
   /** The seed parameter, worded like the one of the stores list. */
   private static final String SEED = "Seed of sort=RANDOM: an integer from 0 to 2147483647 (31 bits). The same seed on"
       + " the same day gives the same order, so keep one seed for all the pages of one visit and take a new one to"
@@ -171,6 +173,7 @@ public class CatalogController {
       @RequestParam(required = false) UUID storeId,
       @RequestParam(required = false) Long minPrice,
       @RequestParam(required = false) Long maxPrice,
+      @io.swagger.v3.oas.annotations.Parameter(description = IN_STOCK)
       @RequestParam(required = false) Boolean inStock,
       @io.swagger.v3.oas.annotations.Parameter(description = SORT, schema = @Schema(allowableValues = {"NEWEST",
           "PRICE_ASC", "PRICE_DESC", "SAVING_DESC", "POINTS_DESC", "NAME", "DISCOUNT_PERCENT_DESC", "RECOMMENDED", "RANDOM"}))
@@ -180,7 +183,7 @@ public class CatalogController {
       @RequestParam(required = false) String seed,
       @RequestParam(required = false) Integer offset,
       @RequestParam(required = false) Integer limit) {
-    return catalog.publicSearch(q, categoryId, cityId, storeId, minPrice, maxPrice, inStock, sort, seed, offset, limit);
+    return catalog.publicSearch(q, categoryId, cityId, storeId, minPrice, maxPrice, sort, seed, offset, limit);
   }
 
   @GetMapping("/api/v1/public/products/by-partner")
@@ -215,6 +218,7 @@ public class CatalogController {
       @RequestParam(required = false) UUID storeId,
       @RequestParam(required = false) Long minPrice,
       @RequestParam(required = false) Long maxPrice,
+      @io.swagger.v3.oas.annotations.Parameter(description = IN_STOCK)
       @RequestParam(required = false) Boolean inStock,
       @io.swagger.v3.oas.annotations.Parameter(description = "true: only the products this account marked.")
       @RequestParam(required = false) Boolean favouritesOnly,
@@ -227,7 +231,7 @@ public class CatalogController {
       @RequestParam(required = false) Integer offset,
       @RequestParam(required = false) Integer limit) {
     return memberProducts.search(id(a), sid(a), role(a), favouritesOnly, q, categoryId, cityId, storeId, minPrice,
-        maxPrice, inStock, sort, seed, offset, limit);
+        maxPrice, sort, seed, offset, limit);
   }
 
   @GetMapping("/api/v1/member/products/by-partner")

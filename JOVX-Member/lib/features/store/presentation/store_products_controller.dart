@@ -7,29 +7,19 @@ import '../../../core/app/jovx_tab_freshness.dart';
 import '../../home/domain/home_offer.dart';
 import '../data/store_products_repository.dart';
 import '../domain/store_catalog.dart';
-import '../domain/store_sections.dart';
 
 /// One list the server was asked for: its query, its seed (the original
 /// state's random listing only) and the pages that arrived. Anything that
 /// makes one list different from another joins the fields here.
 class _Listing {
-  _Listing(this.query, {this.placeholder = false, this.sectioned = false})
+  _Listing(this.query, {this.placeholder = false})
     : next = placeholder ? null : 0;
-
-  /// A category tab in sections, one per partner: its pages are pages of
-  /// [sections], not of [products], and [next] and [total] count sections.
-  /// Turns false when the server turns out to have no such route.
-  bool sectioned;
-
-  /// What arrived so far of a [sectioned] list, in the server's order.
-  List<StoreSection> sections = const [];
-  final shownSections = <String>{};
 
   final StoreQuery query;
 
-  /// The seed of a random listing, made when its first page is asked and
-  /// reused for every later page, so scrolling never reshuffles; null for any
-  /// other list.
+  /// The seed of a random listing ([StoreQuery.isRandomListing]), made when
+  /// its first page is asked and reused for every later page, so scrolling
+  /// never reshuffles; null for any other list.
   int? seed;
 
   /// Stands for a list nobody asked for yet, while the page is out of sight:
@@ -52,8 +42,8 @@ class _Listing {
   /// on screen until then).
   bool replaceHearts = false;
 
-  /// Nothing to show: no product, or no section for a [sectioned] list.
-  bool get isEmpty => sectioned ? sections.isEmpty : products.isEmpty;
+  /// Nothing to show.
+  bool get isEmpty => products.isEmpty;
 
   /// The list that was on screen when this one was asked for again after a
   /// long time away. If this one's first page does not arrive, it shows again.
@@ -74,12 +64,15 @@ class _Listing {
 /// stays when the member was away [staleAfter] or less, and is asked for again
 /// after more.
 ///
-/// The opening list is the random listing ([randomOpening]): the server
-/// orders it by a seed, which this makes when the list's first page is asked
-/// and keeps for all its pages and for as long as the list is kept. A pull to
-/// refresh, or a return after more than [staleAfter], starts the list again
-/// with a new seed. A server that does not know the random order makes the
-/// opening list ask the recommended one instead, for the rest of the session.
+/// Every list in the default order «الكل» is a random listing
+/// ([randomOpening], [StoreQuery.isRandomListing]; owner decision 2026-12-19):
+/// the opening list, a category and a search text alike. The server orders it
+/// by a seed, which this makes when the list's first page is asked and keeps
+/// for all its pages and for as long as the list is kept. A pull to refresh, a
+/// return after more than [staleAfter], another category or search start the
+/// list again with a new seed. A server that does not know the random order
+/// makes these lists ask the recommended one instead, for the rest of the
+/// session.
 class StoreProductsController extends ChangeNotifier {
   /// Away from the Store for longer than this, the member finds its list
   /// fresh; within it, the same results stay. The Partners page's number.
@@ -92,14 +85,10 @@ class StoreProductsController extends ChangeNotifier {
   /// Where a favourite is marked; null when this list has no hearts.
   final StoreFavoritesSource? favoritesSource;
 
-  /// Whether the opening list is asked in the random order. The Store's
-  /// «الكل» tab is; a partner's page, which reuses this controller for one
-  /// partner's products, is not.
+  /// Whether the lists in the default order are asked in the random order. The
+  /// Store's «الكل» tab is; a partner's page, which reuses this controller for
+  /// one partner's products, is not.
   final bool randomOpening;
-
-  /// Where a category's sections come from; null when this list has none
-  /// (a partner's page), and the category shows its flat list.
-  final StoreSectionsSource? sectionsSource;
 
   /// [clock] says what time it is, for [staleAfter]; [randomSeed] makes a
   /// seed from 0 to [StoreProductsRepository.maxSeed] each time a random
@@ -110,9 +99,7 @@ class StoreProductsController extends ChangeNotifier {
     DateTime Function()? clock,
     int Function()? randomSeed,
     this.randomOpening = true,
-    StoreSectionsSource? sections,
   }) : favoritesSource = favorites ?? _favoritesOf(source),
-       sectionsSource = sections ?? _sectionsOf(source),
        _clock = clock ?? DateTime.now,
        _randomSeed = randomSeed ?? _newSeed;
 
@@ -122,27 +109,6 @@ class StoreProductsController extends ChangeNotifier {
   static final _random = Random();
   static int _newSeed() => _random.nextInt(StoreProductsRepository.maxSeed + 1);
 
-  /// The server answered 404 to the sections route: it does not have it. A
-  /// category shows its flat list from then on (this session).
-  bool _sectionsRefused = false;
-
-  bool _sectionedFor(StoreQuery query) =>
-      sectionsSource != null && !_sectionsRefused && query.showsPartnerSections;
-
-  /// The partners whose section the member folded, in the category the
-  /// member is on. Forgotten when the category changes and when the tab is
-  /// left.
-  final _collapsed = <String>{};
-
-  /// Whether the member folded the partner's section.
-  bool isCollapsed(String partnerId) => _collapsed.contains(partnerId);
-
-  /// Folds the partner's section, or opens it again.
-  void toggleSection(String partnerId) {
-    if (!_collapsed.remove(partnerId)) _collapsed.add(partnerId);
-    _notify();
-  }
-
   /// The server answered 400 to a random request: it does not know the order.
   /// The opening list asks the recommended one from then on (this session).
   bool _randomRefused = false;
@@ -150,9 +116,6 @@ class StoreProductsController extends ChangeNotifier {
   /// The list's own source marks the favourites when it can.
   static StoreFavoritesSource? _favoritesOf(Object source) =>
       source is StoreFavoritesSource ? source : null;
-
-  static StoreSectionsSource? _sectionsOf(Object source) =>
-      source is StoreSectionsSource ? source : null;
 
   _Listing _current = _Listing(_opening);
 
@@ -176,14 +139,7 @@ class StoreProductsController extends ChangeNotifier {
     return current;
   }
 
-  /// The shown list is a category's sections, one per partner.
-  bool get showsSections => _shown.sectioned;
-
-  /// The sections shown so far, in the server's order; empty unless
-  /// [showsSections].
-  List<StoreSection> get sections => _shown.sections;
-
-  /// Nothing is shown: no product, or no section.
+  /// Nothing is shown.
   bool get shownEmpty => _shown.isEmpty;
 
   /// The list asked again is on its way while the one that was shown stays:
@@ -276,8 +232,8 @@ class StoreProductsController extends ChangeNotifier {
 
   /// The first page has not arrived yet, and nothing else is shown meanwhile.
   ///
-  /// Also while the pages that arrived hold nothing to show (every section of
-  /// them was dropped) and the server has more: the page asks on, so no empty
+  /// Also while the pages that arrived hold nothing to show (every product of
+  /// them was already shown) and the server has more: the page asks on, so no empty
   /// state shows in between.
   bool get waitingForFirstPage =>
       shownEmpty && (loading || (_shown.arrived && hasMore && !failed));
@@ -318,8 +274,6 @@ class StoreProductsController extends ChangeNotifier {
   /// the tab being shown afterwards finds it there and asks nothing more.
   Future<void> show(StoreQuery next, {bool accountChanged = false}) {
     if (next == query) return Future.value();
-    // What the member folded stays while the category does.
-    if (next.categoryId != query.categoryId) _collapsed.clear();
     final current = _current;
     if (next == _opening || accountChanged) {
       _original = null;
@@ -341,7 +295,7 @@ class StoreProductsController extends ChangeNotifier {
     final before = _current;
     // What stays is what is on screen: the list being replaced, or, when it
     // has not arrived itself yet, the one it was waiting to replace.
-    _current = _Listing(next, sectioned: _sectionedFor(next))
+    _current = _Listing(next)
       ..replaceHearts = replaceHearts
       ..fallback = keepShown
           ? (before.arrived ? before : before.fallback)
@@ -364,7 +318,6 @@ class StoreProductsController extends ChangeNotifier {
     if (_hiddenAt != null) return;
     _hiddenAt = _clock();
     _leaves++;
-    _collapsed.clear();
     // Already there: its list, and a page on its way for it, stay.
     if (query == _opening) return;
     _generation++;
@@ -406,44 +359,23 @@ class StoreProductsController extends ChangeNotifier {
     failed = false;
     _notify();
     try {
-      final sectionPage = await _fetchSections(listing, offset);
-      final HomeOfferPage? page = listing.sectioned
-          ? null
-          : await _fetch(listing, offset);
+      final page = await _fetch(listing, offset);
       if (generation != _generation) return;
       if (listing.replaceHearts) {
         // What the new pages say replaces what the old list showed.
         listing.replaceHearts = false;
         _favorites.removeWhere((id) => !_savingFavorites.contains(id));
       }
-      if (sectionPage != null) {
-        // The day's order can move once while the member scrolls: a partner
-        // already shown is not shown twice.
-        listing.sections = [
-          ...listing.sections,
-          for (final section in sectionPage.sections)
-            if (listing.shownSections.add(section.partnerId)) section,
-        ];
-        for (final section in sectionPage.sections) {
-          _markAll(section.products);
-        }
-        // A next page that does not move forward ends the list, so a server
-        // that repeats itself cannot keep the page asking.
-        final next = sectionPage.nextOffset;
-        listing.next = next != null && next > offset ? next : null;
-        listing.total = sectionPage.total;
-      } else if (page != null) {
-        // The day's order can move once while the member scrolls (a product
-        // added or sold out): a product already shown is not shown twice.
-        listing.products = [
-          ...listing.products,
-          for (final product in page.offers)
-            if (listing.shown.add(product.id)) product,
-        ];
-        _markAll(page.offers);
-        listing.next = page.nextOffset;
-        listing.total = page.total;
-      }
+      // The day's order can move once while the member scrolls (a product
+      // added or sold out): a product already shown is not shown twice.
+      listing.products = [
+        ...listing.products,
+        for (final product in page.offers)
+          if (listing.shown.add(product.id)) product,
+      ];
+      _markAll(page.offers);
+      listing.next = page.nextOffset;
+      listing.total = page.total;
       listing.arrived = true;
       listing.fallback = null;
     } catch (_) {
@@ -474,50 +406,27 @@ class StoreProductsController extends ChangeNotifier {
     }
   }
 
-  /// One page of the sections of a [_Listing.sectioned] listing; null for any
-  /// other listing.
-  ///
-  /// When the server answers that it has no such route (see
-  /// [StoreSectionsUnsupported]: a 404), the category's first page is asked
-  /// again as the flat list it was before, and the sections are not asked
-  /// again this session. A later page that is refused is a failure like any
-  /// other.
-  Future<StoreSectionPage?> _fetchSections(_Listing listing, int offset) async {
-    final categoryId = listing.query.categoryId;
-    final target = sectionsSource;
-    if (!listing.sectioned || categoryId == null || target == null) {
-      listing.sectioned = false;
-      return null;
-    }
-    try {
-      return await target.sections(categoryId, offset: offset);
-    } on StoreSectionsUnsupported {
-      if (listing.arrived) rethrow;
-      _sectionsRefused = true;
-      listing.sectioned = false;
-      return null;
-    }
-  }
-
-  /// One page of [listing]. The opening list asks the random order with the
+  /// One page of [listing]. A random listing asks the random order with the
   /// listing's seed, made now when the first page is asked and kept for the
   /// pages after it.
   ///
   /// When the server answers that it does not know the random order (see
   /// [StoreRandomUnsupported]: a 400 to a request that was valid), the
   /// listing's first page is asked again in today's recommended order and
-  /// the random order is not asked again this session. A later page that is
+  /// the random order is not asked again this session. Only a refusal of a
+  /// query without a search text proves that: a refused search may be the
+  /// text's fault, so it falls back alone. A later page that is
   /// refused is a failure like any other: the list is not mixed from two
   /// orders.
   Future<HomeOfferPage> _fetch(_Listing listing, int offset) async {
     final random =
-        randomOpening && !_randomRefused && listing.query == _opening;
+        randomOpening && !_randomRefused && listing.query.isRandomListing;
     final seed = random ? (listing.seed ??= _randomSeed()) : null;
     try {
       return await source.products(listing.query, offset: offset, seed: seed);
     } on StoreRandomUnsupported {
       if (listing.arrived) rethrow;
-      _randomRefused = true;
+      if (listing.query.text.trim().isEmpty) _randomRefused = true;
       listing.seed = null;
       return source.products(listing.query, offset: offset);
     }

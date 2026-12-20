@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_flutter_clean/features/home/domain/home_offer.dart';
 import 'package:jovx_flutter_clean/features/store/data/store_products_repository.dart';
 import 'package:jovx_flutter_clean/features/store/domain/store_catalog.dart';
-import 'package:jovx_flutter_clean/features/store/domain/store_sections.dart';
 import 'package:jovx_flutter_clean/features/store/presentation/store_products_controller.dart';
 
 HomeOffer _product(String id, {bool favorite = false}) => HomeOffer(
@@ -17,31 +16,20 @@ HomeOffer _product(String id, {bool favorite = false}) => HomeOffer(
   favorite: favorite,
 );
 
-StoreSection _section(String partner, {bool favorite = false}) => StoreSection(
-  partnerId: partner,
-  partnerName: 'شريك $partner',
-  tier: null,
-  storeIds: ['store-$partner'],
-  productCount: 1,
-  products: [_product('$partner-1', favorite: favorite)],
-);
-
 typedef _Ask = (StoreQuery query, int offset, int? seed);
 
-/// The Store's server: flat pages and sections, every answer can be held, and
+/// The Store's server: flat pages, every answer can be held, and
 /// every request can fail.
 class _Source
-    implements StoreProductsSource, StoreSectionsSource, StoreFavoritesSource {
+    implements StoreProductsSource, StoreFavoritesSource {
   final asked = <_Ask>[];
-  final sectionAsks = <int>[];
   final pages = <(StoreQuery, int), HomeOfferPage>{};
-  final sectionPages = <(String, int), StoreSectionPage>{};
 
   /// The held answers, in the order the requests came: each is completed by
   /// the test, with an error or not.
   final waiting = <Completer<void>>[];
 
-  /// Hold the next requests (flat or sections) until the test releases them.
+  /// Hold the next requests until the test releases them.
   bool holdNext = false;
 
   /// Every request fails (after its hold).
@@ -57,14 +45,6 @@ class _Source
     await _held();
     if (offline) throw StateError('offline');
     return pages[(query, offset)] ?? const HomeOfferPage([]);
-  }
-
-  @override
-  Future<StoreSectionPage> sections(String categoryId, {int offset = 0}) async {
-    sectionAsks.add(offset);
-    await _held();
-    if (offline) throw StateError('offline');
-    return sectionPages[(categoryId, offset)] ?? const StoreSectionPage([]);
   }
 
   Future<void> _held() async {
@@ -83,10 +63,6 @@ class _Source
 
 List<String> _ids(StoreProductsController store) => [
   for (final product in store.products) product.id,
-];
-
-List<String> _partners(StoreProductsController store) => [
-  for (final section in store.sections) section.partnerId,
 ];
 
 Future<void> _settle() => Future<void>.delayed(Duration.zero);
@@ -112,9 +88,9 @@ void main() {
       )
       ..pages[(opening, 2)] = HomeOfferPage([_product('c')], total: 3)
       ..pages[(coffee, 0)] = HomeOfferPage([_product('x')])
-      ..sectionPages[('c1', 0)] = StoreSectionPage([
-        _section('g', favorite: true),
-        _section('s'),
+      ..pages[(meals, 0)] = HomeOfferPage([
+        _product('g', favorite: true),
+        _product('s'),
       ], total: 2);
     store = StoreProductsController(
       source: source,
@@ -181,7 +157,7 @@ void main() {
     });
 
     test(
-      'keeps a search list and a category in sections the same way',
+      'keeps a search list and a category the same way',
       () async {
         await store.open();
         await store.show(coffee);
@@ -195,17 +171,16 @@ void main() {
 
         source.holdNext = false;
         await store.show(meals);
-        expect(_partners(store), ['g', 's']);
+        expect(_ids(store), ['g', 's']);
         source.holdNext = true;
         final again = store.refresh();
         await _settle();
-        expect(store.showsSections, isTrue);
-        expect(_partners(store), ['g', 's'], reason: 'the sections stay');
+        expect(_ids(store), ['g', 's'], reason: 'the list stays');
         expect(store.waitingForFirstPage, isFalse);
         expect(store.refreshing, isTrue);
         await release(1);
         await again;
-        expect(_partners(store), ['g', 's']);
+        expect(_ids(store), ['g', 's']);
       },
     );
 
@@ -374,46 +349,6 @@ void main() {
       await opened;
       await refreshing;
       expect(_ids(store), ['a', 'b']);
-    });
-  });
-
-  group('a page of sections none of which can be shown', () {
-    test('does not end the list: the next page is asked, and shown', () async {
-      source.sectionPages[('c1', 0)] = const StoreSectionPage(
-        [],
-        nextOffset: 10,
-        total: 12,
-      );
-      source.sectionPages[('c1', 10)] = StoreSectionPage([
-        _section('g'),
-      ], total: 12);
-      await store.open();
-      await store.show(meals);
-
-      expect(store.shownEmpty, isTrue);
-      expect(store.hasMore, isTrue);
-      expect(store.waitingForFirstPage, isTrue, reason: 'no empty state yet');
-
-      await store.loadMore();
-
-      expect(source.sectionAsks, [0, 10]);
-      expect(_partners(store), ['g']);
-      expect(store.hasMore, isFalse);
-    });
-
-    test('a next page that does not move forward ends the list, so the '
-        'page cannot ask for ever', () async {
-      source.sectionPages[('c1', 0)] = StoreSectionPage(
-        [_section('g')],
-        nextOffset: 0,
-        total: 9,
-      );
-      await store.open();
-      await store.show(meals);
-
-      expect(store.hasMore, isFalse);
-      await store.loadMore();
-      expect(source.sectionAsks, [0]);
     });
   });
 }
