@@ -224,6 +224,23 @@ class FamilySavingsHttpTest {
   }
 
   @Test
+  void theHoldersListCarriesThePointsEachMemberEarnedForTheHolder() throws Exception {
+    aHolder();
+    var row = new FamilyAccount(created, actor, UUID.fromString(requestId), NOW, null);
+    when(families.current(actor)).thenReturn(List.of(row));
+    when(sales.pointsByBuyer(actor, List.of(created))).thenReturn(Map.of(created, 65L));
+
+    var list = send("GET", ACCOUNTS, null, token("MEMBER"));
+
+    assertEquals(200, list.statusCode(), list.body());
+    assertTrue(list.body().contains("\"pointsEarned\":65"), list.body());
+    // Only the holder: staff and partners are refused before anything is read, a family account has no list.
+    for (String role : List.of("PARTNER", "ADMIN", "FAMILY_MEMBER"))
+      assertError(403, "FORBIDDEN", send("GET", ACCOUNTS, null, token(role)));
+    assertEquals(401, send("GET", ACCOUNTS, null, null).statusCode());
+  }
+
+  @Test
   void theHolderCreatesListsAndRemovesAFamilyAccount() throws Exception {
     aHolder();
     String access = token("MEMBER");

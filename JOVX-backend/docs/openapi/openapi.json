@@ -8485,7 +8485,7 @@
       "get" : {
         "tags" : [ "family-account-controller" ],
         "summary" : "List the card holder's family accounts",
-        "description" : "slots is the family size of the holder's current plan and used the accounts that take one, oldest first. 404 MEMBER_NOT_FOUND.",
+        "description" : "slots is the family size of the holder's current plan and used the accounts that take one, oldest first. pointsEarned is, per account, the points its own purchases credited to the holder's balance (cancelled sales excluded; 0 without purchases). 404 MEMBER_NOT_FOUND.",
         "operationId" : "listFamilyAccounts",
         "responses" : {
           "200" : {
@@ -23196,6 +23196,10 @@
           "createdAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "pointsEarned" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },

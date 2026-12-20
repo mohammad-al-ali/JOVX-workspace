@@ -42,7 +42,8 @@ public class FamilyAccountController {
   @GetMapping(ACCOUNTS)
   @Operation(summary = "List the card holder's family accounts",
       description = "slots is the family size of the holder's current plan and used the accounts that take one,"
-          + " oldest first. 404 MEMBER_NOT_FOUND.")
+          + " oldest first. pointsEarned is, per account, the points its own purchases credited to the holder's"
+          + " balance (cancelled sales excluded; 0 without purchases). 404 MEMBER_NOT_FOUND.")
   public FamilyOverview listFamilyAccounts(JwtAuthenticationToken a) {
     return service.list(id(a), sid(a));
   }
