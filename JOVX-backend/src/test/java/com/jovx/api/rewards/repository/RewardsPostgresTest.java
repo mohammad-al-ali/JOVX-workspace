@@ -242,7 +242,8 @@ class RewardsPostgresTest {
     assertEquals(List.of(), repository.remindable(NOW, horizon.minusDays(1), null, 10));
     assertEquals(List.of(fresh.id()), ids(repository.remindable(NOW, horizon.plusDays(3), null, 10)));
     assertEquals(List.of(), ids(repository.remindable(NOW, horizon.plusDays(3), fresh, 10)));
-    assertEquals(List.of(fresh.id()), ids(repository.remindable(NOW, horizon, null, 10)), "the last day itself is in");
+    assertEquals(List.of(fresh.id()), ids(repository.remindable(NOW, fresh.lastDay(), null, 10)), "the last day itself is in");
+    assertEquals(List.of(), repository.remindable(NOW, fresh.lastDay().minusDays(1), null, 10), "the day before it is out");
     assertTrue(repository.markReminded(fresh.id(), NOW));
     assertFalse(repository.markReminded(fresh.id(), NOW));
     assertEquals(List.of(), repository.remindable(NOW, horizon.plusDays(3), null, 10));

@@ -100,8 +100,10 @@ CREATE TABLE "reward_reservations" (
     CONSTRAINT "reward_reservations_chk_points" CHECK ("points_paid" > 0),
     CONSTRAINT "reward_reservations_chk_status" CHECK ("status" IN ('READY','DELIVERED','EXPIRED','CANCELLED')),
     CONSTRAINT "reward_reservations_chk_method" CHECK ("delivery_method" IS NULL OR "delivery_method" IN ('QR','CARD')),
-    CONSTRAINT "reward_reservations_chk_delivered" CHECK (("status" = 'DELIVERED') = ("delivered_at" IS NOT NULL
-        AND "delivered_by" IS NOT NULL AND "delivery_method" IS NOT NULL AND "delivery_scan_id" IS NOT NULL)),
+    CONSTRAINT "reward_reservations_chk_delivered" CHECK (("status" = 'DELIVERED') = ("delivered_at" IS NOT NULL)
+        AND ("status" = 'DELIVERED') = ("delivered_by" IS NOT NULL)
+        AND ("status" = 'DELIVERED') = ("delivery_method" IS NOT NULL)
+        AND ("status" = 'DELIVERED') = ("delivery_scan_id" IS NOT NULL)),
     CONSTRAINT "reward_reservations_chk_expired" CHECK (("status" = 'EXPIRED') = ("expired_at" IS NOT NULL)),
     CONSTRAINT "reward_reservations_chk_cancelled" CHECK (("status" = 'CANCELLED') = ("cancelled_at" IS NOT NULL)),
     CONSTRAINT "reward_reservations_fk_member" FOREIGN KEY ("member_account_id") REFERENCES "users" ("id"),
