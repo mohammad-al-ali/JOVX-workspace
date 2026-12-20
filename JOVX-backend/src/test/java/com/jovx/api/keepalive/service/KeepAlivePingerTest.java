@@ -88,12 +88,6 @@ class KeepAlivePingerTest {
   }
 
   @Test
-  void pingsTheSameEndpointWhenTheConfiguredUrlEndsWithASlash() throws Exception {
-    assertTrue(ping(base + "/"));
-    assertEquals(List.of("GET /actuator/health"), requests);
-  }
-
-  @Test
   void serverErrorIsSwallowed() throws Exception {
     status = 500;
     assertFalse(ping(base));

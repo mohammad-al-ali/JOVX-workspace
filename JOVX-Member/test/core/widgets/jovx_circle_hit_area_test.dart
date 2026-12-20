@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_flutter_clean/core/design/jovx_component_metrics.dart';
 import 'package:jovx_flutter_clean/core/widgets/jovx_brand_panel.dart';
 import 'package:jovx_flutter_clean/core/widgets/jovx_min_tap_target.dart';
-import 'package:jovx_flutter_clean/core/widgets/jovx_v3_chrome.dart';
 
 void main() {
   Future<void> pump(WidgetTester tester, Widget child) => tester.pumpWidget(
@@ -15,12 +14,6 @@ void main() {
     ),
   );
 
-  Widget v3(VoidCallback onTap) => JovxV3CircleAction(
-    tooltip: 'حسابي',
-    onPressed: onTap,
-    child: const Icon(Icons.person_outline),
-  );
-
   Widget brand(VoidCallback onTap) => JovxBrandCircleButton(
     tooltip: 'رجوع',
     onPressed: onTap,
@@ -28,7 +21,6 @@ void main() {
   );
 
   final cases = <String, (Widget Function(VoidCallback), Finder)>{
-    'JovxV3CircleAction': (v3, find.byType(JovxV3CircleAction)),
     'JovxBrandCircleButton': (brand, find.byType(JovxBrandCircleButton)),
   };
 
@@ -86,40 +78,6 @@ void main() {
       });
     });
   }
-
-  testWidgets('in a header slot the button still sits where it did and takes '
-      'taps above and below it', (tester) async {
-    var taps = 0;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: Scaffold(
-            body: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              child: JovxV3BrandRow(start: v3(() => taps++)),
-            ),
-          ),
-        ),
-      ),
-    );
-
-    final circle = find.byType(JovxV3CircleAction);
-    final rect = tester.getRect(circle);
-    expect(rect.size, const Size(40, 40));
-    // RTL: the start slot is at the right edge of the 18 px page padding.
-    expect(rect.right, 800 - 18);
-    // The row is 64 high: the circle is centred in it.
-    expect(
-      rect.center.dy - tester.getRect(find.byType(JovxV3BrandRow)).center.dy,
-      0,
-    );
-
-    await tester.tapAt(rect.center + const Offset(0, 23));
-    await tester.tapAt(rect.center + const Offset(0, -23));
-    await tester.pump();
-    expect(taps, 2);
-  });
 
   testWidgets('JovxMinTapTarget only widens the touch area, never the size', (
     tester,
