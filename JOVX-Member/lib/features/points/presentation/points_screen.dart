@@ -11,9 +11,13 @@ import '../../../core/localization/jovx_family_strings.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../data/points_repository.dart';
 import '../domain/points_models.dart';
+import 'points_balance_header.dart';
 import 'points_view_state.dart';
 import 'package:jovx_flutter_clean/core/utils/jovx_currency.dart';
 import '../../../core/design/jovx_spacing.dart';
+import '../../../core/localization/jovx_points_store_strings.dart';
+import '../../points_store/presentation/my_reservations_screen.dart';
+import '../../points_store/presentation/points_store_screen.dart';
 
 class PointsScreen extends StatefulWidget {
   final JovxController? controller;
@@ -215,6 +219,7 @@ class _PointsScreenState extends State<PointsScreen>
                   ],
                   if (data != null) ...[
                     _pointsHero(data),
+                    if (widget.controller != null) _pointsStoreEntries(widget.controller!),
                   ],
                 ],
               ),
@@ -222,112 +227,52 @@ class _PointsScreenState extends State<PointsScreen>
     );
   }
 
-  Widget _pointsHero(PointsSnapshot data) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-        final height =
-            (constraints.maxWidth / 2).clamp(210.0, 300.0) *
-            (scale > 1 ? scale : 1);
-        return Container(
-          key: const Key('points-balance'),
-          constraints: BoxConstraints(minHeight: height),
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            color: JovxColors.evergreen,
-          ),
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: Image.asset(
-                  'assets/visual_identity/points_store_banner.webp',
-                  fit: BoxFit.cover,
-                  excludeFromSemantics: true,
-                ),
-              ),
-              Align(
-                alignment: Alignment.centerRight,
-                heightFactor: 1,
-                child: FractionallySizedBox(
-                  widthFactor: .60,
-                  child: Padding(
-                    padding: const EdgeInsets.all(JovxSpacing.md),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'متجر النقاط',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 21,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          _familyView
-                              ? JovxFamilyStrings.pointsReadOnlyNote
-                              : 'حوّل نقاطك إلى مكافآت',
-                          style: const TextStyle(
-                            color: JovxColors.mint,
-                            fontSize: 12,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          data.isFamilyWallet || _familyView
-                              ? JovxFamilyStrings.pointsBalanceLabel
-                              : 'رصيد نقاطي',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                          ),
-                        ),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.stars_rounded,
-                                color: Color(0xFFFFE8B9),
-                                size: 25,
-                              ),
-                              const SizedBox(width: 7),
-                              Text(
-                                _number(data.balance),
-                                textDirection: TextDirection.ltr,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 34,
-                                  height: 1.2,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (data.balanceValueSyp > 0) ...[
-                          const SizedBox(height: 5),
-                          Text(
-                            'قيمتها ${_isolate(_money(data.balanceValueSyp))} ل.س',
-                            key: const Key('points-value'),
-                            style: const TextStyle(
-                              color: JovxColors.mint,
-                              fontSize: 11,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
+  /// The way into the points store, and into «حجوزاتي» for the card holder.
+  Widget _pointsStoreEntries(JovxController controller) {
+    Widget row(Key key, IconData icon, String title, String subtitle, Widget Function() page) => Card(
+          margin: const EdgeInsets.only(top: 10),
+          child: ListTile(
+            key: key,
+            leading: Icon(icon, color: JovxColors.evergreen),
+            title: Text(title),
+            subtitle: Text(subtitle),
+            trailing: const Icon(Icons.chevron_left, color: JovxColors.emerald),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page())),
           ),
         );
-      },
+    return Column(
+      children: [
+        row(
+          const Key('points-open-store'),
+          Icons.card_giftcard_rounded,
+          JovxPointsStoreStrings.title,
+          JovxPointsStoreStrings.entrySubtitle,
+          () => PointsStoreScreen(controller: controller),
+        ),
+        if (!_familyView)
+          row(
+            const Key('points-open-reservations'),
+            Icons.inventory_2_outlined,
+            JovxPointsStoreStrings.myReservations,
+            JovxPointsStoreStrings.myReservationsSubtitle,
+            () => const MyReservationsScreen(),
+          ),
+      ],
+    );
+  }
+
+  Widget _pointsHero(PointsSnapshot data) {
+    return PointsBalanceHeader(
+      title: 'متجر النقاط',
+      subtitle: _familyView ? null : 'حوّل نقاطك إلى مكافآت',
+      label: _familyView
+          ? JovxFamilyStrings.holderBalanceLabel
+          : 'رصيد نقاطي',
+      balance: _number(data.balance),
+      note: _familyView ? JovxFamilyStrings.pointsPageHolderNote : null,
+      valueLine: !_familyView && data.balanceValueSyp > 0
+          ? 'قيمتها ${_isolate(_money(data.balanceValueSyp))} ل.س'
+          : null,
     );
   }
 

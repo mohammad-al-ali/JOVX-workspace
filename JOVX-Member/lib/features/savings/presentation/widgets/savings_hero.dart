@@ -7,8 +7,9 @@ import '../../domain/savings_models.dart';
 
 /// The green head of the savings page, in the Home card's style (owner
 /// decisions 2026-12-08 and 2026-12-13: edge to edge, the page's member bar
-/// pinned over it): the total, one band of figures and, for a family
-/// account, the household total on a gold bar.
+/// pinned over it): the total and one band of figures. A family
+/// account sees only his own savings: no household total (owner decision
+/// 2026-12-20).
 class SavingsHero extends StatelessWidget {
   final SavingsSnapshot data;
   final int daysRemaining;
@@ -61,15 +62,6 @@ class SavingsHero extends StatelessWidget {
             ),
           ],
         ),
-        if (data.isFamily) ...[
-          const SizedBox(height: 12),
-          JovxBrandGoldBar(
-            key: const Key('savings-family-total'),
-            icon: Icons.family_restroom_rounded,
-            label: 'توفير العائلة',
-            value: '${JovxCurrency.formatSyp(data.familyTotalSavings)} ل.س',
-          ),
-        ],
       ],
     ),
   );

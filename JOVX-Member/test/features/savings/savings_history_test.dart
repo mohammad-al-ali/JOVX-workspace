@@ -271,7 +271,7 @@ void main() {
       expect(find.text('قيمة الخصم'), findsOneWidget);
     });
 
-    testWidgets('a family account sees its own savings, the household below', (
+    testWidgets('a family account sees only its own savings, no household total', (
       tester,
     ) async {
       final data = SavingsSnapshot.fromJson({
@@ -295,13 +295,10 @@ void main() {
       );
       expect(total.data, contains('10'));
       expect(total.data, isNot(contains('30')));
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('savings-family-total')),
-          matching: find.textContaining('30'),
-        ),
-        findsOneWidget,
-      );
+      // Owner decision 2026-12-20: no household total for the family member.
+      expect(find.byKey(const Key('savings-family-total')), findsNothing);
+      expect(find.text('توفير العائلة'), findsNothing);
+      expect(find.textContaining('30'), findsNothing);
     });
   });
 }

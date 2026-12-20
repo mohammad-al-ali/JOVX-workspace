@@ -3,6 +3,7 @@ package com.jovx.api.membership.service;
 import com.jovx.api.catalog.api.ProductFavouriteErasure;
 import com.jovx.api.common.DomainException;
 import com.jovx.api.common.DomainException.Kind;
+import com.jovx.api.membership.api.FamilyPoints;
 import com.jovx.api.membership.dto.MembershipDtos.*;
 import com.jovx.api.membership.model.MembershipModels.*;
 import com.jovx.api.membership.repository.FamilyAccountRepository;
@@ -47,6 +48,7 @@ public class FamilyAccountService {
   private final RatingErasure ratings;
   private final ProductFavouriteErasure favourites;
   private final PartnerFavouriteErasure partnerFavourites;
+  private final FamilyPoints familyPoints;
   private final TransactionTemplate tx;
   private final Clock clock;
 
@@ -54,10 +56,11 @@ public class FamilyAccountService {
       MembershipRepository repository, FamilyAccountRepository families, FamilyAccounts accounts,
       AccountDirectory directory, ActorAccess actors, ActionLimits limits, NotificationErasure notifications,
       RatingErasure ratings, ProductFavouriteErasure favourites, PartnerFavouriteErasure partnerFavourites,
+      FamilyPoints familyPoints,
       @Qualifier("membershipTransactions") TransactionTemplate tx, Clock clock) {
     this.repository = repository; this.families = families; this.accounts = accounts; this.directory = directory;
     this.actors = actors; this.limits = limits; this.notifications = notifications; this.ratings = ratings;
-    this.favourites = favourites; this.partnerFavourites = partnerFavourites;
+    this.favourites = favourites; this.partnerFavourites = partnerFavourites; this.familyPoints = familyPoints;
     this.tx = tx; this.clock = clock;
   }
 
@@ -72,8 +75,9 @@ public class FamilyAccountService {
   FamilyOverview overview(Member holder) {
     var current = families.current(holder.accountId());
     var people = directory.summaries(current.stream().map(FamilyAccount::accountId).toList());
+    var earned = familyPoints.earnedFor(holder.accountId(), current.stream().map(FamilyAccount::accountId).toList());
     return new FamilyOverview(slots(holder), current.size(),
-        current.stream().map(f -> view(f, people.get(f.accountId()))).toList());
+        current.stream().map(f -> view(f, people.get(f.accountId()), earned.getOrDefault(f.accountId(), 0L))).toList());
   }
 
   /**
@@ -128,7 +132,9 @@ public class FamilyAccountService {
       if (earlier.isPresent()) {
         if (earlier.get().removedAt() != null || !accounts.phoneMatches(earlier.get().accountId(), r.phone()))
           throw fail(Kind.CONFLICT, "REQUEST_ID_REUSED");
-        return view(earlier.get(), directory.summaries(List.of(earlier.get().accountId())).get(earlier.get().accountId()));
+        UUID known = earlier.get().accountId();
+        return view(earlier.get(), directory.summaries(List.of(known)).get(known),
+            familyPoints.earnedFor(actor, List.of(known)).getOrDefault(known, 0L));
       }
       Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
       if (Terms.state(now, holder.expiresAt()) != MembershipState.ACTIVE) throw fail(Kind.CONFLICT, "MEMBERSHIP_EXPIRED");
@@ -142,7 +148,7 @@ public class FamilyAccountService {
       var created = new FamilyAccount(account, actor, r.requestId(), now, null);
       families.insert(created);
       repository.event(actor, actor, ADDED, now);
-      return view(created, directory.summaries(List.of(account)).get(account));
+      return view(created, directory.summaries(List.of(account)).get(account), 0);
     });
   }
 
@@ -201,9 +207,9 @@ public class FamilyAccountService {
     return repository.plan(holder.planId()).map(Plan::familySlots).orElse(0);
   }
 
-  private static FamilyAccountView view(FamilyAccount f, AccountDirectory.AccountSummary who) {
+  private static FamilyAccountView view(FamilyAccount f, AccountDirectory.AccountSummary who, long pointsEarned) {
     return new FamilyAccountView(f.accountId(), who == null ? "" : who.name(), who == null ? "" : who.phone(),
-        f.createdAt());
+        f.createdAt(), pointsEarned);
   }
 
   private static DomainException noMember() {

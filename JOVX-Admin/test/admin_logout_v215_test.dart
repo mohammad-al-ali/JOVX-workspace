@@ -16,6 +16,8 @@ import 'package:jovx_admin_flutter/features/device_unlock/domain/device_unlock.d
 import 'package:jovx_admin_flutter/features/shell/admin_shell.dart';
 
 class _Auth implements AdminAuthRepository {
+  @override
+  Future<Set<String>> authorities() async => const {};
   bool signedIn = true;
   @override
   Future<AdminIdentity?> restore() async => signedIn

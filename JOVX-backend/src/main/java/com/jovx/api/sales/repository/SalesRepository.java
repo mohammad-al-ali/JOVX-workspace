@@ -280,6 +280,22 @@ public final class SalesRepository {
         (r, i) -> new long[] {r.getLong(1), r.getLong(2), r.getLong(3)}, args);
   }
 
+  /**
+   * The points of the completed sales each of these buyers made with the member's card, in one grouped read.
+   * Cancelled sales are out (their points went back); buyers without a sale are absent.
+   */
+  public java.util.Map<UUID, Long> pointsByBuyer(UUID member, java.util.Collection<UUID> buyers) {
+    String marks = String.join(",", java.util.Collections.nCopies(buyers.size(), "?"));
+    var args = new java.util.ArrayList<Object>();
+    args.add(member.toString());
+    for (UUID b : buyers) args.add(b.toString());
+    var result = new java.util.HashMap<UUID, Long>();
+    jdbc.query("SELECT buyer_account_id,SUM(points) FROM sales WHERE member_account_id=? AND buyer_account_id IN ("
+        + marks + ") AND " + COMPLETED + " GROUP BY buyer_account_id",
+        r -> { result.put(UUID.fromString(r.getString(1).strip()), r.getLong(2)); }, args.toArray());
+    return result;
+  }
+
   /** {purchases, saved, points} over the member's completed sales, whoever of the household bought. */
   public long[] memberTotals(UUID member) {
     return jdbc.queryForObject("SELECT COUNT(*),COALESCE(SUM(discount_amount),0),COALESCE(SUM(points),0) FROM sales"

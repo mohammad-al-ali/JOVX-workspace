@@ -1,11 +1,20 @@
 /// A sign-in account the card holder created for a family member.
 final class FamilyAccount {
-  const FamilyAccount({required this.id, required this.name, required this.phone, this.createdAt});
+  const FamilyAccount({
+    required this.id,
+    required this.name,
+    required this.phone,
+    this.createdAt,
+    this.pointsEarned,
+  });
 
   final String id;
   final String name;
   final String phone;
   final DateTime? createdAt;
+
+  /// The points this account's own purchases produced for the holder; null when the server does not say.
+  final int? pointsEarned;
 }
 
 /// The holder's accounts against the seats of the current plan.

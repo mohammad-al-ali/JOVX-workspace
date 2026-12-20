@@ -61,6 +61,8 @@ class FamilyAdminHttpTest {
   @MockitoBean com.jovx.api.ratings.api.RatingErasure ratings;
   @MockitoBean com.jovx.api.catalog.api.ProductFavouriteErasure favourites;
   @MockitoBean com.jovx.api.partners.api.PartnerFavouriteErasure partnerFavourites;
+  /** Sales' answer; its table is not under test here. */
+  @MockitoBean com.jovx.api.membership.api.FamilyPoints familyPoints;
   @MockitoBean AuthSessionService sessions;
   @MockitoBean AttemptLimiter limiter;
   @MockitoBean MembershipRepository memberships;

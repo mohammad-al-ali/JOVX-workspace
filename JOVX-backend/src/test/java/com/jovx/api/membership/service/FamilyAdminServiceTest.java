@@ -39,7 +39,8 @@ class FamilyAdminServiceTest {
   private final TransactionTemplate tx = new TransactionTemplate(mock(PlatformTransactionManager.class));
   private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
   private final FamilyAccountService holderSide = new FamilyAccountService(repository, families, accounts, directory,
-      mock(ActorAccess.class), mock(ActionLimits.class), erasure, ratings, favourites, partnerFavourites, tx, clock);
+      mock(ActorAccess.class), mock(ActionLimits.class), erasure, ratings, favourites, partnerFavourites,
+      mock(com.jovx.api.membership.api.FamilyPoints.class), tx, clock);
   private final FamilyAdminService service =
       new FamilyAdminService(repository, holderSide, access, erased, new MembershipNotices(notifier), tx, clock);
   private final UUID staff = UUID.randomUUID();

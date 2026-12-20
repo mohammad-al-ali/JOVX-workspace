@@ -63,17 +63,12 @@ class SeparateStoreFixture extends CommerceWorkspaceFixture {
 }
 
 void main() {
-  test('home queues keep separate snapshots and pagination', () async {
+  test('the general store queue pages its own orders', () async {
     final repo = SeparateStoreFixture();
     final work = HomeWorkController(repo, support: FakeAdminSupportRepository.new);
-    await work.refresh(HomeWorkSection.store);
     await work.refresh(HomeWorkSection.generalStore);
     await work.loadOlderStoreOrders(HomeWorkSection.generalStore);
-    expect(repo.reads, ['orders:points', 'orders:general', 'older:general:1']);
-    expect(
-      (work.snapshots[HomeWorkSection.store]!['orders'] as List).length,
-      1,
-    );
+    expect(repo.reads, ['orders:general', 'older:general:1']);
     expect(
       (work.snapshots[HomeWorkSection.generalStore]!['orders'] as List).map(
         (r) => r['id'],
@@ -82,65 +77,46 @@ void main() {
     );
     work.dispose();
   });
-  testWidgets('MN2 and SH3 catalog, create action and inventory stay separate', (
+  testWidgets('SH3 catalog, create action and inventory stay general-store only', (
     tester,
   ) async {
-    for (final focus in [AdminFocus.pointsStore, AdminFocus.commerce]) {
-      final repo = SeparateStoreFixture();
-      final points = focus == AdminFocus.pointsStore;
-      await showWorkspace(
-        tester,
-        AdminFocusScope(
-          focus: focus,
-          child: CommerceHubScreen(
-            repository: repo,
-            capabilities: AdminCapabilities.forRole('super_admin'),
-            onOpenDestination: (_) async {},
-          ),
+    // The points store tab is the new Spring screen (see
+    // features/points_store); only the general store keeps this old catalog.
+    final repo = SeparateStoreFixture();
+    await showWorkspace(
+      tester,
+      AdminFocusScope(
+        focus: AdminFocus.commerce,
+        child: CommerceHubScreen(
+          repository: repo,
+          capabilities: AdminCapabilities.forRole('super_admin'),
+          onOpenDestination: (_) async {},
         ),
-      );
-      expect(repo.reads, ['catalog:${points ? 'points' : 'general'}']);
-      expect(find.text(points ? 'إبريق شاي' : 'قهوة عربية'), findsOneWidget);
-      expect(find.text(points ? 'قهوة عربية' : 'إبريق شاي'), findsNothing);
-      expect(
-        find.text(points ? 'إضافة منتج للمتجر العام' : 'إضافة منتج بالنقاط'),
-        findsNothing,
-      );
-      expect(
-        find.text('مراجعة منتجات الشركاء'),
-        points ? findsNothing : findsOneWidget,
-      );
-      await tester.tap(
-        find.text(points ? 'إضافة منتج بالنقاط' : 'إضافة منتج للمتجر العام'),
-      );
-      await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<JovxProductEditorScreen>(
-              find.byType(JovxProductEditorScreen),
-            )
-            .initialRewardOnly,
-        points,
-      );
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('المخزون'));
-      await tester.pumpAndSettle();
-      expect(
-        repo.reads,
-        contains('inventory:${points ? 'points' : 'general'}'),
-      );
-      // Full privileges: both accounts can still deliberately open the other store.
-      final other = find.widgetWithText(
-        ChoiceChip,
-        points ? 'المتجر العام' : 'متجر النقاط',
-      );
-      await tester.ensureVisible(other);
-      await tester.tap(other);
-      await tester.pumpAndSettle();
-      expect(repo.reads.last, 'catalog:${points ? 'general' : 'points'}');
-      await tester.pumpWidget(const SizedBox());
-    }
+      ),
+    );
+    expect(repo.reads, ['catalog:general']);
+    expect(find.text('قهوة عربية'), findsOneWidget);
+    expect(find.text('إبريق شاي'), findsNothing);
+    expect(find.text('إضافة منتج بالنقاط'), findsNothing);
+    expect(find.text('مراجعة منتجات الشركاء'), findsOneWidget);
+    await tester.tap(find.text('إضافة منتج للمتجر العام'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<JovxProductEditorScreen>(find.byType(JovxProductEditorScreen))
+          .initialRewardOnly,
+      isFalse,
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('المخزون'));
+    await tester.pumpAndSettle();
+    expect(repo.reads, contains('inventory:general'));
+    // The points store chip is still offered; the new screen behind it is
+    // covered by features/points_store/points_store_hub_test.dart.
+    final other = find.widgetWithText(ChoiceChip, 'متجر النقاط');
+    await tester.ensureVisible(other);
+    expect(other, findsOneWidget);
   });
   testWidgets('focused home remains usable at 320px with large Arabic text', (
     tester,
@@ -196,14 +172,19 @@ void main() {
         find.widgetWithText(
           OutlinedButton,
           focus == AdminFocus.pointsStore
-              ? 'طلبات النقاط'
-              : 'طلبات المتجر العام',
+              ? 'متجر النقاط'
+              : 'منتجات المتجر العام',
         ),
       );
-      expect(opened.single.destination, AdminDestinationId.storeOrders);
+      expect(
+        opened.single.destination,
+        focus == AdminFocus.pointsStore
+            ? AdminDestinationId.commerceHub
+            : AdminDestinationId.storeProducts,
+      );
       expect(
         opened.single.payload['store_section'],
-        focus == AdminFocus.pointsStore ? 'points' : 'general',
+        focus == AdminFocus.pointsStore ? isNull : 'general',
       );
       expect(AdminFocus.commerce.highlightsCommerce(1), isFalse);
       expect(AdminFocus.commerce.highlightsCommerce(3), isTrue);

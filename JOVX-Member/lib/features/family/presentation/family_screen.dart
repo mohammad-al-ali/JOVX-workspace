@@ -22,7 +22,6 @@ class FamilyScreen extends StatefulWidget {
     super.key,
     this.memberNumber = '',
     this.repository,
-    this.openAdd = false,
   });
 
   /// The holder's own member number, shown on the wallet.
@@ -30,10 +29,6 @@ class FamilyScreen extends StatefulWidget {
 
   /// Replaced in tests.
   final FamilyRepository? repository;
-
-  /// The holder came here to add someone: the add form opens once the seats
-  /// are known, if one is free.
-  final bool openAdd;
 
   @override
   State<FamilyScreen> createState() => _FamilyScreenState();
@@ -51,9 +46,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
   @override
   void initState() {
     super.initState();
-    _controller.load().then((_) {
-      if (mounted && widget.openAdd && _canAdd) _openAdd();
-    });
+    _controller.load();
   }
 
   @override

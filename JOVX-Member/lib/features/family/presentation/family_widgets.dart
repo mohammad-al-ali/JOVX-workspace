@@ -235,6 +235,12 @@ class FamilyAccountCard extends StatelessWidget {
                         textDirection: TextDirection.ltr,
                         style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
                       ),
+                      if (account.pointsEarned != null)
+                        Text(
+                          '${JovxCurrency.formatNumber(account.pointsEarned!)} ${JovxFamilyStrings.pointsUnit}',
+                          key: Key('family-points-${account.id}'),
+                          style: const TextStyle(color: JovxColors.evergreen, fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
                       if (added != null)
                         Text(
                           JovxFamilyStrings.addedOn('${added.day}/${added.month}/${added.year}'),

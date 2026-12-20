@@ -46,13 +46,12 @@ void main() {
     expect(homeTaskSources(AdminFocus.commerce), contains(CommerceTaskSource.review));
     expect(homeTaskSources(AdminFocus.pointsStore), isNot(contains(CommerceTaskSource.review)));
   });
-  test('MN2 reads points stock, not partner reviews or general stock', () async {
+  test('MN2 reads only the rewards sources, not the old points stock', () async {
     final repo = ProfileTasksRepo();
     final c = CommerceTasksController(repo, AdminCapabilities.forRole('super_admin'), focus: AdminFocus.pointsStore);
     addTearDown(c.dispose);
     await c.refresh();
-    expect(repo.calls.toSet(), {'inventory:points', 'videos', 'scratch', 'draws'});
-    expect(c.emptyStock, 1);
+    expect(repo.calls.toSet(), {'videos', 'scratch', 'draws'});
   });
   test('DH1 reads only grocery sources and excludes depleted expired lots', () async {
     final repo = ProfileTasksRepo();

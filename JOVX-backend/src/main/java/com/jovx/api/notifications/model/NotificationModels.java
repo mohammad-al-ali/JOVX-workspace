@@ -54,6 +54,10 @@ public final class NotificationModels {
             normal(Category.MEMBERSHIP, "membership");
         case Notifier.SUPPORT_REPLY -> new Presentation(Category.SUPPORT, "support",
             data.getOrDefault("ticketId", ""), Priority.NORMAL);
+        // Points store: the member app opens the reservation by its id (the screen is not built yet).
+        case Notifier.REWARD_RESERVED, Notifier.REWARD_REMINDER, Notifier.REWARD_EXPIRED, Notifier.REWARD_DELIVERED,
+            Notifier.REWARD_CANCELLED -> new Presentation(Category.STORE, "rewards",
+            data.getOrDefault("reservationId", ""), Priority.NORMAL);
         case Notifier.SALE_RECEIPT -> normal(Category.SAVINGS, "savings");
         // The app has no cancellation screen; data.cancellationId stays available to it.
         case Notifier.SALE_CANCEL_REQUESTED -> new Presentation(Category.ACCOUNT, "savings", "", Priority.HIGH);

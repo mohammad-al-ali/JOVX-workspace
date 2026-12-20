@@ -14,6 +14,7 @@ import '../../../core/app/jovx_controller.dart';
 import '../../../core/config/jovx_config.dart';
 import '../../../core/router/app_shell.dart';
 import '../../partners/presentation/partner_details_screen.dart';
+import '../../points_store/presentation/my_reservations_screen.dart';
 import '../../savings/presentation/savings_screen.dart';
 import '../../store/presentation/store_screen.dart';
 import '../../support/presentation/support_screen.dart';
@@ -789,6 +790,7 @@ Future<bool> openNotificationPayload(
       'delivery_status' => 'order',
       'reward_won' => 'prize',
       'support_reply' => 'support',
+      _ when rewardNoticeKinds.contains(kind) => 'rewards',
       _ => '',
     };
   }
@@ -914,10 +916,17 @@ Future<bool> openNotificationPayload(
     return _openShellTab(context, 2);
   }
 
-  // The scratch, daily prizes and "my rewards" pages are removed until they
-  // are rebuilt on Spring (owner, 2026-12-14): their push actions open the app
-  // where it is, and no page.
-  if (action == 'prize' || action == 'rewards') return false;
+  // The points store's notices open «حجوزاتي». Only the card holder has
+  // reservations, so a visitor or a family account gets nothing.
+  if (action == 'rewards') {
+    if (!controller.loggedIn || controller.isFamilyAccount) return false;
+    unawaited(_openShellPage(context, () => const MyReservationsScreen()));
+    return true;
+  }
+
+  // The scratch and daily prizes pages are removed until they are rebuilt on
+  // Spring (owner, 2026-12-14): their push action opens the app where it is.
+  if (action == 'prize') return false;
 
   if (action == 'savings') {
     unawaited(_openShellPage(context, () => SavingsScreen(controller: controller)));

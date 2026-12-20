@@ -166,6 +166,7 @@ void main() {
               products: store,
               activeTab: tab,
               tabIndex: _storeTab,
+              pointsStorePage: (_) => const Text('points-store-page'),
             ),
           ),
         ),
@@ -239,12 +240,14 @@ void main() {
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
-    // The points store button opens the same sheet.
+    // The points store button opens the points store itself: the visitor
+    // sees the products there and gets no gate sheet at the entrance.
     await tester.ensureVisible(find.text(JovxStoreStrings.pointsStoreTitle));
     await tester.tap(find.text(JovxStoreStrings.pointsStoreTitle));
     await tester.pumpAndSettle();
-    expect(find.text(JovxGuestGateStrings.sheetTitle), findsOneWidget);
-    await tester.tapAt(const Offset(10, 10));
+    expect(find.text(JovxGuestGateStrings.sheetTitle), findsNothing);
+    expect(find.text('points-store-page'), findsOneWidget);
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
     await tester.pumpAndSettle();
 
     expect(source.marked, isEmpty);

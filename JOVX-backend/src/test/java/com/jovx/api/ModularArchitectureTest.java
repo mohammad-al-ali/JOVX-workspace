@@ -18,7 +18,7 @@ class ModularArchitectureTest {
         new ClassFileImporter().importPackages("com.jovx.api");
 
     /** Business modules that follow controller/service/repository/model/dto layering. */
-    private static final List<String> MODULES = List.of("partners", "membership", "points", "releases", "wallets", "catalog", "sales", "notifications", "legal", "accountdeletion", "mediacleanup", "support", "ratings", "ads");
+    private static final List<String> MODULES = List.of("partners", "membership", "points", "releases", "wallets", "catalog", "sales", "notifications", "legal", "accountdeletion", "mediacleanup", "support", "ratings", "ads", "rewards");
 
     /** The only endpoints reachable without a role/permission check (decided by the product owner). */
     private static final Set<String> PUBLIC_OR_SESSION_ONLY = Set.of(
@@ -43,7 +43,10 @@ class ModularArchitectureTest {
         // Home "Biggest discounts": public like the catalog (owner decision 2026-11-30).
         "TopDiscountController#topDiscounts",
         // Ad places and their view/click counts, public for guests (owner decisions 2026-12-04).
-        "PublicAdsController#publicAds", "PublicAdsController#recordAdEvent", "PublicAdsController#adImage");
+        "PublicAdsController#publicAds", "PublicAdsController#recordAdEvent", "PublicAdsController#adImage",
+        // The administration's points store, visible to guests (owner decisions 2026-12-18).
+        "PublicRewardsController#publicRewardProducts", "PublicRewardsController#publicRewardProduct",
+        "PublicRewardsController#rewardImage");
 
     @Test void everyModuleKeepsSqlInRepositoriesAndTransportOutOfModels() {
         for (String m : MODULES) {
