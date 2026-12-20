@@ -127,14 +127,13 @@ class StorePartnerSectionsHttpTest {
 
   static final String PUBLIC_SECTIONS = "/api/v1/public/products/by-partner", MEMBER_SECTIONS = "/api/v1/member/products/by-partner";
 
-  /** Product {@code n}: 1..9 belong to the gold partner (the third is out of stock), 11..12 to the regular one. */
+  /** Product {@code n}: 1..9 belong to the gold partner, 11..12 to the regular one. */
   void product(int n) {
     var store = n <= 10 ? goldStore : regularStore;
-    boolean soldOut = n == 3;
     var id = new UUID(9, n);
     products.put(id, new Product(id, UUID.randomUUID(), store.id(), store.partnerId(), CATEGORY, "منتج " + n, null, 10_000,
-        "SYP", null, 600, soldOut, soldOut ? 0 : null, ReviewStatus.APPROVED, null, true, 1, CREATED.plusSeconds(100 - n), CREATED));
-    entries.add(new Entry(id, store.partnerId(), store.id(), CREATED.plusSeconds(100 - n), soldOut));
+        "SYP", null, 600, false, null, ReviewStatus.APPROVED, null, true, 1, CREATED.plusSeconds(100 - n), CREATED));
+    entries.add(new Entry(id, store.partnerId(), store.id(), CREATED.plusSeconds(100 - n)));
   }
 
   @BeforeEach
@@ -211,7 +210,7 @@ class StorePartnerSectionsHttpTest {
     assertEquals(1, gold.path("storeIds").size());
     assertEquals(9, gold.path("productCount").asInt(), "all of the partner's products of the category");
     assertEquals(6, gold.path("products").size(), "at most six");
-    assertTrue(numbers(gold).stream().allMatch(n -> n != 3), "the sold out one is not among the six while eight are in stock");
+    assertTrue(numbers(gold).stream().allMatch(n -> n <= 9), "its own products");
     assertEquals(9_000, gold.path("products").get(0).path("memberPriceAmount").asLong(), "the items of the product list");
     assertEquals("وجبات", gold.path("products").get(0).path("categoryName").asString());
     var regular = page.path("sections").get(1);

@@ -56,6 +56,8 @@ class JovxStoreSearchBar extends StatelessWidget {
     hintText: JovxStoreSearchStrings.hint,
     clearTooltip: JovxStoreSearchStrings.clear,
     onChanged: onChanged,
+    // The server refuses a longer search text.
+    maxLength: storeSearchMaxLength,
     actions: [
       JovxSearchAction(
         key: const Key('store-filter'),

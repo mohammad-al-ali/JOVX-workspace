@@ -3,6 +3,9 @@
 /// default), the most points earned first, or the biggest discount first.
 enum StoreOrder { recommended, highestPoints, biggestDiscount }
 
+/// The longest search text the server accepts; the search field stops there.
+const int storeSearchMaxLength = 100;
+
 /// What the member asked the Store to show. The server searches, filters and
 /// orders; a new query starts the list again from its first page.
 class StoreQuery {
@@ -62,8 +65,7 @@ class StoreQuery {
   /// 2026-12-19): the default order «الكل», with a category, a search text or
   /// neither. Favourites-only keeps the recommended order; a chosen order is
   /// that order.
-  bool get isRandomListing =>
-      order == StoreOrder.recommended && !favoritesOnly;
+  bool get isRandomListing => order == StoreOrder.recommended && !favoritesOnly;
 
   @override
   bool operator ==(Object other) =>
@@ -74,8 +76,7 @@ class StoreQuery {
       other.order == order;
 
   @override
-  int get hashCode =>
-      Object.hash(text, categoryId, favoritesOnly, order);
+  int get hashCode => Object.hash(text, categoryId, favoritesOnly, order);
 }
 
 /// One product category the Store can be narrowed to.

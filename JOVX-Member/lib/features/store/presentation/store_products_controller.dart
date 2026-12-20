@@ -232,8 +232,8 @@ class StoreProductsController extends ChangeNotifier {
 
   /// The first page has not arrived yet, and nothing else is shown meanwhile.
   ///
-  /// Also while the pages that arrived hold nothing to show (every section of
-  /// them was dropped) and the server has more: the page asks on, so no empty
+  /// Also while the pages that arrived hold nothing to show (every product of
+  /// them was already shown) and the server has more: the page asks on, so no empty
   /// state shows in between.
   bool get waitingForFirstPage =>
       shownEmpty && (loading || (_shown.arrived && hasMore && !failed));
@@ -413,7 +413,9 @@ class StoreProductsController extends ChangeNotifier {
   /// When the server answers that it does not know the random order (see
   /// [StoreRandomUnsupported]: a 400 to a request that was valid), the
   /// listing's first page is asked again in today's recommended order and
-  /// the random order is not asked again this session. A later page that is
+  /// the random order is not asked again this session. Only a refusal of a
+  /// query without a search text proves that: a refused search may be the
+  /// text's fault, so it falls back alone. A later page that is
   /// refused is a failure like any other: the list is not mixed from two
   /// orders.
   Future<HomeOfferPage> _fetch(_Listing listing, int offset) async {
@@ -424,7 +426,7 @@ class StoreProductsController extends ChangeNotifier {
       return await source.products(listing.query, offset: offset, seed: seed);
     } on StoreRandomUnsupported {
       if (listing.arrived) rethrow;
-      _randomRefused = true;
+      if (listing.query.text.trim().isEmpty) _randomRefused = true;
       listing.seed = null;
       return source.products(listing.query, offset: offset);
     }

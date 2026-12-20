@@ -19,9 +19,8 @@ import java.util.*;
  *       so the draw is decided by the seed alone and changes with it.
  *   <li>A tier with fewer than {@link #PER_TIER} eligible products gives what it has and the next tier follows
  *       at once; nothing pads the gap.
- *   <li>An out of stock product never takes a front place, and in the rest products in stock come before products
- *       out of stock (2026-12-15, carried over from the recommended order of 2026-12-07). That rule is
- *       {@link #inStockFirst}, the one place to change if out of stock products are hidden instead.
+ *   <li>A product out of stock is not in the list at all (owner decision 2026-12-19): the repository leaves it out
+ *       before this class, so every product here is in stock.
  *   <li>After the front comes every other product in a random order decided by the seed alone, again by
  *       {@link #shuffleKey}. No product appears twice.
  * </ol>
@@ -59,23 +58,14 @@ public final class RandomProducts {
       int drawn = 0;
       for (var item : shuffled) {
         if (drawn == PER_TIER) break;
-        if (item.outOfStock() || tiers.getOrDefault(item.partnerId(), PartnerTier.REGULAR) != tier) continue;
+        if (tiers.getOrDefault(item.partnerId(), PartnerTier.REGULAR) != tier) continue;
         ordered.add(item.productId());
         taken.add(item.productId());
         drawn++;
       }
     }
-    var rest = shuffled.stream().filter(i -> !taken.contains(i.productId())).toList();
-    for (var item : inStockFirst(rest)) ordered.add(item.productId());
+    for (var item : shuffled) if (!taken.contains(item.productId())) ordered.add(item.productId());
     return ordered;
-  }
-
-  /** Products in stock before those out of stock, each group keeping its order. */
-  private static List<Item> inStockFirst(List<Item> items) {
-    var result = new ArrayList<Item>(items.size());
-    for (var item : items) if (!item.outOfStock()) result.add(item);
-    for (var item : items) if (item.outOfStock()) result.add(item);
-    return result;
   }
 
   /**

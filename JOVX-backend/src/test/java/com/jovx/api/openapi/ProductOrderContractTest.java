@@ -34,9 +34,13 @@ class ProductOrderContractTest {
       assertEquals(List.of("NEWEST", "PRICE_ASC", "PRICE_DESC", "SAVING_DESC", "POINTS_DESC", "NAME",
           "DISCOUNT_PERCENT_DESC", "RECOMMENDED", "RANDOM"), values, path);
       String text = sort.path("description").asString();
-      for (String rule : List.of("needs seed", "first 20 places", "gold, silver or bronze", "one product",
-          "daily turns", "no product appears twice", "never takes one of the 20 places", "in stock come"))
+      for (String rule : List.of("needs seed", "four random products of the gold partners",
+          "then four of the silver partners", "then of the bronze partners", "then of the regular partners",
+          "no product appears twice", "decided by the seed alone", "a new seed gives a new front",
+          "whose name matches come first", "out of stock is not returned"))
         assertTrue(text.contains(rule), path + ": the sort description misses '" + rule + "'");
+      assertTrue(parameter(path, "inStock").path("description").asString().contains("Accepted and ignored"),
+          path + ": inStock is still accepted, for the released app");
 
       var seed = parameter(path, "seed");
       assertEquals("integer", seed.path("schema").path("type").asString(), path);

@@ -43,9 +43,10 @@ class StoreRandomUnsupported implements Exception {
 
 /// The Store's products from the Spring API.
 ///
-/// The server ranks the opening list. With a seed it is `sort=RANDOM` (the
-/// Store's «الكل» tab: the featured partners' 20 places first, the same all
-/// day, then a random order the seed decides); without one it is
+/// The server orders the list. With a seed it is `sort=RANDOM` (the order
+/// «الكل», with or without a category or a search text: four products of
+/// gold partners first, then four of silver, bronze and regular ones, then
+/// the rest, all drawn by the seed); without one it is
 /// `sort=RECOMMENDED` (today's featured gold partners first, partners and
 /// categories taking turns), which the server keeps the same all day, so the
 /// pages follow one another.
@@ -117,8 +118,7 @@ class StoreProductsRepository
   /// A signed-in member reads the member route, whose products say which are
   /// favourites; a guest reads the public one. A member route that answers
   /// with an error falls back to the public one, as the product list does
-  /// (the Store still opens, without the hearts). A 404 from the public route
-  /// too is an older server without the route.
+  /// (the Store still opens, without the hearts).
   Future<spring.PublicProductPage> _page(
     StoreQuery query,
     int offset,

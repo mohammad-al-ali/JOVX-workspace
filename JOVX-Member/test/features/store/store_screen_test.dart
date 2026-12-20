@@ -209,7 +209,10 @@ void main() {
       ),
     );
     expect(soldOut.outOfStock, isTrue);
-    expect(find.byKey(const Key('store-search')), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byKey(const Key('store-search'))).maxLength,
+      storeSearchMaxLength,
+    );
     expect(find.byKey(const Key('store-filter')), findsOneWidget);
     expect(find.byKey(const Key('store-favorites')), findsOneWidget);
     expect(find.text('الكل'), findsOneWidget);

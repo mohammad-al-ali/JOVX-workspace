@@ -22,15 +22,16 @@ public final class CatalogRepository {
       "id,request_id,store_id,partner_id,category_id,name,description,price_amount,currency,member_price_amount,"
           + "points,stock_tracked,stock,review_status,review_reason,published,version,created_at,updated_at";
   /**
-   * The discount percent as an exact sort key: saving x 10^30 / price, whole part. Prices are at most
-   * 10^12, so two different percents never share a key (plain numeric division keeps about 16 digits).
-   */
-  /**
    * Where a product matched the (normalized) text: 0 by its own name, 1 by its description only, 2 only through its
-   * store's name. Takes the same pattern twice, as the last arguments before the page.
+   * store's name. Takes the same pattern twice: last before the page in {@link #search}, right after the WITH
+   * clause's arguments in {@link #textRanks}.
    */
   private static final String TEXT_RANK =
       "CASE WHEN jovx_ar_norm(name) LIKE ? THEN 0 WHEN jovx_ar_norm(description) LIKE ? THEN 1 ELSE 2 END";
+  /**
+   * The discount percent as an exact sort key: saving x 10^30 / price, whole part. Prices are at most
+   * 10^12, so two different percents never share a key (plain numeric division keeps about 16 digits).
+   */
   private static final String PERCENT_KEY =
       "div((price_amount-member_price)::numeric*1000000000000000000000000000000,price_amount::numeric)";
   private final JdbcTemplate jdbc;
@@ -131,10 +132,9 @@ public final class CatalogRepository {
   public List<RecommendedProducts.Item> searchKeys(List<UUID> stores, List<java.math.BigDecimal> minimums,
       List<Integer> pointsPercents, ProductSearch q, Collection<UUID> storesMatchingText) {
     var matching = matching(stores, minimums, pointsPercents, q, storesMatchingText);
-    return jdbc.query(matching.with() + " SELECT id,partner_id,category_id,created_at,"
-            + "(stock_tracked AND COALESCE(stock,0)=0)" + matching.from(),
-        (r, i) -> new RecommendedProducts.Item(uuid(r, 1), uuid(r, 2), uuid(r, 3), r.getTimestamp(4).toInstant(),
-            r.getBoolean(5)), matching.args().toArray());
+    return jdbc.query(matching.with() + " SELECT id,partner_id,category_id,created_at" + matching.from(),
+        (r, i) -> new RecommendedProducts.Item(uuid(r, 1), uuid(r, 2), uuid(r, 3), r.getTimestamp(4).toInstant()),
+        matching.args().toArray());
   }
 
   /**
@@ -157,17 +157,16 @@ public final class CatalogRepository {
 
   /**
    * Every visible product of one category in the given stores, reduced to what a partner section needs (the product,
-   * its partner and store, its date and whether it is out of stock), in no particular order. The service builds the
+   * its partner and store and its date), in no particular order. The service builds the
    * sections ({@link ProductsByPartner}) and reads the shown products with {@link #hits}.
    */
   public List<ProductsByPartner.Entry> categoryEntries(List<UUID> stores, List<java.math.BigDecimal> minimums,
       List<Integer> pointsPercents, UUID categoryId) {
-    var q = new ProductSearch("", categoryId, null, null, null, null, false, null, ProductSort.NEWEST, 0, 1);
+    var q = new ProductSearch("", categoryId, null, null, null, null, null, ProductSort.NEWEST, 0, 1);
     var matching = matching(stores, minimums, pointsPercents, q, List.of());
-    return jdbc.query(matching.with() + " SELECT id,partner_id,store_id,created_at,(stock_tracked AND COALESCE(stock,0)=0)"
-            + matching.from(),
-        (r, i) -> new ProductsByPartner.Entry(uuid(r, 1), uuid(r, 2), uuid(r, 3), r.getTimestamp(4).toInstant(),
-            r.getBoolean(5)), matching.args().toArray());
+    return jdbc.query(matching.with() + " SELECT id,partner_id,store_id,created_at" + matching.from(),
+        (r, i) -> new ProductsByPartner.Entry(uuid(r, 1), uuid(r, 2), uuid(r, 3), r.getTimestamp(4).toInstant()),
+        matching.args().toArray());
   }
 
   /**
@@ -205,7 +204,6 @@ public final class CatalogRepository {
     var where = new StringBuilder(" WHERE p.deleted_at IS NULL AND p.review_status='APPROVED' AND p.published"
         + " AND NOT (p.stock_tracked AND COALESCE(p.stock,0)=0)");
     if (q.categoryId() != null) { where.append(" AND p.category_id=?"); args.add(q.categoryId().toString()); }
-    // q.inStockOnly() asks for what is always the case now.
     if (q.favouritesOf() != null) {
       where.append(" AND EXISTS (SELECT 1 FROM product_favourites f WHERE f.account_id=? AND f.product_id=p.id)");
       args.add(q.favouritesOf().toString());
@@ -232,14 +230,15 @@ public final class CatalogRepository {
   }
 
   /**
-   * Stores with a visible product (approved, published, not deleted) whose normalized name contains the
-   * already normalized text. The store's own status is the caller's business.
+   * Stores with a visible product (approved, published, not deleted, not out of stock) whose normalized
+   * name contains the already normalized text. The store's own status is the caller's business.
    */
   public Set<UUID> storesSellingName(String normalizedText) {
     String like = "%" + normalizedText.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
     return new HashSet<>(jdbc.query(
         "SELECT DISTINCT p.store_id FROM products p WHERE p.deleted_at IS NULL AND p.review_status='APPROVED'"
-            + " AND p.published AND jovx_ar_norm(p.name) LIKE ?",
+            + " AND p.published AND NOT (p.stock_tracked AND COALESCE(p.stock,0)=0)"
+            + " AND jovx_ar_norm(p.name) LIKE ?",
         (r, i) -> UUID.fromString(r.getString(1).strip()), like));
   }
 

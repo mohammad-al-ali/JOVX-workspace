@@ -77,7 +77,7 @@ public final class CatalogDtos {
   public record PublicProductPage(long total, int offset, int limit, List<PublicProductView> items) {}
 
   /**
-   * One partner's section of a category in the Store: at most six of its products of the category (in stock first),
+   * One partner's section of a category in the Store: at most six of its products of the category,
    * and how many it has in all, so the app can offer "view all" when productCount is more than the products sent.
    * tier is GOLD, SILVER, BRONZE or REGULAR, as in the stores list. storeIds are the partner's stores that have
    * products in this category (the app opens the partner page with them), sorted by id.

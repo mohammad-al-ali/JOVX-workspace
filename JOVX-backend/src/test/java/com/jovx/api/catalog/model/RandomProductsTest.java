@@ -26,11 +26,7 @@ class RandomProductsTest {
   static UUID product(int code) { return new UUID(3, code); }
 
   static Item item(int code) {
-    return new Item(product(code), partner(code / 100), CATEGORY, NEWEST.minusSeconds(code % 100), false);
-  }
-
-  static Item soldOut(int code) {
-    return new Item(product(code), partner(code / 100), CATEGORY, NEWEST.minusSeconds(code % 100), true);
+    return new Item(product(code), partner(code / 100), CATEGORY, NEWEST.minusSeconds(code % 100));
   }
 
   static RankedPartner ranked(int n, PartnerTier tier) { return new RankedPartner(partner(n), tier, false); }
@@ -119,30 +115,9 @@ class RandomProductsTest {
   }
 
   @Test
-  void aProductOutOfStockNeverTakesAFrontPlaceAndTheRestPutsItLast() {
-    var items = new ArrayList<Item>();
-    for (int n = 1; n <= 3; n++) items.add(soldOut(100 + n));
-    items.add(item(104));
-    items.addAll(products(2, 5));
-    items.add(soldOut(206));
-
-    for (long seed = 0; seed < 20; seed++) {
-      var out = order(seed, TIERS, items);
-      var front = out.subList(0, 1 + PER);   // one gold in stock, four silver
-      assertFalse(front.contains(101) || front.contains(102) || front.contains(103) || front.contains(206),
-          "seed " + seed);
-      assertEquals(104, out.getFirst(), "the only gold product in stock is the gold front");
-      assertEquals(List.of(101, 102, 103, 206).stream().sorted().toList(),
-          out.subList(out.size() - 4, out.size()).stream().sorted().toList(), "sold out ones are the tail");
-    }
-  }
-
-  @Test
   void noProductAppearsTwiceAndNoneIsLostWhateverTheMix() {
     for (long seed : new long[] {0, 1, 99, RandomProducts.MAX_SEED}) {
       var items = everyone();
-      items.add(soldOut(150));
-      items.add(soldOut(450));
       var out = order(seed, TIERS, items);
       assertEquals(items.size(), out.size());
       assertEquals(new HashSet<>(codes(items.stream().map(Item::productId).toList())), new HashSet<>(out));
@@ -152,7 +127,6 @@ class RandomProductsTest {
   @Test
   void theSameSeedGivesTheSameListWhateverOrderTheProductsArriveIn() {
     var items = everyone();
-    items.add(soldOut(150));
     var expected = order(12345, TIERS, items);
     var shuffled = new ArrayList<>(items);
     for (int k = 0; k < 5; k++) {

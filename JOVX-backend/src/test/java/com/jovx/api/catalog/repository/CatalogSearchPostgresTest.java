@@ -92,7 +92,7 @@ class CatalogSearchPostgresTest {
   }
 
   ProductSearch query(String text, ProductSort sort, int offset, int limit) {
-    return new ProductSearch(text, null, null, null, null, null, false, null, sort, offset, limit);
+    return new ProductSearch(text, null, null, null, null, null, null, sort, offset, limit);
   }
 
   SearchPage search(String text, ProductSort sort, int offset, int limit) {
@@ -202,7 +202,7 @@ class CatalogSearchPostgresTest {
     }
     var keys = repository.searchKeys(STORES, MINIMUMS, POINTS_PERCENTS, query("", ProductSort.RECOMMENDED, 0, 20), List.of());
     assertEquals(11, keys.size());
-    assertTrue(keys.stream().noneMatch(k -> k.productId().equals(free) || k.outOfStock()));
+    assertTrue(keys.stream().noneMatch(k -> k.productId().equals(free)));
     assertTrue(repository.hits(STORES, MINIMUMS, List.of(free)).isEmpty(), "a page read skips it too");
     assertEquals(11, repository.categoryEntries(STORES, MINIMUMS, POINTS_PERCENTS, UUID.fromString(CATEGORY)).size());
     assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM products WHERE id=? AND stock=0", Integer.class, sold),
@@ -215,7 +215,7 @@ class CatalogSearchPostgresTest {
     jdbc.execute("ALTER TABLE product_favourites DROP CONSTRAINT IF EXISTS product_favourites_fk_account");
     jdbc.update("INSERT INTO product_favourites(account_id,product_id,created_at) VALUES (?,?,?)",
         account.toString(), sold, Timestamp.from(NOW));
-    var mine = new ProductSearch("", null, null, null, null, null, false, account, ProductSort.NEWEST, 0, 50);
+    var mine = new ProductSearch("", null, null, null, null, null, account, ProductSort.NEWEST, 0, 50);
     assertEquals(0, repository.search(STORES, MINIMUMS, POINTS_PERCENTS, mine, List.of()).total());
 
     jdbc.update("UPDATE products SET stock=3 WHERE id=?", sold);

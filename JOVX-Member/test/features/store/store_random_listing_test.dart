@@ -27,6 +27,10 @@ class _Source implements StoreProductsSource {
   /// Throws [StoreRandomUnsupported] for a request that carries a seed.
   bool oldServer = false;
 
+  /// Throws [StoreRandomUnsupported] for a seeded request with a search text
+  /// only: the server's 400 to a text it refuses.
+  bool refusesSeededText = false;
+
   /// Throws this for any request that carries a seed.
   Object? failRandom;
 
@@ -48,6 +52,9 @@ class _Source implements StoreProductsSource {
     if (offline) throw StateError('offline');
     if (seed != null) {
       if (oldServer) throw const StoreRandomUnsupported();
+      if (refusesSeededText && query.text.isNotEmpty) {
+        throw const StoreRandomUnsupported();
+      }
       final error = failRandom;
       if (error != null) throw error;
     }
@@ -188,9 +195,7 @@ void main() {
     test('a category with a search text is random too, and '
         'favourites keep the recommended order', () async {
       await store.open();
-      for (final query in [
-        opening.withCategory('c1').withText('قهوة'),
-      ]) {
+      for (final query in [opening.withCategory('c1').withText('قهوة')]) {
         await store.show(query);
         expect(source.asked.last.$3, isNotNull, reason: '$query');
       }
@@ -438,6 +443,22 @@ void main() {
 
       expect(source.asked.last, (opening, 2, null));
       expect(_ids(store), ['a', 'b', 'c', 'd']);
+    });
+
+    test('a refused search falls back alone: the next listing without a text '
+        'asks RANDOM again', () async {
+      source.refusesSeededText = true;
+      await store.open();
+      await store.show(coffee);
+      await store.show(opening);
+
+      expect(source.asked, [
+        (opening, 0, 1000),
+        (coffee, 0, 1001),
+        (coffee, 0, null),
+        (opening, 0, 1002),
+      ]);
+      expect(store.failed, isFalse);
     });
 
     test(

@@ -48,15 +48,19 @@ public class CatalogController {
       + " categoryId is required; cityId narrows the stores as in the product list. Sections come gold partners"
       + " first, then silver, bronze and regular partners, each group in the partners' order of today (regular"
       + " partners take daily turns too). A section holds at most 6 of the partner's products of the category:"
-      + " they take daily turns (today the first 6, tomorrow the next 6), products in stock before products out of"
-      + " stock, and productCount says how many products the partner has in this category in all, so the app can"
-      + " offer view all (the partner's own store page, opened with storeIds) when it is more than the products"
-      + " sent. A partner with no visible product in the category has no section. offset and limit count sections"
+      + " they take daily turns (today the first 6, tomorrow the next 6), and productCount says how many products"
+      + " the partner has in this category in all, so the app can offer view all (the partner's own store page,"
+      + " opened with storeIds) when it is more than the products sent. A product that is out of stock is not"
+      + " returned and not counted, so a partner whose products of the category are all out of stock has no"
+      + " section, like a partner with no visible product in the category. offset and limit count sections"
       + " (default 10, at most 20); total counts every section and nextOffset is the offset of the next page, null"
       + " on the last one. The order is the same for everyone during a Damascus day, so pages follow one another."
       + " Every item has the shape of the product list. A category nobody has a visible product in (unknown or"
       + " hidden) gives no sections, as the product list gives no products for it. 400 INVALID_QUERY for a limit"
       + " outside 1..20 or an offset outside 0..10000, and 400 for a missing or malformed categoryId or cityId.";
+  /** Still accepted because the released app sends it; nothing reads it. */
+  private static final String IN_STOCK = "Accepted and ignored: a product that is out of stock is never returned,"
+      + " with or without it.";
   /** The seed parameter, worded like the one of the stores list. */
   private static final String SEED = "Seed of sort=RANDOM: an integer from 0 to 2147483647 (31 bits). The same seed on"
       + " the same day gives the same order, so keep one seed for all the pages of one visit and take a new one to"
@@ -169,6 +173,7 @@ public class CatalogController {
       @RequestParam(required = false) UUID storeId,
       @RequestParam(required = false) Long minPrice,
       @RequestParam(required = false) Long maxPrice,
+      @io.swagger.v3.oas.annotations.Parameter(description = IN_STOCK)
       @RequestParam(required = false) Boolean inStock,
       @io.swagger.v3.oas.annotations.Parameter(description = SORT, schema = @Schema(allowableValues = {"NEWEST",
           "PRICE_ASC", "PRICE_DESC", "SAVING_DESC", "POINTS_DESC", "NAME", "DISCOUNT_PERCENT_DESC", "RECOMMENDED", "RANDOM"}))
@@ -178,7 +183,7 @@ public class CatalogController {
       @RequestParam(required = false) String seed,
       @RequestParam(required = false) Integer offset,
       @RequestParam(required = false) Integer limit) {
-    return catalog.publicSearch(q, categoryId, cityId, storeId, minPrice, maxPrice, inStock, sort, seed, offset, limit);
+    return catalog.publicSearch(q, categoryId, cityId, storeId, minPrice, maxPrice, sort, seed, offset, limit);
   }
 
   @GetMapping("/api/v1/public/products/by-partner")
@@ -213,6 +218,7 @@ public class CatalogController {
       @RequestParam(required = false) UUID storeId,
       @RequestParam(required = false) Long minPrice,
       @RequestParam(required = false) Long maxPrice,
+      @io.swagger.v3.oas.annotations.Parameter(description = IN_STOCK)
       @RequestParam(required = false) Boolean inStock,
       @io.swagger.v3.oas.annotations.Parameter(description = "true: only the products this account marked.")
       @RequestParam(required = false) Boolean favouritesOnly,
@@ -225,7 +231,7 @@ public class CatalogController {
       @RequestParam(required = false) Integer offset,
       @RequestParam(required = false) Integer limit) {
     return memberProducts.search(id(a), sid(a), role(a), favouritesOnly, q, categoryId, cityId, storeId, minPrice,
-        maxPrice, inStock, sort, seed, offset, limit);
+        maxPrice, sort, seed, offset, limit);
   }
 
   @GetMapping("/api/v1/member/products/by-partner")
