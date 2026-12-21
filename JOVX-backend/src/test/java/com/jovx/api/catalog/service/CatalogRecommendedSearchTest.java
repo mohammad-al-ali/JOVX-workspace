@@ -57,7 +57,7 @@ class CatalogRecommendedSearchTest {
     var ranked = List.of(new RankedPartner(PARTNER, PartnerTier.GOLD, true));
     when(partners.dailyOrder(CITY)).thenReturn(ranked);
     var items = new ArrayList<Item>();
-    for (int n = 1; n <= 5; n++) items.add(new Item(product(n), PARTNER, CATEGORY, NOW.minusSeconds(n), false));
+    for (int n = 1; n <= 5; n++) items.add(new Item(product(n), PARTNER, CATEGORY, NOW.minusSeconds(n)));
     when(repository.searchKeys(anyList(), anyList(), anyList(), any(), anyCollection())).thenReturn(items);
     var expected = RecommendedProducts.order(items, ranked, PartnerTime.today(clock).toEpochDay());
     var asked = new ArrayList<Collection<UUID>>();
@@ -88,7 +88,7 @@ class CatalogRecommendedSearchTest {
     when(partners.listedStores()).thenReturn(List.of(new ListedStore(STORE, PARTNER, "متجر", CITY, "دمشق",
         new BigDecimal("10"), PartnerTier.REGULAR)));
     when(repository.searchKeys(anyList(), anyList(), anyList(), any(), anyCollection()))
-        .thenReturn(List.of(new Item(product(1), PARTNER, CATEGORY, NOW, false)));
+        .thenReturn(List.of(new Item(product(1), PARTNER, CATEGORY, NOW)));
 
     var page = service.publicSearch(null, null, null, null, null, null, null, "RECOMMENDED", null, 20, null);
 

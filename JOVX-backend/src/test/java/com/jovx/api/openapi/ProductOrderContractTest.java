@@ -35,7 +35,7 @@ class ProductOrderContractTest {
           "DISCOUNT_PERCENT_DESC", "RECOMMENDED", "RANDOM"), values, path);
       String text = sort.path("description").asString();
       for (String rule : List.of("needs seed", "first 20 places", "gold, silver or bronze", "one product",
-          "daily turns", "no product appears twice", "never takes one of the 20 places", "in stock come"))
+          "daily turns", "no product appears twice", "same for everyone during a Damascus day"))
         assertTrue(text.contains(rule), path + ": the sort description misses '" + rule + "'");
 
       var seed = parameter(path, "seed");

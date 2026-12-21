@@ -122,9 +122,25 @@ public final class CatalogModels {
           || before.points() != after.points() || before.stockTracked() != after.stockTracked();
     }
 
-    /** Shown to members: approved, switched on by the partner, and the store and partner active. */
+    /**
+     * Owner decision 2026-12-21: a product whose stock is tracked and reached zero is never shown to customers (it
+     * replaces the 2026-12-15 rule that kept it visible after the ones in stock). An untracked stock is unlimited.
+     * The SQL twin is {@link #NOT_SOLD_OUT_SQL}; keep the two the same.
+     */
+    public static boolean inStockForMembers(Product p) {
+      return !p.stockTracked() || (p.stock() != null && p.stock() > 0);
+    }
+
+    /** The same rule for a query over {@code products p}: tracked stock at zero (or missing) is left out. */
+    public static final String NOT_SOLD_OUT_SQL = "NOT (p.stock_tracked AND COALESCE(p.stock,0)=0)";
+
+    /**
+     * Shown to members: approved, switched on by the partner, not sold out ({@link #inStockForMembers}), and the
+     * store and partner active.
+     */
     public static boolean visibleToMembers(Product p, boolean storeActive, boolean partnerActive) {
-      return p.reviewStatus() == ReviewStatus.APPROVED && p.published() && storeActive && partnerActive;
+      return p.reviewStatus() == ReviewStatus.APPROVED && p.published() && inStockForMembers(p) && storeActive
+          && partnerActive;
     }
   }
 }

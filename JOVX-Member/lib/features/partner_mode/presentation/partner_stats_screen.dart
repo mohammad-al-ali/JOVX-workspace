@@ -34,14 +34,17 @@ String _time(DateTime? at) {
 
 /// The statistics tab: the period's figures, then every sale with its details.
 class PartnerStatsScreen extends StatelessWidget {
-  const PartnerStatsScreen({super.key, required this.controller});
+  const PartnerStatsScreen({super.key, required this.controller, this.showBack = false});
+
+  /// True when the screen is opened from the account page instead of being a tab.
+  final bool showBack;
 
   final PartnerStatsController controller;
 
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: JovxColors.softWhite,
-    appBar: const JovxMemberBar(title: JovxPartnerHomeStrings.statsTitle, showBack: false),
+    appBar: JovxMemberBar(title: JovxPartnerHomeStrings.statsTitle, showBack: showBack),
     body: ListenableBuilder(
       listenable: controller,
       builder: (context, _) => RefreshIndicator(

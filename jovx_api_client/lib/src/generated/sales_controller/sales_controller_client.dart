@@ -116,6 +116,9 @@ abstract class SalesControllerClient {
     return SaleView.fromJson(response.data as Map<String, Object?>);
   }
 
+  /// Make a sale
+  ///
+  /// A product sale may ask for more than the tracked stock holds (owner decision 2026-12-21): it is accepted, the stock stops at 0 and never goes below it, and stockWarnings in the answer names every line that went beyond the stock (productId, name, requested, available) so the app can warn the partner. The list is empty when every line was covered, and empty on a retried requestId (the first answer carried the warnings).
   @POST('/api/v1/partner/sales')
   @Headers({'Content-Type': 'application/json'})
   Future<SaleView> sell({

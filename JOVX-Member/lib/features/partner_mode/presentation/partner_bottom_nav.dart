@@ -27,7 +27,7 @@ class PartnerBottomNav extends StatelessWidget {
     _Item(JovxPartnerHomeStrings.tabHome, Icons.home_outlined, Icons.home_rounded),
     _Item(JovxPartnerHomeStrings.tabProducts, Icons.inventory_2_outlined, Icons.inventory_2_rounded),
     _Item(JovxPartnerHomeStrings.tabWallet, Icons.account_balance_wallet_outlined, Icons.account_balance_wallet_rounded),
-    _Item(JovxPartnerHomeStrings.tabStats, Icons.bar_chart_outlined, Icons.bar_chart_rounded),
+    _Item(JovxPartnerHomeStrings.tabStore, Icons.storefront_outlined, Icons.storefront_rounded),
   ];
 
   @override

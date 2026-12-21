@@ -58,13 +58,13 @@ class CatalogRandomSearchTest {
         "SYP", null, 20, false, null, ReviewStatus.APPROVED, null, true, 0, NOW.minusSeconds(n), NOW.minusSeconds(n)), 900);
   }
 
-  /** 30 products: ten of the gold partner, twenty of a regular one, the last of them out of stock. */
+  /** 30 products: ten of the gold partner, twenty of a regular one. */
   private void aStoreWithThirtyProducts() {
     when(partners.listedStores()).thenReturn(List.of(new ListedStore(STORE, GOLD, "متجر", CITY, "دمشق",
         new BigDecimal("10"), PartnerTier.GOLD)));
     when(partners.dailyOrder(any())).thenReturn(ranked);
     for (int n = 1; n <= 30; n++)
-      items.add(new Item(product(n), n <= 10 ? GOLD : REGULAR, CATEGORY, NOW.minusSeconds(n), n == 30));
+      items.add(new Item(product(n), n <= 10 ? GOLD : REGULAR, CATEGORY, NOW.minusSeconds(n)));
     when(repository.searchKeys(anyList(), anyList(), anyList(), any(), anyCollection())).thenReturn(items);
     when(repository.hits(anyList(), anyList(), anyCollection())).thenAnswer(call -> {
       Collection<UUID> ids = call.getArgument(2);
@@ -115,7 +115,6 @@ class CatalogRandomSearchTest {
     assertEquals(whole.subList(0, 10), other.subList(0, 10),
         "the gold partner's ten take the featured places whatever the seed");
     assertNotEquals(whole.subList(10, 30), other.subList(10, 30), "the rest follows the seed");
-    assertEquals(product(30), whole.getLast(), "the only product out of stock is last");
   }
 
   @Test

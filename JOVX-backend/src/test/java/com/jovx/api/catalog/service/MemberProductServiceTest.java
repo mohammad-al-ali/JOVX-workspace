@@ -96,8 +96,8 @@ class MemberProductServiceTest {
     theStoreIsListed();
     var ranked = List.of(new com.jovx.api.partners.api.PartnerLookup.RankedPartner(PARTNER, PartnerTier.GOLD, true));
     when(partners.dailyOrder(null)).thenReturn(ranked);
-    var keys = List.of(new Item(product(1), PARTNER, CATEGORY, NOW, false), new Item(product(2), PARTNER, CATEGORY, NOW, false),
-        new Item(product(3), PARTNER, CATEGORY, NOW, true));
+    var keys = List.of(new Item(product(1), PARTNER, CATEGORY, NOW), new Item(product(2), PARTNER, CATEGORY, NOW),
+        new Item(product(3), PARTNER, CATEGORY, NOW));
     when(repository.searchKeys(anyList(), anyList(), anyList(), any(), anyCollection())).thenReturn(keys);
     when(repository.hits(anyList(), anyList(), anyCollection())).thenReturn(List.of(hit(1), hit(2), hit(3)));
     when(repository.favourites(eq(MEMBER), anyCollection())).thenReturn(Set.of(product(2)));
@@ -109,9 +109,9 @@ class MemberProductServiceTest {
     verify(repository).searchKeys(anyList(), anyList(), anyList(), ranking.capture(), anyCollection());
     assertEquals(MEMBER, ranking.getValue().favouritesOf(), "the random order ranks the favourites only");
     assertEquals(3, random.total());
-    assertEquals(List.of(product(1), product(2), product(3)), random.items().stream().map(PublicProductView::id).toList(),
-        "the gold partner's two products in stock take the places, the sold out one is last");
-    assertEquals(Arrays.asList(false, true, false), random.items().stream().map(PublicProductView::favourite).toList());
+    assertEquals(Set.of(product(1), product(2), product(3)),
+        new HashSet<>(random.items().stream().map(PublicProductView::id).toList()), "the gold partner's three products");
+    for (var item : random.items()) assertEquals(item.id().equals(product(2)), item.favourite(), "only product 2 is a favourite");
     for (String seed : new String[] {null, "-3", "2147483648"})
       assertEquals("INVALID_QUERY", assertThrows(DomainException.class, () -> service.search(MEMBER, SESSION, "MEMBER",
           true, null, null, null, null, null, null, null, "RANDOM", seed, 0, 20)).code(), "seed " + seed);
@@ -136,7 +136,7 @@ class MemberProductServiceTest {
     assertEquals(List.of(true), named.items().stream().map(PublicProductView::favourite).toList());
 
     when(repository.searchKeys(anyList(), anyList(), anyList(), any(), anyCollection()))
-        .thenReturn(List.of(new Item(product(1), PARTNER, CATEGORY, NOW, false)));
+        .thenReturn(List.of(new Item(product(1), PARTNER, CATEGORY, NOW)));
     when(repository.hits(anyList(), anyList(), anyCollection())).thenReturn(List.of(hit(1)));
 
     var recommended = service.search(MEMBER, SESSION, "MEMBER", true, null, null, null, null, null, null, null,

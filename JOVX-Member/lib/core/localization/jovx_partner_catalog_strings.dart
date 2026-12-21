@@ -102,4 +102,15 @@ abstract final class JovxPartnerCatalogStrings {
     'NETWORK_ERROR': 'تعذر الوصول إلى JOVX الآن. تحقق من الإنترنت وأعد المحاولة.',
   };
   static const unknownError = 'تعذر إتمام العملية الآن. حاول مرة أخرى.';
+
+  // Preview of the product as the customer sees it.
+  static const previewTitle = 'معاينة للزبون';
+  static const previewHelp = 'هكذا سيظهر منتجك في المتجر بعد موافقة الإدارة.';
+  static const previewNamePlaceholder = 'اسم المنتج';
+  static const previewPending = 'يظهر للزبائن بعد أن توافق الإدارة على المنتج.';
+  static const previewHiddenNoStock = 'الكمية صفر: المنتج لا يظهر للزبائن حتى تضيف كمية.';
+  static const previewHiddenUnpublished = 'المنتج مخفي عن الزبائن (أوقفت إظهاره).';
+  static const previewVisible = 'المنتج ظاهر للزبائن.';
+  static const previewQuoteFailed = 'تعذّر حساب سعر العضو للمعاينة الآن؛ يُحسب عند الحفظ.';
+  static const previewMemberPriceHint = 'سعر العضو الظاهر هنا يحسبه JOVX.';
 }

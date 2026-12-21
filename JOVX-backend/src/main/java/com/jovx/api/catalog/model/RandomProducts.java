@@ -24,9 +24,10 @@ import java.util.*;
  *       days whatever its tier. Inside the chosen partners the rounds keep the tier order.
  *   <li>After them comes every other product (the featured partners' remaining products included) in a random order
  *       decided by the seed alone: the products are sorted by {@link #shuffleKey}. No product appears twice.
- *   <li>An out of stock product never takes a featured place, and in the random part products in stock come before
- *       products out of stock (owner decision 2026-12-15, carried over from the recommended order of 2026-12-07).
  * </ol>
+ *
+ * <p>Products out of stock never reach this class: the catalog does not list them at all (owner decision
+ * 2026-12-21, which replaced the 2026-12-15 rule that showed them last).
  *
  * <p>The order depends only on the products, the partners, the day number and the seed, never on the order the
  * products arrive in, so the same seed on the same day gives the same list and a later page continues the earlier
@@ -57,24 +58,19 @@ public final class RandomProducts {
 
     var ordered = new ArrayList<UUID>(items.size());
     ordered.addAll(placed);
-    for (boolean outOfStock : new boolean[] {false, true}) {
-      var group = new ArrayList<Item>();
-      for (var item : rest) if (item.outOfStock() == outOfStock) group.add(item);
-      group.sort(Comparator.<Item>comparingLong(i -> shuffleKey(seed, i.productId()))
-          .thenComparing(i -> i.productId().toString()));
-      for (var item : group) ordered.add(item.productId());
-    }
+    rest.sort(Comparator.<Item>comparingLong(i -> shuffleKey(seed, i.productId()))
+        .thenComparing(i -> i.productId().toString()));
+    for (var item : rest) ordered.add(item.productId());
     return ordered;
   }
 
-  /** One featured partner with the products it may give a featured place: only those in stock, newest first. */
+  /** One featured partner with the products it may give a featured place, newest first. */
   private record Candidate(UUID partnerId, PartnerTier tier, int rank, List<Item> ring) {}
 
-  /** Featured partners that have an in-stock product, in today's tier order (gold, silver, bronze; then today's turn). */
+  /** Featured partners that have a product, in today's tier order (gold, silver, bronze; then today's turn). */
   private static List<Candidate> featured(List<Item> items, List<RankedPartner> partners) {
     var stock = new HashMap<UUID, List<Item>>();
-    for (var item : items)
-      if (!item.outOfStock()) stock.computeIfAbsent(item.partnerId(), k -> new ArrayList<>()).add(item);
+    for (var item : items) stock.computeIfAbsent(item.partnerId(), k -> new ArrayList<>()).add(item);
     var seen = new HashSet<UUID>();
     var result = new ArrayList<Candidate>();
     int rank = 0;

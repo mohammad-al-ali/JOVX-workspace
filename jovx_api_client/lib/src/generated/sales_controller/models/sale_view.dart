@@ -7,6 +7,7 @@ import 'line_view.dart';
 import 'member_view.dart';
 import 'sale_view_kind.dart';
 import 'sale_view_status.dart';
+import 'stock_warning.dart';
 
 part 'sale_view.freezed.dart';
 part 'sale_view.g.dart';
@@ -112,6 +113,10 @@ class const SaleView({
 
   @JsonKey(includeIfNull: false) final String? buyerName,
 
+  /// Only POST /partner/sales fills it, in the answer that creates the sale: the product lines that asked for more than the tracked stock held (the sale is allowed, the stock stops at 0). Empty when every line was covered, always empty on a retried request (the first answer carried it) and on every other route.
+  @JsonKey(disallowNullValue: true, includeIfNull: false)
+  final List<StockWarning>? stockWarnings,
+
   @JsonKey(
     readValue: SaleView._extras,
     fromJson: SaleView._readExtras,
@@ -139,6 +144,7 @@ class const SaleView({
     "cancelledAt",
     "cancellation",
     "buyerName",
+    "stockWarnings",
   };
 
   factory SaleView.fromJson(Map<String, Object?> json) =>
@@ -170,7 +176,7 @@ class const SaleView({
       value == null ? null : DateTime.parse(value as String).toUtc();
   static Object? _write_cancelledAt(DateTime? value) =>
       value?.toUtc().toIso8601String();
-  static Object? _extras(Map map, String _) => {
+  static Object? _extras(Map<Object?, Object?> map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,
   };

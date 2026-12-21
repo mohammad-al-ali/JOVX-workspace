@@ -30,6 +30,26 @@ public final class CatalogDtos {
   /** expectedVersion guards against overwriting a newer edit (PRODUCT_CHANGED_RELOAD). */
   public record UpdateProductRequest(@NotNull Integer expectedVersion, @NotNull ProductRequest product) {}
 
+  /**
+   * The product form's preview: the same price, member price and points fields as {@link ProductRequest}, nothing
+   * else. memberPriceAmount null = automatic; points null = the minimum for the price.
+   */
+  public record QuoteRequest(
+      @NotNull @Positive @Max(1_000_000_000_000L) Long priceAmount,
+      @io.swagger.v3.oas.annotations.media.Schema(types = {"integer", "null"}, format = "int64", minimum = "0",
+          description = "A custom member price; omit or null = the automatic one (price less the partner's minimum"
+              + " discount). Above the automatic price is refused with MEMBER_PRICE_BELOW_MINIMUM_DISCOUNT.")
+      @PositiveOrZero Long memberPriceAmount,
+      @io.swagger.v3.oas.annotations.media.Schema(types = {"integer", "null"}, format = "int64", minimum = "0",
+          description = "Typed points; omit or null = the minimum for the price; below it POINTS_BELOW_MINIMUM.")
+      @PositiveOrZero Long points) {}
+
+  /**
+   * What the product would show members: the member price in force, the whole discount percent (rounded down, as in
+   * the customer-facing product), the minimum points for the price and the points the product would give.
+   */
+  public record QuoteView(long memberPriceAmount, int discountPercent, long minimumPoints, long points) {}
+
   public record StockRequest(@Min(0) @Max(1_000_000) Integer stock) {}
 
   public record PublishedRequest(@NotNull Boolean published) {}
@@ -56,7 +76,9 @@ public final class CatalogDtos {
       Instant updatedAt) {}
 
   /**
-   * For members and guests: only what is shown in the store. discountPercent is whole, rounded down.
+   * For members and guests: only what is shown in the store. discountPercent is whole, rounded down. outOfStock is
+   * kept for older clients and is always false: a product whose tracked stock is zero is never listed (owner
+   * decision 2026-12-21).
    * favourite is sent only by GET /member/products: whether the signed-in account marked the product.
    */
   public record PublicProductView(
@@ -83,7 +105,7 @@ public final class CatalogDtos {
   public record PublicProductPage(long total, int offset, int limit, List<PublicProductView> items) {}
 
   /**
-   * One partner's section of a category in the Store: at most six of its products of the category (in stock first),
+   * One partner's section of a category in the Store: at most six of its products of the category,
    * and how many it has in all, so the app can offer "view all" when productCount is more than the products sent.
    * tier is GOLD, SILVER, BRONZE or REGULAR, as in the stores list. storeIds are the partner's stores that have
    * products in this category (the app opens the partner page with them), sorted by id.

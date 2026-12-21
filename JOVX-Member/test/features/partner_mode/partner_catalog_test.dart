@@ -138,6 +138,21 @@ class _FakeCatalog implements PartnerCatalogRepository {
     );
   }
 
+  final quotes = <(int, int?, int?)>[];
+
+  @override
+  Future<PartnerProductQuote> quote({required int price, int? memberPrice, int? points}) async {
+    _check();
+    quotes.add((price, memberPrice, points));
+    final member = memberPrice ?? (price * 0.9).round();
+    return PartnerProductQuote(
+      memberPrice: member,
+      discountPercent: ((price - member) * 100 / price).round(),
+      minimumPoints: price ~/ 50,
+      points: points ?? price ~/ 50,
+    );
+  }
+
   @override
   Future<PartnerProduct> removeImage(String productId, String imageId) async {
     final i = products_.indexWhere((p) => p.id == productId);
@@ -257,7 +272,7 @@ void main() {
 
   group('the products tab', () {
     Future<_FakeCatalog> open(WidgetTester tester, _FakeCatalog repo) async {
-      await tester.binding.setSurfaceSize(const Size(390, 1400));
+      await tester.binding.setSurfaceSize(const Size(390, 2800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final c = PartnerCatalogController(repository: repo)..load();
       addTearDown(c.dispose);
@@ -356,6 +371,41 @@ void main() {
       await tester.pumpAndSettle();
       expect(repo.products_, isEmpty);
       expect(find.text(JovxPartnerCatalogStrings.empty), findsOneWidget);
+    });
+
+    testWidgets('the preview shows the card as the customer sees it, with the server\'s member price', (tester) async {
+      final repo = await open(tester, _FakeCatalog());
+      await tester.tap(find.byKey(const Key('product-add')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('product-preview')));
+      expect(find.byKey(const Key('product-preview')), findsOneWidget);
+      expect(
+        find.descendant(of: find.byKey(const Key('product-preview')), matching: find.text(JovxPartnerCatalogStrings.previewNamePlaceholder)),
+        findsOneWidget,
+      );
+
+      await tester.enterText(find.byKey(const Key('product-name')), 'برغر');
+      await tester.enterText(find.byKey(const Key('product-price')), '10000');
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      expect(repo.quotes.last, (10000, null, null), reason: 'the phone sends what was typed and nothing else');
+      expect(find.text('برغر'), findsWidgets);
+      expect(find.text(JovxPartnerCatalogStrings.previewPending), findsOneWidget);
+    });
+
+    testWidgets('the preview says a tracked product with no quantity is hidden from customers', (tester) async {
+      await open(tester, _FakeCatalog());
+      await tester.tap(find.byKey(const Key('product-add')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('product-track-stock')));
+      await tester.tap(find.byKey(const Key('product-track-stock')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('preview-visibility')));
+      expect(find.text(JovxPartnerCatalogStrings.previewHiddenNoStock), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('product-stock')), '3');
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text(JovxPartnerCatalogStrings.previewHiddenNoStock), findsNothing);
+      await tester.pump(const Duration(seconds: 1));
     });
 
     testWidgets('edit: images are added after saving; the picked file goes to the server', (tester) async {

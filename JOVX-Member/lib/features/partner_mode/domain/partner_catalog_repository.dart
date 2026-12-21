@@ -26,6 +26,25 @@ abstract interface class PartnerCatalogRepository {
   Future<PartnerProduct> addImage(String productId, String filePath);
 
   Future<PartnerProduct> removeImage(String productId, String imageId);
+
+  /// What the server would give for a price (and the optional member price and points), without
+  /// saving anything: the preview in the form shows it, the app never computes it.
+  Future<PartnerProductQuote> quote({required int price, int? memberPrice, int? points});
+}
+
+/// The server's answer for a price: what a member would pay and earn.
+class PartnerProductQuote {
+  const PartnerProductQuote({
+    required this.memberPrice,
+    required this.discountPercent,
+    required this.minimumPoints,
+    required this.points,
+  });
+
+  final int memberPrice;
+  final int discountPercent;
+  final int minimumPoints;
+  final int points;
 }
 
 final class PartnerCatalogStore {

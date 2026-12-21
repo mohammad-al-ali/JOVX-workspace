@@ -39,4 +39,23 @@ class CatalogRulesTest {
     assertFalse(Rules.visibleToMembers(new Product(null, null, null, null, p.categoryId(), "برغر", null, 10_000, "SYP",
         null, 200, false, null, ReviewStatus.APPROVED, null, false, 1, null, null), true, true));
   }
+
+  private static Product stocked(boolean tracked, Integer stock) {
+    return new Product(null, null, null, null, java.util.UUID.randomUUID(), "برغر", null, 10_000, "SYP", null, 200,
+        tracked, stock, ReviewStatus.APPROVED, null, true, 1, null, null);
+  }
+
+  /** Owner decision 2026-12-21: tracked stock at zero is never shown to customers; no tracking means unlimited. */
+  @Test
+  void aProductWhoseTrackedStockIsZeroIsNeverShownToMembers() {
+    assertFalse(Rules.inStockForMembers(stocked(true, 0)));
+    assertFalse(Rules.visibleToMembers(stocked(true, 0), true, true));
+    assertFalse(Rules.inStockForMembers(stocked(true, null)), "tracked without a count counts as zero, as the SQL does");
+    assertTrue(Rules.inStockForMembers(stocked(true, 1)));
+    assertTrue(Rules.visibleToMembers(stocked(true, 1), true, true));
+    assertTrue(Rules.inStockForMembers(stocked(false, null)), "unlimited");
+    assertTrue(Rules.visibleToMembers(stocked(false, null), true, true));
+    assertTrue(Rules.inStockForMembers(stocked(false, 0)), "a stale count is ignored when stock is not tracked");
+    assertEquals("NOT (p.stock_tracked AND COALESCE(p.stock,0)=0)", Rules.NOT_SOLD_OUT_SQL, "the SQL twin of the rule");
+  }
 }

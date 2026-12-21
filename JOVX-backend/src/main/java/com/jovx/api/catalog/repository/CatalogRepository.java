@@ -122,30 +122,28 @@ public final class CatalogRepository {
   public List<RecommendedProducts.Item> searchKeys(List<UUID> stores, List<java.math.BigDecimal> minimums,
       List<Integer> pointsPercents, ProductSearch q, Collection<UUID> storesMatchingText) {
     var matching = matching(stores, minimums, pointsPercents, q, storesMatchingText);
-    return jdbc.query(matching.with() + " SELECT id,partner_id,category_id,created_at,"
-            + "(stock_tracked AND COALESCE(stock,0)=0)" + matching.from(),
-        (r, i) -> new RecommendedProducts.Item(uuid(r, 1), uuid(r, 2), uuid(r, 3), r.getTimestamp(4).toInstant(),
-            r.getBoolean(5)), matching.args().toArray());
+    return jdbc.query(matching.with() + " SELECT id,partner_id,category_id,created_at" + matching.from(),
+        (r, i) -> new RecommendedProducts.Item(uuid(r, 1), uuid(r, 2), uuid(r, 3), r.getTimestamp(4).toInstant()),
+        matching.args().toArray());
   }
 
   /**
    * Every visible product of one category in the given stores, reduced to what a partner section needs (the product,
-   * its partner and store, its date and whether it is out of stock), in no particular order. The service builds the
+   * its partner and store and its date), in no particular order. The service builds the
    * sections ({@link ProductsByPartner}) and reads the shown products with {@link #hits}.
    */
   public List<ProductsByPartner.Entry> categoryEntries(List<UUID> stores, List<java.math.BigDecimal> minimums,
       List<Integer> pointsPercents, UUID categoryId) {
     var q = new ProductSearch("", categoryId, null, null, null, null, false, null, ProductSort.NEWEST, 0, 1);
     var matching = matching(stores, minimums, pointsPercents, q, List.of());
-    return jdbc.query(matching.with() + " SELECT id,partner_id,store_id,created_at,(stock_tracked AND COALESCE(stock,0)=0)"
-            + matching.from(),
-        (r, i) -> new ProductsByPartner.Entry(uuid(r, 1), uuid(r, 2), uuid(r, 3), r.getTimestamp(4).toInstant(),
-            r.getBoolean(5)), matching.args().toArray());
+    return jdbc.query(matching.with() + " SELECT id,partner_id,store_id,created_at" + matching.from(),
+        (r, i) -> new ProductsByPartner.Entry(uuid(r, 1), uuid(r, 2), uuid(r, 3), r.getTimestamp(4).toInstant()),
+        matching.args().toArray());
   }
 
   /**
    * The visible products among the given ids with their member price, in no particular order. A product
-   * that stopped being visible, or whose store is not listed, is left out.
+   * that stopped being visible (sold out included), or whose store is not listed, is left out.
    */
   public List<SearchHit> hits(List<UUID> stores, List<java.math.BigDecimal> minimums, Collection<UUID> products) {
     if (products.isEmpty()) return List.of();
@@ -153,7 +151,8 @@ public final class CatalogRepository {
             + " SELECT " + PRODUCT_COLUMNS + ",member_price FROM (SELECT p.*,"
             + " COALESCE(p.member_price_amount,round(p.price_amount*(100-s.minimum)/100)::bigint) AS member_price"
             + " FROM products p JOIN s ON s.store_id=p.store_id::text"
-            + " WHERE p.deleted_at IS NULL AND p.review_status='APPROVED' AND p.published AND p.id::text = ANY(?)) x",
+            + " WHERE p.deleted_at IS NULL AND p.review_status='APPROVED' AND p.published AND " + Rules.NOT_SOLD_OUT_SQL
+            + " AND p.id::text = ANY(?)) x",
         (r, i) -> new SearchHit(PRODUCT.mapRow(r, i), r.getLong(20)),
         stores.stream().map(UUID::toString).toArray(String[]::new), minimums.toArray(java.math.BigDecimal[]::new),
         products.stream().map(UUID::toString).toArray(String[]::new));
@@ -168,9 +167,10 @@ public final class CatalogRepository {
     args.add(stores.stream().map(UUID::toString).toArray(String[]::new));
     args.add(minimums.toArray(java.math.BigDecimal[]::new));
     args.add(pointsPercents.toArray(Integer[]::new));
-    var where = new StringBuilder(" WHERE p.deleted_at IS NULL AND p.review_status='APPROVED' AND p.published");
+    // A sold out product is never shown to customers (owner decision 2026-12-21), so inStockOnly changes nothing.
+    var where = new StringBuilder(" WHERE p.deleted_at IS NULL AND p.review_status='APPROVED' AND p.published AND "
+        + Rules.NOT_SOLD_OUT_SQL);
     if (q.categoryId() != null) { where.append(" AND p.category_id=?"); args.add(q.categoryId().toString()); }
-    if (q.inStockOnly()) where.append(" AND NOT (p.stock_tracked AND COALESCE(p.stock,0)=0)");
     if (q.favouritesOf() != null) {
       where.append(" AND EXISTS (SELECT 1 FROM product_favourites f WHERE f.account_id=? AND f.product_id=p.id)");
       args.add(q.favouritesOf().toString());
@@ -197,14 +197,14 @@ public final class CatalogRepository {
   }
 
   /**
-   * Stores with a visible product (approved, published, not deleted) whose normalized name contains the
+   * Stores with a visible product (approved, published, in stock, not deleted) whose normalized name contains the
    * already normalized text. The store's own status is the caller's business.
    */
   public Set<UUID> storesSellingName(String normalizedText) {
     String like = "%" + normalizedText.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
     return new HashSet<>(jdbc.query(
         "SELECT DISTINCT p.store_id FROM products p WHERE p.deleted_at IS NULL AND p.review_status='APPROVED'"
-            + " AND p.published AND jovx_ar_norm(p.name) LIKE ?",
+            + " AND p.published AND " + Rules.NOT_SOLD_OUT_SQL + " AND jovx_ar_norm(p.name) LIKE ?",
         (r, i) -> UUID.fromString(r.getString(1).strip()), like));
   }
 
@@ -221,7 +221,7 @@ public final class CatalogRepository {
         + " COALESCE(p.member_price_amount,round(p.price_amount*(100-s.minimum)/100)::bigint) AS member_price"
         + " FROM products p JOIN s ON s.store_id=p.store_id::text"
         + " WHERE p.deleted_at IS NULL AND p.review_status='APPROVED' AND p.published"
-        + " AND NOT (p.stock_tracked AND COALESCE(p.stock,0)=0)) x"
+        + " AND " + Rules.NOT_SOLD_OUT_SQL + ") x"
         + " WHERE (price_amount-member_price)*100>=?::numeric*price_amount"
         + " ORDER BY partner_id,category_id,city_id," + PERCENT_KEY + " DESC,price_amount-member_price DESC,id";
     return jdbc.query(sql, (r, i) -> new TopOffer(PRODUCT.mapRow(r, i), r.getLong(20), uuid(r, 21)),

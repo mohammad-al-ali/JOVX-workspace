@@ -79,4 +79,8 @@ abstract final class JovxPartnerStoreStrings {
     'NETWORK_ERROR': 'تعذر الوصول إلى JOVX الآن. تحقق من الإنترنت وأعد المحاولة.',
   };
   static const unknownError = 'تعذر الحفظ الآن. حاول مرة أخرى.';
+
+  /// «متجري» tab: the store as customers see it.
+  static const storefrontNoStore = 'لا يوجد متجر مرتبط بحسابك بعد.';
+  static const storefrontFailed = 'تعذّر عرض متجرك الآن. تحقق من الاتصال وحاول مرة أخرى.';
 }

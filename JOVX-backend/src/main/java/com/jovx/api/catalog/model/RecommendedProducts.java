@@ -17,7 +17,8 @@ import java.util.*;
  * products per partner, so a partner with a long list does not push every other partner off the first pages; the
  * second pass walks the groups again with what is left. A partner's own products alternate between its categories
  * and take daily turns too. Two products of the same category do not follow each other while another partner of
- * the same round can go first. Products that are out of stock come after everything that is in stock.
+ * the same round can go first. Products out of stock never reach this class: the catalog does not list them at all
+ * (owner decision 2026-12-21, which replaced the 2026-12-15 rule that showed them last).
  *
  * <p>The order depends only on the products, the partners and the day number, so it is the same for everyone all
  * day and a later page continues the earlier one. A product or a tier that changes during the day moves the list
@@ -32,7 +33,7 @@ public final class RecommendedProducts {
   private static final int GROUPS = 5;
 
   /** One visible product, reduced to what the order needs. */
-  public record Item(UUID productId, UUID partnerId, UUID categoryId, Instant createdAt, boolean outOfStock) {}
+  public record Item(UUID productId, UUID partnerId, UUID categoryId, Instant createdAt) {}
 
   /**
    * Every product id, in the recommended order.
@@ -44,15 +45,12 @@ public final class RecommendedProducts {
     var groups = groups(items.stream().map(Item::partnerId).toList(), partners, day);
     var ordered = new ArrayList<UUID>(items.size());
     var last = new UUID[1];
-    for (boolean outOfStock : new boolean[] {false, true}) {
-      var queues = new HashMap<UUID, Deque<Item>>();
-      var byPartner = new HashMap<UUID, List<Item>>();
-      for (var i : items)
-        if (i.outOfStock() == outOfStock) byPartner.computeIfAbsent(i.partnerId(), k -> new ArrayList<>()).add(i);
-      byPartner.forEach((partner, own) -> queues.put(partner, partnerQueue(own, day)));
-      for (var group : groups) deal(group, queues, FIRST_PASS_PER_PARTNER, ordered, last);
-      for (var group : groups) deal(group, queues, Integer.MAX_VALUE, ordered, last);
-    }
+    var queues = new HashMap<UUID, Deque<Item>>();
+    var byPartner = new HashMap<UUID, List<Item>>();
+    for (var i : items) byPartner.computeIfAbsent(i.partnerId(), k -> new ArrayList<>()).add(i);
+    byPartner.forEach((partner, own) -> queues.put(partner, partnerQueue(own, day)));
+    for (var group : groups) deal(group, queues, FIRST_PASS_PER_PARTNER, ordered, last);
+    for (var group : groups) deal(group, queues, Integer.MAX_VALUE, ordered, last);
     return ordered;
   }
 

@@ -10,7 +10,7 @@ import 'partner_home_controller.dart';
 
 /// The partner's account page: who is signed in, the owner's way into «متجري», and sign-out.
 class PartnerAccountScreen extends StatelessWidget {
-  const PartnerAccountScreen({super.key, required this.controller, required this.onSignOut, required this.signingOut, this.onOpenStore});
+  const PartnerAccountScreen({super.key, required this.controller, required this.onSignOut, required this.signingOut, this.onOpenStore, this.onOpenStats});
 
   final PartnerHomeController controller;
   final VoidCallback onSignOut;
@@ -18,6 +18,7 @@ class PartnerAccountScreen extends StatelessWidget {
 
   /// Opens «متجري»; shown to the owner only (the server refuses others).
   final VoidCallback? onOpenStore;
+  final VoidCallback? onOpenStats;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -84,6 +85,25 @@ class PartnerAccountScreen extends StatelessWidget {
                   subtitle: const Text(JovxPartnerStoreStrings.accountEntrySubtitle),
                   trailing: const Icon(Icons.chevron_left_rounded),
                   onTap: onOpenStore,
+                ),
+              ),
+            ],
+            if (onOpenStats != null) ...[
+              const SizedBox(height: 12),
+              Material(
+                color: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(JovxRadii.lg),
+                  side: const BorderSide(color: JovxColors.lightGray),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  key: const Key('partner-open-stats'),
+                  leading: const Icon(Icons.bar_chart_rounded, color: JovxColors.emerald),
+                  title: const Text(JovxPartnerHomeStrings.statsTitle),
+                  subtitle: const Text(JovxPartnerHomeStrings.statsEntrySubtitle),
+                  trailing: const Icon(Icons.chevron_left_rounded),
+                  onTap: onOpenStats,
                 ),
               ),
             ],

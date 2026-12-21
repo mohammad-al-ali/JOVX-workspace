@@ -168,6 +168,10 @@ PartnerSaleItem itemFromSaleView(spring.SaleView sale) {
       for (final l in sale.lines ?? const <spring.LineView>[])
         PartnerSaleLine(name: (l.name ?? '').trim(), quantity: l.quantity ?? 0, net: l.lineNet ?? 0, points: l.linePoints ?? 0),
     ],
+    stockWarnings: [
+      for (final w in sale.stockWarnings ?? const <spring.StockWarning>[])
+        PartnerStockWarning(name: (w.name ?? '').trim(), requested: w.requested ?? 0, available: w.available ?? 0),
+    ],
     free: kind is spring.SaleViewKindKnown && kind.value == spring.SaleViewKindValue.free,
     cancellation: switch (cancellation is spring.CancellationViewStatusKnown ? cancellation.value : null) {
       spring.CancellationViewStatusValue.pending => PartnerCancellationState.pending,

@@ -43,6 +43,19 @@ class ProductSaleStockCacheTest {
   }
 
   @Test
+  void aSaleBeyondTheStockStopsTheStockAtZeroNeverBelow() {
+    stock(true, 2);
+    sales.takeStock(id, 5, NOW);
+    verify(repository).updateStock(id, 0, NOW);
+    verify(topDiscounts, times(1)).changed();
+
+    stock(true, 0);
+    sales.takeStock(id, 3, NOW);
+    verify(repository, times(2)).updateStock(id, 0, NOW);
+    verify(topDiscounts, times(1)).changed(); // it was already sold out: nothing new for the Home list
+  }
+
+  @Test
   void aReturnDropsTheListOnlyWhenTheProductWasSoldOut() {
     stock(true, 4);
     sales.returnStock(id, 1, NOW);

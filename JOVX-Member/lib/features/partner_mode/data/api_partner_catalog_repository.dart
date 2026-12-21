@@ -28,6 +28,19 @@ final class ApiPartnerCatalogRepository implements PartnerCatalogRepository {
   }
 
   @override
+  Future<PartnerProductQuote> quote({required int price, int? memberPrice, int? points}) => _call(() async {
+    final q = await _catalog.quote(
+      body: spring.QuoteRequest(priceAmount: price, memberPriceAmount: memberPrice, points: points),
+    );
+    return PartnerProductQuote(
+      memberPrice: q.memberPriceAmount ?? price,
+      discountPercent: q.discountPercent ?? 0,
+      minimumPoints: q.minimumPoints ?? 0,
+      points: q.points ?? 0,
+    );
+  });
+
+  @override
   Future<PartnerCatalogStore?> store() => _call(() async {
     final context = await _api.salesController.context();
     final stores = context.stores ?? const [];

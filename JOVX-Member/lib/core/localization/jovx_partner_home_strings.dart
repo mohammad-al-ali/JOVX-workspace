@@ -6,6 +6,7 @@ abstract final class JovxPartnerHomeStrings {
   static const tabSell = 'بيع';
   static const tabWallet = 'المحفظة';
   static const tabStats = 'الإحصائيات';
+  static const tabStore = 'متجري';
   static const sellSoon = 'البيع بمسح بطاقة العضو سيكون متاحاً قريباً.';
   static const sectionSoon = 'هذا القسم قيد النقل إلى الخادم الجديد وسيكون متاحاً قريباً.';
 
@@ -41,6 +42,7 @@ abstract final class JovxPartnerHomeStrings {
 
   // Statistics page
   static const statsTitle = 'لوحة الإحصائيات';
+  static const statsEntrySubtitle = 'تفاصيل مبيعاتك وعمليات البيع';
   static const salesListTitle = 'تفاصيل المبيعات';
   static const loadMore = 'عرض المزيد';
   static const saleDetails = 'تفاصيل العملية';

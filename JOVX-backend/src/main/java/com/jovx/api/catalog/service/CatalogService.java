@@ -404,18 +404,51 @@ public class CatalogService {
     String name = r.name().strip().replaceAll("\\s+", " ");
     if (name.isEmpty()) throw fail(Kind.INVALID, "INVALID_PRODUCT_NAME");
     String description = r.description() == null || r.description().isBlank() ? null : r.description().strip();
-    long price = r.priceAmount();
-    if (price <= 0 || price > MAX_PRICE) throw fail(Kind.INVALID, "INVALID_PRICE");
-    if (r.memberPriceAmount() != null
-        && !Rules.validCustomMemberPrice(r.memberPriceAmount(), price, partner.minimumDiscountPercent()))
+    var pricing = pricing(r.priceAmount(), r.memberPriceAmount(), r.points(), partner);
+    boolean tracked = Boolean.TRUE.equals(r.stockTracked());
+    Integer stock = tracked ? (r.stock() == null ? 0 : r.stock()) : null;
+    return new ProductDraft(category.id(), name, description, pricing.priceAmount(), r.memberPriceAmount(),
+        pricing.points(), tracked, stock);
+  }
+
+  /** The price, member price and points a partner typed, checked once for create, update and {@link #quote}. */
+  record Pricing(long priceAmount, long memberPriceAmount, long minimumPoints, long points) {}
+
+  static Pricing pricing(Long priceAmount, Long memberPriceAmount, Long typedPoints, PartnerRef partner) {
+    if (priceAmount == null || priceAmount <= 0 || priceAmount > MAX_PRICE) throw fail(Kind.INVALID, "INVALID_PRICE");
+    long price = priceAmount;
+    if (memberPriceAmount != null
+        && !Rules.validCustomMemberPrice(memberPriceAmount, price, partner.minimumDiscountPercent()))
       throw fail(Kind.INVALID, "MEMBER_PRICE_BELOW_MINIMUM_DISCOUNT");
     // Owner decision 2026-12-20: the partner types only the price; no points means the minimum for that price.
     long minimumPoints = Rules.minimumPoints(price);
-    long points = r.points() == null ? minimumPoints : r.points();
+    long points = typedPoints == null ? minimumPoints : typedPoints;
     if (points < minimumPoints) throw fail(Kind.INVALID, "POINTS_BELOW_MINIMUM");
-    boolean tracked = Boolean.TRUE.equals(r.stockTracked());
-    Integer stock = tracked ? (r.stock() == null ? 0 : r.stock()) : null;
-    return new ProductDraft(category.id(), name, description, price, r.memberPriceAmount(), points, tracked, stock);
+    long member = memberPriceAmount != null ? memberPriceAmount
+        : Rules.automaticMemberPrice(price, partner.minimumDiscountPercent());
+    return new Pricing(price, member, minimumPoints, points);
+  }
+
+  /**
+   * What a product would cost members and earn them, for the product form's preview: the same checks as create and
+   * update (the price, a custom member price not above the automatic one, points not below the minimum), nothing is
+   * stored and no review starts. The partner is the owner, or the employer of an employee holding catalog.submit.
+   */
+  public QuoteView quote(UUID actor, UUID sid, String role, QuoteRequest r) {
+    return tx.execute(s -> {
+      PartnerRef partner;
+      if ("PARTNER".equals(role)) {
+        actors.requireRole(actor, sid, "PARTNER");
+        partner = partners.ownedBy(actor).orElseThrow(() -> fail(Kind.FORBIDDEN, "FORBIDDEN"));
+      } else {
+        actors.requirePermission(actor, sid, "catalog.submit");
+        partner = partners.employerOf(actor).orElseThrow(() -> fail(Kind.FORBIDDEN, "FORBIDDEN"));
+      }
+      var pricing = pricing(r.priceAmount(), r.memberPriceAmount(), r.points(), partner);
+      return new QuoteView(pricing.memberPriceAmount(),
+          com.jovx.api.catalog.model.TopDiscounts.percent(pricing.priceAmount(), pricing.memberPriceAmount()),
+          pricing.minimumPoints(), pricing.points());
+    });
   }
 
   List<ProductView> views(List<Product> products, Map<UUID, StoreRef> stores, PartnerRef partner) {

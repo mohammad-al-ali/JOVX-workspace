@@ -128,10 +128,11 @@ public class SaleService {
 
       UUID saleId = UUID.randomUUID();
       var lines = new ArrayList<SaleLine>();
+      var warnings = new ArrayList<StockWarning>();
       long gross, net, total;
       BigDecimal percent = null;
       if (r.kind() == SaleKind.PRODUCTS) {
-        lines.addAll(productLines(r.lines(), scan.storeId(), seller.partner().tier()));
+        lines.addAll(productLines(r.lines(), scan.storeId(), seller.partner().tier(), warnings));
         gross = lines.stream().mapToLong(SaleLine::gross).sum();
         net = lines.stream().mapToLong(SaleLine::net).sum();
         total = lines.stream().mapToLong(SaleLine::points).sum();
@@ -159,12 +160,16 @@ public class SaleService {
       repository.insertSale(sale, lines);
       repository.consumeScan(scan.id(), now);
       events.saleCompleted(sale);
-      return views.sale(sale, lines);
+      return views.sale(sale, lines).withStockWarnings(warnings);
     });
   }
 
-  /** Locks products in a fixed order (no deadlock between two invoices) and prices them now. */
-  private List<SaleLine> productLines(List<LineRequest> requested, UUID storeId, PartnerTier tier) {
+  /**
+   * Locks products in a fixed order (no deadlock between two invoices) and prices them now. A line that asks for
+   * more than the tracked stock holds is allowed (owner decision 2026-12-21) and is added to {@code warnings}.
+   */
+  private List<SaleLine> productLines(List<LineRequest> requested, UUID storeId, PartnerTier tier,
+      List<StockWarning> warnings) {
     if (requested == null || requested.isEmpty() || requested.size() > MAX_LINES) throw fail(Kind.INVALID, "INVALID_SALE_LINES");
     var quantities = new LinkedHashMap<UUID, Integer>();
     for (var l : requested)
@@ -175,7 +180,6 @@ public class SaleService {
           .orElseThrow(() -> fail(Kind.NOT_FOUND, "PRODUCT_NOT_FOUND"));
       if (!p.sellable()) throw fail(Kind.CONFLICT, "PRODUCT_NOT_AVAILABLE");
       if (!"SYP".equals(p.currency())) throw fail(Kind.CONFLICT, "PRODUCT_NOT_AVAILABLE");
-      if (p.stock() != null && p.stock() < quantities.get(id)) throw fail(Kind.CONFLICT, "OUT_OF_STOCK");
       locked.put(id, p);
     }
     var lines = new ArrayList<SaleLine>();
@@ -183,6 +187,9 @@ public class SaleService {
     for (var e : quantities.entrySet()) {
       var p = locked.get(e.getKey());
       lines.add(new SaleLine(no++, p.id(), p.name(), p.priceAmount(), p.memberPrice(), p.points(), e.getValue()));
+      // In the order of the request, not of the locks.
+      if (p.stock() != null && p.stock() < e.getValue())
+        warnings.add(new StockWarning(p.id(), p.name(), e.getValue(), p.stock()));
     }
     if (lines.stream().mapToLong(SaleLine::gross).sum() > MAX_AMOUNT) throw fail(Kind.INVALID, "INVALID_AMOUNT");
     return lines;

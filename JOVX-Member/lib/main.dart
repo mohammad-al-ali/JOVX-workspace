@@ -190,7 +190,7 @@ class JovxApp extends StatelessWidget {
                 // said which area this account belongs to.
                 return Directionality(
                   textDirection: TextDirection.rtl,
-                  child: const PartnerShell(),
+                  child: PartnerShell(appController: controller),
                 );
               }
 

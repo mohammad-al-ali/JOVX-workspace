@@ -12,7 +12,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The Store's "all" tab order, sort=RANDOM (owner decisions 2026-12-15): the first 20 places go to the featured
- * partners in rounds, the rest is shuffled by the seed, products in stock before products out of stock.
+ * partners in rounds, the rest is shuffled by the seed. Products out of stock are never listed (2026-12-21), so
+ * they never reach this order.
  *
  * <p>A product is written as a code {@code partner * 100 + n}: product 203 is the third newest of partner 2.
  */
@@ -25,13 +26,9 @@ class RandomProductsTest {
 
   static UUID product(int code) { return new UUID(3, code); }
 
-  /** An in-stock product of partner {@code code / 100}; a smaller {@code code % 100} is a newer product. */
+  /** A product of partner {@code code / 100}; a smaller {@code code % 100} is a newer product. */
   static Item item(int code) {
-    return new Item(product(code), partner(code / 100), CATEGORY, NEWEST.minusSeconds(code % 100), false);
-  }
-
-  static Item soldOut(int code) {
-    return new Item(product(code), partner(code / 100), CATEGORY, NEWEST.minusSeconds(code % 100), true);
+    return new Item(product(code), partner(code / 100), CATEGORY, NEWEST.minusSeconds(code % 100));
   }
 
   static RankedPartner ranked(int n, PartnerTier tier) { return new RankedPartner(partner(n), tier, false); }
@@ -256,35 +253,18 @@ class RandomProductsTest {
   }
 
   @Test
-  void aProductOutOfStockNeverTakesAFeaturedPlaceAndEverythingInStockComesBeforeIt() {
-    var partners = List.of(ranked(1, PartnerTier.GOLD), ranked(2, PartnerTier.SILVER), ranked(3, PartnerTier.REGULAR));
-    // Partner 1: its newest product is sold out; partner 2 has nothing in stock; partner 3 is regular.
-    var items = List.of(soldOut(101), item(102), item(103), soldOut(201), soldOut(202), item(301), soldOut(302));
-
-    var out = order(0, 6, partners, items);
-
-    assertEquals(List.of(102, 103), out.subList(0, 2), "the gold partner's in-stock products take the places");
-    var stock = shuffled(6, List.of(item(301)));
-    var sold = shuffled(6, List.of(soldOut(101), soldOut(201), soldOut(202), soldOut(302)));
-    assertEquals(concat(stock, sold), out.subList(2, 7), "in stock first, then out of stock, each shuffled");
-    assertEquals(7, out.size());
-  }
-
-  @Test
-  void aFeaturedPartnerWithNothingInStockDoesNotUseAPlaceOrAWindowSlot() {
+  void aFeaturedPartnerWithoutProductsDoesNotUseAPlaceOrAWindowSlot() {
     var ranking = new ArrayList<RankedPartner>();
     var items = new ArrayList<Item>();
     for (int p = 1; p <= 20; p++) {
       ranking.add(ranked(p, PartnerTier.GOLD));
       items.addAll(products(p, 2));
     }
-    ranking.add(ranked(21, PartnerTier.GOLD));
-    items.add(soldOut(2101));
+    ranking.add(ranked(21, PartnerTier.GOLD)); // nothing listed: all its products are out of stock, so none arrives
     for (long day = 0; day < 6; day++) {
       var out = order(day, 2, ranking, items);
       assertEquals(20, featuredOf(out).stream().map(c -> c / 100).distinct().count(), "twenty partners fit exactly");
       assertTrue(featuredOf(out).stream().noneMatch(c -> c / 100 == 21));
-      assertEquals(2101, out.getLast(), "the only sold-out product is last");
     }
   }
 
@@ -298,7 +278,7 @@ class RandomProductsTest {
       for (int p = 1; p <= partners; p++) {
         if (rng.nextInt(10) > 0) ranking.add(ranked(p, PartnerTier.values()[rng.nextInt(4)]));
         for (int n = 1, count = rng.nextInt(8); n <= count; n++)
-          items.add(rng.nextInt(4) == 0 ? soldOut(p * 100 + n) : item(p * 100 + n));
+          items.add(item(p * 100 + n));
       }
       Collections.shuffle(ranking, rng);
       long day = rng.nextInt(2000), seed = rng.nextInt(Integer.MAX_VALUE);
@@ -306,12 +286,6 @@ class RandomProductsTest {
       assertEquals(items.size(), out.size(), "round " + round);
       assertEquals(items.stream().map(Item::productId).collect(java.util.stream.Collectors.toSet()),
           new HashSet<>(out), "round " + round);
-      var stockEnds = out.size();
-      var soldOutIds = new HashSet<UUID>();
-      for (var i : items) if (i.outOfStock()) soldOutIds.add(i.productId());
-      for (int i = 0; i < out.size(); i++) if (soldOutIds.contains(out.get(i))) { stockEnds = i; break; }
-      for (int i = stockEnds; i < out.size(); i++)
-        assertTrue(soldOutIds.contains(out.get(i)), "in stock before out of stock, round " + round);
     }
   }
 
@@ -320,7 +294,7 @@ class RandomProductsTest {
     var partners = List.of(ranked(1, PartnerTier.GOLD), ranked(2, PartnerTier.SILVER), ranked(3, PartnerTier.REGULAR));
     var items = new ArrayList<Item>();
     for (int p = 1; p <= 3; p++) items.addAll(products(p, 30));
-    items.add(soldOut(399));
+    items.add(item(399));
     var expected = order(5, 42, partners, items);
     var rng = new Random(1);
     for (int i = 0; i < 20; i++) {
@@ -352,7 +326,7 @@ class RandomProductsTest {
     var partners = List.of(ranked(1, PartnerTier.GOLD), ranked(2, PartnerTier.BRONZE), ranked(3, PartnerTier.REGULAR));
     var items = new ArrayList<Item>();
     for (int p = 1; p <= 3; p++) items.addAll(products(p, 17));
-    items.add(soldOut(398));
+    items.add(item(398));
     var whole = order(9, 123456, partners, items);
     for (int size : new int[] {1, 7, 20, 50}) {
       var paged = new ArrayList<Integer>();

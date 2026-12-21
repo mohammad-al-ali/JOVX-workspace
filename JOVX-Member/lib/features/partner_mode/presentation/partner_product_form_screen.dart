@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +15,7 @@ import '../../../core/widgets/jovx_error_state.dart';
 import '../../../core/widgets/jovx_member_bar.dart';
 import '../domain/partner_catalog_repository.dart';
 import 'partner_catalog_controller.dart';
+import 'partner_product_preview.dart';
 import 'partner_sell_controller.dart' show newSaleRequestId;
 
 /// Picks a prepared image file on the phone; null when the partner cancelled.
@@ -59,14 +62,59 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
   bool _checked = false;
   String? _error;
 
+  PartnerProductQuote? _quote;
+  bool _quoteFailed = false;
+  Timer? _quoteTimer;
+  int _quoteSeq = 0;
+
   @override
   void initState() {
     super.initState();
     _loadCategories();
+    for (final c in [_name, _price, _memberPrice, _points, _stock]) {
+      c.addListener(_preview);
+    }
+    _askQuote();
+  }
+
+  /// Redraws the preview and, a moment after the partner stops typing, asks the server for the
+  /// member price and points of what was typed.
+  void _preview() {
+    if (!mounted) return;
+    setState(() {});
+    _quoteTimer?.cancel();
+    _quoteTimer = Timer(const Duration(milliseconds: 450), _askQuote);
+  }
+
+  Future<void> _askQuote() async {
+    final price = _int(_price);
+    if (price == null || price <= 0) {
+      if (mounted) setState(() => _quote = null);
+      return;
+    }
+    final seq = ++_quoteSeq;
+    try {
+      final q = await widget.controller.quote(price: price, memberPrice: _int(_memberPrice), points: _int(_points));
+      if (mounted && seq == _quoteSeq) {
+        setState(() {
+          _quote = q;
+          _quoteFailed = false;
+        });
+      }
+    } catch (_) {
+      // A refused member price or points shows at save time; the preview only says it could not compute.
+      if (mounted && seq == _quoteSeq) {
+        setState(() {
+          _quote = null;
+          _quoteFailed = true;
+        });
+      }
+    }
   }
 
   @override
   void dispose() {
+    _quoteTimer?.cancel();
     for (final c in [_name, _description, _price, _memberPrice, _points, _stock]) {
       c.dispose();
     }
@@ -376,6 +424,19 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
                   _number(const Key('product-stock'), _stock, JovxPartnerCatalogStrings.quantity),
                   const SizedBox(height: 14),
                 ],
+                PartnerProductPreview(
+                  storeName: widget.controller.data.value?.store?.name ?? '',
+                  name: _name.text,
+                  price: price,
+                  quote: _quote,
+                  quoteFailed: _quoteFailed,
+                  imageUrl: (product?.images.isNotEmpty ?? false) ? product!.images.first.url : null,
+                  stockTracked: _tracked,
+                  stock: _tracked ? _int(_stock) : null,
+                  published: product?.published ?? true,
+                  approved: product?.review == PartnerReviewStatus.approved,
+                ),
+                const SizedBox(height: 14),
                 _images(),
                 if (_error != null)
                   Padding(

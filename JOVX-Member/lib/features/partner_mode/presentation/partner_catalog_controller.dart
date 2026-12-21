@@ -48,6 +48,10 @@ class PartnerCatalogController extends ChangeNotifier {
     _notify();
   }
 
+  /// The server's member price and points for what the partner typed, for the form's preview.
+  Future<PartnerProductQuote> quote({required int price, int? memberPrice, int? points}) =>
+      repository.quote(price: price, memberPrice: memberPrice, points: points);
+
   void _put(PartnerProduct product) {
     final current = data.value;
     if (current == null) return;

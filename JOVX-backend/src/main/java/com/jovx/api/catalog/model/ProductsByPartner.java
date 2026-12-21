@@ -7,7 +7,7 @@ import java.util.*;
 
 /**
  * Pure rules of a Store category tab, a category's products in sections, one per partner (owner decisions
- * 2026-12-15).
+ * 2026-12-15; products out of stock removed 2026-12-21).
  *
  * <ol>
  *   <li>A partner with at least one visible product in the category has one section; a partner with none has no
@@ -16,15 +16,16 @@ import java.util.*;
  *       partners' order of today, grouped as {@link RecommendedProducts} groups them (regular partners take daily
  *       turns there too, so none is always last).
  *   <li>A section shows at most {@link #PRODUCTS_PER_SECTION} of the partner's products of the category, and says how
- *       many it has in all ({@link Section#productCount()}: products in stock and out of stock), so the app can
- *       offer "view all" when there are more.
- *   <li>Which products: the partner's products in stock are a ring (newest first) and the day takes a window of
+ *       many it has in all ({@link Section#productCount()}), so the app can offer "view all" when there are more.
+ *   <li>Which products: the partner's products are a ring (newest first) and the day takes a window of
  *       {@link #PRODUCTS_PER_SECTION} of them starting at {@code floorMod(day * 6, ring size)}, so today the first
  *       six and tomorrow the next six; the step is the number of places the window fills (the lesson of
- *       {@link TopDiscounts}), so consecutive days tile the ring. With fewer than six in stock, all of them are
- *       shown and the places left go to the products out of stock, taken the same way. Products in stock always
- *       come before products out of stock, and inside each the shown products keep the newest first order.
+ *       {@link TopDiscounts}), so consecutive days tile the ring. With fewer than six, all of them are shown, newest
+ *       first.
  * </ol>
+ *
+ * <p>Products out of stock never reach this class: the catalog does not list them at all (owner decision
+ * 2026-12-21, which replaced the 2026-12-15 rule that showed them last), so they are not counted either.
  *
  * <p>The result depends only on the products, the partners and the day number, so it is the same for everyone all
  * day and a later page of sections continues the earlier one.
@@ -39,12 +40,12 @@ public final class ProductsByPartner {
   public static final int DEFAULT_SECTIONS = 10, MAX_SECTIONS = 20;
 
   /** One visible product of the category, reduced to what the sections need. */
-  public record Entry(UUID productId, UUID partnerId, UUID storeId, Instant createdAt, boolean outOfStock) {}
+  public record Entry(UUID productId, UUID partnerId, UUID storeId, Instant createdAt) {}
 
   /**
    * One section. {@code storeIds} are the partner's stores that have a visible product of the category (sorted by
    * id text); {@code productCount} counts all of the partner's visible products of the category; {@code products} are
-   * the shown ones, in stock first, newest first.
+   * the shown ones, newest first.
    */
   public record Section(UUID partnerId, PartnerTier tier, List<UUID> storeIds, int productCount, List<UUID> products) {}
 
@@ -73,20 +74,14 @@ public final class ProductsByPartner {
     return sections;
   }
 
-  /** The products one partner shows today: in stock first, then out of stock, newest first inside each. */
+  /** The products one partner shows today, newest first. */
   static List<UUID> shown(List<Entry> own, long day) {
-    var inStock = ring(own, false);
-    var outOfStock = ring(own, true);
-    var shown = new ArrayList<UUID>(PRODUCTS_PER_SECTION);
-    shown.addAll(window(inStock, PRODUCTS_PER_SECTION, day));
-    shown.addAll(window(outOfStock, PRODUCTS_PER_SECTION - shown.size(), day));
-    return shown;
+    return window(ring(own), PRODUCTS_PER_SECTION, day);
   }
 
-  /** The partner's products of one stock state, newest first (then product id as text). */
-  private static List<Entry> ring(List<Entry> own, boolean outOfStock) {
-    var ring = new ArrayList<Entry>();
-    for (var e : own) if (e.outOfStock() == outOfStock) ring.add(e);
+  /** The partner's products, newest first (then product id as text). */
+  private static List<Entry> ring(List<Entry> own) {
+    var ring = new ArrayList<>(own);
     ring.sort(Comparator.comparing(Entry::createdAt).reversed().thenComparing(e -> e.productId().toString()));
     return ring;
   }

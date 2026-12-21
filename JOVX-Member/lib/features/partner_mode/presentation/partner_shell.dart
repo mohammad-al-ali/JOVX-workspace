@@ -31,13 +31,16 @@ import 'partner_home_controller.dart';
 import 'partner_home_screen.dart';
 import 'partner_stats_controller.dart';
 import 'partner_stats_screen.dart';
+import 'partner_storefront_tab.dart';
+import '../../../core/app/jovx_controller.dart';
+import '../../../core/localization/jovx_partner_store_strings.dart';
 import '../../../core/router/member_shell_scope.dart';
 
 /// The partner area: home, products, wallet and account behind one bottom bar, with the
 /// round sale button in the middle. Products, wallet and the sale itself open here as
 /// their screens move to the new server.
 class PartnerShell extends StatefulWidget {
-  const PartnerShell({super.key, this.home, this.sales, this.wallet, this.stores, this.catalog, this.repository});
+  const PartnerShell({super.key, this.home, this.sales, this.wallet, this.stores, this.catalog, this.repository, this.appController, this.storefrontStoreId});
 
   /// Replaced in tests.
   final PartnerHomeRepository? home;
@@ -46,6 +49,12 @@ class PartnerShell extends StatefulWidget {
   final PartnerStoreRepository? stores;
   final PartnerCatalogRepository? catalog;
   final PartnerRepository? repository;
+
+  /// The app-wide controller the customer page of «متجري» needs; null in the old partner sign-in path.
+  final JovxController? appController;
+
+  /// Replaces reading the partner's store id from the server, in tests.
+  final Future<String?> Function()? storefrontStoreId;
 
   @override
   State<PartnerShell> createState() => _PartnerShellState();
@@ -109,9 +118,29 @@ class _PartnerShellState extends State<PartnerShell> {
     if (_opened.add(tab)) {
       if (tab == 1) _catalog.load();
       if (tab == 2) _wallet.load();
-      if (tab == 3) _stats.load();
     }
     setState(() => _tab = tab);
+  }
+
+  Widget _storefront() {
+    final app = widget.appController;
+    if (app == null) return const Center(child: Text(JovxPartnerStoreStrings.storefrontFailed));
+    return PartnerStorefrontTab(
+      appController: app,
+      storeId: widget.storefrontStoreId ?? () async => (await _catalog.repository.store())?.id,
+    );
+  }
+
+  void _openStats() {
+    _stats.load();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: PartnerStatsScreen(controller: _stats, showBack: true),
+        ),
+      ),
+    );
   }
 
   void _openAccount() {
@@ -124,6 +153,7 @@ class _PartnerShellState extends State<PartnerShell> {
             onSignOut: _signOut,
             signingOut: _signingOut,
             onOpenStore: _openStore,
+            onOpenStats: _openStats,
           ),
         ),
       ),
@@ -148,7 +178,6 @@ class _PartnerShellState extends State<PartnerShell> {
         // A sale changes the wallet, the summary and the lists.
         .then((_) {
           _home.load();
-          if (_opened.contains(3)) _stats.load();
           if (_opened.contains(2)) _wallet.load();
           // A sale lowers the stock of tracked products.
           if (_opened.contains(1)) _catalog.load();
@@ -193,7 +222,7 @@ class _PartnerShellState extends State<PartnerShell> {
             PartnerHomeScreen(controller: _home),
             _opened.contains(1) ? PartnerProductsScreen(controller: _catalog) : const SizedBox.shrink(),
             _opened.contains(2) ? PartnerWalletScreen(controller: _wallet) : const SizedBox.shrink(),
-            _opened.contains(3) ? PartnerStatsScreen(controller: _stats) : const SizedBox.shrink(),
+            _opened.contains(3) ? _storefront() : const SizedBox.shrink(),
           ],
         ),
         bottomNavigationBar: PartnerBottomNav(
