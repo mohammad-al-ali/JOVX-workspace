@@ -61,8 +61,8 @@ jobs:
           KNOWN_FAILURES: ${{ matrix.known_failures }}
         run: |
           flutter test --machine > "$RUNNER_TEMP/results.json" || true
-          failed=$(jq -s '[.[] | select(.type=="testDone" and .hidden!=true and .skipped!=true and .result!="success")] | length' "$RUNNER_TEMP/results.json")
-          total=$(jq -s '[.[] | select(.type=="testDone" and .hidden!=true)] | length' "$RUNNER_TEMP/results.json")
+          failed=$(jq -s '[.[] | objects | select(.type=="testDone" and .hidden!=true and .skipped!=true and .result!="success")] | length' "$RUNNER_TEMP/results.json")
+          total=$(jq -s '[.[] | objects | select(.type=="testDone" and .hidden!=true)] | length' "$RUNNER_TEMP/results.json")
           echo "tests: $total, failed: $failed, known baseline: $KNOWN_FAILURES"
           echo "### ${{ matrix.app }}: $failed failed of $total (baseline $KNOWN_FAILURES)" >> "$GITHUB_STEP_SUMMARY"
           if [ "$failed" -gt "$KNOWN_FAILURES" ]; then
