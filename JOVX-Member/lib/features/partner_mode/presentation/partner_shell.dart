@@ -5,8 +5,6 @@ import 'package:flutter/material.dart';
 import '../../../core/localization/jovx_partner_home_strings.dart';
 import '../../../core/router/customer_home_navigation.dart';
 import '../../../core/router/logout_confirmation.dart';
-import '../../../core/widgets/jovx_empty_state.dart';
-import '../../../core/widgets/jovx_member_bar.dart';
 import '../../../core/widgets/jovx_snack.dart';
 import '../data/api_partner_home_repository.dart';
 import '../data/partner_repository.dart';
@@ -14,7 +12,15 @@ import '../data/api_partner_sales_repository.dart';
 import '../domain/partner_home_repository.dart';
 import '../domain/partner_sales_repository.dart';
 import 'partner_sell_screen.dart';
+import '../data/api_partner_catalog_repository.dart';
+import '../data/api_partner_store_repository.dart';
+import '../domain/partner_catalog_repository.dart';
+import 'partner_catalog_controller.dart';
+import 'partner_products_screen.dart';
 import '../data/api_partner_wallet_repository.dart';
+import '../domain/partner_store_repository.dart';
+import 'partner_my_store_screen.dart';
+import 'partner_store_controller.dart';
 import '../domain/partner_wallet_repository.dart';
 import 'partner_wallet_controller.dart';
 import 'partner_wallet_screen.dart';
@@ -31,12 +37,14 @@ import '../../../core/router/member_shell_scope.dart';
 /// round sale button in the middle. Products, wallet and the sale itself open here as
 /// their screens move to the new server.
 class PartnerShell extends StatefulWidget {
-  const PartnerShell({super.key, this.home, this.sales, this.wallet, this.repository});
+  const PartnerShell({super.key, this.home, this.sales, this.wallet, this.stores, this.catalog, this.repository});
 
   /// Replaced in tests.
   final PartnerHomeRepository? home;
   final PartnerSalesRepository? sales;
   final PartnerWalletRepository? wallet;
+  final PartnerStoreRepository? stores;
+  final PartnerCatalogRepository? catalog;
   final PartnerRepository? repository;
 
   @override
@@ -56,6 +64,28 @@ class _PartnerShellState extends State<PartnerShell> {
   );
   late final PartnerWalletController _wallet = PartnerWalletController(repository: widget.wallet ?? ApiPartnerWalletRepository());
 
+  void _openStore() {
+    final controller = PartnerStoreController(repository: widget.stores ?? ApiPartnerStoreRepository())..load();
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute<void>(
+            builder: (_) => Directionality(
+              textDirection: TextDirection.rtl,
+              child: PartnerMyStoreScreen(controller: controller),
+            ),
+          ),
+        )
+        // The store's name shows on the home head.
+        .then((_) {
+          controller.dispose();
+          _home.loadHeader();
+        });
+  }
+
+  late final PartnerCatalogController _catalog = PartnerCatalogController(
+    repository: widget.catalog ?? ApiPartnerCatalogRepository(),
+  );
+
   /// Tabs the partner has opened. A tab reads the server when it is first opened, not before.
   final _opened = <int>{0};
   final _unread = ValueNotifier<int>(0);
@@ -68,6 +98,7 @@ class _PartnerShellState extends State<PartnerShell> {
     _home.dispose();
     _stats.dispose();
     _wallet.dispose();
+    _catalog.dispose();
     _unread.dispose();
     _avatar.dispose();
     super.dispose();
@@ -76,6 +107,7 @@ class _PartnerShellState extends State<PartnerShell> {
   void _select(int tab) {
     if (tab == _tab) return;
     if (_opened.add(tab)) {
+      if (tab == 1) _catalog.load();
       if (tab == 2) _wallet.load();
       if (tab == 3) _stats.load();
     }
@@ -91,6 +123,7 @@ class _PartnerShellState extends State<PartnerShell> {
             controller: _home,
             onSignOut: _signOut,
             signingOut: _signingOut,
+            onOpenStore: _openStore,
           ),
         ),
       ),
@@ -117,6 +150,8 @@ class _PartnerShellState extends State<PartnerShell> {
           _home.load();
           if (_opened.contains(3)) _stats.load();
           if (_opened.contains(2)) _wallet.load();
+          // A sale lowers the stock of tracked products.
+          if (_opened.contains(1)) _catalog.load();
         });
   }
 
@@ -156,10 +191,7 @@ class _PartnerShellState extends State<PartnerShell> {
           index: _tab,
           children: [
             PartnerHomeScreen(controller: _home),
-            const _ComingSoon(
-              title: JovxPartnerHomeStrings.tabProducts,
-              icon: Icons.inventory_2_outlined,
-            ),
+            _opened.contains(1) ? PartnerProductsScreen(controller: _catalog) : const SizedBox.shrink(),
             _opened.contains(2) ? PartnerWalletScreen(controller: _wallet) : const SizedBox.shrink(),
             _opened.contains(3) ? PartnerStatsScreen(controller: _stats) : const SizedBox.shrink(),
           ],
@@ -168,27 +200,6 @@ class _PartnerShellState extends State<PartnerShell> {
           selectedIndex: _tab,
           onSelected: _select,
           onSell: _sell,
-        ),
-      ),
-    ),
-  );
-}
-
-class _ComingSoon extends StatelessWidget {
-  const _ComingSoon({required this.title, required this.icon});
-  final String title;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: JovxMemberBar(title: title, showBack: false),
-    body: Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: JovxEmptyState(
-          icon: icon,
-          title: title,
-          subtitle: JovxPartnerHomeStrings.sectionSoon,
         ),
       ),
     ),

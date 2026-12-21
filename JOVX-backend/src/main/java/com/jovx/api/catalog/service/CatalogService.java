@@ -409,10 +409,13 @@ public class CatalogService {
     if (r.memberPriceAmount() != null
         && !Rules.validCustomMemberPrice(r.memberPriceAmount(), price, partner.minimumDiscountPercent()))
       throw fail(Kind.INVALID, "MEMBER_PRICE_BELOW_MINIMUM_DISCOUNT");
-    if (r.points() < Rules.minimumPoints(price)) throw fail(Kind.INVALID, "POINTS_BELOW_MINIMUM");
+    // Owner decision 2026-12-20: the partner types only the price; no points means the minimum for that price.
+    long minimumPoints = Rules.minimumPoints(price);
+    long points = r.points() == null ? minimumPoints : r.points();
+    if (points < minimumPoints) throw fail(Kind.INVALID, "POINTS_BELOW_MINIMUM");
     boolean tracked = Boolean.TRUE.equals(r.stockTracked());
     Integer stock = tracked ? (r.stock() == null ? 0 : r.stock()) : null;
-    return new ProductDraft(category.id(), name, description, price, r.memberPriceAmount(), r.points(), tracked, stock);
+    return new ProductDraft(category.id(), name, description, price, r.memberPriceAmount(), points, tracked, stock);
   }
 
   List<ProductView> views(List<Product> products, Map<UUID, StoreRef> stores, PartnerRef partner) {

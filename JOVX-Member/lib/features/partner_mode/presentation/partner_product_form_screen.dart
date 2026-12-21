@@ -1,0 +1,399 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../../core/design/jovx_colors.dart';
+import '../../../core/design/jovx_radius.dart';
+import '../../../core/design/jovx_typography.dart';
+import '../../../core/localization/jovx_partner_catalog_strings.dart';
+import '../../../core/platform/native_image_picker.dart';
+import '../../../core/utils/jovx_currency.dart';
+import '../../../core/widgets/jovx_cached_network_image.dart';
+import '../../../core/widgets/jovx_error_state.dart';
+import '../../../core/widgets/jovx_member_bar.dart';
+import '../domain/partner_catalog_repository.dart';
+import 'partner_catalog_controller.dart';
+import 'partner_sell_controller.dart' show newSaleRequestId;
+
+/// Picks a prepared image file on the phone; null when the partner cancelled.
+typedef PartnerPickImage = Future<String?> Function();
+
+/// The server keeps at most this many pictures; it refuses more (TOO_MANY_IMAGES).
+const _maxImages = 4;
+
+/// Adds a product or edits one. The partner types the price; the member price and the
+/// minimum points are the server's, with two optional fields to give more.
+/// Pops with the sentence to show once the server accepted the save.
+class PartnerProductFormScreen extends StatefulWidget {
+  const PartnerProductFormScreen({super.key, required this.controller, this.product, this.pickImage});
+
+  final PartnerCatalogController controller;
+  final PartnerProduct? product;
+  final PartnerPickImage? pickImage;
+
+  @override
+  State<PartnerProductFormScreen> createState() => _PartnerProductFormScreenState();
+}
+
+class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
+  // The product as the server last returned it; null until a new product is saved.
+  late PartnerProduct? _product = widget.product;
+  late final _name = TextEditingController(text: _product?.name ?? '');
+  late final _description = TextEditingController(text: _product?.description ?? '');
+  late final _price = TextEditingController(text: _product == null ? '' : '${_product!.price}');
+  late final _memberPrice = TextEditingController(
+    text: _product != null && _product!.customMemberPrice ? '${_product!.memberPrice}' : '',
+  );
+  late final _points = TextEditingController(
+    text: _product != null && _product!.points > _product!.minimumPoints ? '${_product!.points}' : '',
+  );
+  late final _stock = TextEditingController(text: '${_product?.stock ?? 0}');
+  late String _category = _product?.categoryId ?? '';
+  late bool _tracked = _product?.stockTracked ?? false;
+  final _requestId = newSaleRequestId();
+
+  List<PartnerCatalogCategory>? _categories;
+  bool _categoriesFailed = false;
+  bool _busy = false;
+  bool _imageBusy = false;
+  bool _checked = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCategories();
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_name, _description, _price, _memberPrice, _points, _stock]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _loadCategories() async {
+    setState(() => _categoriesFailed = false);
+    try {
+      final list = await widget.controller.repository.categories();
+      if (mounted) setState(() => _categories = list);
+    } catch (_) {
+      if (mounted) setState(() => _categoriesFailed = true);
+    }
+  }
+
+  int? _int(TextEditingController c) => int.tryParse(c.text.trim());
+
+  bool get _complete => _name.text.trim().isNotEmpty && _category.isNotEmpty && (_int(_price) ?? 0) > 0;
+
+  Future<void> _submit() async {
+    setState(() => _checked = true);
+    if (!_complete) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final draft = PartnerProductDraft(
+      name: _name.text,
+      categoryId: _category,
+      price: _int(_price)!,
+      description: _description.text,
+      memberPrice: _int(_memberPrice),
+      points: _int(_points),
+      stockTracked: _tracked,
+      stock: _tracked ? (_int(_stock) ?? 0) : null,
+    );
+    try {
+      final before = _product;
+      if (before == null) {
+        await widget.controller.create(_requestId, draft);
+      } else {
+        await widget.controller.update(before, draft);
+      }
+      if (mounted) Navigator.pop(context, JovxPartnerCatalogStrings.savedForReview);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = partnerCatalogErrorText(e);
+        });
+      }
+    }
+  }
+
+  Future<void> _addImage() async {
+    final product = _product;
+    if (product == null) return;
+    if (kIsWeb && widget.pickImage == null) {
+      setState(() => _error = JovxPartnerCatalogStrings.imageNotOnWeb);
+      return;
+    }
+    setState(() {
+      _imageBusy = true;
+      _error = null;
+    });
+    try {
+      final path = await (widget.pickImage ?? const NativeImagePicker().pickProductImageFile)();
+      if (path == null || path.isEmpty) return;
+      final updated = await widget.controller.addImage(product.id, path);
+      if (mounted) setState(() => _product = updated);
+    } on NativeImagePickerException {
+      if (mounted) setState(() => _error = JovxPartnerCatalogStrings.imagePickFailed);
+    } catch (e) {
+      if (mounted) setState(() => _error = partnerCatalogErrorText(e));
+    } finally {
+      if (mounted) setState(() => _imageBusy = false);
+    }
+  }
+
+  Future<void> _removeImage(String imageId) async {
+    final product = _product;
+    if (product == null) return;
+    setState(() {
+      _imageBusy = true;
+      _error = null;
+    });
+    try {
+      final updated = await widget.controller.removeImage(product.id, imageId);
+      if (mounted) setState(() => _product = updated);
+    } catch (e) {
+      if (mounted) setState(() => _error = partnerCatalogErrorText(e));
+    } finally {
+      if (mounted) setState(() => _imageBusy = false);
+    }
+  }
+
+  InputDecoration _deco(String label, {String? helper, String? error}) => InputDecoration(
+    labelText: label,
+    helperText: helper,
+    helperMaxLines: 2,
+    errorText: error,
+    filled: true,
+    fillColor: Colors.white,
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(JovxRadii.md)),
+  );
+
+  Widget _number(Key key, TextEditingController c, String label, {String? helper, String? error}) => TextField(
+    key: key,
+    controller: c,
+    enabled: !_busy,
+    keyboardType: TextInputType.number,
+    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+    textDirection: TextDirection.ltr,
+    decoration: _deco(label, helper: helper, error: error),
+  );
+
+  Widget _images() {
+    final product = _product;
+    final images = product?.images ?? const <PartnerProductImage>[];
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(JovxRadii.md),
+        border: Border.all(color: JovxColors.lightGray),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            JovxPartnerCatalogStrings.imagesTitle(images.length, _maxImages),
+            style: JovxTypography.label.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            product == null ? JovxPartnerCatalogStrings.imagesAfterSave : JovxPartnerCatalogStrings.imagesHelp,
+            key: const Key('product-images-note'),
+            style: JovxTypography.caption.copyWith(color: JovxColors.gray),
+          ),
+          if (product != null) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final i in images)
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: JovxCachedNetworkImage(url: i.url, width: 72, height: 72, fit: BoxFit.cover),
+                      ),
+                      PositionedDirectional(
+                        top: -8,
+                        end: -8,
+                        child: IconButton.filled(
+                          key: ValueKey('product-image-remove-${i.id}'),
+                          onPressed: _busy || _imageBusy ? null : () => _removeImage(i.id),
+                          icon: const Icon(Icons.close_rounded, size: 16),
+                          style: IconButton.styleFrom(
+                            backgroundColor: JovxColors.error,
+                            minimumSize: const Size.square(28),
+                            padding: EdgeInsets.zero,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                if (images.length < _maxImages)
+                  InkWell(
+                    key: const Key('product-image-add'),
+                    onTap: _busy || _imageBusy ? null : _addImage,
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      width: 72,
+                      height: 72,
+                      decoration: BoxDecoration(
+                        color: JovxColors.mintSoft,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: _imageBusy
+                          ? const Center(child: SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2)))
+                          : const Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.add_photo_alternate_outlined, color: JovxColors.emerald),
+                                Text(JovxPartnerCatalogStrings.addImage, style: TextStyle(fontSize: 12)),
+                              ],
+                            ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final categories = _categories;
+    final product = _product;
+    final price = _int(_price);
+    return Scaffold(
+      backgroundColor: JovxColors.softWhite,
+      appBar: JovxMemberBar(
+        title: widget.product == null ? JovxPartnerCatalogStrings.newTitle : JovxPartnerCatalogStrings.editTitle,
+      ),
+      body: categories == null
+          ? (_categoriesFailed
+                ? Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: JovxErrorState(message: JovxPartnerCatalogStrings.loadFailed, onRetry: _loadCategories),
+                  )
+                : const Center(child: CircularProgressIndicator()))
+          : ListView(
+              padding: EdgeInsets.fromLTRB(16, 16, 16, 24 + MediaQuery.paddingOf(context).bottom),
+              children: [
+                if (widget.product != null)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 14),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: JovxColors.warmSoft, borderRadius: BorderRadius.circular(JovxRadii.md)),
+                    child: const Text(JovxPartnerCatalogStrings.reviewNote, style: JovxTypography.body),
+                  ),
+                TextField(
+                  key: const Key('product-name'),
+                  controller: _name,
+                  enabled: !_busy,
+                  maxLength: 200,
+                  decoration: _deco(
+                    JovxPartnerCatalogStrings.name,
+                    error: _checked && _name.text.trim().isEmpty ? JovxPartnerCatalogStrings.required : null,
+                  ).copyWith(counterText: ''),
+                ),
+                const SizedBox(height: 14),
+                DropdownButtonFormField<String>(
+                  key: const Key('product-category'),
+                  initialValue: categories.any((c) => c.id == _category) ? _category : null,
+                  isExpanded: true,
+                  decoration: _deco(
+                    JovxPartnerCatalogStrings.category,
+                    error: _checked && _category.isEmpty ? JovxPartnerCatalogStrings.required : null,
+                  ),
+                  items: [
+                    for (final c in categories)
+                      DropdownMenuItem(value: c.id, child: Text(c.name, overflow: TextOverflow.ellipsis)),
+                  ],
+                  onChanged: _busy ? null : (v) => setState(() => _category = v ?? ''),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  key: const Key('product-description'),
+                  controller: _description,
+                  enabled: !_busy,
+                  maxLines: 3,
+                  maxLength: 2000,
+                  decoration: _deco(JovxPartnerCatalogStrings.description),
+                ),
+                const SizedBox(height: 6),
+                _number(
+                  const Key('product-price'),
+                  _price,
+                  JovxPartnerCatalogStrings.price,
+                  error: _checked && (price ?? 0) <= 0 ? JovxPartnerCatalogStrings.priceInvalid : null,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  JovxPartnerCatalogStrings.autoNote,
+                  style: JovxTypography.caption.copyWith(color: JovxColors.gray),
+                ),
+                const SizedBox(height: 12),
+                _number(
+                  const Key('product-member-price'),
+                  _memberPrice,
+                  JovxPartnerCatalogStrings.customMemberPrice,
+                  helper: product == null
+                      ? JovxPartnerCatalogStrings.customMemberPriceHelp
+                      : JovxPartnerCatalogStrings.currentMemberPrice(JovxCurrency.format(product.memberPrice)),
+                ),
+                const SizedBox(height: 14),
+                _number(
+                  const Key('product-points'),
+                  _points,
+                  JovxPartnerCatalogStrings.higherPoints,
+                  helper: product == null
+                      ? JovxPartnerCatalogStrings.higherPointsHelp
+                      : JovxPartnerCatalogStrings.currentPoints(
+                          JovxCurrency.format(product.points),
+                          JovxCurrency.format(product.minimumPoints),
+                        ),
+                ),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  key: const Key('product-track-stock'),
+                  contentPadding: EdgeInsets.zero,
+                  value: _tracked,
+                  activeThumbColor: JovxColors.emerald,
+                  title: const Text(JovxPartnerCatalogStrings.trackStock),
+                  subtitle: const Text(JovxPartnerCatalogStrings.trackStockHelp),
+                  onChanged: _busy ? null : (v) => setState(() => _tracked = v),
+                ),
+                if (_tracked) ...[
+                  _number(const Key('product-stock'), _stock, JovxPartnerCatalogStrings.quantity),
+                  const SizedBox(height: 14),
+                ],
+                _images(),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(_error!, key: const Key('product-error'), style: const TextStyle(color: JovxColors.error)),
+                  ),
+                const SizedBox(height: 18),
+                FilledButton(
+                  key: const Key('product-save'),
+                  onPressed: _busy || _imageBusy ? null : _submit,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                    backgroundColor: JovxColors.evergreen,
+                  ),
+                  child: Text(_busy ? JovxPartnerCatalogStrings.saving : JovxPartnerCatalogStrings.submit),
+                ),
+              ],
+            ),
+    );
+  }
+}

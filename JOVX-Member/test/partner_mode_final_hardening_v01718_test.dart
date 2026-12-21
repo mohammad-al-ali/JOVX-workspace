@@ -25,18 +25,5 @@ void main() {
     expect(push, contains("kind == 'partner_new_order'"));
     expect(push, contains("action == 'partner_orders'"));
   });
-
-  test('manual product creation inherits seller fulfillment settings', () {
-    final editor = File(
-      'lib/features/partner_mode/presentation/partner_product_editor_screen.dart',
-    ).readAsStringSync();
-    final store = File(
-      'lib/features/partner_mode/presentation/partner_store_screen.dart',
-    ).readAsStringSync();
-    expect(editor, contains("defaultFulfillment => 'pickup'"));
-    expect(editor, contains('defaultDeliveryFeeSyp'));
-    expect(editor, contains('defaultEtaMinutes'));
-    expect(store, contains('sellerSettings: sellerFor(targetSellerId)'));
-  });
 }
 

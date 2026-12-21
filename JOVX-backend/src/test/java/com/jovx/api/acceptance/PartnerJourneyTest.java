@@ -1675,6 +1675,30 @@ class PartnerJourneyTest {
         assertEquals(204,call("DELETE","/api/v1/partner/products/"+id,null,owner.access()).status());
         assertEquals(0,call("GET","/api/v1/partner/stores/"+owner.created().text("storeId")+"/products",null,owner.access()).json().size());
     }
+    @Test void aProductWithoutPointsGetsTheMinimumForItsPriceAndTypedPointsAreKeptOrRefused() throws Exception {
+        var owner=partner();
+        var omitted=productBody(12345,null,0,false,null);omitted.remove("points");
+        var created=createProduct(owner,UUID.randomUUID(),omitted);
+        assertEquals(201,created.status(),created.json().toString());String id=created.text("id");
+        assertEquals(247,created.json().path("points").asLong(),"no points sent: 2% of 12,345 rounded half up");
+        assertEquals(247,created.json().path("minimumPoints").asLong());
+        assertEquals(247,jdbc.queryForObject("SELECT points FROM products WHERE id=?",Long.class,id),"the minimum is what is stored");
+
+        var asNull=productBody(20000,null,0,false,null);asNull.put("points",null);
+        var edited=call("PUT","/api/v1/partner/products/"+id,Map.of("expectedVersion",created.json().path("version").asInt(),"product",asNull),owner.access());
+        assertEquals(200,edited.status(),edited.json().toString());
+        assertEquals(400,edited.json().path("points").asLong(),"null points: the minimum for the new price");
+        assertEquals(400,jdbc.queryForObject("SELECT points FROM products WHERE id=?",Long.class,id));
+
+        var low=call("PUT","/api/v1/partner/products/"+id,Map.of("expectedVersion",edited.json().path("version").asInt(),"product",productBody(20000,null,399,false,null)),owner.access());
+        assertEquals(400,low.status());assertEquals("POINTS_BELOW_MINIMUM",low.text("code"));
+        assertEquals(400,jdbc.queryForObject("SELECT points FROM products WHERE id=?",Long.class,id),"a refused edit changes nothing");
+        var higher=call("PUT","/api/v1/partner/products/"+id,Map.of("expectedVersion",edited.json().path("version").asInt(),"product",productBody(20000,null,900,false,null)),owner.access());
+        assertEquals(200,higher.status(),higher.json().toString());assertEquals(900,higher.json().path("points").asLong(),"typed points above the minimum are kept");
+        assertEquals(900,jdbc.queryForObject("SELECT points FROM products WHERE id=?",Long.class,id));
+        var negative=productBody(20000,null,-1,false,null);
+        assertEquals(400,createProduct(owner,UUID.randomUUID(),negative).status(),"points, when sent, are still validated");
+    }
     String named(String root,Partner owner,String name,long price,long points,Integer stock,boolean approve) throws Exception {
         var body=productBody(price,null,points,stock!=null,stock);body.put("name",name);
         var created=createProduct(owner,UUID.randomUUID(),body);assertEquals(201,created.status(),created.json().toString());

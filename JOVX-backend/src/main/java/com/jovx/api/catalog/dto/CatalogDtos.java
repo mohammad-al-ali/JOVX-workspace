@@ -8,14 +8,20 @@ import java.util.*;
 public final class CatalogDtos {
   private CatalogDtos() {}
 
-  /** memberPriceAmount null = automatic member price (decision 65). stock only when stockTracked. */
+  /**
+   * memberPriceAmount null = automatic member price (decision 65). points null = the minimum for the price
+   * (owner decision 2026-12-20: the partner types only the price). stock only when stockTracked.
+   */
   public record ProductRequest(
       @NotNull UUID categoryId,
       @NotBlank @Size(max = 200) String name,
       @Size(max = 2000) String description,
       @NotNull @Positive @Max(1_000_000_000_000L) Long priceAmount,
       @PositiveOrZero Long memberPriceAmount,
-      @NotNull @PositiveOrZero Long points,
+      @io.swagger.v3.oas.annotations.media.Schema(types = {"integer", "null"}, format = "int64", minimum = "0",
+          description = "Points the product gives. Omit or null = the minimum for the price; a value below that"
+              + " minimum is refused with POINTS_BELOW_MINIMUM.")
+      @PositiveOrZero Long points,
       @NotNull Boolean stockTracked,
       @Min(0) @Max(1_000_000) Integer stock) {}
 

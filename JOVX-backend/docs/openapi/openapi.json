@@ -19664,8 +19664,9 @@
             "minimum" : 0
           },
           "points" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64",
+            "description" : "Points the product gives. Omit or null = the minimum for the price; a value below that minimum is refused with POINTS_BELOW_MINIMUM.",
             "minimum" : 0
           },
           "stockTracked" : {
@@ -19678,7 +19679,7 @@
             "minimum" : 0
           }
         },
-        "required" : [ "categoryId", "name", "points", "priceAmount", "stockTracked" ]
+        "required" : [ "categoryId", "name", "priceAmount", "stockTracked" ]
       },
       "UpdateProductRequest" : {
         "type" : "object",

@@ -1,0 +1,374 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jovx_api_client/jovx_api_client.dart' as spring;
+import 'package:jovx_flutter_clean/core/localization/jovx_partner_catalog_strings.dart';
+import 'package:jovx_flutter_clean/core/network/jovx_api.dart' show JovxApiException;
+import 'package:jovx_flutter_clean/features/partner_mode/data/api_partner_catalog_repository.dart';
+import 'package:jovx_flutter_clean/features/partner_mode/domain/partner_catalog_repository.dart';
+import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_catalog_controller.dart';
+import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_products_screen.dart';
+
+/// In memory, like the server: it gives the automatic member price and the minimum points
+/// (2% of the price here), puts every new or edited product in review, and keeps versions.
+class _FakeCatalog implements PartnerCatalogRepository {
+  _FakeCatalog({this.hasStore = true}) {
+    products_.add(_product('p1', 'شاورما', 10000, review: PartnerReviewStatus.approved, tracked: true, stock: 5));
+  }
+
+  final bool hasStore;
+  Object? refuse;
+  final products_ = <PartnerProduct>[];
+  final created = <(String, PartnerProductDraft)>[];
+  final updated = <(int, PartnerProductDraft)>[];
+  final stocks = <int>[];
+  final images = <String>[];
+  var _n = 1;
+
+  static PartnerProduct _product(
+    String id,
+    String name,
+    int price, {
+    PartnerReviewStatus review = PartnerReviewStatus.pending,
+    bool tracked = false,
+    int? stock,
+    bool published = true,
+    int version = 1,
+    int? customMember,
+    int? points,
+    List<PartnerProductImage> images = const [],
+  }) => PartnerProduct(
+    id: id,
+    name: name,
+    description: '',
+    categoryId: 'c1',
+    categoryName: 'مطاعم',
+    price: price,
+    memberPrice: customMember ?? (price * 0.9).round(),
+    customMemberPrice: customMember != null,
+    points: points ?? price ~/ 50,
+    minimumPoints: price ~/ 50,
+    stockTracked: tracked,
+    stock: stock,
+    review: review,
+    reviewReason: '',
+    published: published,
+    visibleToMembers: review == PartnerReviewStatus.approved && published,
+    version: version,
+    images: images,
+  );
+
+  void _check() {
+    final e = refuse;
+    if (e != null) throw e;
+  }
+
+  @override
+  Future<PartnerCatalogStore?> store() async => hasStore ? const PartnerCatalogStore('s1', 'متجر الأمل') : null;
+
+  @override
+  Future<List<PartnerCatalogCategory>> categories() async => const [
+    PartnerCatalogCategory('c1', 'مطاعم'),
+    PartnerCatalogCategory('c2', 'ألبسة'),
+  ];
+
+  @override
+  Future<List<PartnerProduct>> products(String storeId) async => List.of(products_);
+
+  @override
+  Future<PartnerProduct> create(String storeId, String requestId, PartnerProductDraft d) async {
+    _check();
+    created.add((requestId, d));
+    final p = _product(
+      'p${++_n}',
+      d.name,
+      d.price,
+      tracked: d.stockTracked,
+      stock: d.stock,
+      customMember: d.memberPrice,
+      points: d.points,
+    );
+    products_.add(p);
+    return p;
+  }
+
+  @override
+  Future<PartnerProduct> update(String productId, int expectedVersion, PartnerProductDraft d) async {
+    _check();
+    updated.add((expectedVersion, d));
+    final i = products_.indexWhere((p) => p.id == productId);
+    final p = _product(productId, d.name, d.price, version: expectedVersion + 1, tracked: d.stockTracked, stock: d.stock);
+    products_[i] = p;
+    return p;
+  }
+
+  @override
+  Future<PartnerProduct> setStock(String productId, int stock) async {
+    _check();
+    stocks.add(stock);
+    final i = products_.indexWhere((p) => p.id == productId);
+    final old = products_[i];
+    return products_[i] = _product(old.id, old.name, old.price, review: old.review, tracked: true, stock: stock);
+  }
+
+  @override
+  Future<PartnerProduct> setPublished(String productId, bool published) async {
+    _check();
+    final i = products_.indexWhere((p) => p.id == productId);
+    final old = products_[i];
+    return products_[i] = _product(old.id, old.name, old.price, review: old.review, published: published);
+  }
+
+  @override
+  Future<void> delete(String productId) async {
+    _check();
+    products_.removeWhere((p) => p.id == productId);
+  }
+
+  @override
+  Future<PartnerProduct> addImage(String productId, String filePath) async {
+    _check();
+    images.add(filePath);
+    final i = products_.indexWhere((p) => p.id == productId);
+    final old = products_[i];
+    return products_[i] = _product(
+      old.id,
+      old.name,
+      old.price,
+      images: [PartnerProductImage(id: 'i${images.length}', position: 0, url: 'https://x.test/i.jpg')],
+    );
+  }
+
+  @override
+  Future<PartnerProduct> removeImage(String productId, String imageId) async {
+    final i = products_.indexWhere((p) => p.id == productId);
+    final old = products_[i];
+    return products_[i] = _product(old.id, old.name, old.price);
+  }
+}
+
+void main() {
+  test('the server\'s product is carried over: review state, member price, points, images in order', () {
+    final p = productFromView(
+      const spring.ProductView(
+        id: 'p1',
+        name: ' كنزة ',
+        categoryId: 'c1',
+        categoryName: 'ألبسة',
+        priceAmount: 50000,
+        customMemberPrice: true,
+        memberPriceAmount: 40000,
+        minimumPoints: 1000,
+        points: 1500,
+        stockTracked: true,
+        stock: 0,
+        reviewStatus: spring.ProductViewReviewStatus.rejected,
+        reviewReason: 'صورة غير واضحة',
+        published: true,
+        visibleToMembers: false,
+        version: 3,
+        images: [
+          spring.ImageView(id: 'b', position: 1, url: 'https://x.test/b.jpg'),
+          spring.ImageView(id: 'a', position: 0, url: 'https://x.test/a.jpg'),
+          spring.ImageView(id: 'c', position: 2, url: ' '),
+        ],
+      ),
+    );
+    expect(p.name, 'كنزة');
+    expect(p.review, PartnerReviewStatus.rejected);
+    expect(p.reviewReason, 'صورة غير واضحة');
+    expect(p.memberPrice, 40000);
+    expect(p.customMemberPrice, isTrue);
+    expect(p.points, 1500);
+    expect(p.minimumPoints, 1000);
+    expect(p.outOfStock, isTrue);
+    expect(p.version, 3);
+    expect(p.images.map((i) => i.id), ['a', 'b'], reason: 'blank urls dropped, position order');
+  });
+
+  group('PartnerCatalogController', () {
+    test('loads the store and its products; no store means no products', () async {
+      final c = PartnerCatalogController(repository: _FakeCatalog());
+      await c.load();
+      expect(c.data.value!.store!.name, 'متجر الأمل');
+      expect(c.data.value!.products.single.name, 'شاورما');
+      final none = PartnerCatalogController(repository: _FakeCatalog(hasStore: false));
+      await none.load();
+      expect(none.data.value!.store, isNull);
+      expect(none.data.value!.products, isEmpty);
+      c.dispose();
+      none.dispose();
+    });
+
+    test('a new product is shown with what the server answered, sent with one request id', () async {
+      final repo = _FakeCatalog();
+      final c = PartnerCatalogController(repository: repo);
+      await c.load();
+      final made = await c.create('rid-1', const PartnerProductDraft(name: 'عصير', categoryId: 'c1', price: 5000));
+      expect(made.review, PartnerReviewStatus.pending);
+      expect(c.data.value!.products.map((p) => p.name), ['شاورما', 'عصير']);
+      expect(repo.created.single.$1, 'rid-1');
+      expect(repo.created.single.$2.memberPrice, isNull, reason: 'the phone never computes the member price');
+      expect(repo.created.single.$2.points, isNull, reason: 'nor the points');
+      c.dispose();
+    });
+
+    test('an edit sends the version it was opened at and replaces the product', () async {
+      final repo = _FakeCatalog();
+      final c = PartnerCatalogController(repository: repo);
+      await c.load();
+      final before = c.data.value!.products.single;
+      await c.update(before, const PartnerProductDraft(name: 'شاورما كبيرة', categoryId: 'c1', price: 12000));
+      expect(repo.updated.single.$1, before.version);
+      expect(c.data.value!.products.single.name, 'شاورما كبيرة');
+      c.dispose();
+    });
+
+    test('stock, show/hide and delete', () async {
+      final repo = _FakeCatalog();
+      final c = PartnerCatalogController(repository: repo);
+      await c.load();
+      await c.setStock('p1', 9);
+      expect(c.data.value!.products.single.stock, 9);
+      await c.setPublished('p1', false);
+      expect(c.data.value!.products.single.published, isFalse);
+      await c.delete('p1');
+      expect(c.data.value!.products, isEmpty);
+      c.dispose();
+    });
+
+    test('a refusal reaches the caller as an Arabic sentence and the list is unchanged', () async {
+      final repo = _FakeCatalog();
+      final c = PartnerCatalogController(repository: repo);
+      await c.load();
+      repo.refuse = JovxApiException('POINTS_BELOW_MINIMUM', status: 400);
+      Object? caught;
+      try {
+        await c.create('r', const PartnerProductDraft(name: 'x', categoryId: 'c1', price: 100, points: 0));
+      } catch (e) {
+        caught = e;
+      }
+      expect(partnerCatalogErrorText(caught!), JovxPartnerCatalogStrings.errors['POINTS_BELOW_MINIMUM']);
+      expect(c.data.value!.products, hasLength(1));
+      expect(partnerCatalogErrorText(JovxApiException('NEW', status: 500)), JovxPartnerCatalogStrings.unknownError);
+      expect(partnerCatalogErrorText(JovxApiException('X', status: 413)), JovxPartnerCatalogStrings.errors['IMAGE_TOO_LARGE']);
+      c.dispose();
+    });
+  });
+
+  group('the products tab', () {
+    Future<_FakeCatalog> open(WidgetTester tester, _FakeCatalog repo) async {
+      await tester.binding.setSurfaceSize(const Size(390, 1400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final c = PartnerCatalogController(repository: repo)..load();
+      addTearDown(c.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: PartnerProductsScreen(controller: c, pickImage: () async => '/tmp/photo.jpg'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return repo;
+    }
+
+    testWidgets('shows the products with price, member price and review state', (tester) async {
+      await open(tester, _FakeCatalog());
+      expect(find.text('شاورما'), findsOneWidget);
+      expect(find.text(JovxPartnerCatalogStrings.review['approved']!), findsOneWidget);
+      expect(find.byKey(const Key('products-count')), findsOneWidget);
+      expect(find.byKey(const ValueKey('product-state-p1')), findsOneWidget);
+    });
+
+    testWidgets('an account without a store sees why, and no add button', (tester) async {
+      await open(tester, _FakeCatalog(hasStore: false));
+      expect(find.text(JovxPartnerCatalogStrings.noStore), findsOneWidget);
+      expect(find.byKey(const Key('product-add')), findsNothing);
+    });
+
+    testWidgets('add: only the price is required; member price and points are left to the server', (tester) async {
+      final repo = await open(tester, _FakeCatalog());
+      await tester.tap(find.byKey(const Key('product-add')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('product-save')));
+      await tester.pumpAndSettle();
+      expect(repo.created, isEmpty, reason: 'name, category and price are required');
+
+      await tester.enterText(find.byKey(const Key('product-name')), 'برغر');
+      await tester.tap(find.byKey(const Key('product-category')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('مطاعم').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('product-price')), '25000');
+      await tester.tap(find.byKey(const Key('product-save')));
+      await tester.pumpAndSettle();
+
+      final (requestId, draft) = repo.created.single;
+      expect(requestId, isNotEmpty);
+      expect(draft.name, 'برغر');
+      expect(draft.price, 25000);
+      expect(draft.memberPrice, isNull);
+      expect(draft.points, isNull);
+      expect(find.text('برغر'), findsOneWidget);
+      expect(find.text(JovxPartnerCatalogStrings.savedForReview), findsOneWidget);
+      expect(find.text(JovxPartnerCatalogStrings.review['pending']!), findsOneWidget);
+    });
+
+    testWidgets('a refusal stays in the form with the Arabic reason', (tester) async {
+      final repo = await open(tester, _FakeCatalog());
+      repo.refuse = JovxApiException('MEMBER_PRICE_BELOW_MINIMUM_DISCOUNT', status: 400);
+      await tester.tap(find.byKey(const Key('product-add')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('product-name')), 'برغر');
+      await tester.tap(find.byKey(const Key('product-category')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ألبسة').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('product-price')), '1000');
+      await tester.enterText(find.byKey(const Key('product-member-price')), '999');
+      await tester.tap(find.byKey(const Key('product-save')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('product-error')), findsOneWidget);
+      expect(find.text(JovxPartnerCatalogStrings.errors['MEMBER_PRICE_BELOW_MINIMUM_DISCOUNT']!), findsOneWidget);
+    });
+
+    testWidgets('stock is edited without the review warning, and delete asks first', (tester) async {
+      final repo = await open(tester, _FakeCatalog());
+      await tester.tap(find.byKey(const ValueKey('product-menu-p1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(JovxPartnerCatalogStrings.editStock));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('stock-field')), '12');
+      await tester.tap(find.byKey(const Key('stock-save')));
+      await tester.pumpAndSettle();
+      expect(repo.stocks, [12]);
+
+      await tester.tap(find.byKey(const ValueKey('product-menu-p1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(JovxPartnerCatalogStrings.delete));
+      await tester.pumpAndSettle();
+      expect(find.text(JovxPartnerCatalogStrings.deleteBody('شاورما')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('delete-confirm')));
+      await tester.pumpAndSettle();
+      expect(repo.products_, isEmpty);
+      expect(find.text(JovxPartnerCatalogStrings.empty), findsOneWidget);
+    });
+
+    testWidgets('edit: images are added after saving; the picked file goes to the server', (tester) async {
+      final repo = await open(tester, _FakeCatalog());
+      await tester.tap(find.byKey(const ValueKey('product-menu-p1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(JovxPartnerCatalogStrings.edit));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('product-image-add')));
+      await tester.tap(find.byKey(const Key('product-image-add')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(repo.images, ['/tmp/photo.jpg']);
+    });
+  });
+}

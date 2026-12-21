@@ -55,7 +55,6 @@ void main() {
   test('every other partner call fails cleanly with the Arabic message, before any request', () async {
     final repository = PartnerRepository(api: legacy, sessions: sessions);
     expect(await code(repository.profile), 'FEATURE_NOT_MIGRATED');
-    expect(await code(repository.weeklyActivity), 'FEATURE_NOT_MIGRATED');
     expect(requests, 0);
     expect(sessions.stored, isNotNull, reason: 'the session survives a screen that has not moved');
     expect(

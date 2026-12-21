@@ -14,22 +14,4 @@ void main() {
     expect(edge, contains("body.member_price_syp===null"));
     expect(edge, contains('next.member_price_syp=defaultMemberPrice(product.seller_id,next.list_price_syp)'));
   });
-
-  test('product editor preserves hidden fulfillment settings', () {
-    final editor = File(
-      'lib/features/partner_mode/presentation/partner_product_editor_screen.dart',
-    ).readAsStringSync();
-    expect(editor, contains('existingFulfillment'));
-    expect(editor, contains('existingDeliveryFeeSyp'));
-    expect(editor, contains("لا توجد تغييرات للحفظ"));
-    expect(editor, contains('حفظ التعديلات'));
-  });
-
-  test('partner store explains the review pipeline clearly', () {
-    final store = File(
-      'lib/features/partner_mode/presentation/partner_store_screen.dart',
-    ).readAsStringSync();
-    expect(store, contains('بانتظار مراجعة الإدارة'));
-    expect(store, contains('لن يظهر للعملاء حتى يتم اعتماده'));
-  });
 }

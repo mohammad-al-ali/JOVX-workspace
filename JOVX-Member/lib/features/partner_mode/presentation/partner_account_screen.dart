@@ -4,17 +4,20 @@ import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_typography.dart';
 import '../../../core/localization/jovx_partner_home_strings.dart';
+import '../../../core/localization/jovx_partner_store_strings.dart';
 import '../../../core/widgets/jovx_member_bar.dart';
 import 'partner_home_controller.dart';
 
-/// The partner's account page. For now: who is signed in, and sign-out. The profile
-/// (contact phone, stores) arrives with its own screens.
+/// The partner's account page: who is signed in, the owner's way into «متجري», and sign-out.
 class PartnerAccountScreen extends StatelessWidget {
-  const PartnerAccountScreen({super.key, required this.controller, required this.onSignOut, required this.signingOut});
+  const PartnerAccountScreen({super.key, required this.controller, required this.onSignOut, required this.signingOut, this.onOpenStore});
 
   final PartnerHomeController controller;
   final VoidCallback onSignOut;
   final bool signingOut;
+
+  /// Opens «متجري»; shown to the owner only (the server refuses others).
+  final VoidCallback? onOpenStore;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -65,6 +68,25 @@ class PartnerAccountScreen extends StatelessWidget {
                 ],
               ),
             ),
+            if (onOpenStore != null && (header?.owner ?? false)) ...[
+              const SizedBox(height: 12),
+              Material(
+                color: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(JovxRadii.lg),
+                  side: const BorderSide(color: JovxColors.lightGray),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  key: const Key('partner-open-store'),
+                  leading: const Icon(Icons.store_mall_directory_outlined, color: JovxColors.emerald),
+                  title: const Text(JovxPartnerStoreStrings.accountEntry),
+                  subtitle: const Text(JovxPartnerStoreStrings.accountEntrySubtitle),
+                  trailing: const Icon(Icons.chevron_left_rounded),
+                  onTap: onOpenStore,
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             OutlinedButton.icon(
               key: const Key('partner-sign-out'),
