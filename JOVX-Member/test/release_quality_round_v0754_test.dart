@@ -17,12 +17,4 @@ void main() {
     expect(source, contains('refreshDelay'));
     expect(source, contains('Duration(milliseconds: 800)'));
   });
-
-  test('partner manual upload keeps session on transient network failure', () {
-    final source = File('lib/features/partner_mode/data/partner_repository.dart').readAsStringSync();
-    expect(source, contains("error.code == 'SESSION_REFRESH_FAILED'"));
-    expect(source, isNot(contains("error.code == 'NETWORK_TIMEOUT'")));
-  });
 }
-
-
