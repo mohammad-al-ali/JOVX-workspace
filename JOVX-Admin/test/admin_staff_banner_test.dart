@@ -11,7 +11,7 @@ void main() {
   testWidgets(
     'banner follows signed-in identity and never shows another staff name',
     (tester) async {
-      for (final focus in AdminFocus.values) {
+      for (final focus in AdminFocus.values.where((f) => f.showsBanner)) {
         await showWorkspace(
           tester,
           DashboardScreen(
@@ -30,6 +30,21 @@ void main() {
       }
     },
   );
+  testWidgets('the grocery account has no banner while grocery is hidden', (tester) async {
+    expect(AdminFocus.grocery.showsBanner, isFalse);
+    await showWorkspace(
+      tester,
+      DashboardScreen(
+        repository: FocusLoginFixture(),
+        capabilities: AdminCapabilities.forRole('super_admin'),
+        focus: AdminFocus.grocery,
+        active: false,
+      ),
+    );
+    expect(find.byType(AdminStaffBanner), findsNothing);
+    expect(find.text('متابعة طلبات دكان الحارة'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
   testWidgets('no assigned identity has no staff banner', (tester) async {
     await showWorkspace(
       tester,

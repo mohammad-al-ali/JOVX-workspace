@@ -168,8 +168,10 @@ class DashboardScreenState extends State<DashboardScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        AdminStaffBanner(focus: widget.focus!),
-                        const SizedBox(height: 8),
+                        if (widget.focus!.showsBanner) ...[
+                          AdminStaffBanner(focus: widget.focus!),
+                          const SizedBox(height: 8),
+                        ],
                         if (widget.onOpenDestination != null)
                           Wrap(
                             spacing: 8,

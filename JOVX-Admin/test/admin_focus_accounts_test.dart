@@ -142,7 +142,10 @@ void main() {
         for (final section in HomeWorkSection.values) {
           expect(find.widgetWithText(ChoiceChip, section.label), findsNothing);
         }
-        expect(find.textContaining('مسؤول ${focus.username}'), findsOneWidget);
+        expect(
+          find.textContaining('مسؤول ${focus.username}'),
+          focus.showsBanner ? findsOneWidget : findsNothing,
+        );
         await tester.pumpWidget(const SizedBox());
       }
     },

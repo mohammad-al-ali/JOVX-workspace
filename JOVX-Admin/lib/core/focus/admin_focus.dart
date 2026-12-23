@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../access/admin_feature_visibility.dart';
 import '../navigation/admin_destination.dart';
 import '../theme/admin_tokens.dart';
 
@@ -13,6 +14,11 @@ enum AdminFocus {
   const AdminFocus(this.wire, this.username, this.label);
   final String wire, username, label;
   bool get isFullAdministrator => this == administratorOne || this == administratorTwo;
+
+  /// The welcome banner names the account's section, so it goes while that
+  /// section is hidden.
+  bool get showsBanner => this != grocery || AdminFeatureVisibility.grocery;
+
   static AdminFocus? parse(String value) =>
       values.where((v) => v.wire == value).firstOrNull;
   bool highlightsRoot(AdminRootSection root) =>
