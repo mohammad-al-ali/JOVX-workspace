@@ -15,6 +15,7 @@ import '../cards/cards_screen.dart';
 import '../members/members_screen.dart';
 import '../admin_notifications/presentation/admin_notifications_screen.dart';
 import '../partners/partners_screen.dart';
+import '../product_review/presentation/product_review_screen.dart';
 import '../points/points_control_screen.dart';
 import '../rewards/rewards_admin_screen.dart';
 import '../store/store_admin_screen.dart';
@@ -109,6 +110,7 @@ class AdminDestinationPageFactory {
           AdminDestinationRegistry.titleOf(intent.destination),
           PartnersScreen(
             repository: repository,
+            canReviewProducts: capabilities.allows(AdminCapability.storeCatalog),
             initialStatus: intent.payload['initial_status'] is String
                 ? intent.payload['initial_status'] as String
                 : '',
@@ -125,15 +127,7 @@ class AdminDestinationPageFactory {
           ),
         );
       case AdminDestinationId.storeReview:
-        return _framed(
-          'مراجعة منتجات $storeTitle',
-          StoreAdminScreen(
-            repository: repository,
-            role: role,
-            section: section,
-            initialTabIndex: 1,
-          ),
-        );
+        return const ProductReviewScreen();
       case AdminDestinationId.storeInventory:
         return _framed(
           'مخزون $storeTitle',
@@ -141,7 +135,7 @@ class AdminDestinationPageFactory {
             repository: repository,
             role: role,
             section: section,
-            initialTabIndex: 2,
+            initialTabIndex: 1,
           ),
         );
       case AdminDestinationId.points:

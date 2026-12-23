@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_admin_flutter/core/access/admin_capabilities.dart';
 import 'package:jovx_admin_flutter/core/focus/admin_focus.dart';
@@ -6,9 +7,11 @@ import 'package:jovx_admin_flutter/core/navigation/admin_destination.dart';
 import 'package:jovx_admin_flutter/features/commerce/commerce_hub_screen.dart';
 import 'package:jovx_admin_flutter/features/dashboard/dashboard_screen.dart';
 import 'package:jovx_admin_flutter/features/dashboard/home_work_controller.dart';
+import 'package:jovx_admin_flutter/features/product_review/product_review_providers.dart';
 import 'package:jovx_admin_flutter/features/store/jovx_product_editor_screen.dart';
 
 import 'features/support/support_fakes.dart';
+import 'support/fake_product_review.dart';
 import 'admin_commerce_phase3_test.dart';
 
 class SeparateStoreFixture extends CommerceWorkspaceFixture {
@@ -98,7 +101,8 @@ void main() {
     expect(find.text('قهوة عربية'), findsOneWidget);
     expect(find.text('إبريق شاي'), findsNothing);
     expect(find.text('إضافة منتج بالنقاط'), findsNothing);
-    expect(find.text('مراجعة منتجات الشركاء'), findsOneWidget);
+    // Review moved to its own screen; the legacy store screen has no tab for it.
+    expect(find.text('مراجعة منتجات الشركاء'), findsNothing);
     await tester.tap(find.text('إضافة منتج للمتجر العام'));
     await tester.pumpAndSettle();
     expect(
@@ -127,7 +131,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     for (final focus in [AdminFocus.pointsStore, AdminFocus.commerce]) {
       await tester.pumpWidget(
-        MaterialApp(
+        ProviderScope(overrides: [productReviewRepositoryProvider.overrideWithValue(FakeProductReview())], child: MaterialApp(
           home: MediaQuery(
             data: const MediaQueryData(
               size: Size(320, 900),
@@ -146,7 +150,7 @@ void main() {
               ),
             ),
           ),
-        ),
+        )),
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);

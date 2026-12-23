@@ -11,6 +11,7 @@ import 'package:jovx_admin_flutter/features/partner_registration/partner_registr
 import 'package:jovx_admin_flutter/features/partners/partners_screen.dart';
 import 'package:jovx_admin_flutter/features/partners_list/domain/partners_list.dart';
 import 'package:jovx_admin_flutter/features/partners_list/partners_list_providers.dart';
+import 'package:jovx_admin_flutter/features/product_review/product_review_providers.dart';
 import 'package:jovx_admin_flutter/features/store/store_admin_screen.dart';
 import 'package:jovx_admin_flutter/features/store/jovx_product_editor_screen.dart';
 import 'package:jovx_admin_flutter/features/grocery/grocery_admin_screen.dart';
@@ -18,6 +19,7 @@ import 'package:jovx_admin_flutter/widgets/admin_catalog_browser.dart';
 import 'package:jovx_admin_flutter/features/support/support_providers.dart';
 import 'admin_membership_phase2_test.dart';
 import 'features/support/support_fakes.dart';
+import 'support/fake_product_review.dart';
 
 /// The Spring partners list, recording its calls in the fixture's `calls`.
 class CommerceWorkspaceFixture extends MemberWorkspaceFixture implements PartnersListRepository {
@@ -89,12 +91,6 @@ class CommerceWorkspaceFixture extends MemberWorkspaceFixture implements Partner
             {'id': 'jovx', 'seller_type': 'jovx', 'status': 'active'},
           ],
         };
-  }
-
-  @override
-  Future<Map<String, dynamic>> productReview() async {
-    calls.add('review');
-    return {'pending': [], 'history': [], 'rejected': []};
   }
 
   @override
@@ -214,6 +210,7 @@ Future<void> showWorkspace(WidgetTester tester, Widget child) async {
         ),
         partnerRegistrationRepositoryProvider.overrideWithValue(_NoRegistration()),
         adminSupportRepositoryProvider.overrideWithValue(FakeAdminSupportRepository()),
+        productReviewRepositoryProvider.overrideWithValue(FakeProductReview()),
       ],
       child: MaterialApp(
         theme: buildAdminTheme(),
@@ -254,9 +251,6 @@ void main() {
     await key.currentState!.refresh();
     await tester.pumpAndSettle();
     expect(repo.calls.where((v) => v == 'store').length, 2);
-    await tester.tap(find.text('مراجعة منتجات الشركاء'));
-    await tester.pumpAndSettle();
-    expect(repo.calls.last, 'review');
     await tester.tap(find.text('المخزون'));
     await tester.pumpAndSettle();
     expect(repo.calls.last, 'inventory');
@@ -385,7 +379,7 @@ void main() {
       final repo = CommerceWorkspaceFixture();
       await showWorkspace(
         tester,
-        StoreAdminScreen(repository: repo, role: 'admin', initialTabIndex: 2),
+        StoreAdminScreen(repository: repo, role: 'admin', initialTabIndex: 1),
       );
       await tester.tap(find.text('إبريق شاي'));
       await tester.pumpAndSettle();

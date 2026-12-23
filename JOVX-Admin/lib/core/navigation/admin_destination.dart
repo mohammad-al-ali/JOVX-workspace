@@ -330,7 +330,7 @@ class AdminDestinationRegistry {
       AdminDestinationId.membershipRenewals => 'طلبات التجديد',
       AdminDestinationId.partners => 'الشركاء',
       AdminDestinationId.storeProducts => 'كتالوج المتجر',
-      AdminDestinationId.storeReview => 'مراجعة منتجات المتجر',
+      AdminDestinationId.storeReview => 'مراجعة منتجات الشركاء',
       AdminDestinationId.storeInventory => 'مخزون المتجر',
       AdminDestinationId.points => 'النقاط والمهمات',
       AdminDestinationId.dailyRewards => 'امسح واربح',

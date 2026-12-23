@@ -89,18 +89,6 @@ void main() {
     expect(find.text('36,000 ل.س'), findsOneWidget);
   });
 
-  imageTest('review queue uses whole SYP and exposes product review', (tester) async {
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: StoreAdminScreen(repository: repository, role: 'super_admin', initialTabIndex: 1))));
-    await tester.pumpAndSettle();
-    expect(find.text('عام 240,000 ل.س'), findsOneWidget);
-    expect(find.text('عضو 204,000 ل.س'), findsOneWidget);
-    expect(find.text('التوفير 36,000 ل.س'), findsOneWidget);
-    await tester.ensureVisible(find.byTooltip('عرض المنتج'));
-    await tester.tap(find.byTooltip('عرض المنتج'));
-    await tester.pumpAndSettle();
-    expect(find.byType(StoreProductReviewScreen), findsOneWidget);
-  });
-
   imageTest('internal store editor keeps product prices in whole SYP fields', (tester) async {
     await tester.pumpWidget(MaterialApp(home: JovxProductEditorScreen(
       repository: repository, sellerId: 'internal-test-contract', initialProduct: {...product, 'images': []},
@@ -125,9 +113,6 @@ class _StoreRepository implements AdminRepository {
       'seller_type': 'partner', 'name': 'محمصة فرحان', 'status': 'active',
     }],
   };
-
-  @override
-  Future<Map<String, dynamic>> productReview() async => {'pending': [product], 'rejected': [], 'history': []};
 
   @override
   Future<Map<String, dynamic>> inventory({String section = 'all'}) async => {'products': []};

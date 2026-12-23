@@ -208,6 +208,7 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
     0 => PartnersScreen(
       key: partnersKey,
       repository: widget.repository,
+      canReviewProducts: widget.capabilities.allows(AdminCapability.storeCatalog),
     ),
     4 => const PartnerTiersScreen(),
     5 => const StoreCategoriesScreen(),

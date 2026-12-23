@@ -361,22 +361,6 @@ class AdminRepository {
   );
   Future<Map<String, dynamic>> productReview() =>
       api.function('admin-product-review');
-  Future<void> reviewProduct(
-    String id,
-    String action, {
-    String note = '',
-  }) async {
-    await api.function(
-      'admin-product-review',
-      method: 'POST',
-      body: {
-        'action': action,
-        'product_id': id,
-        if (note.trim().isNotEmpty) 'note': note.trim(),
-      },
-    );
-  }
-
   Future<Map<String, dynamic>> accountDeletions({String status = 'pending'}) =>
       api.function('admin-account-deletions', query: {'status': status});
 

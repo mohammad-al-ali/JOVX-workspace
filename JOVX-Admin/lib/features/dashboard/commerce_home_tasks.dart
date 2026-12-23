@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../renewal_requests/domain/renewal_request.dart';
 import '../renewal_requests/presentation/renewal_request_providers.dart';
+import '../product_review/domain/product_review.dart';
+import '../product_review/presentation/product_review_strings.dart';
+import '../product_review/product_review_providers.dart';
 import '../../core/access/admin_feature_visibility.dart';
 import 'home_task_strings.dart';
 import '../../core/focus/admin_focus.dart';
@@ -35,12 +38,15 @@ bool _isShown(CommerceTaskSource source) => switch (source) {
 
 /// Independent reads: a rewards outage must not hide pending product reviews.
 class CommerceTasksController extends ChangeNotifier {
-  CommerceTasksController(this.repository, this.capabilities, {this.focus = AdminFocus.commerce, this.renewals});
+  CommerceTasksController(this.repository, this.capabilities,
+      {this.focus = AdminFocus.commerce, this.renewals, this.productReview});
   final AdminFocus focus;
   final AdminRepository repository;
   /// Pending renewal requests on Spring; read lazily so a missing scope only
   /// fails this one source.
   final RenewalRequestRepository Function()? renewals;
+  /// Partner products waiting for review, on Spring; read lazily like [renewals].
+  final ProductReviewRepository Function()? productReview;
   final AdminCapabilities capabilities;
   final data = <CommerceTaskSource, Map<String, dynamic>>{};
   final errors = <CommerceTaskSource, String>{};
@@ -104,7 +110,7 @@ class CommerceTasksController extends ChangeNotifier {
   Future<void> _load(CommerceTaskSource source) async {
     try {
       final result = await switch (source) {
-        CommerceTaskSource.review => repository.productReview(),
+        CommerceTaskSource.review => _pendingReviews(),
         CommerceTaskSource.inventory => repository.inventory(section: focus.isFullAdministrator ? 'all' : 'general'),
         CommerceTaskSource.videos => repository.adsOverview(),
         CommerceTaskSource.scratch => repository.dailyRewardsOverview(),
@@ -118,8 +124,19 @@ class CommerceTasksController extends ChangeNotifier {
       data[source] = result;
       errors.remove(source);
     } catch (e) {
-      if (!_disposed) errors[source] = e is AdminApiException ? adminErrorText(e) : 'تعذر تحميل هذه المهام.';
+      if (!_disposed) {
+        errors[source] = e is AdminApiException
+            ? adminErrorText(e)
+            : e is ProductReviewException
+            ? ProductReviewStrings.loadFailure(e.reason)
+            : 'تعذر تحميل هذه المهام.';
+      }
     }
+  }
+
+  Future<Map<String, dynamic>> _pendingReviews() async {
+    final rows = await productReview!().list(ProductReviewStatus.pending);
+    return {'pending': [for (final row in rows) {'id': row.id, 'name': row.name, 'seller_name': row.storeName}]};
   }
 
   Future<Map<String, dynamic>> _pendingRenewals() async {
@@ -178,7 +195,9 @@ class CommerceHomeTasksState extends State<CommerceHomeTasks> {
   void initState() {
     super.initState();
     controller = CommerceTasksController(widget.repository, widget.capabilities, focus: widget.focus,
-        renewals: () => ProviderScope.containerOf(context, listen: false).read(renewalRequestRepositoryProvider))..addListener(_changed);
+        renewals: () => ProviderScope.containerOf(context, listen: false).read(renewalRequestRepositoryProvider),
+        productReview: () => ProviderScope.containerOf(context, listen: false).read(productReviewRepositoryProvider))
+      ..addListener(_changed);
     controller.refresh();
   }
   void _changed() { if (mounted) setState(() {}); }

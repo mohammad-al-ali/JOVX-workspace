@@ -24,6 +24,8 @@ import 'partner_topup_requests_screen.dart';
 import '../partner_ratings/presentation/partner_ratings_moderation_screen.dart';
 import '../partner_logo_review/presentation/logo_review_screen.dart';
 import '../partner_logo_review/presentation/logo_review_strings.dart';
+import '../product_review/presentation/product_review_screen.dart';
+import '../product_review/presentation/product_review_strings.dart';
 import '../partner_ratings/presentation/partner_ratings_strings.dart';
 import '../partner_ratings/presentation/rating_reasons_screen.dart';
 
@@ -43,9 +45,13 @@ class PartnersScreen extends StatefulWidget {
   /// The list's data source (Spring); defaults to the one in the provider scope.
   final PartnersListRepository? partnersList;
 
+  /// Shows the entry to the partner product review; the server still decides.
+  final bool canReviewProducts;
+
   const PartnersScreen({
     super.key,
     required this.repository,
+    this.canReviewProducts = false,
     this.initialStatus = '',
     this.registration,
     this.partnersList,
@@ -646,6 +652,13 @@ class PartnersScreenState extends State<PartnersScreen> {
             icon: const Icon(Icons.image_search_outlined),
             label: const Text(LogoReviewStrings.entry),
           ),
+          if (widget.canReviewProducts)
+            OutlinedButton.icon(
+              key: const Key('open-product-review'),
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProductReviewScreen())),
+              icon: const Icon(Icons.rate_review_outlined),
+              label: const Text(ProductReviewStrings.entry),
+            ),
           Row(children: [
             Expanded(child: OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PartnerRatingsModerationScreen())), icon: const Icon(Icons.star_outline_rounded), label: Text(_ratingsStrings.entryRatings))),
             const SizedBox(width: 8),

@@ -24,6 +24,8 @@ import 'admin_home_phase1_test.dart';
 import 'admin_rewards_phase4_test.dart';
 import 'features/support/support_fakes.dart';
 import 'support/fake_renewal_requests.dart';
+import 'package:jovx_admin_flutter/features/product_review/product_review_providers.dart';
+import 'support/fake_product_review.dart';
 
 const _unavailable = 'هذه الوجهة غير متاحة ضمن صلاحيات الحساب.';
 
@@ -213,6 +215,7 @@ void main() {
           renewalRequestRepositoryProvider.overrideWithValue(
             FakeRenewalRequests(),
           ),
+          productReviewRepositoryProvider.overrideWithValue(FakeProductReview()),
         ],
         child: MaterialApp(
           theme: buildAdminTheme(),

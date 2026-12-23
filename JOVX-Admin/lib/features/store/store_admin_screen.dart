@@ -1,5 +1,4 @@
 import '../../core/state/coalesced_refresh.dart';
-import '../../widgets/admin_editor_scope.dart';
 import 'order_actions.dart';
 import 'dart:async';
 
@@ -48,8 +47,7 @@ class StoreAdminScreenState extends State<StoreAdminScreen> {
   @override
   void initState() {
     super.initState();
-    selected = canManage ? widget.initialTabIndex.clamp(0, 2) : 0;
-    if (widget.section == 'points' && selected == 1) selected = 0;
+    selected = canManage ? widget.initialTabIndex.clamp(0, 1) : 0;
     unawaited(load());
   }
 
@@ -57,8 +55,7 @@ class StoreAdminScreenState extends State<StoreAdminScreen> {
   void didUpdateWidget(covariant StoreAdminScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialTabIndex != widget.initialTabIndex) {
-      selected = canManage ? widget.initialTabIndex.clamp(0, 2) : 0;
-      if (widget.section == 'points' && selected == 1) selected = 0;
+      selected = canManage ? widget.initialTabIndex.clamp(0, 1) : 0;
       unawaited(load());
     }
   }
@@ -67,7 +64,6 @@ class StoreAdminScreenState extends State<StoreAdminScreen> {
     try {
       final data = await switch (index) {
         0 => widget.repository.store(section: widget.section),
-        1 => widget.repository.productReview(),
         _ => widget.repository.inventory(section: widget.section),
       };
       if (!mounted) return;
@@ -110,11 +106,7 @@ class StoreAdminScreenState extends State<StoreAdminScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: Row(
               children: [
-                for (final entry in {
-                  0: 'المنتجات',
-                  if (widget.section != 'points') 1: 'مراجعة منتجات الشركاء',
-                  2: 'المخزون',
-                }.entries)
+                for (final entry in const {0: 'المنتجات', 1: 'المخزون'}.entries)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 6),
                     child: ChoiceChip(
@@ -156,11 +148,6 @@ class StoreAdminScreenState extends State<StoreAdminScreen> {
                       section: widget.section,
                       repository: widget.repository,
                       role: widget.role,
-                      data: data,
-                      onRefresh: load,
-                    ),
-                    1 => _ReviewTab(
-                      repository: widget.repository,
                       data: data,
                       onRefresh: load,
                     ),
@@ -424,308 +411,6 @@ class _ProductsTab extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-class _ReviewTab extends StatelessWidget {
-  final AdminRepository repository;
-  final Map<String, dynamic> data;
-  final Future<void> Function() onRefresh;
-  const _ReviewTab({
-    required this.repository,
-    required this.data,
-    required this.onRefresh,
-  });
-
-  List<String> warnings(Map<String, dynamic> p) =>
-      (p['review_warnings'] as List? ?? const [])
-          .map((e) => e.toString())
-          .where((e) => e.isNotEmpty)
-          .toList();
-
-  String fulfillmentLabel(String value) => switch (value) {
-    'pickup' => 'استلام',
-    'delivery' => 'طريقة تسليم سابقة',
-    'both' => 'طريقة تسليم سابقة',
-    'digital' => 'رقمي',
-    _ => value.isEmpty ? '—' : value,
-  };
-
-  String warningLabel(String value) => switch (value) {
-    'missing_image' => 'بدون صورة',
-    'stock_zero' => 'المخزون صفر',
-    'delivery_disabled' => 'طريقة التسليم السابقة غير متاحة',
-    'pickup_disabled' => 'الاستلام غير مفعّل',
-    _ => value,
-  };
-
-  bool hasBlockingWarning(Map<String, dynamic> p) {
-    final w = warnings(p).toSet();
-    return w.contains('delivery_disabled') ||
-        w.contains('pickup_disabled') ||
-        const {'delivery', 'both'}.contains(s(p['fulfillment']));
-  }
-
-  Widget productImage(Map<String, dynamic> p) {
-    return StoreProductThumbnail(product: p, size: 82);
-  }
-
-  Future<void> reject(BuildContext context, Map<String, dynamic> p) async {
-    final reason = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AdminEditorScope(controllers: [reason], child: AlertDialog(
-        title: const Text('رفض المنتج'),
-        content: TextField(
-          controller: reason,
-          minLines: 2,
-          maxLines: 4,
-          decoration: const InputDecoration(
-            labelText: 'سبب الرفض',
-            hintText: 'اكتب سببًا واضحًا ليستطيع الشريك إصلاح المنتج.',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('رجوع'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('رفض'),
-          ),
-        ],
-      )),
-    );
-    if (ok != true || !context.mounted) return;
-    try {
-      await repository.reviewProduct(s(p['id']), 'reject', note: reason.text);
-      await onRefresh();
-    } on AdminApiException catch (e) {
-      if (context.mounted) {
-        showAdminSnack(context, adminErrorText(e), error: true);
-      }
-    }
-  }
-
-  Future<void> approve(BuildContext context, Map<String, dynamic> p) async {
-    if (hasBlockingWarning(p)) {
-      showAdminSnack(
-        context,
-        'لا يمكن النشر قبل توافق طريقة الطلب مع إعدادات متجر الشريك.',
-        error: true,
-      );
-      return;
-    }
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('موافقة ونشر المنتج؟'),
-        content: Text(
-          '${s(p['name'])}\n'
-          '${s(p['seller_name'])} • ${fulfillmentLabel(s(p['fulfillment']))}\n'
-          'السعر العام: ${storeMoney(p['list_price_syp'])}\n\n'
-          'بعد الموافقة سيصبح المنتج ظاهرًا للأعضاء مباشرة في متجر JOVX.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('رجوع'),
-          ),
-          FilledButton.icon(
-            onPressed: () => Navigator.pop(context, true),
-            icon: const Icon(Icons.public_rounded),
-            label: const Text('موافقة ونشر'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    try {
-      await repository.reviewProduct(s(p['id']), 'approve');
-      await onRefresh();
-      if (context.mounted) showAdminSnack(context, 'تمت الموافقة ونشر المنتج.');
-    } on AdminApiException catch (e) {
-      if (context.mounted) {
-        showAdminSnack(context, adminErrorText(e), error: true);
-      }
-    }
-  }
-
-  Widget pendingCard(BuildContext context, Map<String, dynamic> p) {
-    final w = warnings(p);
-    final smart = p['smart_merchant'] == true;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                productImage(p),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              s(p['name']),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w900,
-                                fontSize: 17,
-                              ),
-                            ),
-                          ),
-                          AdminStatusChip(s(p['review_state'])),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text('${s(p['seller_name'])} • ${s(p['category'])}'),
-                      StoreProductPrices(product: p),
-                      Text(
-                        'مخزون ${number(p['stock_qty'])} • ${fulfillmentLabel(s(p['fulfillment']))}',
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            if (s(p['description']).isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(s(p['description'])),
-            ],
-            const SizedBox(height: 9),
-            Wrap(
-              spacing: 7,
-              runSpacing: 7,
-              children: [
-                if (smart)
-                  const Chip(
-                    visualDensity: VisualDensity.compact,
-                    avatar: Icon(Icons.auto_awesome_rounded, size: 16),
-                    label: Text('Smart Merchant'),
-                  ),
-                ...w.map(
-                  (x) => Chip(
-                    visualDensity: VisualDensity.compact,
-                    avatar: Icon(
-                      x == 'missing_image' || x == 'stock_zero'
-                          ? Icons.info_outline_rounded
-                          : Icons.warning_amber_rounded,
-                      size: 16,
-                    ),
-                    label: Text(warningLabel(x)),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                IconButton(
-                  tooltip: 'عرض المنتج',
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => StoreProductReviewScreen(product: p),
-                    ),
-                  ),
-                  icon: const Icon(Icons.open_in_new),
-                ),
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: hasBlockingWarning(p)
-                        ? null
-                        : () => approve(context, p),
-                    icon: const Icon(Icons.check),
-                    label: const Text('موافقة ونشر'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => reject(context, p),
-                    icon: const Icon(Icons.close),
-                    label: const Text('رفض مع سبب'),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final pending = mapList(data['pending']);
-    final rejected = mapList(data['rejected']);
-    return RefreshIndicator(
-      onRefresh: onRefresh,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 110),
-        children: [
-          Text(
-            'بانتظار المراجعة (${pending.length})',
-            style: Theme.of(
-              context,
-            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
-          ),
-          const SizedBox(height: 6),
-          const Text('الموافقة هنا هي آخر بوابة قبل ظهور منتج الشريك للأعضاء.'),
-          const SizedBox(height: 10),
-          if (pending.isEmpty)
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(18),
-                child: Text('لا توجد منتجات بانتظار المراجعة.'),
-              ),
-            )
-          else
-            AdminWeeklyRecords(grouped: false,
-              rows: pending,
-              storageKey: 'pending-products',
-              needsAction: (_) => true,
-              dateFields: const ['submitted_at', 'created_at'],
-              recordBuilder: (p) => pendingCard(context, p),
-            ),
-          const SizedBox(height: 18),
-          Text(
-            'مرفوضة (${rejected.length})',
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
-          ),
-          if (rejected.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 10),
-              child: Text('لا توجد منتجات مرفوضة.'),
-            )
-          else
-            AdminWeeklyRecords(grouped: false,
-              rows: rejected,
-              storageKey: 'rejected-products',
-              dateFields: const ['reviewed_at', 'updated_at', 'created_at'],
-              recordBuilder: (p) => ListTile(
-                leading: const Icon(Icons.report_gmailerrorred_outlined),
-                title: Text(s(p['name'])),
-                subtitle: Text(
-                  '${s(p['seller_name'])} • ${s(p['review_note'], 'بدون سبب')}',
-                ),
-                trailing: AdminStatusChip('rejected'),
-              ),
-            ),
-
-        ],
-      ),
     );
   }
 }
