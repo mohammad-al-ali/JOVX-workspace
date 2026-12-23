@@ -239,7 +239,7 @@ class CatalogSearchPostgresTest {
       assertEquals(descriptionOnly, found.getLast(), sort + ": the description-only product is last");
       assertEquals(Set.of(nameOnly, both), new HashSet<>(found.subList(0, 2)), sort.name());
       var ranks = repository.textRanks(STORES, MINIMUMS, POINTS_PERCENTS, query("قهوه", sort, 0, 50), List.of());
-      assertEquals(Map.of(nameOnly, 0, both, 0, descriptionOnly, 1), ranks, "by normalized text (ه for ة)");
+      assertEquals(Map.of(nameOnly, 0, both, 0, descriptionOnly, 2), ranks, "by normalized text (ه for ة)");
     }
   }
 
@@ -284,8 +284,51 @@ class CatalogSearchPostgresTest {
     var page = repository.search(STORES, MINIMUMS, POINTS_PERCENTS, q, List.of(GOLD));
 
     assertEquals(List.of(byName, byDescription, inGold), ids(page), "name, then description, then store name only");
-    assertEquals(Map.of(byName, 0, byDescription, 1, inGold, 2),
+    assertEquals(Map.of(byName, 0, byDescription, 2, inGold, 3),
         repository.textRanks(STORES, MINIMUMS, POINTS_PERCENTS, q, List.of(GOLD)));
+  }
+
+  @Test
+  void aNameStartingWithTheTextComesBeforeOneContainingItBeforeDescriptionBeforeStoreName() {
+    var store = product(GOLD, "عصير", "برتقال", 10_000, 9_000L, 0, 5);               // store name only (newest of its group)
+    var description = product(REGULAR, "مشاوي مشكلة", "لحم فروج وغنم", 10_000, 9_000L, 0, 5);
+    var inside = product(REGULAR, "كنافة نابلسية", null, 10_000, 9_000L, 0, 5);
+    var dress = product(REGULAR, "فستان صيفي", null, 10_000, 9_000L, 0, 5);
+    var chicken = product(REGULAR, "فروج مشوي", null, 10_000, 9_000L, 0, 5);          // newest of all
+
+    var q = query("ف", ProductSort.NEWEST, 0, 50);
+    var page = repository.search(STORES, MINIMUMS, POINTS_PERCENTS, q, List.of(GOLD));
+
+    assertEquals(List.of(chicken, dress, inside, description, store), ids(page),
+        "prefix (newest first), then contains in the name, then description, then store name only");
+    assertEquals(Map.of(chicken, 0, dress, 0, inside, 1, description, 2, store, 3),
+        repository.textRanks(STORES, MINIMUMS, POINTS_PERCENTS, q, List.of(GOLD)));
+    assertEquals(Set.of(dress, chicken), new HashSet<>(ids(search("ف", ProductSort.NAME, 0, 50)).subList(0, 2)),
+        "the prefix group stays first in every sort");
+  }
+
+  @Test
+  void thePrefixIsCaseInsensitiveForLatinNamesAndAWholeNameIsAPrefixToo() {
+    var upper = product(REGULAR, "Fresh Juice", null, 10_000, 9_000L, 0, 5);
+    var inside = product(REGULAR, "Soft Fish", null, 10_000, 9_000L, 0, 5);
+    var q = query("fre", ProductSort.NEWEST, 0, 50);
+    assertEquals(Map.of(upper, 0), repository.textRanks(STORES, MINIMUMS, POINTS_PERCENTS, q, List.of()));
+
+    var q2 = query("fish", ProductSort.NEWEST, 0, 50);
+    assertEquals(Map.of(inside, 1), repository.textRanks(STORES, MINIMUMS, POINTS_PERCENTS, q2, List.of()));
+    var q3 = query("soft fish", ProductSort.NEWEST, 0, 50);
+    assertEquals(Map.of(inside, 0), repository.textRanks(STORES, MINIMUMS, POINTS_PERCENTS, q3, List.of()));
+  }
+
+  @Test
+  void aPercentSignInTheTextIsLiteralInThePrefixToo() {
+    var prefix = product(REGULAR, "50% off", null, 10_000, 9_000L, 0, 5);
+    var inside = product(REGULAR, "sale 50% now", null, 10_000, 9_000L, 0, 5);
+    product(REGULAR, "500 pieces", null, 10_000, 9_000L, 0, 5);   // "50%" must not act as a wildcard
+
+    var q = query("50%", ProductSort.NEWEST, 0, 50);
+    assertEquals(Map.of(prefix, 0, inside, 1), repository.textRanks(STORES, MINIMUMS, POINTS_PERCENTS, q, List.of()));
+    assertEquals(List.of(prefix, inside), ids(search("50%", ProductSort.NEWEST, 0, 50)));
   }
 
   @Test
