@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_api_client/jovx_api_client.dart' as spring;
 import 'package:jovx_flutter_clean/core/localization/jovx_partner_catalog_strings.dart';
 import 'package:jovx_flutter_clean/core/network/jovx_api.dart' show JovxApiException;
+import 'package:jovx_flutter_clean/core/widgets/jovx_status_pill.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/data/api_partner_catalog_repository.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/domain/partner_catalog_repository.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_catalog_controller.dart';
@@ -11,8 +12,16 @@ import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_pr
 /// In memory, like the server: it gives the automatic member price and the minimum points
 /// (2% of the price here), puts every new or edited product in review, and keeps versions.
 class _FakeCatalog implements PartnerCatalogRepository {
-  _FakeCatalog({this.hasStore = true}) {
+  _FakeCatalog({this.hasStore = true, bool mixed = false}) {
     products_.add(_product('p1', 'شاورما', 10000, review: PartnerReviewStatus.approved, tracked: true, stock: 5));
+    if (mixed) {
+      products_.addAll([
+        _product('p2', 'برغر', 20000),
+        _product('p3', 'فلافل', 3000, review: PartnerReviewStatus.approved, published: false),
+        _product('p4', 'بيتزا', 9000, review: PartnerReviewStatus.approved, tracked: true, stock: 0),
+        _product('p5', 'سلطة', 4000, review: PartnerReviewStatus.rejected),
+      ]);
+    }
   }
 
   final bool hasStore;
@@ -21,6 +30,7 @@ class _FakeCatalog implements PartnerCatalogRepository {
   final created = <(String, PartnerProductDraft)>[];
   final updated = <(int, PartnerProductDraft)>[];
   final stocks = <int>[];
+  final published = <(String, bool)>[];
   final images = <String>[];
   var _n = 1;
 
@@ -113,6 +123,7 @@ class _FakeCatalog implements PartnerCatalogRepository {
   @override
   Future<PartnerProduct> setPublished(String productId, bool published) async {
     _check();
+    this.published.add((productId, published));
     final i = products_.indexWhere((p) => p.id == productId);
     final old = products_[i];
     return products_[i] = _product(old.id, old.name, old.price, review: old.review, published: published);
@@ -293,9 +304,60 @@ void main() {
     testWidgets('shows the products with price, member price and review state', (tester) async {
       await open(tester, _FakeCatalog());
       expect(find.text('شاورما'), findsOneWidget);
-      expect(find.text(JovxPartnerCatalogStrings.review['approved']!), findsOneWidget);
       expect(find.byKey(const Key('products-count')), findsOneWidget);
-      expect(find.byKey(const ValueKey('product-state-p1')), findsOneWidget);
+      expect(
+        find.descendant(of: find.byKey(const ValueKey('product-state-p1')), matching: find.text(JovxPartnerCatalogStrings.shown)),
+        findsOneWidget,
+        reason: 'one pill says what customers see',
+      );
+    });
+
+    testWidgets('each product says in one pill what customers see, and the filters count the groups', (tester) async {
+      await open(tester, _FakeCatalog(mixed: true));
+      String stateOf(String id) => tester
+          .widget<JovxStatusPill>(find.descendant(of: find.byKey(ValueKey('product-state-$id')), matching: find.byType(JovxStatusPill)))
+          .label;
+      expect(stateOf('p1'), JovxPartnerCatalogStrings.shown);
+      expect(stateOf('p2'), JovxPartnerCatalogStrings.review['pending']);
+      expect(stateOf('p3'), JovxPartnerCatalogStrings.hiddenByYou);
+      expect(stateOf('p4'), JovxPartnerCatalogStrings.outOfStockState);
+      expect(stateOf('p5'), JovxPartnerCatalogStrings.review['rejected']);
+
+      expect(find.text('${JovxPartnerCatalogStrings.filterAll} (5)'), findsOneWidget);
+      expect(find.text('${JovxPartnerCatalogStrings.filterShown} (1)'), findsOneWidget);
+      expect(find.text('${JovxPartnerCatalogStrings.filterPending} (1)'), findsOneWidget);
+      expect(find.text('${JovxPartnerCatalogStrings.filterNotShown} (3)'), findsOneWidget);
+
+      await tester.ensureVisible(find.byKey(const ValueKey('products-filter-notShown')));
+      await tester.tap(find.byKey(const ValueKey('products-filter-notShown')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('product-p1')), findsNothing);
+      expect(find.byKey(const ValueKey('product-p2')), findsNothing);
+      for (final id in ['p3', 'p4', 'p5']) {
+        expect(find.byKey(ValueKey('product-$id')), findsOneWidget);
+      }
+      await tester.ensureVisible(find.byKey(const ValueKey('products-filter-pending')));
+      await tester.tap(find.byKey(const ValueKey('products-filter-pending')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('product-p2')), findsOneWidget);
+      expect(find.byKey(const ValueKey('product-p3')), findsNothing);
+    });
+
+    testWidgets('a filter with nothing in it says so', (tester) async {
+      await open(tester, _FakeCatalog());
+      await tester.ensureVisible(find.byKey(const ValueKey('products-filter-pending')));
+      await tester.tap(find.byKey(const ValueKey('products-filter-pending')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('products-filter-empty')), findsOneWidget);
+    });
+
+    testWidgets('the switch hides and shows an approved product; pending ones have no switch', (tester) async {
+      final repo = await open(tester, _FakeCatalog(mixed: true));
+      expect(find.byKey(const ValueKey('product-publish-p2')), findsNothing);
+      expect(find.byKey(const ValueKey('product-unlimited-p2')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('product-publish-p1')));
+      await tester.pumpAndSettle();
+      expect(repo.published, [('p1', false)]);
     });
 
     testWidgets('an account without a store sees why, and no add button', (tester) async {
@@ -330,7 +392,7 @@ void main() {
       expect(draft.points, isNull);
       expect(find.text('برغر'), findsOneWidget);
       expect(find.text(JovxPartnerCatalogStrings.savedForReview), findsOneWidget);
-      expect(find.text(JovxPartnerCatalogStrings.review['pending']!), findsOneWidget);
+      expect(find.text(JovxPartnerCatalogStrings.review['pending']!), findsWidgets);
     });
 
     testWidgets('a refusal stays in the form with the Arabic reason', (tester) async {
@@ -353,9 +415,7 @@ void main() {
 
     testWidgets('stock is edited without the review warning, and delete asks first', (tester) async {
       final repo = await open(tester, _FakeCatalog());
-      await tester.tap(find.byKey(const ValueKey('product-menu-p1')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(JovxPartnerCatalogStrings.editStock));
+      await tester.tap(find.byKey(const ValueKey('product-stock-p1')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('stock-field')), '12');
       await tester.tap(find.byKey(const Key('stock-save')));
@@ -410,9 +470,7 @@ void main() {
 
     testWidgets('edit: images are added after saving; the picked file goes to the server', (tester) async {
       final repo = await open(tester, _FakeCatalog());
-      await tester.tap(find.byKey(const ValueKey('product-menu-p1')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(JovxPartnerCatalogStrings.edit));
+      await tester.tap(find.byKey(const ValueKey('product-edit-p1')));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const Key('product-image-add')));
       await tester.tap(find.byKey(const Key('product-image-add')));

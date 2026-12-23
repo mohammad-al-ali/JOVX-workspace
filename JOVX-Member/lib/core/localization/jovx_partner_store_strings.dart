@@ -83,4 +83,19 @@ abstract final class JovxPartnerStoreStrings {
   /// «متجري» tab: the store as customers see it.
   static const storefrontNoStore = 'لا يوجد متجر مرتبط بحسابك بعد.';
   static const storefrontFailed = 'تعذّر عرض متجرك الآن. تحقق من الاتصال وحاول مرة أخرى.';
+
+  // «متجري» hub: manage the store, or see it as customers do.
+  static const hubNotPublic = 'متجرك غير ظاهر للزبائن الآن في دليل الشركاء.';
+  static const hubManage = 'إدارة المتجر';
+  static const hubCustomerView = 'صفحة متجري';
+  static const hubPreviewAsMember = 'معاينة كما يراه العضو';
+  static const hubCardTitle = 'بطاقة متجرك للزبائن';
+  static const hubCardHelp = 'هكذا تظهر بطاقتك في صفحة الشركاء. اضغط عليها لترى صفحة متجرك.';
+  static const sectionBasics = 'معلومات المتجر';
+  static const sectionContact = 'العنوان والتواصل';
+  static const sectionMap = 'الموقع على الخريطة';
+  static const sectionHours = 'ساعات العمل';
+  static const mapHelpSet = 'يظهر متجرك على الخريطة ويستخدمه الزبائن للوصول إليك.';
+  static const mapHelpUnset = 'حدّد موقعك ليجدك الزبائن على الخريطة.';
+  static const mapEdit = 'تحديد الموقع';
 }

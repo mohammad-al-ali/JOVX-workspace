@@ -8,7 +8,6 @@ import '../../../../core/design/jovx_typography.dart';
 import '../../../../core/localization/jovx_partner_tier_strings.dart';
 import '../../../../core/localization/jovx_partners_page_strings.dart';
 import '../../domain/partner_directory.dart';
-import '../partner_tier_frame.dart';
 
 /// One tier's run of partners in the list (null tier: regular partners).
 typedef PartnerTierGroup<T> = ({PartnerTier? tier, List<T> rows});
@@ -104,9 +103,9 @@ class PartnersTierHeading extends StatelessWidget {
   };
 
   static Color colorFor(PartnerTier? tier) => switch (tier) {
-    PartnerTier.gold => PartnerTierFramePainter.goldDark,
+    PartnerTier.gold => const Color(0xFF8A6A0F),
     PartnerTier.silver => const Color(0xFF6F7A83),
-    PartnerTier.bronze => PartnerTierFramePainter.bronze,
+    PartnerTier.bronze => const Color(0xFFB3713F),
     null => JovxColors.evergreen,
   };
 

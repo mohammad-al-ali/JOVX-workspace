@@ -19,8 +19,10 @@ void main() {
     expect(migration, contains('queue_partner_store_order_push_v1'));
     expect(migration, contains("and o.app_scope='partner'"));
     expect(migration, contains("'kind','partner_new_order'"));
-    expect(repository, contains("'partner_register_push_device_v1'"));
-    expect(repository, contains("'partner_unregister_push_device_v1'"));
+    // The phone's token now goes to the Spring API with the partner's session, not to Supabase.
+    expect(repository, contains('partner: true'));
+    expect(repository, isNot(contains('partner_register_push_device_v1')));
+    expect(repository, isNot(contains('api.rpc(')));
     expect(push, contains("scope == 'partner'"));
     expect(push, contains("kind == 'partner_new_order'"));
     expect(push, contains("action == 'partner_orders'"));

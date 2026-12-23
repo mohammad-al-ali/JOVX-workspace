@@ -63,7 +63,7 @@ class _TierCard extends StatelessWidget {
   );
 
   Widget _body(PartnerTierCardGeometry g, PartnerTierMetal metal) => Semantics(
-    label: PartnerTierFrame.semanticLabel(tier),
+    label: PartnerTierMetal.semanticLabel(tier),
     child: Stack(
       children: [
         Positioned.fill(child: RepaintBoundary(child: _metalWork(g, metal))),

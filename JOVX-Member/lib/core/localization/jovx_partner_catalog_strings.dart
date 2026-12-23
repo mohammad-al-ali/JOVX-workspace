@@ -22,6 +22,15 @@ abstract final class JovxPartnerCatalogStrings {
     'hidden': 'أخفته الإدارة',
   };
   static const shown = 'ظاهر للأعضاء';
+  static const outOfStockState = 'نفد من المخزون';
+  static const unlimitedStock = 'مخزون غير محدود';
+
+  // Filters of the list
+  static const filterAll = 'الكل';
+  static const filterShown = 'ظاهرة';
+  static const filterPending = 'قيد المراجعة';
+  static const filterNotShown = 'غير ظاهرة';
+  static const emptyFilter = 'لا توجد منتجات في هذا التصنيف.';
   static const hiddenByYou = 'مخفي منك';
 
   // Actions

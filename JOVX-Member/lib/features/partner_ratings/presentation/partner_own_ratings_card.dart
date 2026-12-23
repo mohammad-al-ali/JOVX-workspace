@@ -12,10 +12,8 @@ import 'partner_ratings_summary_header.dart';
 /// The partner's "my ratings" card: totals, the ratings, load more, and the
 /// loading, empty and failed states.
 ///
-/// Not mounted yet. It belongs in the partner profile tab ("ملف الشريك"), for
-/// the partner owner and the employees the owner lets see it. Partner mode and
-/// partner sign-in still run on the legacy system, so there is no Spring partner
-/// session to call `GET /api/v1/partner/ratings` with; mount it when they move.
+/// Mounted on the partner's «تقييمات متجري» page, opened from the account page; the server
+/// decides who may read it.
 ///
 /// Give it a [repository] and it keeps its own state, or a [controller] the
 /// caller owns (and has loaded or will load). It is a plain column, so it goes

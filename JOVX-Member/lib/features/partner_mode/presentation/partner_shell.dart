@@ -28,10 +28,17 @@ import '../services/partner_push_registration.dart';
 import 'partner_account_screen.dart';
 import 'partner_bottom_nav.dart';
 import 'partner_home_controller.dart';
+import '../../notifications/data/notifications_repository.dart';
 import 'partner_home_screen.dart';
+import '../../notifications/presentation/notifications_screen.dart';
 import 'partner_stats_controller.dart';
 import 'partner_stats_screen.dart';
-import 'partner_storefront_tab.dart';
+import 'partner_store_hub.dart';
+import 'partner_account_pages.dart';
+import 'partner_contact_phone_controller.dart';
+import '../data/api_partner_contact_phone_repository.dart';
+import '../../partner_ratings/data/api_partner_own_ratings_repository.dart';
+import '../../../core/network/api_providers.dart';
 import '../../../core/app/jovx_controller.dart';
 import '../../../core/localization/jovx_partner_store_strings.dart';
 import '../../../core/router/member_shell_scope.dart';
@@ -40,7 +47,7 @@ import '../../../core/router/member_shell_scope.dart';
 /// round sale button in the middle. Products, wallet and the sale itself open here as
 /// their screens move to the new server.
 class PartnerShell extends StatefulWidget {
-  const PartnerShell({super.key, this.home, this.sales, this.wallet, this.stores, this.catalog, this.repository, this.appController, this.storefrontStoreId});
+  const PartnerShell({super.key, this.home, this.sales, this.wallet, this.stores, this.catalog, this.repository, this.appController, this.notifications});
 
   /// Replaced in tests.
   final PartnerHomeRepository? home;
@@ -49,12 +56,11 @@ class PartnerShell extends StatefulWidget {
   final PartnerStoreRepository? stores;
   final PartnerCatalogRepository? catalog;
   final PartnerRepository? repository;
+  final NotificationsRepository? notifications;
 
   /// The app-wide controller the customer page of «متجري» needs; null in the old partner sign-in path.
   final JovxController? appController;
 
-  /// Replaces reading the partner's store id from the server, in tests.
-  final Future<String?> Function()? storefrontStoreId;
 
   @override
   State<PartnerShell> createState() => _PartnerShellState();
@@ -102,11 +108,28 @@ class _PartnerShellState extends State<PartnerShell> {
   int _tab = 0;
   bool _signingOut = false;
 
+  late final NotificationsRepository _notifications = widget.notifications ?? NotificationsRepository(partner: true);
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_refreshUnread());
+  }
+
+  /// The bell's count; a failure leaves it as it was.
+  Future<void> _refreshUnread() async {
+    try {
+      final count = await _notifications.unreadCount();
+      if (mounted) _unread.value = count.total;
+    } catch (_) {}
+  }
+
   @override
   void dispose() {
     _home.dispose();
     _stats.dispose();
     _wallet.dispose();
+    _hubStores.dispose();
     _catalog.dispose();
     _unread.dispose();
     _avatar.dispose();
@@ -122,14 +145,31 @@ class _PartnerShellState extends State<PartnerShell> {
     setState(() => _tab = tab);
   }
 
+  late final PartnerStoreController _hubStores = PartnerStoreController(repository: widget.stores ?? ApiPartnerStoreRepository());
+
   Widget _storefront() {
     final app = widget.appController;
     if (app == null) return const Center(child: Text(JovxPartnerStoreStrings.storefrontFailed));
-    return PartnerStorefrontTab(
-      appController: app,
-      storeId: widget.storefrontStoreId ?? () async => (await _catalog.repository.store())?.id,
-    );
+    return PartnerStoreHub(appController: app, controller: _hubStores);
   }
+
+  void _openContactPhone() {
+    final controller = PartnerContactPhoneController(
+      repository: ApiPartnerContactPhoneRepository(api: appContainer.read(partnerJovxApiProvider)),
+      isOwner: true,
+    )..load();
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => PartnerContactPhoneScreen(controller: controller)))
+        .then((_) => controller.dispose());
+  }
+
+  void _openRatings() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => PartnerOwnRatingsScreen(
+        repository: ApiPartnerOwnRatingsRepository(api: appContainer.read(partnerJovxApiProvider)),
+      ),
+    ),
+  );
 
   void _openStats() {
     _stats.load();
@@ -154,14 +194,19 @@ class _PartnerShellState extends State<PartnerShell> {
             signingOut: _signingOut,
             onOpenStore: _openStore,
             onOpenStats: _openStats,
+            onOpenContactPhone: _openContactPhone,
+            onOpenRatings: _openRatings,
           ),
         ),
       ),
     );
   }
 
-  void _openNotifications() =>
-      showJovxSnack(context, JovxPartnerHomeStrings.notificationsSoon);
+  void _openNotifications() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => NotificationsScreen(partner: true, repository: _notifications, onUnread: (n) => _unread.value = n),
+    ),
+  );
 
   void _sell() {
     Navigator.of(context)

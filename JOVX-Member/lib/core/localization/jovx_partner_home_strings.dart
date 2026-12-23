@@ -42,6 +42,10 @@ abstract final class JovxPartnerHomeStrings {
 
   // Statistics page
   static const statsTitle = 'لوحة الإحصائيات';
+  static const contactPhoneEntry = 'رقم التواصل';
+  static const contactPhoneEntrySubtitle = 'الرقم الذي يفتح عليه الأعضاء واتساب';
+  static const ratingsEntry = 'تقييمات متجري';
+  static const ratingsEntrySubtitle = 'ما كتبه الأعضاء ومتوسط التقييم';
   static const statsEntrySubtitle = 'تفاصيل مبيعاتك وعمليات البيع';
   static const salesListTitle = 'تفاصيل المبيعات';
   static const loadMore = 'عرض المزيد';
@@ -56,7 +60,6 @@ abstract final class JovxPartnerHomeStrings {
   static const status = 'الحالة';
   static const statusDone = 'مكتملة';
   static String discountPercent(String value) => 'خصم $value%';
-  static const notificationsSoon = 'إشعارات الشريك قيد النقل إلى الخادم الجديد.';
   static const close = 'إغلاق';
 
   // Errors

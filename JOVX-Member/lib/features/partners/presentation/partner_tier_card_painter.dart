@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../core/localization/jovx_partner_tier_strings.dart';
 import '../domain/partner_directory.dart';
 
 /// The colours and proportions of one tier's card (owner's design,
@@ -124,6 +125,13 @@ class PartnerTierMetal {
     bar: 0,
     rim: 3.2,
   );
+
+  /// What a screen reader says for a tier's card.
+  static String semanticLabel(PartnerTier tier) => switch (tier) {
+    PartnerTier.gold => JovxPartnerTierStrings.gold,
+    PartnerTier.silver => JovxPartnerTierStrings.silver,
+    PartnerTier.bronze => JovxPartnerTierStrings.bronze,
+  };
 
   static PartnerTierMetal of(PartnerTier tier) => switch (tier) {
     PartnerTier.gold => gold,

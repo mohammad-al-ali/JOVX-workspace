@@ -146,7 +146,7 @@ void main() {
     expect(find.text('المتجر'), findsOneWidget);
   });
 
-  testWidgets('a retry answered with no product takes the tab away', (
+  testWidgets('a retry answered with no product shows the explanation in the tab', (
     tester,
   ) async {
     final source = _Source()..offline = true;
@@ -157,7 +157,7 @@ void main() {
     await tester.tap(find.text('إعادة المحاولة'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('المتجر'), findsNothing);
+    expect(find.byKey(const Key('partner-no-products')), findsOneWidget);
     expect(find.byType(PartnerProductsSection), findsNothing);
   });
 
@@ -187,15 +187,18 @@ void main() {
     expect(find.byType(HomeOfferSheet), findsOneWidget);
   });
 
-  testWidgets('a partner without products has no products tab', (
+  testWidgets('a partner without products still has the products tab, with an explanation', (
     tester,
   ) async {
     final source = _Source();
     await pump(tester, source);
 
     expect(source.asked, [(opening, 0)]);
-    expect(find.text('المتجر'), findsNothing);
+    expect(find.text('المتجر'), findsOneWidget);
     expect(find.text('نظرة عامة'), findsOneWidget);
+    await openProductsTab(tester);
+    expect(find.byKey(const Key('partner-no-products')), findsOneWidget);
+    expect(find.byType(PartnerProductsSection), findsNothing);
   });
 
   testWidgets('the server searches, and the tab stays when nothing matches', (

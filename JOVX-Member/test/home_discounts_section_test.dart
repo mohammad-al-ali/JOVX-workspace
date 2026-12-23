@@ -15,7 +15,6 @@ import 'package:jovx_flutter_clean/features/home/data/home_discounts_repository.
 import 'package:jovx_flutter_clean/features/home/domain/home_offer.dart';
 import 'package:jovx_flutter_clean/features/home/presentation/home_discount_card.dart';
 import 'package:jovx_flutter_clean/features/home/presentation/home_discounts_controller.dart';
-import 'package:jovx_flutter_clean/features/home/presentation/home_discounts_screen.dart';
 import 'package:jovx_flutter_clean/features/home/presentation/home_discounts_section.dart';
 import 'package:jovx_flutter_clean/features/home/presentation/home_offer_sheet.dart';
 
@@ -519,79 +518,6 @@ void main() {
     await t.tap(find.textContaining('إعادة المحاولة'));
     await t.pumpAndSettle();
     expect(find.text('لا توجد خصومات متاحة حالياً.'), findsOneWidget);
-  });
-
-  testWidgets('view all pages through the list and filters on the server', (
-    t,
-  ) async {
-    phone(t, const Size(390, 1600));
-    final repository = _Repository()
-      ..pages = {
-        (null, 0): HomeOfferPage([
-          _offer('a', 40),
-          _offer('b', 30, category: 'c2'),
-        ], nextOffset: 2),
-        (null, 2): HomeOfferPage([_offer('c', 20)]),
-        ('c2', 0): HomeOfferPage([_offer('b', 30, category: 'c2')]),
-      };
-    await t.pumpWidget(
-      MaterialApp(
-        home: HomeDiscountsScreen(
-          repository: repository,
-          appController: _appController(),
-        ),
-      ),
-    );
-    await t.pumpAndSettle();
-    expect(find.byType(HomeDiscountCard), findsNWidgets(3));
-    expect(repository.asked, [(null, 0), (null, 2)]);
-
-    await t.tap(find.widgetWithText(ChoiceChip, 'ملابس'));
-    await t.pumpAndSettle();
-    expect(find.byType(HomeDiscountCard), findsOneWidget);
-    expect(repository.asked.last, ('c2', 0));
-    // The categories stay available while one is selected.
-    expect(find.widgetWithText(ChoiceChip, 'وجبات'), findsOneWidget);
-  });
-
-  testWidgets('view all opens with the Home offers, then the rest once', (
-    t,
-  ) async {
-    phone(t, const Size(390, 1600));
-    final repository = _Repository()
-      ..topOffers = [_offer('low', 10), _offer('high', 40)]
-      ..pages = {
-        (null, 0): HomeOfferPage([
-          _offer('high', 40),
-          _offer('mid', 30),
-        ], nextOffset: 2),
-        (null, 2): HomeOfferPage([_offer('low', 10), _offer('tail', 5)]),
-        ('c1', 0): HomeOfferPage([_offer('high', 40), _offer('low', 10)]),
-      };
-    await t.pumpWidget(
-      MaterialApp(
-        home: HomeDiscountsScreen(
-          repository: repository,
-          appController: _appController(),
-        ),
-      ),
-    );
-    await t.pumpAndSettle();
-    List<int> shown() => t
-        .widgetList<HomeDiscountCard>(find.byType(HomeDiscountCard))
-        .map((card) => card.offer.discountPercent)
-        .toList();
-    // Home's two in Home's order, then what is new, never repeated.
-    expect(shown(), [10, 40, 30, 5]);
-
-    // One category is simply biggest first.
-    await t.tap(find.widgetWithText(ChoiceChip, 'وجبات'));
-    await t.pumpAndSettle();
-    expect(shown(), [40, 10]);
-
-    await t.tap(find.widgetWithText(ChoiceChip, 'الكل'));
-    await t.pumpAndSettle();
-    expect(shown(), [10, 40, 30, 5]);
   });
 
   for (final settings in [(320.0, 1.0), (320.0, 2.0), (390.0, 1.3)]) {

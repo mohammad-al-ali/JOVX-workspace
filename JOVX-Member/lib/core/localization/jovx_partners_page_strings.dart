@@ -72,6 +72,18 @@ abstract final class JovxPartnersPageStrings {
   static const emptySubtitle = 'جرّب تصنيفاً آخر أو غيّر كلمة البحث.';
   static const favoritesEmptyTitle = 'المفضلة فاضية حالياً';
   static const favoritesEmptySubtitle = 'اضغط القلب على أي شريك حتى تحفظه هون.';
+
+  /// A member's page shown to a partner as a preview: the buttons do nothing.
+  static const previewOnly = 'هذه معاينة لصفحتك كما يراها العضو، والأزرار لا تعمل فيها.';
+
+  /// A member on a partner's «المتجر» tab, when no product is shown yet.
+  static const noProductsTitle = 'لا توجد منتجات متاحة حالياً';
+  static const noProductsSubtitle = 'لم يعرض هذا الشريك منتجات بعد. تفقّد صفحته لاحقاً.';
+
+  /// The partner on its own page, when no product is shown to members yet.
+  static const ownerNoProductsTitle = 'لا توجد منتجات ظاهرة للأعضاء بعد';
+  static const ownerNoProductsSubtitle =
+      'تظهر هنا المنتجات التي وافقت عليها الإدارة. المنتجات الجديدة تظهر بعد الموافقة، والمنتج الذي نفدت كميته لا يظهر.';
 }
 
 /// Texts of Home's nearby partners card (Arabic, RTL).
