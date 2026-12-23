@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../core/theme/admin_tokens.dart';
 import '../../core/utils/admin_utils.dart';
 import '../../data/admin_repository.dart';
+import '../app_update/presentation/app_update_tile.dart';
+import '../app_update/presentation/installed_version.dart';
 import '../renewal_contact/presentation/renewal_contact_strings.dart';
 import '../wallet_topup_contact/presentation/wallet_topup_contact_strings.dart';
 
 /// What the staff member picked in the account sheet.
-enum AdminAccountAction { logout, renewalContact, walletTopupContact }
+enum AdminAccountAction { logout, renewalContact, walletTopupContact, appUpdate }
 
 abstract final class AdminAccountStrings {
   static const title = 'حسابي';
@@ -19,13 +20,6 @@ abstract final class AdminAccountStrings {
   static String staff(String username) => 'مسؤول $username';
   static String focus(String label) => 'قسم المتابعة: $label';
   static String role(String role) => 'الصلاحية: ${roleArabic(role)}';
-  static String version(String version) => 'الإصدار $version';
-}
-
-/// The installed version as the store shows it, for example `0.12.101 (222)`.
-Future<String> installedAdminVersion() async {
-  final info = await PackageInfo.fromPlatform();
-  return '${info.version} (${info.buildNumber})';
 }
 
 /// Opens the account sheet and returns the chosen action, or null when it is
@@ -35,7 +29,7 @@ Future<AdminAccountAction?> showAdminAccountSheet(
   BuildContext context, {
   required AdminIdentity identity,
   required bool showContactSettings,
-  Future<String> Function() loadVersion = installedAdminVersion,
+  Future<String> Function() loadVersion = installedVersion,
 }) {
   return showModalBottomSheet<AdminAccountAction>(
     context: context,
@@ -66,8 +60,6 @@ class AdminAccountSheet extends StatefulWidget {
 }
 
 class _AdminAccountSheetState extends State<AdminAccountSheet> {
-  late final Future<String> version = widget.loadVersion();
-
   void _pick(AdminAccountAction action) => Navigator.pop(context, action);
 
   @override
@@ -130,24 +122,11 @@ class _AdminAccountSheetState extends State<AdminAccountSheet> {
               icon: const Icon(Icons.logout),
               label: const Text(AdminAccountStrings.logout),
             ),
-            FutureBuilder<String>(
-              future: version,
-              builder: (context, snapshot) {
-                final value = snapshot.data;
-                if (value == null) return const SizedBox.shrink();
-                return Padding(
-                  padding: const EdgeInsets.only(top: AdminSpace.md),
-                  child: Text(
-                    AdminAccountStrings.version(value),
-                    key: const Key('account-version'),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AdminPalette.muted,
-                    ),
-                  ),
-                );
-              },
+            const SizedBox(height: AdminSpace.xs),
+            AppUpdateTile(
+              leading: const Icon(Icons.system_update_outlined),
+              version: widget.loadVersion,
+              onTap: () => _pick(AdminAccountAction.appUpdate),
             ),
           ],
         ),

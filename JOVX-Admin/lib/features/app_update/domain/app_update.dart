@@ -11,6 +11,7 @@ final class AppUpdate {
     required this.sha256,
     required this.sizeBytes,
     this.notes = '',
+    this.requiredAfter,
   });
 
   /// Nothing to install.
@@ -33,7 +34,16 @@ final class AppUpdate {
   final int sizeBytes;
   final String notes;
 
+  /// When an optional update becomes required, if the server announced a date.
+  final DateTime? requiredAfter;
+
   bool get available => action != UpdateAction.none;
+
+  /// The download size, rounded up.
+  int get megabytes => (sizeBytes / (1024 * 1024)).ceil();
+
+  /// How many whole megabytes [progress] (0..1) of the download are.
+  int megabytesAt(double progress) => (progress.clamp(0.0, 1.0) * sizeBytes / (1024 * 1024)).floor();
   bool get isRequired => action == UpdateAction.required;
 
   /// Whether [other] is the very same offer (same build, same file, same urgency).
@@ -41,11 +51,25 @@ final class AppUpdate {
       action == other.action &&
       buildNumber == other.buildNumber &&
       downloadUrl == other.downloadUrl &&
-      sha256 == other.sha256;
+      sha256 == other.sha256 &&
+      requiredAfter == other.requiredAfter;
 }
 
 enum AppUpdateFailureKind {
+  /// The download failed for a reason not listed below (for example the host answered with an error).
   network,
+
+  /// The download host did not answer, or stopped sending, within the time limit.
+  timeout,
+
+  /// No connection to the download host.
+  offline,
+
+  /// The host sent more than the server announced; the download was stopped.
+  tooLarge,
+
+  /// The phone has no room left for the file.
+  storage,
 
   /// The downloaded file is not the file the server described, or is not a build of this app
   /// signed with this app's key. It is deleted, never installed.
@@ -53,6 +77,14 @@ enum AppUpdateFailureKind {
 
   /// The system installer could not be opened.
   install,
+
+  /// The user stopped the download. Not a failure: nothing is counted or shown.
+  cancelled;
+
+  /// Whether the bytes downloaded before this are kept on the phone, so the next attempt
+  /// continues after them instead of starting again.
+  bool get keepsDownload =>
+      this == network || this == timeout || this == offline || this == storage || this == cancelled;
 }
 
 final class AppUpdateFailure implements Exception {
@@ -70,7 +102,15 @@ abstract interface class AppUpdateRepository {
 
   /// Downloads and verifies the update; returns the local file path.
   /// [onProgress] receives 0..1. Throws [AppUpdateFailure].
+  ///
+  /// A connection that drops or stalls is picked up again without the caller doing anything.
+  /// When the download does fail or is stopped, the bytes it brought are kept
+  /// ([AppUpdateFailureKind.keepsDownload]) and the next call continues after them.
   Future<String> download(AppUpdate update, {void Function(double progress)? onProgress});
+
+  /// Stops the running download, if any. That download then throws
+  /// [AppUpdateFailure] with [AppUpdateFailureKind.cancelled]; what it brought is kept.
+  void cancelDownload();
 
   /// Checks that the file is a build of this app signed with this app's key, then hands it
   /// to the system installer. Throws [AppUpdateFailure].

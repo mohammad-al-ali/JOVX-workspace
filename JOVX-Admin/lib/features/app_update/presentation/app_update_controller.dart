@@ -14,6 +14,7 @@ final class AppUpdateState {
     this.failure,
     this.failures = 0,
     this.handOffs = 0,
+    this.inPage = false,
   });
 
   /// After this many attempts that did not replace the app, the prompt also offers the browser.
@@ -22,7 +23,8 @@ final class AppUpdateState {
   final AppUpdateStage stage;
   final AppUpdate update;
 
-  /// Download progress, 0..1.
+  /// Download progress, 0..1. After a download that was stopped or failed with its bytes kept,
+  /// how far it got: the next attempt continues from there.
   final double progress;
   final AppUpdateFailureKind? failure;
 
@@ -32,16 +34,36 @@ final class AppUpdateState {
   /// Times this offer was given to the system installer and the user is still here.
   final int handOffs;
 
+  /// The update page is open and shows this offer itself.
+  final bool inPage;
+
   /// Whether the prompt should be on screen.
   bool get visible => stage != AppUpdateStage.idle && update.available;
 
   /// A required update cannot be postponed.
   bool get blocking => visible && update.isRequired;
 
+  /// An optional prompt stays away while the update page shows the same offer;
+  /// a required one always covers the app.
+  bool get prompting => visible && (blocking || !inPage);
+
+  AppUpdateState onPage(bool open) => AppUpdateState(
+        stage: stage,
+        update: update,
+        progress: progress,
+        failure: failure,
+        failures: failures,
+        handOffs: handOffs,
+        inPage: open,
+      );
+
   /// The in-app install keeps failing or keeps not happening: also offer the same link in the browser.
   bool get offersBrowser =>
       visible && (failures >= attemptsBeforeBrowser || handOffs >= attemptsBeforeBrowser);
 }
+
+/// The answer to a check the user asked for.
+enum ManualCheck { upToDate, available, failed }
 
 final appUpdateControllerProvider = NotifierProvider<AppUpdateController, AppUpdateState>(AppUpdateController.new);
 
@@ -51,8 +73,17 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   bool _checking = false;
   bool _starting = false;
 
+  /// The user stopped the running download.
+  bool _cancelled = false;
+
   /// Highest optional build the user postponed in this run, known before the store has saved it.
   int _dismissedBuild = 0;
+
+  /// Whether the update page is open.
+  bool _inPage = false;
+
+  @override
+  set state(AppUpdateState value) => super.state = value.onPage(_inPage);
 
   @override
   AppUpdateState build() => const AppUpdateState();
@@ -64,15 +95,16 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   /// must never get between the user and the app.
   Future<void> check({bool force = false}) async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
-    if (_checking || _busy) return;
+    // The open update page checks for itself.
+    if (_checking || _busy || _inPage) return;
     final last = _checkedAt;
     if (!force && last != null && DateTime.now().difference(last) < _recheckAfter) return;
     _checking = true;
     try {
       final update = await ref.read(appUpdateRepositoryProvider).check();
       _checkedAt = DateTime.now();
-      // A download or install started while the server was answering: leave it alone.
-      if (_busy) return;
+      // A download or install started, or the page opened, while the server was answering.
+      if (_busy || _inPage) return;
       if (!update.available) {
         state = const AppUpdateState();
         return;
@@ -95,20 +127,61 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     }
   }
 
+  /// Asks now, because the user wants to know: no waiting period, and an
+  /// offer they postponed earlier is shown again.
+  Future<ManualCheck> checkNow() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return ManualCheck.failed;
+    if (_busy) return ManualCheck.available;
+    try {
+      final update = await ref.read(appUpdateRepositoryProvider).check();
+      _checkedAt = DateTime.now();
+      if (_busy) return ManualCheck.available;
+      if (!update.available) {
+        state = const AppUpdateState();
+        return ManualCheck.upToDate;
+      }
+      if (!(state.visible && state.update.sameOfferAs(update))) {
+        state = AppUpdateState(stage: AppUpdateStage.available, update: update);
+      }
+      return ManualCheck.available;
+    } on Object {
+      return ManualCheck.failed;
+    }
+  }
+
+  void openPage() {
+    _inPage = true;
+    state = state;
+  }
+
+  /// Leaving the page: an offer the user had postponed goes back to being quiet.
+  Future<void> closePage() async {
+    _inPage = false;
+    state = state;
+    final update = state.update;
+    if (state.stage != AppUpdateStage.available || update.isRequired) return;
+    if (await _postponed(update) || update.buildNumber <= _dismissedBuild) {
+      if (!_busy && !_inPage) state = const AppUpdateState();
+    }
+  }
+
   /// Downloads, verifies and opens the installer. A call while one is running is ignored.
   Future<void> start() async {
     if (_starting) return;
     final update = state.update;
     if (!update.available) return;
     _starting = true;
+    _cancelled = false;
     final failures = state.failures;
     final handOffs = state.handOffs;
     AppUpdateState at(AppUpdateStage stage, {double progress = 0}) =>
         AppUpdateState(stage: stage, update: update, progress: progress, failures: failures, handOffs: handOffs);
     try {
       final repository = ref.read(appUpdateRepositoryProvider);
-      state = at(AppUpdateStage.downloading);
-      var shownPercent = 0;
+      // What an earlier attempt left on the phone: the bar starts there, not at zero.
+      final kept = state.progress;
+      state = at(AppUpdateStage.downloading, progress: kept);
+      var shownPercent = (kept * 100).floor();
       final path = await repository.download(
         update,
         onProgress: (value) {
@@ -119,6 +192,8 @@ class AppUpdateController extends Notifier<AppUpdateState> {
           state = at(AppUpdateStage.downloading, progress: value);
         },
       );
+      // Stopped just as the download finished: nothing is installed.
+      if (_cancelled) throw const AppUpdateFailure(AppUpdateFailureKind.cancelled);
       state = at(AppUpdateStage.installing, progress: 1);
       await repository.install(path);
       // The system installer is in front now. If the user cancels it, offer the update again;
@@ -130,16 +205,33 @@ class AppUpdateController extends Notifier<AppUpdateState> {
         handOffs: handOffs + 1,
       );
     } on Object catch (error) {
+      if (_cancelled || (error is AppUpdateFailure && error.kind == AppUpdateFailureKind.cancelled)) {
+        // Stopping is the user's choice, not a failure: the offer is shown again,
+        // with how far the download got.
+        state = at(AppUpdateStage.available, progress: state.progress);
+        return;
+      }
+      final kind = error is AppUpdateFailure ? error.kind : AppUpdateFailureKind.network;
       state = AppUpdateState(
         stage: AppUpdateStage.failed,
         update: update,
-        failure: error is AppUpdateFailure ? error.kind : AppUpdateFailureKind.network,
+        progress: kind.keepsDownload ? state.progress : 0,
+        failure: kind,
         failures: failures + 1,
         handOffs: handOffs,
       );
     } finally {
       _starting = false;
     }
+  }
+
+  /// Stops the running download. The offer is shown again, optional or required, and the
+  /// attempt is not counted as a failure; what was downloaded is kept for the next start.
+  /// Ignored once the file went to the installer.
+  void cancel() {
+    if (state.stage != AppUpdateStage.downloading || _cancelled) return;
+    _cancelled = true;
+    ref.read(appUpdateRepositoryProvider).cancelDownload();
   }
 
   /// Hides an optional update until a newer build is offered. Ignored for a required one.

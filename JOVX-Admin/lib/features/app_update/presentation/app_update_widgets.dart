@@ -1,0 +1,215 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/theme/admin_tokens.dart';
+import '../domain/app_update.dart';
+import 'app_update_controller.dart';
+import 'app_update_strings.dart';
+
+/// The rounded icon square used by the rows of the account screens.
+class AppUpdateIcon extends StatelessWidget {
+  const AppUpdateIcon(this.icon, {super.key});
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 38,
+        height: 38,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: AdminPalette.greenSoft,
+          borderRadius: BorderRadius.circular(AdminRadius.small),
+        ),
+        child: Icon(icon, color: AdminPalette.emerald, size: 20),
+      );
+}
+
+/// A card with a dark head (icon, title, line under it) and a body.
+class AppUpdateCard extends StatelessWidget {
+  const AppUpdateCard({super.key, required this.icon, required this.title, this.subtitle, required this.children});
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        clipBehavior: Clip.antiAlias,
+        margin: EdgeInsets.zero,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ColoredBox(
+              color: AdminPalette.forest,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 26),
+                child: Column(
+                  children: [
+                    Icon(icon, size: 46, color: AdminPalette.mint),
+                    const SizedBox(height: 8),
+                    Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: AdminPalette.surface, fontSize: 18, fontWeight: FontWeight.w700),
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: AdminPalette.mint, fontSize: 12),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children,
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+/// The date after which an optional update is required.
+class AppUpdateDeadline extends StatelessWidget {
+  const AppUpdateDeadline(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(color: AdminPalette.goldSoft, borderRadius: BorderRadius.circular(AdminRadius.small)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          child: Text(text, style: const TextStyle(color: AdminPalette.ink, fontSize: 12)),
+        ),
+      );
+}
+
+/// What an offered update lets the user do right now, one stage at a time: nothing that
+/// cannot be pressed is shown.
+///
+/// - offered: "update now" (or "continue download" when an earlier attempt left bytes), "later";
+/// - downloading: the bar, how much has arrived, and "stop download" only;
+/// - installing: a line pointing at the system dialog, no buttons;
+/// - failed: the reason, "try again" or "continue download", "later", and the browser once it is offered.
+class AppUpdateActions extends StatelessWidget {
+  const AppUpdateActions({
+    super.key,
+    required this.state,
+    required this.strings,
+    required this.onUpdate,
+    required this.onBrowser,
+    this.onLater,
+    this.onCancel,
+  });
+
+  final AppUpdateState state;
+  final AppUpdateStrings strings;
+  final VoidCallback onUpdate;
+  final VoidCallback onBrowser;
+
+  /// Absent when the update cannot be postponed, or on the update page.
+  final VoidCallback? onLater;
+
+  /// Stops the running download; shown only while downloading.
+  final VoidCallback? onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final note = theme.textTheme.bodySmall;
+    final update = state.update;
+    final total = update.megabytes;
+    final done = update.megabytesAt(state.progress);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: switch (state.stage) {
+        AppUpdateStage.downloading => [
+            _bar(state.progress > 0 ? state.progress : null),
+            const SizedBox(height: 10),
+            Text(
+              strings.updateDownloaded((state.progress * 100).round(), done, total),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 4),
+            Text(strings.updateDownloadHint, textAlign: TextAlign.center, style: note),
+            if (onCancel != null) ...[
+              const SizedBox(height: 14),
+              OutlinedButton(
+                key: const Key('app-update-cancel'),
+                onPressed: onCancel,
+                child: Text(strings.updateCancel),
+              ),
+            ],
+          ],
+        AppUpdateStage.installing => [
+            _bar(null),
+            const SizedBox(height: 10),
+            Text(strings.updateInstallHint, textAlign: TextAlign.center, style: note),
+          ],
+        _ => [
+            if (state.stage == AppUpdateStage.failed) ...[
+              Text(
+                switch (state.failure) {
+                  AppUpdateFailureKind.timeout => strings.updateFailedTimeout,
+                  AppUpdateFailureKind.offline => strings.updateFailedOffline,
+                  AppUpdateFailureKind.tooLarge => strings.updateFailedTooLarge,
+                  AppUpdateFailureKind.storage => strings.updateFailedStorage,
+                  AppUpdateFailureKind.integrity => strings.updateFailedIntegrity,
+                  AppUpdateFailureKind.install => strings.updateFailedInstall,
+                  _ => strings.updateFailedNetwork,
+                },
+                textAlign: TextAlign.center,
+                style: note?.copyWith(color: theme.colorScheme.error),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (_resumes) ...[
+              _bar(state.progress),
+              const SizedBox(height: 8),
+              Text(strings.updateKept(done, total), textAlign: TextAlign.center, style: note),
+              const SizedBox(height: 12),
+            ],
+            FilledButton(
+              onPressed: onUpdate,
+              child: Text(
+                _resumes
+                    ? strings.updateResume
+                    : state.stage == AppUpdateStage.failed
+                        ? strings.updateRetry
+                        : strings.updateNow,
+              ),
+            ),
+            if (onLater != null) ...[
+              const SizedBox(height: 4),
+              TextButton(onPressed: onLater, child: Text(strings.updateLater)),
+            ],
+            if (state.offersBrowser) ...[
+              const SizedBox(height: 6),
+              OutlinedButton(onPressed: onBrowser, child: Text(strings.updateOpenInBrowser)),
+            ],
+          ],
+      },
+    );
+  }
+
+  /// An earlier attempt left part of the file on the phone: the next one continues after it.
+  bool get _resumes => state.progress > 0 && state.progress < 1;
+
+  Widget _bar(double? value) => ClipRRect(
+        borderRadius: BorderRadius.circular(AdminRadius.small),
+        child: LinearProgressIndicator(value: value, minHeight: 8),
+      );
+}

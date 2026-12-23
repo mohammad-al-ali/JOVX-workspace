@@ -74,6 +74,14 @@ void main() {
     await tester.pump();
   }
 
+  /// The labels of the buttons on the prompt, top to bottom.
+  List<String> buttons() => find
+      .descendant(of: find.byType(AppUpdatePrompt), matching: find.bySubtype<ButtonStyleButton>())
+      .evaluate()
+      .map((button) => find.descendant(of: find.byWidget(button.widget), matching: find.byType(Text)))
+      .map((label) => (label.evaluate().single.widget as Text).data!)
+      .toList();
+
   testWidgets('without an update the app is shown alone and works', (tester) async {
     final app = await mount(tester);
     await answer(tester);
@@ -188,8 +196,11 @@ void main() {
     await answer(tester);
     expect(find.text(_strings.updateFailedNetwork), findsOneWidget);
     expect(find.text(_strings.updateOpenInBrowser), findsNothing);
+    // Half of the file arrived before the failure: the prompt says it is kept and offers to go on.
+    expect(find.text(_strings.updateKept(28, 58)), findsOneWidget);
+    expect(find.text(_strings.updateRetry), findsNothing);
 
-    await tester.tap(find.text(_strings.updateRetry));
+    await tester.tap(find.text(_strings.updateResume));
     await answer(tester);
     expect(find.text(_strings.updateOpenInBrowser), findsOneWidget);
 
@@ -220,5 +231,64 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.descendant(of: find.byType(AppUpdatePrompt), matching: find.byType(SingleChildScrollView)),
         findsOneWidget);
+  });
+
+  testWidgets('while downloading the prompt shows the download and one button, to stop it', (tester) async {
+    repository.offer = fakeUpdate(UpdateAction.optional);
+    repository.holdDownload = Completer<void>();
+    await mount(tester);
+    await answer(tester);
+    expect(find.byKey(const Key('app-update-cancel')), findsNothing);
+
+    await tester.tap(find.text(_strings.updateNow));
+    await tester.pump();
+    expect(find.text(_strings.updateDownloadingTitle), findsOneWidget);
+    expect(find.text(_strings.updateDownloaded(50, 28, 58)), findsOneWidget);
+    expect(find.text(_strings.updateDownloadHint), findsOneWidget);
+    // Nothing that cannot be pressed is on the card.
+    expect(find.text(_strings.updateNow), findsNothing);
+    expect(find.text(_strings.updateLater), findsNothing);
+    expect(buttons(), [_strings.updateCancel]);
+
+    await tester.tap(find.byKey(const Key('app-update-cancel')));
+    await tester.pump();
+    await tester.pump();
+    expect(repository.cancels, 1);
+    expect(find.byKey(const Key('app-update-cancel')), findsNothing);
+    expect(find.text(_strings.updateFailedNetwork), findsNothing);
+    // Stopped, not lost: the card offers to continue from what is on the phone.
+    expect(find.text(_strings.updateAvailableTitle), findsOneWidget);
+    expect(find.text(_strings.updateKept(28, 58)), findsOneWidget);
+    expect(buttons(), [_strings.updateResume, _strings.updateLater]);
+  });
+
+  testWidgets('while the installer is opening the prompt has no buttons', (tester) async {
+    repository.offer = fakeUpdate(UpdateAction.optional);
+    repository.holdInstall = Completer<void>();
+    await mount(tester);
+    await answer(tester);
+
+    await tester.tap(find.text(_strings.updateNow));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text(_strings.updateInstallHint), findsOneWidget);
+    expect(buttons(), isEmpty);
+
+    repository.holdInstall!.complete();
+    await answer(tester);
+    expect(buttons(), [_strings.updateNow, _strings.updateLater]);
+  });
+
+  testWidgets('a failure that kept nothing offers to try again, not to continue', (tester) async {
+    repository.offer = fakeUpdate(UpdateAction.optional);
+    repository.downloadFailure = const AppUpdateFailure(AppUpdateFailureKind.integrity);
+    await mount(tester);
+    await answer(tester);
+
+    await tester.tap(find.text(_strings.updateNow));
+    await answer(tester);
+    expect(find.text(_strings.updateFailedIntegrity), findsOneWidget);
+    expect(find.text(_strings.updateKept(28, 58)), findsNothing);
+    expect(buttons(), [_strings.updateRetry, _strings.updateLater]);
   });
 }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/brand/admin_brand_mark.dart';
 import '../admin_notifications/presentation/admin_notification_bell.dart';
+import '../app_update/presentation/app_update_screen.dart';
 import '../../core/focus/admin_focus.dart';
 import '../../core/access/admin_capabilities.dart';
 import '../../core/navigation/admin_destination.dart';
@@ -212,6 +213,8 @@ class _AdminShellState extends State<AdminShell> {
         await _push(const RenewalContactScreen());
       case AdminAccountAction.walletTopupContact:
         await _push(const WalletTopupContactScreen());
+      case AdminAccountAction.appUpdate:
+        await _push(const AppUpdateScreen());
       case AdminAccountAction.logout:
         await _confirmLogout();
     }
