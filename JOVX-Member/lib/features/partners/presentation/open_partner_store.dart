@@ -64,17 +64,41 @@ Future<bool> openPartnerOfStore(
     );
   }
 
-  final legacy = controller.catalog?.partners ?? const <PartnerSummary>[];
-  final partner = partnerForStore(storeId, legacy);
-  if (partner != null) {
-    open(partner, null, null);
+  // A store of the legacy catalog opens at once, before any wait.
+  final legacy = partnerForStore(storeId, controller.catalog?.partners ?? const <PartnerSummary>[]);
+  if (legacy != null) {
+    open(legacy, null, null);
     return true;
   }
-  final store = await findDirectoryStore(storeId, directory);
-  if (store == null || !context.mounted) return false;
-  final entries = directoryEntries([store], legacy);
-  if (entries.isEmpty) return false;
-  final entry = entries.first;
-  open(entry.partner, entry.partnerId, entry.tier);
+  final target = await resolvePartnerPage(controller, storeId, directory: directory);
+  if (target == null || !context.mounted) return false;
+  open(target.partner, target.springPartnerId, target.tier);
   return true;
+}
+
+/// The partner page's inputs for a store.
+class PartnerPageTarget {
+  const PartnerPageTarget(this.partner, this.springPartnerId, this.tier);
+
+  final PartnerSummary partner;
+  final String? springPartnerId;
+  final PartnerTier? tier;
+}
+
+/// Finds the partner that owns [storeId]: in the legacy catalog at once, otherwise through the
+/// single-store route. Null when the store is not found or the network fails.
+Future<PartnerPageTarget?> resolvePartnerPage(
+  JovxController controller,
+  String storeId, {
+  PartnerDirectoryRepository directory = const SpringPartnerDirectoryRepository(),
+}) async {
+  final legacy = controller.catalog?.partners ?? const <PartnerSummary>[];
+  final partner = partnerForStore(storeId, legacy);
+  if (partner != null) return PartnerPageTarget(partner, null, null);
+  final store = await findDirectoryStore(storeId, directory);
+  if (store == null) return null;
+  final entries = directoryEntries([store], legacy);
+  if (entries.isEmpty) return null;
+  final entry = entries.first;
+  return PartnerPageTarget(entry.partner, entry.partnerId, entry.tier);
 }

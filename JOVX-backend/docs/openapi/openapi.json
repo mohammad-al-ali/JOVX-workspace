@@ -7311,6 +7311,8 @@
       },
       "post" : {
         "tags" : [ "sales-controller" ],
+        "summary" : "Make a sale",
+        "description" : "A product sale may ask for more than the tracked stock holds (owner decision 2026-12-21): it is accepted, the stock stops at 0 and never goes below it, and stockWarnings in the answer names every line that went beyond the stock (productId, name, requested, available) so the app can warn the partner. The list is empty when every line was covered, and empty on a retried requestId (the first answer carried the warnings).",
         "operationId" : "sell",
         "requestBody" : {
           "content" : {
@@ -7608,6 +7610,86 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/partner/products/quote" : {
+      "post" : {
+        "tags" : [ "catalog-controller" ],
+        "summary" : "Preview the member price and points of a product",
+        "description" : "Nothing is stored and no review starts. Runs the checks of create and update on the price, the member price (automatic = price less the partner's minimum discount; a custom one may not be above it) and the points (null = the minimum for the price) and returns what the customer would see: memberPriceAmount, discountPercent (whole, rounded down) and the minimum and effective points. 400 INVALID_PRICE, MEMBER_PRICE_BELOW_MINIMUM_DISCOUNT or POINTS_BELOW_MINIMUM as when saving the product.",
+        "operationId" : "quote",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/QuoteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuoteView"
                 }
               }
             }
@@ -14956,7 +15038,7 @@
       "get" : {
         "tags" : [ "catalog-controller" ],
         "summary" : "Search the Store's products",
-        "description" : "Visible products of the listed stores, filtered, ordered and paged by offset and limit (default 20, at most 50). 400 INVALID_QUERY for a bad filter, sort, limit or offset, for sort=RANDOM without seed, and for a seed that is not an integer from 0 to 2147483647 (also with another sort, where it is otherwise ignored), as in the stores list.",
+        "description" : "Visible products of the listed stores, filtered, ordered and paged by offset and limit (default 20, at most 50). 400 INVALID_QUERY for a bad filter, sort, limit or offset, for sort=RANDOM without seed, and for a seed that is not an integer from 0 to 2147483647 (also with another sort, where it is otherwise ignored), as in the stores list. A product whose tracked stock is zero is never listed (owner decision 2026-12-21; products without a stock count are unlimited), so the inStock filter is accepted but changes nothing.",
         "operationId" : "publicSearch",
         "parameters" : [ {
           "name" : "q",
@@ -16118,7 +16200,7 @@
       "get" : {
         "tags" : [ "top-discount-controller" ],
         "summary" : "Home: biggest discounts",
-        "description" : "Public. Up to 8 products, already ranked: show them as they are, biggest discount first. Only visible, in-stock products at or above the minimum percent (5 by default) count, and each partner appears once, with its biggest discount. 4 places are fixed for the partners with the biggest discounts; the other 4 go in daily turns to all the remaining partners until every one had a turn, then the turns start again, so the list is the same for everyone during one day (Syria time) while the offers do not change. Partners of cityId come first and places that city cannot fill go to partners of other cities. Changes to products, stores and partners normally show at once; the answer is never older than the cache expiry (one hour by default). 400 INVALID_QUERY when limit is outside 1-8.",
+        "description" : "Public. Up to 8 products, already ranked: show them as they are, biggest discount first. Only visible products (never one whose tracked stock is zero) at or above the minimum percent (5 by default) count, and each partner appears once, with its biggest discount. 4 places are fixed for the partners with the biggest discounts; the other 4 go in daily turns to all the remaining partners until every one had a turn, then the turns start again, so the list is the same for everyone during one day (Syria time) while the offers do not change. Partners of cityId come first and places that city cannot fill go to partners of other cities. Changes to products, stores and partners normally show at once; the answer is never older than the cache expiry (one hour by default). 400 INVALID_QUERY when limit is outside 1-8.",
         "operationId" : "topDiscounts",
         "parameters" : [ {
           "name" : "cityId",
@@ -21526,8 +21608,9 @@
             "minimum" : 0
           },
           "points" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64",
+            "description" : "Points the product gives. Omit or null = the minimum for the price; a value below that minimum is refused with POINTS_BELOW_MINIMUM.",
             "minimum" : 0
           },
           "stockTracked" : {
@@ -21540,7 +21623,7 @@
             "minimum" : 0
           }
         },
-        "required" : [ "categoryId", "name", "points", "priceAmount", "stockTracked" ]
+        "required" : [ "categoryId", "name", "priceAmount", "stockTracked" ]
       },
       "UpdateProductRequest" : {
         "type" : "object",
@@ -23322,6 +23405,33 @@
           },
           "buyerName" : {
             "type" : [ "string", "null" ]
+          },
+          "stockWarnings" : {
+            "type" : "array",
+            "description" : "Only POST /partner/sales fills it, in the answer that creates the sale: the product lines that asked for more than the tracked stock held (the sale is allowed, the stock stops at 0). Empty when every line was covered, always empty on a retried request (the first answer carried it) and on every other route.",
+            "items" : {
+              "$ref" : "#/components/schemas/StockWarning"
+            }
+          }
+        }
+      },
+      "StockWarning" : {
+        "type" : "object",
+        "properties" : {
+          "productId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "requested" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "available" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -23370,6 +23480,51 @@
           },
           "minimumDiscountPercent" : {
             "type" : "number"
+          }
+        }
+      },
+      "QuoteRequest" : {
+        "type" : "object",
+        "properties" : {
+          "priceAmount" : {
+            "type" : "integer",
+            "format" : "int64",
+            "exclusiveMinimum" : 0,
+            "maximum" : 1000000000000
+          },
+          "memberPriceAmount" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "A custom member price; omit or null = the automatic one (price less the partner's minimum discount). Above the automatic price is refused with MEMBER_PRICE_BELOW_MINIMUM_DISCOUNT.",
+            "minimum" : 0
+          },
+          "points" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "Typed points; omit or null = the minimum for the price; below it POINTS_BELOW_MINIMUM.",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "priceAmount" ]
+      },
+      "QuoteView" : {
+        "type" : "object",
+        "properties" : {
+          "memberPriceAmount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "discountPercent" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "minimumPoints" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "points" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },

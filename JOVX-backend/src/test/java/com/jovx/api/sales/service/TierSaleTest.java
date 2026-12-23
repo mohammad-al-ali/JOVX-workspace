@@ -48,6 +48,7 @@ class TierSaleTest {
       NOW.plusSeconds(300), null, null);
 
   private void sellerOfTier(PartnerTier tier) {
+    SaleViewFixture.receiptsOf(views);
     var partner = new PartnerRef(partnerId, "ACTIVE", "متجر", BigDecimal.TEN, tier,
         tier.featured() ? LocalDate.of(2027, 1, 31) : null);
     var store = new StoreRef(storeId, partnerId, "متجر", "ACTIVE");

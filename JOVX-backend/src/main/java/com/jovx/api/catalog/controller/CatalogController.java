@@ -94,6 +94,18 @@ public class CatalogController {
     return catalog.create(id(a), sid(a), role(a), storeId, body);
   }
 
+  @PostMapping("/api/v1/partner/products/quote")
+  @PreAuthorize(WRITE)
+  @Operation(summary = "Preview the member price and points of a product",
+      description = "Nothing is stored and no review starts. Runs the checks of create and update on the price, the"
+          + " member price (automatic = price less the partner's minimum discount; a custom one may not be above it)"
+          + " and the points (null = the minimum for the price) and returns what the customer would see: memberPriceAmount,"
+          + " discountPercent (whole, rounded down) and the minimum and effective points. 400 INVALID_PRICE,"
+          + " MEMBER_PRICE_BELOW_MINIMUM_DISCOUNT or POINTS_BELOW_MINIMUM as when saving the product.")
+  public QuoteView quote(JwtAuthenticationToken a, @Valid @RequestBody QuoteRequest body) {
+    return catalog.quote(id(a), sid(a), role(a), body);
+  }
+
   @PutMapping("/api/v1/partner/products/{productId}")
   @PreAuthorize(WRITE)
   public ProductView update(JwtAuthenticationToken a, @PathVariable UUID productId, @Valid @RequestBody UpdateProductRequest body) {
@@ -162,7 +174,9 @@ public class CatalogController {
       description = "Visible products of the listed stores, filtered, ordered and paged by offset and limit (default"
           + " 20, at most 50). 400 INVALID_QUERY for a bad filter, sort, limit or offset, for sort=RANDOM without"
           + " seed, and for a seed that is not an integer from 0 to 2147483647 (also with another sort, where it is"
-          + " otherwise ignored), as in the stores list.")
+          + " otherwise ignored), as in the stores list. A product whose tracked stock is zero is never listed (owner"
+          + " decision 2026-12-21; products without a stock count are unlimited), so the inStock filter is accepted"
+          + " but changes nothing.")
   @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
   @ApiResponse(responseCode = "400", description = "INVALID_QUERY",
       content = @Content(mediaType = "application/json", schema = @Schema(ref = API_ERROR)))

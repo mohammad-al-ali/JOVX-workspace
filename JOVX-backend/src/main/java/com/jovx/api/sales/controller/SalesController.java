@@ -49,6 +49,12 @@ public class SalesController {
 
   @PostMapping("/api/v1/partner/sales")
   @ResponseStatus(HttpStatus.CREATED)
+  @Operation(summary = "Make a sale",
+      description = "A product sale may ask for more than the tracked stock holds (owner decision 2026-12-21): it is"
+          + " accepted, the stock stops at 0 and never goes below it, and stockWarnings in the answer names every line"
+          + " that went beyond the stock (productId, name, requested, available) so the app can warn the partner. The"
+          + " list is empty when every line was covered, and empty on a retried requestId (the first answer carried"
+          + " the warnings).")
   @PreAuthorize("hasRole('PARTNER') or hasAuthority('sale.confirm') or hasAuthority('sale.free')")
   public SaleView sell(JwtAuthenticationToken a, @Valid @RequestBody SaleRequest body) {
     return sales.sell(id(a), sid(a), role(a), body);

@@ -6,6 +6,7 @@ import '../domain/notification_receipt.dart';
 abstract final class JovxNotificationsStrings {
   // App bar.
   static const readAll = 'قراءة الكل';
+  static const close = 'إغلاق';
   static const refreshTooltip = 'تحديث';
 
   // Day headers.

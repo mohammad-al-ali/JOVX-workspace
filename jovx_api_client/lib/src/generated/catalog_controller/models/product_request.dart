@@ -36,13 +36,13 @@ class const ProductRequest({
   )
   final int? memberPriceAmount,
 
+  /// Points the product gives. Omit or null = the minimum for the price; a value below that minimum is refused with POINTS_BELOW_MINIMUM.
   @JsonKey(
-    required: true,
-    disallowNullValue: true,
+    includeIfNull: false,
     fromJson: ProductRequest._read_points,
     toJson: ProductRequest._write_points,
   )
-  required final int points,
+  final int? points,
 
   @JsonKey(required: true, disallowNullValue: true)
   required final bool stockTracked,
@@ -81,8 +81,8 @@ class const ProductRequest({
   static int? _read_memberPriceAmount(Object? value) =>
       value == null ? null : value as int;
   static Object? _write_memberPriceAmount(int? value) => value;
-  static int _read_points(Object? value) => value as int;
-  static Object? _write_points(int value) => value;
+  static int? _read_points(Object? value) => value as int?;
+  static Object? _write_points(int? value) => value;
   static int? _read_stock(Object? value) => value == null ? null : value as int;
   static Object? _write_stock(int? value) => value;
   static Object? _extras(Map map, String _) => {

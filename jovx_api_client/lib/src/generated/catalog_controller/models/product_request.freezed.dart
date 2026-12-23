@@ -51,7 +51,7 @@ abstract mixin class $ProductRequestCopyWith<$Res>  {
   factory $ProductRequestCopyWith(ProductRequest value, $Res Function(ProductRequest) _then) = _$ProductRequestCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(required: true, disallowNullValue: true) String categoryId,@JsonKey(required: true, disallowNullValue: true) String name,@JsonKey(disallowNullValue: true, includeIfNull: false) String? description,@JsonKey(required: true, disallowNullValue: true, fromJson: ProductRequest._read_priceAmount, toJson: ProductRequest._write_priceAmount) int priceAmount,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: ProductRequest._read_memberPriceAmount, toJson: ProductRequest._write_memberPriceAmount) int? memberPriceAmount,@JsonKey(required: true, disallowNullValue: true, fromJson: ProductRequest._read_points, toJson: ProductRequest._write_points) int points,@JsonKey(required: true, disallowNullValue: true) bool stockTracked,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: ProductRequest._read_stock, toJson: ProductRequest._write_stock) int? stock,@JsonKey(readValue: ProductRequest._extras, fromJson: ProductRequest._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
+@JsonKey(required: true, disallowNullValue: true) String categoryId,@JsonKey(required: true, disallowNullValue: true) String name,@JsonKey(disallowNullValue: true, includeIfNull: false) String? description,@JsonKey(required: true, disallowNullValue: true, fromJson: ProductRequest._read_priceAmount, toJson: ProductRequest._write_priceAmount) int priceAmount,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: ProductRequest._read_memberPriceAmount, toJson: ProductRequest._write_memberPriceAmount) int? memberPriceAmount,@JsonKey(includeIfNull: false, fromJson: ProductRequest._read_points, toJson: ProductRequest._write_points) int? points,@JsonKey(required: true, disallowNullValue: true) bool stockTracked,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: ProductRequest._read_stock, toJson: ProductRequest._write_stock) int? stock,@JsonKey(readValue: ProductRequest._extras, fromJson: ProductRequest._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
 });
 
 
@@ -68,15 +68,15 @@ class _$ProductRequestCopyWithImpl<$Res>
 
 /// Create a copy of ProductRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? categoryId = null,Object? name = null,Object? description = freezed,Object? priceAmount = null,Object? memberPriceAmount = freezed,Object? points = null,Object? stockTracked = null,Object? stock = freezed,Object? additionalProperties = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? categoryId = null,Object? name = null,Object? description = freezed,Object? priceAmount = null,Object? memberPriceAmount = freezed,Object? points = freezed,Object? stockTracked = null,Object? stock = freezed,Object? additionalProperties = null,}) {
   return _then(ProductRequest(
 categoryId: null == categoryId ? _self.categoryId : categoryId // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,description: freezed == description ? _self.description : description // ignore: cast_nullable_to_non_nullable
 as String?,priceAmount: null == priceAmount ? _self.priceAmount : priceAmount // ignore: cast_nullable_to_non_nullable
 as int,memberPriceAmount: freezed == memberPriceAmount ? _self.memberPriceAmount : memberPriceAmount // ignore: cast_nullable_to_non_nullable
-as int?,points: null == points ? _self.points : points // ignore: cast_nullable_to_non_nullable
-as int,stockTracked: null == stockTracked ? _self.stockTracked : stockTracked // ignore: cast_nullable_to_non_nullable
+as int?,points: freezed == points ? _self.points : points // ignore: cast_nullable_to_non_nullable
+as int?,stockTracked: null == stockTracked ? _self.stockTracked : stockTracked // ignore: cast_nullable_to_non_nullable
 as bool,stock: freezed == stock ? _self.stock : stock // ignore: cast_nullable_to_non_nullable
 as int?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>,

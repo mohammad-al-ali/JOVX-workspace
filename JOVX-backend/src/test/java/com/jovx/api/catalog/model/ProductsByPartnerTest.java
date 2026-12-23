@@ -12,7 +12,8 @@ import java.util.function.LongFunction;
 import org.junit.jupiter.api.Test;
 
 /**
- * A category's products in sections, one per partner (owner decisions 2026-12-15). A product is written as a code
+ * A category's products in sections, one per partner (owner decisions 2026-12-15; products out of stock are never
+ * listed since 2026-12-21). A product is written as a code
  * {@code partner * 100 + n}: product 203 is the third newest of partner 2.
  */
 class ProductsByPartnerTest {
@@ -161,7 +162,7 @@ class ProductsByPartnerTest {
 
     assertEquals(List.of(1, 2, 3), partnerNumbers(sections));
     assertEquals(List.of(101, 102, 103, 104, 105, 106), codes(sections.get(0).products()));
-    assertEquals(8, sections.get(0).productCount());
+    assertEquals(7, sections.get(0).productCount());
     assertEquals(List.of(201, 202, 203, 204, 205, 206), codes(sections.get(1).products()));
     assertEquals(7, sections.get(1).productCount());
     assertEquals(List.of(301, 302), codes(sections.get(2).products()));

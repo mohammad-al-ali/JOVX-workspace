@@ -89,47 +89,6 @@ class PartnerScreenIntro extends StatelessWidget {
   }
 }
 
-class PartnerSectionTitle extends StatelessWidget {
-  const PartnerSectionTitle({
-    super.key,
-    required this.title,
-    this.subtitle,
-    this.trailing,
-  });
-
-  final String title;
-  final String? subtitle;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              if (subtitle != null) ...[
-                const SizedBox(height: 3),
-                Text(
-                  subtitle!,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-            ],
-          ),
-        ),
-        if (trailing != null) trailing!,
-      ],
-    );
-  }
-}
-
 class PartnerMetricCard extends StatelessWidget {
   const PartnerMetricCard({
     super.key,
@@ -188,16 +147,3 @@ class PartnerMetricCard extends StatelessWidget {
   }
 }
 
-/// Responsive, natural-height metrics preserve labels at large text sizes.
-class PartnerMetricGrid extends StatelessWidget {
-  const PartnerMetricGrid({super.key, required this.children});
-  final List<Widget> children;
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
-    final single = constraints.maxWidth < 340 || MediaQuery.textScalerOf(context).scale(14) > 19;
-    final width = single ? constraints.maxWidth : (constraints.maxWidth - 10) / 2;
-    return Wrap(spacing: 10, runSpacing: 10, children: [
-      for (final child in children) SizedBox(width: width, child: child),
-    ]);
-  });
-}

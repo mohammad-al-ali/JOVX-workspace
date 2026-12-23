@@ -27,7 +27,7 @@ public class TopDiscountController {
   @GetMapping("/api/v1/public/home/top-discounts")
   @Operation(summary = "Home: biggest discounts",
       description = "Public. Up to " + TopDiscounts.SLOTS + " products, already ranked: show them as they are, biggest discount first."
-          + " Only visible, in-stock products at or above the minimum percent (5 by default) count, and each partner"
+          + " Only visible products (never one whose tracked stock is zero) at or above the minimum percent (5 by default) count, and each partner"
           + " appears once, with its biggest discount. " + TopDiscounts.TOP_SLOTS + " places are fixed for the partners"
           + " with the biggest discounts; the other " + TopDiscounts.TURN_SLOTS + " go in daily turns to all the remaining"
           + " partners until every one had a turn, then the turns start again, so the list is the same for everyone during"

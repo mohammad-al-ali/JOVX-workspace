@@ -49,7 +49,6 @@ flutter:
   assets:
     - assets/branding/
     - assets/onboarding/
-    - assets/store/siwa/
     - assets/auth/
     - assets/visual_identity/
     - assets/catalog_demo/

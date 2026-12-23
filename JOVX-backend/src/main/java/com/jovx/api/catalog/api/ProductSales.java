@@ -15,10 +15,16 @@ public interface ProductSales {
   /** Locks one product row for the sale. Empty when it does not exist or was deleted. Points as in {@link #sellableIn}. */
   Optional<SellableProduct> lockForSale(UUID productId, com.jovx.api.partners.api.PartnerTier tier);
 
-  /** Lowers tracked stock after {@link #lockForSale}; the caller already checked the quantity. */
+  /**
+   * Lowers tracked stock after {@link #lockForSale}. A sale may go beyond the stock (owner decision 2026-12-21): the
+   * stock then stops at zero and never goes below it; the caller reports the difference to the seller.
+   */
   void takeStock(UUID productId, int quantity, Instant now);
 
-  /** A cancelled sale gives its quantity back to a tracked stock (deleted products are skipped). */
+  /**
+   * A cancelled sale gives its quantity back to a tracked stock (deleted products are skipped). The stock is capped
+   * at the catalog maximum.
+   */
   void returnStock(UUID productId, int quantity, Instant now);
 
   /**

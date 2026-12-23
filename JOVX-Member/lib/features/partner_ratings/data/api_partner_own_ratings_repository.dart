@@ -9,8 +9,7 @@ import 'partner_rating_page_mapper.dart';
 /// role `PARTNER`).
 ///
 /// The [api] is given, not read from the app container: it must carry the
-/// partner's session, which does not exist on Spring yet (partner mode still
-/// signs in on the legacy system). Wire it when partner sign-in moves.
+/// partner's session (`partnerJovxApiProvider`).
 final class ApiPartnerOwnRatingsRepository implements PartnerOwnRatingsRepository {
   ApiPartnerOwnRatingsRepository({required spring.JovxApi api}) : _api = api;
 

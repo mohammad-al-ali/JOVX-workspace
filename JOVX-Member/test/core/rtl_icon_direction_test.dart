@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_flutter_clean/core/widgets/jovx_brand_stats.dart';
-import 'package:jovx_flutter_clean/core/widgets/order_week_selector.dart';
 
 /// Which way a directional Material icon is really drawn under RTL.
 ///
@@ -142,36 +141,6 @@ void main() {
   }
 
   group('the widgets in core point the right way under RTL', () {
-    testWidgets('week selector: previous faces the start (right), next the '
-        'end (left)', (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Directionality(
-            textDirection: TextDirection.rtl,
-            child: Scaffold(
-              body: OrderWeekSelector(offset: 1, onChanged: (_) {}),
-            ),
-          ),
-        ),
-      );
-      final previous = find.descendant(
-        of: find.byTooltip('الأسبوع السابق'),
-        matching: find.byType(Icon),
-      );
-      final next = find.descendant(
-        of: find.byTooltip('الأسبوع التالي'),
-        matching: find.byType(Icon),
-      );
-
-      // Previous sits at the right (the start); next at the left.
-      expect(
-        tester.getCenter(previous).dx,
-        greaterThan(tester.getCenter(next).dx),
-      );
-      expect(drawn(tester, previous, -1), 1, reason: 'previous points right');
-      expect(drawn(tester, next, 1), -1, reason: 'next points left');
-    });
-
     testWidgets('the gold bar of a green panel points left, to "forward"', (
       tester,
     ) async {

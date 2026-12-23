@@ -24,6 +24,7 @@ class PartnerRatingsSection extends StatefulWidget {
     this.controller,
     this.signedIn,
     this.onSignedOutTap,
+    this.canRate = true,
   }) : assert((repository == null) != (controller == null), 'Give a repository or a controller, not both.');
 
   final String partnerId;
@@ -38,6 +39,10 @@ class PartnerRatingsSection extends StatefulWidget {
   /// What the rate button does while [signedIn] is false: the visitor's gate
   /// sheet. Null: nothing.
   final VoidCallback? onSignedOutTap;
+
+  /// False for the partner looking at its own page: members rate partners, partners do not, so
+  /// the page shows the ratings without the rate button and without the invitation to rate.
+  final bool canRate;
 
   @override
   State<PartnerRatingsSection> createState() => _PartnerRatingsSectionState();
@@ -137,11 +142,11 @@ class _PartnerRatingsSectionState extends State<PartnerRatingsSection> {
     final items = controller.items;
     return [
       if (controller.summary.count == 0)
-        const JovxEmptyState(
-          key: Key('partner-ratings-empty'),
+        JovxEmptyState(
+          key: const Key('partner-ratings-empty'),
           icon: Icons.star_border_rounded,
           title: JovxPartnerRatingStrings.emptyTitle,
-          subtitle: JovxPartnerRatingStrings.emptySubtitle,
+          subtitle: widget.canRate ? JovxPartnerRatingStrings.emptySubtitle : JovxPartnerRatingStrings.emptyOwnerSubtitle,
         )
       else
         PartnerRatingsSummaryHeader(summary: controller.summary),
@@ -149,13 +154,15 @@ class _PartnerRatingsSectionState extends State<PartnerRatingsSection> {
         const SizedBox(height: 10),
         const _HiddenNote(),
       ],
-      const SizedBox(height: 10),
-      FilledButton.icon(
-        key: const Key('partner-rating-open'),
-        onPressed: _opening ? null : _rate,
-        icon: Icon(mine == null ? Icons.star_outline_rounded : Icons.edit_outlined),
-        label: Text(mine == null ? JovxPartnerRatingStrings.rate : JovxPartnerRatingStrings.editRating),
-      ),
+      if (widget.canRate) ...[
+        const SizedBox(height: 10),
+        FilledButton.icon(
+          key: const Key('partner-rating-open'),
+          onPressed: _opening ? null : _rate,
+          icon: Icon(mine == null ? Icons.star_outline_rounded : Icons.edit_outlined),
+          label: Text(mine == null ? JovxPartnerRatingStrings.rate : JovxPartnerRatingStrings.editRating),
+        ),
+      ],
       for (var index = 0; index < items.length; index++) ...[
         if (index == 0) const SizedBox(height: 6) else const Divider(height: 1, color: JovxColors.lightGray),
         PartnerRatingRow(key: Key('partner-rating-item-$index'), item: items[index]),

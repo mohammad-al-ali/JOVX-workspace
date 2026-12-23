@@ -113,6 +113,27 @@ class _PartnerReceiptScreenState extends State<PartnerReceiptScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (s.stockWarnings.isNotEmpty) ...[
+            Container(
+              key: const Key('receipt-stock-warning'),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: JovxColors.warmSoft,
+                borderRadius: BorderRadius.circular(JovxRadii.md),
+                border: Border.all(color: JovxColors.brandGold),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(JovxPartnerSalesStrings.stockWarningTitle, style: JovxTypography.label.copyWith(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 6),
+                  for (final w in s.stockWarnings)
+                    Text(JovxPartnerSalesStrings.stockWarningLine(w.name, w.requested, w.available), style: JovxTypography.caption),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(color: JovxColors.evergreen, borderRadius: BorderRadius.circular(JovxRadii.hero)),

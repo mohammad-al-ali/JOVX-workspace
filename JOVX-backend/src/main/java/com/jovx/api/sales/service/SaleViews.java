@@ -78,7 +78,7 @@ class SaleViews {
           seller == null ? "" : seller.name(),
           lines.getOrDefault(s.id(), List.of()).stream().map(LineView::of).toList(), s.status(), s.cancelledAt(),
           cancellation(requests.get(s.id())),
-          s.buyer() == null ? null : buyerName(names.get(s.buyer()))));
+          s.buyer() == null ? null : buyerName(names.get(s.buyer())), List.of()));
     }
     return result;
   }

@@ -4,17 +4,25 @@ import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_typography.dart';
 import '../../../core/localization/jovx_partner_home_strings.dart';
+import '../../../core/localization/jovx_partner_store_strings.dart';
 import '../../../core/widgets/jovx_member_bar.dart';
 import 'partner_home_controller.dart';
 
-/// The partner's account page. For now: who is signed in, and sign-out. The profile
-/// (contact phone, stores) arrives with its own screens.
+/// The partner's account page: who is signed in, the owner's way into «متجري», and sign-out.
 class PartnerAccountScreen extends StatelessWidget {
-  const PartnerAccountScreen({super.key, required this.controller, required this.onSignOut, required this.signingOut});
+  const PartnerAccountScreen({super.key, required this.controller, required this.onSignOut, required this.signingOut, this.onOpenStore, this.onOpenStats, this.onOpenContactPhone, this.onOpenRatings});
 
   final PartnerHomeController controller;
   final VoidCallback onSignOut;
   final bool signingOut;
+
+  /// Opens «متجري»; shown to the owner only (the server refuses others).
+  final VoidCallback? onOpenStore;
+  final VoidCallback? onOpenStats;
+
+  /// The contact phone members open on WhatsApp; the owner only (the server refuses others).
+  final VoidCallback? onOpenContactPhone;
+  final VoidCallback? onOpenRatings;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -65,6 +73,52 @@ class PartnerAccountScreen extends StatelessWidget {
                 ],
               ),
             ),
+            if (onOpenStore != null && (header?.owner ?? false)) ...[
+              const SizedBox(height: 12),
+              Material(
+                color: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(JovxRadii.lg),
+                  side: const BorderSide(color: JovxColors.lightGray),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  key: const Key('partner-open-store'),
+                  leading: const Icon(Icons.store_mall_directory_outlined, color: JovxColors.emerald),
+                  title: const Text(JovxPartnerStoreStrings.accountEntry),
+                  subtitle: const Text(JovxPartnerStoreStrings.accountEntrySubtitle),
+                  trailing: const Icon(Icons.chevron_left_rounded),
+                  onTap: onOpenStore,
+                ),
+              ),
+            ],
+            if (onOpenStats != null) ...[
+              const SizedBox(height: 12),
+              Material(
+                color: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(JovxRadii.lg),
+                  side: const BorderSide(color: JovxColors.lightGray),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  key: const Key('partner-open-stats'),
+                  leading: const Icon(Icons.bar_chart_rounded, color: JovxColors.emerald),
+                  title: const Text(JovxPartnerHomeStrings.statsTitle),
+                  subtitle: const Text(JovxPartnerHomeStrings.statsEntrySubtitle),
+                  trailing: const Icon(Icons.chevron_left_rounded),
+                  onTap: onOpenStats,
+                ),
+              ),
+            ],
+            if (onOpenContactPhone != null && (header?.owner ?? false)) ...[
+              const SizedBox(height: 12),
+              _Entry(key: const Key('partner-open-contact-phone'), icon: Icons.chat_outlined, title: JovxPartnerHomeStrings.contactPhoneEntry, subtitle: JovxPartnerHomeStrings.contactPhoneEntrySubtitle, onTap: onOpenContactPhone),
+            ],
+            if (onOpenRatings != null) ...[
+              const SizedBox(height: 12),
+              _Entry(key: const Key('partner-open-ratings'), icon: Icons.star_outline_rounded, title: JovxPartnerHomeStrings.ratingsEntry, subtitle: JovxPartnerHomeStrings.ratingsEntrySubtitle, onTap: onOpenRatings),
+            ],
             const SizedBox(height: 16),
             OutlinedButton.icon(
               key: const Key('partner-sign-out'),
@@ -78,6 +132,32 @@ class PartnerAccountScreen extends StatelessWidget {
           ],
         );
       },
+    ),
+  );
+}
+
+class _Entry extends StatelessWidget {
+  const _Entry({super.key, required this.icon, required this.title, required this.subtitle, required this.onTap});
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(JovxRadii.lg),
+      side: const BorderSide(color: JovxColors.lightGray),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: ListTile(
+      leading: Icon(icon, color: JovxColors.emerald),
+      title: Text(title),
+      subtitle: Text(subtitle),
+      trailing: const Icon(Icons.chevron_left_rounded),
+      onTap: onTap,
     ),
   );
 }

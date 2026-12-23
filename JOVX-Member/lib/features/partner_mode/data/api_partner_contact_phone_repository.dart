@@ -7,8 +7,7 @@ import '../domain/partner_contact_phone_repository.dart';
 /// /api/v1/partner/contact-phone`, role `PARTNER`, owner only).
 ///
 /// The [api] is given, not read from the app container: it must carry the
-/// partner's session, which does not exist on Spring yet (partner mode still
-/// signs in on the legacy system). Wire it when partner sign-in moves.
+/// partner's session (`partnerJovxApiProvider`).
 final class ApiPartnerContactPhoneRepository implements PartnerContactPhoneRepository {
   ApiPartnerContactPhoneRepository({required spring.JovxApi api}) : _api = api;
 

@@ -174,7 +174,7 @@ public final class CatalogRepository {
 
   /**
    * The visible products among the given ids with their member price, in no particular order. A product
-   * that stopped being visible, or whose store is not listed, is left out.
+   * that stopped being visible (sold out included), or whose store is not listed, is left out.
    */
   public List<SearchHit> hits(List<UUID> stores, List<java.math.BigDecimal> minimums, Collection<UUID> products) {
     if (products.isEmpty()) return List.of();
@@ -267,7 +267,7 @@ public final class CatalogRepository {
         + " COALESCE(p.member_price_amount,round(p.price_amount*(100-s.minimum)/100)::bigint) AS member_price"
         + " FROM products p JOIN s ON s.store_id=p.store_id::text"
         + " WHERE p.deleted_at IS NULL AND p.review_status='APPROVED' AND p.published"
-        + " AND NOT (p.stock_tracked AND COALESCE(p.stock,0)=0)) x"
+        + " AND " + Rules.NOT_SOLD_OUT_SQL + ") x"
         + " WHERE (price_amount-member_price)*100>=?::numeric*price_amount"
         + " ORDER BY partner_id,category_id,city_id," + PERCENT_KEY + " DESC,price_amount-member_price DESC,id";
     return jdbc.query(sql, (r, i) -> new TopOffer(PRODUCT.mapRow(r, i), r.getLong(20), uuid(r, 21)),

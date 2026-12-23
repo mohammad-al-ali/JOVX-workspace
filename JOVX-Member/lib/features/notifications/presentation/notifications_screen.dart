@@ -18,9 +18,18 @@ import 'notification_row.dart';
 import 'notification_states.dart';
 import 'notifications_strings.dart';
 
-/// The member's notifications: one list under day headers.
+/// The account's notifications: one list under day headers. The member's inbox, and with
+/// [partner] the partner's (own session, no member controller): one page for both.
 class NotificationsScreen extends StatefulWidget {
-  final JovxController controller;
+  /// The member's controller; null for the partner's inbox.
+  final JovxController? controller;
+
+  /// The partner's inbox: the partner's session and client, a back button, and a tapped
+  /// notification opens its text (a partner has no destination page to go to).
+  final bool partner;
+
+  /// Told the unread total whenever it is known, so a bell outside can show it.
+  final ValueChanged<int>? onUnread;
 
   /// Null in the app; a test passes its own.
   final NotificationsRepository? repository;
@@ -35,18 +44,20 @@ class NotificationsScreen extends StatefulWidget {
 
   const NotificationsScreen({
     super.key,
-    required this.controller,
+    this.controller,
+    this.partner = false,
+    this.onUnread,
     this.repository,
     this.offerNotificationsPermission = false,
     this.permissions,
-  });
+  }) : assert(partner || controller != null, 'the member inbox needs the member controller');
 
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
-  late final NotificationsRepository repository = widget.repository ?? NotificationsRepository();
+  late final NotificationsRepository repository = widget.repository ?? NotificationsRepository(partner: widget.partner);
 
   JovxNotificationsSnapshot? snapshot;
   bool loading = true;
@@ -68,13 +79,23 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   int _loadEpoch = 0;
   String? _identity;
   int _identityGeneration = -1;
-  bool _sameIdentity(String? identity, int generation) => mounted &&
-      widget.controller.sessions.memberGeneration == generation &&
-      widget.controller.loggedIn && widget.controller.sessions.memberIdentity == identity;
+
+  /// The partner's inbox has no member identity to follow: one session for the page's life.
+  String? get _memberIdentity => widget.partner ? null : widget.controller!.sessions.memberIdentity;
+  int get _memberGeneration => widget.partner ? 0 : widget.controller!.sessions.memberGeneration;
+  bool get _loggedIn => widget.partner || widget.controller!.loggedIn;
+
+  bool _sameIdentity(String? identity, int generation) =>
+      mounted && _memberGeneration == generation && _loggedIn && _memberIdentity == identity;
+
+  void _reportUnread() {
+    final total = snapshot?.unread.total;
+    if (total != null) widget.onUnread?.call(total);
+  }
 
   void _onAccountChanged() {
-    final identity = widget.controller.sessions.memberIdentity;
-    final generation = widget.controller.sessions.memberGeneration;
+    final identity = _memberIdentity;
+    final generation = _memberGeneration;
     if (!mounted || (_identity == identity && _identityGeneration == generation)) return;
     _identity = identity;
     _identityGeneration = generation;
@@ -87,12 +108,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   void initState() {
     super.initState();
-    _identity = widget.controller.sessions.memberIdentity;
-    _identityGeneration = widget.controller.sessions.memberGeneration;
-    widget.controller.addListener(_onAccountChanged);
+    _identity = _memberIdentity;
+    _identityGeneration = _memberGeneration;
+    widget.controller?.addListener(_onAccountChanged);
     JovxNotificationPushService.instance.incomingRevision.addListener(_onIncomingPush);
     load();
-    if (widget.offerNotificationsPermission && widget.controller.loggedIn) {
+    if (widget.offerNotificationsPermission && _loggedIn) {
       WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_offerNotifications()));
     }
   }
@@ -102,14 +123,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final gateway = widget.permissions ?? const PushNotificationPermissionGateway();
     final allowed = await gateway.isAllowed();
     // Null: push is off or unsupported here, so there is nothing to turn on.
-    if (allowed != false || !mounted || !widget.controller.loggedIn) return;
+    if (allowed != false || !mounted || !_loggedIn) return;
     await showNotificationPermissionSheet(context, gateway);
   }
 
   @override
   void dispose() {
     JovxNotificationPushService.instance.incomingRevision.removeListener(_onIncomingPush);
-    widget.controller.removeListener(_onAccountChanged);
+    widget.controller?.removeListener(_onAccountChanged);
     _loadEpoch++;
     super.dispose();
   }
@@ -129,9 +150,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Future<void> load({bool refresh = false, bool append = false, bool merge = false}) async {
     if (!mounted || (append && (loading || refreshing || loadingMore || exhausted))) return;
     final epoch = ++_loadEpoch;
-    final identity = widget.controller.sessions.memberIdentity;
-    final generation = widget.controller.sessions.memberGeneration;
-    if (!widget.controller.loggedIn) {
+    final identity = _memberIdentity;
+    final generation = _memberGeneration;
+    if (!_loggedIn) {
       setState(() { snapshot = null; loading = false; refreshing = false; });
       return;
     }
@@ -187,6 +208,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       loading = false;
       refreshing = false;
       loadingMore = false;
+      _reportUnread();
       if (mounted) setState(() {});
       if (pushRefreshQueued && mounted) {
         pushRefreshQueued = false;
@@ -223,6 +245,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       backgroundColor: JovxColors.softWhite,
       appBar: JovxMemberBar(
         title: JovxShellStrings.notificationsTitle,
+        showBack: widget.partner ? true : null,
         actions: [
           if (showReadAll)
             TextButton(
@@ -305,8 +328,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   Future<void> _open(JovxNotificationItem item) async {
     if (busyId.isNotEmpty) return;
-    final identity = widget.controller.sessions.memberIdentity;
-    final generation = widget.controller.sessions.memberGeneration;
+    final identity = _memberIdentity;
+    final generation = _memberGeneration;
     setState(() => busyId = item.id);
     try {
       if (item.unread) {
@@ -319,9 +342,25 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         await repository.track(notificationId: item.id, eventType: 'clicked');
       } catch (_) {}
       if (!_sameIdentity(identity, generation)) return;
+      if (widget.partner) {
+        // The row stops spinning while the text is open.
+        setState(() => busyId = '');
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => Directionality(
+            textDirection: TextDirection.rtl,
+            child: AlertDialog(
+              title: Text(item.title),
+              content: SingleChildScrollView(child: Text(item.body)),
+              actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text(JovxNotificationsStrings.close))],
+            ),
+          ),
+        );
+        return;
+      }
       final navigated = await openNotificationPayload(
         context,
-        widget.controller,
+        widget.controller!,
         <String, dynamic>{
           'action_type': item.actionType.isNotEmpty ? item.actionType : item.route,
           'action_value': item.actionValue,
@@ -353,13 +392,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           .map((item) => item.id == id ? item.copyWith(unread: false, readAt: now) : item)
           .toList(),
     );
+    _reportUnread();
     if (mounted) setState(() {});
   }
 
   Future<void> _markAllRead() async {
     if (markingAll) return;
-    final identity = widget.controller.sessions.memberIdentity;
-    final generation = widget.controller.sessions.memberGeneration;
+    final identity = _memberIdentity;
+    final generation = _memberGeneration;
     setState(() => markingAll = true);
     try {
       final count = await repository.markAllRead();
@@ -372,6 +412,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               rows: current.rows.map((item) => item.copyWith(unread: false, readAt: item.readAt ?? now)).toList(),
         );
       }
+      _reportUnread();
     } on JovxApiException catch (e) {
       if (_sameIdentity(identity, generation)) {
         showJovxSnack(context, notificationsErrorText(e));

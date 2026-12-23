@@ -15,7 +15,6 @@ import '../domain/partner_directory.dart';
 import '../domain/partner_experience_utils.dart' show partnerDistanceText;
 import 'partner_card_parts.dart';
 import 'partner_tier_card_painter.dart';
-import 'partner_tier_frame.dart';
 
 part 'partner_tier_card.dart';
 

@@ -1661,8 +1661,10 @@ class PartnerJourneyTest {
 
         var stocked=call("PUT","/api/v1/partner/products/"+id+"/stock",Map.of("stock",0),owner.access());
         assertEquals("APPROVED",stocked.text("reviewStatus"),"stock alone keeps the approval");
-        assertEquals(0,publicProducts(owner).json().size(),"out of stock is not shown to members and guests (2026-12-19)");
-        assertEquals(1,call("GET","/api/v1/partner/stores/"+owner.created().text("storeId")+"/products",null,owner.access()).json().size(),"the partner still manages it");
+        assertEquals(0,publicProducts(owner).json().size(),"owner decision 2026-12-21: a sold out product is never shown to customers");
+        var own=call("GET","/api/v1/partner/stores/"+owner.created().text("storeId")+"/products",null,owner.access()).json();
+        assertEquals(1,own.size(),"the partner's own list keeps it");assertEquals(0,own.get(0).path("stock").asInt());
+        assertFalse(own.get(0).path("visibleToMembers").asBoolean(),"and says members do not see it");
         var hidden=call("PUT","/api/v1/partner/products/"+id+"/published",Map.of("published",false),owner.access());
         assertEquals("APPROVED",hidden.text("reviewStatus"));assertEquals(0,publicProducts(owner).json().size());
         call("PUT","/api/v1/partner/products/"+id+"/published",Map.of("published",true),owner.access());
@@ -1675,6 +1677,30 @@ class PartnerJourneyTest {
         assertEquals(0,publicProducts(owner).json().size());
         assertEquals(204,call("DELETE","/api/v1/partner/products/"+id,null,owner.access()).status());
         assertEquals(0,call("GET","/api/v1/partner/stores/"+owner.created().text("storeId")+"/products",null,owner.access()).json().size());
+    }
+    @Test void aProductWithoutPointsGetsTheMinimumForItsPriceAndTypedPointsAreKeptOrRefused() throws Exception {
+        var owner=partner();
+        var omitted=productBody(12345,null,0,false,null);omitted.remove("points");
+        var created=createProduct(owner,UUID.randomUUID(),omitted);
+        assertEquals(201,created.status(),created.json().toString());String id=created.text("id");
+        assertEquals(247,created.json().path("points").asLong(),"no points sent: 2% of 12,345 rounded half up");
+        assertEquals(247,created.json().path("minimumPoints").asLong());
+        assertEquals(247,jdbc.queryForObject("SELECT points FROM products WHERE id=?",Long.class,id),"the minimum is what is stored");
+
+        var asNull=productBody(20000,null,0,false,null);asNull.put("points",null);
+        var edited=call("PUT","/api/v1/partner/products/"+id,Map.of("expectedVersion",created.json().path("version").asInt(),"product",asNull),owner.access());
+        assertEquals(200,edited.status(),edited.json().toString());
+        assertEquals(400,edited.json().path("points").asLong(),"null points: the minimum for the new price");
+        assertEquals(400,jdbc.queryForObject("SELECT points FROM products WHERE id=?",Long.class,id));
+
+        var low=call("PUT","/api/v1/partner/products/"+id,Map.of("expectedVersion",edited.json().path("version").asInt(),"product",productBody(20000,null,399,false,null)),owner.access());
+        assertEquals(400,low.status());assertEquals("POINTS_BELOW_MINIMUM",low.text("code"));
+        assertEquals(400,jdbc.queryForObject("SELECT points FROM products WHERE id=?",Long.class,id),"a refused edit changes nothing");
+        var higher=call("PUT","/api/v1/partner/products/"+id,Map.of("expectedVersion",edited.json().path("version").asInt(),"product",productBody(20000,null,900,false,null)),owner.access());
+        assertEquals(200,higher.status(),higher.json().toString());assertEquals(900,higher.json().path("points").asLong(),"typed points above the minimum are kept");
+        assertEquals(900,jdbc.queryForObject("SELECT points FROM products WHERE id=?",Long.class,id));
+        var negative=productBody(20000,null,-1,false,null);
+        assertEquals(400,createProduct(owner,UUID.randomUUID(),negative).status(),"points, when sent, are still validated");
     }
     String named(String root,Partner owner,String name,long price,long points,Integer stock,boolean approve) throws Exception {
         var body=productBody(price,null,points,stock!=null,stock);body.put("name",name);
@@ -2534,17 +2560,37 @@ class PartnerJourneyTest {
 
         var cardScan=scanMember(owner.access(),owner,m.code());
         assertEquals(201,cardScan.status(),"the printed card has no scan limit");
-        var tooMany=sellProducts(owner.access(),UUID.randomUUID(),cardScan.text("scanId"),product,4);
-        assertEquals(409,tooMany.status());assertEquals("OUT_OF_STOCK",tooMany.text("code"));
-        assertEquals(3,jdbc.queryForObject("SELECT stock FROM products WHERE id=?",Integer.class,product));
+        assertEquals(0,sale.json().path("stockWarnings").size(),"a sale the stock covers carries no warning");
 
         var purchases=call("GET","/api/v1/member/purchases",null,member.access());
         assertEquals(200,purchases.status());assertEquals(2000,purchases.json().path("totalSavings").asLong());
         assertEquals(1,purchases.json().path("items").size());
+        assertEquals(0,purchases.json().path("items").get(0).path("stockWarnings").size(),"warnings only come with the sale itself");
         assertEquals(2,purchases.json().path("items").get(0).path("lines").get(0).path("quantity").asInt());
         assertEquals("SALE",call("GET","/api/v1/member/points/history",null,member.access()).json().get(0).path("kind").asString());
-    }
 
+        // Owner decision 2026-12-21: more than the stock is allowed; the stock stops at 0 and the partner is warned.
+        UUID tooManyRequest=UUID.randomUUID();
+        var tooMany=sellProducts(owner.access(),tooManyRequest,cardScan.text("scanId"),product,4);
+        assertEquals(201,tooMany.status(),tooMany.json().toString());
+        assertEquals(1,tooMany.json().path("stockWarnings").size());
+        var warning=tooMany.json().path("stockWarnings").get(0);
+        assertEquals(product,warning.path("productId").asString());assertEquals(4,warning.path("requested").asInt());
+        assertEquals(3,warning.path("available").asInt());assertFalse(warning.path("name").asString().isBlank());
+        assertEquals(0,jdbc.queryForObject("SELECT stock FROM products WHERE id=?",Integer.class,product),"never below zero");
+        assertEquals(0,publicProducts(owner).json().size(),"and now sold out: no customer sees it");
+        var picker2=call("GET","/api/v1/partner/sales/stores/"+owner.created().text("storeId")+"/products",null,owner.access());
+        assertEquals(1,picker2.json().size(),"the point of sale still lists it");assertEquals(0,picker2.json().get(0).path("stock").asInt());
+        assertTrue(picker2.json().get(0).path("outOfStock").asBoolean());
+        var again=sellProducts(owner.access(),tooManyRequest,cardScan.text("scanId"),product,4);
+        assertEquals(tooMany.text("id"),again.text("id"),"a retry returns the same sale");
+        assertEquals(0,again.json().path("stockWarnings").size(),"the retry does not repeat the warnings");
+        assertEquals(0,jdbc.queryForObject("SELECT stock FROM products WHERE id=?",Integer.class,product));
+        var onZero=sellProducts(owner.access(),UUID.randomUUID(),scanMember(owner.access(),owner,m.code()).text("scanId"),product,2);
+        assertEquals(201,onZero.status(),onZero.json().toString());
+        assertEquals(0,onZero.json().path("stockWarnings").get(0).path("available").asInt(),"selling at zero is allowed too");
+        assertEquals(0,jdbc.queryForObject("SELECT stock FROM products WHERE id=?",Integer.class,product));
+    }
     String purchasesQuery(String access,String query) throws Exception {
         var r=call("GET","/api/v1/member/purchases"+query,null,access);assertEquals(200,r.status(),r.json().toString());return r.json().toString();
     }
@@ -4353,7 +4399,7 @@ class PartnerJourneyTest {
         assertEquals(7,call("GET",base+"&offset=7",null,null).json().path("total").asLong());
 
         assertEquals(List.of(regularStore,regularStore),storesOf(call("GET",base+"&storeId="+regularStore,null,null)),"the filters still apply");
-        assertEquals(7,call("GET",base+"&inStock=true",null,null).json().path("total").asLong());
+        assertEquals(7,call("GET",base+"&inStock=true",null,null).json().path("total").asLong(),"the inStock filter changes nothing now");
         assertEquals(400,call("GET","/api/v1/public/products?sort=BEST",null,null).status(),"an unknown order is still a bad query");
 
         clearTiers();
@@ -4403,7 +4449,7 @@ class PartnerJourneyTest {
         }
         clearTiers();
     }
-    @Test void aCategoryShowsOneSectionPerPartnerWithSixProductsInStockFirst() throws Exception {
+    @Test void aCategoryShowsOneSectionPerPartnerWithSixProductsAndNeverASoldOutOne() throws Exception {
         clearTiers();
         // A category no other test uses: the database is shared by the whole class.
         String category="7f0b1c1e-0021-4a00-8000-000000000021";
