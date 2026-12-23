@@ -27,6 +27,8 @@ class _Sessions extends SessionStore {
   @override
   Future<void> writeMember(StoredSession session, {int? expectedGeneration}) async => stored = session;
   @override
+  Future<StoredSession?> readPartner() async => null;
+  @override
   Future<void> clearPartner() async {}
   @override
   Future<void> clearMember() async => stored = null;
@@ -46,7 +48,7 @@ class _Auth implements MemberAuthRepository {
   }
 
   @override
-  Future<void> login({required String identifier, required String pin}) async => fail('member sign-in is not used here');
+  Future<SignedInAccount> login({required String identifier, required String pin}) async => fail('member sign-in is not used here');
 
   @override
   Future<void> logout() async {}

@@ -3,6 +3,7 @@ package com.jovx.api.wallets.controller;
 import com.jovx.api.wallets.dto.WalletDtos.*;
 import com.jovx.api.wallets.model.WalletModels.RequestStatus;
 import com.jovx.api.wallets.service.WalletService;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import java.util.*;
 import org.springframework.context.annotation.Profile;
@@ -77,6 +78,24 @@ public class WalletController {
   @PreAuthorize(ADMIN)
   public SettingsView updateSettings(JwtAuthenticationToken a, @Valid @RequestBody SettingsRequest body) {
     return wallets.updateSettings(id(a), sid(a), body);
+  }
+
+  @GetMapping("/api/v1/admin/wallets/topup-contact")
+  @PreAuthorize(ADMIN)
+  @Operation(summary = "The WhatsApp number partners contact to top up a wallet",
+      description = "whatsappPhone is E.164, or null while none is set. Partners read it as topupWhatsappPhone on GET /partner/wallet.")
+  public TopupContactView topupContact(JwtAuthenticationToken a) {
+    return wallets.topupContact(id(a), sid(a));
+  }
+
+  @PutMapping("/api/v1/admin/wallets/topup-contact")
+  @PreAuthorize(ADMIN)
+  @Operation(summary = "Set or clear the WhatsApp number partners contact to top up a wallet",
+      description = "Null or blank clears it, and the partner app then hides the WhatsApp step."
+          + " The number is typed with a country code (+ or 00), or as a Syrian number without one."
+          + " The answer carries the stored E.164 form. 400 INVALID_PHONE_NUMBER or INVALID_REQUEST.")
+  public TopupContactView updateTopupContact(JwtAuthenticationToken a, @Valid @RequestBody TopupContactRequest body) {
+    return wallets.updateTopupContact(id(a), sid(a), body);
   }
 
   @GetMapping("/api/v1/admin/wallets/{partnerId}")

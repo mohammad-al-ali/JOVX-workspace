@@ -1,0 +1,151 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jovx_flutter_clean/core/localization/jovx_partner_sales_strings.dart';
+import 'package:jovx_flutter_clean/core/network/jovx_api.dart' show JovxApiException;
+import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_sell_controller.dart';
+
+import '../../support/fake_partner_home.dart';
+
+void main() {
+  group('PartnerSellStartController', () {
+    test('picks the first active store and reads the member by the typed code', () async {
+      final repo = FakePartnerSales();
+      final c = PartnerSellStartController(repository: repo);
+      await c.load();
+      expect(c.storeId, 's1');
+      final scan = await c.scan('  JX2.ABC  ');
+      expect(scan!.memberName, 'عضو التجربة');
+      expect(repo.requests, ['scan:s1:JX2.ABC'], reason: 'the code is trimmed and sent with the store');
+      c.dispose();
+    });
+
+    test('a refused scan shows the server\'s answer in Arabic', () async {
+      final repo = FakePartnerSales(scanError: JovxApiException('MEMBER_SCAN_INVALID'));
+      final c = PartnerSellStartController(repository: repo);
+      await c.load();
+      expect(await c.scan('x'), isNull);
+      expect(c.error, JovxPartnerSalesStrings.errors['MEMBER_SCAN_INVALID']);
+      c.dispose();
+    });
+
+    test('an empty code asks nothing', () async {
+      final repo = FakePartnerSales();
+      final c = PartnerSellStartController(repository: repo);
+      await c.load();
+      expect(await c.scan('   '), isNull);
+      expect(repo.requests, isEmpty);
+      c.dispose();
+    });
+  });
+
+  group('PartnerInvoiceController', () {
+    Future<(PartnerInvoiceController, FakePartnerSales)> make({DateTime Function()? clock, bool products = true, bool free = true}) async {
+      final repo = FakePartnerSales();
+      final scan = await repo.scan(storeId: 's1', code: 'c');
+      final c = PartnerInvoiceController(
+        repository: repo,
+        scan: scan,
+        canSellProducts: products,
+        canSellFree: free,
+        clock: clock,
+      );
+      await c.loadProducts();
+      return (c, repo);
+    }
+
+    test('products: the cart sums the server\'s member prices and sends only ids and quantities', () async {
+      final (c, repo) = await make();
+      expect(c.canSubmit, isFalse);
+      c.change(c.products!.first, 2);
+      expect(c.approxNet, 1800);
+      expect(c.canSubmit, isTrue);
+      final receipt = await c.submit();
+      expect(receipt!.id, 'sale-1');
+      expect(repo.sold.single['quantities'], {'p1': 2});
+      c.dispose();
+    });
+
+    test('quantity never exceeds the stock the server reported', () async {
+      final (c, _) = await make();
+      final coffee = c.products!.first;
+      for (var i = 0; i < 10; i++) {
+        c.change(coffee, 1);
+      }
+      expect(c.quantities['p1'], 3);
+      c.change(coffee, -10);
+      expect(c.quantities['p1'], 0);
+      c.dispose();
+    });
+
+    test('free sale: the minimum discount is the default and the points are left to the server', () async {
+      final (c, repo) = await make(products: false);
+      expect(c.kind, PartnerInvoiceKind.free);
+      expect(c.percentText, '5');
+      c.setGross('100000');
+      expect(c.approxNet, 95000, reason: 'a display only: gross less the typed percent');
+      await c.submit();
+      expect(repo.sold.single['gross'], 100000);
+      expect(repo.sold.single['percent'], 5);
+      expect(repo.sold.single['points'], isNull, reason: 'null lets the server give its minimum');
+      c.dispose();
+    });
+
+    test('free sale: higher points typed by the seller are sent as typed', () async {
+      final (c, repo) = await make(products: false);
+      c.setGross('100000');
+      c.setPercent('10');
+      c.setPoints('3000');
+      await c.submit();
+      expect(repo.sold.single['percent'], 10);
+      expect(repo.sold.single['points'], 3000);
+      c.dispose();
+    });
+
+    test('free sale cannot be sent without an amount', () async {
+      final (c, _) = await make(products: false);
+      expect(c.canSubmit, isFalse);
+      c.setGross('0');
+      expect(c.canSubmit, isFalse);
+      c.setGross('500');
+      expect(c.canSubmit, isTrue);
+      c.dispose();
+    });
+
+    test('an expired scan cannot be submitted', () async {
+      final late = DateTime.now().add(const Duration(minutes: 10));
+      final (c, repo) = await make(clock: () => late);
+      expect(c.expired, isTrue);
+      c.change(c.products!.first, 1);
+      expect(c.canSubmit, isFalse);
+      expect(await c.submit(), isNull);
+      expect(repo.sold, isEmpty);
+      c.dispose();
+    });
+
+    test('a refused sale shows the server\'s answer and the same request id is reused on retry', () async {
+      final repo = FakePartnerSales(sellError: JovxApiException('INSUFFICIENT_WALLET_BALANCE', status: 409));
+      final scan = await repo.scan(storeId: 's1', code: 'c');
+      final c = PartnerInvoiceController(repository: repo, scan: scan, canSellProducts: true, canSellFree: false);
+      await c.loadProducts();
+      c.change(c.products!.first, 1);
+      final id = c.requestId;
+      expect(await c.submit(), isNull);
+      expect(c.error, JovxPartnerSalesStrings.errors['INSUFFICIENT_WALLET_BALANCE']);
+      repo.sellError = null;
+      await c.submit();
+      expect(repo.sold.single['requestId'], id, reason: 'one invoice, one request id: no double sale');
+      c.dispose();
+    });
+  });
+
+  test('request ids are random v4 uuids', () {
+    final a = newSaleRequestId();
+    final b = newSaleRequestId();
+    expect(a, isNot(b));
+    expect(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$').hasMatch(a), isTrue);
+  });
+
+  test('unknown errors never show raw codes', () {
+    expect(partnerSaleErrorText(JovxApiException('SOMETHING_NEW', status: 500)), JovxPartnerSalesStrings.unknownError);
+    expect(partnerSaleErrorText(JovxApiException('X', status: 403)), JovxPartnerSalesStrings.forbidden);
+  });
+}

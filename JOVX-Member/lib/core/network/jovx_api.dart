@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../config/jovx_config.dart';
+import '../storage/member_session_identity.dart';
 import '../storage/session_store.dart';
 import 'jovx_http_clients.dart';
 
@@ -110,8 +111,13 @@ class JovxApi {
   /// Its tokens are never sent to Supabase, and a Supabase answer never signs
   /// the member out: a member feature that still lives here fails until it is
   /// migrated (docs/migration-map.md).
-  static void _refuseMemberSession(JovxSessionRole role) {
-    if (role == JovxSessionRole.member) {
+  ///
+  /// The partner session is a Spring session too since the partner sign-in moved
+  /// (a legacy partner session, left by an older build, still goes to Supabase):
+  /// a Spring partner session is refused here the same way.
+  static void _refuseMemberSession(JovxSessionRole role, [StoredSession? session]) {
+    if (role == JovxSessionRole.member ||
+        (role == JovxSessionRole.partner && session != null && isSpringSession(session))) {
       throw JovxApiException('FEATURE_NOT_MIGRATED');
     }
   }
@@ -125,7 +131,7 @@ class JovxApi {
     Map<String, String>? query,
     bool retry401 = true,
   }) async {
-    if (session != null) _refuseMemberSession(sessionRole);
+    if (session != null) _refuseMemberSession(sessionRole, session);
     final base = Uri.parse('${JovxConfig.supabaseUrl}/functions/v1/$slug');
     final uri = query == null ? base : base.replace(queryParameters: query);
     final headers = <String, String>{
@@ -216,7 +222,7 @@ class JovxApi {
     JovxSessionRole sessionRole = JovxSessionRole.member,
     bool retry401 = true,
   }) async {
-    _refuseMemberSession(sessionRole);
+    _refuseMemberSession(sessionRole, session);
     final uri = Uri.parse(
       '${JovxConfig.supabaseUrl}/rest/v1/rpc/$name',
     );
@@ -360,7 +366,7 @@ class JovxApi {
     StoredSession current, {
     JovxSessionRole role = JovxSessionRole.member,
   }) async {
-    _refuseMemberSession(role);
+    _refuseMemberSession(role, current);
     final inFlight = role == JovxSessionRole.partner
         ? _partnerRefreshInFlight
         : role == JovxSessionRole.courier

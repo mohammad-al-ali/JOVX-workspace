@@ -19,6 +19,7 @@ import 'features/app_update/presentation/app_update_gate.dart';
 import 'features/auth/presentation/login_screen.dart';
 import 'features/card/data/offline_card_service.dart';
 import 'features/device_unlock/data/local_auth_device_unlock.dart';
+import 'features/partner_mode/presentation/partner_shell.dart';
 import 'features/device_unlock/domain/device_unlock.dart';
 import 'features/device_unlock/presentation/device_unlock_gate.dart';
 import 'features/notifications/services/notification_push_service.dart';
@@ -127,7 +128,7 @@ class JovxApp extends StatelessWidget {
           navigatorKey: jovxNavigatorKey,
           builder: (context, child) => CustomerHomeNavigation(
             onLogin: () async {
-              if (controller.loggedIn) await controller.logout();
+              if (controller.loggedIn || controller.partnerLoggedIn) await controller.logout();
               controller.leaveGuest();
               jovxNavigatorKey.currentState?.popUntil((route) => route.isFirst);
             },
@@ -167,7 +168,7 @@ class JovxApp extends StatelessWidget {
             valueListenable: controller.appGateNotifier,
             builder: (context, _, __) => DeviceUnlockGate(
               ready: !controller.initializing,
-              signedIn: controller.loggedIn,
+              signedIn: controller.loggedIn || controller.partnerLoggedIn,
               device: deviceUnlock,
               onUsePin: () async {
                 await controller.logout();
@@ -183,6 +184,15 @@ class JovxApp extends StatelessWidget {
 
   Widget _home(JovxAppLanguage language) {
               if (controller.initializing) return const _FastSplash();
+
+              if (controller.partnerLoggedIn) {
+                // A partner signed in with the same phone and PIN as a member; the server
+                // said which area this account belongs to.
+                return Directionality(
+                  textDirection: TextDirection.rtl,
+                  child: const PartnerShell(),
+                );
+              }
 
               if (controller.loggedIn || controller.guest) {
                 // The signed-in product is still Arabic-first in this RC.

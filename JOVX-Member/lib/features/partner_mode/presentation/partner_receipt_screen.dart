@@ -1,0 +1,211 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/design/jovx_colors.dart';
+import '../../../core/design/jovx_radius.dart';
+import '../../../core/design/jovx_typography.dart';
+import '../../../core/localization/jovx_partner_home_strings.dart';
+import '../../../core/localization/jovx_partner_sales_strings.dart';
+import '../../../core/utils/jovx_currency.dart';
+import '../../../core/widgets/jovx_member_bar.dart';
+import '../../../core/widgets/jovx_snack.dart';
+import '../domain/partner_home_repository.dart';
+import '../domain/partner_sales_repository.dart';
+import 'partner_sell_controller.dart';
+
+String _money(int v) => '${JovxCurrency.format(v)} ${JovxPartnerHomeStrings.currencyUnit}';
+
+String _time(DateTime? at) {
+  if (at == null) return '';
+  final d = at.toUtc().add(const Duration(hours: 3));
+  String two(int v) => v.toString().padLeft(2, '0');
+  return '${two(d.day)}/${two(d.month)}/${d.year} ${two(d.hour)}:${two(d.minute)}';
+}
+
+/// The receipt of a sale, as the server recorded it, with the request to cancel it.
+class PartnerReceiptScreen extends StatefulWidget {
+  const PartnerReceiptScreen({super.key, required this.repository, required this.sale, this.justSold = false});
+
+  final PartnerSalesRepository repository;
+  final PartnerSaleItem sale;
+  final bool justSold;
+
+  @override
+  State<PartnerReceiptScreen> createState() => _PartnerReceiptScreenState();
+}
+
+class _PartnerReceiptScreenState extends State<PartnerReceiptScreen> {
+  late PartnerSaleItem _sale = widget.sale;
+  bool _busy = false;
+
+  bool get _canCancel => !_sale.cancelled && _sale.cancellation == PartnerCancellationState.none;
+
+  Future<void> _requestCancel() async {
+    final reason = TextEditingController();
+    final send = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text(JovxPartnerSalesStrings.cancelTitle),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(JovxPartnerSalesStrings.cancelBody),
+              const SizedBox(height: 12),
+              TextField(controller: reason, decoration: const InputDecoration(labelText: JovxPartnerSalesStrings.cancelReason)),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text(JovxPartnerSalesStrings.back)),
+            FilledButton(
+              key: const Key('cancel-send'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text(JovxPartnerSalesStrings.cancelSend),
+            ),
+          ],
+        ),
+      ),
+    );
+    final text = reason.text;
+    reason.dispose();
+    if (send != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final updated = await widget.repository.requestCancellation(_sale.id, reason: text);
+      if (!mounted) return;
+      setState(() => _sale = updated);
+      showJovxSnack(context, JovxPartnerSalesStrings.cancelSent);
+    } catch (e) {
+      if (mounted) showJovxSnack(context, partnerSaleErrorText(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  BoxDecoration get _card => BoxDecoration(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(18),
+    border: Border.all(color: JovxColors.lightGray),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final s = _sale;
+    final rows = <(String, String)>[
+      (JovxPartnerHomeStrings.member, s.memberName),
+      if (s.memberNumber.isNotEmpty) (JovxPartnerHomeStrings.memberNumber, s.memberNumber),
+      if (s.storeName.isNotEmpty) (JovxPartnerHomeStrings.store, s.storeName),
+      if (s.sellerName.isNotEmpty) (JovxPartnerHomeStrings.seller, s.sellerName),
+      (JovxPartnerHomeStrings.date, _time(s.createdAt)),
+      (JovxPartnerHomeStrings.gross, _money(s.gross)),
+      (JovxPartnerHomeStrings.discount, _money(s.discount)),
+      (JovxPartnerHomeStrings.points, JovxCurrency.format(s.points)),
+    ];
+    final note = switch (s.cancellation) {
+      PartnerCancellationState.pending => JovxPartnerSalesStrings.cancelPending,
+      PartnerCancellationState.rejected => JovxPartnerSalesStrings.cancelRejected,
+      PartnerCancellationState.expired => JovxPartnerSalesStrings.cancelExpired,
+      _ => null,
+    };
+    return Scaffold(
+      backgroundColor: JovxColors.softWhite,
+      appBar: const JovxMemberBar(title: JovxPartnerSalesStrings.receiptTitle),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(color: JovxColors.evergreen, borderRadius: BorderRadius.circular(JovxRadii.hero)),
+            child: Column(
+              children: [
+                Icon(s.cancelled ? Icons.cancel_rounded : Icons.check_circle_rounded, color: JovxColors.brandGold, size: 40),
+                const SizedBox(height: 6),
+                Text(
+                  s.cancelled
+                      ? JovxPartnerSalesStrings.cancelledBadge
+                      : widget.justSold
+                      ? JovxPartnerSalesStrings.justSold
+                      : JovxPartnerSalesStrings.receiptTitle,
+                  style: JovxTypography.label.copyWith(color: JovxColors.brandCream),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _money(s.net),
+                  key: const Key('receipt-net'),
+                  style: JovxTypography.numericDisplay.copyWith(color: JovxColors.brandCream, fontSize: 34),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            decoration: _card,
+            child: Column(
+              children: [
+                for (final (i, r) in rows.indexed) ...[
+                  if (i > 0) const Divider(height: 1, color: JovxColors.lightGray),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(r.$1, style: JovxTypography.body.copyWith(color: JovxColors.gray))),
+                        Flexible(
+                          child: Text(r.$2, style: JovxTypography.label.copyWith(fontWeight: FontWeight.w700, color: JovxColors.evergreen)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (s.lines.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Container(
+              decoration: _card,
+              child: Column(
+                children: [
+                  for (final (i, l) in s.lines.indexed) ...[
+                    if (i > 0) const Divider(height: 1, color: JovxColors.lightGray),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      child: Row(
+                        children: [
+                          Expanded(child: Text('${l.name}  ×${JovxCurrency.format(l.quantity)}')),
+                          Text(_money(l.net), style: JovxTypography.label.copyWith(fontWeight: FontWeight.w700)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+          if (note != null) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: JovxColors.warmSoft, borderRadius: BorderRadius.circular(JovxRadii.md)),
+              child: Text(note, key: const Key('receipt-cancel-note')),
+            ),
+          ],
+          const SizedBox(height: 16),
+          if (_canCancel)
+            OutlinedButton(
+              key: const Key('receipt-cancel'),
+              onPressed: _busy ? null : _requestCancel,
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), foregroundColor: JovxColors.error),
+              child: Text(_busy ? JovxPartnerSalesStrings.saving : JovxPartnerSalesStrings.requestCancel),
+            ),
+          const SizedBox(height: 10),
+          FilledButton(
+            key: const Key('receipt-done'),
+            onPressed: () => Navigator.of(context).pop(),
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: JovxColors.evergreen),
+            child: const Text(JovxPartnerSalesStrings.done),
+          ),
+        ],
+      ),
+    );
+  }
+}

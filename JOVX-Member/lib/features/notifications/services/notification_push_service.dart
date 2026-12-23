@@ -1,6 +1,6 @@
 import '../../../core/widgets/jovx_snack.dart';
 import '../../partner_mode/presentation/partner_notifications_screen.dart';
-import '../../partner_mode/presentation/partner_dashboard_screen.dart';
+import '../../partner_mode/presentation/partner_shell.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -20,7 +20,6 @@ import '../../store/presentation/store_screen.dart';
 import '../../support/presentation/support_screen.dart';
 import '../../partner_mode/data/partner_repository.dart';
 import '../../partner_mode/presentation/partner_login_screen.dart';
-import '../../partner_mode/presentation/partner_store_orders_screen.dart';
 import '../../partner_mode/services/partner_push_registration.dart';
 import '../../partner_mode/services/partner_push_signal.dart';
 import '../data/notifications_repository.dart';
@@ -513,8 +512,6 @@ class JovxNotificationPushService {
   ) async {
     PartnerPushSignal.bump();
     final adminNotice=data['action_type']=='partner_notifications';
-    final walletNotice=data['kind']=='partner_low_points'||data['action_type']=='partner_wallet';
-    final focusOrderId = (data['suborder_id'] ?? data['order_id'] ?? '').toString().trim();
     BuildContext? context = navigatorKey.currentContext;
     for (var attempt = 0; context == null && attempt < 20; attempt++) {
       await Future<void>.delayed(const Duration(milliseconds: 150));
@@ -525,7 +522,6 @@ class JovxNotificationPushService {
     final repository = PartnerRepository();
     final session = await repository.sessions.readPartner();
     if (session == null) {
-      if (!walletNotice && !adminNotice) PartnerPushSignal.requestOrdersOpen(orderId: focusOrderId.isEmpty ? null : focusOrderId);
       await Navigator.of(context, rootNavigator: true).push<void>(
         MaterialPageRoute(builder: (_) => const PartnerLoginScreen()),
       );
@@ -537,7 +533,7 @@ class JovxNotificationPushService {
     );
     await Navigator.of(context, rootNavigator: true).push<void>(
       MaterialPageRoute(
-        builder: (_) => adminNotice ? const PartnerNotificationsScreen() : walletNotice ? PartnerDashboardScreen(repository:repository) : PartnerStoreOrdersScreen(repository: repository, focusOrderId: focusOrderId.isEmpty ? null : focusOrderId),
+        builder: (_) => adminNotice ? const PartnerNotificationsScreen() : const PartnerShell(),
       ),
     );
   }

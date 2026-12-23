@@ -28,6 +28,16 @@ enum LoginFailureReason {
   unknown,
 }
 
+/// Which kind of account a phone sign-in opened. The server decides it from the
+/// account's role; the app opens the matching area.
+enum SignedInAccount {
+  /// A card holder: the member area.
+  member,
+
+  /// A partner or a partner's employee: the partner area.
+  partner,
+}
+
 final class LoginFailure implements Exception {
   const LoginFailure(this.reason, {this.retryAfter});
 
@@ -42,9 +52,11 @@ final class LoginFailure implements Exception {
 
 /// Member and family account sign-in and sign-out against the JOVX API.
 abstract interface class MemberAuthRepository {
-  /// Signs in with a phone number or member number and stores the member session.
-  /// Throws [LoginFailure].
-  Future<void> login({required String identifier, required String pin});
+  /// Signs in with a phone number (or a member number) and a PIN: one request.
+  /// A card holder's session is stored as the member session, a partner's or a
+  /// partner employee's as the partner session; the answer says which. Any other
+  /// account is ended on the server at once. Throws [LoginFailure].
+  Future<SignedInAccount> login({required String identifier, required String pin});
 
   /// Signs a family account in with its phone number and six-digit PIN and stores
   /// its session as the member session. Throws [LoginFailure].

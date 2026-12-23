@@ -1,33 +1,18 @@
 abstract final class JovxEndpoints {
   static const internalCardAuth = 'internal-card-auth';
   static const internalMemberActivate = 'internal-member-activate';
-  static const internalPartnerActivate = 'internal-partner-activate';
-  static const internalPartnerLogin = 'internal-partner-login';
-  static const partnerFirstLoginPin = 'partner-first-login-pin';
   static const internalCourierLogin = 'internal-courier-login';
   static const courierFirstLoginPin = 'courier-first-login-pin';
   static const courierDelivery = 'courier-delivery';
   static const deliveryRoute = 'delivery-route';
   static const memberHomeBootstrap = 'member-home-bootstrap';
   static const memberPersonalAssistant = 'member-personal-assistant';
-  static const partnerFulfillment = 'partner-fulfillment';
   static const publicAppCatalog = 'public-app-catalog';
   static const memberSavings = 'member-savings';
   static const jovxAds = 'jovx-ads';
-  static const partnerMe = 'partner-me';
-  static const partnerStats = 'partner-stats';
   static const partnerProfile = 'partner-profile';
   static const partnerLocation = 'partner-location';
-  static const partnerQuote = 'partner-quote';
-  static const partnerVerifyScan = 'partner-verify-scan';
-  static const partnerTransaction = 'partner-transaction';
-  static const partnerReversal = 'partner-reversal';
   static const partnerStore = 'partner-store';
-  static const smartMerchant = 'smart-merchant';
-  static const smartMerchantReview = 'smart-merchant-review';
-  static const smartMerchantImport = 'smart-merchant-import';
-  static const smartMerchantHome = 'smart-merchant-home';
-  static const smartMerchantFix = 'smart-merchant-fix';
   static const storeImageUpload = 'store-image-upload';
   static const legal = 'jovx-legal';
 }

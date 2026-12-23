@@ -533,7 +533,7 @@ class _MemberPhoneLoginScreenState extends State<_MemberPhoneLoginScreen> {
     FocusScope.of(context).unfocus();
     await c.login(id.text.trim(), pin.text.trim());
     if (!mounted) return;
-    if (c.loggedIn) {
+    if (c.loggedIn || c.partnerLoggedIn) {
       Navigator.of(context).popUntil((route) => route.isFirst);
       return;
     }
@@ -541,6 +541,7 @@ class _MemberPhoneLoginScreenState extends State<_MemberPhoneLoginScreen> {
   }
 
   Widget _loginActionButton(JovxController c, {Key? key}) {
+    final text = JovxEntryStrings(c.appLanguage);
     return FilledButton(
       key: key,
       onPressed: c.busy ? null : _login,
@@ -559,7 +560,7 @@ class _MemberPhoneLoginScreenState extends State<_MemberPhoneLoginScreen> {
                 color: Colors.white,
               ),
             )
-          : const Text('دخول العضو'),
+          : Text(text.memberLogin),
     );
   }
 

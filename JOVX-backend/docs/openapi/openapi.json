@@ -2520,6 +2520,154 @@
         }
       }
     },
+    "/api/v1/admin/wallets/topup-contact" : {
+      "get" : {
+        "tags" : [ "wallet-controller" ],
+        "summary" : "The WhatsApp number partners contact to top up a wallet",
+        "description" : "whatsappPhone is E.164, or null while none is set. Partners read it as topupWhatsappPhone on GET /partner/wallet.",
+        "operationId" : "topupContact",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TopupContactView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "wallet-controller" ],
+        "summary" : "Set or clear the WhatsApp number partners contact to top up a wallet",
+        "description" : "Null or blank clears it, and the partner app then hides the WhatsApp step. The number is typed with a country code (+ or 00), or as a Syrian number without one. The answer carries the stored E.164 form. 400 INVALID_PHONE_NUMBER or INVALID_REQUEST.",
+        "operationId" : "updateTopupContact",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TopupContactRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TopupContactView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/wallets/settings" : {
       "get" : {
         "tags" : [ "wallet-controller" ],
@@ -21869,6 +22017,25 @@
         },
         "required" : [ "platform", "token" ]
       },
+      "TopupContactRequest" : {
+        "type" : "object",
+        "properties" : {
+          "whatsappPhone" : {
+            "type" : [ "string", "null" ],
+            "description" : "With a country code (+ or 00), or a Syrian number without one; null or blank clears it",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        }
+      },
+      "TopupContactView" : {
+        "type" : "object",
+        "properties" : {
+          "whatsappPhone" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
       "SettingsRequest" : {
         "type" : "object",
         "properties" : {
@@ -25806,6 +25973,9 @@
             "items" : {
               "$ref" : "#/components/schemas/RequestView"
             }
+          },
+          "topupWhatsappPhone" : {
+            "type" : [ "string", "null" ]
           }
         }
       },

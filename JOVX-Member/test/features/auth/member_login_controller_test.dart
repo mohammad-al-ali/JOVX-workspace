@@ -66,6 +66,8 @@ class _Sessions extends SessionStore {
     stored = session;
   }
   @override
+  Future<StoredSession?> readPartner() async => null;
+  @override
   Future<void> clearPartner() async {}
   @override
   Future<void> clearMember() async {
@@ -84,10 +86,14 @@ class _Auth implements MemberAuthRepository {
   final _Sessions sessions;
   LoginFailure? next;
 
+  /// What the server says the next phone sign-in is for.
+  SignedInAccount account = SignedInAccount.member;
+
   @override
-  Future<void> login({required String identifier, required String pin}) async {
+  Future<SignedInAccount> login({required String identifier, required String pin}) async {
     if (next != null) throw next!;
-    sessions.stored = _springSession;
+    if (account == SignedInAccount.member) sessions.stored = _springSession;
+    return account;
   }
 
   @override
@@ -220,6 +226,19 @@ void main() {
       expect(signedIn.loggedIn, isFalse);
       expect(places.cleared, 1);
     });
+  });
+
+  test('a partner signing in with the same phone and PIN opens the partner area, not the member one', () async {
+    auth.account = SignedInAccount.partner;
+
+    expect(await controller.login('0911111111', '048291'), isTrue);
+
+    expect(controller.partnerLoggedIn, isTrue);
+    expect(controller.loggedIn, isFalse);
+    expect(sessions.stored, isNull);
+
+    await controller.logout();
+    expect(controller.partnerLoggedIn, isFalse);
   });
 
   test('a successful sign-in opens the member area', () async {
