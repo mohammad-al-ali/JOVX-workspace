@@ -44,6 +44,7 @@ class JovxController extends ChangeNotifier {
     this.offlineCard,
     MemberAuthRepository? memberAuth,
     MemberPlaceStore? memberPlaces,
+    this.onPartnerSignedIn,
   })  : sessions = sessions ?? SessionStore(),
         memberPlaces = memberPlaces ?? SecureMemberPlaceStore(sessions: sessions),
         cache = cache ?? AppCache(),
@@ -68,6 +69,10 @@ class JovxController extends ChangeNotifier {
   /// The saved position this phone keeps to draw it; gone with the session.
   final MemberPlaceStore memberPlaces;
   final MemberAuthRepository auth;
+
+  /// Runs after a partner (or employee) signs in through the shared sign-in, so the
+  /// partner area ends up as after the partner's own screen (push registration).
+  final Future<void> Function()? onPartnerSignedIn;
   final MemberRepository memberRepo;
   final HomeBootstrapRepository homeBootstrapRepo;
   final PointsRepository pointsRepo;
@@ -615,6 +620,10 @@ class JovxController extends ChangeNotifier {
         guest = false;
         _notifyAppGate();
         notifyListeners();
+        final partnerSignedIn = onPartnerSignedIn;
+        if (partnerSignedIn != null) {
+          unawaited(partnerSignedIn().catchError((Object _) {}));
+        }
         if (_signedOutPending) await _forgetSignedOutPending();
         return true;
       }
@@ -656,7 +665,6 @@ class JovxController extends ChangeNotifier {
       LoginFailureReason.locked => text.loginLocked(minutes),
       LoginFailureReason.rateLimited => text.loginRateLimited(minutes),
       LoginFailureReason.notAMember => text.loginNotAMember,
-      LoginFailureReason.familyAccount => text.loginFamilyAccount,
       LoginFailureReason.notAFamilyAccount => text.loginNotAFamilyAccount,
       LoginFailureReason.network => text.loginNetwork,
       LoginFailureReason.sessionChanged ||

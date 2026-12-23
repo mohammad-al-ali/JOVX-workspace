@@ -630,9 +630,10 @@ class _MemberPhoneLoginScreenState extends State<_MemberPhoneLoginScreen> {
                     TextField(
                       controller: id,
                       focusNode: idFocus,
-                      keyboardType: TextInputType.phone,
+                      // A phone or a membership number (letters and dashes): the server decides.
+                      keyboardType: TextInputType.text,
                       textInputAction: TextInputAction.next,
-                      autofillHints: const [AutofillHints.telephoneNumber],
+                      autofillHints: const [AutofillHints.username],
                       onSubmitted: (_) => pinFocus.requestFocus(),
                       decoration: InputDecoration(
                         labelText: text.identifier,
@@ -694,7 +695,7 @@ class _MemberPhoneLoginScreenState extends State<_MemberPhoneLoginScreen> {
                           ),
                         ),
                         child: Text(
-                          text.loginError,
+                          c.error,
                           style: const TextStyle(
                             color: JovxColors.error,
                             fontWeight: FontWeight.w700,
