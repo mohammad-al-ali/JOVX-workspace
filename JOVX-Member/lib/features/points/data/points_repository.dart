@@ -53,25 +53,6 @@ class PointsRepository {
     return _snapshotCache.refresh(_fetchSnapshot);
   }
 
-  /// Only the balance (`GET /member/points`), no ledger request and no cache:
-  /// a family member's page. He has no ledger of his own (the points are the
-  /// holder's) and the server refuses his history.
-  Future<PointsSnapshot> loadBalanceOnly() async {
-    if (await sessions.readMember() == null) {
-      throw JovxApiException('AUTH_REQUIRED');
-    }
-    final spring.JovxApi client =
-        _springApi ?? appContainer.read(jovxApiProvider);
-    try {
-      final balance = await client.pointsController.balance();
-      return PointsSnapshot.fromJson(
-        pointsSnapshotJson(balance: balance, page: const [], offset: 0),
-      );
-    } on DioException catch (error) {
-      throw legacyApiException(error);
-    }
-  }
-
   Future<PointsSnapshot> _fetchSnapshot() async {
     final session = await sessions.readMember();
     if (session == null) throw JovxApiException('AUTH_REQUIRED');

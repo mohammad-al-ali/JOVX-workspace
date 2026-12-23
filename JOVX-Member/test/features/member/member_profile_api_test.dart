@@ -136,6 +136,12 @@ void main() {
       expect(of(familyProfile(canShowQr: false)).status, 'suspended');
     });
 
+    test('the points are the member own pointsEarned, zero when the server does not say', () {
+      MemberSnapshot of(Map<String, Object?> json) => memberSnapshotFromFamilyProfile(spring.FamilyProfile.fromJson(json));
+      expect(of({...familyProfile(), 'pointsEarned': 120}).points, 120);
+      expect(of(familyProfile()).points, 0);
+    });
+
     test('failures surface as the codes the screens handle', () async {
       final server = _Server((_) => _json(404, {'code': 'FAMILY_ACCOUNT_NOT_FOUND', 'status': 404}));
       await expectLater(

@@ -314,9 +314,7 @@ class _PointsStoreScreenState extends State<PointsStoreScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  audience == PointsStoreAudience.family
-                      ? JovxFamilyStrings.holderBalanceLabel
-                      : JovxPointsStoreStrings.balanceLabel,
+                  JovxPointsStoreStrings.balanceLabel,
                   style: const TextStyle(color: JovxColors.mint, fontSize: 12),
                 ),
                 if (audience == PointsStoreAudience.family)

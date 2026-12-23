@@ -65,8 +65,15 @@ class _Members extends MemberRepository {
   final bool expired;
   final String holderName;
 
+  int reads = 0;
+
   @override
-  Future<MemberSnapshot> me() async => MemberSnapshot(
+  Future<MemberSnapshot> me() async {
+    reads++;
+    return _snapshot();
+  }
+
+  MemberSnapshot _snapshot() => MemberSnapshot(
     name: family ? 'ابن العضو' : 'صاحب البطاقة',
     phone: '+963911111111',
     memberNumber: 'JVX-000042',
@@ -78,7 +85,8 @@ class _Members extends MemberRepository {
     familySlots: family ? 0 : 3,
     daysRemaining: expired ? 0 : 30,
     savings: 0,
-    points: 0,
+    // A family account's points are those of its own purchases (the server's pointsEarned).
+    points: family ? 120 : 0,
     avatarUrl: '',
     membershipKind: family ? 'family' : 'primary',
     primaryMembershipId: '',
@@ -88,7 +96,9 @@ class _Members extends MemberRepository {
 }
 
 class _Controller extends JovxController {
-  _Controller(_Sessions sessions, _Members members)
+  final _Members members;
+
+  _Controller(_Sessions sessions, this.members)
     : super(
         sessions: sessions,
         cache: _Cache(),
@@ -134,25 +144,10 @@ void _size(WidgetTester t, {double width = 400, double height = 4000}) {
   addTearDown(t.view.resetDevicePixelRatio);
 }
 
-/// The points repository of a family member's page: the balance only. Any
-/// ledger request fails the test.
+/// The points repository of a family member's page: any wallet or ledger
+/// request fails the test (his points come with his profile).
 class _BalanceOnlyPoints extends PointsRepository {
-  int balanceReads = 0;
   int ledgerReads = 0;
-
-  @override
-  Future<PointsSnapshot> loadBalanceOnly() async {
-    balanceReads++;
-    return PointsSnapshot.fromJson({
-      'balance': 1234,
-      'available_balance': 1234,
-      'frozen_balance': 0,
-      'membership_active': true,
-      'wallet_status': 'active',
-      'rows': const [],
-      'has_more': false,
-    });
-  }
 
   @override
   Future<PointsSnapshot> load() async {
@@ -265,17 +260,21 @@ void main() {
       expect(find.byKey(const Key('profile-family-row')), findsOneWidget);
     });
 
-    testWidgets('the points figure is the family balance, never «my points»', (
+    testWidgets('the points figure is his own, never the holder balance', (
       t,
     ) async {
       _size(t);
       final family = await _signedIn(family: true);
       addTearDown(family.dispose);
+      // The holder's wallet balance, were it ever offered to this session.
+      family.acceptAuthoritativePointsBalance(500);
+      expect(family.pointsBalance, 120);
       await t.pumpWidget(_app(ProfileScreen(controller: family)));
       await t.pump();
-      expect(find.text(JovxFamilyStrings.holderBalanceLabel), findsOneWidget);
+      expect(find.text('نقاطك'), findsOneWidget);
+      expect(find.text('120'), findsOneWidget);
+      expect(find.text('500'), findsNothing);
       expect(find.text(JovxFamilyStrings.pointsGoToHolder), findsOneWidget);
-      expect(find.text('نقاطك'), findsNothing);
       expect(find.text('نقاطي'), findsNothing);
       expect(find.text('رصيدي'), findsNothing);
 
@@ -369,7 +368,7 @@ void main() {
 
   group('points page', () {
     testWidgets(
-      'a family member sees only the holder balance and asks for no ledger',
+      'a family member sees only his own points and asks for no wallet or ledger',
       (t) async {
         _size(t, height: 900);
         final family = await _signedIn(family: true);
@@ -379,21 +378,21 @@ void main() {
           _app(PointsScreen(controller: family, repository: repository)),
         );
         await t.pumpAndSettle();
-        expect(repository.balanceReads, 1);
         expect(repository.ledgerReads, 0);
-        expect(find.text(JovxFamilyStrings.holderBalanceLabel), findsOneWidget);
-        expect(find.text('1,234'), findsOneWidget);
-        // One sentence under the figure on this page; the shorter line of the
-        // other screens is not repeated beside it.
-        expect(find.text(JovxFamilyStrings.pointsPageHolderNote), findsOneWidget);
-        expect(find.text(JovxFamilyStrings.pointsGoToHolder), findsNothing);
+        family.acceptAuthoritativePointsBalance(500);
+        await t.pump();
+        // His own 120, with the single sentence; the holder's figure never shows.
+        expect(find.text('رصيد نقاطي'), findsOneWidget);
+        expect(find.text('120'), findsOneWidget);
+        expect(find.text('500'), findsNothing);
+        expect(find.text('1,234'), findsNothing);
+        expect(find.text(JovxFamilyStrings.pointsGoToHolder), findsOneWidget);
         expect(find.byKey(const Key('points-holder-note')), findsOneWidget);
         expect(find.byKey(const Key('points-history-action')), findsNothing);
         expect(find.byTooltip('تفاصيل النقاط'), findsNothing);
         expect(find.textContaining('مساهمتك'), findsNothing);
         expect(find.textContaining('مصادر نقاطك'), findsNothing);
         expect(find.textContaining('حوّل نقاطك'), findsNothing);
-        expect(find.textContaining('رصيد نقاطي'), findsNothing);
       },
     );
 
@@ -415,7 +414,8 @@ void main() {
         );
         await t.pumpAndSettle();
         expect(repository.ledgerReads, 0);
-        expect(find.text(JovxFamilyStrings.holderBalanceLabel), findsOneWidget);
+        expect(find.text('120'), findsOneWidget);
+        expect(find.text(JovxFamilyStrings.pointsGoToHolder), findsOneWidget);
       },
     );
 
@@ -449,9 +449,18 @@ void main() {
       expect(find.text('رصيد نقاطي'), findsOneWidget);
       expect(find.text('1,234'), findsOneWidget);
       expect(find.byKey(const Key('points-holder-note')), findsNothing);
-      expect(find.text(JovxFamilyStrings.pointsPageHolderNote), findsNothing);
-      expect(find.text(JovxFamilyStrings.holderBalanceLabel), findsNothing);
+      expect(find.text(JovxFamilyStrings.pointsGoToHolder), findsNothing);
     });
+  });
+
+  test('refreshing a family member points rereads his profile, not the wallet', () async {
+    final family = await _signedIn(family: true);
+    addTearDown(family.dispose);
+    final members = (family as _Controller).members;
+    final reads = members.reads;
+    await family.refreshPointsBalance();
+    expect(members.reads, reads + 1);
+    expect(family.pointsBalance, 120);
   });
 
   group('memberSavings', () {

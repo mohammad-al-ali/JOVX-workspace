@@ -147,7 +147,7 @@ void main() {
   });
 
   testWidgets(
-    'a family member sees only his savings and the holder balance with the line',
+    'a family member sees only his savings and his own points with the line',
     (t) async {
       await t.pumpWidget(_host(familyMember: true));
       await t.pump(const Duration(seconds: 2));
@@ -156,9 +156,8 @@ void main() {
       expect(find.text('توفير عائلتي'), findsNothing);
       expect(find.text('إجمالي توفير عائلتي'), findsNothing);
       expect(_amount(t), JovxCurrency.formatSyp(_personal));
-      expect(find.text(JovxFamilyStrings.holderBalanceLabel), findsOneWidget);
+      expect(find.text('رصيد نقاطي'), findsOneWidget);
       expect(find.text(JovxFamilyStrings.pointsGoToHolder), findsOneWidget);
-      expect(find.text('رصيد نقاطي'), findsNothing);
       expect(_points(t), '1,850');
       expect(t.takeException(), isNull);
     },
