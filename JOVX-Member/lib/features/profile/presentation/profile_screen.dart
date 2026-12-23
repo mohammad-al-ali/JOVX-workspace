@@ -501,11 +501,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     JovxBrandStat(
                       icon: Icons.stars_rounded,
-                      // A family member's points are the holder's whole
-                      // balance, never «my points».
-                      label: family
-                          ? JovxFamilyStrings.holderBalanceLabel
-                          : 'نقاطك',
+                      label: 'نقاطك',
                       value: JovxCurrency.formatNumber(
                         controller.pointsBalance,
                       ),
@@ -585,7 +581,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         title: const Text('النقاط والمكافآت'),
                         subtitle: Text(
                           family
-                              ? JovxFamilyStrings.pointsReadOnlyNote
+                              ? JovxFamilyStrings.pointsRowSubtitle
                               : 'رصيدك وسجل النقاط والمكافآت',
                         ),
                         trailing: const Icon(

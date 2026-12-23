@@ -27,20 +27,20 @@ $FamilyProfileCopyWith<FamilyProfile> get copyWith => _$FamilyProfileCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as FamilyProfile;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is FamilyProfile&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.phone, _this.phone) || other.phone == _this.phone)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.holderName, _this.holderName) || other.holderName == _this.holderName)&&(identical(other.holderMemberNumber, _this.holderMemberNumber) || other.holderMemberNumber == _this.holderMemberNumber)&&(identical(other.planName, _this.planName) || other.planName == _this.planName)&&(identical(other.expiresAt, _this.expiresAt) || other.expiresAt == _this.expiresAt)&&(identical(other.state, _this.state) || other.state == _this.state)&&(identical(other.daysRemaining, _this.daysRemaining) || other.daysRemaining == _this.daysRemaining)&&(identical(other.canShowQr, _this.canShowQr) || other.canShowQr == _this.canShowQr)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is FamilyProfile&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.phone, _this.phone) || other.phone == _this.phone)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.holderName, _this.holderName) || other.holderName == _this.holderName)&&(identical(other.holderMemberNumber, _this.holderMemberNumber) || other.holderMemberNumber == _this.holderMemberNumber)&&(identical(other.planName, _this.planName) || other.planName == _this.planName)&&(identical(other.expiresAt, _this.expiresAt) || other.expiresAt == _this.expiresAt)&&(identical(other.state, _this.state) || other.state == _this.state)&&(identical(other.daysRemaining, _this.daysRemaining) || other.daysRemaining == _this.daysRemaining)&&(identical(other.canShowQr, _this.canShowQr) || other.canShowQr == _this.canShowQr)&&(identical(other.pointsEarned, _this.pointsEarned) || other.pointsEarned == _this.pointsEarned)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
 }
 
 
 @override
 int get hashCode {
   final _this = this as FamilyProfile;
-  return Object.hash(runtimeType,_this.id,_this.name,_this.phone,_this.createdAt,_this.holderName,_this.holderMemberNumber,_this.planName,_this.expiresAt,_this.state,_this.daysRemaining,_this.canShowQr,const DeepCollectionEquality().hash(_this.additionalProperties));
+  return Object.hash(runtimeType,_this.id,_this.name,_this.phone,_this.createdAt,_this.holderName,_this.holderMemberNumber,_this.planName,_this.expiresAt,_this.state,_this.daysRemaining,_this.canShowQr,_this.pointsEarned,const DeepCollectionEquality().hash(_this.additionalProperties));
 }
 
 @override
 String toString() {
   final _this = this as FamilyProfile;
-  return 'FamilyProfile(id: ${_this.id}, name: ${_this.name}, phone: ${_this.phone}, createdAt: ${_this.createdAt}, holderName: ${_this.holderName}, holderMemberNumber: ${_this.holderMemberNumber}, planName: ${_this.planName}, expiresAt: ${_this.expiresAt}, state: ${_this.state}, daysRemaining: ${_this.daysRemaining}, canShowQr: ${_this.canShowQr}, additionalProperties: ${_this.additionalProperties})';
+  return 'FamilyProfile(id: ${_this.id}, name: ${_this.name}, phone: ${_this.phone}, createdAt: ${_this.createdAt}, holderName: ${_this.holderName}, holderMemberNumber: ${_this.holderMemberNumber}, planName: ${_this.planName}, expiresAt: ${_this.expiresAt}, state: ${_this.state}, daysRemaining: ${_this.daysRemaining}, canShowQr: ${_this.canShowQr}, pointsEarned: ${_this.pointsEarned}, additionalProperties: ${_this.additionalProperties})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $FamilyProfileCopyWith<$Res>  {
   factory $FamilyProfileCopyWith(FamilyProfile value, $Res Function(FamilyProfile) _then) = _$FamilyProfileCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(disallowNullValue: true, includeIfNull: false) String? id,@JsonKey(disallowNullValue: true, includeIfNull: false) String? name,@JsonKey(disallowNullValue: true, includeIfNull: false) String? phone,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: FamilyProfile._read_createdAt, toJson: FamilyProfile._write_createdAt) DateTime? createdAt,@JsonKey(disallowNullValue: true, includeIfNull: false) String? holderName,@JsonKey(disallowNullValue: true, includeIfNull: false) String? holderMemberNumber,@JsonKey(disallowNullValue: true, includeIfNull: false) String? planName,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: FamilyProfile._read_expiresAt, toJson: FamilyProfile._write_expiresAt) DateTime? expiresAt,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: FamilyProfile._read_state, toJson: FamilyProfile._write_state) FamilyProfileState? state,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: FamilyProfile._read_daysRemaining, toJson: FamilyProfile._write_daysRemaining) int? daysRemaining,@JsonKey(disallowNullValue: true, includeIfNull: false) bool? canShowQr,@JsonKey(readValue: FamilyProfile._extras, fromJson: FamilyProfile._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
+@JsonKey(disallowNullValue: true, includeIfNull: false) String? id,@JsonKey(disallowNullValue: true, includeIfNull: false) String? name,@JsonKey(disallowNullValue: true, includeIfNull: false) String? phone,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: FamilyProfile._read_createdAt, toJson: FamilyProfile._write_createdAt) DateTime? createdAt,@JsonKey(disallowNullValue: true, includeIfNull: false) String? holderName,@JsonKey(disallowNullValue: true, includeIfNull: false) String? holderMemberNumber,@JsonKey(disallowNullValue: true, includeIfNull: false) String? planName,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: FamilyProfile._read_expiresAt, toJson: FamilyProfile._write_expiresAt) DateTime? expiresAt,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: FamilyProfile._read_state, toJson: FamilyProfile._write_state) FamilyProfileState? state,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: FamilyProfile._read_daysRemaining, toJson: FamilyProfile._write_daysRemaining) int? daysRemaining,@JsonKey(disallowNullValue: true, includeIfNull: false) bool? canShowQr,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: FamilyProfile._read_pointsEarned, toJson: FamilyProfile._write_pointsEarned) int? pointsEarned,@JsonKey(readValue: FamilyProfile._extras, fromJson: FamilyProfile._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
 });
 
 
@@ -68,7 +68,7 @@ class _$FamilyProfileCopyWithImpl<$Res>
 
 /// Create a copy of FamilyProfile
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = freezed,Object? name = freezed,Object? phone = freezed,Object? createdAt = freezed,Object? holderName = freezed,Object? holderMemberNumber = freezed,Object? planName = freezed,Object? expiresAt = freezed,Object? state = freezed,Object? daysRemaining = freezed,Object? canShowQr = freezed,Object? additionalProperties = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = freezed,Object? name = freezed,Object? phone = freezed,Object? createdAt = freezed,Object? holderName = freezed,Object? holderMemberNumber = freezed,Object? planName = freezed,Object? expiresAt = freezed,Object? state = freezed,Object? daysRemaining = freezed,Object? canShowQr = freezed,Object? pointsEarned = freezed,Object? additionalProperties = null,}) {
   return _then(FamilyProfile(
 id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String?,name: freezed == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -81,7 +81,8 @@ as String?,expiresAt: freezed == expiresAt ? _self.expiresAt : expiresAt // igno
 as DateTime?,state: freezed == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
 as FamilyProfileState?,daysRemaining: freezed == daysRemaining ? _self.daysRemaining : daysRemaining // ignore: cast_nullable_to_non_nullable
 as int?,canShowQr: freezed == canShowQr ? _self.canShowQr : canShowQr // ignore: cast_nullable_to_non_nullable
-as bool?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
+as bool?,pointsEarned: freezed == pointsEarned ? _self.pointsEarned : pointsEarned // ignore: cast_nullable_to_non_nullable
+as int?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>,
   ));
 }

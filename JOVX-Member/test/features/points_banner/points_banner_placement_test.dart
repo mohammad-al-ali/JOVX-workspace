@@ -25,8 +25,6 @@ class _Points extends PointsRepository {
   });
   @override
   Future<PointsSnapshot> load() async => snapshot;
-  @override
-  Future<PointsSnapshot> loadBalanceOnly() async => snapshot;
 }
 
 void main() {

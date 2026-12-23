@@ -416,8 +416,10 @@ class FamilySavingsHttpTest {
     when(directory.summaries(any())).thenReturn(Map.of(
         actor, new AccountDirectory.AccountSummary(actor, "Sara", "+12025550101", "ACTIVE", NOW),
         holder, new AccountDirectory.AccountSummary(holder, "Ahmad", "+12025550100", "ACTIVE", NOW)));
+    when(sales.pointsByBuyer(eq(holder), any())).thenReturn(Map.of(actor, 120L));
     var page = send("GET", "/api/v1/member/family-profile", null, access);
     assertEquals(200, page.statusCode(), page.body());
+    assertTrue(page.body().contains("\"pointsEarned\":120"), "his own points: " + page.body());
     for (String field : List.of("\"id\":\"" + actor + "\"", "\"name\":\"Sara\"", "\"phone\":\"+12025550101\"",
         "\"holderName\":\"Ahmad\"", "\"holderMemberNumber\":\"JVX-000001\"", "\"planName\":\"Family\"",
         "\"state\":\"ACTIVE\"", "\"canShowQr\":false", "\"daysRemaining\":"))
