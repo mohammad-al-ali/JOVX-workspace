@@ -21,7 +21,9 @@ import 'exports.dart'
         MemberControllerClient,
         MemberLocationControllerClient,
         MemberPartnerControllerClient,
+        MemberPointsBannerControllerClient,
         MemberRatingControllerClient,
+        MemberRewardsControllerClient,
         MemberSupportControllerClient,
         MembershipAdminControllerClient,
         NotificationControllerClient,
@@ -29,20 +31,25 @@ import 'exports.dart'
         PartnerControllerClient,
         PartnerManagementControllerClient,
         PartnerRatingControllerClient,
+        PointsBannerAdministrationControllerClient,
         PointsControllerClient,
         ProductReviewControllerClient,
         PublicAdsControllerClient,
         PublicPartnerControllerClient,
         PublicRatingControllerClient,
+        PublicRewardsControllerClient,
         RecoveryCodeControllerClient,
         ReferenceDefaultsControllerClient,
         ReleaseControllerClient,
         RenewalContactControllerClient,
         RenewalRequestControllerClient,
+        RewardAdministrationControllerClient,
+        RewardPickupControllerClient,
         RoleControllerClient,
         SalesControllerClient,
         SessionControllerClient,
         StoreCategoryAdminControllerClient,
+        StoreLogoControllerClient,
         TopDiscountControllerClient,
         WalletControllerClient;
 
@@ -99,8 +106,14 @@ final class JovxApi {
       clients.MemberLocationControllerClient(_client);
   late final clients.MemberPartnerControllerClient memberPartnerController =
       clients.MemberPartnerControllerClient(_client);
+  late final clients.MemberPointsBannerControllerClient
+  memberPointsBannerController = clients.MemberPointsBannerControllerClient(
+    _client,
+  );
   late final clients.MemberRatingControllerClient memberRatingController =
       clients.MemberRatingControllerClient(_client);
+  late final clients.MemberRewardsControllerClient memberRewardsController =
+      clients.MemberRewardsControllerClient(_client);
   late final clients.MemberSupportControllerClient memberSupportController =
       clients.MemberSupportControllerClient(_client);
   late final clients.MembershipAdminControllerClient membershipAdminController =
@@ -117,6 +130,9 @@ final class JovxApi {
   );
   late final clients.PartnerRatingControllerClient partnerRatingController =
       clients.PartnerRatingControllerClient(_client);
+  late final clients.PointsBannerAdministrationControllerClient
+  pointsBannerAdministrationController =
+      clients.PointsBannerAdministrationControllerClient(_client);
   late final clients.PointsControllerClient pointsController =
       clients.PointsControllerClient(_client);
   late final clients.ProductReviewControllerClient productReviewController =
@@ -127,6 +143,8 @@ final class JovxApi {
       clients.PublicPartnerControllerClient(_client);
   late final clients.PublicRatingControllerClient publicRatingController =
       clients.PublicRatingControllerClient(_client);
+  late final clients.PublicRewardsControllerClient publicRewardsController =
+      clients.PublicRewardsControllerClient(_client);
   late final clients.RecoveryCodeControllerClient recoveryCodeController =
       clients.RecoveryCodeControllerClient(_client);
   late final clients.ReferenceDefaultsControllerClient
@@ -139,6 +157,12 @@ final class JovxApi {
       clients.RenewalContactControllerClient(_client);
   late final clients.RenewalRequestControllerClient renewalRequestController =
       clients.RenewalRequestControllerClient(_client);
+  late final clients.RewardAdministrationControllerClient
+  rewardAdministrationController = clients.RewardAdministrationControllerClient(
+    _client,
+  );
+  late final clients.RewardPickupControllerClient rewardPickupController =
+      clients.RewardPickupControllerClient(_client);
   late final clients.RoleControllerClient roleController =
       clients.RoleControllerClient(_client);
   late final clients.SalesControllerClient salesController =
@@ -149,6 +173,8 @@ final class JovxApi {
   storeCategoryAdminController = clients.StoreCategoryAdminControllerClient(
     _client,
   );
+  late final clients.StoreLogoControllerClient storeLogoController =
+      clients.StoreLogoControllerClient(_client);
   late final clients.TopDiscountControllerClient topDiscountController =
       clients.TopDiscountControllerClient(_client);
   late final clients.WalletControllerClient walletController =

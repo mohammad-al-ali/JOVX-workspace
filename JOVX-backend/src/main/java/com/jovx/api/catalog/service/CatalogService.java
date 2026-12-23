@@ -234,7 +234,8 @@ public class CatalogService {
     var store = partners.listedStores().stream().filter(st -> st.id().equals(storeId)).findFirst()
         .orElseThrow(() -> fail(Kind.NOT_FOUND, "STORE_NOT_FOUND"));
     var products = repository.storeProducts(storeId).stream()
-        .filter(p -> Rules.visibleToMembers(p, true, true)).toList();
+        .filter(p -> Rules.visibleToMembers(p, true, true))
+        .filter(p -> !(p.stockTracked() && (p.stock() == null || p.stock() == 0))).toList();
     return publicViews(products.stream()
         .map(p -> new SearchHit(p, Rules.effectiveMemberPrice(p, store.minimumDiscountPercent()))).toList(),
         Map.of(store.id(), store), null);
@@ -252,9 +253,8 @@ public class CatalogService {
    * stores list. A missing, out of range or non-integer seed where it is needed or given is INVALID_QUERY.
    */
   public PublicProductPage publicSearch(String text, UUID categoryId, UUID cityId, UUID storeId, Long minPrice,
-      Long maxPrice, Boolean inStockOnly, String sort, String seed, Integer offset, Integer limit) {
-    return search(null, false, text, categoryId, cityId, storeId, minPrice, maxPrice, inStockOnly, sort, seed, offset,
-        limit);
+      Long maxPrice, String sort, String seed, Integer offset, Integer limit) {
+    return search(null, false, text, categoryId, cityId, storeId, minPrice, maxPrice, sort, seed, offset, limit);
   }
 
   /**
@@ -264,8 +264,7 @@ public class CatalogService {
    * A null viewer is a guest: no favourites are read and no item carries the flag.
    */
   PublicProductPage search(UUID viewer, boolean favouritesOnly, String text, UUID categoryId, UUID cityId,
-      UUID storeId, Long minPrice, Long maxPrice, Boolean inStockOnly, String sort, String seedText, Integer offset,
-      Integer limit) {
+      UUID storeId, Long minPrice, Long maxPrice, String sort, String seedText, Integer offset, Integer limit) {
     int size = limit == null ? ProductSearch.DEFAULT_LIMIT : limit;
     int from = offset == null ? 0 : offset;
     String normalized = ArabicText.normalize(text);
@@ -283,7 +282,7 @@ public class CatalogService {
         || (minPrice != null && maxPrice != null && minPrice > maxPrice))
       throw fail(Kind.INVALID, "INVALID_QUERY");
     var q = new ProductSearch(normalized, categoryId, cityId, storeId, minPrice, maxPrice,
-        Boolean.TRUE.equals(inStockOnly), viewer != null && favouritesOnly ? viewer : null, order, from, size);
+        viewer != null && favouritesOnly ? viewer : null, order, from, size);
 
     var stores = new LinkedHashMap<UUID, PartnerLookup.ListedStore>();
     for (var st : partners.listedStores())
@@ -299,8 +298,16 @@ public class CatalogService {
       // Ranked here, not by the database: the whole filtered list in today's order, then the asked page of it.
       var keys = repository.searchKeys(ids, minimums, pointsPercents, q, matching);
       long day = PartnerTime.today(clock).toEpochDay();
-      var ranked = order == ProductSort.RANDOM ? RandomProducts.order(keys, partners.dailyOrder(cityId), day, seed)
+      var ranked = order == ProductSort.RANDOM ? RandomProducts.order(keys, partners.dailyOrder(cityId), seed)
           : RecommendedProducts.order(keys, partners.dailyOrder(cityId), day);
+      // With a text: name-prefix matches, other name matches, description-only matches, then store-name-only, each group
+      // keeping the ranked order.
+      var textRanks = repository.textRanks(ids, minimums, pointsPercents, q, matching);
+      if (!textRanks.isEmpty()) {
+        var byText = new ArrayList<>(ranked);
+        byText.sort(Comparator.comparingInt(id -> textRanks.getOrDefault(id, 0)));
+        ranked = byText;
+      }
       var wanted = ranked.subList(Math.min(from, ranked.size()), Math.min(from + size, ranked.size()));
       var found = new HashMap<UUID, SearchHit>();
       for (var hit : repository.hits(ids, minimums, wanted)) found.put(hit.product().id(), hit);
@@ -404,15 +411,51 @@ public class CatalogService {
     String name = r.name().strip().replaceAll("\\s+", " ");
     if (name.isEmpty()) throw fail(Kind.INVALID, "INVALID_PRODUCT_NAME");
     String description = r.description() == null || r.description().isBlank() ? null : r.description().strip();
-    long price = r.priceAmount();
-    if (price <= 0 || price > MAX_PRICE) throw fail(Kind.INVALID, "INVALID_PRICE");
-    if (r.memberPriceAmount() != null
-        && !Rules.validCustomMemberPrice(r.memberPriceAmount(), price, partner.minimumDiscountPercent()))
-      throw fail(Kind.INVALID, "MEMBER_PRICE_BELOW_MINIMUM_DISCOUNT");
-    if (r.points() < Rules.minimumPoints(price)) throw fail(Kind.INVALID, "POINTS_BELOW_MINIMUM");
+    var pricing = pricing(r.priceAmount(), r.memberPriceAmount(), r.points(), partner);
     boolean tracked = Boolean.TRUE.equals(r.stockTracked());
     Integer stock = tracked ? (r.stock() == null ? 0 : r.stock()) : null;
-    return new ProductDraft(category.id(), name, description, price, r.memberPriceAmount(), r.points(), tracked, stock);
+    return new ProductDraft(category.id(), name, description, pricing.priceAmount(), r.memberPriceAmount(),
+        pricing.points(), tracked, stock);
+  }
+
+  /** The price, member price and points a partner typed, checked once for create, update and {@link #quote}. */
+  record Pricing(long priceAmount, long memberPriceAmount, long minimumPoints, long points) {}
+
+  static Pricing pricing(Long priceAmount, Long memberPriceAmount, Long typedPoints, PartnerRef partner) {
+    if (priceAmount == null || priceAmount <= 0 || priceAmount > MAX_PRICE) throw fail(Kind.INVALID, "INVALID_PRICE");
+    long price = priceAmount;
+    if (memberPriceAmount != null
+        && !Rules.validCustomMemberPrice(memberPriceAmount, price, partner.minimumDiscountPercent()))
+      throw fail(Kind.INVALID, "MEMBER_PRICE_BELOW_MINIMUM_DISCOUNT");
+    // Owner decision 2026-12-20: the partner types only the price; no points means the minimum for that price.
+    long minimumPoints = Rules.minimumPoints(price);
+    long points = typedPoints == null ? minimumPoints : typedPoints;
+    if (points < minimumPoints) throw fail(Kind.INVALID, "POINTS_BELOW_MINIMUM");
+    long member = memberPriceAmount != null ? memberPriceAmount
+        : Rules.automaticMemberPrice(price, partner.minimumDiscountPercent());
+    return new Pricing(price, member, minimumPoints, points);
+  }
+
+  /**
+   * What a product would cost members and earn them, for the product form's preview: the same checks as create and
+   * update (the price, a custom member price not above the automatic one, points not below the minimum), nothing is
+   * stored and no review starts. The partner is the owner, or the employer of an employee holding catalog.submit.
+   */
+  public QuoteView quote(UUID actor, UUID sid, String role, QuoteRequest r) {
+    return tx.execute(s -> {
+      PartnerRef partner;
+      if ("PARTNER".equals(role)) {
+        actors.requireRole(actor, sid, "PARTNER");
+        partner = partners.ownedBy(actor).orElseThrow(() -> fail(Kind.FORBIDDEN, "FORBIDDEN"));
+      } else {
+        actors.requirePermission(actor, sid, "catalog.submit");
+        partner = partners.employerOf(actor).orElseThrow(() -> fail(Kind.FORBIDDEN, "FORBIDDEN"));
+      }
+      var pricing = pricing(r.priceAmount(), r.memberPriceAmount(), r.points(), partner);
+      return new QuoteView(pricing.memberPriceAmount(),
+          com.jovx.api.catalog.model.TopDiscounts.percent(pricing.priceAmount(), pricing.memberPriceAmount()),
+          pricing.minimumPoints(), pricing.points());
+    });
   }
 
   List<ProductView> views(List<Product> products, Map<UUID, StoreRef> stores, PartnerRef partner) {

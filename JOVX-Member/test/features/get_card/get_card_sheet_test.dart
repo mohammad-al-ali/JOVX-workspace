@@ -21,15 +21,21 @@ class _Contact implements CardContactRepository {
 }
 
 const _button = Key('get-card-whatsapp');
+const _feature = 'امسح واربح';
 
 Future<List<Uri>> _open(
   WidgetTester tester, {
   required bool family,
   required CardContactRepository repository,
   bool opens = true,
+  double scale = 1,
 }) async {
   final opened = <Uri>[];
   await tester.pumpWidget(MaterialApp(
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+      child: child!,
+    ),
     home: Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -38,6 +44,7 @@ Future<List<Uri>> _open(
             onPressed: () => showGetCardSheet(
               context,
               family: family,
+              feature: _feature,
               repository: repository,
               openWhatsApp: (link) async {
                 opened.add(link);
@@ -71,7 +78,7 @@ void main() {
     final contact = _Contact('+963944123456');
     final opened = await _open(tester, family: false, repository: contact);
     expect(find.text(JovxGuestGateStrings.sheetTitle), findsOneWidget);
-    expect(find.text(JovxGetCardStrings.visitorBody), findsOneWidget);
+    expect(find.text(JovxGetCardStrings.visitorBody(_feature)), findsOneWidget);
     expect(find.text(JovxGetCardStrings.button), findsOneWidget);
     // Owner decision 2026-12-19: no «activate your card», no «sign in» here.
     expect(find.byKey(const Key('guest-gate-activate')), findsNothing);
@@ -111,5 +118,19 @@ void main() {
       await tester.pump(const Duration(seconds: 7));
       await tester.pumpAndSettle();
     });
+  }
+
+  for (final family in [false, true]) {
+    for (final scale in [1.0, 1.3, 2.0]) {
+      testWidgets('320 px wide, text scale $scale, family $family: no overflow', (tester) async {
+        tester.view.physicalSize = const Size(320, 700);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await _open(tester, family: family, repository: _Contact(null), scale: scale);
+        expect(find.byKey(_button), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
   }
 }

@@ -1,0 +1,71 @@
+# Runs flutter analyze and flutter test for the two apps on every pull request and every branch push
+# that touches them, so problems show up before a merge (app-release only tests after the merge).
+#
+# The known failures in docs/known-test-failures.md still exist, so the test step does not demand zero:
+# it fails when MORE tests fail than the baseline below. Lower the baseline whenever known failures are fixed.
+name: flutter-check
+
+on:
+  pull_request:
+    paths:
+      - 'JOVX-Member/**'
+      - 'JOVX-Admin/**'
+      - 'jovx_api_client/**'
+      - '.github/workflows/flutter-check.yml'
+  push:
+    branches-ignore: [main]
+    paths:
+      - 'JOVX-Member/**'
+      - 'JOVX-Admin/**'
+      - 'jovx_api_client/**'
+      - '.github/workflows/flutter-check.yml'
+
+concurrency:
+  group: flutter-check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.1'
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: member
+            dir: JOVX-Member
+            known_failures: 3
+          - app: admin
+            dir: JOVX-Admin
+            known_failures: 14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Packages
+        working-directory: ${{ matrix.dir }}
+        run: flutter pub get
+      - name: Analyze
+        working-directory: ${{ matrix.dir }}
+        # Errors fail the job; the project's older warnings and infos do not.
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Test
+        working-directory: ${{ matrix.dir }}
+        env:
+          KNOWN_FAILURES: ${{ matrix.known_failures }}
+        run: |
+          flutter test --machine > "$RUNNER_TEMP/results.json" || true
+          failed=$(jq -s '[.[] | objects | select(.type=="testDone" and .hidden!=true and .skipped!=true and .result!="success")] | length' "$RUNNER_TEMP/results.json")
+          total=$(jq -s '[.[] | objects | select(.type=="testDone" and .hidden!=true)] | length' "$RUNNER_TEMP/results.json")
+          echo "tests: $total, failed: $failed, known baseline: $KNOWN_FAILURES"
+          echo "### ${{ matrix.app }}: $failed failed of $total (baseline $KNOWN_FAILURES)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$failed" -gt "$KNOWN_FAILURES" ]; then
+            echo "::error::More tests fail than the known baseline ($failed > $KNOWN_FAILURES). See docs/known-test-failures.md."
+            exit 1
+          fi

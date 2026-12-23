@@ -11,15 +11,14 @@ import '../support/presentation/support_ticket_rows.dart';
 
 enum HomeWorkSection {
   grocery('دكان الحارة', AdminCapability.groceryOperations),
-  store('متجر النقاط', AdminCapability.storeOperations),
   generalStore('المتجر العام', AdminCapability.storeOperations),
   support('خدمة العملاء', AdminCapability.supportOperations);
 
   const HomeWorkSection(this.label, this.capability);
   final String label;
   final AdminCapability capability;
-  bool get isStore => this == store || this == generalStore;
-  String get storeSection => this == store ? 'points' : 'general';
+  bool get isStore => this == generalStore;
+  String get storeSection => 'general';
   bool get isShown => this != grocery || AdminFeatureVisibility.grocery;
 }
 
@@ -60,7 +59,7 @@ class HomeWorkController extends ChangeNotifier {
     try {
       final data = await switch (section) {
         HomeWorkSection.grocery => repository.groceryOrderOperations(),
-        HomeWorkSection.store || HomeWorkSection.generalStore =>
+        HomeWorkSection.generalStore =>
           repository.orders(section: section.storeSection),
         HomeWorkSection.support => _supportSnapshot(),
       };
@@ -86,7 +85,7 @@ class HomeWorkController extends ChangeNotifier {
   };
 
   Future<void> loadOlderStoreOrders([
-    HomeWorkSection section = HomeWorkSection.store,
+    HomeWorkSection section = HomeWorkSection.generalStore,
   ]) async {
     if (!section.isStore) return;
     if (busy(section) || _disposed) return;
@@ -145,7 +144,6 @@ List<Map<String, dynamic>> homeRows(
       ...mapList(data['active_rows']),
       ...mapList(data['rows']),
     ],
-    HomeWorkSection.store ||
     HomeWorkSection.generalStore => mapList(data['orders']),
     HomeWorkSection.support => mapList(data['rows']),
   };

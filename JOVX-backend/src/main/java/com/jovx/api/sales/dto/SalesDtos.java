@@ -73,6 +73,13 @@ public final class SalesDtos {
   }
 
   /**
+   * A product line of a new sale that asked for more than the tracked stock held (owner decision 2026-12-21: such a
+   * sale is allowed). available is the stock just before the sale (0 or more, always below requested); the stock
+   * is now 0, never negative.
+   */
+  public record StockWarning(UUID productId, String name, int requested, int available) {}
+
+  /**
    * Receipt (decision 15): amount, saving and points; lines for a product invoice. member is always the
    * card holder; buyerName is the family account that bought, null when the holder did and empty once that
    * family account has been removed.
@@ -81,7 +88,19 @@ public final class SalesDtos {
       UUID id, Instant createdAt, UUID storeId, String storeName, String partnerName, SaleKind kind, String currency,
       long grossAmount, long discountAmount, long netAmount, BigDecimal discountPercent, long points,
       MemberView member, String sellerName, List<LineView> lines, SaleStatus status, Instant cancelledAt,
-      CancellationView cancellation, @Schema(types = {"string", "null"}) String buyerName) {}
+      CancellationView cancellation, @Schema(types = {"string", "null"}) String buyerName,
+      @Schema(description = "Only POST /partner/sales fills it, in the answer that creates the sale: the product lines"
+          + " that asked for more than the tracked stock held (the sale is allowed, the stock stops at 0). Empty when"
+          + " every line was covered, always empty on a retried request (the first answer carried it) and on every"
+          + " other route.")
+      List<StockWarning> stockWarnings) {
+    /** The same receipt with the stock warnings of the sale just made. */
+    public SaleView withStockWarnings(List<StockWarning> warnings) {
+      return new SaleView(id, createdAt, storeId, storeName, partnerName, kind, currency, grossAmount, discountAmount,
+          netAmount, discountPercent, points, member, sellerName, lines, status, cancelledAt, cancellation, buyerName,
+          List.copyOf(warnings));
+    }
+  }
 
   /** The latest cancellation request of a sale; a pending one past its window reads EXPIRED. */
   public record CancellationView(

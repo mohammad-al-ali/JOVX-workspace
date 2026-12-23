@@ -6,6 +6,8 @@ import '../../core/navigation/admin_destination.dart';
 import '../../core/theme/admin_tokens.dart';
 import '../../data/admin_repository.dart';
 import '../partner_tiers/presentation/partner_tiers_screen.dart';
+import '../points_store/presentation/points_store_screen.dart';
+import '../points_store/presentation/points_store_strings.dart';
 import '../store_categories/presentation/store_categories_screen.dart';
 import '../store_categories/presentation/store_categories_strings.dart';
 import '../partners/partners_screen.dart';
@@ -24,17 +26,21 @@ class CommerceHubScreen extends StatefulWidget {
     required this.repository,
     required this.capabilities,
     required this.onOpenDestination,
+    this.onAuthoritiesRead,
   });
   final AdminRepository repository;
   final AdminCapabilities capabilities;
   final AdminDestinationOpener onOpenDestination;
+
+  /// Told when the points store tab read the staff authorities again.
+  final ValueChanged<Set<String>>? onAuthoritiesRead;
   @override
   State<CommerceHubScreen> createState() => CommerceHubScreenState();
 }
 
 class CommerceHubScreenState extends State<CommerceHubScreen> {
   final partnersKey = GlobalKey<PartnersScreenState>();
-  final storeKey = GlobalKey<StoreAdminScreenState>();
+  final pointsStoreKey = GlobalKey<PointsStoreScreenState>();
   final generalStoreKey = GlobalKey<StoreAdminScreenState>();
   final groceryKey = GlobalKey<GroceryAdminScreenState>();
   final pointsKey = GlobalKey<PointsControlScreenState>();
@@ -52,12 +58,19 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
   final _draftsBuilt = <int>{};
   int selected = 0;
   bool focusApplied = false;
+  /// The tab stays reachable while the authorities are unknown, to offer the retry.
+  bool get _hasPointsStore =>
+      widget.capabilities.pointsStoreAuthoritiesUnknown ||
+      widget.capabilities.allowsAny(const {
+        AdminCapability.pointsStoreManage,
+        AdminCapability.pointsStoreHandover,
+      });
   Future<void> refresh() async {
     switch (selected) {
       case 0:
         await partnersKey.currentState?.load();
       case 1:
-        await storeKey.currentState?.load();
+        await pointsStoreKey.currentState?.refresh();
       case 3:
         await generalStoreKey.currentState?.load();
       case 2:
@@ -92,9 +105,8 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
           focus == AdminFocus.grocery &&
           widget.capabilities.allows(AdminCapability.groceryManagement))
         2: 'دكان الحارة',
-      if (focus == AdminFocus.pointsStore &&
-          widget.capabilities.allows(AdminCapability.storeCatalog))
-        1: 'متجر النقاط',
+      if (focus == AdminFocus.pointsStore && _hasPointsStore)
+        1: PointsStoreStrings.tab,
       if (focus == AdminFocus.commerce &&
           widget.capabilities.allows(AdminCapability.storeCatalog))
         3: 'المتجر العام',
@@ -105,8 +117,7 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
         5: StoreCategoriesStrings.tab,
       if (widget.capabilities.allows(AdminCapability.storeCatalog))
         3: 'المتجر العام',
-      if (widget.capabilities.allows(AdminCapability.storeCatalog))
-        1: 'متجر النقاط',
+      if (_hasPointsStore) 1: PointsStoreStrings.tab,
       if (AdminFeatureVisibility.grocery &&
           widget.capabilities.allows(AdminCapability.groceryManagement))
         2: 'دكان الحارة',
@@ -200,11 +211,14 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
     ),
     4 => const PartnerTiersScreen(),
     5 => const StoreCategoriesScreen(),
-    1 => StoreAdminScreen(
-      key: storeKey,
-      section: 'points',
-      repository: widget.repository,
-      role: widget.capabilities.role,
+    1 => PointsStoreScreen(
+      key: pointsStoreKey,
+      canManage: widget.capabilities.allows(AdminCapability.pointsStoreManage),
+      canHandover: widget.capabilities.allows(
+        AdminCapability.pointsStoreHandover,
+      ),
+      authoritiesUnknown: widget.capabilities.pointsStoreAuthoritiesUnknown,
+      onAuthoritiesRead: widget.onAuthoritiesRead,
     ),
     3 => StoreAdminScreen(
       key: generalStoreKey,

@@ -61,6 +61,15 @@ final class PartnerTopProduct {
   final int net;
 }
 
+/// A sold line that asked for more than the stock the partner had counted. The sale went through
+/// (owner decision 2026-12-21) and the stock stays at zero; the partner is told to correct it.
+final class PartnerStockWarning {
+  const PartnerStockWarning({required this.name, required this.requested, required this.available});
+  final String name;
+  final int requested;
+  final int available;
+}
+
 final class PartnerSaleItem {
   const PartnerSaleItem({
     required this.id,
@@ -78,6 +87,7 @@ final class PartnerSaleItem {
     this.lines = const <PartnerSaleLine>[],
     this.free = false,
     this.cancellation = PartnerCancellationState.none,
+    this.stockWarnings = const <PartnerStockWarning>[],
   });
   final String id;
   final String memberName;
@@ -91,6 +101,7 @@ final class PartnerSaleItem {
   final num? discountPercent;
   final String sellerName;
   final String memberNumber;
+  final List<PartnerStockWarning> stockWarnings;
   final List<PartnerSaleLine> lines;
   final bool free;
   final PartnerCancellationState cancellation;

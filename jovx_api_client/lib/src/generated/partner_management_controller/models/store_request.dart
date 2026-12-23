@@ -36,6 +36,15 @@ class const StoreRequest({
   @JsonKey(disallowNullValue: true, includeIfNull: false)
   final String? description,
 
+  /// Absent or null keeps the stored link on an edit; empty clears it.
+  @JsonKey(includeIfNull: false) final String? instagramUrl,
+
+  /// Absent or null keeps the stored link on an edit; empty clears it.
+  @JsonKey(includeIfNull: false) final String? facebookUrl,
+
+  /// Absent or null keeps the stored link on an edit; empty clears it.
+  @JsonKey(includeIfNull: false) final String? websiteUrl,
+
   @JsonKey(
     readValue: StoreRequest._extras,
     fromJson: StoreRequest._readExtras,
@@ -53,6 +62,9 @@ class const StoreRequest({
     "latitude",
     "longitude",
     "description",
+    "instagramUrl",
+    "facebookUrl",
+    "websiteUrl",
   };
 
   factory StoreRequest.fromJson(Map<String, Object?> json) =>

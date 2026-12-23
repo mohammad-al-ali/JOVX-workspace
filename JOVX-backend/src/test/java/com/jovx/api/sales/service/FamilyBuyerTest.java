@@ -142,6 +142,7 @@ class FamilyBuyerTest {
     when(repository.lockScan(scan.id())).thenReturn(Optional.of(scan));
     when(scans.holdForSale(cardId)).thenReturn(Optional.of(scanned(null)));
     when(scans.holdPresenter(sara, holder)).thenReturn(true);
+    SaleViewFixture.receiptsOf(views);
 
     sales.sell(seller, session, "PARTNER",
         new SaleRequest(UUID.randomUUID(), scan.id(), SaleKind.FREE, null, 100_000L, null, null));

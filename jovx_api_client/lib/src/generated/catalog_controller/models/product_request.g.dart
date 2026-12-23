@@ -9,20 +9,13 @@ part of 'product_request.dart';
 ProductRequest _$ProductRequestFromJson(Map<String, dynamic> json) {
   $checkKeys(
     json,
-    requiredKeys: const [
-      'categoryId',
-      'name',
-      'priceAmount',
-      'points',
-      'stockTracked',
-    ],
+    requiredKeys: const ['categoryId', 'name', 'priceAmount', 'stockTracked'],
     disallowNullValues: const [
       'categoryId',
       'name',
       'description',
       'priceAmount',
       'memberPriceAmount',
-      'points',
       'stockTracked',
       'stock',
     ],

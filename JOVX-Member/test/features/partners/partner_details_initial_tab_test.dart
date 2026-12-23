@@ -146,9 +146,9 @@ void main() {
       'exist', (tester) async {
     final source = _Source();
     await pump(tester, source, initialTab: PartnerPageTab.store);
-    // Until then the page is the overview, and the store tab is not there.
+    // Until then the page is the overview; the store tab is there but not opened.
     expect(find.byType(PartnerProductsSection), findsNothing);
-    expect(find.text('المتجر'), findsNothing);
+    expect(find.text('المتجر'), findsOneWidget);
     expect(find.text('نظرة عامة'), findsOneWidget);
 
     await answer(
@@ -160,14 +160,15 @@ void main() {
     expect(find.byKey(const ValueKey('store-product-p1')), findsOneWidget);
   });
 
-  testWidgets('a partner with no products stays on the overview', (
+  testWidgets('a partner with no products stays on the overview, the store tab explains', (
     tester,
   ) async {
     final source = _Source();
     await pump(tester, source, initialTab: PartnerPageTab.store);
     await answer(tester, source.opening!, const HomeOfferPage([], total: 0));
     expect(find.byType(PartnerProductsSection), findsNothing);
-    expect(find.text('المتجر'), findsNothing);
+    expect(find.text('المتجر'), findsOneWidget);
+    expect(find.byKey(const Key('partner-no-products')), findsNothing, reason: 'not opened yet');
     expect(find.text('نظرة عامة'), findsOneWidget);
   });
 

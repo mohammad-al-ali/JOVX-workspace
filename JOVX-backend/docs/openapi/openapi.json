@@ -172,6 +172,208 @@
         }
       }
     },
+    "/api/v1/partner/stores/{storeId}/logo" : {
+      "put" : {
+        "tags" : [ "store-logo-controller" ],
+        "summary" : "Submit a new logo for a store",
+        "description" : "Partner owner only, for its own store. Multipart part 'file': JPEG or PNG up to 2 MB; stored re-encoded as JPEG (at most 1200 px on the long side) without metadata. The logo is NOT public yet: it waits for administration (logoReviewStatus PENDING, pendingLogoUrl) and replaces a submission that was still waiting; the approved logo, if any, stays public until the new one is approved. Errors: 400 IMAGE_TOO_LARGE, IMAGE_TYPE_NOT_ALLOWED or IMAGE_UNREADABLE; 403; 404 STORE_NOT_FOUND; 409 IMAGE_UPLOAD_IN_PROGRESS; 413 IMAGE_TOO_LARGE above the request limit; 502 IMAGE_STORAGE_FAILED; 503 IMAGE_STORAGE_NOT_CONFIGURED or IMAGE_PROCESSING_BUSY. A refused call changes nothing.",
+        "operationId" : "uploadStoreLogo",
+        "parameters" : [ {
+          "name" : "storeId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StoreLogoView"
+                }
+              }
+            }
+          },
+          "413" : {
+            "description" : "IMAGE_TOO_LARGE: over the request limit",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502" : {
+            "description" : "IMAGE_STORAGE_FAILED",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "IMAGE_STORAGE_NOT_CONFIGURED or IMAGE_PROCESSING_BUSY",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "store-logo-controller" ],
+        "summary" : "Remove the newest logo state of a store",
+        "description" : "Partner owner only, for its own store. Removes one thing per call, the newest first: a submission that waits for administration (the approved logo stays public); otherwise a refusal note (the approved logo stays); otherwise the approved logo, after which members see none. Removed images are deleted from storage. Nothing to remove answers the unchanged state, so do not repeat a DELETE blindly after a timeout: read the store first. Errors: 403; 404 STORE_NOT_FOUND.",
+        "operationId" : "removeStoreLogo",
+        "parameters" : [ {
+          "name" : "storeId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StoreLogoView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/partner/stores/{storeId}/hours" : {
       "put" : {
         "tags" : [ "partner-management-controller" ],
@@ -3575,6 +3777,386 @@
         }
       }
     },
+    "/api/v1/admin/rewards/products/{productId}" : {
+      "get" : {
+        "tags" : [ "reward-administration-controller" ],
+        "summary" : "Read one points store product",
+        "description" : "404 REWARD_PRODUCT_NOT_FOUND.",
+        "operationId" : "adminRewardProduct",
+        "parameters" : [ {
+          "name" : "productId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminRewardProductView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "reward-administration-controller" ],
+        "summary" : "Edit a points store product",
+        "description" : "Replaces every field except the picture and the visibility. stock is the final quantity available to reserve, and expectedStock is the stock the administrator saw when opening the product: if it no longer matches (a reservation came in meanwhile) nothing is saved and the answer is 409 REWARD_STOCK_CHANGED, so reload the product and edit again. The change is audited with the old and the new value. Reservations already made keep the name, price, pickup place and deadline they froze. 404 REWARD_PRODUCT_NOT_FOUND. name: 1-120 characters once trimmed, one line (400 INVALID_REWARD_NAME); description: optional, up to 1000 (400 INVALID_REWARD_DESCRIPTION); pointsPrice: 1 to 1000000000 (400 INVALID_REWARD_PRICE); stock: the quantity still available, 0 to 1000000 (400 INVALID_REWARD_STOCK); pickupPlace: 1-300 characters once trimmed, one line, free text (400 INVALID_PICKUP_PLACE); pickupMonths: 1 to 60 months, counted from the Damascus day of each reservation (400 INVALID_PICKUP_MONTHS).",
+        "operationId" : "updateRewardProduct",
+        "parameters" : [ {
+          "name" : "productId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateRewardProductRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminRewardProductView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rewards/products/{productId}/visibility" : {
+      "put" : {
+        "tags" : [ "reward-administration-controller" ],
+        "summary" : "Show or hide a points store product",
+        "description" : "HIDDEN removes it from the public list and refuses new reservations; reservations already made stay valid. Asking for the current visibility changes nothing. 400 INVALID_REWARD_VISIBILITY; 404 REWARD_PRODUCT_NOT_FOUND.",
+        "operationId" : "setRewardProductVisibility",
+        "parameters" : [ {
+          "name" : "productId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RewardVisibilityRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminRewardProductView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rewards/products/{productId}/image" : {
+      "put" : {
+        "tags" : [ "reward-administration-controller" ],
+        "summary" : "Upload or replace a points store product's image",
+        "description" : "Multipart part 'file': JPEG or PNG up to 2 MB; stored re-encoded as JPEG (at most 1200 px on the long side) without metadata. 400 IMAGE_TOO_LARGE, IMAGE_TYPE_NOT_ALLOWED or IMAGE_UNREADABLE; 404 REWARD_PRODUCT_NOT_FOUND; 409 IMAGE_UPLOAD_IN_PROGRESS while another upload of this administrator runs; 413 IMAGE_TOO_LARGE above the request limit; 502 IMAGE_STORAGE_FAILED; 503 IMAGE_STORAGE_NOT_CONFIGURED or IMAGE_PROCESSING_BUSY. A refused call keeps the previous image.",
+        "operationId" : "uploadRewardProductImage",
+        "parameters" : [ {
+          "name" : "productId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminRewardProductView"
+                }
+              }
+            }
+          },
+          "413" : {
+            "description" : "IMAGE_TOO_LARGE: over the request limit",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502" : {
+            "description" : "IMAGE_STORAGE_FAILED",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "IMAGE_STORAGE_NOT_CONFIGURED or IMAGE_PROCESSING_BUSY",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/reference-defaults" : {
       "put" : {
         "tags" : [ "reference-defaults-controller" ],
@@ -3768,6 +4350,338 @@
                   "items" : {
                     "$ref" : "#/components/schemas/RatingReasonView"
                   }
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/points-banner" : {
+      "get" : {
+        "tags" : [ "points-banner-administration-controller" ],
+        "summary" : "Read the points banner",
+        "description" : "The one banner of the member app's points page and points store page. title and text are empty until the first save; visible says whether members see it now (switched on and written).",
+        "operationId" : "adminPointsBanner",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminPointsBanner"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "points-banner-administration-controller" ],
+        "summary" : "Write the points banner's title, text and switch",
+        "description" : "Replaces title (up to 60 characters once trimmed), text (up to 140) and enabled; both are one line, and the image has its own calls. Saving the same values again changes nothing visible. 400 INVALID_POINTS_BANNER_TITLE, INVALID_POINTS_BANNER_TEXT, or INVALID_POINTS_BANNER for an enabled banner with an empty title or text.",
+        "operationId" : "savePointsBanner",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SavePointsBannerRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminPointsBanner"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/points-banner/image" : {
+      "put" : {
+        "tags" : [ "points-banner-administration-controller" ],
+        "summary" : "Upload or replace the points banner's image",
+        "description" : "Multipart part 'file': JPEG or PNG up to 2 MB; stored re-encoded as JPEG (at most 1200 px on the long side) without metadata. 400 IMAGE_TOO_LARGE, IMAGE_TYPE_NOT_ALLOWED or IMAGE_UNREADABLE; 409 IMAGE_UPLOAD_IN_PROGRESS while another upload of this administrator runs; 413 IMAGE_TOO_LARGE above the request limit; 502 IMAGE_STORAGE_FAILED; 503 IMAGE_STORAGE_NOT_CONFIGURED or IMAGE_PROCESSING_BUSY. A refused call keeps the previous image.",
+        "operationId" : "uploadPointsBannerImage",
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminPointsBanner"
+                }
+              }
+            }
+          },
+          "413" : {
+            "description" : "IMAGE_TOO_LARGE: over the request limit",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502" : {
+            "description" : "IMAGE_STORAGE_FAILED",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "IMAGE_STORAGE_NOT_CONFIGURED or IMAGE_PROCESSING_BUSY",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "points-banner-administration-controller" ],
+        "summary" : "Remove the points banner's image",
+        "description" : "The banner keeps its title and text and is shown without a picture. Removing when there is no image changes nothing.",
+        "operationId" : "removePointsBannerImage",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminPointsBanner"
                 }
               }
             }
@@ -6599,6 +7513,8 @@
       },
       "post" : {
         "tags" : [ "sales-controller" ],
+        "summary" : "Make a sale",
+        "description" : "A product sale may ask for more than the tracked stock holds (owner decision 2026-12-21): it is accepted, the stock stops at 0 and never goes below it, and stockWarnings in the answer names every line that went beyond the stock (productId, name, requested, available) so the app can warn the partner. The list is empty when every line was covered, and empty on a retried requestId (the first answer carried the warnings).",
         "operationId" : "sell",
         "requestBody" : {
           "content" : {
@@ -6896,6 +7812,86 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/partner/products/quote" : {
+      "post" : {
+        "tags" : [ "catalog-controller" ],
+        "summary" : "Preview the member price and points of a product",
+        "description" : "Nothing is stored and no review starts. Runs the checks of create and update on the price, the member price (automatic = price less the partner's minimum discount; a custom one may not be above it) and the points (null = the minimum for the price) and returns what the customer would see: memberPriceAmount, discountPercent (whole, rounded down) and the minimum and effective points. 400 INVALID_PRICE, MEMBER_PRICE_BELOW_MINIMUM_DISCOUNT or POINTS_BELOW_MINIMUM as when saving the product.",
+        "operationId" : "quote",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/QuoteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuoteView"
                 }
               }
             }
@@ -7803,6 +8799,181 @@
         }
       }
     },
+    "/api/v1/member/rewards/reservations" : {
+      "get" : {
+        "tags" : [ "member-rewards-controller" ],
+        "summary" : "The card holder's own reservations",
+        "description" : "Newest first, paged, every state (READY, DELIVERED, EXPIRED, CANCELLED) unless status is given. A reservation cancelled by administration carries its reason (cancelReason). 400 INVALID_REWARD_STATUS, or INVALID_QUERY for offset outside 0-10000 or limit outside 1-100.",
+        "operationId" : "myRewardReservations",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "READY", "DELIVERED", "EXPIRED", "CANCELLED" ]
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "description" : "0 to 10000 (default 0)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "description" : "1 to 100 (default 20)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RewardReservationPage"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "member-rewards-controller" ],
+        "summary" : "Reserve one piece of a points store product",
+        "description" : "Only the card holder (MEMBER) reserves; a family account gets 403 REWARD_FAMILY_NOT_ALLOWED. One call is exactly one piece, with no limit on how many reservations a member makes. The points are debited and the piece taken in one transaction. The reservation freezes the product name, the points paid, the pickup place and the last day to collect (the Damascus day of the reservation plus the product's months, ending at the end of that day); later edits to the product change nothing. Retrying with the same requestId returns the reservation already made. 404 REWARD_PRODUCT_NOT_FOUND (unknown or hidden); 409 REWARD_OUT_OF_STOCK, INSUFFICIENT_POINTS, MEMBERSHIP_EXPIRED (the term ended), CARD_NOT_ACTIVE, or REQUEST_ID_REUSED (the same requestId for another product).",
+        "operationId" : "reserveReward",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReserveRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Reserved (or the reservation this requestId already made)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RewardReservationView"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "REWARD_FAMILY_NOT_ALLOWED",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "REWARD_PRODUCT_NOT_FOUND",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "REWARD_OUT_OF_STOCK, INSUFFICIENT_POINTS, MEMBERSHIP_EXPIRED, CARD_NOT_ACTIVE, REQUEST_ID_REUSED",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/renewal-requests" : {
       "post" : {
         "tags" : [ "renewal-request-controller" ],
@@ -8078,7 +9249,7 @@
       "get" : {
         "tags" : [ "family-account-controller" ],
         "summary" : "List the card holder's family accounts",
-        "description" : "slots is the family size of the holder's current plan and used the accounts that take one, oldest first. 404 MEMBER_NOT_FOUND.",
+        "description" : "slots is the family size of the holder's current plan and used the accounts that take one, oldest first. pointsEarned is, per account, the points its own purchases credited to the holder's balance (cancelled sales excluded; 0 without purchases). 404 MEMBER_NOT_FOUND.",
         "operationId" : "listFamilyAccounts",
         "responses" : {
           "200" : {
@@ -10024,6 +11195,439 @@
         }
       }
     },
+    "/api/v1/admin/rewards/reservations/{reservationId}/cancellation" : {
+      "post" : {
+        "tags" : [ "reward-administration-controller" ],
+        "summary" : "Cancel a READY reservation",
+        "description" : "Administration only, with a mandatory reason (1 to 300 characters once trimmed) that the member reads, in the reservation and in the notice. The points go back to the member, the piece goes back to the stock, the change is audited and the member is notified. Repeating it on a cancelled reservation changes nothing. 400 INVALID_CANCEL_REASON; 404 REWARD_RESERVATION_NOT_FOUND; 409 REWARD_ALREADY_DELIVERED, REWARD_EXPIRED, or REWARD_DEADLINE_PASSED (past its last day: it is expired and expiry returns no points).",
+        "operationId" : "cancelRewardReservation",
+        "parameters" : [ {
+          "name" : "reservationId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CancelReservationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminReservationView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rewards/products" : {
+      "get" : {
+        "tags" : [ "reward-administration-controller" ],
+        "summary" : "List points store products",
+        "description" : "Newest first, hidden products and those with no stock included. 400 INVALID_REWARD_VISIBILITY, or INVALID_QUERY for offset outside 0-10000 or limit outside 1-100.",
+        "operationId" : "adminRewardProducts",
+        "parameters" : [ {
+          "name" : "visibility",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PUBLISHED", "HIDDEN" ]
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "description" : "0 to 10000 (default 0)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "description" : "1 to 100 (default 20)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminRewardProductPage"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "reward-administration-controller" ],
+        "summary" : "Create a points store product",
+        "description" : "pickupMonths omitted means 3. The picture is uploaded afterwards. Retrying with the same requestId returns the product already created. 400 INVALID_REWARD_VISIBILITY. name: 1-120 characters once trimmed, one line (400 INVALID_REWARD_NAME); description: optional, up to 1000 (400 INVALID_REWARD_DESCRIPTION); pointsPrice: 1 to 1000000000 (400 INVALID_REWARD_PRICE); stock: the quantity still available, 0 to 1000000 (400 INVALID_REWARD_STOCK); pickupPlace: 1-300 characters once trimmed, one line, free text (400 INVALID_PICKUP_PLACE); pickupMonths: 1 to 60 months, counted from the Damascus day of each reservation (400 INVALID_PICKUP_MONTHS).",
+        "operationId" : "createRewardProduct",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateRewardProductRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminRewardProductView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rewards/pickups/{scanId}/deliveries" : {
+      "post" : {
+        "tags" : [ "reward-pickup-controller" ],
+        "summary" : "Confirm the delivery of one reservation",
+        "description" : "Closes the READY reservation as DELIVERED with the staff account, the time and the method (QR or CARD) of the scan; no points or stock change. Repeating the call for the reservation this scan already delivered answers it again. 404 SCAN_NOT_FOUND (unknown, or another staff account's) or REWARD_RESERVATION_NOT_FOUND (unknown, or not this member's); 409 SCAN_EXPIRED, MEMBERSHIP_EXPIRED, CARD_NOT_ACTIVE, REWARD_ALREADY_DELIVERED, REWARD_EXPIRED, REWARD_CANCELLED, or REWARD_DEADLINE_PASSED (past its last day even if the expiry job has not run yet).",
+        "operationId" : "deliverRewardReservation",
+        "parameters" : [ {
+          "name" : "scanId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DeliverRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminReservationView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rewards/pickups/scans" : {
+      "post" : {
+        "tags" : [ "reward-pickup-controller" ],
+        "summary" : "Scan a member to hand over reservations",
+        "description" : "code is the member app's code (JX2. or JX3.) or the printed card's code. Only the card holder's own code works: a code presented by a family account is 403 REWARD_FAMILY_CODE_NOT_ALLOWED. An unknown, used or expired code or an unknown card is 400 MEMBER_SCAN_INVALID; a member whose term ended is 409 MEMBERSHIP_EXPIRED and one whose card is not active 409 CARD_NOT_ACTIVE. The answer lists the member's READY reservations that can still be collected and a scanId that is good for 5 minutes for the staff account that scanned: each delivery carries it.",
+        "operationId" : "scanRewardPickup",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PickupScanRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PickupScanView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/renewal-requests/{requestId}/rejection" : {
       "post" : {
         "tags" : [ "renewal-request-controller" ],
@@ -10375,6 +11979,15 @@
             "pattern" : "PENDING|ACTIVE|SUSPENDED|TERMINATED"
           }
         }, {
+          "name" : "logoReview",
+          "in" : "query",
+          "description" : "Only partners with at least one store whose logo is in this review state; PENDING lists the logos waiting for administration.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "NONE|PENDING|APPROVED|REJECTED"
+          }
+        }, {
           "name" : "offset",
           "in" : "query",
           "required" : false,
@@ -10651,6 +12264,190 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/StoreCreatedResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/partners/{partnerId}/stores/{storeId}/logo/rejection" : {
+      "post" : {
+        "tags" : [ "store-logo-controller" ],
+        "summary" : "Refuse a store's waiting logo",
+        "description" : "SUPER_ADMIN or partner.store.manage. The reason (required, up to 300 characters) is shown to the partner and the owner is notified (STORE_LOGO_REVIEWED). The refused image is deleted; the approved logo stays public. Refusing again with the same reason answers the same state. Errors: 400 INVALID_REQUEST or REASON_REQUIRED; 403; 404 PARTNER_NOT_FOUND or STORE_NOT_FOUND; 409 LOGO_NOT_PENDING.",
+        "operationId" : "rejectStoreLogo",
+        "parameters" : [ {
+          "name" : "partnerId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "storeId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LogoRejectionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StoreLogoView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/partners/{partnerId}/stores/{storeId}/logo/approval" : {
+      "post" : {
+        "tags" : [ "store-logo-controller" ],
+        "summary" : "Approve a store's waiting logo",
+        "description" : "SUPER_ADMIN or partner.store.manage. The waiting logo becomes the public one (logoUrl) and the one it replaces is deleted; the partner owner is notified (STORE_LOGO_REVIEWED, by an event handled in the notifications module). Approving again after it was approved answers the same state. Errors: 403; 404 PARTNER_NOT_FOUND or STORE_NOT_FOUND; 409 LOGO_NOT_PENDING.",
+        "operationId" : "approveStoreLogo",
+        "parameters" : [ {
+          "name" : "partnerId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "storeId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StoreLogoView"
                 }
               }
             }
@@ -13391,6 +15188,174 @@
         }
       }
     },
+    "/api/v1/public/rewards/products" : {
+      "get" : {
+        "tags" : [ "public-rewards-controller" ],
+        "summary" : "The points store's products",
+        "description" : "Public. Published products with at least one piece left, newest first. A hidden product or one with no piece left is not listed. Each item gives the price in points, the pickup place (free text) and the months a reservation stays collectable. A product with no picture yet is still listed, with imageUrl null (the app shows a placeholder). 400 INVALID_QUERY for offset outside 0-10000 or limit outside 1-100.",
+        "operationId" : "publicRewardProducts",
+        "parameters" : [ {
+          "name" : "offset",
+          "in" : "query",
+          "description" : "0 to 10000 (default 0)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "description" : "1 to 100 (default 20)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicRewardPage"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "INVALID_QUERY",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/rewards/products/{productId}" : {
+      "get" : {
+        "tags" : [ "public-rewards-controller" ],
+        "summary" : "One points store product",
+        "description" : "Public. 404 REWARD_PRODUCT_NOT_FOUND for an unknown product, a hidden one, or one with no piece left.",
+        "operationId" : "publicRewardProduct",
+        "parameters" : [ {
+          "name" : "productId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicRewardProduct"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "REWARD_PRODUCT_NOT_FOUND",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/public/rating-reasons" : {
       "get" : {
         "tags" : [ "public-rating-controller" ],
@@ -13468,7 +15433,7 @@
       "get" : {
         "tags" : [ "catalog-controller" ],
         "summary" : "Search the Store's products",
-        "description" : "Visible products of the listed stores, filtered, ordered and paged by offset and limit (default 20, at most 50). 400 INVALID_QUERY for a bad filter, sort, limit or offset, for sort=RANDOM without seed, and for a seed that is not an integer from 0 to 2147483647 (also with another sort, where it is otherwise ignored), as in the stores list.",
+        "description" : "Visible products of the listed stores, filtered, ordered and paged by offset and limit (default 20, at most 50). 400 INVALID_QUERY for a bad filter, sort, limit or offset, for sort=RANDOM without seed, and for a seed that is not an integer from 0 to 2147483647 (also with another sort, where it is otherwise ignored), as in the stores list. A product whose tracked stock is zero is never listed (owner decision 2026-12-21; products without a stock count are unlimited), so the inStock filter is accepted but changes nothing.",
         "operationId" : "publicSearch",
         "parameters" : [ {
           "name" : "q",
@@ -13520,6 +15485,7 @@
         }, {
           "name" : "inStock",
           "in" : "query",
+          "description" : "Accepted and ignored: a product that is out of stock is never returned, with or without it.",
           "required" : false,
           "schema" : {
             "type" : "boolean"
@@ -13527,7 +15493,7 @@
         }, {
           "name" : "sort",
           "in" : "query",
-          "description" : "Default NEWEST. Prices compare the member price; SAVING_DESC is the saved amount, DISCOUNT_PERCENT_DESC the saved share of the price. RECOMMENDED is the Store's opening order: products of today's Home featured gold partners first, then the other gold, silver, bronze and regular partners; one product per partner in turn, at most four per partner before every partner had its share, categories alternating, out of stock last. The order is the same for everyone during a Damascus day, so offset and limit page through it. RANDOM is the order of the Store's all tab and needs seed: the first 20 places belong to the featured partners, the ones with a gold, silver or bronze tier in force today, in rounds: in each round every featured partner gives one product, gold partners first, then silver, then bronze (inside a tier, the partners' order of today), until 20 places are filled or the featured partners have no product left. A partner's own products take daily turns, and with more than 20 featured partners the partners take daily turns too, so none is left out for ever. After them comes every other product, the featured partners' remaining products included, in a random order decided by the seed alone, and no product appears twice. A product out of stock never takes one of the 20 places, and in the random part products in stock come before products out of stock. The 20 places are the same for everyone during a Damascus day whatever the seed; the same seed on the same day gives the same list, so offset and limit page through it, and a new seed gives a new order after them. Every other filter narrows the products first, and the rules run on what is left.",
+          "description" : "Default NEWEST. Prices compare the member price; SAVING_DESC is the saved amount, DISCOUNT_PERCENT_DESC the saved share of the price. RECOMMENDED is the Store's opening order: products of today's Home featured gold partners first, then the other gold, silver, bronze and regular partners; one product per partner in turn, at most four per partner before every partner had its share, categories alternating. The order is the same for everyone during a Damascus day, so offset and limit page through it. RANDOM is the order of the Store's all tab and needs seed: the first places are four random products of the gold partners, then four of the silver partners, then of the bronze partners, then of the regular partners (a partner with no tier in force), the draw being over products, not partners; a tier with fewer than four gives what it has and the next follows at once. After them comes every other product in a random order, and no product appears twice. Both the draw and the rest are decided by the seed alone: the same seed gives the same list, so offset and limit page through it, and a new seed gives a new front and a new order after it. Every other filter narrows the products first, and the rules run on what is left. With a text q, products whose name starts with it come first, then those whose name contains it elsewhere, then those matching only the description, then those matching only through their store's name; inside each group the order of the chosen sort is kept. A product that is out of stock is not returned (and not counted) by any order.",
           "required" : false,
           "schema" : {
             "type" : "string",
@@ -13629,7 +15595,7 @@
       "get" : {
         "tags" : [ "catalog-controller" ],
         "summary" : "A category's products in sections, one per partner",
-        "description" : "A category's products in sections, one per partner, for a Store category tab. categoryId is required; cityId narrows the stores as in the product list. Sections come gold partners first, then silver, bronze and regular partners, each group in the partners' order of today (regular partners take daily turns too). A section holds at most 6 of the partner's products of the category: they take daily turns (today the first 6, tomorrow the next 6), products in stock before products out of stock, and productCount says how many products the partner has in this category in all, so the app can offer view all (the partner's own store page, opened with storeIds) when it is more than the products sent. A partner with no visible product in the category has no section. offset and limit count sections (default 10, at most 20); total counts every section and nextOffset is the offset of the next page, null on the last one. The order is the same for everyone during a Damascus day, so pages follow one another. Every item has the shape of the product list. A category nobody has a visible product in (unknown or hidden) gives no sections, as the product list gives no products for it. 400 INVALID_QUERY for a limit outside 1..20 or an offset outside 0..10000, and 400 for a missing or malformed categoryId or cityId.",
+        "description" : "A category's products in sections, one per partner, for a Store category tab. categoryId is required; cityId narrows the stores as in the product list. Sections come gold partners first, then silver, bronze and regular partners, each group in the partners' order of today (regular partners take daily turns too). A section holds at most 6 of the partner's products of the category: they take daily turns (today the first 6, tomorrow the next 6), and productCount says how many products the partner has in this category in all, so the app can offer view all (the partner's own store page, opened with storeIds) when it is more than the products sent. A product that is out of stock is not returned and not counted, so a partner whose products of the category are all out of stock has no section, like a partner with no visible product in the category. offset and limit count sections (default 10, at most 20); total counts every section and nextOffset is the offset of the next page, null on the last one. The order is the same for everyone during a Damascus day, so pages follow one another. Every item has the shape of the product list. A category nobody has a visible product in (unknown or hidden) gives no sections, as the product list gives no products for it. 400 INVALID_QUERY for a limit outside 1..20 or an offset outside 0..10000, and 400 for a missing or malformed categoryId or cityId.",
         "operationId" : "publicProductsByPartner",
         "parameters" : [ {
           "name" : "categoryId",
@@ -14205,12 +16171,180 @@
         }
       }
     },
+    "/api/v1/public/images/store-logos/{storeId}/{file}" : {
+      "get" : {
+        "tags" : [ "public-partner-controller" ],
+        "operationId" : "storeLogo",
+        "parameters" : [ {
+          "name" : "storeId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "file",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/public/images/store-categories/{categoryId}/{file}" : {
       "get" : {
         "tags" : [ "public-partner-controller" ],
         "operationId" : "storeCategoryIcon",
         "parameters" : [ {
           "name" : "categoryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "file",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/images/rewards/{productId}/{file}" : {
+      "get" : {
+        "tags" : [ "public-rewards-controller" ],
+        "operationId" : "rewardImage",
+        "parameters" : [ {
+          "name" : "productId",
           "in" : "path",
           "required" : true,
           "schema" : {
@@ -14545,7 +16679,7 @@
       "get" : {
         "tags" : [ "top-discount-controller" ],
         "summary" : "Home: biggest discounts",
-        "description" : "Public. Up to 8 products, already ranked: show them as they are, biggest discount first. Only visible, in-stock products at or above the minimum percent (5 by default) count, and each partner appears once, with its biggest discount. 4 places are fixed for the partners with the biggest discounts; the other 4 go in daily turns to all the remaining partners until every one had a turn, then the turns start again, so the list is the same for everyone during one day (Syria time) while the offers do not change. Partners of cityId come first and places that city cannot fill go to partners of other cities. Changes to products, stores and partners normally show at once; the answer is never older than the cache expiry (one hour by default). 400 INVALID_QUERY when limit is outside 1-8.",
+        "description" : "Public. Up to 8 products, already ranked: show them as they are, biggest discount first. Only visible products (never one whose tracked stock is zero) at or above the minimum percent (5 by default) count, and each partner appears once, with its biggest discount. 4 places are fixed for the partners with the biggest discounts; the other 4 go in daily turns to all the remaining partners until every one had a turn, then the turns start again, so the list is the same for everyone during one day (Syria time) while the offers do not change. Partners of cityId come first and places that city cannot fill go to partners of other cities. Changes to products, stores and partners normally show at once; the answer is never older than the cache expiry (one hour by default). 400 INVALID_QUERY when limit is outside 1-8.",
         "operationId" : "topDiscounts",
         "parameters" : [ {
           "name" : "cityId",
@@ -16566,6 +18700,7 @@
         }, {
           "name" : "inStock",
           "in" : "query",
+          "description" : "Accepted and ignored: a product that is out of stock is never returned, with or without it.",
           "required" : false,
           "schema" : {
             "type" : "boolean"
@@ -16581,7 +18716,7 @@
         }, {
           "name" : "sort",
           "in" : "query",
-          "description" : "Default NEWEST. Prices compare the member price; SAVING_DESC is the saved amount, DISCOUNT_PERCENT_DESC the saved share of the price. RECOMMENDED is the Store's opening order: products of today's Home featured gold partners first, then the other gold, silver, bronze and regular partners; one product per partner in turn, at most four per partner before every partner had its share, categories alternating, out of stock last. The order is the same for everyone during a Damascus day, so offset and limit page through it. RANDOM is the order of the Store's all tab and needs seed: the first 20 places belong to the featured partners, the ones with a gold, silver or bronze tier in force today, in rounds: in each round every featured partner gives one product, gold partners first, then silver, then bronze (inside a tier, the partners' order of today), until 20 places are filled or the featured partners have no product left. A partner's own products take daily turns, and with more than 20 featured partners the partners take daily turns too, so none is left out for ever. After them comes every other product, the featured partners' remaining products included, in a random order decided by the seed alone, and no product appears twice. A product out of stock never takes one of the 20 places, and in the random part products in stock come before products out of stock. The 20 places are the same for everyone during a Damascus day whatever the seed; the same seed on the same day gives the same list, so offset and limit page through it, and a new seed gives a new order after them. Every other filter narrows the products first, and the rules run on what is left.",
+          "description" : "Default NEWEST. Prices compare the member price; SAVING_DESC is the saved amount, DISCOUNT_PERCENT_DESC the saved share of the price. RECOMMENDED is the Store's opening order: products of today's Home featured gold partners first, then the other gold, silver, bronze and regular partners; one product per partner in turn, at most four per partner before every partner had its share, categories alternating. The order is the same for everyone during a Damascus day, so offset and limit page through it. RANDOM is the order of the Store's all tab and needs seed: the first places are four random products of the gold partners, then four of the silver partners, then of the bronze partners, then of the regular partners (a partner with no tier in force), the draw being over products, not partners; a tier with fewer than four gives what it has and the next follows at once. After them comes every other product in a random order, and no product appears twice. Both the draw and the rest are decided by the seed alone: the same seed gives the same list, so offset and limit page through it, and a new seed gives a new front and a new order after it. Every other filter narrows the products first, and the rules run on what is left. With a text q, products whose name starts with it come first, then those whose name contains it elsewhere, then those matching only the description, then those matching only through their store's name; inside each group the order of the chosen sort is kept. A product that is out of stock is not returned (and not counted) by any order.",
           "required" : false,
           "schema" : {
             "type" : "string",
@@ -16683,7 +18818,7 @@
       "get" : {
         "tags" : [ "catalog-controller" ],
         "summary" : "A category's products in sections for the signed-in account, with its favourites",
-        "description" : "GET /public/products/by-partner for a MEMBER or FAMILY_MEMBER account: the same sections, paging and items, and every product carries favourite (whether this account marked it). A category's products in sections, one per partner, for a Store category tab. categoryId is required; cityId narrows the stores as in the product list. Sections come gold partners first, then silver, bronze and regular partners, each group in the partners' order of today (regular partners take daily turns too). A section holds at most 6 of the partner's products of the category: they take daily turns (today the first 6, tomorrow the next 6), products in stock before products out of stock, and productCount says how many products the partner has in this category in all, so the app can offer view all (the partner's own store page, opened with storeIds) when it is more than the products sent. A partner with no visible product in the category has no section. offset and limit count sections (default 10, at most 20); total counts every section and nextOffset is the offset of the next page, null on the last one. The order is the same for everyone during a Damascus day, so pages follow one another. Every item has the shape of the product list. A category nobody has a visible product in (unknown or hidden) gives no sections, as the product list gives no products for it. 400 INVALID_QUERY for a limit outside 1..20 or an offset outside 0..10000, and 400 for a missing or malformed categoryId or cityId.",
+        "description" : "GET /public/products/by-partner for a MEMBER or FAMILY_MEMBER account: the same sections, paging and items, and every product carries favourite (whether this account marked it). A category's products in sections, one per partner, for a Store category tab. categoryId is required; cityId narrows the stores as in the product list. Sections come gold partners first, then silver, bronze and regular partners, each group in the partners' order of today (regular partners take daily turns too). A section holds at most 6 of the partner's products of the category: they take daily turns (today the first 6, tomorrow the next 6), and productCount says how many products the partner has in this category in all, so the app can offer view all (the partner's own store page, opened with storeIds) when it is more than the products sent. A product that is out of stock is not returned and not counted, so a partner whose products of the category are all out of stock has no section, like a partner with no visible product in the category. offset and limit count sections (default 10, at most 20); total counts every section and nextOffset is the offset of the next page, null on the last one. The order is the same for everyone during a Damascus day, so pages follow one another. Every item has the shape of the product list. A category nobody has a visible product in (unknown or hidden) gives no sections, as the product list gives no products for it. 400 INVALID_QUERY for a limit outside 1..20 or an offset outside 0..10000, and 400 for a missing or malformed categoryId or cityId.",
         "operationId" : "memberProductsByPartner",
         "parameters" : [ {
           "name" : "categoryId",
@@ -16885,6 +19020,76 @@
                   "items" : {
                     "$ref" : "#/components/schemas/HistoryEntry"
                   }
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/member/points-banner" : {
+      "get" : {
+        "tags" : [ "member-points-banner-controller" ],
+        "summary" : "The promo banner of the points page and the points store",
+        "description" : "One banner for both pages, written by administration: title (up to 60 characters), one line of text (up to 140) and an optional image (imageUrl null when it has none; the picture is public and cacheable, its address changes whenever the picture changes). visible is false, with title, text and imageUrl null, when administration has not written it or has switched it off: the app then hides the place. There is no link; family members get the app's own fixed WhatsApp button.",
+        "operationId" : "memberPointsBanner",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberPointsBanner"
                 }
               }
             }
@@ -17765,6 +19970,224 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/AdminSupportTicketDetailView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rewards/reservations" : {
+      "get" : {
+        "tags" : [ "reward-administration-controller" ],
+        "summary" : "The points store's operations log",
+        "description" : "Newest first. Filters, all optional: status; productId; memberId (an account id); search (part of a member's name or phone, at most 50 matching accounts); deadlineFrom and deadlineTo (YYYY-MM-DD Damascus days, both included, compared with the reservation's last day to collect). Each item shows who delivered it and when, and who cancelled it and why. 400 INVALID_REWARD_STATUS, INVALID_DATE_RANGE, or INVALID_QUERY for offset outside 0-10000 or limit outside 1-100.",
+        "operationId" : "adminRewardReservations",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "READY", "DELIVERED", "EXPIRED", "CANCELLED" ]
+          }
+        }, {
+          "name" : "productId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "memberId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "search",
+          "in" : "query",
+          "description" : "Part of a member's name, or at least 3 digits of the phone",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "deadlineFrom",
+          "in" : "query",
+          "description" : "YYYY-MM-DD",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "deadlineTo",
+          "in" : "query",
+          "description" : "YYYY-MM-DD",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "description" : "0 to 10000 (default 0)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "description" : "1 to 100 (default 20)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminReservationPage"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rewards/reservations/{reservationId}" : {
+      "get" : {
+        "tags" : [ "reward-administration-controller" ],
+        "summary" : "Read one reservation",
+        "description" : "404 REWARD_RESERVATION_NOT_FOUND.",
+        "operationId" : "adminRewardReservation",
+        "parameters" : [ {
+          "name" : "reservationId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminReservationView"
                 }
               }
             }
@@ -19584,6 +22007,24 @@
             "type" : "string",
             "maxLength" : 1000,
             "minLength" : 0
+          },
+          "instagramUrl" : {
+            "type" : [ "string", "null" ],
+            "description" : "Absent or null keeps the stored link on an edit; empty clears it.",
+            "example" : "https://www.instagram.com/mystore",
+            "maxLength" : 300
+          },
+          "facebookUrl" : {
+            "type" : [ "string", "null" ],
+            "description" : "Absent or null keeps the stored link on an edit; empty clears it.",
+            "example" : "https://www.facebook.com/mystore",
+            "maxLength" : 300
+          },
+          "websiteUrl" : {
+            "type" : [ "string", "null" ],
+            "description" : "Absent or null keeps the stored link on an edit; empty clears it.",
+            "example" : "https://mystore.example.com",
+            "maxLength" : 300
           }
         },
         "required" : [ "addressId", "categoryId", "cityId", "name" ]
@@ -19597,6 +22038,28 @@
           }
         },
         "required" : [ "status" ]
+      },
+      "StoreLogoView" : {
+        "type" : "object",
+        "properties" : {
+          "storeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "logoUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "pendingLogoUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "logoReviewStatus" : {
+            "type" : "string",
+            "enum" : [ "NONE", "PENDING", "APPROVED", "REJECTED" ]
+          },
+          "logoReviewReason" : {
+            "type" : [ "string", "null" ]
+          }
+        }
       },
       "DayHours" : {
         "type" : "object",
@@ -19664,8 +22127,9 @@
             "minimum" : 0
           },
           "points" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64",
+            "description" : "Points the product gives. Omit or null = the minimum for the price; a value below that minimum is refused with POINTS_BELOW_MINIMUM.",
             "minimum" : 0
           },
           "stockTracked" : {
@@ -19678,7 +22142,7 @@
             "minimum" : 0
           }
         },
-        "required" : [ "categoryId", "name", "points", "priceAmount", "stockTracked" ]
+        "required" : [ "categoryId", "name", "priceAmount", "stockTracked" ]
       },
       "UpdateProductRequest" : {
         "type" : "object",
@@ -20324,6 +22788,117 @@
         },
         "required" : [ "permissions" ]
       },
+      "UpdateRewardProductRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 400,
+            "minLength" : 0
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "pointsPrice" : {
+            "type" : "integer",
+            "format" : "int64",
+            "maximum" : 1000000000,
+            "minimum" : 1
+          },
+          "stock" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 1000000,
+            "minimum" : 0
+          },
+          "expectedStock" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 1000000,
+            "minimum" : 0
+          },
+          "pickupPlace" : {
+            "type" : "string",
+            "maxLength" : 1200,
+            "minLength" : 0
+          },
+          "pickupMonths" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 60,
+            "minimum" : 1
+          }
+        },
+        "required" : [ "expectedStock", "name", "pickupMonths", "pickupPlace", "pointsPrice", "stock" ]
+      },
+      "AdminRewardProductView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : [ "string", "null" ]
+          },
+          "imageUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "pointsPrice" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "stock" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pickupPlace" : {
+            "type" : "string"
+          },
+          "pickupMonths" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "visibility" : {
+            "type" : "string",
+            "enum" : [ "PUBLISHED", "HIDDEN" ]
+          },
+          "shown" : {
+            "type" : "boolean",
+            "description" : "True when members can see it now: published and with a piece left"
+          },
+          "createdBy" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "createdAt", "createdBy", "id", "name", "pickupMonths", "pickupPlace", "pointsPrice", "shown", "stock", "updatedAt", "visibility" ]
+      },
+      "RewardVisibilityRequest" : {
+        "type" : "object",
+        "properties" : {
+          "visibility" : {
+            "type" : "string",
+            "enum" : [ "PUBLISHED", "HIDDEN" ],
+            "maxLength" : 16,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "visibility" ]
+      },
       "LocationDefaultsRequest" : {
         "type" : "object",
         "properties" : {
@@ -20411,6 +22986,54 @@
           }
         },
         "required" : [ "ids" ]
+      },
+      "SavePointsBannerRequest" : {
+        "type" : "object",
+        "properties" : {
+          "title" : {
+            "type" : "string",
+            "maxLength" : 400,
+            "minLength" : 0
+          },
+          "text" : {
+            "type" : "string",
+            "maxLength" : 400,
+            "minLength" : 0
+          },
+          "enabled" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "enabled" ]
+      },
+      "AdminPointsBanner" : {
+        "type" : "object",
+        "properties" : {
+          "title" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "imageUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "visible" : {
+            "type" : "boolean"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updatedBy" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "enabled", "text", "title", "updatedAt", "visible" ]
       },
       "TierRequest" : {
         "type" : "object",
@@ -21301,6 +23924,33 @@
           },
           "buyerName" : {
             "type" : [ "string", "null" ]
+          },
+          "stockWarnings" : {
+            "type" : "array",
+            "description" : "Only POST /partner/sales fills it, in the answer that creates the sale: the product lines that asked for more than the tracked stock held (the sale is allowed, the stock stops at 0). Empty when every line was covered, always empty on a retried request (the first answer carried it) and on every other route.",
+            "items" : {
+              "$ref" : "#/components/schemas/StockWarning"
+            }
+          }
+        }
+      },
+      "StockWarning" : {
+        "type" : "object",
+        "properties" : {
+          "productId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "requested" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "available" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -21349,6 +23999,51 @@
           },
           "minimumDiscountPercent" : {
             "type" : "number"
+          }
+        }
+      },
+      "QuoteRequest" : {
+        "type" : "object",
+        "properties" : {
+          "priceAmount" : {
+            "type" : "integer",
+            "format" : "int64",
+            "exclusiveMinimum" : 0,
+            "maximum" : 1000000000000
+          },
+          "memberPriceAmount" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "A custom member price; omit or null = the automatic one (price less the partner's minimum discount). Above the automatic price is refused with MEMBER_PRICE_BELOW_MINIMUM_DISCOUNT.",
+            "minimum" : 0
+          },
+          "points" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "Typed points; omit or null = the minimum for the price; below it POINTS_BELOW_MINIMUM.",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "priceAmount" ]
+      },
+      "QuoteView" : {
+        "type" : "object",
+        "properties" : {
+          "memberPriceAmount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "discountPercent" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "minimumPoints" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "points" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },
@@ -21564,6 +24259,78 @@
           }
         }
       },
+      "ReserveRequest" : {
+        "type" : "object",
+        "properties" : {
+          "requestId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "productId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "productId", "requestId" ]
+      },
+      "RewardReservationView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "READY", "DELIVERED", "EXPIRED", "CANCELLED" ]
+          },
+          "productId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "imageUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "pointsPaid" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "pickupPlace" : {
+            "type" : "string"
+          },
+          "reservedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastDay" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "deliveredAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "expiredAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "cancelledAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "cancelReason" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "expiresAt", "id", "lastDay", "pickupPlace", "pointsPaid", "productId", "productName", "reservedAt", "status" ]
+      },
       "CreateRenewalRequest" : {
         "type" : "object",
         "properties" : {
@@ -21722,6 +24489,10 @@
           "createdAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "pointsEarned" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },
@@ -22048,6 +24819,244 @@
         },
         "required" : [ "name", "requestId" ]
       },
+      "CancelReservationRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 1200,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "reason" ]
+      },
+      "AdminReservationView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "READY", "DELIVERED", "EXPIRED", "CANCELLED" ]
+          },
+          "productId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "pointsPaid" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "pickupPlace" : {
+            "type" : "string"
+          },
+          "reservedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastDay" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "memberAccountId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "memberNumber" : {
+            "type" : [ "string", "null" ]
+          },
+          "memberName" : {
+            "type" : [ "string", "null" ]
+          },
+          "deliveredAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "deliveredById" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "deliveredByName" : {
+            "type" : [ "string", "null" ]
+          },
+          "deliveryMethod" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "QR", "CARD" ]
+          },
+          "expiredAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "cancelledAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "cancelledById" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "cancelledByName" : {
+            "type" : [ "string", "null" ]
+          },
+          "cancelReason" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "expiresAt", "id", "lastDay", "memberAccountId", "pickupPlace", "pointsPaid", "productId", "productName", "reservedAt", "status" ]
+      },
+      "CreateRewardProductRequest" : {
+        "type" : "object",
+        "properties" : {
+          "requestId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 400,
+            "minLength" : 0
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "pointsPrice" : {
+            "type" : "integer",
+            "format" : "int64",
+            "maximum" : 1000000000,
+            "minimum" : 1
+          },
+          "stock" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 1000000,
+            "minimum" : 0
+          },
+          "pickupPlace" : {
+            "type" : "string",
+            "maxLength" : 1200,
+            "minLength" : 0
+          },
+          "pickupMonths" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 60,
+            "minimum" : 1
+          },
+          "visibility" : {
+            "type" : "string",
+            "enum" : [ "PUBLISHED", "HIDDEN" ],
+            "maxLength" : 16,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "name", "pickupPlace", "pointsPrice", "requestId", "stock", "visibility" ]
+      },
+      "DeliverRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reservationId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "reservationId" ]
+      },
+      "PickupScanRequest" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "maxLength" : 600,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "code" ]
+      },
+      "PickupMemberView" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "memberNumber" : {
+            "type" : [ "string", "null" ]
+          },
+          "maskedCard" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "maskedCard", "name" ]
+      },
+      "PickupReservationView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "pointsPaid" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "pickupPlace" : {
+            "type" : "string"
+          },
+          "reservedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastDay" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "expiresAt", "id", "lastDay", "pickupPlace", "pointsPaid", "productName", "reservedAt" ]
+      },
+      "PickupScanView" : {
+        "type" : "object",
+        "properties" : {
+          "scanId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "method" : {
+            "type" : "string",
+            "enum" : [ "QR", "CARD" ]
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "member" : {
+            "$ref" : "#/components/schemas/PickupMemberView"
+          },
+          "reservations" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PickupReservationView"
+            }
+          }
+        },
+        "required" : [ "expiresAt", "member", "method", "reservations", "scanId" ]
+      },
       "RejectRenewalRequest" : {
         "type" : "object",
         "properties" : {
@@ -22255,6 +25264,17 @@
         }
       },
       "TerminationRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "reason" ]
+      },
+      "LogoRejectionRequest" : {
         "type" : "object",
         "properties" : {
           "reason" : {
@@ -22832,6 +25852,18 @@
             "description" : "The partner's own contact phone in E.164 form, ready for https://wa.me/ (without the plus). Null when the partner has none. Never the partner's login phone and not the store's contactPhone.",
             "example" : "+963944123456"
           },
+          "instagramUrl" : {
+            "type" : [ "string", "null" ],
+            "description" : "The store's Instagram link; null when it has none."
+          },
+          "facebookUrl" : {
+            "type" : [ "string", "null" ],
+            "description" : "The store's Facebook link; null when it has none."
+          },
+          "websiteUrl" : {
+            "type" : [ "string", "null" ],
+            "description" : "The store's website; null when it has none."
+          },
           "cityId" : {
             "type" : "string",
             "format" : "uuid"
@@ -23024,6 +26056,63 @@
         },
         "required" : [ "items" ]
       },
+      "PublicRewardPage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PublicRewardProduct"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "limit" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "limit", "offset", "total" ]
+      },
+      "PublicRewardProduct" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : [ "string", "null" ]
+          },
+          "imageUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "pointsPrice" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Price in points"
+          },
+          "pickupPlace" : {
+            "type" : "string",
+            "description" : "Where the piece is collected (free text set by administration)"
+          },
+          "pickupMonths" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Months a reservation stays collectable, counted from the day it is made"
+          }
+        },
+        "required" : [ "id", "name", "pickupMonths", "pickupPlace", "pointsPrice" ]
+      },
       "PublicRatingReason" : {
         "type" : "object",
         "properties" : {
@@ -23167,6 +26256,18 @@
             "items" : {
               "$ref" : "#/components/schemas/StoreHours"
             }
+          },
+          "logoUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "instagramUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "facebookUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "websiteUrl" : {
+            "type" : [ "string", "null" ]
           }
         }
       },
@@ -23862,8 +26963,31 @@
           "description" : {
             "type" : "string"
           },
-          "logoKey" : {
-            "type" : "string"
+          "logoUrl" : {
+            "type" : [ "string", "null" ],
+            "description" : "The approved logo members see; null while the store has none."
+          },
+          "pendingLogoUrl" : {
+            "type" : [ "string", "null" ],
+            "description" : "A new logo waiting for administration; null when none waits. Not public until approved."
+          },
+          "logoReviewStatus" : {
+            "type" : "string",
+            "description" : "NONE: nothing submitted; PENDING: waits for administration; APPROVED: the last submission was approved; REJECTED: the last submission was refused (see logoReviewReason).",
+            "enum" : [ "NONE", "PENDING", "APPROVED", "REJECTED" ]
+          },
+          "logoReviewReason" : {
+            "type" : [ "string", "null" ],
+            "description" : "Why the last submission was refused; only with REJECTED."
+          },
+          "instagramUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "facebookUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "websiteUrl" : {
+            "type" : [ "string", "null" ]
           },
           "status" : {
             "type" : "string"
@@ -24144,6 +27268,30 @@
           }
         }
       },
+      "RewardReservationPage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RewardReservationView"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "limit" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "limit", "offset", "total" ]
+      },
       "RenewalQuote" : {
         "type" : "object",
         "properties" : {
@@ -24245,6 +27393,24 @@
             "format" : "date-time"
           }
         }
+      },
+      "MemberPointsBanner" : {
+        "type" : "object",
+        "properties" : {
+          "visible" : {
+            "type" : "boolean"
+          },
+          "title" : {
+            "type" : [ "string", "null" ]
+          },
+          "text" : {
+            "type" : [ "string", "null" ]
+          },
+          "imageUrl" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "visible" ]
       },
       "PartnerFavouriteIds" : {
         "type" : "object",
@@ -24633,6 +27799,54 @@
           }
         },
         "required" : [ "hasMore", "messages", "ticket" ]
+      },
+      "AdminReservationPage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminReservationView"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "limit" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "limit", "offset", "total" ]
+      },
+      "AdminRewardProductPage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminRewardProductView"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "limit" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "limit", "offset", "total" ]
       },
       "LocationCellView" : {
         "type" : "object",

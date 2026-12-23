@@ -31,6 +31,7 @@ import '../../store/presentation/store_screen.dart';
 import '../../../core/widgets/jovx_snack.dart';
 import '../../auth/presentation/guest_gate.dart';
 import '../../get_card/presentation/get_card_sheet.dart';
+import '../../../core/localization/jovx_daily_reward_strings.dart';
 
 class HomeScreen extends StatefulWidget {
   final JovxController controller;
@@ -338,6 +339,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   familySavings: savings?.totalSavings ?? 0,
                   cardPrice: member?.cardPrice,
                   pointsBalance: pointsBalance,
+                  showFamilyScope: !controller.isFamilyAccount,
+                  pointsOfHolder: controller.isFamilyAccount,
                   hasActivity: savings?.hasActivity ?? false,
                   loading: savingsBusy,
                   unavailable: savingsUnavailable,
@@ -382,11 +385,19 @@ class _HomeScreenState extends State<HomeScreen> {
                         onVisitorTap: controller.loggedIn
                             ? null
                             : () => unawaited(
-                                showGetCardSheet(context, family: false),
+                                showGetCardSheet(
+                                  context,
+                                  family: false,
+                                  feature: JovxDailyRewardStrings.title,
+                                ),
                               ),
                         onFamilyTap: controller.isFamilyAccount
                             ? () => unawaited(
-                                showGetCardSheet(context, family: true),
+                                showGetCardSheet(
+                                  context,
+                                  family: true,
+                                  feature: JovxDailyRewardStrings.title,
+                                ),
                               )
                             : null,
                       ),

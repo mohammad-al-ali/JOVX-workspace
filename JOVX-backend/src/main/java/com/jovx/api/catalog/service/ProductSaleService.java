@@ -42,10 +42,10 @@ public class ProductSaleService implements ProductSales {
   public void takeStock(UUID productId, int quantity, Instant now) {
     var p = repository.lock(productId).orElseThrow();
     if (!p.stockTracked()) return;
-    if (p.stock() < quantity) throw new IllegalStateException("Stock checked by the caller");
-    repository.updateStock(productId, p.stock() - quantity, now);
+    // A sale beyond the stock is allowed (owner decision 2026-12-21): the stock stops at zero, never below.
+    repository.updateStock(productId, Math.max(0, p.stock() - quantity), now);
     // Only selling out changes what members are shown; other sales leave the Home list as it is.
-    if (p.stock() == quantity) topDiscounts.changed();
+    if (p.stock() > 0 && p.stock() <= quantity) topDiscounts.changed();
   }
 
   public void returnStock(UUID productId, int quantity, Instant now) {

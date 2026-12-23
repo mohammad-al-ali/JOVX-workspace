@@ -35,8 +35,9 @@ class FamilyAccountServiceTest {
   private final com.jovx.api.ratings.api.RatingErasure ratings = mock(com.jovx.api.ratings.api.RatingErasure.class);
   private final com.jovx.api.catalog.api.ProductFavouriteErasure favourites = mock(com.jovx.api.catalog.api.ProductFavouriteErasure.class);
   private final com.jovx.api.partners.api.PartnerFavouriteErasure partnerFavourites = mock(com.jovx.api.partners.api.PartnerFavouriteErasure.class);
+  private final com.jovx.api.membership.api.FamilyPoints familyPoints = mock(com.jovx.api.membership.api.FamilyPoints.class);
   private final FamilyAccountService service = new FamilyAccountService(repository, families, accounts, directory,
-      actors, limits, notifications, ratings, favourites, partnerFavourites, new TransactionTemplate(mock(PlatformTransactionManager.class)),
+      actors, limits, notifications, ratings, favourites, partnerFavourites, familyPoints, new TransactionTemplate(mock(PlatformTransactionManager.class)),
       Clock.fixed(NOW, ZoneOffset.UTC));
   private final UUID holder = UUID.randomUUID();
   private final UUID session = UUID.randomUUID();
@@ -175,6 +176,35 @@ class FamilyAccountServiceTest {
     assertEquals(1, overview.used());
     assertEquals(first.accountId(), overview.accounts().getFirst().id());
     verify(actors).requireRole(holder, session, "MEMBER");
+  }
+
+  @Test
+  void eachMemberShowsThePointsHisPurchasesGaveTheHolderWithOneQueryForAll() {
+    var sara = family(UUID.randomUUID(), null);
+    var omar = family(UUID.randomUUID(), null);
+    when(families.current(holder)).thenReturn(List.of(sara, omar));
+    when(familyPoints.earnedFor(holder, List.of(sara.accountId(), omar.accountId()))).thenReturn(Map.of(sara.accountId(), 65L));
+
+    var accounts = service.list(holder, session).accounts();
+
+    assertEquals(65, accounts.get(0).pointsEarned());
+    assertEquals(0, accounts.get(1).pointsEarned(), "no purchases: zero");
+    verify(familyPoints, times(1)).earnedFor(any(), any());
+  }
+
+  @Test
+  void aHolderWithoutFamilyAccountsAsksForNothingBeyondAnEmptyList() {
+    when(families.current(holder)).thenReturn(List.of());
+
+    assertEquals(List.of(), service.list(holder, session).accounts());
+    verify(familyPoints).earnedFor(holder, List.of());
+  }
+
+  @Test
+  void aNewAccountStartsAtZeroPoints() {
+    when(families.current(holder)).thenReturn(List.of());
+
+    assertEquals(0, service.create(holder, session, request).pointsEarned());
   }
 
   @Test

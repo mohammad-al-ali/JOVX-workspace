@@ -22,6 +22,8 @@ import '../partners_list/presentation/partners_list_strings.dart';
 import '../../widgets/admin_widgets.dart';
 import 'partner_topup_requests_screen.dart';
 import '../partner_ratings/presentation/partner_ratings_moderation_screen.dart';
+import '../partner_logo_review/presentation/logo_review_screen.dart';
+import '../partner_logo_review/presentation/logo_review_strings.dart';
 import '../partner_ratings/presentation/partner_ratings_strings.dart';
 import '../partner_ratings/presentation/rating_reasons_screen.dart';
 
@@ -638,6 +640,12 @@ class PartnersScreenState extends State<PartnersScreen> {
           OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PartnerTopupRequestsScreen(repository: widget.repository))), icon: const Icon(Icons.account_balance_wallet_outlined), label: const Text('طلبات شحن محافظ الشركاء')),
           OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>PartnerTopupRequestsScreen(repository:widget.repository,returnsMode:true))),icon:const Icon(Icons.assignment_return_outlined),label:const Text('طلبات استرجاع النقاط')),
           OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>FrozenPointsScreen(repository:widget.repository))),icon:const Icon(Icons.lock_clock_outlined),label:const Text('أرصدة الحسابات المتوقفة')),
+          OutlinedButton.icon(
+            key: const Key('open-logo-review'),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LogoReviewScreen())),
+            icon: const Icon(Icons.image_search_outlined),
+            label: const Text(LogoReviewStrings.entry),
+          ),
           Row(children: [
             Expanded(child: OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PartnerRatingsModerationScreen())), icon: const Icon(Icons.star_outline_rounded), label: Text(_ratingsStrings.entryRatings))),
             const SizedBox(width: 8),

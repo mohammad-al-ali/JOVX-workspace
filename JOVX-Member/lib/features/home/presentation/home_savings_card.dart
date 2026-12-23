@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../../../core/design/jovx_typography.dart';
+import '../../../core/localization/jovx_family_strings.dart';
 import '../../../core/utils/jovx_currency.dart';
 import '../../../core/widgets/jovx_brand_panel.dart';
 import 'home_redesign_widgets.dart';
@@ -23,6 +24,14 @@ double homeSavingsPayback(int savings, int cardPrice) {
 /// switch moves.
 class HomeSavingsCard extends StatefulWidget {
   final int personalSavings, familySavings, pointsBalance;
+
+  /// A family member sees only his own savings: no «توفير عائلتي» switch and no
+  /// household total.
+  final bool showFamilyScope;
+
+  /// A family member's points are the holder's whole balance, read only:
+  /// «رصيد صاحب البطاقة» with the line that his points go to the holder.
+  final bool pointsOfHolder;
 
   /// What the member paid for the card. Without it there is nothing to measure
   /// the savings against, so the progress bar is left out.
@@ -48,6 +57,8 @@ class HomeSavingsCard extends StatefulWidget {
     required this.loading,
     required this.unavailable,
     required this.stale,
+    this.showFamilyScope = true,
+    this.pointsOfHolder = false,
     this.onSavingsTap,
     this.onPointsTap,
     this.header,
@@ -222,10 +233,12 @@ class _HomeSavingsCardState extends State<HomeSavingsCard>
                     widget.header!,
                     const SizedBox(height: 6),
                   ],
-                  Center(
-                    child: _ScopeSwitch(scope: _scope, onChanged: _select),
-                  ),
-                  const SizedBox(height: 18),
+                  if (widget.showFamilyScope) ...[
+                    Center(
+                      child: _ScopeSwitch(scope: _scope, onChanged: _select),
+                    ),
+                    const SizedBox(height: 18),
+                  ],
                   InkWell(
                     onTap: widget.onSavingsTap,
                     borderRadius: BorderRadius.circular(14),
@@ -413,7 +426,9 @@ class _HomeSavingsCardState extends State<HomeSavingsCard>
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
-                                    'رصيد نقاطي',
+                                    widget.pointsOfHolder
+                                        ? JovxFamilyStrings.holderBalanceLabel
+                                        : 'رصيد نقاطي',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: JovxTypography.label.copyWith(
@@ -508,6 +523,19 @@ class _HomeSavingsCardState extends State<HomeSavingsCard>
                       ),
                     ),
                   ),
+                  if (widget.pointsOfHolder) ...[
+                    const SizedBox(height: 6),
+                    Center(
+                      child: Text(
+                        JovxFamilyStrings.pointsGoToHolder,
+                        key: const Key('home-points-holder-note'),
+                        style: JovxTypography.caption.copyWith(
+                          color: homeCardCream.withValues(alpha: .78),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 4),
                 ],
               ),

@@ -246,18 +246,14 @@ void main() {
     );
     expect(repo.calls, ['partners:::1']);
     // The section chips scroll sideways; this one may start off screen.
-    await tester.ensureVisible(find.text('متجر النقاط'));
+    await tester.ensureVisible(find.text('المتجر العام'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('متجر النقاط'));
+    await tester.tap(find.text('المتجر العام'));
     await tester.pumpAndSettle();
     expect(repo.calls, ['partners:::1', 'store']);
     await key.currentState!.refresh();
     await tester.pumpAndSettle();
     expect(repo.calls.where((v) => v == 'store').length, 2);
-    expect(find.text('مراجعة منتجات الشركاء'), findsNothing);
-    await tester.ensureVisible(find.text('المتجر العام'));
-    await tester.tap(find.text('المتجر العام'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('مراجعة منتجات الشركاء'));
     await tester.pumpAndSettle();
     expect(repo.calls.last, 'review');

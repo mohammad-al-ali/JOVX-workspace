@@ -81,4 +81,9 @@ abstract final class JovxPartnerSalesStrings {
   };
   static const forbidden = 'لا تملك صلاحية هذه العملية.';
   static const unknownError = 'تعذر إتمام العملية الآن. حاول مرة أخرى.';
+
+  // A product sold beyond the counted stock.
+  static const stockWarningTitle = 'تنبيه: الكمية المسجّلة في المخزون لا تكفي';
+  static String stockWarningLine(String name, int requested, int available) =>
+      '$name: بيع $requested والمتوفر في المخزون كان $available. صارت الكمية صفراً ولم يعد المنتج ظاهراً للزبائن، فصحّح كميته من «منتجاتي».';
 }

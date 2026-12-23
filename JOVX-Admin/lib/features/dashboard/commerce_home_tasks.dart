@@ -17,7 +17,7 @@ enum CommerceTaskSource { review, inventory, videos, scratch, draws,
 Set<CommerceTaskSource> homeTaskSources(AdminFocus focus) => switch (focus) {
   AdminFocus.administratorOne || AdminFocus.administratorTwo => CommerceTaskSource.values.toSet(),
   AdminFocus.commerce => {CommerceTaskSource.review, CommerceTaskSource.inventory, CommerceTaskSource.videos, CommerceTaskSource.scratch, CommerceTaskSource.draws},
-  AdminFocus.pointsStore => {CommerceTaskSource.inventory, CommerceTaskSource.videos, CommerceTaskSource.scratch, CommerceTaskSource.draws},
+  AdminFocus.pointsStore => {CommerceTaskSource.videos, CommerceTaskSource.scratch, CommerceTaskSource.draws},
   AdminFocus.grocery => {CommerceTaskSource.groceryOverview, CommerceTaskSource.groceryProducts, CommerceTaskSource.groceryInventory},
   AdminFocus.membershipSupport => {CommerceTaskSource.renewals},
 };
@@ -105,7 +105,7 @@ class CommerceTasksController extends ChangeNotifier {
     try {
       final result = await switch (source) {
         CommerceTaskSource.review => repository.productReview(),
-        CommerceTaskSource.inventory => repository.inventory(section: focus.isFullAdministrator ? 'all' : focus == AdminFocus.pointsStore ? 'points' : 'general'),
+        CommerceTaskSource.inventory => repository.inventory(section: focus.isFullAdministrator ? 'all' : 'general'),
         CommerceTaskSource.videos => repository.adsOverview(),
         CommerceTaskSource.scratch => repository.dailyRewardsOverview(),
         CommerceTaskSource.draws => repository.rewardsOverview(),
@@ -130,7 +130,7 @@ class CommerceTasksController extends ChangeNotifier {
   List<Map<String, dynamic>> get reviews => mapList(data[CommerceTaskSource.review]?['pending']);
   int get emptyStock => mapList(data[CommerceTaskSource.inventory]?['products']).where((p) =>
     p['status'] == 'published' && i(p['stock_qty']) <= 0 &&
-    (focus.isFullAdministrator || focus == AdminFocus.pointsStore || !b(mapOf(p['specs'])['reward_only'])) && mapOf(p['specs'])['admin_removed_at'] == null).length;
+    (focus.isFullAdministrator || !b(mapOf(p['specs'])['reward_only'])) && mapOf(p['specs'])['admin_removed_at'] == null).length;
   int get unfinishedVideos => mapList(data[CommerceTaskSource.videos]?['campaigns']).where((c) =>
     c['campaign_type'] == 'rewarded_video' && const {'draft', 'paused'}.contains(c['status'])).length;
   int get openDraws => mapList(data[CommerceTaskSource.draws]?['cycles']).where((c) =>
@@ -235,7 +235,6 @@ class CommerceHomeTasksState extends State<CommerceHomeTasks> {
     return Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (widget.focus == AdminFocus.pointsStore) ...[
-          actionCard('منتجات متجر النقاط', 'إضافة المنتجات والقسائم وتعديلها وصورها وأسعارها بالنقاط', AdminDestinationId.storeProducts, AdminCapability.storeCatalog),
           actionCard('إعدادات النقاط', 'تشغيل النقاط وإدارة قنوات الكسب والاستبدال', AdminDestinationId.points, AdminCapability.points),
         ],
         if (sources.contains(CommerceTaskSource.groceryOverview)) section(CommerceTaskSource.groceryOverview,

@@ -166,6 +166,7 @@ void main() {
               products: store,
               activeTab: tab,
               tabIndex: _storeTab,
+              pointsStorePage: (_) => const Text('points-store-page'),
             ),
           ),
         ),
@@ -209,7 +210,10 @@ void main() {
       ),
     );
     expect(soldOut.outOfStock, isTrue);
-    expect(find.byKey(const Key('store-search')), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byKey(const Key('store-search'))).maxLength,
+      storeSearchMaxLength,
+    );
     expect(find.byKey(const Key('store-filter')), findsOneWidget);
     expect(find.byKey(const Key('store-favorites')), findsOneWidget);
     expect(find.text('الكل'), findsOneWidget);
@@ -236,12 +240,14 @@ void main() {
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
-    // The points store button opens the same sheet.
+    // The points store button opens the points store itself: the visitor
+    // sees the products there and gets no gate sheet at the entrance.
     await tester.ensureVisible(find.text(JovxStoreStrings.pointsStoreTitle));
     await tester.tap(find.text(JovxStoreStrings.pointsStoreTitle));
     await tester.pumpAndSettle();
-    expect(find.text(JovxGuestGateStrings.sheetTitle), findsOneWidget);
-    await tester.tapAt(const Offset(10, 10));
+    expect(find.text(JovxGuestGateStrings.sheetTitle), findsNothing);
+    expect(find.text('points-store-page'), findsOneWidget);
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
     await tester.pumpAndSettle();
 
     expect(source.marked, isEmpty);
@@ -386,10 +392,7 @@ void main() {
   ) async {
     final coffee = opening.withText('قهوة');
     final meals = coffee.withCategory('c1');
-    final cheapest = meals.withFilters(
-      inStockOnly: true,
-      order: StoreOrder.lowestPrice,
-    );
+    final cheapest = meals.withOrder(StoreOrder.highestPoints);
     final source = _Source()
       ..pages[(opening, 0)] = HomeOfferPage(_products(1, 4))
       ..pages[(coffee, 0)] = HomeOfferPage([_product(50)])
@@ -418,17 +421,16 @@ void main() {
       findsNothing,
       reason: 'the server has no such filter',
     );
-    await tester.tap(find.byKey(const Key('store-filter-in-stock')));
-    await tester.tap(find.text('الأقل سعرًا'));
+    await tester.tap(find.text('الأعلى نقاطاً'));
     await tester.pump();
     await tester.tap(find.text('عرض النتائج'));
     await tester.pumpAndSettle();
     expect(source.asked.last, (cheapest, 0));
     expect(find.byKey(const ValueKey('store-product-p52')), findsOneWidget);
     expect(
-      find.text('2'),
+      find.text('1'),
       findsOneWidget,
-      reason: 'two filters in use on the button',
+      reason: 'the chosen order is in use on the button',
     );
   });
 
@@ -567,10 +569,7 @@ void main() {
       tester,
     ) async {
       const mine = StoreQuery(favoritesOnly: true);
-      final cheapest = opening.withFilters(
-        inStockOnly: true,
-        order: StoreOrder.lowestPrice,
-      );
+      final cheapest = opening.withOrder(StoreOrder.highestPoints);
       source.pages[(mine, 0)] = HomeOfferPage([_product(70, favorite: true)]);
       source.pages[(cheapest, 0)] = HomeOfferPage([_product(71)]);
       await pumpStore(tester, member: true);
@@ -587,16 +586,15 @@ void main() {
 
       await tester.tap(find.byKey(const Key('store-filter')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('store-filter-in-stock')));
-      await tester.tap(find.text('الأقل سعرًا'));
+      await tester.tap(find.text('الأعلى نقاطاً'));
       await tester.pump();
       await tester.tap(find.text('عرض النتائج'));
       await tester.pumpAndSettle();
       expect(source.asked.last, (cheapest, 0));
-      expect(find.text('2'), findsOneWidget);
+      expect(find.text('1'), findsOneWidget);
 
       await leave(tester);
-      expect(find.text('2'), findsNothing, reason: 'no filter in use');
+      expect(find.text('1'), findsNothing, reason: 'no filter in use');
       expect(find.byKey(const ValueKey('store-product-p1')), findsOneWidget);
       expect(source.asked.last, (cheapest, 0), reason: 'nothing asked');
     });

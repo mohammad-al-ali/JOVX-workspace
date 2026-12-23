@@ -126,6 +126,32 @@ class PartnerSummary {
     this.offers = const <PartnerOffer>[],
   });
 
+  /// The same partner with another picture or links; a null argument keeps what is there.
+  PartnerSummary copyWith({String? imageUrl, String? instagramUrl, String? facebookUrl, String? websiteUrl}) =>
+      PartnerSummary(
+        id: id,
+        slug: slug,
+        name: name,
+        category: category,
+        discount: discount,
+        imageUrl: imageUrl ?? this.imageUrl,
+        description: description,
+        benefitDescription: benefitDescription,
+        location: location,
+        featured: featured,
+        createdAt: createdAt,
+        icon: icon,
+        defaultDiscount: defaultDiscount,
+        phone: phone,
+        whatsapp: whatsapp,
+        instagramUrl: instagramUrl ?? this.instagramUrl,
+        facebookUrl: facebookUrl ?? this.facebookUrl,
+        websiteUrl: websiteUrl ?? this.websiteUrl,
+        openingHours: openingHours,
+        branches: branches,
+        offers: offers,
+      );
+
   factory PartnerSummary.fromJson(Map<String, dynamic> p) {
     final branches = (p['branches'] as List? ?? const [])
         .whereType<Map>()

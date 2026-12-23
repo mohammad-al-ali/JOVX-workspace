@@ -118,7 +118,7 @@ public class LocalSessionSecurity {
                 // One store of that list, public like the list (the product page shows where a product is sold).
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/stores/*").permitAll()
                 // Store categories of the member app and their icons, public like the stores list (owner decision 2026-12-04).
-                .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/store-categories","/api/v1/public/images/store-categories/*/*").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/store-categories","/api/v1/public/images/store-categories/*/*","/api/v1/public/images/store-logos/*/*").permitAll()
                 // Partner ratings with the raters' names and the reasons list, public like the stores list (owner decision 2026-12-04).
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/partners/*/ratings","/api/v1/public/rating-reasons").permitAll()
                 // Terms and privacy policy, readable before signing in (owner approval, legal documents plan).
@@ -127,6 +127,9 @@ public class LocalSessionSecurity {
                 // The event route stores no personal data, counts each event id once and has a per-campaign ceiling.
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/ads","/api/v1/public/images/ads/*/*").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/public/ads/events").permitAll()
+                // The administration's points store, visible to guests like the other store pages (owner decisions 2026-12-18);
+                // reserving needs a MEMBER session.
+                .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/rewards/products","/api/v1/public/rewards/products/*","/api/v1/public/images/rewards/*/*").permitAll()
                 // The staff WhatsApp number a visitor or a family member asks about getting a card (owner decision 2026-12-19).
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/card-contact").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/member/claim").permitAll()

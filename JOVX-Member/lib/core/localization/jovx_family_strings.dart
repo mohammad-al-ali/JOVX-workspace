@@ -34,8 +34,11 @@ abstract final class JovxFamilyStrings {
   static const freeSeat = 'مقعد متاح في خطتك';
   static const seatsFull = 'اكتملت كل مقاعد العائلة في خطتك.';
   static const noSeats = 'خطتك الحالية لا تتضمن مقاعد للعائلة.';
-  static const cardAdd = 'إضافة فرد';
-  static const cardManage = 'إدارة';
+  /// The link of the card tab's family card: opens the family page.
+  static const cardSettings = 'إعدادات';
+
+  /// The unit next to a member's points under his name.
+  static const pointsUnit = 'نقاط';
   static const cardEmptyHolder = 'أضف أفراد عائلتك للاستفادة من العضوية المشتركة.';
   static const memberDefaultName = 'فرد العائلة';
   static String addedOn(String date) => 'أُضيف في $date';
@@ -85,13 +88,17 @@ abstract final class JovxFamilyStrings {
   static const holderOnlyBody =
       'هذه الميزة متاحة لصاحب البطاقة وحده. تستطيع تصفّح الشركاء والمتجر والعروض كما تشاء.';
   static const holderOnlyClose = 'حسناً';
-  static const holderOnlyBuyBody =
-      'هذه الميزة لصاحب البطاقة وحده. إن أحببت أن تجمع مكافآتك بنفسك فاشترِ بطاقتك الخاصة.';
-  static const buyOwnCard = 'اشترِ بطاقتك الخاصة';
 
   /// The family member's points: the holder's whole balance, read only.
-  static const pointsBalanceLabel = 'رصيد نقاط العائلة';
   static const pointsReadOnlyNote = 'رصيد صاحب البطاقة، للعرض فقط.';
+
+  /// The label of the holder's balance on every family-member screen, with
+  /// [pointsGoToHolder] beside it.
+  static const holderBalanceLabel = 'رصيد صاحب البطاقة';
+  static const pointsGoToHolder = 'نقاطك تذهب لصاحب البطاقة';
+
+  /// The one sentence under the balance on the points page (it replaces [pointsGoToHolder] there).
+  static const pointsPageHolderNote = 'نقاطك تذهب لصاحب البطاقة، ولذلك لا يمكنك استبدالها.';
 
   /// The profile row that deletes the account (the holder's, locked here).
   static const deleteAccountRow = 'حذف الحساب والبيانات';

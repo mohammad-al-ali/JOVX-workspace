@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/api_config.dart';
 import '../../../core/network/api_providers.dart';
 import '../../../core/theme/admin_tokens.dart';
+import '../../points_banner/presentation/points_banner_screen.dart';
+import '../../points_banner/presentation/points_banner_strings.dart';
 import '../data/api_sponsored_ads_admin_repository.dart';
 import '../domain/sponsored_ads_admin.dart';
 import 'ad_campaign_editor_screen.dart';
@@ -117,6 +119,23 @@ class _SponsoredAdsAdminScreenState
             key: const Key('ads-admin-list'),
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
             children: [
+              Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                child: ListTile(
+                  key: const Key('ads-admin-points-banner'),
+                  leading: const Icon(Icons.campaign_outlined),
+                  title: const Text(PointsBannerStrings.tileTitle),
+                  subtitle: const Text(PointsBannerStrings.tileSubtitle),
+                  trailing: const Icon(Icons.chevron_left),
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) => PointsBannerScreen(
+                        pickImage: widget.pickImage,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
               _PlaceSwitches(controller: controller, onToggle: _toggle),
               const SizedBox(height: 10),
               _Filters(controller: controller),

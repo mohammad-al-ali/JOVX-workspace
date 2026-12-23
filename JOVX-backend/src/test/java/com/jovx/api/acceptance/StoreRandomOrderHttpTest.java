@@ -124,14 +124,13 @@ class StoreRandomOrderHttpTest {
     r.add("jovx.storage.cleanup-enabled", () -> "false");
   }
 
-  /** Product {@code n} of a partner: 1..10 belong to the gold partner (the sixth is out of stock), 11..40 to the regular one. */
+  /** Product {@code n} of a partner: 1..10 belong to the gold partner, 11..40 to the regular one. */
   void product(int n) {
     var store = n <= 10 ? goldStore : regularStore;
-    boolean soldOut = n == 6 || n == 40;
     var id = new UUID(9, n);
     products.put(id, new Product(id, UUID.randomUUID(), store.id(), store.partnerId(), CATEGORY, "منتج " + n, null, 10_000,
-        "SYP", null, 600, soldOut, soldOut ? 0 : null, ReviewStatus.APPROVED, null, true, 1, CREATED.plusSeconds(n), CREATED));
-    keys.add(new Item(id, store.partnerId(), CATEGORY, CREATED.plusSeconds(n), soldOut));
+        "SYP", null, 600, false, null, ReviewStatus.APPROVED, null, true, 1, CREATED.plusSeconds(n), CREATED));
+    keys.add(new Item(id, store.partnerId(), CATEGORY, CREATED.plusSeconds(n)));
   }
 
   @BeforeEach
@@ -196,10 +195,8 @@ class StoreRandomOrderHttpTest {
     assertEquals(40, all.path("total").asLong());
     var order = numbers(all);
     assertEquals(40, new HashSet<>(order).size(), "no product twice");
-    assertEquals(Set.of(1, 2, 3, 4, 5, 7, 8, 9, 10), new HashSet<>(order.subList(0, 9)),
-        "the gold partner's nine products in stock take the first places");
-    assertEquals(List.of(6, 40), order.subList(38, 40).stream().sorted().toList(),
-        "products out of stock come after everything in stock");
+    assertTrue(order.subList(0, 4).stream().allMatch(n -> n <= 10), "four products of the gold partner first");
+    assertTrue(order.subList(4, 8).stream().allMatch(n -> n > 10), "then four of the regular partner");
     assertEquals(9_000, all.path("items").get(0).path("memberPriceAmount").asLong());
     assertTrue(all.path("items").get(0).path("favourite").isMissingNode() || all.path("items").get(0).path("favourite").isNull(),
         "the public route does not tell favourites");
@@ -221,7 +218,11 @@ class StoreRandomOrderHttpTest {
 
     var other = numbers(page(get(PUBLIC + "?sort=RANDOM&seed=2027&limit=50", null)));
     assertNotEquals(whole, other);
-    assertEquals(whole.subList(0, 9), other.subList(0, 9), "the featured places do not depend on the seed");
+    for (var list : List.of(whole, other)) {
+      assertTrue(list.subList(0, 4).stream().allMatch(n -> n <= 10), "four gold products first with any seed");
+      assertTrue(list.subList(4, 8).stream().allMatch(n -> n > 10), "then four regular ones");
+    }
+    assertNotEquals(whole.subList(0, 8), other.subList(0, 8), "the front follows the seed");
     assertEquals(0, page(get(PUBLIC + "?sort=RANDOM&seed=2026&offset=40", null)).path("items").size(), "past the end");
   }
 
@@ -233,7 +234,6 @@ class StoreRandomOrderHttpTest {
     verify(repository).searchKeys(anyList(), anyList(), anyList(), asked.capture(), anyCollection());
     assertEquals(ProductSort.RANDOM, asked.getValue().sort());
     assertEquals(CATEGORY, asked.getValue().categoryId());
-    assertTrue(asked.getValue().inStockOnly());
     assertEquals(100L, asked.getValue().minPrice());
     assertEquals("وجبه", asked.getValue().text());
   }

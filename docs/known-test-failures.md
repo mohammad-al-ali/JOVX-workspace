@@ -2,14 +2,12 @@
 
 Measured on the original imported code (2026-11-24). Do not count these against a change; fix them in their own change.
 
-**JOVX-Member**: no failures (1772 pass, measured 2026-12-23). `qa_hardening_v01733_test` went with the unnecessary tests and
-`partner_portal_v1780_test` x2 were deleted with the old partner dashboard (partner shell slice, 2026-12-20).
+**JOVX-Member** (0): no known failing test. `partner_portal_v1780_test` was deleted with the old partner dashboard (2026-12-20) and
+`qa_hardening_v01733_test` with the test cleanup.
 
-**JOVX-Admin** (7): `admin_auth_release_hardening_v0126` (the manifest asks for `ACCESS_FINE_LOCATION`), `admin_records_phase5` x2,
-`grocery_inventory_navigation`, `release_quality` (greps a line `admin_api.dart` no longer has), `performance_v205`,
-`store_separation` ("staff shortcut retains its store scope"). Four more went on 2026-12-23 with the Admin navigation cleanup
-(phase 2): the `admin_commerce_phase3`, `admin_navigation_contract_phase1` and `admin_rewards_phase4` hub tests were rewritten for
-the new tabs, and the `store_separation` 320px test passes again.
+**JOVX-Admin** (6): `admin_auth_release_hardening_v0126` (the manifest asks for `ACCESS_FINE_LOCATION`), `admin_records_phase5` x2,
+`grocery_inventory_navigation`, `release_quality` (greps a line `admin_api.dart` no longer has), `performance_v205`.
+Measured 2026-12-24 on the merge of the Admin cleanup (phases 1 and 2, in-app update parity) with `origin/main` d7416fb5: 728 pass.
 
 Re-measured 2026-12-23 on `origin/main` c5b35bb with the Admin dead-code removal (phase 1), and first on 2026-12-19 (440cbf4), after the unnecessary tests were removed (source-text greps, dead code, duplicates,
 constants). Removed with them: `qa_hardening_v01733_test` (stale version), the two `ads_repository_identity_regression_test` cases on the

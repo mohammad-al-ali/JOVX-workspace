@@ -32,6 +32,9 @@ StoreRequest _$StoreRequestFromJson(Map<String, dynamic> json) {
     latitude: json['latitude'] as num?,
     longitude: json['longitude'] as num?,
     description: json['description'] as String?,
+    instagramUrl: json['instagramUrl'] as String?,
+    facebookUrl: json['facebookUrl'] as String?,
+    websiteUrl: json['websiteUrl'] as String?,
     additionalProperties:
         StoreRequest._extras(json, 'additionalProperties') == null
         ? const {}
@@ -52,4 +55,7 @@ Map<String, dynamic> _$StoreRequestToJson(StoreRequest instance) =>
       'latitude': ?instance.latitude,
       'longitude': ?instance.longitude,
       'description': ?instance.description,
+      'instagramUrl': ?instance.instagramUrl,
+      'facebookUrl': ?instance.facebookUrl,
+      'websiteUrl': ?instance.websiteUrl,
     };

@@ -19,6 +19,8 @@ class FocusLoginFixture extends CommerceWorkspaceFixture {
 }
 
 class _Auth implements AdminAuthRepository {
+  @override
+  Future<Set<String>> authorities() async => const {};
   String? receivedUsername, receivedPin;
   AdminSignInFailureReason? failure;
   @override
@@ -131,13 +133,16 @@ void main() {
             active: false,
           ),
         );
+        // The points store has no queue on Home any more (null); a full
+        // administrator opens the general store queue first.
         expect(
           key.currentState!.selected,
           focus == AdminFocus.membershipSupport
               ? HomeWorkSection.support
-              : focus == AdminFocus.commerce
-              ? HomeWorkSection.generalStore
-              : HomeWorkSection.store,
+              // Grocery is hidden, so its account opens the general store queue.
+              : focus == AdminFocus.pointsStore
+              ? isNull
+              : HomeWorkSection.generalStore,
         );
         for (final section in HomeWorkSection.values) {
           expect(find.widgetWithText(ChoiceChip, section.label), findsNothing);
@@ -193,5 +198,25 @@ void main() {
     await tester.tap(find.widgetWithText(OutlinedButton, 'الشركاء'));
     await tester.pumpAndSettle();
     expect(opened.single.destination, AdminDestinationId.partners);
+  });
+  testWidgets('Home offers no points store work section to anyone', (tester) async {
+    expect(HomeWorkSection.values.map((s) => s.label), isNot(contains('متجر النقاط')));
+    for (final focus in [AdminFocus.administratorOne, AdminFocus.pointsStore]) {
+      await showWorkspace(
+        tester,
+        DashboardScreen(
+          repository: FocusLoginFixture(),
+          capabilities: AdminCapabilities.forRole('super_admin'),
+          focus: focus,
+          active: false,
+        ),
+      );
+      expect(find.text('طلبات متجر النقاط التي تحتاج متابعة'), findsNothing);
+      expect(
+        find.byKey(const Key('points-store-home-note')),
+        focus == AdminFocus.pointsStore ? findsOneWidget : findsNothing,
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 }

@@ -11,6 +11,7 @@ import com.jovx.api.memberlocation.api.LocationErasure;
 import com.jovx.api.notifications.api.NotificationErasure;
 import com.jovx.api.partners.api.PartnerFavouriteErasure;
 import com.jovx.api.points.api.PointsForfeiture;
+import com.jovx.api.rewards.api.RewardsErasure;
 import com.jovx.api.sales.api.SalesErasure;
 import com.jovx.api.ratings.api.RatingErasure;
 import com.jovx.api.security.api.AccountDirectory;
@@ -49,6 +50,7 @@ public class DeletionAdministrationService {
   private final RatingErasure ratings;
   private final ProductFavouriteErasure favourites;
   private final PartnerFavouriteErasure partnerFavourites;
+  private final RewardsErasure rewards;
   private final TransactionTemplate tx;
   private final Clock clock;
 
@@ -56,11 +58,13 @@ public class DeletionAdministrationService {
       AccountDirectory directory, MemberAccountErasure accounts, MembershipErasure membership, PointsForfeiture points,
       NotificationErasure notifications, SalesErasure sales, SupportErasure support, LocationErasure locations,
       RatingErasure ratings, ProductFavouriteErasure favourites, PartnerFavouriteErasure partnerFavourites,
+      RewardsErasure rewards,
       @Qualifier("accountDeletionTransactions") TransactionTemplate tx, Clock clock) {
     this.repository = repository; this.access = access; this.directory = directory; this.accounts = accounts;
     this.membership = membership; this.points = points; this.notifications = notifications; this.sales = sales;
     this.support = support; this.locations = locations; this.ratings = ratings; this.favourites = favourites;
     this.partnerFavourites = partnerFavourites;
+    this.rewards = rewards;
     this.tx = tx; this.clock = clock;
   }
 
@@ -124,6 +128,9 @@ public class DeletionAdministrationService {
       // notifications only after that, when nothing new can be addressed to the account.
       var picture = membership.erase(member, actor, now);
       accounts.erase(member, now);
+      // Before the points: it locks reservations, then products, and the points account always comes last
+      // (a reservation locks the product first and then debits the points).
+      rewards.eraseMember(member, now);
       points.forfeitAll(member, request.id(), now);
       notifications.eraseAccount(member);
       sales.eraseMember(member, now);

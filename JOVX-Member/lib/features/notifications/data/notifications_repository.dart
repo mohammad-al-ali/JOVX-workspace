@@ -15,22 +15,25 @@ import '../domain/notification_receipt.dart';
 /// The API itself uses the bare id.
 const _inboxPrefix = 'jovx:';
 
-/// The member's notifications on the Spring API (`/notifications`, `/devices`).
+/// The account's notifications on the Spring API (`/notifications`, `/devices`): the
+/// member's by default, the partner's with [partner] (the partner's own session and client).
 class NotificationsRepository {
   final SessionStore sessions;
   final HomeSwrCache homeCache;
+  final bool partner;
   final spring.JovxApi? _memberApi;
 
   NotificationsRepository({
     SessionStore? sessions,
     HomeSwrCache? homeCache,
     spring.JovxApi? memberApi,
+    this.partner = false,
   })  : sessions = sessions ?? SessionStore(),
         homeCache = homeCache ?? HomeSwrCache(),
         _memberApi = memberApi;
 
   Future<JovxNotificationCount> unreadCount() async {
-    final session = await _requireMember();
+    final session = await _requireSession();
     final week = await _call((client) => client.notificationController.weeklyInbox(limit: 1));
     return _remember(week.unread, session);
   }
@@ -149,15 +152,16 @@ class NotificationsRepository {
     return JovxNotificationCount.fromJson(json);
   }
 
-  Future<StoredSession> _requireMember() async {
-    final session = await sessions.readMember();
+  Future<StoredSession> _requireSession() async {
+    final session = partner ? await sessions.readPartner() : await sessions.readMember();
     if (session == null) throw JovxApiException('AUTH_REQUIRED');
     return session;
   }
 
   Future<T> _call<T>(Future<T> Function(spring.JovxApi client) request) async {
-    await _requireMember();
-    final spring.JovxApi client = _memberApi ?? appContainer.read(jovxApiProvider);
+    await _requireSession();
+    final spring.JovxApi client =
+        _memberApi ?? appContainer.read(partner ? partnerJovxApiProvider : jovxApiProvider);
     try {
       return await request(client);
     } on DioException catch (error) {

@@ -30,7 +30,7 @@ class PointsControlScreenState extends State<PointsControlScreen> {
   bool get hasRolloutDraft {
     if(data==null)return false;
     final cfg=mapOf(data!['config']);
-    return partnerPurchaseEnabled!=(cfg['partner_purchase_enabled']==true) || storePurchaseEnabled!=(cfg['store_purchase_enabled']==true) || redemptionEnabled!=(cfg['redemption_enabled']==true);
+    return partnerPurchaseEnabled!=(cfg['partner_purchase_enabled']==true) || storePurchaseEnabled!=(cfg['store_purchase_enabled']==true);
   }
   bool get hasUnsavedChanges => hasGeneralDraft || hasRolloutDraft;
 
@@ -63,8 +63,9 @@ class PointsControlScreenState extends State<PointsControlScreen> {
       if(!keepRollout){
         partnerPurchaseEnabled=cfg['partner_purchase_enabled']==true;
         storePurchaseEnabled=cfg['store_purchase_enabled']==true;
-        redemptionEnabled=cfg['redemption_enabled']==true;
       }
+      // The old redemption flag has no switch any more: it is sent back exactly as the server holds it.
+      redemptionEnabled=cfg['redemption_enabled']==true;
       data=result;loadFailed=false;role=s(result['role']);gates=mapOf(result['gates']);
     } catch(e){
       if(mounted && revision==_loadRevision){loadFailed=true;error=e is AdminApiException?adminErrorText(e):'تعذر تحميل النقاط. حاول مجددًا.';}
@@ -152,8 +153,6 @@ class PointsControlScreenState extends State<PointsControlScreen> {
 
     final isSuperAdmin = role == 'super_admin';
     final canEnableStore = gates['can_enable_store_purchase'] == true;
-    final canEnableRedemption = gates['can_enable_redemption'] == true;
-    final rewardProducts = i(gates['reward_products']);
 
     return RefreshIndicator(
       onRefresh: refresh,
@@ -176,7 +175,6 @@ class PointsControlScreenState extends State<PointsControlScreen> {
                   if (!v) {
                     partnerPurchaseEnabled = false;
                     storePurchaseEnabled = false;
-                    redemptionEnabled = false;
                   }
                 }),
                 title: const Text('نظام النقاط فعال'),
@@ -222,23 +220,6 @@ class PointsControlScreenState extends State<PointsControlScreen> {
                       : 'متوقف: بوابة إثبات التسليم غير جاهزة.'),
                   secondary: Icon(
                     canEnableStore ? Icons.verified_outlined : Icons.lock_outline,
-                  ),
-                ),
-                SwitchListTile.adaptive(
-                  value: redemptionEnabled,
-                  onChanged: saving || !isSuperAdmin ? null : (value) {
-                    if (value && !canEnableRedemption) {
-                      setState(() => error = 'أضف منتج مكافأة منشوراً ومتوفر المخزون قبل تفعيل الاستبدال.');
-                      return;
-                    }
-                    setState(() => redemptionEnabled = value);
-                  },
-                  title: const Text('الاستبدال من متجر النقاط'),
-                  subtitle: Text(canEnableRedemption
-                      ? 'يصرف الزبون رصيده لشراء مكافآت متجر النقاط. النقطة تساوي 1 ل.س جديدة؛ مثلًا 100 نقطة = 100 ل.س. المتاح: $rewardProducts منتجًا.'
-                      : 'متوقف: لا يوجد منتج مكافأة جاهز.'),
-                  secondary: Icon(
-                    canEnableRedemption ? Icons.redeem_outlined : Icons.lock_outline,
                   ),
                 ),
                 const SizedBox(height: 8),

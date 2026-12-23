@@ -23,6 +23,7 @@ abstract final class JovxPartnerRatingStrings {
 
   static const emptyTitle = 'لا توجد تقييمات بعد';
   static const emptySubtitle = 'كن أول من يقيّم هذا الشريك.';
+  static const emptyOwnerSubtitle = 'سيظهر هنا ما يكتبه الأعضاء عن متجرك.';
 
   static const loadFailed = 'تعذر تحميل التقييمات.';
   static const unavailable = 'تقييمات هذا الشريك غير متاحة حالياً.';

@@ -34,7 +34,7 @@ enum AdminFocus {
     membershipSupport => false,
   };
   Map<String, dynamic> get routePayload => switch (this) {
-    pointsStore => const {'store_section': 'points', 'rewarded_only': true},
+    pointsStore => const {'rewarded_only': true},
     commerce => const {'store_section': 'general'},
     _ => const {},
   };
@@ -55,9 +55,7 @@ enum AdminFocus {
       AdminDestinationId.groceryManagement: 'منتجات الدكان',
     },
     pointsStore => {
-      AdminDestinationId.storeOrders: 'طلبات النقاط',
-      AdminDestinationId.storeProducts: 'منتجات النقاط',
-      AdminDestinationId.storeInventory: 'مخزون النقاط',
+      AdminDestinationId.commerceHub: 'متجر النقاط',
       AdminDestinationId.points: 'إعدادات النقاط',
       AdminDestinationId.dailyRewards: 'امسح واربح',
       AdminDestinationId.ads: 'شاهد واربح',

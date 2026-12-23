@@ -3,6 +3,7 @@ package com.jovx.api.notifications.service;
 import com.jovx.api.notifications.api.AdminNotifier;
 import com.jovx.api.notifications.api.Notifier;
 import com.jovx.api.partners.api.PartnerAwaitingActivation;
+import com.jovx.api.partners.api.StoreLogoReviewed;
 import java.time.Clock;
 import java.util.Map;
 import org.springframework.context.annotation.Profile;
@@ -15,10 +16,21 @@ import org.springframework.stereotype.Component;
 class PartnerEvents {
   static final String PERMISSION = "partner.create";
   private final AdminNotifier admins;
+  private final Notifier notifier;
   private final Clock clock;
 
-  PartnerEvents(AdminNotifier admins, Clock clock) {
-    this.admins = admins; this.clock = clock;
+  PartnerEvents(AdminNotifier admins, Notifier notifier, Clock clock) {
+    this.admins = admins; this.notifier = notifier; this.clock = clock;
+  }
+
+  /** The partner owner hears that administration approved or refused the new logo of a store (with the reason). */
+  @EventListener
+  void logoReviewed(StoreLogoReviewed event) {
+    String title = event.approved() ? "قُبل شعار متجرك" : "رُفض شعار متجرك";
+    String body = event.approved() ? "شعار «" + event.storeName() + "» ظاهر الآن للأعضاء."
+        : "شعار «" + event.storeName() + "». السبب: " + event.reason();
+    notifier.notify(event.ownerAccount(), Notifier.STORE_LOGO_REVIEWED, title, body,
+        Map.of("storeId", event.storeId().toString()), clock.instant());
   }
 
   @EventListener

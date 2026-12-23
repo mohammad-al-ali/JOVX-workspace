@@ -43,13 +43,12 @@ void main() {
     expect(homeTaskSources(AdminFocus.commerce), contains(CommerceTaskSource.review));
     expect(homeTaskSources(AdminFocus.pointsStore), isNot(contains(CommerceTaskSource.review)));
   });
-  test('MN2 reads points stock only; hidden rewards are not fetched', () async {
+  test('MN2 fetches nothing: its rewards sources are hidden and the old points stock is gone', () async {
     final repo = ProfileTasksRepo();
     final c = CommerceTasksController(repo, AdminCapabilities.forRole('super_admin'), focus: AdminFocus.pointsStore);
     addTearDown(c.dispose);
     await c.refresh();
-    expect(repo.calls.toSet(), {'inventory:points'});
-    expect(c.emptyStock, 1);
+    expect(repo.calls, isEmpty);
   });
   test('DH1 fetches nothing while grocery is hidden', () async {
     final repo = ProfileTasksRepo();

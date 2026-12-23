@@ -12,6 +12,9 @@ import 'package:jovx_flutter_clean/core/widgets/jovx_premium_bottom_nav.dart';
 import 'package:jovx_flutter_clean/features/catalog/data/catalog_repository.dart';
 import 'package:jovx_flutter_clean/features/notifications/services/notification_push_service.dart';
 import 'package:jovx_flutter_clean/features/store/presentation/store_screen.dart';
+import 'package:jovx_flutter_clean/features/points_store/data/api_points_store_repository.dart';
+import 'package:jovx_flutter_clean/features/points_store/domain/points_store_repository.dart';
+import 'package:jovx_flutter_clean/features/points_store/presentation/my_reservations_screen.dart';
 import 'package:jovx_flutter_clean/features/profile/presentation/profile_screen.dart';
 
 class GuestController extends JovxController {
@@ -457,7 +460,6 @@ void main() {
       'grocery_orders',
       'order',
       'prize',
-      'rewards',
       'watch',
       'watch_earn',
       'rewarded',
@@ -475,6 +477,65 @@ void main() {
     expect(find.byType(ProfileScreen), findsNothing);
     expect(Navigator.of(context).canPop(), isFalse);
     await closeShell(tester);
+  });
+
+  group('points store notices', () {
+    const kinds = [
+      'REWARD_RESERVED',
+      'REWARD_REMINDER',
+      'REWARD_EXPIRED',
+      'REWARD_DELIVERED',
+      'REWARD_CANCELLED',
+    ];
+    final original = pointsStoreRepositoryFactory;
+    setUp(() => pointsStoreRepositoryFactory = _EmptyReservations.new);
+    tearDown(() => pointsStoreRepositoryFactory = original);
+
+    Future<bool> open(WidgetTester tester, Map<String, dynamic> payload) async {
+      final context = tester.element(find.byType(AppShell));
+      final controller = tester.widget<AppShell>(find.byType(AppShell)).controller;
+      bool? opened;
+      unawaited(openNotificationPayload(context, controller, payload).then((v) => opened = v));
+      for (var i = 0; i < 8 && opened == null; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      await tester.pump(const Duration(seconds: 1));
+      return opened ?? false;
+    }
+
+    testWidgets('each of the five kinds opens my reservations for the card holder', (tester) async {
+      await pumpShell(tester, signedIn: true);
+      for (final kind in kinds) {
+        // The server's own data: actionType rewards.
+        expect(await open(tester, {'kind': kind, 'actionType': 'rewards'}), isTrue, reason: kind);
+        expect(find.byType(MyReservationsScreen), findsOneWidget, reason: kind);
+        Navigator.of(tester.element(find.byType(MyReservationsScreen))).pop();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(MyReservationsScreen), findsNothing);
+        // A payload that carries the kind alone routes the same.
+        expect(await open(tester, {'kind': kind}), isTrue, reason: '$kind alone');
+        expect(find.byType(MyReservationsScreen), findsOneWidget, reason: '$kind alone');
+        Navigator.of(tester.element(find.byType(MyReservationsScreen))).pop();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await closeShell(tester);
+    });
+
+    testWidgets('a visitor has no reservations to open', (tester) async {
+      await pumpShell(tester);
+      expect(await open(tester, {'action_type': 'rewards'}), isFalse);
+      expect(find.byType(MyReservationsScreen), findsNothing);
+      await closeShell(tester);
+    });
+
+    test('the kinds pick the shell tab and the legacy prize action still opens nothing', () {
+      for (final kind in kinds) {
+        expect(jovxShellTabForNotificationPayload({'kind': kind}), 0, reason: kind);
+      }
+      expect(jovxShellTabForNotificationPayload({'action_type': 'rewards'}), 0);
+    });
   });
 
   testWidgets('a request for a fifth tab is refused', (tester) async {
@@ -560,4 +621,18 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 20));
   });
+}
+
+class _EmptyReservations implements PointsStoreRepository {
+  @override
+  Future<PointsStoreProductPage> products({int offset = 0, int limit = 20}) async =>
+      const PointsStoreProductPage(items: [], hasMore: false);
+
+  @override
+  Future<RewardReservation> reserve({required String requestId, required String productId}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<RewardReservationPage> myReservations({int offset = 0, int limit = 20}) async =>
+      const RewardReservationPage(items: [], hasMore: false);
 }

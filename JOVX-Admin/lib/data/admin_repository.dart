@@ -12,11 +12,16 @@ class AdminIdentity {
   final String username;
   final AdminFocus? focus;
 
+  /// The server's authorities of the session (`GET /session`), for example
+  /// `rewards.manage`; null when they could not be read.
+  final Set<String>? authorities;
+
   const AdminIdentity({
     required this.role,
     required this.userId,
     this.username = '',
     this.focus,
+    this.authorities,
   });
 
   factory AdminIdentity.fromOverview(Map<String, dynamic> data) {

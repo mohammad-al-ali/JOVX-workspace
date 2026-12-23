@@ -193,7 +193,6 @@ void main() {
       );
       expect(find.text('غير متوفر حالياً'), findsOneWidget);
       expect(find.byKey(const Key('product-show-on-map')), findsOneWidget);
-      expect(find.byKey(const Key('product-directions')), findsOneWidget);
       expect(find.byKey(const Key('product-show-store')), findsOneWidget);
     });
 
@@ -272,25 +271,25 @@ void main() {
       expect(find.text('حلب'), findsOneWidget);
       expect(find.byKey(const Key('product-place-loading')), findsOneWidget);
       expect(find.byKey(const Key('product-show-on-map')), findsNothing);
-      expect(find.byKey(const Key('product-directions')), findsNothing);
       places.gate!.complete(_store);
       await t.pumpAndSettle();
       expect(find.byKey(const Key('product-place-loading')), findsNothing);
     });
 
-    testWidgets('loaded: address, details, distance, map and directions', (
-      t,
-    ) async {
-      await pump(t, onShowStore: (_) async => true);
-      expect(find.byKey(const Key('product-place-address')), findsOneWidget);
-      expect(find.text('دمشق — المزة، شارع الجلاء'), findsOneWidget);
-      expect(find.text('بجانب الصيدلية'), findsOneWidget);
-      expect(find.text('يبعد 1.2 كم'), findsOneWidget);
-      expect(find.text('عرض على الخريطة'), findsOneWidget);
-      expect(find.text('الاتجاهات'), findsOneWidget);
-      expect(find.text('عرض المتجر'), findsOneWidget);
-      expect(find.byKey(const Key('product-place-failed')), findsNothing);
-    });
+    testWidgets(
+      'loaded: address, details, distance and map, no directions button',
+      (t) async {
+        await pump(t, onShowStore: (_) async => true);
+        expect(find.byKey(const Key('product-place-address')), findsOneWidget);
+        expect(find.text('دمشق — المزة، شارع الجلاء'), findsOneWidget);
+        expect(find.text('بجانب الصيدلية'), findsOneWidget);
+        expect(find.text('يبعد 1.2 كم'), findsOneWidget);
+        expect(find.text('عرض على الخريطة'), findsOneWidget);
+        expect(find.text('الاتجاهات'), findsNothing);
+        expect(find.text('عرض المتجر'), findsOneWidget);
+        expect(find.byKey(const Key('product-place-failed')), findsNothing);
+      },
+    );
 
     testWidgets('the distance shows only when the server gave it', (t) async {
       places.answer = const DirectoryStore(
@@ -326,16 +325,14 @@ void main() {
       );
       await pump(t);
       expect(find.byKey(const Key('product-show-on-map')), findsNothing);
-      // The address still gives a text search for the directions.
-      expect(find.byKey(const Key('product-directions')), findsOneWidget);
     });
 
-    testWidgets('no coordinates and no address: no map, no directions, a '
-        'quiet line', (t) async {
+    testWidgets('no coordinates and no address: no map, a quiet line', (
+      t,
+    ) async {
       places.answer = const DirectoryStore(id: 's1', name: 'مقهى الشام');
       await pump(t);
       expect(find.byKey(const Key('product-show-on-map')), findsNothing);
-      expect(find.byKey(const Key('product-directions')), findsNothing);
       expect(find.byKey(const Key('product-place-none')), findsOneWidget);
       expect(find.text('عنوان المتجر غير مضاف بعد.'), findsOneWidget);
     });
@@ -350,27 +347,6 @@ void main() {
       expect(sheet.userLatitude, 33.4);
       expect(sheet.onOpen, isNull, reason: 'no «فتح الشريك» from here');
       expect(find.byKey(const ValueKey('partners-map-pin-s1')), findsOneWidget);
-    });
-
-    testWidgets('the directions link carries only the store place', (t) async {
-      await pump(t, lat: 33.4, lng: 36.2);
-      await t.tap(find.byKey(const Key('product-directions')));
-      await t.pump();
-      final uri = launched.single;
-      expect(uri.host, 'www.google.com');
-      expect(uri.queryParameters['query'], '33.5,36.3');
-      final link = uri.toString();
-      expect(link, isNot(contains('33.4')));
-      expect(link, isNot(contains('36.2')));
-    });
-
-    testWidgets('a link that will not open says so', (t) async {
-      await pump(t, launchUri: (_) async => false);
-      await t.tap(find.byKey(const Key('product-directions')));
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 300));
-      expect(find.text('تعذر فتح الرابط على هذا الجهاز.'), findsOneWidget);
-      await t.pump(const Duration(seconds: 4));
     });
 
     group('WhatsApp', () {
@@ -622,7 +598,6 @@ void main() {
         );
         for (final key in [
           'product-show-on-map',
-          'product-directions',
           'product-whatsapp',
           'product-show-store',
         ]) {

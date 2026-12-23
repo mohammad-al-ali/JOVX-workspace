@@ -152,7 +152,7 @@ void main() {
     await open('النقاط');
     expect(find.byType(PointsControlScreen), findsOneWidget);
     key.currentState!.pointsKey.currentState!.enabled = false;
-    await open('متجر النقاط');
+    await open('الشركاء');
     expect(find.byType(PointsControlScreen), findsNothing);
     await open('النقاط');
     await key.currentState!.refresh();

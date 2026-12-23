@@ -194,15 +194,10 @@ void main() {
   test('a query says when it narrows the opening list', () {
     expect(opening.narrowed, isFalse);
     expect(opening.withCategory('c1').narrowed, isTrue);
+    expect(opening.withOrder(StoreOrder.recommended), opening);
     expect(
       opening
-          .withFilters(inStockOnly: true, order: StoreOrder.recommended)
-          .narrowed,
-      isTrue,
-    );
-    expect(
-      opening
-          .withFilters(inStockOnly: false, order: StoreOrder.lowestPrice)
+          .withOrder(StoreOrder.highestPoints)
           .narrowed,
       isTrue,
     );

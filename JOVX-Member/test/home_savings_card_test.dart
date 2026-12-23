@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_api_client/jovx_api_client.dart' as spring;
 import 'package:jovx_flutter_clean/core/design/jovx_theme.dart';
+import 'package:jovx_flutter_clean/core/localization/jovx_family_strings.dart';
 import 'package:jovx_flutter_clean/core/utils/jovx_currency.dart';
 import 'package:jovx_flutter_clean/core/widgets/jovx_brand_panel.dart';
 import 'package:jovx_flutter_clean/features/home/domain/home_savings_snapshot.dart';
@@ -23,6 +24,7 @@ Widget _host({
   bool reduceMotion = false,
   int? cardPrice = _price,
   int points = 1850,
+  bool familyMember = false,
   VoidCallback? onSavingsTap,
   VoidCallback? onPointsTap,
 }) {
@@ -45,6 +47,8 @@ Widget _host({
                 familySavings: family,
                 cardPrice: cardPrice,
                 pointsBalance: points,
+                showFamilyScope: !familyMember,
+                pointsOfHolder: familyMember,
                 hasActivity: hasActivity,
                 loading: loading,
                 unavailable: unavailable,
@@ -139,6 +143,45 @@ void main() {
     await t.pump();
     await t.pump(const Duration(seconds: 2));
     expect(_amount(t), JovxCurrency.formatSyp(_personal));
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets(
+    'a family member sees only his savings and the holder balance with the line',
+    (t) async {
+      await t.pumpWidget(_host(familyMember: true));
+      await t.pump(const Duration(seconds: 2));
+      expect(find.byKey(const Key('home-savings-scope-family')), findsNothing);
+      expect(find.byKey(const Key('home-savings-scope-personal')), findsNothing);
+      expect(find.text('توفير عائلتي'), findsNothing);
+      expect(find.text('إجمالي توفير عائلتي'), findsNothing);
+      expect(_amount(t), JovxCurrency.formatSyp(_personal));
+      expect(find.text(JovxFamilyStrings.holderBalanceLabel), findsOneWidget);
+      expect(find.text(JovxFamilyStrings.pointsGoToHolder), findsOneWidget);
+      expect(find.text('رصيد نقاطي'), findsNothing);
+      expect(_points(t), '1,850');
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets('the holder keeps the switch, «رصيد نقاطي» and no holder line', (
+    t,
+  ) async {
+    await t.pumpWidget(_host());
+    await t.pump(const Duration(seconds: 2));
+    expect(find.byKey(const Key('home-savings-scope-family')), findsOneWidget);
+    expect(find.text('توفير عائلتي'), findsOneWidget);
+    expect(find.text('رصيد نقاطي'), findsOneWidget);
+    expect(find.text(JovxFamilyStrings.pointsGoToHolder), findsNothing);
+  });
+
+  testWidgets('the family member Home card fits 320 px at scale 2.0', (t) async {
+    t.view.physicalSize = const Size(320, 1000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    await t.pumpWidget(_host(width: 320, textScale: 2, familyMember: true));
+    await t.pump(const Duration(seconds: 2));
     expect(t.takeException(), isNull);
   });
 

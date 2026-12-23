@@ -23,7 +23,7 @@ StoreDetail _$StoreDetailFromJson(Map<String, dynamic> json) {
       'latitude',
       'longitude',
       'description',
-      'logoKey',
+      'logoReviewStatus',
       'status',
       'hours',
     ],
@@ -42,7 +42,15 @@ StoreDetail _$StoreDetailFromJson(Map<String, dynamic> json) {
     latitude: json['latitude'] as num?,
     longitude: json['longitude'] as num?,
     description: json['description'] as String?,
-    logoKey: json['logoKey'] as String?,
+    logoUrl: json['logoUrl'] as String?,
+    pendingLogoUrl: json['pendingLogoUrl'] as String?,
+    logoReviewStatus: StoreDetail._read_logoReviewStatus(
+      json['logoReviewStatus'],
+    ),
+    logoReviewReason: json['logoReviewReason'] as String?,
+    instagramUrl: json['instagramUrl'] as String?,
+    facebookUrl: json['facebookUrl'] as String?,
+    websiteUrl: json['websiteUrl'] as String?,
     status: json['status'] as String?,
     hours: (json['hours'] as List<dynamic>?)
         ?.map((e) => StoreHours.fromJson(e as Map<String, dynamic>))
@@ -71,7 +79,15 @@ Map<String, dynamic> _$StoreDetailToJson(StoreDetail instance) =>
       'latitude': ?instance.latitude,
       'longitude': ?instance.longitude,
       'description': ?instance.description,
-      'logoKey': ?instance.logoKey,
+      'logoUrl': ?instance.logoUrl,
+      'pendingLogoUrl': ?instance.pendingLogoUrl,
+      'logoReviewStatus': ?StoreDetail._write_logoReviewStatus(
+        instance.logoReviewStatus,
+      ),
+      'logoReviewReason': ?instance.logoReviewReason,
+      'instagramUrl': ?instance.instagramUrl,
+      'facebookUrl': ?instance.facebookUrl,
+      'websiteUrl': ?instance.websiteUrl,
       'status': ?instance.status,
       'hours': ?instance.hours?.map((e) => e.toJson()).toList(),
     };

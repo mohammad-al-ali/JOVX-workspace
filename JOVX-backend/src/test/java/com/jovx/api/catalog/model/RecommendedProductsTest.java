@@ -20,13 +20,9 @@ class RecommendedProductsTest {
   static UUID partner(int n) { return id(1, n); }
   static UUID category(int n) { return id(2, n); }
 
-  /** An in-stock product; a smaller number is a newer product. */
+  /** A product; a smaller number is a newer product. */
   static Item item(int product, int partner, int category) {
-    return new Item(id(3, product), partner(partner), category(category), NEWEST.minusSeconds(product), false);
-  }
-
-  static Item soldOut(int product, int partner, int category) {
-    return new Item(id(3, product), partner(partner), category(category), NEWEST.minusSeconds(product), true);
+    return new Item(id(3, product), partner(partner), category(category), NEWEST.minusSeconds(product));
   }
 
   static RankedPartner homeGold(int n) { return new RankedPartner(partner(n), PartnerTier.GOLD, true); }
@@ -95,14 +91,6 @@ class RecommendedProductsTest {
   }
 
   @Test
-  void whatIsOutOfStockComesAfterEverythingInStock() {
-    var partners = List.of(homeGold(1), ranked(2, PartnerTier.REGULAR));
-    assertEquals(List.of(2, 3, 1, 4),
-        order(0, partners, soldOut(1, 1, 1), item(2, 1, 1), item(3, 2, 2), soldOut(4, 2, 2)),
-        "even a gold partner's sold-out product waits");
-  }
-
-  @Test
   void regularPartnersAndAPartnersProductsTakeDailyTurns() {
     var regular = List.of(ranked(1, PartnerTier.REGULAR), ranked(2, PartnerTier.REGULAR),
         ranked(3, PartnerTier.REGULAR));
@@ -130,8 +118,7 @@ class RecommendedProductsTest {
     var random = new Random(7);
     for (int i = 1; i <= 200; i++) {
       int partner = 1 + random.nextInt(11); // partners 10 and 11 are outside today's order
-      var item = item(i, partner, 1 + random.nextInt(4));
-      items.add(random.nextInt(5) == 0 ? new Item(item.productId(), item.partnerId(), item.categoryId(), item.createdAt(), true) : item);
+      items.add(item(i, partner, 1 + random.nextInt(4)));
     }
     for (long day : new long[] {0, 1, 20_794, -3}) {
       var first = RecommendedProducts.order(items, partners, day);
@@ -143,9 +130,6 @@ class RecommendedProductsTest {
       var pages = new ArrayList<UUID>();
       for (int from = 0; from < first.size(); from += 20) pages.addAll(first.subList(from, Math.min(from + 20, first.size())));
       assertEquals(first, pages, "pages of 20 follow one another");
-      var inStock = new HashSet<UUID>();
-      for (var i : items) if (!i.outOfStock()) inStock.add(i.productId());
-      assertEquals(inStock, new HashSet<>(first.subList(0, inStock.size())), "everything in stock first");
     }
   }
 

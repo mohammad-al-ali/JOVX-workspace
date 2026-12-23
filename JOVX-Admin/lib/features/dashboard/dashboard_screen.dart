@@ -61,15 +61,16 @@ class DashboardScreenState extends State<DashboardScreen>
       widget.repository,
       support: () => ProviderScope.containerOf(context, listen: false).read(adminSupportRepositoryProvider),
     )..addListener(_changed);
-    sections = HomeWorkSection.values
-        .where((s) => s.isShown && widget.capabilities.allows(s.capability))
-        .toList();
+    // The points store has no work queue on Home: its focus account gets none.
+    sections = widget.focus == AdminFocus.pointsStore
+        ? <HomeWorkSection>[]
+        : HomeWorkSection.values
+            .where((s) => s.isShown && widget.capabilities.allows(s.capability))
+            .toList();
     final preferred = widget.focus?.isFullAdministrator == true
-        ? HomeWorkSection.store
+        ? HomeWorkSection.generalStore
         : widget.focus == AdminFocus.membershipSupport
         ? HomeWorkSection.support
-        : widget.focus == AdminFocus.pointsStore
-        ? HomeWorkSection.store
         : widget.focus == AdminFocus.commerce
         ? HomeWorkSection.generalStore
         : HomeWorkSection.grocery;
@@ -126,9 +127,83 @@ class DashboardScreenState extends State<DashboardScreen>
     super.dispose();
   }
 
+  /// The staff banner, its shortcuts and the home tasks of the focus account.
+  List<Widget> _staffHeader(bool history) => [
+      if (!history && widget.focus != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Padding(
+            padding: EdgeInsets.zero,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (widget.focus!.showsBanner) ...[
+                  AdminStaffBanner(focus: widget.focus!),
+                  const SizedBox(height: 8),
+                ],
+                if (widget.onOpenDestination != null)
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      for (final entry in widget.focus!.actions.entries)
+                        // The `ads` shortcut is labelled as the rewarded
+                        // videos one, so it hides with them.
+                        if (!const {
+                              AdminDestinationId.storeOrders,
+                              AdminDestinationId.groceryToday,
+                              AdminDestinationId.supportWaiting,
+                            }.contains(entry.key) &&
+                            !AdminDestinationRegistry.isHidden(
+                              entry.key,
+                              payload: const {'rewarded_only': true},
+                            ))
+                          AdminFocusGlow(
+                            enabled: true,
+                            child: OutlinedButton(
+                              onPressed: () =>
+                                  widget.onOpenDestination!(
+                                    AdminRouteIntent(
+                                      entry.key,
+                                      payload:
+                                          widget.focus!.routePayload,
+                                    ),
+                                  ),
+                              child: Text(entry.value),
+                            ),
+                          ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ),
+      if (staffHome) CommerceHomeTasks(
+        key: commerceTasksKey, repository: widget.repository,
+        capabilities: widget.capabilities, focus: widget.focus!, onOpen: widget.onOpenDestination!),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final section = selected;
+    if (section == null &&
+        !widget.historyOnly &&
+        widget.focus == AdminFocus.pointsStore) {
+      // The points store has no orders queue on Home any more (its work is
+      // in the «متجر النقاط» tab): the shortcuts and tasks stay, with a note.
+      return ListView(
+        children: [
+          ..._staffHeader(false),
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'طلبات متجر النقاط وتسليمها في تبويب «الشركاء والمتجر» ثم «متجر النقاط».',
+              key: Key('points-store-home-note'),
+            ),
+          ),
+        ],
+      );
+    }
     if (section == null) {
       return const Center(
         child: Text('لا توجد قوائم متابعة ضمن صلاحيات هذا الحساب.'),
@@ -160,58 +235,7 @@ class DashboardScreenState extends State<DashboardScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (!history && widget.focus != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: Padding(
-                    padding: EdgeInsets.zero,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (widget.focus!.showsBanner) ...[
-                          AdminStaffBanner(focus: widget.focus!),
-                          const SizedBox(height: 8),
-                        ],
-                        if (widget.onOpenDestination != null)
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 4,
-                            children: [
-                              for (final entry in widget.focus!.actions.entries)
-                                // The `ads` shortcut is labelled as the
-                                // rewarded videos one, so it hides with them.
-                                if (!const {
-                                      AdminDestinationId.storeOrders,
-                                      AdminDestinationId.groceryToday,
-                                      AdminDestinationId.supportWaiting,
-                                    }.contains(entry.key) &&
-                                    !AdminDestinationRegistry.isHidden(
-                                      entry.key,
-                                      payload: const {'rewarded_only': true},
-                                    ))
-                                  AdminFocusGlow(
-                                    enabled: true,
-                                    child: OutlinedButton(
-                                      onPressed: () =>
-                                          widget.onOpenDestination!(
-                                            AdminRouteIntent(
-                                              entry.key,
-                                              payload:
-                                                  widget.focus!.routePayload,
-                                            ),
-                                          ),
-                                      child: Text(entry.value),
-                                    ),
-                                  ),
-                            ],
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              if (staffHome) CommerceHomeTasks(
-                key: commerceTasksKey, repository: widget.repository,
-                capabilities: widget.capabilities, focus: widget.focus!, onOpen: widget.onOpenDestination!),
+              ..._staffHeader(history),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                 child: Column(

@@ -33,11 +33,12 @@ import 'partner_cover_template.dart';
 import 'partner_favourites_controller.dart';
 import 'partners_map_controller.dart';
 import 'widgets/partners_map_sheet.dart';
-import 'partner_tier_frame.dart';
+import 'jovx_partner_card.dart';
 import 'partner_offer_card.dart';
 import 'partner_products_section.dart';
 import 'package:jovx_flutter_clean/core/utils/jovx_currency.dart';
 import '../../../core/design/jovx_spacing.dart';
+import '../../../core/widgets/jovx_empty_state.dart';
 import '../../../core/widgets/jovx_snack.dart';
 
 /// The tab a partner's page opens on.
@@ -50,6 +51,11 @@ enum PartnerPageTab {
   /// stays there when there are none.
   store,
 }
+
+/// Who is looking at the page. The member sees it all; the partner looking at its own page does
+/// not see what is meant for members (the heart, the rate button, the wording that addresses a
+/// member); [memberPreview] is the member's page shown to the partner, with its buttons inert.
+enum PartnerPageViewer { member, owner, memberPreview }
 
 class PartnerDetailsScreen extends StatefulWidget {
   final JovxController controller;
@@ -97,6 +103,13 @@ class PartnerDetailsScreen extends StatefulWidget {
   /// afterwards stays.
   final PartnerPageTab initialTab;
 
+  /// True when the page sits inside another screen that already has the bar (the partner's
+  /// «متجري» preview of its own page): the page is then drawn without its own bar.
+  final bool embedded;
+
+  /// Who is looking; see [PartnerPageViewer].
+  final PartnerPageViewer viewer;
+
   const PartnerDetailsScreen({
     super.key,
     required this.controller,
@@ -112,6 +125,8 @@ class PartnerDetailsScreen extends StatefulWidget {
     this.mapTiles,
     this.launchUri,
     this.initialTab = PartnerPageTab.overview,
+    this.embedded = false,
+    this.viewer = PartnerPageViewer.member,
   });
 
   @override
@@ -148,9 +163,8 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
   /// member searches for afterwards.
   bool _hasProducts = false;
 
-  /// The first read of the products failed: the tab shows with a retry
-  /// instead of the partner looking as if it sold nothing.
-  bool _productsUnknown = false;
+  /// The server answered and the partner has no product shown to members.
+  bool _noProducts = false;
 
   /// How many products the partner has, before any search or filter.
   int? _productCount;
@@ -159,6 +173,21 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
   PartnerRatingsController? _ratings;
 
   JovxController get controller => widget.controller;
+  bool get _isOwner => widget.viewer == PartnerPageViewer.owner;
+  bool get _isPreview => widget.viewer == PartnerPageViewer.memberPreview;
+
+  void _previewOnly() => showJovxSnack(context, JovxPartnersPageStrings.previewOnly);
+
+  Future<void> _toggleFavourite(BuildContext context) async {
+    if (_isPreview) return _previewOnly();
+    if (!favourites.signedIn) {
+      unawaited(showGuestGateSheet(context, controller: controller));
+      return;
+    }
+    final outcome = await favourites.toggle(widget.springPartnerId!);
+    final error = outcome.error;
+    if (error != null && context.mounted) showJovxSnack(context, error);
+  }
   PartnerFavouritesController get favourites => controller.partnerFavourites;
   PartnerSummary get partner => widget.partner;
   double? get userLatitude => widget.userLatitude;
@@ -249,17 +278,17 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
     setState(() {
       if (products.products.isNotEmpty) {
         _hasProducts = true;
-        _productsUnknown = false;
+        _noProducts = false;
         if (_initialTabPending) {
           _initialTabPending = false;
           _selectedTab = 1;
         }
       } else if (products.failed) {
-        _productsUnknown = !_hasProducts;
+        // The tab shows its retry instead of the partner looking as if it sold nothing.
+        _noProducts = false;
       } else if (!products.loading && !products.query.narrowed) {
         // The server answered: the partner has no product.
-        _productsUnknown = false;
-        if (!_hasProducts) _selectedTab = 0;
+        _noProducts = !_hasProducts;
       }
       if (!products.query.narrowed && products.total != null) {
         _productCount = products.total;
@@ -471,16 +500,20 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
         // The heart belongs to the Spring partner: a page opened without its
         // id (a notification, an ad) has none.
         final springId = widget.springPartnerId;
-        final favorite = springId == null || springId.isEmpty
+        final favorite = _isOwner || springId == null || springId.isEmpty
             ? null
-            : favourites.isFavourite(springId);
+            : _isPreview
+                ? false
+                : favourites.isFavourite(springId);
         final hasOfferValue = partner.benefitDescription.trim().isNotEmpty ||
             partner.offers.isNotEmpty ||
             partner.defaultDiscount > 0 ||
             partner.discount > 0;
         final visibleBranches = _visibleBranches;
         final store = _products;
-        final hasStore = store != null && (_hasProducts || _productsUnknown);
+        // «المتجر» is always there once the partner's stores are known; with no product shown to
+        // members it says so instead of hiding.
+        final hasStore = store != null;
         if (hasStore && _selectedTab == 1) {
           // A page shorter than the screen leaves nothing to scroll: ask on.
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -492,10 +525,12 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
           backgroundColor: JovxColors.softWhite,
           // The member bar: back, the partner's name and the two icons, in
           // the colour the page's tint starts with.
-          appBar: JovxMemberBar(
-            title: partner.name,
-            backgroundColor: _pageTopTint,
-          ),
+          appBar: widget.embedded
+              ? null
+              : JovxMemberBar(
+                  title: partner.name,
+                  backgroundColor: _pageTopTint,
+                ),
           body: AnimatedContainer(
             duration: const Duration(milliseconds: 320),
             curve: Curves.easeOutCubic,
@@ -543,6 +578,22 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
                     context,
                     hasOfferValue: hasOfferValue,
                     visibleBranches: visibleBranches,
+                  )
+                else if (_noProducts)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                    sliver: SliverToBoxAdapter(
+                      child: JovxEmptyState(
+                        key: Key(_isOwner ? 'partner-owner-no-products' : 'partner-no-products'),
+                        icon: Icons.inventory_2_outlined,
+                        title: _isOwner
+                            ? JovxPartnersPageStrings.ownerNoProductsTitle
+                            : JovxPartnersPageStrings.noProductsTitle,
+                        subtitle: _isOwner
+                            ? JovxPartnersPageStrings.ownerNoProductsSubtitle
+                            : JovxPartnersPageStrings.noProductsSubtitle,
+                      ),
+                    ),
                   )
                 else
                   PartnerProductsSection(
@@ -679,7 +730,11 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
     if (hasOfferValue) {
       children.addAll([
         const SizedBox(height: 14),
-        _sectionTitle(context, 'خصمك هنا', Icons.local_offer_outlined),
+        _sectionTitle(
+          context,
+          _isOwner ? 'خصم الأعضاء عندك' : 'خصمك هنا',
+          Icons.local_offer_outlined,
+        ),
         const SizedBox(height: 8),
         ..._offerCards(),
       ]);
@@ -735,10 +790,13 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
         PartnerRatingsSection(
           partnerId: ratings.partnerId,
           controller: ratings,
-          signedIn: controller.loggedIn,
-          onSignedOutTap: () => unawaited(
-            showGuestGateSheet(context, controller: controller),
-          ),
+          signedIn: _isPreview ? false : controller.loggedIn,
+          canRate: !_isOwner,
+          onSignedOutTap: _isPreview
+              ? _previewOnly
+              : () => unawaited(
+                  showGuestGateSheet(context, controller: controller),
+                ),
         ),
       ]);
     }
@@ -765,6 +823,9 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
     final location = partner.location.trim().isNotEmpty
         ? partner.location.trim()
         : fallbackLocation;
+    if (widget.tier != null) {
+      return _tierHero(context, favorite, subtitle: subtitle, location: location);
+    }
     final titleStyle = Theme.of(context)
         .textTheme
         .titleLarge
@@ -813,8 +874,6 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
                     ),
                   ),
                 ),
-                if (widget.tier != null)
-                  Positioned.fill(child: PartnerTierFrame(tier: widget.tier!)),
                 if (favorite != null)
                   PositionedDirectional(
                     end: 10,
@@ -827,19 +886,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
                           ? Icons.favorite_rounded
                           : Icons.favorite_border_rounded,
                       active: favorite,
-                      onTap: favourites.signedIn
-                          ? () async {
-                              final outcome = await favourites.toggle(
-                                widget.springPartnerId!,
-                              );
-                              final error = outcome.error;
-                              if (error != null && context.mounted) {
-                                showJovxSnack(context, error);
-                              }
-                            }
-                          : () => unawaited(
-                              showGuestGateSheet(context, controller: controller),
-                            ),
+                      onTap: () => unawaited(_toggleFavourite(context)),
                     ),
                   ),
                 if (partner.discount > 0)
@@ -940,6 +987,48 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  /// A gold, silver or bronze partner's head: the tier card (owner's design, 2026-12-15) at the
+  /// page's width, then the open/closed chip.
+  Widget _tierHero(
+    BuildContext context,
+    bool? favorite, {
+    required String subtitle,
+    required String location,
+  }) {
+    final distance = _partnerDistanceKm();
+    final openStatus = _trustedOpenStatus();
+    final line = [
+      if (subtitle.isNotEmpty) subtitle,
+      if (location.isNotEmpty && location != subtitle) location,
+    ].join(' · ');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 300),
+            child: JovxPartnerCard(
+              key: const Key('partner-tier-hero'),
+              partner: partner,
+              tier: widget.tier,
+              discountPercent: partner.discount,
+              subtitle: line,
+              distanceKm: distance,
+              favorite: favorite,
+              onFavoriteTap: () => unawaited(_toggleFavourite(context)),
+              onTap: () {},
+            ),
+          ),
+        ),
+        if (openStatus != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Align(alignment: AlignmentDirectional.centerStart, child: _detailStatusChip(openStatus)),
+          ),
+      ],
     );
   }
 
@@ -1360,7 +1449,9 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
     final benefit = partner.benefitDescription.trim();
     final terms = benefit.isNotEmpty
         ? benefit
-        : 'لم تُضف تفاصيل ما يشمله الخصم واستثناءاته بعد. تأكد من الشريك قبل الشراء.';
+        : _isOwner
+            ? 'لم تُضف تفاصيل ما يشمله الخصم واستثناءاته بعد.'
+            : 'لم تُضف تفاصيل ما يشمله الخصم واستثناءاته بعد. تأكد من الشريك قبل الشراء.';
     String subtitle(String value) => value.contains('%')
         ? 'خصم على الفاتورة لأعضاء JOVX'
         : 'ميزة لأعضاء JOVX';

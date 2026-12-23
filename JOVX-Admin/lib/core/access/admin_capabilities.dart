@@ -20,6 +20,12 @@ enum AdminCapability {
   transactions,
   audit,
   accountDeletions,
+
+  /// Points store products, reservations and the log (`rewards.manage`).
+  pointsStoreManage,
+
+  /// Points store hand-over scan (`rewards.handover`).
+  pointsStoreHandover,
 }
 
 /// Single UI capability reference for the Admin application.
@@ -31,13 +37,47 @@ class AdminCapabilities {
   final String role;
   final Set<AdminCapability> _grants;
 
-  const AdminCapabilities._(this.role, this._grants);
+  const AdminCapabilities._(
+    this.role,
+    this._grants, {
+    this.pointsStoreAuthoritiesUnknown = false,
+  });
 
-  factory AdminCapabilities.forRole(String role) {
+  /// An `admin` whose session authorities could not be read: the points store
+  /// capabilities are off (nothing is offered that may be refused) and the
+  /// tab offers a retry instead.
+  final bool pointsStoreAuthoritiesUnknown;
+
+  /// The server's permission keys behind the points store capabilities.
+  static const pointsStoreManageAuthority = 'rewards.manage';
+  static const pointsStoreHandoverAuthority = 'rewards.handover';
+
+  /// [authorities] are the server's authorities of the session (`GET
+  /// /session`). They decide the points store capabilities of an `admin`;
+  /// null means they could not be read, so an `admin` has neither capability
+  /// until they are read again (owner decision 2026-12-20). A `super_admin`
+  /// always has both.
+  factory AdminCapabilities.forRole(String role, {Set<String>? authorities}) {
     final normalized = role.trim().toLowerCase();
+    final grants = {
+      ...(_grantsByRole[normalized] ?? const <AdminCapability>{}),
+    };
+    if (normalized == 'admin') {
+      grants
+        ..remove(AdminCapability.pointsStoreManage)
+        ..remove(AdminCapability.pointsStoreHandover);
+      if (authorities?.contains(pointsStoreManageAuthority) ?? false) {
+        grants.add(AdminCapability.pointsStoreManage);
+      }
+      if (authorities?.contains(pointsStoreHandoverAuthority) ?? false) {
+        grants.add(AdminCapability.pointsStoreHandover);
+      }
+    }
     return AdminCapabilities._(
       normalized,
-      _grantsByRole[normalized] ?? const <AdminCapability>{},
+      grants,
+      pointsStoreAuthoritiesUnknown:
+          normalized == 'admin' && authorities == null,
     );
   }
 
@@ -62,6 +102,8 @@ class AdminCapabilities {
         AdminCapability.partners,
         AdminCapability.storeCatalog,
         AdminCapability.groceryManagement,
+        AdminCapability.pointsStoreManage,
+        AdminCapability.pointsStoreHandover,
       });
 
   bool get hasProgramTools => allowsAny(const {
@@ -101,6 +143,8 @@ class AdminCapabilities {
       AdminCapability.transactions,
       AdminCapability.audit,
       AdminCapability.accountDeletions,
+      AdminCapability.pointsStoreManage,
+      AdminCapability.pointsStoreHandover,
     },
     'admin': {
       AdminCapability.storeOperations,
@@ -124,6 +168,8 @@ class AdminCapabilities {
       AdminCapability.transactions,
       AdminCapability.audit,
       AdminCapability.accountDeletions,
+      AdminCapability.pointsStoreManage,
+      AdminCapability.pointsStoreHandover,
     },
     'support': {
       AdminCapability.supportOperations,

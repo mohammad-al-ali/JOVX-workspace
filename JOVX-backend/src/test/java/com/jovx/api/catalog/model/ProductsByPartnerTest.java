@@ -12,7 +12,8 @@ import java.util.function.LongFunction;
 import org.junit.jupiter.api.Test;
 
 /**
- * A category's products in sections, one per partner (owner decisions 2026-12-15). A product is written as a code
+ * A category's products in sections, one per partner (owner decisions 2026-12-15; products out of stock are never
+ * listed since 2026-12-21). A product is written as a code
  * {@code partner * 100 + n}: product 203 is the third newest of partner 2.
  */
 class ProductsByPartnerTest {
@@ -25,13 +26,9 @@ class ProductsByPartnerTest {
 
   static UUID product(int code) { return new UUID(3, code); }
 
-  /** An in-stock product of partner {@code code / 100} in its store 1; a smaller {@code code % 100} is newer. */
+  /** A product of partner {@code code / 100} in its store 1; a smaller {@code code % 100} is newer. */
   static Entry entry(int code) {
-    return new Entry(product(code), partner(code / 100), store(code / 100, 1), NEWEST.minusSeconds(code % 100), false);
-  }
-
-  static Entry soldOut(int code) {
-    return new Entry(product(code), partner(code / 100), store(code / 100, 1), NEWEST.minusSeconds(code % 100), true);
+    return new Entry(product(code), partner(code / 100), store(code / 100, 1), NEWEST.minusSeconds(code % 100));
   }
 
   static RankedPartner ranked(int n, PartnerTier tier) { return new RankedPartner(partner(n), tier, false); }
@@ -41,12 +38,6 @@ class ProductsByPartnerTest {
   static List<Entry> products(int partner, int count) {
     var all = new ArrayList<Entry>();
     for (int i = 1; i <= count; i++) all.add(entry(partner * 100 + i));
-    return all;
-  }
-
-  static List<Entry> concat(List<Entry> a, List<Entry> b) {
-    var all = new ArrayList<>(a);
-    all.addAll(b);
     return all;
   }
 
@@ -145,40 +136,12 @@ class ProductsByPartnerTest {
   }
 
   @Test
-  void productsInStockComeBeforeProductsOutOfStockAndFillTheSixOnlyWhenThereAreFewerInStock() {
-    var partners = List.of(ranked(1, PartnerTier.GOLD));
-    // Four in stock (the newest two of them sorted among sold out ones by date), five sold out.
-    var entries = List.of(entry(101), soldOut(102), entry(103), soldOut(104), entry(105), soldOut(106), entry(107),
-        soldOut(108), soldOut(109));
-
-    var day0 = shown(entries, partners, 0);
-    assertEquals(List.of(101, 103, 105, 107, 102, 104), day0, "all four in stock, then the two newest sold out");
-    assertEquals(List.of(101, 103, 105, 107, 106, 108), shown(entries, partners, 1), "the sold out ones take turns");
-    assertEquals(List.of(101, 103, 105, 107, 102, 109), shown(entries, partners, 2));
-    assertEquals(9, ProductsByPartner.sections(entries, partners, 0).getFirst().productCount(),
-        "the count includes the sold out products");
-
-    // Six in stock or more: nothing sold out is shown, however new.
-    var many = concat(products(1, 7), List.of(soldOut(150)));
-    for (long day = 0; day < 7; day++)
-      assertFalse(shown(many, partners, day).contains(150), "day " + day);
-  }
-
-  @Test
-  void aSectionOfOnlySoldOutProductsStillAppears() {
-    var sections = ProductsByPartner.sections(List.of(soldOut(101), soldOut(102)),
-        List.of(ranked(1, PartnerTier.GOLD)), 0);
-    assertEquals(1, sections.size());
-    assertEquals(List.of(101, 102), codes(sections.getFirst().products()));
-  }
-
-  @Test
   void aSectionNamesTheStoresOfThePartnerThatHaveProductsHereOnceEachAndSorted() {
     var entries = List.of(
-        new Entry(product(101), partner(1), store(1, 2), NEWEST, false),
-        new Entry(product(102), partner(1), store(1, 1), NEWEST, false),
-        new Entry(product(103), partner(1), store(1, 2), NEWEST, true),
-        new Entry(product(201), partner(2), store(2, 5), NEWEST, false));
+        new Entry(product(101), partner(1), store(1, 2), NEWEST),
+        new Entry(product(102), partner(1), store(1, 1), NEWEST),
+        new Entry(product(103), partner(1), store(1, 2), NEWEST),
+        new Entry(product(201), partner(2), store(2, 5), NEWEST));
 
     var sections = ProductsByPartner.sections(entries, List.of(ranked(1, PartnerTier.GOLD), ranked(2, PartnerTier.REGULAR)), 0);
 
@@ -188,11 +151,10 @@ class ProductsByPartnerTest {
 
   @Test
   void threePartnersOfACategoryWorkedExample() {
-    // Gold G (8 products, one sold out), regular R (2 products), silver S (7 products in stock).
+    // Gold G (8 products), regular R (2 products), silver S (7 products).
     var partners = List.of(ranked(3, PartnerTier.REGULAR), ranked(1, PartnerTier.GOLD), ranked(2, PartnerTier.SILVER));
     var entries = new ArrayList<Entry>();
-    entries.addAll(products(1, 7));
-    entries.add(soldOut(108));
+    entries.addAll(products(1, 8));
     entries.addAll(products(2, 7));
     entries.addAll(products(3, 2));
 
@@ -205,10 +167,11 @@ class ProductsByPartnerTest {
     assertEquals(7, sections.get(1).productCount());
     assertEquals(List.of(301, 302), codes(sections.get(2).products()));
     assertEquals(2, sections.get(2).productCount());
-    // Tomorrow the gold partner's seven in stock are a ring and the window starts at 6: its seventh, then the first five.
+    // Tomorrow each ring's window starts at 6: the gold partner's seventh and eighth then its first four, the
+    // silver partner's seventh then its first five.
     var tomorrow = ProductsByPartner.sections(entries, partners, 1);
     assertEquals(List.of(1, 2, 3), partnerNumbers(tomorrow));
-    assertEquals(List.of(101, 102, 103, 104, 105, 107), codes(tomorrow.get(0).products()));
+    assertEquals(List.of(101, 102, 103, 104, 107, 108), codes(tomorrow.get(0).products()));
     assertEquals(List.of(201, 202, 203, 204, 205, 207), codes(tomorrow.get(1).products()));
     assertEquals(List.of(301, 302), codes(tomorrow.get(2).products()));
   }
@@ -246,7 +209,7 @@ class ProductsByPartnerTest {
       for (int p = 1; p <= 1 + rng.nextInt(12); p++) {
         if (rng.nextInt(8) > 0) partners.add(ranked(p, PartnerTier.values()[rng.nextInt(4)]));
         for (int n = 1, count = rng.nextInt(15); n <= count; n++)
-          entries.add(rng.nextInt(3) == 0 ? soldOut(p * 100 + n) : entry(p * 100 + n));
+          entries.add(entry(p * 100 + n));
       }
       Collections.shuffle(partners, rng);
       var sections = ProductsByPartner.sections(entries, partners, rng.nextInt(3000));

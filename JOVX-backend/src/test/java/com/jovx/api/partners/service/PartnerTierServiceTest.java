@@ -31,7 +31,8 @@ class PartnerTierServiceTest {
   private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
   private final PartnerManagementService service = new PartnerManagementService(repository,
       new TransactionTemplate(mock(PlatformTransactionManager.class)), admin, mock(ActorAccess.class),
-      mock(AccountDirectory.class), mock(PartnerAccountProvisioning.class), Clock.fixed(NOW, ZoneOffset.UTC), events);
+      mock(AccountDirectory.class), mock(PartnerAccountProvisioning.class), Clock.fixed(NOW, ZoneOffset.UTC), events,
+      mock(com.jovx.api.common.storage.ImageStore.class));
   private final UUID actor = UUID.randomUUID(), session = UUID.randomUUID(), partner = UUID.randomUUID();
 
   private Owner owner(String status, String tier, LocalDate until, Instant since) {

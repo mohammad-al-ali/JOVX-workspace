@@ -27,13 +27,27 @@ class const FamilyAccountView({
   final DateTime? createdAt,
 
   @JsonKey(
+    disallowNullValue: true,
+    includeIfNull: false,
+    fromJson: FamilyAccountView._read_pointsEarned,
+    toJson: FamilyAccountView._write_pointsEarned,
+  )
+  final int? pointsEarned,
+
+  @JsonKey(
     readValue: FamilyAccountView._extras,
     fromJson: FamilyAccountView._readExtras,
     includeToJson: false,
   )
   final Map<String, Object?> additionalProperties = const {},
 }) with _$FamilyAccountView {
-  static const _knownKeys = <String>{"id", "name", "phone", "createdAt"};
+  static const _knownKeys = <String>{
+    "id",
+    "name",
+    "phone",
+    "createdAt",
+    "pointsEarned",
+  };
 
   factory FamilyAccountView.fromJson(Map<String, Object?> json) =>
       _$FamilyAccountViewFromJson(json);
@@ -42,7 +56,10 @@ class const FamilyAccountView({
       value == null ? null : DateTime.parse(value as String).toUtc();
   static Object? _write_createdAt(DateTime? value) =>
       value?.toUtc().toIso8601String();
-  static Object? _extras(Map map, String _) => {
+  static int? _read_pointsEarned(Object? value) =>
+      value == null ? null : value as int;
+  static Object? _write_pointsEarned(int? value) => value;
+  static Object? _extras(Map<Object?, Object?> map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,
   };
