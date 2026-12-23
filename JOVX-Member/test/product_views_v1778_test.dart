@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
-import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_wallet_screen.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/data/partner_repository.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_store_screen.dart';
 
@@ -37,30 +36,6 @@ class PartnerViewsRepository extends PartnerRepository {
   };
 }
 
-class WalletRepository extends PartnerRepository {
-  final requests = <Map<String, dynamic>>[];
-  int calls = 0;
-  @override
-  Future<Map<String, dynamic>> productSalesSnapshot() async => {
-    'partners': [
-      {'id': 'p', 'name': 'متجري'},
-    ],
-    'wallets': [
-      {'partner_id': 'p', 'balance_points': 2000},
-    ],
-    'topup_requests': requests,
-  };
-  @override
-  Future<Map<String, dynamic>> requestWalletTopup(
-    Map<String, dynamic> body,
-  ) async {
-    calls++;
-    final request = {...body, 'status': 'pending', 'created_at': '2026-11-06'};
-    requests.add(request);
-    return {'ok': true, 'request': request};
-  }
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
@@ -87,28 +62,6 @@ void main() {
       await tester.enterText(find.byType(TextField).first, 'شاورما');
       await tester.pumpAndSettle();
       expect(find.text('370'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    },
-  );
-  testWidgets(
-    'wallet request leaves balance unchanged and blocks repeated submit',
-    (tester) async {
-      final repository = WalletRepository();
-      await tester.pumpWidget(
-        MaterialApp(home: PartnerWalletScreen(repository: repository)),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('رصيد نقاطي: 2000 نقطة'), findsOneWidget);
-      await tester.enterText(find.byType(TextField), '150');
-      await tester.tap(find.text('إرسال طلب شحن المحفظة بالنقاط'));
-      await tester.pumpAndSettle();
-      expect(repository.calls, 1);
-      expect(repository.requests.single['points'], 150);
-      expect(find.text('رصيد نقاطي: 2000 نقطة'), findsOneWidget);
-      expect(find.textContaining('بانتظار تأكيد الإدارة'), findsOneWidget);
-      await tester.tap(find.text('إرسال طلب شحن المحفظة بالنقاط'));
-      await tester.pumpAndSettle();
-      expect(repository.calls, 1);
       expect(tester.takeException(), isNull);
     },
   );

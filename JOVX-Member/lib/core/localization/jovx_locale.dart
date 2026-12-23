@@ -230,7 +230,8 @@ class JovxEntryStrings {
         en: 'Sign in with phone',
       );
   String get orMembershipData => _pick(ar: 'أو ادخل ببيانات العضوية', ku: 'An bi agahiyên endamtiyê têkeve', en: 'Or sign in with membership details');
-  String get memberLogin => _pick(ar: 'دخول العضو', ku: 'Têketina endamê', en: 'Member sign in');
+  /// The phone sign-in button: card holders and partners use the same one.
+  String get memberLogin => _pick(ar: 'دخول', ku: 'Têketin', en: 'Sign in');
   String get memberLoginHint => _pick(
         ar: 'استخدم رقم الهاتف أو رقم العضوية مع PIN.',
         ku: 'Hejmara telefonê an hejmara endamtiyê bi PIN re bikar bîne.',

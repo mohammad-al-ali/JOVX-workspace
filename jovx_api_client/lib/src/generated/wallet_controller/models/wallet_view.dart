@@ -80,6 +80,8 @@ class const WalletView({
   @JsonKey(disallowNullValue: true, includeIfNull: false)
   final List<RequestView>? requests,
 
+  @JsonKey(includeIfNull: false) final String? topupWhatsappPhone,
+
   @JsonKey(
     readValue: WalletView._extras,
     fromJson: WalletView._readExtras,
@@ -102,6 +104,7 @@ class const WalletView({
     "canRequestRefund",
     "ledger",
     "requests",
+    "topupWhatsappPhone",
   };
 
   factory WalletView.fromJson(Map<String, Object?> json) =>

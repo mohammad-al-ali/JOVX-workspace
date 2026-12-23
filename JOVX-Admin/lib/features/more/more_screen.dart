@@ -11,6 +11,8 @@ import '../../data/admin_repository.dart';
 import '../../widgets/admin_widgets.dart';
 import '../renewal_contact/presentation/renewal_contact_screen.dart';
 import '../renewal_contact/presentation/renewal_contact_strings.dart';
+import '../wallet_topup_contact/presentation/wallet_topup_contact_screen.dart';
+import '../wallet_topup_contact/presentation/wallet_topup_contact_strings.dart';
 import 'oversight_v2_model.dart';
 import 'programs_v2_model.dart';
 
@@ -354,6 +356,18 @@ class _MoreScreenState extends State<MoreScreen> {
                 trailing: const Icon(Icons.chevron_left),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(builder: (_) => const RenewalContactScreen()),
+                ),
+              ),
+            ),
+            Card(
+              child: ListTile(
+                key: const Key('more-wallet-topup-contact'),
+                leading: const Icon(Icons.account_balance_wallet_outlined),
+                title: const Text(WalletTopupContactStrings.title),
+                subtitle: const Text(WalletTopupContactStrings.subtitle),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const WalletTopupContactScreen()),
                 ),
               ),
             ),

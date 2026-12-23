@@ -47,6 +47,7 @@ WalletView _$WalletViewFromJson(Map<String, dynamic> json) {
     requests: (json['requests'] as List<dynamic>?)
         ?.map((e) => RequestView.fromJson(e as Map<String, dynamic>))
         .toList(),
+    topupWhatsappPhone: json['topupWhatsappPhone'] as String?,
     additionalProperties:
         WalletView._extras(json, 'additionalProperties') == null
         ? const {}
@@ -74,4 +75,5 @@ Map<String, dynamic> _$WalletViewToJson(WalletView instance) =>
       'canRequestRefund': ?instance.canRequestRefund,
       'ledger': ?instance.ledger?.map((e) => e.toJson()).toList(),
       'requests': ?instance.requests?.map((e) => e.toJson()).toList(),
+      'topupWhatsappPhone': ?instance.topupWhatsappPhone,
     };

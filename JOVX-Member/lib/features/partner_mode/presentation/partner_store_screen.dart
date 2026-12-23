@@ -12,7 +12,6 @@ import '../../store/presentation/store_product_assets.dart';
 import '../data/partner_repository.dart';
 import '../domain/partner_models.dart';
 import 'partner_product_editor_screen.dart';
-import 'smart_merchant_screen.dart';
 import 'partner_visual.dart';
 import '../../../core/design/jovx_spacing.dart';
 import '../../../core/widgets/jovx_snack.dart';
@@ -146,18 +145,6 @@ class _PartnerStoreScreenState extends State<PartnerStoreScreen> {
     }
   }
 
-
-  Future<void> openSmartMerchant() async {
-    await Navigator.push<void>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => SmartMerchantScreen(
-          repository: widget.repository,
-        ),
-      ),
-    );
-    if (mounted) await load(refresh: true);
-  }
 
   List<Map<String, dynamic>> get seedableSiwaProducts {
     return products.where((product) {
@@ -459,23 +446,6 @@ class _PartnerStoreScreenState extends State<PartnerStoreScreen> {
                     ),
                     const SizedBox(height: 12),
                   ],
-                  Card(
-                    child: ListTile(
-                      onTap: canManage ? openSmartMerchant : null,
-                      leading: const CircleAvatar(
-                        child: Icon(Icons.auto_awesome_rounded),
-                      ),
-                      title: const Text(
-                        'JOVX Smart Merchant',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      subtitle: const Text(
-                        'راجع العناصر المستخرجة أولًا. اعتمادك ينشئ مسودة منتج فقط، ثم تمر على مراجعة الإدارة قبل النشر.',
-                      ),
-                      trailing: const Icon(Icons.chevron_left_rounded),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
                   _summary(
                     context,
                     total: rows.length,
@@ -637,14 +607,8 @@ class _PartnerStoreScreenState extends State<PartnerStoreScreen> {
                             ),
                             const SizedBox(height: 6),
                             const Text(
-                              'ابدأ من Smart Merchant أو أضف منتجًا يدويًا. أي منتج جديد سيُحفظ كمسودة للمراجعة قبل ظهوره للعملاء.',
+                              'أضف منتجًا يدويًا. أي منتج جديد سيُحفظ كمسودة للمراجعة قبل ظهوره للعملاء.',
                               textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 12),
-                            OutlinedButton.icon(
-                              onPressed: canManage ? openSmartMerchant : null,
-                              icon: const Icon(Icons.auto_awesome_rounded),
-                              label: const Text('فتح Smart Merchant'),
                             ),
                           ],
                         ),

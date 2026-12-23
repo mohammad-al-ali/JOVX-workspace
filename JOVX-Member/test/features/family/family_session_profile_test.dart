@@ -32,6 +32,8 @@ class _Sessions extends SessionStore {
   @override
   Future<void> writeMember(StoredSession session, {int? expectedGeneration}) async => stored = session;
   @override
+  Future<StoredSession?> readPartner() async => null;
+  @override
   Future<void> clearPartner() async {}
   @override
   Future<void> clearMember() async => stored = null;

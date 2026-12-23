@@ -165,6 +165,18 @@ public final class WalletRepository {
         s.minTopup(), s.maxTopup(), s.lowBalanceThreshold(), actor.toString(), ts(now));
   }
 
+  // ---- top-up WhatsApp contact (V43) ----
+
+  public Optional<String> topupWhatsappPhone() {
+    return jdbc.query("SELECT whatsapp_phone FROM wallet_topup_contact WHERE id=1", (r, i) -> r.getString(1))
+        .stream().filter(p -> p != null).findFirst();
+  }
+
+  public void saveTopupWhatsappPhone(String phone, UUID actor, Instant now) {
+    jdbc.update("UPDATE wallet_topup_contact SET whatsapp_phone=?,updated_by=?,updated_at=? WHERE id=1",
+        phone, actor.toString(), ts(now));
+  }
+
   // ---- mapping ----
 
   private static final RowMapper<Wallet> WALLET = (r, i) -> new Wallet(uuid(r, 1), r.getLong(2), r.getLong(3));

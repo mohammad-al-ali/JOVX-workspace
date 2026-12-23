@@ -19,27 +19,31 @@ final class ApiMemberAuthRepository implements MemberAuthRepository {
 
   JovxApi get _api => _injectedApi ?? appContainer.read(jovxApiProvider);
 
-  @override
-  Future<void> login({required String identifier, required String pin}) =>
-      // This app's member area is for card holders here. A partner or staff session
-      // is ended and never stored as the member session.
-      _signIn(
-        identifier,
-        pin,
-        accepted: 'MEMBER',
-        refused: (role) => role == familyMemberRole ? LoginFailureReason.familyAccount : LoginFailureReason.notAMember,
-      );
+  static const _partnerRoles = {'PARTNER', 'PARTNER_EMPLOYEE'};
 
   @override
-  Future<void> familyLogin({required String phone, required String pin}) =>
-      _signIn(phone, pin, accepted: familyMemberRole, refused: (_) => LoginFailureReason.notAFamilyAccount);
+  Future<SignedInAccount> login({required String identifier, required String pin}) async {
+    // One request for everyone: the role in the answer decides where the session goes.
+    // A staff or family session is ended and never stored.
+    return _signIn(
+      identifier,
+      pin,
+      accepted: const {'MEMBER', 'PARTNER', 'PARTNER_EMPLOYEE'},
+      refused: (role) => role == familyMemberRole ? LoginFailureReason.familyAccount : LoginFailureReason.notAMember,
+    );
+  }
 
-  /// Signs in and stores the session only when the account has the [accepted] role;
+  @override
+  Future<void> familyLogin({required String phone, required String pin}) async {
+    await _signIn(phone, pin, accepted: const {familyMemberRole}, refused: (_) => LoginFailureReason.notAFamilyAccount);
+  }
+
+  /// Signs in and stores the session only when the account has one of the [accepted] roles;
   /// any other session is ended on the server at once and reported as [refused].
-  Future<void> _signIn(
+  Future<SignedInAccount> _signIn(
     String identifier,
     String pin, {
-    required String accepted,
+    required Set<String> accepted,
     required LoginFailureReason Function(String? role) refused,
   }) async {
     final generation = _sessions.memberGeneration;
@@ -56,12 +60,26 @@ final class ApiMemberAuthRepository implements MemberAuthRepository {
     if (access.isEmpty || refresh.isEmpty) throw const LoginFailure(LoginFailureReason.unknown);
 
     final role = result.account?.role;
-    if (role != accepted) {
+    if (role == null || !accepted.contains(role)) {
       await _revoke(refresh);
       throw LoginFailure(refused(role));
     }
 
     final session = StoredSession(accessToken: access, refreshToken: refresh, expiresAt: result.session?.expiresAt);
+    if (_partnerRoles.contains(role)) {
+      final generation = _sessions.partnerGeneration;
+      final previousPartner = await _sessions.readPartner();
+      await _sessions.writePartner(session, expectedGeneration: generation);
+      if (_sessions.partnerGeneration != generation || _sessions.currentPartner?.accessToken != access) {
+        await _revoke(refresh);
+        throw const LoginFailure(LoginFailureReason.sessionChanged);
+      }
+      if (previousPartner != null && isSpringSession(previousPartner) && previousPartner.refreshToken != refresh) {
+        unawaited(_revoke(previousPartner.refreshToken));
+      }
+      return SignedInAccount.partner;
+    }
+
     await _sessions.writeMember(session, expectedGeneration: generation);
     if (_sessions.memberGeneration != generation || _sessions.currentMember?.accessToken != access) {
       await _revoke(refresh);
@@ -75,6 +93,7 @@ final class ApiMemberAuthRepository implements MemberAuthRepository {
     if (previous != null && isSpringMemberSession(previous) && previous.refreshToken != refresh) {
       unawaited(_revoke(previous.refreshToken));
     }
+    return SignedInAccount.member;
   }
 
   @override

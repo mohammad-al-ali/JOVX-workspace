@@ -16,6 +16,8 @@ final _newRefresh = _refresh('new');
 class _Sessions extends SessionStore {
   StoredSession? stored;
   int generation = 0;
+  StoredSession? storedPartner;
+  int partnerGen = 0;
 
   /// Runs while the session is being written, to simulate a sign-out in between.
   void Function()? duringWrite;
@@ -24,6 +26,17 @@ class _Sessions extends SessionStore {
   StoredSession? get currentMember => stored;
   @override
   int get memberGeneration => generation;
+  @override
+  StoredSession? get currentPartner => storedPartner;
+  @override
+  int get partnerGeneration => partnerGen;
+  @override
+  Future<StoredSession?> readPartner() async => storedPartner;
+  @override
+  Future<void> writePartner(StoredSession session, {int? expectedGeneration}) async {
+    if (expectedGeneration != null && expectedGeneration != partnerGen) return;
+    storedPartner = session;
+  }
   @override
   Future<StoredSession?> readMember() async => stored;
   @override
@@ -99,8 +112,27 @@ void main() {
     expect(sessions.stored?.expiresAt, 1900000000);
   });
 
+  test('a partner signs in with the same call and is stored in the partner slot, not the member one', () async {
+    for (final role in ['PARTNER', 'PARTNER_EMPLOYEE']) {
+      sessions.storedPartner = null;
+      serve((_) => _session(role));
+
+      expect(await repository.login(identifier: '0911111111', pin: '048291'), SignedInAccount.partner, reason: role);
+      expect(sessions.stored, isNull);
+      expect(sessions.storedPartner?.refreshToken, _newRefresh);
+      expect(server.calls, ['POST /api/v1/auth/login']);
+    }
+  });
+
+  test('a card holder signs in as a member', () async {
+    serve((_) => _session('MEMBER'));
+
+    expect(await repository.login(identifier: 'JVX-000042', pin: '048291'), SignedInAccount.member);
+    expect(sessions.storedPartner, isNull);
+  });
+
   test('a non-member account is signed out on the server and never stored', () async {
-    serve((o) => o.path.endsWith('/logout') ? _json(204, {}) : _session('PARTNER'));
+    serve((o) => o.path.endsWith('/logout') ? _json(204, {}) : _session('ADMIN'));
 
     expect((await failure()).reason, LoginFailureReason.notAMember);
     expect(sessions.stored, isNull);
@@ -183,7 +215,7 @@ void main() {
 
   test('a refused sign-in leaves the previous session stored and alive', () async {
     sessions.stored = StoredSession(accessToken: 'access-0', refreshToken: _previousRefresh);
-    serve((o) => o.path.endsWith('/logout') ? _json(204, {}) : _session('PARTNER'));
+    serve((o) => o.path.endsWith('/logout') ? _json(204, {}) : _session('ADMIN'));
 
     expect((await failure()).reason, LoginFailureReason.notAMember);
     await pumpEventQueue();
