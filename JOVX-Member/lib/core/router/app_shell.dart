@@ -18,7 +18,7 @@ import '../../features/store/presentation/store_screen.dart';
 import '../app/jovx_controller.dart';
 import '../diagnostics/jovx_performance_telemetry.dart';
 import '../../features/auth/presentation/guest_gate.dart';
-import '../../features/family/presentation/family_buy_card_sheet.dart';
+import '../../features/get_card/presentation/get_card_sheet.dart';
 import '../localization/jovx_shell_strings.dart';
 import 'member_shell_scope.dart';
 import '../widgets/jovx_premium_bottom_nav.dart';
@@ -68,6 +68,7 @@ int? jovxShellTabForNotificationPayload(Map<String, dynamic> rawPayload) {
       'order_status' => 'order',
       'reward_won' => 'prize',
       'support_reply' => 'support',
+      _ when rewardNoticeKinds.contains(kind) => 'rewards',
       _ => '',
     };
   }
@@ -365,11 +366,19 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
   /// its time starts again ([showJovxSnack]).
   void announceWatchEarn() {
     HapticFeedback.selectionClick();
-    // A visitor gets the shared gate sheet instead of the notice.
-    if (!requireMemberOrGate(context, widget.controller)) return;
-    // A family member gets the locked sheet: the feature is the holder's.
-    if (widget.controller.isFamilyAccount) {
-      unawaited(showFamilyBuyCardSheet(context, controller: widget.controller));
+    // Not the holder: the sheet with one button, «احصل على البطاقة», that asks
+    // the staff on WhatsApp, like the «امسح واربح» card (owner decision
+    // 2026-12-19). A visitor gets it under «هذه الميزة للأعضاء», a family
+    // member under «لصاحب البطاقة فقط».
+    final controller = widget.controller;
+    if (!controller.loggedIn || controller.isFamilyAccount) {
+      unawaited(
+        showGetCardSheet(
+          context,
+          family: controller.loggedIn,
+          feature: JovxShellStrings.watchEarnLabel,
+        ),
+      );
       return;
     }
     showJovxSnack(context, JovxShellStrings.watchEarnComingSoon);

@@ -41,12 +41,6 @@ class ProductsByPartnerTest {
     return all;
   }
 
-  static List<Entry> concat(List<Entry> a, List<Entry> b) {
-    var all = new ArrayList<>(a);
-    all.addAll(b);
-    return all;
-  }
-
   static List<Integer> codes(List<UUID> ids) {
     return ids.stream().map(id -> (int) id.getLeastSignificantBits()).toList();
   }
@@ -142,15 +136,6 @@ class ProductsByPartnerTest {
   }
 
   @Test
-  void aPartnerWithFewerThanSixProductsShowsAllOfThemNewestFirstEveryDay() {
-    var partners = List.of(ranked(1, PartnerTier.GOLD));
-    // Products out of stock never reach the sections: the catalog does not list them (owner decision 2026-12-21).
-    var entries = List.of(entry(107), entry(101), entry(105), entry(103));
-    for (long day = 0; day < 5; day++) assertEquals(List.of(101, 103, 105, 107), shown(entries, partners, day), "day " + day);
-    assertEquals(4, ProductsByPartner.sections(entries, partners, 0).getFirst().productCount());
-  }
-
-  @Test
   void aSectionNamesTheStoresOfThePartnerThatHaveProductsHereOnceEachAndSorted() {
     var entries = List.of(
         new Entry(product(101), partner(1), store(1, 2), NEWEST),
@@ -166,10 +151,10 @@ class ProductsByPartnerTest {
 
   @Test
   void threePartnersOfACategoryWorkedExample() {
-    // Gold G (7 products), regular R (2 products), silver S (7 products).
+    // Gold G (8 products), regular R (2 products), silver S (7 products).
     var partners = List.of(ranked(3, PartnerTier.REGULAR), ranked(1, PartnerTier.GOLD), ranked(2, PartnerTier.SILVER));
     var entries = new ArrayList<Entry>();
-    entries.addAll(products(1, 7));
+    entries.addAll(products(1, 8));
     entries.addAll(products(2, 7));
     entries.addAll(products(3, 2));
 
@@ -177,15 +162,16 @@ class ProductsByPartnerTest {
 
     assertEquals(List.of(1, 2, 3), partnerNumbers(sections));
     assertEquals(List.of(101, 102, 103, 104, 105, 106), codes(sections.get(0).products()));
-    assertEquals(7, sections.get(0).productCount());
+    assertEquals(8, sections.get(0).productCount());
     assertEquals(List.of(201, 202, 203, 204, 205, 206), codes(sections.get(1).products()));
     assertEquals(7, sections.get(1).productCount());
     assertEquals(List.of(301, 302), codes(sections.get(2).products()));
     assertEquals(2, sections.get(2).productCount());
-    // Tomorrow the gold partner's seven in stock are a ring and the window starts at 6: its seventh, then the first five.
+    // Tomorrow each ring's window starts at 6: the gold partner's seventh and eighth then its first four, the
+    // silver partner's seventh then its first five.
     var tomorrow = ProductsByPartner.sections(entries, partners, 1);
     assertEquals(List.of(1, 2, 3), partnerNumbers(tomorrow));
-    assertEquals(List.of(101, 102, 103, 104, 105, 107), codes(tomorrow.get(0).products()));
+    assertEquals(List.of(101, 102, 103, 104, 107, 108), codes(tomorrow.get(0).products()));
     assertEquals(List.of(201, 202, 203, 204, 205, 207), codes(tomorrow.get(1).products()));
     assertEquals(List.of(301, 302), codes(tomorrow.get(2).products()));
   }

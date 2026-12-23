@@ -7,11 +7,12 @@ import java.util.*;
 
 /**
  * Pure rules of a Store category tab, a category's products in sections, one per partner (owner decisions
- * 2026-12-15; products out of stock removed 2026-12-21).
+ * 2026-12-15).
  *
  * <ol>
  *   <li>A partner with at least one visible product in the category has one section; a partner with none has no
- *       section.
+ *       section. A product out of stock is not visible (owner decision 2026-12-19): the repository leaves it out
+ *       before this class, so a partner whose products of the category are all out of stock has no section.
  *   <li>Sections come gold partners first, then silver, then bronze, then regular partners, each group in the
  *       partners' order of today, grouped as {@link RecommendedProducts} groups them (regular partners take daily
  *       turns there too, so none is always last).
@@ -20,12 +21,9 @@ import java.util.*;
  *   <li>Which products: the partner's products are a ring (newest first) and the day takes a window of
  *       {@link #PRODUCTS_PER_SECTION} of them starting at {@code floorMod(day * 6, ring size)}, so today the first
  *       six and tomorrow the next six; the step is the number of places the window fills (the lesson of
- *       {@link TopDiscounts}), so consecutive days tile the ring. With fewer than six, all of them are shown, newest
- *       first.
+ *       {@link TopDiscounts}), so consecutive days tile the ring. With six or fewer, all of them are shown. The
+ *       shown products keep the newest first order.
  * </ol>
- *
- * <p>Products out of stock never reach this class: the catalog does not list them at all (owner decision
- * 2026-12-21, which replaced the 2026-12-15 rule that showed them last), so they are not counted either.
  *
  * <p>The result depends only on the products, the partners and the day number, so it is the same for everyone all
  * day and a later page of sections continues the earlier one.
@@ -74,16 +72,11 @@ public final class ProductsByPartner {
     return sections;
   }
 
-  /** The products one partner shows today, newest first. */
+  /** The products one partner shows today, newest first (then product id as text). */
   static List<UUID> shown(List<Entry> own, long day) {
-    return window(ring(own), PRODUCTS_PER_SECTION, day);
-  }
-
-  /** The partner's products, newest first (then product id as text). */
-  private static List<Entry> ring(List<Entry> own) {
     var ring = new ArrayList<>(own);
     ring.sort(Comparator.comparing(Entry::createdAt).reversed().thenComparing(e -> e.productId().toString()));
-    return ring;
+    return window(ring, PRODUCTS_PER_SECTION, day);
   }
 
   /**

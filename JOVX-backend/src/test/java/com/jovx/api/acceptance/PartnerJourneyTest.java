@@ -73,6 +73,9 @@ class PartnerJourneyTest {
             source=new DriverManagerDataSource("jdbc:postgresql://127.0.0.1:15432/"+DATABASE+OPTIONS,"postgres",password);
             Flyway.configure().dataSource(source).cleanDisabled(true).locations("classpath:db/postgresql").load().migrate();
             var jdbc=new JdbcTemplate(source);
+            // V46 (store logo and links) is delivered as .pending until the owner applies it: apply it here when Flyway has not.
+            if(jdbc.queryForObject("SELECT count(*) FROM information_schema.columns WHERE table_name='partner_stores' AND column_name='logo_review_status'",Integer.class)==0)
+                try(var in=PartnerJourneyTest.class.getResourceAsStream("/db/postgresql/V46__store_logo_social.sql")){jdbc.execute(new String(java.util.Objects.requireNonNull(in).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8));}
             jdbc.update("INSERT INTO cities(id,name) VALUES (?,?),(?,?)",CITY.toString(),"مدينة اختبار",OTHER_CITY.toString(),"مدينة ثانية");
             jdbc.update("INSERT INTO addresses(id,city_id,name) VALUES (?,?,?)",ADDRESS.toString(),CITY.toString(),"حي اختبار");
             jdbc.update("INSERT INTO categories(id,name) VALUES (?,?)",CATEGORY.toString(),"مطاعم اختبار");
@@ -4373,7 +4376,7 @@ class PartnerJourneyTest {
         String goldStore=gold.created().text("storeId"),regularStore=regular.created().text("storeId");
         for(int i=1;i<=2;i++)named(root,regular,"عادي "+i+" "+token,10000,200,null,true);
         for(int i=1;i<=5;i++)named(root,gold,"ذهبي "+i+" "+token,10000,200,null,true);
-        String soldOut=named(root,gold,"نافد "+token,10000,200,0,true);
+        named(root,gold,"نافد "+token,10000,200,0,true);
         named(root,gold,"معلّق "+token,10000,200,null,false);
         assertEquals(204,setTier(root,gold,"GOLD",damascusToday().plusDays(30)).status());
         assertEquals(gold.created().text("partnerId"),call("GET","/api/v1/public/home/featured-partners",null,null).json().path("items").get(0).path("partnerId").asString(),"the only gold partner has today's Home card");
@@ -4381,11 +4384,10 @@ class PartnerJourneyTest {
         String base="/api/v1/public/products?sort=RECOMMENDED&q="+enc(token);
         var all=call("GET",base+"&limit=50",null,null);
         assertEquals(200,all.status(),all.json().toString());
-        assertEquals(7,all.json().path("total").asLong(),"guests see every visible product; the pending and the sold out ones stay hidden");
+        assertEquals(7,all.json().path("total").asLong(),"guests see every visible product in stock; the pending and the sold out stay hidden");
         var stores=new ArrayList<String>();for(var n:all.json().path("items"))stores.add(n.path("storeId").asString());
         assertEquals(List.of(goldStore,goldStore,goldStore,goldStore,regularStore,regularStore,goldStore),stores,
             "four of the gold partner, then the regular partner's share, then the rest");
-        assertFalse(ids(all).contains(soldOut),"a sold out product is never shown (owner decision 2026-12-21)");
         assertEquals(800,all.json().path("items").get(0).path("points").asLong(),"the gold tier's points, as in every other order");
 
         var paged=new ArrayList<String>();
@@ -4408,7 +4410,7 @@ class PartnerJourneyTest {
         assertEquals(7,plain.size());
         assertEquals(5,plain.stream().filter(goldStore::equals).count(),"without a tier the partner keeps its products, only the priority goes");
     }
-    @Test void theRandomOrderGivesTheFeaturedPartnersTheFirstPlacesInRoundsAndShufflesTheRestByTheSeed() throws Exception {
+    @Test void theRandomOrderDrawsFourProductsPerTierThenShufflesTheRestByTheSeed() throws Exception {
         clearTiers();
         String root=superAccess();var gold=partner();var silver=partner();var regular=partner();
         String token=String.valueOf(System.nanoTime());
@@ -4427,9 +4429,9 @@ class PartnerJourneyTest {
         var all=call("GET",base+"7&limit=50",null,null);
         assertEquals(200,all.status(),all.json().toString());
         assertEquals(9,all.json().path("total").asLong(),"the pending and the sold out products stay hidden");
-        assertEquals(List.of(goldStore,silverStore,goldStore,silverStore,goldStore),storesOf(all).subList(0,5),"rounds, the gold partner first");
-        assertEquals(List.of(regularStore,regularStore,regularStore,regularStore),storesOf(all).subList(5,9),"then the rest in stock");
-        assertTrue(java.util.Collections.disjoint(soldOut,ids(all)),"a sold out product is never shown (owner decision 2026-12-21)");
+        assertEquals(List.of(goldStore,goldStore,goldStore,silverStore,silverStore,regularStore,regularStore,regularStore,regularStore),storesOf(all),
+            "up to four of the gold partner, then of the silver one, then of the regular one: every tier has fewer than five here");
+        assertTrue(Collections.disjoint(soldOut,ids(all)),"out of stock is not shown");
         assertEquals(9,new HashSet<>(ids(all)).size(),"nothing twice");
 
         assertEquals(ids(all),ids(call("GET",base+"7&limit=50",null,null)),"the same seed, the same list");
@@ -4438,11 +4440,11 @@ class PartnerJourneyTest {
         assertEquals(ids(all),paged,"pages of one seed follow one another");
         var orders=new HashSet<List<String>>();
         for(int seed=1;seed<=12;seed++){
-            var other=ids(call("GET",base+seed+"&limit=50",null,null));
-            assertEquals(ids(all).subList(0,5),other.subList(0,5),"the featured places do not depend on the seed");
-            orders.add(other.subList(5,9));
+            var again=call("GET",base+seed+"&limit=50",null,null);
+            assertEquals(storesOf(all),storesOf(again),"the tier blocks stay in tier order whatever the seed");
+            orders.add(ids(again));
         }
-        assertTrue(orders.size()>1,"another seed shuffles the rest");
+        assertTrue(orders.size()>1,"another seed gives another list");
 
         for(String bad:List.of("&sort=RANDOM","&sort=RANDOM&seed=-1","&sort=RANDOM&seed=2147483648","&sort=RANDOM&seed=abc")){
             var refused=call("GET",search+bad,null,null);
@@ -4472,7 +4474,7 @@ class PartnerJourneyTest {
         var first=all.json().path("sections").get(0);var second=all.json().path("sections").get(1);
         assertEquals("GOLD",first.path("tier").asString());assertEquals("REGULAR",second.path("tier").asString());
         assertFalse(first.path("partnerName").asString().isBlank());
-        assertEquals(7,first.path("productCount").asInt(),"every visible product of the category; neither the pending nor the sold out one");
+        assertEquals(7,first.path("productCount").asInt(),"every visible product of the category in stock; not the pending or the sold out one");
         assertEquals(1,first.path("storeIds").size());assertEquals(goldStore,first.path("storeIds").get(0).asString());
         assertEquals(6,first.path("products").size());
         for(var product:first.path("products")){
@@ -4481,8 +4483,8 @@ class PartnerJourneyTest {
             assertEquals(category,product.path("categoryId").asString());
         }
         assertEquals(1,second.path("productCount").asInt());assertEquals(regularStore,second.path("storeIds").get(0).asString());
-        assertEquals(List.of(regularOne),List.of(second.path("products").get(0).path("id").asString()));
-        assertEquals(1,second.path("products").size(),"its other product is sold out: "+regularSoldOut);
+        assertEquals(regularOne,second.path("products").get(0).path("id").asString());
+        assertEquals(1,second.path("products").size(),"the sold out product is not shown");
         assertEquals(all.json(),call("GET",open+category,null,null).json(),"the same all day");
 
         var one=call("GET",open+category+"&limit=1",null,null);

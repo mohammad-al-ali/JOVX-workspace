@@ -17,8 +17,8 @@ import java.util.*;
  * products per partner, so a partner with a long list does not push every other partner off the first pages; the
  * second pass walks the groups again with what is left. A partner's own products alternate between its categories
  * and take daily turns too. Two products of the same category do not follow each other while another partner of
- * the same round can go first. Products out of stock never reach this class: the catalog does not list them at all
- * (owner decision 2026-12-21, which replaced the 2026-12-15 rule that showed them last).
+ * the same round can go first. A product out of stock is not in the list at all (owner decision 2026-12-19): the
+ * repository leaves it out before this class.
  *
  * <p>The order depends only on the products, the partners and the day number, so it is the same for everyone all
  * day and a later page continues the earlier one. A product or a tier that changes during the day moves the list

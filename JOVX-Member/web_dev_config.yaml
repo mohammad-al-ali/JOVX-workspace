@@ -1,0 +1,9 @@
+# Local web development only (`flutter run -d web-server`). The Spring API sends no CORS headers, so the dev
+# server proxies /api/ to it and the browser sees a same-origin call. Run with
+# --dart-define=JOVX_API_BASE_URL=http://localhost:5600
+server:
+  host: "localhost"
+  port: 5600
+  proxy:
+    - target: "https://jovx-backend-sy.onrender.com/"
+      prefix: "/api/"

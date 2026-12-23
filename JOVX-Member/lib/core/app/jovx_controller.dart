@@ -176,7 +176,7 @@ class JovxController extends ChangeNotifier {
   /// Primary members see the shared wallet total; family members see only
   /// their own contribution. Home's family hero intentionally uses
   /// [familySavings] instead.
-  int get memberSavings => member?.isFamily == true ? personalSavings : familySavings;
+  int get memberSavings => isFamilyAccount ? personalSavings : familySavings;
 
   int? get householdSize => savingsSnapshot?.householdSize;
 

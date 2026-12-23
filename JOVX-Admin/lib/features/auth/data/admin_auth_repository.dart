@@ -30,6 +30,10 @@ abstract interface class AdminAuthRepository {
   Future<AdminIdentity> signIn({required String username, required String pin});
 
   Future<void> signOut();
+
+  /// The session's authorities (`GET /session`), read again. Throws when the
+  /// server cannot be reached or answers an error.
+  Future<Set<String>> authorities();
 }
 
 /// Roles the server lets into administration (`AdministrationLoginPolicy`).
@@ -72,7 +76,11 @@ final class ApiAdminAuthRepository implements AdminAuthRepository {
       await signOut();
       return null;
     }
-    return AdminIdentity(role: role.toLowerCase(), userId: id);
+    return AdminIdentity(
+      role: role.toLowerCase(),
+      userId: id,
+      authorities: (view.authorities ?? const <String>[]).toSet(),
+    );
   }
 
   @override
@@ -106,6 +114,7 @@ final class ApiAdminAuthRepository implements AdminAuthRepository {
       role: role.toLowerCase(),
       userId: id,
       username: username,
+      authorities: await _authoritiesOrNull(),
     );
   }
 
@@ -117,6 +126,26 @@ final class ApiAdminAuthRepository implements AdminAuthRepository {
     } finally {
       await tokens.clear();
       await _dropLegacy();
+    }
+  }
+
+  @override
+  Future<Set<String>> authorities() async {
+    try {
+      final view = await api.sessionController.session();
+      return (view.authorities ?? const <String>[]).toSet();
+    } on DioException catch (error) {
+      throw ApiFailure.from(error);
+    }
+  }
+
+  /// The authorities at sign-in, or null when they cannot be read now (the
+  /// points store tab then offers a retry).
+  Future<Set<String>?> _authoritiesOrNull() async {
+    try {
+      return await authorities();
+    } on Object {
+      return null;
     }
   }
 

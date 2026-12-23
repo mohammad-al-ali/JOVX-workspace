@@ -31,7 +31,10 @@ import '../../../core/design/jovx_spacing.dart';
 class CardScreen extends StatefulWidget {
   final JovxController controller;
 
-  const CardScreen({super.key, required this.controller});
+  /// Replaced in tests; the Spring API otherwise.
+  final FamilyRepository? familyRepository;
+
+  const CardScreen({super.key, required this.controller, this.familyRepository});
 
   @override
   State<CardScreen> createState() => _CardScreenState();
@@ -59,9 +62,9 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
       sessions: widget.controller.sessions,
       offlineCard: widget.controller.offlineCard,
     );
-    familyRepository = ApiFamilyRepository(
-      sessions: widget.controller.sessions,
-    );
+    familyRepository =
+        widget.familyRepository ??
+        ApiFamilyRepository(sessions: widget.controller.sessions);
     SessionManager.instance.addMemberIdentityListener(_accountChanged);
     WidgetsBinding.instance.addObserver(this);
     Future<void>.microtask(() => load(refresh: false));
@@ -188,8 +191,7 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
       MaterialPageRoute(
         builder: (_) => FamilyScreen(
           memberNumber: widget.controller.member?.memberNumber ?? '',
-          // The holder's button here says "add": the form opens when a seat is free.
-          openAdd: true,
+          // The card's «إعدادات» link opens the management page, not the add form.
         ),
       ),
     );
@@ -374,9 +376,10 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
                       ],
                       if (_familySectionRelevant(member)) ...[
                         const SizedBox(height: 18),
-                        _FamilyOverviewCard(
+                        FamilyOverviewCard(
                           memberName: member.name,
                           memberStatus: member.status,
+                          holderPoints: widget.controller.pointsBalance,
                           overview: familyOverview,
                           loading: familyLoading,
                           error: familyError,
@@ -699,17 +702,21 @@ class _QrPanel extends StatelessWidget {
   }
 }
 
-class _FamilyOverviewCard extends StatelessWidget {
+class FamilyOverviewCard extends StatelessWidget {
   final String memberName;
   final String memberStatus;
+
+  /// The holder's own current balance, shown under «أساسي».
+  final int holderPoints;
   final FamilyOverview? overview;
   final bool loading;
   final String error;
   final VoidCallback onManage;
 
-  const _FamilyOverviewCard({
+  const FamilyOverviewCard({
     required this.memberName,
     required this.memberStatus,
+    required this.holderPoints,
     required this.overview,
     required this.loading,
     required this.error,
@@ -739,19 +746,19 @@ class _FamilyOverviewCard extends StatelessWidget {
                 color: JovxColors.evergreen,
               ),
               const SizedBox(width: 8),
-              const Text(
-                JovxFamilyStrings.membersTitle,
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-              ),
-              const Spacer(),
-              TextButton.icon(
-                onPressed: onManage,
-                icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-                label: Text(
-                  slots > 0 && used >= slots
-                      ? JovxFamilyStrings.cardManage
-                      : JovxFamilyStrings.cardAdd,
+              const Expanded(
+                child: Text(
+                  JovxFamilyStrings.membersTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
                 ),
+              ),
+              TextButton.icon(
+                key: const Key('card-family-settings'),
+                onPressed: onManage,
+                icon: const Icon(Icons.settings_outlined, size: 18),
+                label: const Text(JovxFamilyStrings.cardSettings),
               ),
             ],
           ),
@@ -796,12 +803,20 @@ class _FamilyOverviewCard extends StatelessWidget {
             : memberName,
         status: memberStatus,
         primary: true,
+        points: holderPoints,
       ),
     ];
     for (final account in overview?.accounts ?? const <FamilyAccount>[]) {
       final name = account.name.trim();
       if (name.isEmpty) continue;
-      result.add(_FamilyPerson(name: name, status: 'active', primary: false));
+      result.add(
+        _FamilyPerson(
+          name: name,
+          status: 'active',
+          primary: false,
+          points: account.pointsEarned,
+        ),
+      );
     }
     return result;
   }
@@ -812,10 +827,14 @@ class _FamilyPerson {
   final String status;
   final bool primary;
 
+  /// Null when the server did not say: nothing is shown rather than 0.
+  final int? points;
+
   const _FamilyPerson({
     required this.name,
     required this.status,
     required this.primary,
+    this.points,
   });
 }
 
@@ -877,6 +896,22 @@ class _FamilyPersonTile extends StatelessWidget {
               ),
             ),
           ),
+          if (person.points != null) ...[
+            const SizedBox(height: 3),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '${JovxCurrency.formatNumber(person.points!)} ${JovxFamilyStrings.pointsUnit}',
+                key: const Key('card-family-points'),
+                maxLines: 1,
+                style: const TextStyle(
+                  color: JovxColors.evergreen,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

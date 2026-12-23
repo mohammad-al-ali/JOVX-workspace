@@ -14,16 +14,13 @@ import '../../ads/presentation/sponsored_ad_banner.dart';
 import '../../ads/presentation/sponsored_ad_destination.dart';
 import '../../ads/presentation/sponsored_ads_controller.dart';
 import '../../home/domain/home_offer.dart';
-import '../../partners/presentation/widgets/partners_tier_sections.dart';
-import '../../points/presentation/points_screen.dart';
+import '../../points_store/presentation/points_store_screen.dart';
 import '../data/store_products_repository.dart';
 import '../domain/store_catalog.dart';
-import '../domain/store_sections.dart';
 import 'product_sheet_launcher.dart';
 import 'store_grid_layout.dart';
 import '../../auth/presentation/guest_gate.dart';
 import 'store_modern_widgets.dart';
-import 'store_partner_destination.dart';
 import 'store_products_controller.dart';
 import 'store_screen_widgets.dart';
 
@@ -38,11 +35,9 @@ import 'store_screen_widgets.dart';
 /// the list to them with the heart beside the search box; the server keeps
 /// them. A guest who taps a heart is asked to sign in.
 ///
-/// A category chosen with nothing else narrowing the list shows its products
-/// in sections, one per partner, the server's order (owner decision
-/// 2026-12-15): each section is a heading that folds, up to six products in
-/// the same grid and card as the flat list, and «عرض الكل» (when the partner
-/// has more) that opens the partner's page.
+/// A category is one flat list like any other; in the default order «الكل» it
+/// is the random listing too (owner decision 2026-12-19; the partner sections
+/// of 2026-12-15 are gone).
 ///
 /// In the shell's tabs the page goes back to its original state when its tab
 /// is left: no search text, every category, no filter, the default order, at
@@ -74,8 +69,8 @@ class StoreScreen extends StatefulWidget {
   /// `storeTabIndex`.
   final int tabIndex;
 
-  /// Opens a partner's page from its section's «عرض الكل»; replaced in tests.
-  final void Function(BuildContext context, StoreSection section)? openPartner;
+  /// The points store page the «متجر النقاط» card opens; replaced in tests.
+  final Widget Function(BuildContext context)? pointsStorePage;
 
   const StoreScreen({
     super.key,
@@ -83,7 +78,7 @@ class StoreScreen extends StatefulWidget {
     this.products,
     this.activeTab,
     this.tabIndex = 2,
-    this.openPartner,
+    this.pointsStorePage,
   });
 
   @override
@@ -241,18 +236,12 @@ class _StoreScreenState extends State<StoreScreen> {
     final query = store.query;
     final picked = await showStoreFilterSheet(
       context,
-      initial: StoreFilterState(
-        inStockOnly: query.inStockOnly,
-        order: query.order,
-      ),
+      initial: StoreFilterState(order: query.order),
     );
     if (picked == null || !mounted) return;
     unawaited(
       store.show(
-        store.query.withFilters(
-          inStockOnly: picked.inStockOnly,
-          order: picked.order,
-        ),
+        store.query.withOrder(picked.order),
       ),
     );
   }
@@ -263,20 +252,17 @@ class _StoreScreenState extends State<StoreScreen> {
     unawaited(store.show(const StoreQuery()));
   }
 
+  /// Open to everyone: a visitor and a family member see the products, and the
+  /// server refuses the reservation, so there is no gate at the entrance.
   Future<void> _openPointsStore() async {
-    if (!requireMemberOrGate(context, widget.controller)) return;
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => PointsScreen(controller: widget.controller),
+        builder: (context) =>
+            widget.pointsStorePage?.call(context) ??
+            PointsStoreScreen(controller: widget.controller),
       ),
     );
   }
-
-  void _openPartner(StoreSection section) =>
-      (widget.openPartner ?? _openStorePartner)(context, section);
-
-  void _openStorePartner(BuildContext context, StoreSection section) =>
-      openStorePartner(context, widget.controller, section);
 
   void _openProduct(HomeOffer product) =>
       showProductSheet(context, product, controller: widget.controller);
@@ -333,49 +319,6 @@ class _StoreScreenState extends State<StoreScreen> {
     ),
   );
 
-  /// One partner's part of a category tab: its heading, which folds the
-  /// products, then the products, then «عرض الكل» when it has more.
-  List<Widget> _sectionSlivers(StoreSection section) {
-    final id = section.partnerId;
-    final expanded = !store.isCollapsed(id);
-    return [
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-        sliver: SliverToBoxAdapter(
-          child: PartnersTierHeading(
-            key: ValueKey('store-section-$id'),
-            toggleKey: ValueKey('store-section-toggle-$id'),
-            arrowKey: ValueKey('store-section-arrow-$id'),
-            tier: section.tier,
-            title: section.partnerName,
-            detail: JovxStoreStrings.sectionProducts(section.productCount),
-            markRegular: false,
-            expanded: expanded,
-            onToggle: () => store.toggleSection(id),
-          ),
-        ),
-      ),
-      if (expanded) _productGrid(section.products),
-      if (expanded && section.hasMore)
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          sliver: SliverToBoxAdapter(
-            child: Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: TextButton.icon(
-                key: ValueKey('store-section-all-$id'),
-                style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
-                onPressed: () => _openPartner(section),
-                iconAlignment: IconAlignment.end,
-                icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                label: const Text(JovxStoreStrings.sectionViewAll),
-              ),
-            ),
-          ),
-        ),
-    ];
-  }
-
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: store,
@@ -392,9 +335,7 @@ class _StoreScreenState extends State<StoreScreen> {
         JovxStoreSearchBar(
           controller: search,
           onChanged: _onSearch,
-          filterCount:
-              (query.inStockOnly ? 1 : 0) +
-              (query.order == StoreOrder.recommended ? 0 : 1),
+          filterCount: StoreFilterState(order: query.order).activeCount,
           onFilter: _openFilters,
           favoritesOnly: query.favoritesOnly,
           onFavorites: _toggleFavoritesOnly,
@@ -500,11 +441,7 @@ class _StoreScreenState extends State<StoreScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
                     sliver: SliverList(delegate: SliverChildListDelegate(top)),
                   ),
-                  if (!empty && store.showsSections)
-                    for (final section in store.sections)
-                      ..._sectionSlivers(section)
-                  else if (!empty)
-                    _productGrid(products),
+                  if (!empty) _productGrid(products),
                   // The list asked again after a long time away is on its way while
                   // the old one shows: that is no "more" row.
                   if (!empty &&

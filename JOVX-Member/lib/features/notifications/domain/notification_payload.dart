@@ -31,3 +31,13 @@ bool isImportantNotificationPayload(Map<String, dynamic> data) {
       category == 'prizes' ||
       category == 'account';
 }
+
+/// The kinds of the points store's notices (reserved, reminder, expired,
+/// delivered, cancelled). Lowercase, as the app reads kinds.
+const rewardNoticeKinds = {
+  'reward_reserved',
+  'reward_reminder',
+  'reward_expired',
+  'reward_delivered',
+  'reward_cancelled',
+};

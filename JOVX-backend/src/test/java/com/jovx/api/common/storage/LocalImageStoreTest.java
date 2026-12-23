@@ -18,7 +18,7 @@ class LocalImageStoreTest {
   @Test
   void productAndAvatarKeysAreStoredReadAndRemoved() {
     var store = new LocalImageStore(temp);
-    for (String folder : List.of("products", "avatars", "ads", "store-categories")) {
+    for (String folder : List.of("products", "avatars", "ads", "store-categories", "rewards", "store-logos")) {
       String key = folder + "/" + ID + "/" + FILE;
       store.put(key, new byte[] {1, 2, 3}, "image/jpeg");
       assertArrayEquals(new byte[] {1, 2, 3}, store.read(key).orElseThrow());

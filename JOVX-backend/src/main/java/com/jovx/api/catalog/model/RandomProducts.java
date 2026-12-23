@@ -6,38 +6,34 @@ import com.jovx.api.partners.api.PartnerTier;
 import java.util.*;
 
 /**
- * Pure rules of the Store's "all" tab order, {@code sort=RANDOM} (owner decisions 2026-12-15): a random order that
- * changes with every refresh, whose first {@link #FEATURED_PLACES} places belong to the featured partners in turns.
+ * Pure rules of the Store's "all" tab order, {@code sort=RANDOM} (owner decisions 2026-12-19, replacing the
+ * featured places of 2026-12-15): a random order that changes with every refresh, because the client sends a new
+ * seed each time.
  *
  * <ol>
- *   <li>Featured partners are the partners with a tier in force today: gold, silver and bronze.
- *   <li>The first {@link #FEATURED_PLACES} places are filled in rounds: in each round every featured partner gives
- *       one product, gold partners first, then silver, then bronze (inside a tier, the partners' order of today, the
- *       one {@link RecommendedProducts} uses), until the places are filled or the featured partners have no product
- *       left. A partner's own products take daily turns: its products are a ring (newest first) and the day takes a
- *       window of the products it gives, starting at {@code floorMod(day * given, ring size)}, so a partner that
- *       gives {@code g} products shows the next {@code g} tomorrow.
- *   <li>With more featured partners than places, the partners take daily turns too: they are a ring (by partner id
- *       text) and the day takes a window of {@link #FEATURED_PLACES} partners starting at
- *       {@code floorMod(day * FEATURED_PLACES, n)}. The step is the number of places the window fills (the lesson of
- *       {@link TopDiscounts}), so consecutive days tile the ring and every featured partner gets the same share of
- *       days whatever its tier. Inside the chosen partners the rounds keep the tier order.
- *   <li>After them comes every other product (the featured partners' remaining products included) in a random order
- *       decided by the seed alone: the products are sorted by {@link #shuffleKey}. No product appears twice.
+ *   <li>The front is {@link #PER_TIER} random products of the GOLD partners, then {@link #PER_TIER} of the SILVER
+ *       partners, then of the BRONZE partners, then of the regular partners (a partner with no tier in force, or
+ *       one missing from today's partner order, is regular). The tier is the one in force today.
+ *   <li>The draw is over products, not partners: a partner with more products is more likely to show more of
+ *       them. The products of a tier are ordered by {@link #shuffleKey} and the first {@link #PER_TIER} are taken,
+ *       so the draw is decided by the seed alone and changes with it.
+ *   <li>A tier with fewer than {@link #PER_TIER} eligible products gives what it has and the next tier follows
+ *       at once; nothing pads the gap.
+ *   <li>A product out of stock is not in the list at all (owner decision 2026-12-19): the repository leaves it out
+ *       before this class, so every product here is in stock.
+ *   <li>After the front comes every other product in a random order decided by the seed alone, again by
+ *       {@link #shuffleKey}. No product appears twice.
  * </ol>
  *
- * <p>Products out of stock never reach this class: the catalog does not list them at all (owner decision
- * 2026-12-21, which replaced the 2026-12-15 rule that showed them last).
- *
- * <p>The order depends only on the products, the partners, the day number and the seed, never on the order the
- * products arrive in, so the same seed on the same day gives the same list and a later page continues the earlier
- * one. The featured places do not depend on the seed: they are the same all day; only the rest is shuffled.
+ * <p>The order depends only on the products, the partners' tiers and the seed, never on the order the products
+ * arrive in (ties on the key fall back to the product id), so the same seed gives the same list and a later page
+ * continues the earlier one. It applies to every RANDOM query: with or without a category, city, favourites or text.
  */
 public final class RandomProducts {
   private RandomProducts() {}
 
-  /** The places at the front of the list that belong to the featured partners. */
-  public static final int FEATURED_PLACES = 20;
+  /** The products drawn at the front for each tier. */
+  public static final int PER_TIER = 4;
 
   /** The largest seed: 31 bits, so every client (Flutter web included) holds it exactly. Same as the stores list. */
   public static final long MAX_SEED = Integer.MAX_VALUE;
@@ -45,100 +41,31 @@ public final class RandomProducts {
   /**
    * Every product id, in the RANDOM order.
    *
-   * @param partners today's partner order from partners::api; a partner missing from it counts as regular
-   * @param day the Damascus day number that drives the turns
+   * @param partners today's partner order from partners::api, read for each partner's tier; a partner missing
+   *     from it counts as regular
    * @param seed the shuffle seed, 0..{@link #MAX_SEED}
    */
-  public static List<UUID> order(List<Item> items, List<RankedPartner> partners, long day, long seed) {
-    var featured = featured(items, partners);
-    var placed = featuredPlaces(featured, day);
-    var taken = new HashSet<>(placed);
-    var rest = new ArrayList<Item>(items.size());
-    for (var item : items) if (!taken.contains(item.productId())) rest.add(item);
+  public static List<UUID> order(List<Item> items, List<RankedPartner> partners, long seed) {
+    var tiers = new HashMap<UUID, PartnerTier>();
+    for (var p : partners) tiers.putIfAbsent(p.partnerId(), p.tier());
+    var shuffled = new ArrayList<>(items);
+    shuffled.sort(Comparator.<Item>comparingLong(i -> shuffleKey(seed, i.productId()))
+        .thenComparing(i -> i.productId().toString()));
 
     var ordered = new ArrayList<UUID>(items.size());
-    ordered.addAll(placed);
-    rest.sort(Comparator.<Item>comparingLong(i -> shuffleKey(seed, i.productId()))
-        .thenComparing(i -> i.productId().toString()));
-    for (var item : rest) ordered.add(item.productId());
+    var taken = new HashSet<UUID>();
+    for (var tier : new PartnerTier[] {PartnerTier.GOLD, PartnerTier.SILVER, PartnerTier.BRONZE, PartnerTier.REGULAR}) {
+      int drawn = 0;
+      for (var item : shuffled) {
+        if (drawn == PER_TIER) break;
+        if (tiers.getOrDefault(item.partnerId(), PartnerTier.REGULAR) != tier) continue;
+        ordered.add(item.productId());
+        taken.add(item.productId());
+        drawn++;
+      }
+    }
+    for (var item : shuffled) if (!taken.contains(item.productId())) ordered.add(item.productId());
     return ordered;
-  }
-
-  /** One featured partner with the products it may give a featured place, newest first. */
-  private record Candidate(UUID partnerId, PartnerTier tier, int rank, List<Item> ring) {}
-
-  /** Featured partners that have a product, in today's tier order (gold, silver, bronze; then today's turn). */
-  private static List<Candidate> featured(List<Item> items, List<RankedPartner> partners) {
-    var stock = new HashMap<UUID, List<Item>>();
-    for (var item : items) stock.computeIfAbsent(item.partnerId(), k -> new ArrayList<>()).add(item);
-    var seen = new HashSet<UUID>();
-    var result = new ArrayList<Candidate>();
-    int rank = 0;
-    for (var p : partners) {
-      if (!seen.add(p.partnerId())) continue;
-      rank++;
-      var ring = stock.get(p.partnerId());
-      if (!p.tier().featured() || ring == null) continue;
-      ring.sort(Comparator.comparing(Item::createdAt).reversed().thenComparing(i -> i.productId().toString()));
-      result.add(new Candidate(p.partnerId(), p.tier(), rank, ring));
-    }
-    // Gold, then silver, then bronze, whatever order the caller listed them in; inside a tier, today's order.
-    result.sort(Comparator.<Candidate>comparingInt(c -> tierRank(c.tier())).thenComparingInt(Candidate::rank));
-    return result;
-  }
-
-  /** The product ids of the featured places, in the order they are shown. */
-  private static List<UUID> featuredPlaces(List<Candidate> featured, long day) {
-    var taking = chosenPartners(featured, day);
-    // Rounds, counted first: how many products each partner gives decides which of its products the day takes.
-    var given = new HashMap<UUID, Integer>();
-    var rounds = new ArrayList<List<Candidate>>();
-    int filled = 0;
-    for (int round = 0; filled < FEATURED_PLACES; round++) {
-      var thisRound = new ArrayList<Candidate>();
-      for (var c : taking) {
-        if (filled + thisRound.size() >= FEATURED_PLACES) break;
-        if (round < c.ring().size()) thisRound.add(c);
-      }
-      if (thisRound.isEmpty()) break;
-      for (var c : thisRound) given.merge(c.partnerId(), 1, Integer::sum);
-      filled += thisRound.size();
-      rounds.add(thisRound);
-    }
-    var places = new ArrayList<UUID>(filled);
-    var turn = new HashMap<UUID, Integer>();
-    for (var round : rounds) {
-      for (var c : round) {
-        int size = c.ring().size();
-        int start = (int) Math.floorMod(day * (long) given.get(c.partnerId()), (long) size);
-        int n = turn.merge(c.partnerId(), 1, Integer::sum) - 1;
-        places.add(c.ring().get((start + n) % size).productId());
-      }
-    }
-    return places;
-  }
-
-  /**
-   * The partners that take part today, still in tier order. All of them up to {@link #FEATURED_PLACES}; beyond
-   * that, a window of that many partners of the ring by partner id text.
-   */
-  private static List<Candidate> chosenPartners(List<Candidate> featured, long day) {
-    int n = featured.size();
-    if (n <= FEATURED_PLACES) return featured;
-    var ring = new ArrayList<>(featured);
-    ring.sort(Comparator.comparing(c -> c.partnerId().toString()));
-    int start = (int) Math.floorMod(day * (long) FEATURED_PLACES, (long) n);
-    var window = new HashSet<UUID>();
-    for (int i = 0; i < FEATURED_PLACES; i++) window.add(ring.get((start + i) % n).partnerId());
-    return featured.stream().filter(c -> window.contains(c.partnerId())).toList();
-  }
-
-  private static int tierRank(PartnerTier tier) {
-    return switch (tier) {
-      case GOLD -> 0;
-      case SILVER -> 1;
-      default -> 2;
-    };
   }
 
   /**

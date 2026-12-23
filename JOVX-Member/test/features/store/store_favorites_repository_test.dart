@@ -111,7 +111,7 @@ void main() {
       );
 
       final page = await repository.products(
-        const StoreQuery(text: 'قهوة', categoryId: 'c1', inStockOnly: true),
+        const StoreQuery(text: 'قهوة', categoryId: 'c1'),
         offset: 20,
       );
 
@@ -121,7 +121,7 @@ void main() {
       expect(sent['q'], 'قهوة');
       expect(sent['categoryId'], 'c1');
       expect(sent['storeId'], 's1');
-      expect(sent['inStock'], true);
+      expect(sent.containsKey('inStock'), false, reason: 'no stock filter');
       expect(sent['sort'], 'RECOMMENDED');
       expect(sent['offset'], 20);
       expect(sent['limit'], 20);
@@ -161,24 +161,21 @@ void main() {
       const StoreQuery(favoritesOnly: true),
     );
     await repository.products(
-      const StoreQuery(favoritesOnly: true, order: StoreOrder.lowestPrice),
+      const StoreQuery(favoritesOnly: true, order: StoreOrder.highestPoints),
     );
     await repository.products(
       const StoreQuery(favoritesOnly: true, order: StoreOrder.biggestDiscount),
     );
-    await repository.products(
-      const StoreQuery(favoritesOnly: true, order: StoreOrder.name),
-    );
 
     expect(page.offers.single.favorite, isTrue);
-    expect([for (final r in server.requests) r.path], List.filled(4, member));
+    expect([for (final r in server.requests) r.path], List.filled(3, member));
     expect(
       [for (final r in server.requests) r.queryParameters['favouritesOnly']],
-      List.filled(4, true),
+      List.filled(3, true),
     );
     expect(
       [for (final r in server.requests) r.queryParameters['sort']],
-      ['RECOMMENDED', 'PRICE_ASC', 'DISCOUNT_PERCENT_DESC', 'NAME'],
+      ['RECOMMENDED', 'POINTS_DESC', 'DISCOUNT_PERCENT_DESC'],
     );
   });
 

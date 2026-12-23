@@ -127,7 +127,7 @@ abstract class FamilyAccountControllerClient {
 
   /// List the card holder's family accounts
   ///
-  /// slots is the family size of the holder's current plan and used the accounts that take one, oldest first. 404 MEMBER_NOT_FOUND.
+  /// slots is the family size of the holder's current plan and used the accounts that take one, oldest first. pointsEarned is, per account, the points its own purchases credited to the holder's balance (cancelled sales excluded; 0 without purchases). 404 MEMBER_NOT_FOUND.
   @GET('/api/v1/member/family-accounts')
   Future<FamilyOverview> listFamilyAccounts({
     @Extras()

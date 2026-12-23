@@ -88,7 +88,7 @@ class CatalogProductSectionsTest {
       return found;
     });
     for (int n = 1; n <= 2; n++) entries.add(new Entry(product(100 + n), partner(1), store(1), NOW.minusSeconds(n)));
-    for (int n = 1; n <= 7; n++) entries.add(new Entry(product(200 + n), partner(2), store(2), NOW.minusSeconds(n)));
+    for (int n = 1; n <= 8; n++) entries.add(new Entry(product(200 + n), partner(2), store(2), NOW.minusSeconds(n)));
     for (int p = 3; p <= 14; p++) entries.add(new Entry(product(p * 100 + 1), partner(p), store(p), NOW));
     // The database only finds products of the stores it is given.
     when(repository.categoryEntries(anyList(), anyList(), anyList(), eq(CATEGORY))).thenAnswer(call -> {
@@ -139,9 +139,9 @@ class CatalogProductSectionsTest {
     assertNull(gold.products().getFirst().favourite(), "guests get no favourite flag");
     var silver = page.sections().get(1);
     assertEquals("SILVER", silver.tier());
-    assertEquals(7, silver.productCount(), "the count is all the partner has in the category");
+    assertEquals(8, silver.productCount(), "the count is all the partner has in the category");
     assertEquals(6, silver.products().size());
-    assertTrue(codes(silver).stream().allMatch(c -> c >= 201 && c <= 207), "six of the seven");
+    assertTrue(codes(silver).stream().allMatch(c -> c >= 201 && c <= 208), "six of its own eight");
     assertEquals(6, new HashSet<>(codes(silver)).size());
     verify(partners).dailyOrder(null);
     verify(repository, times(1)).categoryEntries(anyList(), anyList(), anyList(), eq(CATEGORY));

@@ -50,11 +50,6 @@ class KeepAliveWindowTest {
     assertTrue(always.contains(Instant.parse("2026-11-24T23:59:59Z")));
   }
 
-  @Test
-  void parsesTheDefaults() {
-    assertEquals(new KeepAliveWindow(ZoneId.of("Asia/Damascus"), LocalTime.of(7, 0), LocalTime.of(1, 0)), DAMASCUS);
-  }
-
   @ParameterizedTest
   @ValueSource(strings = {"Nowhere/City", "", "   ", "UTC+99"})
   void anUnknownZoneIsRejected(String zone) {

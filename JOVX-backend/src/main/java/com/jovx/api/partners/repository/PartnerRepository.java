@@ -23,7 +23,8 @@ public final class PartnerRepository {
   private static final String STORE_DETAIL =
       "SELECT s.id,s.name,s.category_id,k.name,s.city_id,c.name,s.address_id,a.name,"
           + "s.address_details,s.contact_phone,s.latitude,s.longitude,s.description,s.logo_key,"
-          + "s.status FROM partner_stores s JOIN categories k ON k.id=s.category_id"
+          + "s.pending_logo_key,s.logo_review_status,s.logo_review_reason,s.instagram_url,s.facebook_url,"
+          + "s.website_url,s.status FROM partner_stores s JOIN categories k ON k.id=s.category_id"
           + " JOIN cities c ON c.id=s.city_id JOIN addresses a ON a.id=s.address_id ";
   /**
    * The public directory's store read, up to and including the visibility rule: an active store of an active partner.
@@ -32,7 +33,8 @@ public final class PartnerRepository {
   private static final String DIRECTORY_SELECT =
       "SELECT s.id,s.partner_id,s.name,s.category_id,k.name,p.minimum_discount_percent,"
           + "p.tier,p.tier_until,p.tier_since,s.contact_phone,s.city_id,c.name,a.name,"
-          + "s.address_details,s.latitude,s.longitude,s.description,p.contact_phone FROM partner_stores s"
+          + "s.address_details,s.latitude,s.longitude,s.description,p.contact_phone,s.logo_key,s.instagram_url,"
+          + "s.facebook_url,s.website_url FROM partner_stores s"
           + " JOIN partner_owners p ON p.id=s.partner_id JOIN categories k ON k.id=s.category_id"
           + " JOIN cities c ON c.id=s.city_id JOIN addresses a ON a.id=s.address_id"
           + " WHERE s.status='ACTIVE' AND p.status='ACTIVE'";
@@ -174,6 +176,15 @@ public final class PartnerRepository {
    */
   public List<OwnerListing> ownerPage(
       String search, Collection<UUID> matchingAccounts, String status, int offset, int limit) {
+    return ownerPage(search, matchingAccounts, status, null, offset, limit);
+  }
+
+  /**
+   * As above; {@code logoReview} (NONE, PENDING, APPROVED or REJECTED) keeps only the partners with at least one store
+   * in that logo review state, so administration finds the logos waiting for it with PENDING.
+   */
+  public List<OwnerListing> ownerPage(
+      String search, Collection<UUID> matchingAccounts, String status, String logoReview, int offset, int limit) {
     var sql =
         new StringBuilder(
             "SELECT p.id,p.account_id,p.status,p.minimum_discount_percent,"
@@ -187,6 +198,10 @@ public final class PartnerRepository {
     if (status != null) {
       where.add("p.status=?");
       args.add(status);
+    }
+    if (logoReview != null) {
+      where.add("EXISTS (SELECT 1 FROM partner_stores s WHERE s.partner_id=p.id AND s.logo_review_status=?)");
+      args.add(logoReview);
     }
     if (search != null) {
       var match = new StringBuilder();
@@ -238,8 +253,8 @@ public final class PartnerRepository {
   public void insertStore(UUID id, UUID partner, StoreData d, String status, Instant now) {
     jdbc.update(
         "INSERT INTO partner_stores(id,partner_id,name,category_id,city_id,address_id,"
-            + "address_details,contact_phone,latitude,longitude,description,status,created_at)"
-            + " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            + "address_details,contact_phone,latitude,longitude,description,instagram_url,facebook_url,website_url,"
+            + "status,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,NULLIF(?,''),NULLIF(?,''),NULLIF(?,''),?,?)",
         id.toString(),
         partner.toString(),
         d.name(),
@@ -251,6 +266,9 @@ public final class PartnerRepository {
         d.latitude(),
         d.longitude(),
         d.description(),
+        d.instagramUrl(),
+        d.facebookUrl(),
+        d.websiteUrl(),
         status,
         Timestamp.from(now));
   }
@@ -258,7 +276,11 @@ public final class PartnerRepository {
   public void updateStore(UUID id, StoreData d) {
     jdbc.update(
         "UPDATE partner_stores SET name=?,category_id=?,city_id=?,address_id=?,address_details=?,"
-            + "contact_phone=?,latitude=?,longitude=?,description=? WHERE id=?",
+            + "contact_phone=?,latitude=?,longitude=?,description=?,"
+            // A link that was not sent (null) stays; an empty one clears it.
+            + "instagram_url=CASE WHEN ?::text IS NULL THEN instagram_url ELSE NULLIF(?::text,'') END,"
+            + "facebook_url=CASE WHEN ?::text IS NULL THEN facebook_url ELSE NULLIF(?::text,'') END,"
+            + "website_url=CASE WHEN ?::text IS NULL THEN website_url ELSE NULLIF(?::text,'') END WHERE id=?",
         d.name(),
         d.categoryId().toString(),
         d.cityId().toString(),
@@ -268,6 +290,12 @@ public final class PartnerRepository {
         d.latitude(),
         d.longitude(),
         d.description(),
+        d.instagramUrl(),
+        d.instagramUrl(),
+        d.facebookUrl(),
+        d.facebookUrl(),
+        d.websiteUrl(),
+        d.websiteUrl(),
         id.toString());
   }
 
@@ -285,6 +313,32 @@ public final class PartnerRepository {
             partner.toString())
         .stream()
         .findFirst();
+  }
+
+  // ---- store logos (owner decision 2026-12-23: a new logo is public only after administration approves it) ----
+
+  /** Locks the store and reads its logo state; with {@code partner} only when the store belongs to that partner. */
+  public Optional<StoreLogoState> lockStoreLogo(UUID store, UUID partner) {
+    return jdbc.query(
+            "SELECT logo_key,pending_logo_key,logo_review_status,logo_review_reason,name,status FROM partner_stores"
+                + " WHERE id=?" + (partner == null ? "" : " AND partner_id=?") + " FOR UPDATE",
+            (r, i) -> new StoreLogoState(r.getString(1), r.getString(2), r.getString(3), r.getString(4),
+                r.getString(5), r.getString(6)),
+            partner == null ? new Object[] {store.toString()} : new Object[] {store.toString(), partner.toString()})
+        .stream().findFirst();
+  }
+
+  /** The new logo waits for administration; a refusal note is cleared. The approved logo is not touched. */
+  public void submitLogo(UUID store, String pendingKey, Instant now) {
+    jdbc.update("UPDATE partner_stores SET pending_logo_key=?,logo_review_status='PENDING',logo_review_reason=NULL,"
+        + "logo_submitted_at=? WHERE id=?", pendingKey, Timestamp.from(now), store.toString());
+  }
+
+  /** Writes the whole logo state (the service has decided it under the row lock). */
+  public void setLogoState(UUID store, String logoKey, String pendingKey, String status, String reason, Instant now) {
+    jdbc.update("UPDATE partner_stores SET logo_key=?,pending_logo_key=?,logo_review_status=?,logo_review_reason=?,"
+            + "logo_reviewed_at=? WHERE id=?", logoKey, pendingKey, status, reason, Timestamp.from(now),
+        store.toString());
   }
 
   public void setStoreStatus(UUID id, String status) {
@@ -336,7 +390,8 @@ public final class PartnerRepository {
         + " ON p.id=s.partner_id WHERE s.status='ACTIVE' AND p.status='ACTIVE'" + filter, args);
     return jdbc.query(
         "SELECT s.id,s.name,k.name,p.minimum_discount_percent,s.contact_phone,s.city_id,c.name,"
-            + "a.name,s.address_details,s.latitude,s.longitude,s.description FROM partner_stores s"
+            + "a.name,s.address_details,s.latitude,s.longitude,s.description,s.logo_key,s.instagram_url,s.facebook_url,"
+            + "s.website_url FROM partner_stores s"
             + " JOIN partner_owners p ON p.id=s.partner_id JOIN categories k ON k.id=s.category_id"
             + " JOIN cities c ON c.id=s.city_id JOIN addresses a ON a.id=s.address_id"
             + " WHERE s.status='ACTIVE' AND p.status='ACTIVE'" + filter + " ORDER BY k.name,s.name,s.id",
@@ -345,7 +400,7 @@ public final class PartnerRepository {
           return new PublicStore(id, r.getString(2), r.getString(3), r.getBigDecimal(4),
               r.getString(5), UUID.fromString(r.getString(6)), r.getString(7), r.getString(8),
               r.getString(9), r.getBigDecimal(10), r.getBigDecimal(11), r.getString(12),
-              hours.getOrDefault(id, List.of()));
+              hours.getOrDefault(id, List.of()), r.getString(13), r.getString(14), r.getString(15), r.getString(16));
         },
         args);
   }
@@ -416,7 +471,11 @@ public final class PartnerRepository {
         r.getBigDecimal(15),
         r.getBigDecimal(16),
         r.getString(17),
-        r.getString(18));
+        r.getString(18),
+        r.getString(19),
+        r.getString(20),
+        r.getString(21),
+        r.getString(22));
   }
 
   /** Weekly hours of the given stores, in one query. */
@@ -458,6 +517,12 @@ public final class PartnerRepository {
         r.getString(13),
         r.getString(14),
         r.getString(15),
+        r.getString(16),
+        r.getString(17),
+        r.getString(18),
+        r.getString(19),
+        r.getString(20),
+        r.getString(21),
         hours.getOrDefault(id, List.of()));
   }
 

@@ -504,7 +504,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       // A family member's points are the holder's whole
                       // balance, never «my points».
                       label: family
-                          ? JovxFamilyStrings.pointsBalanceLabel
+                          ? JovxFamilyStrings.holderBalanceLabel
                           : 'نقاطك',
                       value: JovxCurrency.formatNumber(
                         controller.pointsBalance,
@@ -517,6 +517,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ],
                 ),
+                if (family) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    JovxFamilyStrings.pointsGoToHolder,
+                    key: const Key('profile-points-holder-note'),
+                    textAlign: TextAlign.center,
+                    style: JovxTypography.caption.copyWith(
+                      color: jovxBrandCream,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

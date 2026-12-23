@@ -76,9 +76,14 @@ public class PartnerManagementController {
       @RequestParam(required = false) @Size(max = 100) String q,
       @RequestParam(required = false) @Pattern(regexp = "PENDING|ACTIVE|SUSPENDED|TERMINATED")
           String status,
+      @RequestParam(required = false)
+          @Pattern(regexp = "NONE|PENDING|APPROVED|REJECTED")
+          @io.swagger.v3.oas.annotations.Parameter(description = "Only partners with at least one store whose logo is in"
+              + " this review state; PENDING lists the logos waiting for administration.")
+          String logoReview,
       @RequestParam(defaultValue = "0") @Min(0) int offset,
       @RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit) {
-    return partners.list(id(actor), sid(actor), q, status, offset, limit);
+    return partners.list(id(actor), sid(actor), q, status, logoReview, offset, limit);
   }
 
   @GetMapping("/api/v1/admin/partners/{partnerId}")

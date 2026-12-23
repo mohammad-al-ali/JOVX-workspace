@@ -18,7 +18,7 @@ class ModularArchitectureTest {
         new ClassFileImporter().importPackages("com.jovx.api");
 
     /** Business modules that follow controller/service/repository/model/dto layering. */
-    private static final List<String> MODULES = List.of("partners", "membership", "points", "releases", "wallets", "catalog", "sales", "notifications", "legal", "accountdeletion", "mediacleanup", "support", "ratings", "ads");
+    private static final List<String> MODULES = List.of("partners", "membership", "points", "releases", "wallets", "catalog", "sales", "notifications", "legal", "accountdeletion", "mediacleanup", "support", "ratings", "ads", "rewards");
 
     /** The only endpoints reachable without a role/permission check (decided by the product owner). */
     private static final Set<String> PUBLIC_OR_SESSION_ONLY = Set.of(
@@ -32,6 +32,8 @@ class ModularArchitectureTest {
         "PublicPartnerController#stores", "PublicPartnerController#store", "PublicPartnerController#featuredPartners",
         // Store categories of the member app and their icons: public like the stores list (owner decision 2026-12-04).
         "PublicPartnerController#publicStoreCategories", "PublicPartnerController#storeCategoryIcon",
+        // Development-only store logo images, public like the category icons (owner decision 2026-12-23).
+        "PublicPartnerController#storeLogo",
         // A partner's ratings (with the raters' names) and the reasons list: public like the stores list (owner decision 2026-12-04).
         "PublicRatingController#publicPartnerRatings", "PublicRatingController#publicRatingReasons",
         // The staff WhatsApp number for "how do I get a card": a visitor has no session (owner decision 2026-12-19).
@@ -43,7 +45,10 @@ class ModularArchitectureTest {
         // Home "Biggest discounts": public like the catalog (owner decision 2026-11-30).
         "TopDiscountController#topDiscounts",
         // Ad places and their view/click counts, public for guests (owner decisions 2026-12-04).
-        "PublicAdsController#publicAds", "PublicAdsController#recordAdEvent", "PublicAdsController#adImage");
+        "PublicAdsController#publicAds", "PublicAdsController#recordAdEvent", "PublicAdsController#adImage",
+        // The administration's points store, visible to guests (owner decisions 2026-12-18).
+        "PublicRewardsController#publicRewardProducts", "PublicRewardsController#publicRewardProduct",
+        "PublicRewardsController#rewardImage");
 
     @Test void everyModuleKeepsSqlInRepositoriesAndTransportOutOfModels() {
         for (String m : MODULES) {

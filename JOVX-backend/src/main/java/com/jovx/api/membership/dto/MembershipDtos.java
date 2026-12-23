@@ -159,8 +159,11 @@ public final class MembershipDtos {
     }
   }
 
-  /** The PIN is never returned: the holder who chose it hands it over. */
-  public record FamilyAccountView(UUID id, String name, String phone, Instant createdAt) {
+  /**
+   * The PIN is never returned: the holder who chose it hands it over. pointsEarned: the points this account's
+   * own purchases credited to the holder's balance, cancelled sales excluded (0 without purchases).
+   */
+  public record FamilyAccountView(UUID id, String name, String phone, Instant createdAt, long pointsEarned) {
     @Override
     public String toString() {
       return "FamilyAccountView[id=" + id + ", redacted]";

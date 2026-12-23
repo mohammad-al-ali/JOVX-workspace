@@ -22,6 +22,8 @@ public interface Notifier {
   String WALLET_REQUEST_RESULT = "WALLET_REQUEST_RESULT";
   /** Partner: a product was approved, rejected or hidden. data: productId. */
   String PRODUCT_REVIEWED = "PRODUCT_REVIEWED";
+  /** Partner (owner): administration approved or rejected a store's new logo. data: storeId. */
+  String STORE_LOGO_REVIEWED = "STORE_LOGO_REVIEWED";
   /** Partner: a message from administration. data: messageId. */
   String ADMIN_MESSAGE = "ADMIN_MESSAGE";
   /** Member: a membership was sold or renewed. */
@@ -40,6 +42,17 @@ public interface Notifier {
 
   /** Member or family account: a phone was enrolled for offline card codes. */
   String OFFLINE_DEVICE_ENROLLED = "OFFLINE_DEVICE_ENROLLED";
+
+  /** Member (card holder): a points store reservation was made; names the pickup place and the last day. data: reservationId. */
+  String REWARD_RESERVED = "REWARD_RESERVED";
+  /** Member: one reminder, three days before the last day to collect a reservation. data: reservationId. */
+  String REWARD_REMINDER = "REWARD_REMINDER";
+  /** Member: the collection period ended; the piece went back to the store and the points are not returned. data: reservationId. */
+  String REWARD_EXPIRED = "REWARD_EXPIRED";
+  /** Member: staff handed the reservation over. data: reservationId. */
+  String REWARD_DELIVERED = "REWARD_DELIVERED";
+  /** Member: administration cancelled the reservation and returned the points. data: reservationId. */
+  String REWARD_CANCELLED = "REWARD_CANCELLED";
 
   /** Administration (support.manage): a member wrote in a ticket. data: ticketId. */
   String ADMIN_SUPPORT_MESSAGE = "ADMIN_SUPPORT_MESSAGE";

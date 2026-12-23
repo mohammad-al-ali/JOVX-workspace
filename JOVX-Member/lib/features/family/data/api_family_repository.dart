@@ -70,7 +70,8 @@ final class ApiFamilyRepository implements FamilyRepository {
       _call(() => _client.familyAccountController.removeFamilyAccount(accountId: accountId));
 
   FamilyAccount _account(spring.FamilyAccountView v) =>
-      FamilyAccount(id: v.id ?? '', name: v.name ?? '', phone: v.phone ?? '', createdAt: v.createdAt?.toLocal());
+      FamilyAccount(id: v.id ?? '', name: v.name ?? '', phone: v.phone ?? '', createdAt: v.createdAt?.toLocal(),
+          pointsEarned: v.pointsEarned);
 
   Future<T> _call<T>(Future<T> Function() request) async {
     if (await _sessions.readMember() == null) throw JovxApiException('AUTH_REQUIRED');
