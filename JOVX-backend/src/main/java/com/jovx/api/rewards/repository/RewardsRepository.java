@@ -14,7 +14,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /**
- * Points store tables only (V43). Every time is UTC; days are Damascus calendar days computed by the caller.
+ * Points store tables only (V44). Every time is UTC; days are Damascus calendar days computed by the caller.
  *
  * <p><b>Lock order of the module.</b> Every flow takes the locks it needs in this order and never goes back up:
  * <ol>

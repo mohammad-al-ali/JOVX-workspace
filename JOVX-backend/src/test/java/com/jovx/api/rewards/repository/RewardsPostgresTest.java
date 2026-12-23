@@ -23,9 +23,9 @@ import org.springframework.jdbc.support.JdbcTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * The points store SQL (V43 and {@link RewardsRepository}) on the isolated local PostgreSQL used by PartnerJourneyTest: a
+ * The points store SQL (V44 and {@link RewardsRepository}) on the isolated local PostgreSQL used by PartnerJourneyTest: a
  * fresh database migrated from V1, dropped afterwards. Skipped without JOVX_POSTGRES_TEST_ADMIN_PASSWORD_FILE (CI,
- * cloud). It needs {@code V43__rewards_store.sql} (the owner renames the .pending file) to be on the classpath.
+ * cloud). It needs {@code V44__rewards_store.sql} (the owner renames the .pending file) to be on the classpath.
  */
 @EnabledIfEnvironmentVariable(named = "JOVX_POSTGRES_TEST_ADMIN_PASSWORD_FILE", matches = ".+")
 class RewardsPostgresTest {
