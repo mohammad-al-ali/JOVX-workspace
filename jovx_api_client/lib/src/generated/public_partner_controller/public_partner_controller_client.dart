@@ -277,6 +277,47 @@ abstract class PublicPartnerControllerClient {
         .toList();
   }
 
+  Future<String> storeLogo({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String storeId,
+    required String file,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(storeId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(file))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/v1/public/images/store-logos/" +
+          Uri.encodeComponent(storeId) +
+          "/" +
+          Uri.encodeComponent(file),
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return response.data as String;
+  }
+
   Future<String> storeCategoryIcon({
     Map<String, Object?> extra = const {
       "openapi.servers": [

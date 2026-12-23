@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show FormData, MultipartFile;
 import 'package:jovx_api_client/jovx_api_client.dart' as spring;
 
 import '../../../core/network/api_error_bridge.dart';
@@ -5,7 +6,7 @@ import '../../../core/network/api_providers.dart';
 import '../domain/partner_store_repository.dart';
 
 /// [PartnerStoreRepository] on the Spring API with the partner's session:
-/// `GET /partner/profile`, `GET /reference-data`, `PUT /partner/stores/{id}` and `/hours`.
+/// `GET /partner/profile`, `GET /reference-data`, `PUT /partner/stores/{id}`, `/hours` and `/logo`.
 final class ApiPartnerStoreRepository implements PartnerStoreRepository {
   ApiPartnerStoreRepository({spring.JovxApi? api}) : _injectedApi = api;
 
@@ -57,8 +58,35 @@ final class ApiPartnerStoreRepository implements PartnerStoreRepository {
           description: _blankToNull(d.description),
           latitude: d.latitude,
           longitude: d.longitude,
+          // Blank clears the link on the server (null would keep the stored one).
+          instagramUrl: d.instagramUrl.trim(),
+          facebookUrl: d.facebookUrl.trim(),
+          websiteUrl: d.websiteUrl.trim(),
         ),
       );
+    } catch (error) {
+      throw legacyApiException(error);
+    }
+  }
+
+  @override
+  Future<PartnerStoreLogo> uploadLogo(String storeId, String filePath) async {
+    try {
+      final view = await _api.storeLogoController.uploadStoreLogo(
+        storeId: storeId,
+        body: FormData.fromMap({'file': await MultipartFile.fromFile(filePath)}),
+      );
+      return logoFromView(view.logoUrl, view.pendingLogoUrl, view.logoReviewStatus?.toJson(), view.logoReviewReason);
+    } catch (error) {
+      throw legacyApiException(error);
+    }
+  }
+
+  @override
+  Future<PartnerStoreLogo> removeLogo(String storeId) async {
+    try {
+      final view = await _api.storeLogoController.removeStoreLogo(storeId: storeId);
+      return logoFromView(view.logoUrl, view.pendingLogoUrl, view.logoReviewStatus?.toJson(), view.logoReviewReason);
     } catch (error) {
       throw legacyApiException(error);
     }
@@ -92,6 +120,19 @@ final class ApiPartnerStoreRepository implements PartnerStoreRepository {
   }
 }
 
+/// The server's logo fields as the app's [PartnerStoreLogo]; an unknown status reads as none.
+PartnerStoreLogo logoFromView(String? logoUrl, String? pendingLogoUrl, String? status, String? reason) => PartnerStoreLogo(
+  logoUrl: logoUrl,
+  pendingLogoUrl: pendingLogoUrl,
+  status: switch (status) {
+    'PENDING' => PartnerLogoStatus.pending,
+    'APPROVED' => PartnerLogoStatus.approved,
+    'REJECTED' => PartnerLogoStatus.rejected,
+    _ => PartnerLogoStatus.none,
+  },
+  reason: (reason ?? '').trim(),
+);
+
 /// "09:00:00" and "09:00" both become "09:00".
 String? _hhmm(String? v) => v == null || v.length < 5 ? null : v.substring(0, 5);
 
@@ -108,6 +149,10 @@ PartnerStore storeFromDetail(spring.StoreDetail s) => PartnerStore(
   contactPhone: (s.contactPhone ?? '').trim(),
   description: (s.description ?? '').trim(),
   status: s.status ?? '',
+  logo: logoFromView(s.logoUrl, s.pendingLogoUrl, s.logoReviewStatus?.toJson(), s.logoReviewReason),
+  instagramUrl: (s.instagramUrl ?? '').trim(),
+  facebookUrl: (s.facebookUrl ?? '').trim(),
+  websiteUrl: (s.websiteUrl ?? '').trim(),
   latitude: s.latitude?.toDouble(),
   longitude: s.longitude?.toDouble(),
   hours: [

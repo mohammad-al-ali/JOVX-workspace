@@ -44,6 +44,15 @@ class const PublicStoreItem({
   /// The partner's own contact phone in E.164 form, ready for https://wa.me/ (without the plus). Null when the partner has none. Never the partner's login phone and not the store's contactPhone.
   @JsonKey(includeIfNull: false) final String? whatsappPhone,
 
+  /// The store's Instagram link; null when it has none.
+  @JsonKey(includeIfNull: false) final String? instagramUrl,
+
+  /// The store's Facebook link; null when it has none.
+  @JsonKey(includeIfNull: false) final String? facebookUrl,
+
+  /// The store's website; null when it has none.
+  @JsonKey(includeIfNull: false) final String? websiteUrl,
+
   @JsonKey(disallowNullValue: true, includeIfNull: false) final String? cityId,
 
   @JsonKey(disallowNullValue: true, includeIfNull: false)
@@ -102,6 +111,9 @@ class const PublicStoreItem({
     "logoUrl",
     "contactPhone",
     "whatsappPhone",
+    "instagramUrl",
+    "facebookUrl",
+    "websiteUrl",
     "cityId",
     "cityName",
     "addressName",

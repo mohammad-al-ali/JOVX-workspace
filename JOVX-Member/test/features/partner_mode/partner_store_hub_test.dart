@@ -23,6 +23,10 @@ class _Stores implements PartnerStoreRepository {
   Future<void> save(String storeId, PartnerStoreDraft draft) async {}
   @override
   Future<void> saveHours(String storeId, List<PartnerDayHours> days) async {}
+  @override
+  Future<PartnerStoreLogo> uploadLogo(String storeId, String filePath) async => const PartnerStoreLogo();
+  @override
+  Future<PartnerStoreLogo> removeLogo(String storeId) async => const PartnerStoreLogo();
 }
 
 PartnerStore _store({bool located = false}) => PartnerStore(

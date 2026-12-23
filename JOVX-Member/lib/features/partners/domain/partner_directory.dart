@@ -35,6 +35,11 @@ class DirectoryStore {
   final String whatsappPhone;
   final String description;
   final String? logoUrl;
+
+  /// The store's own links, empty when it gave none. The server checks them.
+  final String instagramUrl;
+  final String facebookUrl;
+  final String websiteUrl;
   final double? latitude;
   final double? longitude;
 
@@ -62,6 +67,9 @@ class DirectoryStore {
     this.whatsappPhone = '',
     this.description = '',
     this.logoUrl,
+    this.instagramUrl = '',
+    this.facebookUrl = '',
+    this.websiteUrl = '',
     this.latitude,
     this.longitude,
     this.distanceMeters,
@@ -309,11 +317,13 @@ List<DirectoryEntry> directoryEntries(
   // Cards whose stores belong to more than one Spring partner.
   final mixed = <String>{};
   for (final store in stores) {
-    final partner =
-        byBranch[store.id] ??
-        byId[store.id] ??
-        byName[_nameKey(store.name)] ??
-        _fromStore(store);
+    final partner = _withStoreFields(
+      byBranch[store.id] ??
+          byId[store.id] ??
+          byName[_nameKey(store.name)] ??
+          _fromStore(store),
+      store,
+    );
     final earlier = entries[partner.id];
     if (earlier == null) {
       entries[partner.id] = DirectoryEntry(
@@ -360,6 +370,20 @@ List<DirectoryEntry> directoryEntries(
   return entries.values.toList(growable: false);
 }
 
+/// The store's own logo and links win over the old catalog's whenever the server has them.
+PartnerSummary _withStoreFields(PartnerSummary partner, DirectoryStore store) {
+  final logo = store.logoUrl?.trim() ?? '';
+  if (logo.isEmpty && store.instagramUrl.isEmpty && store.facebookUrl.isEmpty && store.websiteUrl.isEmpty) {
+    return partner;
+  }
+  return partner.copyWith(
+    imageUrl: logo.isEmpty ? null : logo,
+    instagramUrl: store.instagramUrl.isEmpty ? null : store.instagramUrl,
+    facebookUrl: store.facebookUrl.isEmpty ? null : store.facebookUrl,
+    websiteUrl: store.websiteUrl.isEmpty ? null : store.websiteUrl,
+  );
+}
+
 String _nameKey(String name) => name.trim().toLowerCase();
 
 PartnerSummary _fromStore(DirectoryStore store) => PartnerSummary(
@@ -370,6 +394,9 @@ PartnerSummary _fromStore(DirectoryStore store) => PartnerSummary(
   discount: store.discountPercent,
   defaultDiscount: store.discountPercent,
   imageUrl: store.logoUrl ?? '',
+  instagramUrl: store.instagramUrl,
+  facebookUrl: store.facebookUrl,
+  websiteUrl: store.websiteUrl,
   description: store.description,
   location: [
     store.cityName,

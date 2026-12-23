@@ -19,6 +19,9 @@ class _FakeStores implements PartnerStoreRepository {
   double? lng;
   final saves = <PartnerStoreDraft>[];
   final weeks = <List<PartnerDayHours>>[];
+  PartnerStoreLogo logo = const PartnerStoreLogo();
+  String instagram = '';
+  final uploads = <String>[];
 
   @override
   Future<List<PartnerStore>> stores() async => [
@@ -38,6 +41,8 @@ class _FakeStores implements PartnerStoreRepository {
       hours: hours,
       latitude: lat,
       longitude: lng,
+      logo: logo,
+      instagramUrl: instagram,
     ),
   ];
 
@@ -53,6 +58,7 @@ class _FakeStores implements PartnerStoreRepository {
     final e = refuse;
     if (e != null) throw e;
     saves.add(draft);
+    instagram = draft.instagramUrl;
     name = draft.name.trim();
     lat = draft.latitude;
     lng = draft.longitude;
@@ -64,6 +70,37 @@ class _FakeStores implements PartnerStoreRepository {
     if (e != null) throw e;
     weeks.add(days);
     hours = days;
+  }
+
+  /// Like the server: a new logo waits for administration and the approved one stays public.
+  @override
+  Future<PartnerStoreLogo> uploadLogo(String storeId, String filePath) async {
+    final e = refuse;
+    if (e != null) throw e;
+    uploads.add(filePath);
+    return logo = PartnerStoreLogo(
+      logoUrl: logo.logoUrl,
+      pendingLogoUrl: 'https://img.test/pending.jpg',
+      status: PartnerLogoStatus.pending,
+    );
+  }
+
+  /// One step per call, newest first: a waiting logo, a refusal note, the approved logo.
+  @override
+  Future<PartnerStoreLogo> removeLogo(String storeId) async {
+    if (logo.pendingLogoUrl != null) {
+      return logo = PartnerStoreLogo(
+        logoUrl: logo.logoUrl,
+        status: logo.logoUrl == null ? PartnerLogoStatus.none : PartnerLogoStatus.approved,
+      );
+    }
+    if (logo.status == PartnerLogoStatus.rejected) {
+      return logo = PartnerStoreLogo(
+        logoUrl: logo.logoUrl,
+        status: logo.logoUrl == null ? PartnerLogoStatus.none : PartnerLogoStatus.approved,
+      );
+    }
+    return logo = const PartnerStoreLogo();
   }
 }
 
@@ -97,6 +134,30 @@ void main() {
     expect(s.hours.last.closed, isTrue);
   });
 
+  test('the logo state and the links are carried over; an unknown status reads as none', () {
+    final s = storeFromDetail(
+      spring.StoreDetail(
+        id: 's1',
+        name: 'متجر',
+        logoUrl: 'https://img.test/a.jpg',
+        pendingLogoUrl: 'https://img.test/b.jpg',
+        logoReviewStatus: spring.StoreDetailLogoReviewStatus.fromJson('PENDING'),
+        logoReviewReason: ' ',
+        instagramUrl: ' https://instagram.com/x ',
+        websiteUrl: 'https://x.sy',
+      ),
+    );
+    expect(s.logo.status, PartnerLogoStatus.pending);
+    expect(s.logo.logoUrl, 'https://img.test/a.jpg');
+    expect(s.logo.pendingLogoUrl, 'https://img.test/b.jpg');
+    expect(s.logo.reason, isEmpty);
+    expect(s.instagramUrl, 'https://instagram.com/x');
+    expect(s.facebookUrl, isEmpty);
+    expect(s.websiteUrl, 'https://x.sy');
+    expect(storeFromDetail(const spring.StoreDetail(id: 's2')).logo.status, PartnerLogoStatus.none);
+    expect(logoFromView(null, null, 'SOMETHING_NEW', null).status, PartnerLogoStatus.none);
+  });
+
   group('PartnerStoreController', () {
     test('a save is sent, then the stores are read again', () async {
       final repo = _FakeStores();
@@ -124,7 +185,12 @@ void main() {
   });
 
   group('«متجري»', () {
-    Future<_FakeStores> open(WidgetTester tester, _FakeStores repo, {bool locationFails = false}) async {
+    Future<_FakeStores> open(
+      WidgetTester tester,
+      _FakeStores repo, {
+      bool locationFails = false,
+      Future<String?> Function()? pick,
+    }) async {
       await tester.binding.setSurfaceSize(const Size(390, 1400));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final c = PartnerStoreController(repository: repo)..load();
@@ -135,6 +201,7 @@ void main() {
             textDirection: TextDirection.rtl,
             child: PartnerMyStoreScreen(
               controller: c,
+              pickImage: pick,
               locate: () async {
                 if (locationFails) throw StateError('no gps');
                 return (latitude: 33.51, longitude: 36.29);
@@ -180,6 +247,82 @@ void main() {
       expect(repo.saves.single.longitude, 36.29);
       expect(find.text('متجر الأمل الجديد'), findsOneWidget);
       expect(find.text(JovxPartnerStoreStrings.saved), findsOneWidget);
+    });
+
+    testWidgets('logo: a picked picture waits for review and the approved one stays; it can be cancelled', (tester) async {
+      final repo = _FakeStores()..logo = const PartnerStoreLogo(logoUrl: 'https://img.test/old.jpg', status: PartnerLogoStatus.approved);
+      await open(tester, repo, pick: () async => '/tmp/logo.png');
+      expect(find.byKey(const Key('store-logo-card')), findsOneWidget);
+      expect(find.text(JovxPartnerStoreStrings.logoPendingPill), findsNothing);
+
+      await tester.tap(find.byKey(const Key('store-logo-pick')));
+      await tester.pumpAndSettle();
+      expect(repo.uploads, ['/tmp/logo.png']);
+      expect(find.text(JovxPartnerStoreStrings.logoPendingPill), findsOneWidget);
+      expect(find.text(JovxPartnerStoreStrings.logoPendingNote), findsOneWidget, reason: 'the old logo stays public');
+      expect(repo.logo.logoUrl, 'https://img.test/old.jpg');
+
+      // Remove asks first, then cancels only the waiting one.
+      await tester.tap(find.byKey(const Key('store-logo-remove')));
+      await tester.pumpAndSettle();
+      expect(find.text(JovxPartnerStoreStrings.logoRemovePending), findsOneWidget);
+      await tester.tap(find.byKey(const Key('store-logo-confirm')));
+      await tester.pumpAndSettle();
+      expect(find.text(JovxPartnerStoreStrings.logoPendingPill), findsNothing);
+      expect(repo.logo.logoUrl, 'https://img.test/old.jpg');
+    });
+
+    testWidgets('logo: a refusal shows the administration\'s reason; a store without a logo is told so', (tester) async {
+      final repo = _FakeStores()..logo = const PartnerStoreLogo(status: PartnerLogoStatus.rejected, reason: 'الصورة غير واضحة');
+      await open(tester, repo, pick: () async => null);
+      expect(find.text(JovxPartnerStoreStrings.logoRejectedPill), findsOneWidget);
+      expect(
+        find.textContaining(JovxPartnerStoreStrings.logoRejectedReason('الصورة غير واضحة')),
+        findsOneWidget,
+      );
+
+      final none = _FakeStores();
+      await open(tester, none, pick: () async => null);
+      await tester.pumpAndSettle();
+      expect(find.text(JovxPartnerStoreStrings.logoNone), findsOneWidget);
+      expect(find.byKey(const Key('store-logo-remove')), findsNothing);
+      await tester.tap(find.byKey(const Key('store-logo-pick')));
+      await tester.pumpAndSettle();
+      expect(none.uploads, isEmpty, reason: 'a cancelled picker sends nothing');
+    });
+
+    testWidgets('logo: the server\'s refusal is said in Arabic and nothing changes', (tester) async {
+      final repo = _FakeStores(refuse: JovxApiException('IMAGE_TOO_LARGE', status: 400));
+      await open(tester, repo, pick: () async => '/tmp/big.png');
+      await tester.tap(find.byKey(const Key('store-logo-pick')));
+      await tester.pumpAndSettle();
+      expect(find.text(JovxPartnerStoreStrings.errors['IMAGE_TOO_LARGE']!), findsOneWidget);
+      expect(find.text(JovxPartnerStoreStrings.logoPendingPill), findsNothing);
+    });
+
+    testWidgets('links: typed addresses are sent, a cleared one is sent blank, a bad one is refused in Arabic', (tester) async {
+      final repo = await open(tester, _FakeStores()..instagram = 'https://instagram.com/old');
+      await tester.tap(find.byKey(const ValueKey('store-edit-s1')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('store-instagram')));
+      expect(tester.widget<TextField>(find.byKey(const Key('store-instagram'))).controller!.text, 'https://instagram.com/old');
+      await tester.enterText(find.byKey(const Key('store-instagram')), '');
+      await tester.enterText(find.byKey(const Key('store-website')), ' https://amal.sy ');
+      await tester.ensureVisible(find.byKey(const Key('store-save')));
+      await tester.tap(find.byKey(const Key('store-save')));
+      await tester.pumpAndSettle();
+      expect(repo.saves.single.instagramUrl, isEmpty, reason: 'blank clears it on the server');
+      expect(repo.saves.single.websiteUrl, ' https://amal.sy ', reason: 'the repository trims, the form sends what was typed');
+
+      final refused = await open(tester, _FakeStores(refuse: JovxApiException('INVALID_INSTAGRAM_URL', status: 400)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('store-edit-s1')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('store-save')));
+      await tester.tap(find.byKey(const Key('store-save')));
+      await tester.pumpAndSettle();
+      expect(find.text(JovxPartnerStoreStrings.errors['INVALID_INSTAGRAM_URL']!), findsOneWidget);
+      expect(refused.saves, isEmpty);
     });
 
     testWidgets('edit: a failed position is explained and nothing is invented', (tester) async {

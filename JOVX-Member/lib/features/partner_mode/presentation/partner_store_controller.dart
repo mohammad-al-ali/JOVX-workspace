@@ -42,6 +42,18 @@ class PartnerStoreController extends ChangeNotifier {
     await load();
   }
 
+  /// Sends a new logo, then reads the stores again. Throws the server's refusal.
+  Future<void> uploadLogo(String storeId, String filePath) async {
+    await repository.uploadLogo(storeId, filePath);
+    await load();
+  }
+
+  /// Removes one step of the logo (see [PartnerStoreRepository.removeLogo]), then reads again.
+  Future<void> removeLogo(String storeId) async {
+    await repository.removeLogo(storeId);
+    await load();
+  }
+
   Future<void> saveHours(String storeId, List<PartnerDayHours> days) async {
     await repository.saveHours(storeId, days);
     await load();

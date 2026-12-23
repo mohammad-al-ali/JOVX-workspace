@@ -1135,6 +1135,33 @@ void main() {
       expect(entries[1].partner.branches.single.latitude, 33.5);
     });
 
+    test('the store\'s own logo and links win over the old catalog\'s; empty ones keep it', () {
+      final withOwn = DirectoryStore(
+        id: 's1',
+        name: 'متجر s1',
+        logoUrl: 'https://img.test/spring.jpg',
+        instagramUrl: 'https://instagram.com/amal',
+        websiteUrl: 'https://amal.sy',
+      );
+      final entries = directoryEntries(
+        [withOwn, _store('s2')],
+        [
+          _legacy('p1', 'مطعم', branches: ['s1']),
+          _legacy('p2', 'مطعم 2', branches: ['s2']),
+        ],
+      );
+      expect(entries[0].partner.imageUrl, 'https://img.test/spring.jpg');
+      expect(entries[0].partner.instagramUrl, 'https://instagram.com/amal');
+      expect(entries[0].partner.facebookUrl, isEmpty);
+      expect(entries[0].partner.websiteUrl, 'https://amal.sy');
+      // A store that has none leaves the old catalog's picture alone.
+      expect(entries[1].partner.imageUrl, 'https://example.test/p2.jpg');
+      // Without an old partner the card is built from the store, links included.
+      final alone = directoryEntries([withOwn], const []);
+      expect(alone.single.partner.imageUrl, 'https://img.test/spring.jpg');
+      expect(alone.single.partner.websiteUrl, 'https://amal.sy');
+    });
+
     test('stores of one partner become one entry at the nearest distance', () {
       final entries = directoryEntries(
         [_store('s1', distance: 4000), _store('s2', distance: 900)],
