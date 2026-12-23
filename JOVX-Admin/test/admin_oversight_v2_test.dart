@@ -47,7 +47,6 @@ void main() {
       },
     ],
   };
-
   group('Oversight record filters', () {
     test('transaction search and reversal filter use loaded rows only', () {
       final rows = List<Map<String, dynamic>>.from(

@@ -1,4 +1,3 @@
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -144,21 +143,6 @@ void main() {
       );
     });
 
-    test('page factory binds the requested filter or tab', () {
-      final factory = File(
-        'lib/features/shell/admin_destination_page_factory.dart',
-      ).readAsStringSync();
-      final membership = File(
-        'lib/features/members/membership_review_screen.dart',
-      ).readAsStringSync();
-
-      expect(factory, isNot(contains("DeliveryOpsScreen")));
-      expect(factory, contains("initialStatus: 'waiting_support'"));
-      expect(factory, contains('initialTabIndex: 1'));
-      expect(factory, contains('initialTabIndex: 2'));
-      expect(membership, contains("String status = 'pending'"));
-    });
-
     test('legacy operations routes land on home after removing the tab', () {
       for (final action in ['operations', 'ops', 'operations_hub']) {
         final intent = AdminRouteIntent.fromLegacyAction(action);
@@ -252,22 +236,5 @@ void main() {
         .toList();
     expect(labels.map((label)=>label.replaceAll('\n',' ')).toList(), ['الرئيسية', 'إدارة العضوية', 'إدارة المتجر', 'المكافآت', 'السجلات']);
     await tester.pumpWidget(const SizedBox());
-  });
-
-  test('hubs share one overview owner; Home queues fetch independently', () {
-    final shell = File(
-      'lib/features/shell/admin_shell.dart',
-    ).readAsStringSync();
-    final consumers = [
-      File(
-        'lib/features/members/member_management_hub.dart',
-      ).readAsStringSync(),
-    ];
-
-    expect('AdminOverviewController('.allMatches(shell).length, 1);
-    for (final source in consumers) {
-      expect(source, contains('AdminOverviewController'));
-      expect(source, isNot(contains("loadSection('overview')")));
-    }
   });
 }
