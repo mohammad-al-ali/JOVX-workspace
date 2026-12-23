@@ -391,15 +391,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                   feature: JovxDailyRewardStrings.title,
                                 ),
                               ),
-                        onFamilyTap: controller.isFamilyAccount
-                            ? () => unawaited(
-                                showGetCardSheet(
-                                  context,
-                                  family: true,
-                                  feature: JovxDailyRewardStrings.title,
-                                ),
-                              )
-                            : null,
                       ),
                       HomeDiscountsSection(
                         controller: discounts,

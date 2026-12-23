@@ -366,16 +366,15 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
   /// its time starts again ([showJovxSnack]).
   void announceWatchEarn() {
     HapticFeedback.selectionClick();
-    // Not the holder: the sheet with one button, «احصل على البطاقة», that asks
-    // the staff on WhatsApp, like the «امسح واربح» card (owner decision
-    // 2026-12-19). A visitor gets it under «هذه الميزة للأعضاء», a family
-    // member under «لصاحب البطاقة فقط».
+    // A visitor gets the sheet with one button, «احصل على البطاقة», that asks
+    // the staff on WhatsApp (owner decision 2026-12-19). A family member sees
+    // the same «coming soon» notice as the holder (owner decision 2026-12-23).
     final controller = widget.controller;
-    if (!controller.loggedIn || controller.isFamilyAccount) {
+    if (!controller.loggedIn) {
       unawaited(
         showGetCardSheet(
           context,
-          family: controller.loggedIn,
+          family: false,
           feature: JovxShellStrings.watchEarnLabel,
         ),
       );

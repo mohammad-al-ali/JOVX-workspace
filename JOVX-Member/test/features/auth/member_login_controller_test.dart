@@ -89,10 +89,13 @@ class _Auth implements MemberAuthRepository {
   /// What the server says the next phone sign-in is for.
   SignedInAccount account = SignedInAccount.member;
 
+  /// The server's answer to the shared sign-in is a family account's session.
+  bool familyOnLogin = false;
+
   @override
   Future<SignedInAccount> login({required String identifier, required String pin}) async {
     if (next != null) throw next!;
-    if (account == SignedInAccount.member) sessions.stored = _springSession;
+    if (account == SignedInAccount.member) sessions.stored = familyOnLogin ? _familySession : _springSession;
     return account;
   }
 
@@ -167,8 +170,10 @@ class _Hearts implements PartnerFavouritesRepository {
 }
 
 class _Controller extends JovxController {
-  _Controller(_Sessions sessions, _Auth auth, _Members members, [MemberPlaceStore? places, PartnerFavouritesRepository? hearts])
+  _Controller(_Sessions sessions, _Auth auth, _Members members,
+      [MemberPlaceStore? places, PartnerFavouritesRepository? hearts, Future<void> Function()? onPartner])
       : super(
+          onPartnerSignedIn: onPartner,
           partnerFavouritesRepo: hearts ?? _Hearts(sessions),
           memberPlaces: places ?? _Places(),
           sessions: sessions,
@@ -599,10 +604,38 @@ void main() {
       await controller.familyLogin('0911111111', '000000');
       expect(controller.error, ar.loginNotAFamilyAccount);
 
-      auth.next = const LoginFailure(LoginFailureReason.familyAccount);
+      auth.next = const LoginFailure(LoginFailureReason.notAMember);
       await controller.login('0911111111', '000000');
-      expect(controller.error, ar.loginFamilyAccount);
+      expect(controller.error, ar.loginNotAMember);
       expect(controller.loggedIn, isFalse);
+    });
+
+    test('the shared sign-in opens a family account as a family account at once', () async {
+      auth.familyOnLogin = true;
+      members.answer = _familySnapshot();
+
+      expect(await controller.login('0911111111', '048291'), isTrue);
+      expect(controller.loggedIn, isTrue);
+      expect(controller.partnerLoggedIn, isFalse);
+      expect(controller.isFamilyAccount, isTrue, reason: 'right before the profile loads');
+      await controller.logout();
+    });
+
+    test('the shared sign-in of a partner runs the partner push registration once', () async {
+      var registrations = 0;
+      controller = _Controller(sessions, auth, members, null, null, () async => registrations++);
+      auth.account = SignedInAccount.partner;
+
+      expect(await controller.login('0911111111', '048291'), isTrue);
+      expect(controller.partnerLoggedIn, isTrue);
+      expect(controller.loggedIn, isFalse);
+      expect(registrations, 1);
+
+      auth.account = SignedInAccount.member;
+      await controller.logout();
+      await controller.login('JVX-000042', '048291');
+      expect(registrations, 1, reason: 'a card holder does not register partner push');
+      await controller.logout();
     });
 
     test('a stored family session is validated with its own page at start and kept', () async {

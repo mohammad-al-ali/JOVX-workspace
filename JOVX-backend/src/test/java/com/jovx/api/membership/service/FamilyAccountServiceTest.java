@@ -201,6 +201,14 @@ class FamilyAccountServiceTest {
   }
 
   @Test
+  void aFamilyAccountWithoutPurchasesHasZeroPointsOnItsOwnPage() {
+    when(families.find(created)).thenReturn(Optional.of(family(created, null)));
+    when(familyPoints.earnedFor(holder, List.of(created))).thenReturn(Map.of());
+
+    assertEquals(0, service.profile(created, session).pointsEarned());
+  }
+
+  @Test
   void aNewAccountStartsAtZeroPoints() {
     when(families.current(holder)).thenReturn(List.of());
 
@@ -250,8 +258,11 @@ class FamilyAccountServiceTest {
     when(repository.cardOf(holder)).thenReturn(Optional.of(
         new Card(UUID.randomUUID(), "JVXC-SECRET-1234", "batch", CardStatus.ASSIGNED, holder, NOW, NOW, null)));
 
+    when(familyPoints.earnedFor(holder, List.of(created))).thenReturn(Map.of(created, 120L));
+
     var me = service.profile(created, session);
 
+    assertEquals(120, me.pointsEarned(), "his own purchases' points, never the holder's balance");
     assertEquals(created, me.id());
     assertEquals("Sara", me.name());
     assertEquals("JVX-000001", me.holderMemberNumber());

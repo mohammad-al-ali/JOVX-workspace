@@ -44,6 +44,7 @@ class JovxController extends ChangeNotifier {
     this.offlineCard,
     MemberAuthRepository? memberAuth,
     MemberPlaceStore? memberPlaces,
+    this.onPartnerSignedIn,
   })  : sessions = sessions ?? SessionStore(),
         memberPlaces = memberPlaces ?? SecureMemberPlaceStore(sessions: sessions),
         cache = cache ?? AppCache(),
@@ -68,6 +69,10 @@ class JovxController extends ChangeNotifier {
   /// The saved position this phone keeps to draw it; gone with the session.
   final MemberPlaceStore memberPlaces;
   final MemberAuthRepository auth;
+
+  /// Runs after a partner (or employee) signs in through the shared sign-in, so the
+  /// partner area ends up as after the partner's own screen (push registration).
+  final Future<void> Function()? onPartnerSignedIn;
   final MemberRepository memberRepo;
   final HomeBootstrapRepository homeBootstrapRepo;
   final PointsRepository pointsRepo;
@@ -165,7 +170,10 @@ class JovxController extends ChangeNotifier {
       loggedIn && (isFamilyMemberSession(sessions.currentMember) || member?.isFamily == true);
   JovxAppLanguage get appLanguage => languageNotifier.value;
 
-  int get pointsBalance => _authoritativePointsBalance ?? member?.points ?? 0;
+  /// A card holder's wallet balance. A family account never sees the holder's balance: its figure is the
+  /// points its own purchases produced (the server's `pointsEarned`, read with the profile).
+  int get pointsBalance =>
+      isFamilyAccount ? (member?.points ?? 0) : (_authoritativePointsBalance ?? member?.points ?? 0);
 
   int get personalSavings =>
       savingsSnapshot?.personalSavings ?? member?.savings ?? 0;
@@ -181,7 +189,7 @@ class JovxController extends ChangeNotifier {
   int? get householdSize => savingsSnapshot?.householdSize;
 
   void acceptAuthoritativePointsBalance(int balance) {
-    if (balance < 0 || _authoritativePointsBalance == balance) return;
+    if (isFamilyAccount || balance < 0 || _authoritativePointsBalance == balance) return;
     _authoritativePointsBalance = balance;
     notifyListeners();
   }
@@ -190,6 +198,8 @@ class JovxController extends ChangeNotifier {
   /// Fetch the wallet total after a reward; never infer it by adding locally.
   Future<void> refreshPointsBalance() async {
     if (!loggedIn) return;
+    // A family account's points come with its profile, never from the holder's wallet.
+    if (isFamilyAccount) return refreshMember();
     final identity = sessions.memberIdentity;
     final generation = sessions.memberGeneration;
     final request = ++_pointsRefreshEpoch;
@@ -615,6 +625,10 @@ class JovxController extends ChangeNotifier {
         guest = false;
         _notifyAppGate();
         notifyListeners();
+        final partnerSignedIn = onPartnerSignedIn;
+        if (partnerSignedIn != null) {
+          unawaited(partnerSignedIn().catchError((Object _) {}));
+        }
         if (_signedOutPending) await _forgetSignedOutPending();
         return true;
       }
@@ -656,7 +670,6 @@ class JovxController extends ChangeNotifier {
       LoginFailureReason.locked => text.loginLocked(minutes),
       LoginFailureReason.rateLimited => text.loginRateLimited(minutes),
       LoginFailureReason.notAMember => text.loginNotAMember,
-      LoginFailureReason.familyAccount => text.loginFamilyAccount,
       LoginFailureReason.notAFamilyAccount => text.loginNotAFamilyAccount,
       LoginFailureReason.network => text.loginNetwork,
       LoginFailureReason.sessionChanged ||

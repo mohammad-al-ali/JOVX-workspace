@@ -111,7 +111,8 @@ public class FamilyAccountService {
       return new FamilyProfile(actor, me == null ? "" : me.name(), me == null ? "" : me.phone(), family.createdAt(),
           owner == null ? "" : owner.name(), holder.memberNumber(),
           repository.plan(holder.planId()).map(Plan::name).orElse(""), holder.expiresAt(), state,
-          Terms.daysRemaining(now, holder.expiresAt()), qr);
+          Terms.daysRemaining(now, holder.expiresAt()), qr,
+          familyPoints.earnedFor(holder.accountId(), List.of(actor)).getOrDefault(actor, 0L));
     });
   }
 

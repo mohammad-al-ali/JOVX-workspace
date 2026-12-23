@@ -16,26 +16,17 @@ const double _adRadius = 16;
 class DailyRewardHomeCard extends StatelessWidget {
   static const comingSoonMessage = JovxDailyRewardStrings.comingSoon;
 
-  const DailyRewardHomeCard({super.key, this.onVisitorTap, this.onFamilyTap});
+  const DailyRewardHomeCard({super.key, this.onVisitorTap});
 
   /// Set for a signed-out visitor: a tap then calls it (the «احصل على البطاقة»
   /// sheet) instead of showing the member's «coming soon» notice.
   final VoidCallback? onVisitorTap;
-
-  /// Set for a family member: the card is locked for him (the holder's), a tap
-  /// calls it (the holder-only sheet with the «احصل على البطاقة» button).
-  final VoidCallback? onFamilyTap;
 
   void _open(BuildContext context) {
     HapticFeedback.selectionClick();
     final visitorTap = onVisitorTap;
     if (visitorTap != null) {
       visitorTap();
-      return;
-    }
-    final familyTap = onFamilyTap;
-    if (familyTap != null) {
-      familyTap();
       return;
     }
     showJovxSnack(context, comingSoonMessage);

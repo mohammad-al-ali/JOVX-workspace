@@ -21,6 +21,7 @@ FamilyProfile _$FamilyProfileFromJson(Map<String, dynamic> json) {
       'state',
       'daysRemaining',
       'canShowQr',
+      'pointsEarned',
     ],
   );
   return FamilyProfile(
@@ -35,6 +36,7 @@ FamilyProfile _$FamilyProfileFromJson(Map<String, dynamic> json) {
     state: FamilyProfile._read_state(json['state']),
     daysRemaining: FamilyProfile._read_daysRemaining(json['daysRemaining']),
     canShowQr: json['canShowQr'] as bool?,
+    pointsEarned: FamilyProfile._read_pointsEarned(json['pointsEarned']),
     additionalProperties:
         FamilyProfile._extras(json, 'additionalProperties') == null
         ? const {}
@@ -58,4 +60,5 @@ Map<String, dynamic> _$FamilyProfileToJson(
   'state': ?FamilyProfile._write_state(instance.state),
   'daysRemaining': ?FamilyProfile._write_daysRemaining(instance.daysRemaining),
   'canShowQr': ?instance.canShowQr,
+  'pointsEarned': ?FamilyProfile._write_pointsEarned(instance.pointsEarned),
 };

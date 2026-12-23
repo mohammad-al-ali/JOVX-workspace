@@ -426,9 +426,7 @@ class _HomeSavingsCardState extends State<HomeSavingsCard>
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
-                                    widget.pointsOfHolder
-                                        ? JovxFamilyStrings.holderBalanceLabel
-                                        : 'رصيد نقاطي',
+                                    'رصيد نقاطي',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: JovxTypography.label.copyWith(

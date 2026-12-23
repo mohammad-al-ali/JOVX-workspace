@@ -18,16 +18,13 @@ class _FamilyShellController extends ShellTestController {
 void main() {
   setUpAll(loadAppFonts);
 
-  testWidgets('the bar «watch and earn» is locked for a family member', (t) async {
+  testWidgets('the bar «watch and earn» gives a family member the same coming-soon notice as the holder', (t) async {
     final shell = await pumpShell(t, controller: _FamilyShellController());
     shell.announceWatchEarn();
     await settle(t);
-    expect(find.text(JovxFamilyStrings.holderOnlyTitle), findsOneWidget);
-    // Owner decision 2026-12-19: one button, «احصل على البطاقة».
-    expect(find.text(JovxGetCardStrings.familyBody), findsOneWidget);
-    expect(find.byKey(const Key('get-card-whatsapp')), findsOneWidget);
-    expect(find.byKey(const Key('family-buy-card')), findsNothing);
-    expect(find.text(JovxShellStrings.watchEarnComingSoon), findsNothing);
+    expect(find.text(JovxShellStrings.watchEarnComingSoon), findsOneWidget);
+    expect(find.text(JovxFamilyStrings.holderOnlyTitle), findsNothing);
+    expect(find.byKey(const Key('get-card-whatsapp')), findsNothing);
     await closeApp(t);
   });
 

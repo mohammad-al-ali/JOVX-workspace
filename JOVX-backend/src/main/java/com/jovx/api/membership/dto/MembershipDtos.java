@@ -186,10 +186,13 @@ public final class MembershipDtos {
    * (which the holder can also sign in with), without phone or card code;
    * {@code state}, {@code expiresAt} and {@code daysRemaining} are the holder's term, and {@code canShowQr}
    * tells whether a QR code would be issued now (term running, card assigned and not suspended).
+   * {@code pointsEarned}: the points this account's own purchases credited to the holder; the account never
+   * sees the holder's balance.
    */
   public record FamilyProfile(
       UUID id, String name, String phone, Instant createdAt, String holderName, String holderMemberNumber,
-      String planName, Instant expiresAt, MembershipState state, int daysRemaining, boolean canShowQr) {
+      String planName, Instant expiresAt, MembershipState state, int daysRemaining, boolean canShowQr,
+      long pointsEarned) {
     @Override
     public String toString() {
       return "FamilyProfile[id=" + id + ", redacted]";

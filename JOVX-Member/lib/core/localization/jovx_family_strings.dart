@@ -89,16 +89,12 @@ abstract final class JovxFamilyStrings {
       'هذه الميزة متاحة لصاحب البطاقة وحده. تستطيع تصفّح الشركاء والمتجر والعروض كما تشاء.';
   static const holderOnlyClose = 'حسناً';
 
-  /// The family member's points: the holder's whole balance, read only.
-  static const pointsReadOnlyNote = 'رصيد صاحب البطاقة، للعرض فقط.';
+  /// The one sentence beside the family member's own points on every screen
+  /// (Home, «حسابي», the points page, the points store).
+  static const pointsGoToHolder = 'نقاط تذهب لصاحب البطاقة';
 
-  /// The label of the holder's balance on every family-member screen, with
-  /// [pointsGoToHolder] beside it.
-  static const holderBalanceLabel = 'رصيد صاحب البطاقة';
-  static const pointsGoToHolder = 'نقاطك تذهب لصاحب البطاقة';
-
-  /// The one sentence under the balance on the points page (it replaces [pointsGoToHolder] there).
-  static const pointsPageHolderNote = 'نقاطك تذهب لصاحب البطاقة، ولذلك لا يمكنك استبدالها.';
+  /// The «النقاط والمكافآت» row of «حسابي» for the family member.
+  static const pointsRowSubtitle = 'نقاطك من مشترياتك';
 
   /// The profile row that deletes the account (the holder's, locked here).
   static const deleteAccountRow = 'حذف الحساب والبيانات';

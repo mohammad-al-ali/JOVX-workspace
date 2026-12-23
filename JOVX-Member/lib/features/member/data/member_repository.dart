@@ -144,7 +144,8 @@ MemberSnapshot memberSnapshotFromFamilyProfile(spring.FamilyProfile profile) {
     familySlots: 0,
     daysRemaining: profile.daysRemaining ?? 0,
     savings: 0,
-    points: 0,
+    // The points this account's own purchases produced; never the holder's balance.
+    points: profile.pointsEarned ?? 0,
     avatarUrl: '',
     membershipKind: 'family',
     primaryMembershipId: '',

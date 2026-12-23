@@ -51,10 +51,11 @@ void main() {
     expect(find.byKey(PointsStoreImage.placeholderKey), findsNWidgets(2));
   });
 
-  testWidgets('a family member sees the products and the holder balance, with no reserve action', (tester) async {
+  testWidgets('a family member sees the products and his own points, with no reserve action', (tester) async {
     await mount(tester, FamilyController());
     expect(find.byKey(const ValueKey('points-product-p1')), findsOneWidget);
-    expect(find.text(JovxFamilyStrings.holderBalanceLabel), findsOneWidget);
+    expect(find.text(JovxPointsStoreStrings.balanceLabel), findsOneWidget);
+    expect(find.byKey(const Key('points-store-balance-value')), findsOneWidget);
     expect(find.text(JovxFamilyStrings.pointsGoToHolder), findsOneWidget);
     expect(find.byKey(const Key('points-product-reserve')), findsNothing);
     expect(find.text(JovxPointsStoreStrings.reserve), findsNothing);
