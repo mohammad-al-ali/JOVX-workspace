@@ -41,6 +41,10 @@ PublicStore _$PublicStoreFromJson(Map<String, dynamic> json) {
     hours: (json['hours'] as List<dynamic>?)
         ?.map((e) => StoreHours.fromJson(e as Map<String, dynamic>))
         .toList(),
+    logoUrl: json['logoUrl'] as String?,
+    instagramUrl: json['instagramUrl'] as String?,
+    facebookUrl: json['facebookUrl'] as String?,
+    websiteUrl: json['websiteUrl'] as String?,
     additionalProperties:
         PublicStore._extras(json, 'additionalProperties') == null
         ? const {}
@@ -65,4 +69,8 @@ Map<String, dynamic> _$PublicStoreToJson(PublicStore instance) =>
       'longitude': ?instance.longitude,
       'description': ?instance.description,
       'hours': ?instance.hours?.map((e) => e.toJson()).toList(),
+      'logoUrl': ?instance.logoUrl,
+      'instagramUrl': ?instance.instagramUrl,
+      'facebookUrl': ?instance.facebookUrl,
+      'websiteUrl': ?instance.websiteUrl,
     };

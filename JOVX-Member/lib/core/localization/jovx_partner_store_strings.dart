@@ -68,7 +68,46 @@ abstract final class JovxPartnerStoreStrings {
   static const saved = 'حُفظت بيانات المتجر.';
   static const required = 'هذا الحقل مطلوب.';
 
+  // Logo
+  static const logoTitle = 'شعار المتجر';
+  static const logoNone = 'لا يوجد شعار بعد. يظهر شعارك للأعضاء بعد موافقة الإدارة.';
+  static const logoUpload = 'رفع شعار';
+  static const logoChange = 'تغيير';
+  static const logoRemove = 'حذف';
+  static const logoPendingPill = 'قيد المراجعة';
+  static const logoRejectedPill = 'رُفض';
+  static const logoPendingNote = 'شعارك الجديد عند الإدارة للمراجعة. الشعار المعتمد يبقى ظاهراً حتى الموافقة.';
+  static const logoPendingNoteFirst = 'شعارك عند الإدارة للمراجعة ولن يظهر للأعضاء قبل الموافقة.';
+  static const logoRejectedNote = 'رفضت الإدارة الشعار. ارفع شعاراً آخر.';
+  static String logoRejectedReason(String reason) => 'سبب الرفض: $reason';
+  static const logoSent = 'أُرسل الشعار إلى الإدارة للمراجعة.';
+  static const logoRemoved = 'تم التنفيذ.';
+  static const logoRemoveTitle = 'حذف الشعار';
+  static const logoRemovePending = 'سيُلغى الشعار المنتظر مراجعة الإدارة، ويبقى الشعار المعتمد ظاهراً.';
+  static const logoRemoveRejected = 'ستُزال ملاحظة الرفض، ويبقى الشعار المعتمد ظاهراً إن وُجد.';
+  static const logoRemoveApproved = 'سيُحذف شعار المتجر ولن يراه الأعضاء.';
+  static const logoConfirm = 'حذف';
+
+  // Social links
+  static const instagram = 'إنستغرام';
+  static const facebook = 'فيسبوك';
+  static const website = 'الموقع الإلكتروني';
+  static const instagramField = 'رابط إنستغرام (اختياري)';
+  static const facebookField = 'رابط فيسبوك (اختياري)';
+  static const websiteField = 'رابط الموقع الإلكتروني (اختياري)';
+  static const linkHelp = 'الصق الرابط الكامل. اتركه فارغاً لإزالته.';
+
   static const errors = <String, String>{
+    'INVALID_INSTAGRAM_URL': 'رابط إنستغرام غير صالح. استخدم رابطاً كاملاً من instagram.com.',
+    'INVALID_FACEBOOK_URL': 'رابط فيسبوك غير صالح. استخدم رابطاً كاملاً من facebook.com.',
+    'INVALID_WEBSITE_URL': 'رابط الموقع غير صالح. استخدم رابطاً كاملاً يبدأ بـ https://.',
+    'IMAGE_TOO_LARGE': 'الصورة أكبر من 2 ميغابايت.',
+    'IMAGE_TYPE_NOT_ALLOWED': 'نوع الصورة غير مسموح. استخدم JPEG أو PNG.',
+    'IMAGE_UNREADABLE': 'تعذر قراءة الصورة. اختر صورة أخرى.',
+    'IMAGE_UPLOAD_IN_PROGRESS': 'هناك صورة تُرفع الآن. انتظر قليلاً.',
+    'IMAGE_PROCESSING_BUSY': 'الخادم مشغول بمعالجة الصور. حاول بعد قليل.',
+    'IMAGE_STORAGE_FAILED': 'تعذر حفظ الصورة. حاول مرة أخرى.',
+    'IMAGE_STORAGE_NOT_CONFIGURED': 'رفع الصور غير متاح حالياً.',
     'STORE_NOT_FOUND': 'لم يُعثر على المتجر.',
     'INVALID_STORE_HOURS': 'مواعيد العمل غير صحيحة. راجع الأيام ثم أعد المحاولة.',
     'INVALID_PHONE_NUMBER': 'رقم الهاتف غير صالح.',

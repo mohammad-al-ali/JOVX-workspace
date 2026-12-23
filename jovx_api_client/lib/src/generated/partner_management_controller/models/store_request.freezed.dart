@@ -27,20 +27,20 @@ $StoreRequestCopyWith<StoreRequest> get copyWith => _$StoreRequestCopyWithImpl<S
 @override
 bool operator ==(Object other) {
   final _this = this as StoreRequest;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is StoreRequest&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.categoryId, _this.categoryId) || other.categoryId == _this.categoryId)&&(identical(other.cityId, _this.cityId) || other.cityId == _this.cityId)&&(identical(other.addressId, _this.addressId) || other.addressId == _this.addressId)&&(identical(other.addressDetails, _this.addressDetails) || other.addressDetails == _this.addressDetails)&&(identical(other.contactPhone, _this.contactPhone) || other.contactPhone == _this.contactPhone)&&(identical(other.latitude, _this.latitude) || other.latitude == _this.latitude)&&(identical(other.longitude, _this.longitude) || other.longitude == _this.longitude)&&(identical(other.description, _this.description) || other.description == _this.description)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is StoreRequest&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.categoryId, _this.categoryId) || other.categoryId == _this.categoryId)&&(identical(other.cityId, _this.cityId) || other.cityId == _this.cityId)&&(identical(other.addressId, _this.addressId) || other.addressId == _this.addressId)&&(identical(other.addressDetails, _this.addressDetails) || other.addressDetails == _this.addressDetails)&&(identical(other.contactPhone, _this.contactPhone) || other.contactPhone == _this.contactPhone)&&(identical(other.latitude, _this.latitude) || other.latitude == _this.latitude)&&(identical(other.longitude, _this.longitude) || other.longitude == _this.longitude)&&(identical(other.description, _this.description) || other.description == _this.description)&&(identical(other.instagramUrl, _this.instagramUrl) || other.instagramUrl == _this.instagramUrl)&&(identical(other.facebookUrl, _this.facebookUrl) || other.facebookUrl == _this.facebookUrl)&&(identical(other.websiteUrl, _this.websiteUrl) || other.websiteUrl == _this.websiteUrl)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
 }
 
 
 @override
 int get hashCode {
   final _this = this as StoreRequest;
-  return Object.hash(runtimeType,_this.name,_this.categoryId,_this.cityId,_this.addressId,_this.addressDetails,_this.contactPhone,_this.latitude,_this.longitude,_this.description,const DeepCollectionEquality().hash(_this.additionalProperties));
+  return Object.hash(runtimeType,_this.name,_this.categoryId,_this.cityId,_this.addressId,_this.addressDetails,_this.contactPhone,_this.latitude,_this.longitude,_this.description,_this.instagramUrl,_this.facebookUrl,_this.websiteUrl,const DeepCollectionEquality().hash(_this.additionalProperties));
 }
 
 @override
 String toString() {
   final _this = this as StoreRequest;
-  return 'StoreRequest(name: ${_this.name}, categoryId: ${_this.categoryId}, cityId: ${_this.cityId}, addressId: ${_this.addressId}, addressDetails: ${_this.addressDetails}, contactPhone: ${_this.contactPhone}, latitude: ${_this.latitude}, longitude: ${_this.longitude}, description: ${_this.description}, additionalProperties: ${_this.additionalProperties})';
+  return 'StoreRequest(name: ${_this.name}, categoryId: ${_this.categoryId}, cityId: ${_this.cityId}, addressId: ${_this.addressId}, addressDetails: ${_this.addressDetails}, contactPhone: ${_this.contactPhone}, latitude: ${_this.latitude}, longitude: ${_this.longitude}, description: ${_this.description}, instagramUrl: ${_this.instagramUrl}, facebookUrl: ${_this.facebookUrl}, websiteUrl: ${_this.websiteUrl}, additionalProperties: ${_this.additionalProperties})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $StoreRequestCopyWith<$Res>  {
   factory $StoreRequestCopyWith(StoreRequest value, $Res Function(StoreRequest) _then) = _$StoreRequestCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(required: true, disallowNullValue: true) String name,@JsonKey(required: true, disallowNullValue: true) String categoryId,@JsonKey(required: true, disallowNullValue: true) String cityId,@JsonKey(required: true, disallowNullValue: true) String addressId,@JsonKey(disallowNullValue: true, includeIfNull: false) String? addressDetails,@JsonKey(disallowNullValue: true, includeIfNull: false) String? contactPhone,@JsonKey(disallowNullValue: true, includeIfNull: false) num? latitude,@JsonKey(disallowNullValue: true, includeIfNull: false) num? longitude,@JsonKey(disallowNullValue: true, includeIfNull: false) String? description,@JsonKey(readValue: StoreRequest._extras, fromJson: StoreRequest._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
+@JsonKey(required: true, disallowNullValue: true) String name,@JsonKey(required: true, disallowNullValue: true) String categoryId,@JsonKey(required: true, disallowNullValue: true) String cityId,@JsonKey(required: true, disallowNullValue: true) String addressId,@JsonKey(disallowNullValue: true, includeIfNull: false) String? addressDetails,@JsonKey(disallowNullValue: true, includeIfNull: false) String? contactPhone,@JsonKey(disallowNullValue: true, includeIfNull: false) num? latitude,@JsonKey(disallowNullValue: true, includeIfNull: false) num? longitude,@JsonKey(disallowNullValue: true, includeIfNull: false) String? description,@JsonKey(includeIfNull: false) String? instagramUrl,@JsonKey(includeIfNull: false) String? facebookUrl,@JsonKey(includeIfNull: false) String? websiteUrl,@JsonKey(readValue: StoreRequest._extras, fromJson: StoreRequest._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
 });
 
 
@@ -68,7 +68,7 @@ class _$StoreRequestCopyWithImpl<$Res>
 
 /// Create a copy of StoreRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? categoryId = null,Object? cityId = null,Object? addressId = null,Object? addressDetails = freezed,Object? contactPhone = freezed,Object? latitude = freezed,Object? longitude = freezed,Object? description = freezed,Object? additionalProperties = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? categoryId = null,Object? cityId = null,Object? addressId = null,Object? addressDetails = freezed,Object? contactPhone = freezed,Object? latitude = freezed,Object? longitude = freezed,Object? description = freezed,Object? instagramUrl = freezed,Object? facebookUrl = freezed,Object? websiteUrl = freezed,Object? additionalProperties = null,}) {
   return _then(StoreRequest(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,categoryId: null == categoryId ? _self.categoryId : categoryId // ignore: cast_nullable_to_non_nullable
@@ -79,6 +79,9 @@ as String?,contactPhone: freezed == contactPhone ? _self.contactPhone : contactP
 as String?,latitude: freezed == latitude ? _self.latitude : latitude // ignore: cast_nullable_to_non_nullable
 as num?,longitude: freezed == longitude ? _self.longitude : longitude // ignore: cast_nullable_to_non_nullable
 as num?,description: freezed == description ? _self.description : description // ignore: cast_nullable_to_non_nullable
+as String?,instagramUrl: freezed == instagramUrl ? _self.instagramUrl : instagramUrl // ignore: cast_nullable_to_non_nullable
+as String?,facebookUrl: freezed == facebookUrl ? _self.facebookUrl : facebookUrl // ignore: cast_nullable_to_non_nullable
+as String?,websiteUrl: freezed == websiteUrl ? _self.websiteUrl : websiteUrl // ignore: cast_nullable_to_non_nullable
 as String?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>,
   ));

@@ -3,6 +3,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../public_partner_controller/models/store_hours.dart';
+import 'store_detail_logo_review_status.dart';
 
 part 'store_detail.freezed.dart';
 part 'store_detail.g.dart';
@@ -48,7 +49,29 @@ class const StoreDetail({
   @JsonKey(disallowNullValue: true, includeIfNull: false)
   final String? description,
 
-  @JsonKey(disallowNullValue: true, includeIfNull: false) final String? logoKey,
+  /// The approved logo members see; null while the store has none.
+  @JsonKey(includeIfNull: false) final String? logoUrl,
+
+  /// A new logo waiting for administration; null when none waits. Not public until approved.
+  @JsonKey(includeIfNull: false) final String? pendingLogoUrl,
+
+  /// NONE: nothing submitted; PENDING: waits for administration; APPROVED: the last submission was approved; REJECTED: the last submission was refused (see logoReviewReason).
+  @JsonKey(
+    disallowNullValue: true,
+    includeIfNull: false,
+    fromJson: StoreDetail._read_logoReviewStatus,
+    toJson: StoreDetail._write_logoReviewStatus,
+  )
+  final StoreDetailLogoReviewStatus? logoReviewStatus,
+
+  /// Why the last submission was refused; only with REJECTED.
+  @JsonKey(includeIfNull: false) final String? logoReviewReason,
+
+  @JsonKey(includeIfNull: false) final String? instagramUrl,
+
+  @JsonKey(includeIfNull: false) final String? facebookUrl,
+
+  @JsonKey(includeIfNull: false) final String? websiteUrl,
 
   @JsonKey(disallowNullValue: true, includeIfNull: false) final String? status,
 
@@ -76,7 +99,13 @@ class const StoreDetail({
     "latitude",
     "longitude",
     "description",
-    "logoKey",
+    "logoUrl",
+    "pendingLogoUrl",
+    "logoReviewStatus",
+    "logoReviewReason",
+    "instagramUrl",
+    "facebookUrl",
+    "websiteUrl",
     "status",
     "hours",
   };
@@ -84,6 +113,10 @@ class const StoreDetail({
   factory StoreDetail.fromJson(Map<String, Object?> json) =>
       _$StoreDetailFromJson(json);
 
+  static StoreDetailLogoReviewStatus? _read_logoReviewStatus(Object? value) =>
+      value == null ? null : StoreDetailLogoReviewStatus.fromJson(value);
+  static Object? _write_logoReviewStatus(StoreDetailLogoReviewStatus? value) =>
+      value?.toJson();
   static Object? _extras(Map map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,

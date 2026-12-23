@@ -48,6 +48,14 @@ class const PublicStore({
   @JsonKey(disallowNullValue: true, includeIfNull: false)
   final List<StoreHours>? hours,
 
+  @JsonKey(includeIfNull: false) final String? logoUrl,
+
+  @JsonKey(includeIfNull: false) final String? instagramUrl,
+
+  @JsonKey(includeIfNull: false) final String? facebookUrl,
+
+  @JsonKey(includeIfNull: false) final String? websiteUrl,
+
   @JsonKey(
     readValue: PublicStore._extras,
     fromJson: PublicStore._readExtras,
@@ -69,6 +77,10 @@ class const PublicStore({
     "longitude",
     "description",
     "hours",
+    "logoUrl",
+    "instagramUrl",
+    "facebookUrl",
+    "websiteUrl",
   };
 
   factory PublicStore.fromJson(Map<String, Object?> json) =>

@@ -952,6 +952,9 @@ abstract class PartnerManagementControllerClient {
     Options? options,
     String? q,
     String? status,
+
+    /// Only partners with at least one store whose logo is in this review state; PENDING lists the logos waiting for administration.
+    String? logoReview,
     int? offset,
     int? limit,
   }) async {
@@ -968,6 +971,7 @@ abstract class PartnerManagementControllerClient {
       queryParameters: <String, Object?>{
         if (q != null) "q": q,
         if (status != null) "status": status,
+        if (logoReview != null) "logoReview": logoReview,
         if (offset != null) "offset": offset,
         if (limit != null) "limit": limit,
       },

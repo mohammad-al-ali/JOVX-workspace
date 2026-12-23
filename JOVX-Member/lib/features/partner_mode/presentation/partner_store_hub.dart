@@ -20,7 +20,9 @@ import '../domain/partner_store_repository.dart';
 import 'partner_home_controller.dart';
 import 'partner_store_controller.dart';
 import 'partner_store_form_screen.dart';
+import 'partner_product_form_screen.dart' show PartnerPickImage;
 import 'partner_store_hours_sheet.dart';
+import 'partner_store_logo.dart';
 import 'partner_store_sections.dart';
 
 /// «متجري»: one place for the partner's store. «إدارة المتجر» holds the store's settings as
@@ -34,6 +36,7 @@ class PartnerStoreHub extends StatefulWidget {
     this.directory = const SpringPartnerDirectoryRepository(),
     this.resolve,
     this.locate,
+    this.pickImage,
   });
 
   final JovxController appController;
@@ -45,6 +48,9 @@ class PartnerStoreHub extends StatefulWidget {
 
   /// Reads the phone's position for «استخدم موقعي الحالي»; tests replace it.
   final PartnerLocate? locate;
+
+  /// Picks the logo picture; tests replace the phone's picker.
+  final PartnerPickImage? pickImage;
 
   @override
   State<PartnerStoreHub> createState() => _PartnerStoreHubState();
@@ -238,6 +244,8 @@ class _PartnerStoreHubState extends State<PartnerStoreHub> {
                 store: stores.first,
                 onEdit: () => _edit(stores.first),
                 onHours: () => _hours(stores.first),
+                onChangeLogo: () => changeStoreLogo(context, _stores, stores.first, pickImage: widget.pickImage),
+                onRemoveLogo: () => removeStoreLogo(context, _stores, stores.first),
               ),
             ],
           ],

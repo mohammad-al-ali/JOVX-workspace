@@ -10,9 +10,11 @@ import '../../../core/widgets/jovx_skeleton.dart';
 import '../../../core/widgets/jovx_snack.dart';
 import '../domain/partner_store_repository.dart';
 import 'partner_home_controller.dart';
+import 'partner_product_form_screen.dart' show PartnerPickImage;
 import 'partner_store_controller.dart';
 import 'partner_store_form_screen.dart';
 import 'partner_store_hours_sheet.dart';
+import 'partner_store_logo.dart';
 import 'partner_store_sections.dart';
 
 String _failureText(PartnerHomeFailure failure) => switch (failure) {
@@ -24,12 +26,15 @@ String _failureText(PartnerHomeFailure failure) => switch (failure) {
 
 /// «متجري»: the store's public details and working hours, each with its own edit.
 class PartnerMyStoreScreen extends StatelessWidget {
-  const PartnerMyStoreScreen({super.key, required this.controller, this.locate});
+  const PartnerMyStoreScreen({super.key, required this.controller, this.locate, this.pickImage});
 
   final PartnerStoreController controller;
 
   /// Reads the phone's position for «استخدم موقعي الحالي»; tests replace it.
   final PartnerLocate? locate;
+
+  /// Picks the logo picture; tests replace the phone's picker.
+  final PartnerPickImage? pickImage;
 
   Future<void> _edit(BuildContext context, PartnerStore store) async {
     final saved = await Navigator.of(context).push<bool>(
@@ -80,7 +85,13 @@ class PartnerMyStoreScreen extends StatelessWidget {
                 if (stores.isEmpty)
                   const JovxEmptyState(icon: Icons.storefront_outlined, title: JovxPartnerStoreStrings.empty),
                 for (final s in stores) ...[
-                  PartnerStoreSections(store: s, onEdit: () => _edit(context, s), onHours: () => _hours(context, s)),
+                  PartnerStoreSections(
+                    store: s,
+                    onEdit: () => _edit(context, s),
+                    onHours: () => _hours(context, s),
+                    onChangeLogo: () => changeStoreLogo(context, controller, s, pickImage: pickImage),
+                    onRemoveLogo: () => removeStoreLogo(context, controller, s),
+                  ),
                   const SizedBox(height: 22),
                 ],
               ],

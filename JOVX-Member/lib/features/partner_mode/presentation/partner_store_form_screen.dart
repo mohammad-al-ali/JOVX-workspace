@@ -36,6 +36,9 @@ class _PartnerStoreFormScreenState extends State<PartnerStoreFormScreen> {
   late final _street = TextEditingController(text: widget.store.addressDetails);
   late final _phone = TextEditingController(text: widget.store.contactPhone);
   late final _description = TextEditingController(text: widget.store.description);
+  late final _instagram = TextEditingController(text: widget.store.instagramUrl);
+  late final _facebook = TextEditingController(text: widget.store.facebookUrl);
+  late final _website = TextEditingController(text: widget.store.websiteUrl);
   late String _category = widget.store.categoryId;
   late String _city = widget.store.cityId;
   late String _address = widget.store.addressId;
@@ -62,6 +65,9 @@ class _PartnerStoreFormScreenState extends State<PartnerStoreFormScreen> {
     _street.dispose();
     _phone.dispose();
     _description.dispose();
+    _instagram.dispose();
+    _facebook.dispose();
+    _website.dispose();
     super.dispose();
   }
 
@@ -119,6 +125,9 @@ class _PartnerStoreFormScreenState extends State<PartnerStoreFormScreen> {
           description: _description.text,
           latitude: _lat,
           longitude: _lng,
+          instagramUrl: _instagram.text,
+          facebookUrl: _facebook.text,
+          websiteUrl: _website.text,
         ),
       );
       if (mounted) Navigator.pop(context, true);
@@ -139,6 +148,17 @@ class _PartnerStoreFormScreenState extends State<PartnerStoreFormScreen> {
     filled: true,
     fillColor: Colors.white,
     border: OutlineInputBorder(borderRadius: BorderRadius.circular(JovxRadii.md)),
+  );
+
+  /// A social-media or website address: pasted whole, always left to right. The server checks it.
+  Widget _link(Key key, TextEditingController c, String label) => TextField(
+    key: key,
+    controller: c,
+    enabled: !_busy,
+    keyboardType: TextInputType.url,
+    textDirection: TextDirection.ltr,
+    maxLength: 300,
+    decoration: _deco(label, helper: JovxPartnerStoreStrings.linkHelp).copyWith(counterText: ''),
   );
 
   Widget _pick({
@@ -249,6 +269,12 @@ class _PartnerStoreFormScreenState extends State<PartnerStoreFormScreen> {
                   maxLength: 1000,
                   decoration: _deco(JovxPartnerStoreStrings.descriptionField),
                 ),
+                const SizedBox(height: 14),
+                _link(const Key('store-instagram'), _instagram, JovxPartnerStoreStrings.instagramField),
+                const SizedBox(height: 14),
+                _link(const Key('store-facebook'), _facebook, JovxPartnerStoreStrings.facebookField),
+                const SizedBox(height: 14),
+                _link(const Key('store-website'), _website, JovxPartnerStoreStrings.websiteField),
                 const SizedBox(height: 6),
                 Container(
                   padding: const EdgeInsets.all(14),

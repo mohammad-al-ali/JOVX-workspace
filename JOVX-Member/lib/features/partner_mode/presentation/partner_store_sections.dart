@@ -6,15 +6,25 @@ import '../../../core/design/jovx_typography.dart';
 import '../../../core/localization/jovx_partner_store_strings.dart';
 import '../../../core/widgets/jovx_status_pill.dart';
 import '../domain/partner_store_repository.dart';
+import 'partner_store_logo.dart';
 
 /// The store's settings as separate cards: information, address and contact, map position and
 /// working hours. Each card has its own edit button; the first three open the same details form.
 class PartnerStoreSections extends StatelessWidget {
-  const PartnerStoreSections({super.key, required this.store, required this.onEdit, required this.onHours});
+  const PartnerStoreSections({
+    super.key,
+    required this.store,
+    required this.onEdit,
+    required this.onHours,
+    required this.onChangeLogo,
+    required this.onRemoveLogo,
+  });
 
   final PartnerStore store;
   final VoidCallback onEdit;
   final VoidCallback onHours;
+  final VoidCallback onChangeLogo;
+  final VoidCallback onRemoveLogo;
 
   @override
   Widget build(BuildContext context) {
@@ -24,6 +34,8 @@ class PartnerStoreSections extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        PartnerStoreLogoCard(store: s, onChange: onChangeLogo, onRemove: onRemoveLogo),
+        const SizedBox(height: 12),
         _Card(
           icon: Icons.storefront_outlined,
           title: s.name.isEmpty ? JovxPartnerStoreStrings.sectionBasics : s.name,
@@ -55,6 +67,9 @@ class PartnerStoreSections extends StatelessWidget {
             children: [
               _Row(JovxPartnerStoreStrings.location, where),
               _Row(JovxPartnerStoreStrings.phone, s.contactPhone, ltr: true),
+              _Row(JovxPartnerStoreStrings.instagram, s.instagramUrl, ltr: true),
+              _Row(JovxPartnerStoreStrings.facebook, s.facebookUrl, ltr: true),
+              _Row(JovxPartnerStoreStrings.website, s.websiteUrl, ltr: true),
             ],
           ),
         ),

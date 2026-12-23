@@ -49,6 +49,7 @@ import 'exports.dart'
         SalesControllerClient,
         SessionControllerClient,
         StoreCategoryAdminControllerClient,
+        StoreLogoControllerClient,
         TopDiscountControllerClient,
         WalletControllerClient;
 
@@ -172,6 +173,8 @@ final class JovxApi {
   storeCategoryAdminController = clients.StoreCategoryAdminControllerClient(
     _client,
   );
+  late final clients.StoreLogoControllerClient storeLogoController =
+      clients.StoreLogoControllerClient(_client);
   late final clients.TopDiscountControllerClient topDiscountController =
       clients.TopDiscountControllerClient(_client);
   late final clients.WalletControllerClient walletController =
