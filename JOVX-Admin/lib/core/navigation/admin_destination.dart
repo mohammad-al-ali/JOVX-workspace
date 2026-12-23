@@ -1,6 +1,7 @@
 import '../access/admin_capabilities.dart';
+import '../access/admin_feature_visibility.dart';
 
-enum AdminRootSection { dashboard, operations, members, commerce, rewards, more }
+enum AdminRootSection { dashboard, operations, members, commerce, more }
 
 enum AdminDestinationId {
   dashboard,
@@ -19,8 +20,6 @@ enum AdminDestinationId {
   supportClosed,
   members,
   cards,
-  activationCodes,
-  membershipReview,
   membershipRenewals,
   partners,
   storeProducts,
@@ -119,8 +118,6 @@ class AdminRouteIntent {
       },
       'member_list' => AdminDestinationId.members,
       'card_inventory' => AdminDestinationId.cards,
-      'membership_review' => AdminDestinationId.membershipReview,
-      'activation_codes' => AdminDestinationId.activationCodes,
       'partner_list' => AdminDestinationId.partners,
       'store' || 'catalog' => _storeDestination(tab, tabIndex),
       _ => AdminDestinationId.dashboard,
@@ -174,8 +171,6 @@ class AdminRouteIntent {
     'support_closed': AdminDestinationId.supportClosed,
     'members': AdminDestinationId.members,
     'cards': AdminDestinationId.cards,
-    'activation_codes': AdminDestinationId.activationCodes,
-    'membership_review': AdminDestinationId.membershipReview,
     'membership_renewals': AdminDestinationId.membershipRenewals,
     'partners': AdminDestinationId.partners,
     'store_products': AdminDestinationId.storeProducts,
@@ -212,13 +207,12 @@ class AdminDestinationRegistry {
       AdminDestinationId.groceryToday ||
       AdminDestinationId.supportAll ||
       AdminDestinationId.supportWaiting ||
-      AdminDestinationId.supportWaitingMember => AdminRootSection.dashboard,
+      AdminDestinationId.supportWaitingMember ||
+      AdminDestinationId.notifications => AdminRootSection.dashboard,
       AdminDestinationId.supportClosed => AdminRootSection.more,
       AdminDestinationId.membersHub ||
       AdminDestinationId.members ||
       AdminDestinationId.cards ||
-      AdminDestinationId.activationCodes ||
-      AdminDestinationId.membershipReview ||
       AdminDestinationId.membershipRenewals => AdminRootSection.members,
       AdminDestinationId.commerceHub ||
       AdminDestinationId.partners ||
@@ -227,12 +221,11 @@ class AdminDestinationRegistry {
       AdminDestinationId.groceryManagement ||
       AdminDestinationId.storeProducts ||
       AdminDestinationId.storeReview ||
-      AdminDestinationId.storeInventory => AdminRootSection.commerce,
+      AdminDestinationId.storeInventory ||
       AdminDestinationId.points ||
       AdminDestinationId.dailyRewards ||
       AdminDestinationId.rewards ||
-      AdminDestinationId.notifications ||
-      AdminDestinationId.ads => AdminRootSection.rewards,
+      AdminDestinationId.ads => AdminRootSection.commerce,
       AdminDestinationId.moreHub ||
       AdminDestinationId.transactions ||
       AdminDestinationId.audit ||
@@ -249,10 +242,30 @@ class AdminDestinationRegistry {
     _ => false,
   };
 
+  /// Whether [AdminFeatureVisibility] switches this destination off. The `ads`
+  /// destination is the Spring campaigns screen, except with `rewarded_only`,
+  /// which asks for the legacy rewarded videos.
+  static bool isHidden(
+    AdminDestinationId destination, {
+    Map<String, dynamic> payload = const {},
+  }) => switch (destination) {
+    AdminDestinationId.groceryToday ||
+    AdminDestinationId.groceryProducts ||
+    AdminDestinationId.groceryInventory ||
+    AdminDestinationId.groceryManagement => !AdminFeatureVisibility.grocery,
+    AdminDestinationId.dailyRewards => !AdminFeatureVisibility.dailyRewards,
+    AdminDestinationId.rewards => !AdminFeatureVisibility.draws,
+    AdminDestinationId.ads =>
+      payload['rewarded_only'] == true && !AdminFeatureVisibility.rewardedVideos,
+    _ => false,
+  };
+
   static bool canOpen(
     AdminDestinationId destination,
-    AdminCapabilities capabilities,
-  ) {
+    AdminCapabilities capabilities, {
+    Map<String, dynamic> payload = const {},
+  }) {
+    if (isHidden(destination, payload: payload)) return false;
     return switch (destination) {
       AdminDestinationId.dashboard || AdminDestinationId.moreHub => true,
       AdminDestinationId.operationsHub => capabilities.hasOperations,
@@ -280,8 +293,6 @@ class AdminDestinationRegistry {
       AdminDestinationId.supportClosed => AdminCapability.supportOperations,
       AdminDestinationId.members => AdminCapability.membersRead,
       AdminDestinationId.cards => AdminCapability.cardsRead,
-      AdminDestinationId.activationCodes => AdminCapability.activationCodes,
-      AdminDestinationId.membershipReview ||
       AdminDestinationId.membershipRenewals => AdminCapability.membershipReview,
       AdminDestinationId.partners => AdminCapability.partners,
       AdminDestinationId.storeProducts ||
@@ -316,8 +327,6 @@ class AdminDestinationRegistry {
       AdminDestinationId.supportClosed => 'رسائل الدعم المغلقة',
       AdminDestinationId.members => 'الأعضاء',
       AdminDestinationId.cards => 'البطاقات',
-      AdminDestinationId.activationCodes => 'أكواد التفعيل',
-      AdminDestinationId.membershipReview => 'طلبات العضوية',
       AdminDestinationId.membershipRenewals => 'طلبات التجديد',
       AdminDestinationId.partners => 'الشركاء',
       AdminDestinationId.storeProducts => 'كتالوج المتجر',

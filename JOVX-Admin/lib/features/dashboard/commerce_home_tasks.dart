@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../renewal_requests/domain/renewal_request.dart';
 import '../renewal_requests/presentation/renewal_request_providers.dart';
-import '../members/membership_invite_dialog.dart';
+import '../../core/access/admin_feature_visibility.dart';
+import 'home_task_strings.dart';
 import '../../core/focus/admin_focus.dart';
 import 'package:flutter/material.dart';
 import '../../core/access/admin_capabilities.dart';
@@ -11,14 +12,25 @@ import '../../core/utils/admin_utils.dart';
 import '../../data/admin_repository.dart';
 
 enum CommerceTaskSource { review, inventory, videos, scratch, draws,
-  groceryOverview, groceryProducts, groceryInventory, applications, renewals }
+  groceryOverview, groceryProducts, groceryInventory, renewals }
 
 Set<CommerceTaskSource> homeTaskSources(AdminFocus focus) => switch (focus) {
   AdminFocus.administratorOne || AdminFocus.administratorTwo => CommerceTaskSource.values.toSet(),
   AdminFocus.commerce => {CommerceTaskSource.review, CommerceTaskSource.inventory, CommerceTaskSource.videos, CommerceTaskSource.scratch, CommerceTaskSource.draws},
   AdminFocus.pointsStore => {CommerceTaskSource.inventory, CommerceTaskSource.videos, CommerceTaskSource.scratch, CommerceTaskSource.draws},
   AdminFocus.grocery => {CommerceTaskSource.groceryOverview, CommerceTaskSource.groceryProducts, CommerceTaskSource.groceryInventory},
-  AdminFocus.membershipSupport => {CommerceTaskSource.applications, CommerceTaskSource.renewals},
+  AdminFocus.membershipSupport => {CommerceTaskSource.renewals},
+};
+
+/// A hidden feature is neither listed nor fetched.
+bool _isShown(CommerceTaskSource source) => switch (source) {
+  CommerceTaskSource.videos => AdminFeatureVisibility.rewardedVideos,
+  CommerceTaskSource.scratch => AdminFeatureVisibility.dailyRewards,
+  CommerceTaskSource.draws => AdminFeatureVisibility.draws,
+  CommerceTaskSource.groceryOverview ||
+  CommerceTaskSource.groceryProducts ||
+  CommerceTaskSource.groceryInventory => AdminFeatureVisibility.grocery,
+  _ => true,
 };
 
 /// Independent reads: a rewards outage must not hide pending product reviews.
@@ -36,14 +48,14 @@ class CommerceTasksController extends ChangeNotifier {
   final attempted = <CommerceTaskSource, DateTime>{};
   bool _disposed = false;
 
-  Iterable<CommerceTaskSource> get sources => homeTaskSources(focus).where((source) =>
+  Iterable<CommerceTaskSource> get sources => homeTaskSources(focus).where(_isShown).where((source) =>
     capabilities.allows(switch (source) {
       CommerceTaskSource.review || CommerceTaskSource.inventory => AdminCapability.storeCatalog,
       CommerceTaskSource.videos => AdminCapability.ads,
       CommerceTaskSource.scratch => AdminCapability.dailyRewards,
       CommerceTaskSource.draws => AdminCapability.rewards,
       CommerceTaskSource.groceryOverview || CommerceTaskSource.groceryProducts || CommerceTaskSource.groceryInventory => AdminCapability.groceryManagement,
-      CommerceTaskSource.applications || CommerceTaskSource.renewals => AdminCapability.membershipReview,
+      CommerceTaskSource.renewals => AdminCapability.membershipReview,
     }));
 
   Future<void> refresh({bool force = false}) async {
@@ -64,9 +76,8 @@ class CommerceTasksController extends ChangeNotifier {
     AdminDestinationId.groceryProducts || AdminDestinationId.groceryManagement =>
       {CommerceTaskSource.groceryOverview, CommerceTaskSource.groceryProducts, CommerceTaskSource.groceryInventory},
     AdminDestinationId.groceryInventory => {CommerceTaskSource.groceryInventory, CommerceTaskSource.groceryProducts},
-    AdminDestinationId.membershipReview => {CommerceTaskSource.applications},
     AdminDestinationId.membershipRenewals => {CommerceTaskSource.renewals},
-    AdminDestinationId.members => {CommerceTaskSource.applications, CommerceTaskSource.renewals},
+    AdminDestinationId.members => {CommerceTaskSource.renewals},
     _ => <CommerceTaskSource>{},
   });
 
@@ -79,7 +90,7 @@ class CommerceTasksController extends ChangeNotifier {
     }
     if (_disposed) return;
     final last = attempted[source];
-    final interval = const {CommerceTaskSource.review, CommerceTaskSource.applications, CommerceTaskSource.renewals}.contains(source) ? 15 : 60;
+    final interval = const {CommerceTaskSource.review, CommerceTaskSource.renewals}.contains(source) ? 15 : 60;
     if (!force && last != null && DateTime.now().difference(last).inSeconds < interval) return;
     attempted[source] = DateTime.now();
     final task = _load(source);
@@ -101,7 +112,6 @@ class CommerceTasksController extends ChangeNotifier {
         CommerceTaskSource.groceryOverview => repository.groceryOverview(),
         CommerceTaskSource.groceryProducts => repository.groceryProducts(),
         CommerceTaskSource.groceryInventory => repository.groceryInventory(),
-        CommerceTaskSource.applications => repository.membershipApplications(status: 'pending'),
         CommerceTaskSource.renewals => _pendingRenewals(),
       };
       if (_disposed) return;
@@ -231,32 +241,19 @@ class CommerceHomeTasksState extends State<CommerceHomeTasks> {
         if (sources.contains(CommerceTaskSource.groceryOverview)) section(CommerceTaskSource.groceryOverview,
           'تشغيل دكان الحارة', b(mapOf(controller.data[CommerceTaskSource.groceryOverview]?['store'])['accepts_orders'])
             ? 'الدكان يستقبل الطلبات — فتح أدوات التشغيل' : 'استقبال الطلبات متوقف — فتح أدوات التشغيل', AdminDestinationId.groceryProducts),
-        if (widget.focus.isFullAdministrator || widget.focus == AdminFocus.grocery) actionCard('إعدادات الدكان', 'واتساب الأرشفة وعنوان الاستلام', AdminDestinationId.groceryManagement, AdminCapability.groceryManagement),
+        if (AdminFeatureVisibility.grocery && (widget.focus.isFullAdministrator || widget.focus == AdminFocus.grocery)) actionCard('إعدادات الدكان', 'واتساب الأرشفة وعنوان الاستلام', AdminDestinationId.groceryManagement, AdminCapability.groceryManagement),
         if (sources.contains(CommerceTaskSource.groceryProducts)) section(CommerceTaskSource.groceryProducts,
           'منتجات الدكان والتصنيفات', '${controller.countRows(CommerceTaskSource.groceryProducts)} منتجًا ضمن البيانات المحمّلة — إضافة المنتجات وتعديل أسعارها وصورها', AdminDestinationId.groceryProducts),
         if (sources.contains(CommerceTaskSource.groceryInventory)) ...[
           section(CommerceTaskSource.groceryInventory, 'المخزون والصلاحية', '${controller.expiredLots} دفعات بكمية موجبة منتهية الصلاحية — مراجعة الموجود والمحجوز والتالف', AdminDestinationId.groceryInventory),
           actionCard('إضافة بضاعة وتصحيح الكميات', 'افتح المخزون ثم إضافة بضاعة أو اختر المنتج لتسجيل التالف والمرتجع وتصحيح الكمية', AdminDestinationId.groceryInventory, AdminCapability.groceryManagement),
         ],
-        if (sources.contains(CommerceTaskSource.applications)) section(CommerceTaskSource.applications,
-          'طلبات العضوية الجديدة', '${controller.countRows(CommerceTaskSource.applications)} طلبًا بانتظار المراجعة ضمن البيانات المحمّلة', AdminDestinationId.membershipReview,
-          details: memberPreviews(CommerceTaskSource.applications, AdminDestinationId.membershipReview)),
         if (sources.contains(CommerceTaskSource.renewals)) section(CommerceTaskSource.renewals,
           'طلبات تجديد العضوية', '${controller.countRows(CommerceTaskSource.renewals)} طلب تجديد ضمن البيانات المحمّلة — افتح القائمة لاستكمال المراجعة', AdminDestinationId.membershipRenewals,
           details: memberPreviews(CommerceTaskSource.renewals, AdminDestinationId.membershipRenewals)),
         if (widget.focus.isFullAdministrator || widget.focus == AdminFocus.membershipSupport) ...[
-          actionCard('البطاقات والتفعيل', 'فتح مخزون البطاقات وإدارة حالتها وربطها', AdminDestinationId.cards, AdminCapability.cardsRead),
-          if (widget.capabilities.allows(AdminCapability.activationCodes)) Card(child: ListTile(
-            title: const Text('إضافة عضو · رمز تفعيل', style: TextStyle(fontWeight: FontWeight.w800)),
-            subtitle: const Text('إنشاء دعوة عضوية جديدة من الرئيسية'),
-            trailing: const Icon(Icons.person_add_alt_1),
-            onTap: opening ? null : () async {
-              setState(() => opening = true);
-              try { await showMembershipInvite(context, widget.repository); }
-              finally { if (mounted) { setState(() => opening = false); await controller.refreshOnly({CommerceTaskSource.applications}); } }
-            })),
-          actionCard('الأعضاء وأفراد العائلة', 'مراجعة بيانات الأعضاء وبطاقاتهم وإضافة أفراد العائلة', AdminDestinationId.members, AdminCapability.membersRead),
-          actionCard('رموز التفعيل', 'فتح أدوات رموز التفعيل للعضوية', AdminDestinationId.activationCodes, AdminCapability.activationCodes),
+          actionCard(HomeTaskStrings.cards, 'فتح مخزون البطاقات وإدارة حالتها وربطها', AdminDestinationId.cards, AdminCapability.cardsRead),
+          actionCard('الأعضاء وأفراد العائلة', HomeTaskStrings.membersAndFamilies, AdminDestinationId.members, AdminCapability.membersRead),
         ],
         if (sources.contains(CommerceTaskSource.review)) section(CommerceTaskSource.review,
           'منتجات الشركاء بانتظار المراجعة',

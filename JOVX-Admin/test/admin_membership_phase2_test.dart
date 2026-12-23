@@ -8,7 +8,6 @@ import 'package:jovx_admin_flutter/core/theme/admin_theme.dart';
 import 'package:jovx_admin_flutter/data/admin_repository.dart';
 import 'package:jovx_admin_flutter/features/members/member_management_hub.dart';
 import 'package:jovx_admin_flutter/features/members/members_screen.dart';
-import 'package:jovx_admin_flutter/features/members/membership_invite_dialog.dart';
 import 'package:jovx_admin_flutter/features/members/renewal_review_screen.dart';
 import 'package:jovx_admin_flutter/features/renewal_requests/presentation/renewal_request_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,12 +20,7 @@ class MemberWorkspaceFixture implements AdminRepository {
   Future<Map<String,dynamic>> loadSection(String section, {String query = ''}) async => {};
 
   final searchCalls = <Map<String, dynamic>>[];
-  int cardsCalls = 0,
-      applications = 0,
-      renewals = 0,
-      familyInvites = 0,
-      codes = 0;
-  String lastPhone = '', lastMembership = '';
+  int cardsCalls = 0;
   bool fail = false;
   Completer<Map<String, dynamic>>? delayed;
   List<Map<String, dynamic>> memberRows = [
@@ -114,41 +108,6 @@ class MemberWorkspaceFixture implements AdminRepository {
   }
 
   @override
-  Future<Map<String, dynamic>> membershipApplications({
-    String status = 'pending',
-  }) async {
-    applications++;
-    return {'rows': []};
-  }
-
-  @override
-  Future<Map<String, dynamic>> createActivationCode({
-    String phone = '',
-    int hours = 168,
-    String note = '',
-  }) async {
-    codes++;
-    lastPhone = phone;
-    return {'activation_code': 'JX-ABCDE-23456', 'expires_at': '2026-10-12'};
-  }
-
-  @override
-  Future<Map<String, dynamic>> inviteFamilyMember(
-    String membershipId, {
-    required String name,
-    required String phone,
-    required String relation,
-  }) async {
-    familyInvites++;
-    lastPhone = phone;
-    lastMembership = membershipId;
-    return {
-      'activation_code': 'FAM-ABCDE-23456',
-      'activation_expires_at': '2026-10-12',
-    };
-  }
-
-  @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw StateError('Unexpected ${invocation.memberName}');
 }
@@ -171,11 +130,6 @@ Future<void> show(WidgetTester tester, Widget child) async {
 
 void main() {
   setUp(() => renewalRequests = FakeRenewalRequests());
-  test('phone normalization accepts Arabic local numbers and rejects junk', () {
-    expect(normalizeMemberPhone('٠٩٣٩٧٠٩٦٦٢'), '+963939709662');
-    expect(normalizeMemberPhone('00963939709662'), '+963939709662');
-    expect(normalizeMemberPhone('abc0939709662'), '');
-  });
   testWidgets(
     'hub opens members directly, fetches only selected section, syncs it',
     (tester) async {
@@ -193,26 +147,32 @@ void main() {
       );
       expect(find.text('أحمد محمد'), findsOneWidget);
       expect(repo.cardsCalls, 0);
-      expect(repo.applications, 0);
+      expect(renewalRequests.lists, 0);
+      // Applications review, activation codes and invitations are deleted.
+      expect(find.text('طلبات العضوية'), findsNothing);
+      expect(find.text('طلبات جديدة'), findsNothing);
+      expect(find.byTooltip('أدوات العضوية'), findsNothing);
+      expect(find.text('إضافة عضو · رمز تفعيل'), findsNothing);
+      expect(find.byKey(const Key('sell-membership')), findsOneWidget);
       await tester.tap(find.text('البطاقات'));
       await tester.pumpAndSettle();
       expect(repo.cardsCalls, 1);
       await key.currentState!.refresh();
       await tester.pumpAndSettle();
       expect(repo.cardsCalls, 2);
-      await tester.tap(find.text('طلبات العضوية'));
-      await tester.pumpAndSettle();
-      expect(repo.applications, 1);
       await tester.tap(find.text('طلبات التجديد'));
       await tester.pumpAndSettle();
+      expect(find.byType(RenewalReviewScreen), findsOneWidget);
       expect(renewalRequests.lists, 1);
+      await key.currentState!.refresh();
+      await tester.pumpAndSettle();
+      expect(renewalRequests.lists, 2);
       await tester.pumpWidget(const SizedBox());
       overview.dispose();
     },
   );
   testWidgets('support cannot see issuing or review tools', (tester) async {
-    final repo = MemberWorkspaceFixture(),
-        overview = AdminOverviewController(
+    final overview = AdminOverviewController(
           repository: MemberWorkspaceFixture(),
         );
     await show(
@@ -223,16 +183,14 @@ void main() {
         onOpenDestination: (_) async {},
       ),
     );
-    expect(find.text('إضافة عضو · رمز تفعيل'), findsNothing);
-    expect(find.text('طلبات العضوية'), findsNothing);
+    expect(find.text('طلبات التجديد'), findsNothing);
+    expect(find.byKey(const Key('sell-membership')), findsNothing);
     await tester.tap(find.text('أحمد محمد'));
     await tester.pumpAndSettle();
     expect(find.text('تعليق العضوية'), findsNothing);
     expect(find.text('طلبات تجديد هذا العضو'), findsNothing);
     await tester.tap(find.text('العائلة'));
     await tester.pumpAndSettle();
-    expect(find.text('إضافة فرد للعائلة'), findsNothing);
-    expect(repo.familyInvites, 0);
     await tester.pumpWidget(const SizedBox());
     overview.dispose();
   });
@@ -290,63 +248,21 @@ void main() {
     expect(renewalRequests.lastMemberNumber, 'JVX-000123');
     await tester.pumpWidget(const SizedBox());
   });
-  testWidgets(
-    'family form requires fields and sends normalized phone for selected owner',
-    (tester) async {
-      final repo = MemberWorkspaceFixture();
-      await show(
-        tester,
-        MemberDetailsScreen(
-          repository: repo,
-          membershipId: 'member-1',
-          canWrite: true,
-        ),
-      );
-      await tester.tap(find.text('العائلة'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('إضافة فرد للعائلة'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('إنشاء دعوة'));
-      await tester.pumpAndSettle();
-      expect(repo.familyInvites, 0);
-      await tester.enterText(find.byType(TextFormField).at(0), 'عضو تجربة');
-      await tester.enterText(find.byType(TextFormField).at(1), '٠٩٣٩٧٠٩٦٦٢');
-      await tester.enterText(find.byType(TextFormField).at(2), 'ابن');
-      await tester.tap(find.text('إنشاء دعوة'));
-      await tester.pumpAndSettle();
-      expect(repo.familyInvites, 1);
-      expect(repo.lastMembership, 'member-1');
-      expect(repo.lastPhone, '+963939709662');
-      expect(find.text('FAM-ABCDE-23456'), findsOneWidget);
-      await tester.pumpWidget(const SizedBox());
-    },
-  );
-  testWidgets('new member flow issues a phone-bound activation code', (
+  testWidgets('the family tab lists the family and offers no invitation', (
     tester,
   ) async {
-    final repo = MemberWorkspaceFixture(),
-        overview = AdminOverviewController(
-          repository: MemberWorkspaceFixture(),
-        );
     await show(
       tester,
-      Builder(
-        builder: (context) => FilledButton(
-          onPressed: () => showMembershipInvite(context, repo),
-          child: const Text('open'),
-        ),
+      MemberDetailsScreen(
+        repository: MemberWorkspaceFixture(),
+        membershipId: 'member-1',
+        canWrite: true,
       ),
     );
-    await tester.tap(find.text('open'));
+    await tester.tap(find.text('العائلة'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).at(0), 'عضو جديد');
-    await tester.enterText(find.byType(TextFormField).at(1), '0939709662');
-    await tester.tap(find.text('إصدار رمز التفعيل'));
-    await tester.pumpAndSettle();
-    expect(repo.codes, 1);
-    expect(repo.lastPhone, '+963939709662');
-    expect(find.text('JX-ABCDE-23456'), findsOneWidget);
+    expect(find.text('محمد أحمد'), findsOneWidget);
+    expect(find.text('إضافة فرد للعائلة'), findsNothing);
     await tester.pumpWidget(const SizedBox());
-    overview.dispose();
   });
 }

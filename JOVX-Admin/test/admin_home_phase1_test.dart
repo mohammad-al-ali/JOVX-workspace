@@ -81,7 +81,30 @@ class HomeRepository implements AdminRepository {
   @override
   Future<Map<String, dynamic>> orders({String section = 'all'}) async {
     stores++;
-    return {'orders': [], 'has_more': true};
+    if (fail) throw const AdminApiException('NETWORK_TIMEOUT');
+    return {
+      'orders': [
+        {
+          'id': 'new',
+          'order_number': 'ORD-NEW',
+          'status': 'placed',
+          'created_at': '2026-09-01T10:00:00Z',
+          'suborders': [
+            {'id': 'new-part', 'seller_type': 'jovx', 'status': 'placed'},
+          ],
+        },
+        {
+          'id': 'closed',
+          'order_number': 'ORD-CLOSED',
+          'status': 'delivered',
+          'created_at': '2026-10-04T10:00:00Z',
+          'suborders': [
+            {'id': 'closed-part', 'seller_type': 'jovx', 'status': 'delivered'},
+          ],
+        },
+      ],
+      'has_more': true,
+    };
   }
 
   @override
@@ -212,12 +235,13 @@ void main() {
     (tester) async {
       final repo = HomeRepository();
       await showHome(tester, repo);
-      expect(repo.groceries, 1);
-      expect(repo.stores, 0);
+      // Grocery is hidden: the home opens on the points store queue.
+      expect(repo.groceries, 0);
+      expect(repo.stores, 1);
       expect(repo.tickets, 0);
-      expect(find.textContaining('DHC-NEW'), findsOneWidget);
-      expect(find.textContaining('DHC-WORKING'), findsOneWidget);
-      expect(find.textContaining('DHC-CLOSED'), findsNothing);
+      expect(find.textContaining('ORD-NEW'), findsOneWidget);
+      expect(find.textContaining('ORD-CLOSED'), findsNothing);
+      expect(find.textContaining('DHC-'), findsNothing);
       expect(find.byType(ChoiceChip), findsNothing);
       expect(find.text('الطلبات وخدمة العملاء في مكان واحد'), findsNothing);
       expect(tester.takeException(), isNull);
@@ -240,11 +264,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining('DHC-CLOSED'), findsOneWidget);
-    expect(find.textContaining('DHC-NEW'), findsNothing);
+    expect(find.textContaining('ORD-CLOSED'), findsOneWidget);
+    expect(find.textContaining('ORD-NEW'), findsNothing);
     expect(find.byType(ChoiceChip), findsNothing);
     await tester.pump(const Duration(seconds: 16));
-    expect(repo.groceries, 1);
+    expect(repo.stores, 1);
+    expect(repo.groceries, 0);
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets('support cannot see or fetch order queues', (tester) async {
@@ -265,7 +290,7 @@ void main() {
     await showHome(tester, repo, key: key);
     await tester.pump(const Duration(seconds: 15));
     await tester.pumpAndSettle();
-    expect(repo.groceries, 2);
+    expect(repo.stores, 2);
     final navigator = Navigator.of(
       tester.element(find.byType(DashboardScreen)),
     );
@@ -278,12 +303,12 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 16));
-    expect(repo.groceries, 2);
+    expect(repo.stores, 2);
     navigator.pop();
     await tester.pumpAndSettle();
     await showHome(tester, repo, key: key, active: false);
     await tester.pump(const Duration(seconds: 16));
-    expect(repo.groceries, 2);
+    expect(repo.stores, 2);
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets('initial error has retry and never claims empty orders', (
@@ -296,7 +321,7 @@ void main() {
     repo.fail = false;
     await tester.tap(find.text('إعادة المحاولة'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('DHC-NEW'), findsOneWidget);
+    expect(find.textContaining('ORD-NEW'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets(
@@ -339,7 +364,8 @@ void main() {
       expect(tester.getCenter(find.byTooltip('حسابي')).dx, lessThan(160));
       await tester.tap(find.byTooltip('مزامنة'));
       await tester.pumpAndSettle();
-      expect(repo.groceries, 2);
+      expect(repo.stores, 2);
+      expect(repo.groceries, 0);
       await tester.tap(find.byTooltip('حسابي'));
       await tester.pumpAndSettle();
       expect(find.text('test-admin'), findsOneWidget);

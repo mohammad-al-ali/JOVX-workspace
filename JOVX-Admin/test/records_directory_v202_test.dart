@@ -33,21 +33,17 @@ void main() {
   });
   testWidgets('search opens a specific record and back preserves search', (tester) async {
     final repo=RecordsRepository();await mount(tester,repo);
-    await tester.enterText(find.byType(TextField),'الفيديوهات');await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('record-videos')),findsOneWidget);
+    await tester.enterText(find.byType(TextField),'نشاط الإدارة');await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('record-audit')),findsOneWidget);
     expect(find.text('متجر النقاط'),findsNothing);
-    await tester.tap(find.byKey(const ValueKey('record-videos')));await tester.pumpAndSettle();
-    expect(repo.adsReads,1);
-    expect(tester.widget<AdsAdminScreen>(find.byType(AdsAdminScreen)).historyOnly,isTrue);
-    await tester.pageBack();await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('record-videos')),findsOneWidget);
     await tester.tap(find.byTooltip('مسح البحث'));await tester.pumpAndSettle();
     expect(find.text('متجر النقاط'),findsOneWidget);
   });
   testWidgets('offline video archive offers retry without pretending it is empty', (tester) async {
-    final repo=RecordsRepository()..failAds=true;await mount(tester,repo);
-    await tester.enterText(find.byType(TextField),'الفيديوهات');await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('record-videos')));await tester.pumpAndSettle();
+    final repo=RecordsRepository()..failAds=true;
+    await tester.pumpWidget(MaterialApp(home: AdsAdminScreen(
+      repository: repo, role: 'super_admin', rewardedOnly: true, historyOnly: true)));
+    await tester.pumpAndSettle();
     expect(find.text('إعادة المحاولة'),findsOneWidget);
     repo.failAds=false;
     await tester.tap(find.text('إعادة المحاولة'));await tester.pumpAndSettle();

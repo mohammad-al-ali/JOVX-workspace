@@ -8,13 +8,11 @@ import '../../core/state/admin_overview_controller.dart';
 import '../../core/theme/admin_tokens.dart';
 import '../../data/admin_repository.dart';
 import '../cards/cards_screen.dart';
-import '../codes/activation_codes_screen.dart';
 import '../membership_sale/presentation/membership_sale_screen.dart';
 import '../membership_sale/presentation/membership_sale_strings.dart';
+import 'member_hub_strings.dart';
 import 'members_screen.dart';
-import 'membership_review_screen.dart';
 import 'renewal_review_screen.dart';
-import 'membership_invite_dialog.dart';
 
 class MemberManagementHub extends StatefulWidget {
   const MemberManagementHub({
@@ -33,10 +31,8 @@ class MemberManagementHub extends StatefulWidget {
 class MemberManagementHubState extends State<MemberManagementHub> {
   final membersKey = GlobalKey<MembersScreenState>();
   final cardsKey = GlobalKey<CardsScreenState>();
-  final reviewKey = GlobalKey<MembershipReviewScreenState>();
   final renewalsKey = GlobalKey<RenewalReviewScreenState>();
   int selected = 0;
-  bool renewals = false;
   AdminRepository get repository => widget.overview.repository;
   bool allows(AdminCapability value) => widget.capabilities.allows(value);
   // The lists here still read Supabase, so a Spring sale does not appear in
@@ -52,11 +48,7 @@ class MemberManagementHubState extends State<MemberManagementHub> {
       case 1:
         await cardsKey.currentState?.load();
       case 2:
-        if (renewals) {
-          await renewalsKey.currentState?.load();
-        } else {
-          await reviewKey.currentState?.load();
-        }
+        await renewalsKey.currentState?.load();
     }
   }
 
@@ -65,7 +57,8 @@ class MemberManagementHubState extends State<MemberManagementHub> {
     final sections = <int, String>{
       if (allows(AdminCapability.membersRead)) 0: 'الأعضاء',
       if (allows(AdminCapability.cardsRead)) 1: 'البطاقات',
-      if (allows(AdminCapability.membershipReview)) 2: 'طلبات العضوية',
+      if (allows(AdminCapability.membershipReview))
+        2: MemberHubStrings.renewalRequests,
     };
     if (sections.isEmpty) {
       return const Center(
@@ -78,32 +71,13 @@ class MemberManagementHubState extends State<MemberManagementHub> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-          child: Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'إدارة العضوية',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    color: AdminPalette.forest,
-                  ),
-                ),
-              ),
-              if (allows(AdminCapability.activationCodes))
-                PopupMenuButton<String>(
-                  tooltip: 'أدوات العضوية',
-                  onSelected: (_) => widget.onOpenDestination(
-                    const AdminRouteIntent(AdminDestinationId.activationCodes),
-                  ),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(
-                      value: 'codes',
-                      child: Text('أكواد التفعيل الصادرة'),
-                    ),
-                  ],
-                ),
-            ],
+          child: const Text(
+            'إدارة العضوية',
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+              color: AdminPalette.forest,
+            ),
           ),
         ),
         SingleChildScrollView(
@@ -135,15 +109,6 @@ class MemberManagementHubState extends State<MemberManagementHub> {
             ],
           ),
         ),
-        if (selected == 0 && allows(AdminCapability.activationCodes))
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: FilledButton.icon(
-              onPressed: () => showMembershipInvite(context, repository),
-              icon: const Icon(Icons.person_add_alt_1),
-              label: const Text('إضافة عضو · رمز تفعيل'),
-            ),
-          ),
         // The sale on the Spring API; the server enforces `member.manage`.
         if (selected != 2 && allows(AdminCapability.membersWrite))
           Padding(
@@ -153,25 +118,6 @@ class MemberManagementHubState extends State<MemberManagementHub> {
               onPressed: sellMembership,
               icon: const Icon(Icons.credit_card),
               label: Text(const MembershipSaleStrings().entry),
-            ),
-          ),
-        if (selected == 2)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Wrap(
-              spacing: 8,
-              children: [
-                ChoiceChip(
-                  label: const Text('طلبات جديدة'),
-                  selected: !renewals,
-                  onSelected: (_) => setState(() => renewals = false),
-                ),
-                ChoiceChip(
-                  label: const Text('طلبات التجديد'),
-                  selected: renewals,
-                  onSelected: (_) => setState(() => renewals = true),
-                ),
-              ],
             ),
           ),
         Expanded(
@@ -187,63 +133,10 @@ class MemberManagementHubState extends State<MemberManagementHub> {
               repository: repository,
               canWrite: allows(AdminCapability.cardsWrite),
             ),
-            _ =>
-              renewals
-                  ? RenewalReviewScreen(
-                      key: renewalsKey,
-                      embedded: true,
-                    )
-                  : MembershipReviewScreen(
-                      key: reviewKey,
-                      repository: repository,
-                      embedded: true,
-                    ),
+            _ => RenewalReviewScreen(key: renewalsKey, embedded: true),
           },
         ),
       ],
-    );
-  }
-}
-
-class CardsAndActivationScreen extends StatelessWidget {
-  const CardsAndActivationScreen({
-    super.key,
-    required this.repository,
-    required this.canWriteCards,
-    required this.showActivationCodes,
-    this.initialTabIndex = 0,
-  });
-  final AdminRepository repository;
-  final bool canWriteCards, showActivationCodes;
-  final int initialTabIndex;
-  @override
-  Widget build(BuildContext context) {
-    if (!showActivationCodes) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('البطاقات')),
-        body: CardsScreen(repository: repository, canWrite: canWriteCards),
-      );
-    }
-    return DefaultTabController(
-      length: 2,
-      initialIndex: initialTabIndex.clamp(0, 1),
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('البطاقات والتفعيل'),
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'البطاقات'),
-              Tab(text: 'أكواد التفعيل'),
-            ],
-          ),
-        ),
-        body: TabBarView(
-          children: [
-            CardsScreen(repository: repository, canWrite: canWriteCards),
-            ActivationCodesScreen(repository: repository, embedded: true),
-          ],
-        ),
-      ),
     );
   }
 }

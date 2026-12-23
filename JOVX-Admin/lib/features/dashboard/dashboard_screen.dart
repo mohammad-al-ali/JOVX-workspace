@@ -62,7 +62,7 @@ class DashboardScreenState extends State<DashboardScreen>
       support: () => ProviderScope.containerOf(context, listen: false).read(adminSupportRepositoryProvider),
     )..addListener(_changed);
     sections = HomeWorkSection.values
-        .where((s) => widget.capabilities.allows(s.capability))
+        .where((s) => s.isShown && widget.capabilities.allows(s.capability))
         .toList();
     final preferred = widget.focus?.isFullAdministrator == true
         ? HomeWorkSection.store
@@ -176,11 +176,17 @@ class DashboardScreenState extends State<DashboardScreen>
                             runSpacing: 4,
                             children: [
                               for (final entry in widget.focus!.actions.entries)
+                                // The `ads` shortcut is labelled as the
+                                // rewarded videos one, so it hides with them.
                                 if (!const {
-                                  AdminDestinationId.storeOrders,
-                                  AdminDestinationId.groceryToday,
-                                  AdminDestinationId.supportWaiting,
-                                }.contains(entry.key))
+                                      AdminDestinationId.storeOrders,
+                                      AdminDestinationId.groceryToday,
+                                      AdminDestinationId.supportWaiting,
+                                    }.contains(entry.key) &&
+                                    !AdminDestinationRegistry.isHidden(
+                                      entry.key,
+                                      payload: const {'rewarded_only': true},
+                                    ))
                                   AdminFocusGlow(
                                     enabled: true,
                                     child: OutlinedButton(

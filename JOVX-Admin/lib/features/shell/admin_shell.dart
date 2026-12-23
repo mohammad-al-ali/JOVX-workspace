@@ -15,11 +15,11 @@ import '../dashboard/dashboard_screen.dart';
 import '../members/member_management_hub.dart';
 import '../records/records_hub_screen.dart';
 import '../renewal_contact/presentation/renewal_contact_screen.dart';
-import '../rewards/rewards_hub_screen.dart';
 import '../notifications/admin_push_service.dart';
 import '../wallet_topup_contact/presentation/wallet_topup_contact_screen.dart';
 import 'admin_account_sheet.dart';
 import 'admin_destination_page_factory.dart';
+import 'admin_shell_strings.dart';
 
 class AdminShell extends StatefulWidget {
   final AdminRepository repository;
@@ -47,7 +47,6 @@ class _AdminShellState extends State<AdminShell> {
   final homeKey = GlobalKey<DashboardScreenState>();
   final membershipKey = GlobalKey<MemberManagementHubState>();
   final commerceKey = GlobalKey<CommerceHubScreenState>();
-  final rewardsKey = GlobalKey<RewardsHubScreenState>();
   final recordsKey = GlobalKey<RecordsHubScreenState>();
   bool syncing = false;
 
@@ -74,7 +73,11 @@ class _AdminShellState extends State<AdminShell> {
 
   Future<void> _openDestination(AdminRouteIntent intent) async {
     if (!mounted) return;
-    if (!AdminDestinationRegistry.canOpen(intent.destination, capabilities)) {
+    if (!AdminDestinationRegistry.canOpen(
+      intent.destination,
+      capabilities,
+      payload: intent.payload,
+    )) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('هذه الوجهة غير متاحة ضمن صلاحيات الحساب.'),
@@ -121,7 +124,7 @@ class _AdminShellState extends State<AdminShell> {
   List<_AdminTab> get tabs => [
     _AdminTab(
       root: AdminRootSection.dashboard,
-      label: 'الرئيسية',
+      label: AdminShellStrings.home,
       icon: Icons.home_outlined,
       selectedIcon: Icons.home_rounded,
       builder: () => DashboardScreen(
@@ -136,7 +139,7 @@ class _AdminShellState extends State<AdminShell> {
     if (capabilities.hasMemberTools)
       _AdminTab(
         root: AdminRootSection.members,
-        label: 'إدارة العضوية',
+        label: AdminShellStrings.members,
         icon: Icons.people_outline_rounded,
         selectedIcon: Icons.people_rounded,
         builder: () => MemberManagementHub(
@@ -149,7 +152,7 @@ class _AdminShellState extends State<AdminShell> {
     if (capabilities.hasCommerceTools)
       _AdminTab(
         root: AdminRootSection.commerce,
-        label: 'إدارة المتجر',
+        label: AdminShellStrings.commerce,
         icon: Icons.storefront_outlined,
         selectedIcon: Icons.storefront_rounded,
         builder: () => CommerceHubScreen(
@@ -159,23 +162,12 @@ class _AdminShellState extends State<AdminShell> {
           onOpenDestination: _openDestination,
         ),
       ),
-    if (capabilities.hasProgramTools)
-      _AdminTab(
-        root: AdminRootSection.rewards,
-        label: 'المكافآت',
-        icon: Icons.redeem_outlined,
-        selectedIcon: Icons.redeem,
-        builder: () => RewardsHubScreen(
-          key: rewardsKey,
-          repository: widget.repository,
-          capabilities: capabilities,
-          onOpenDestination: _openDestination,
-        ),
-      ),
     if (capabilities.hasOversightTools || !capabilities.hasProgramTools)
       _AdminTab(
         root: AdminRootSection.more,
-        label: capabilities.hasOversightTools ? 'السجلات' : 'المزيد',
+        label: capabilities.hasOversightTools
+            ? AdminShellStrings.records
+            : AdminShellStrings.more,
         icon: Icons.receipt_long_outlined,
         selectedIcon: Icons.receipt_long,
         builder: () => RecordsHubScreen(
@@ -197,8 +189,6 @@ class _AdminShellState extends State<AdminShell> {
         await membershipKey.currentState?.refresh();
       } else if (selectedRoot == AdminRootSection.commerce) {
         await commerceKey.currentState?.refresh();
-      } else if (selectedRoot == AdminRootSection.rewards) {
-        await rewardsKey.currentState?.refresh();
       } else if (selectedRoot == AdminRootSection.more) {
         await recordsKey.currentState?.refresh();
       } else {
@@ -371,11 +361,7 @@ class _AdminShellState extends State<AdminShell> {
                         false,
                     child: Icon(item.selectedIcon),
                   ),
-                  label:
-                      items.length >= 5 ||
-                          MediaQuery.textScalerOf(context).scale(12) > 14
-                      ? item.label.replaceFirst('إدارة ', 'إدارة\n')
-                      : item.label,
+                  label: item.label,
                 ),
               )
               .toList(),

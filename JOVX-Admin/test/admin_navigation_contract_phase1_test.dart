@@ -35,9 +35,11 @@ void main() {
       expect(access.allows(AdminCapability.partners), isFalse);
     });
 
-    test('admin keeps every existing Admin destination', () {
+    test('admin keeps every destination that is not hidden', () {
       final access = AdminCapabilities.forRole('admin');
-      for (final destination in AdminDestinationId.values) {
+      for (final destination in AdminDestinationId.values.where(
+        (d) => !AdminDestinationRegistry.isHidden(d),
+      )) {
         expect(
           AdminDestinationRegistry.canOpen(destination, access),
           isTrue,
@@ -88,8 +90,6 @@ void main() {
         'support': AdminDestinationId.supportAll,
         'members': AdminDestinationId.members,
         'cards': AdminDestinationId.cards,
-        'membership_review': AdminDestinationId.membershipReview,
-        'activation_codes': AdminDestinationId.activationCodes,
         'partners': AdminDestinationId.partners,
         'store': AdminDestinationId.storeProducts,
         'catalog': AdminDestinationId.storeProducts,
@@ -135,11 +135,45 @@ void main() {
         }).destination,
         AdminDestinationId.storeReview,
       );
+    });
+
+    test('a push about a deleted screen lands on home', () {
+      for (final token in ['activation_codes', 'membership_review']) {
+        for (final field in ['destination_id', 'action_type']) {
+          expect(
+            AdminRouteIntent.fromPayload({field: token}).destination,
+            AdminDestinationId.dashboard,
+            reason: '$field=$token',
+          );
+        }
+      }
+    });
+
+    test('a push about a hidden screen cannot be opened by any role', () {
+      final access = AdminCapabilities.forRole('super_admin');
+      for (final payload in <Map<String, dynamic>>[
+        {'action_type': 'grocery_orders'},
+        {'action_type': 'grocery_admin', 'tab': 'inventory'},
+        {'destination_id': 'grocery_management'},
+        {'destination_id': 'daily_rewards'},
+        {'destination_id': 'rewards'},
+        {'destination_id': 'ads', 'rewarded_only': true},
+      ]) {
+        final intent = AdminRouteIntent.fromPayload(payload);
+        expect(
+          AdminDestinationRegistry.canOpen(
+            intent.destination,
+            access,
+            payload: intent.payload,
+          ),
+          isFalse,
+          reason: '$payload',
+        );
+      }
+      // The same `ads` id without the flag is the Spring campaigns screen.
       expect(
-        AdminRouteIntent.fromPayload({
-          'destination_id': 'activation_codes',
-        }).destination,
-        AdminDestinationId.activationCodes,
+        AdminDestinationRegistry.canOpen(AdminDestinationId.ads, access),
+        isTrue,
       );
     });
 
@@ -156,13 +190,17 @@ void main() {
         AdminDestinationId.storeOrders,
         AdminDestinationId.supportAll,
         AdminDestinationId.supportWaiting,
-        AdminDestinationId.supportClosed,
+        AdminDestinationId.notifications,
       ]) {
         expect(
           AdminDestinationRegistry.rootOf(destination),
           AdminRootSection.dashboard,
         );
       }
+      expect(
+        AdminDestinationRegistry.rootOf(AdminDestinationId.supportClosed),
+        AdminRootSection.more,
+      );
     });
 
     test('leaf destinations retain the correct back-stack root', () {
@@ -171,7 +209,7 @@ void main() {
         AdminRootSection.dashboard,
       );
       expect(
-        AdminDestinationRegistry.rootOf(AdminDestinationId.membershipReview),
+        AdminDestinationRegistry.rootOf(AdminDestinationId.membershipRenewals),
         AdminRootSection.members,
       );
       expect(
@@ -207,12 +245,12 @@ void main() {
         .widgetList<NavigationDestination>(find.byType(NavigationDestination))
         .map((destination) => destination.label)
         .toList();
-    expect(labels, ['الرئيسية', 'إدارة العضوية', 'السجلات']);
-    expect(labels, isNot(contains('إدارة المتجر')));
+    expect(labels, ['الرئيسية', 'الأعضاء', 'السجلات']);
+    expect(labels, isNot(contains('الشركاء والمتجر')));
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('admin shell merges operations into home and has four tabs', (
+  testWidgets('admin shell has four tabs, without a rewards tab', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -234,7 +272,7 @@ void main() {
         .widgetList<NavigationDestination>(find.byType(NavigationDestination))
         .map((destination) => destination.label)
         .toList();
-    expect(labels.map((label)=>label.replaceAll('\n',' ')).toList(), ['الرئيسية', 'إدارة العضوية', 'إدارة المتجر', 'المكافآت', 'السجلات']);
+    expect(labels, ['الرئيسية', 'الأعضاء', 'الشركاء والمتجر', 'السجلات']);
     await tester.pumpWidget(const SizedBox());
   });
 }

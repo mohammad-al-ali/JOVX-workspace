@@ -6,7 +6,7 @@ import 'package:jovx_admin_flutter/data/admin_repository.dart';
 import 'package:jovx_admin_flutter/features/dashboard/commerce_home_tasks.dart';
 
 class TasksRepo implements AdminRepository {
-  bool reviewed = false, failVideos = false;
+  bool reviewed = false, failInventory = false;
   int reviewReads = 0, inventoryReads = 0;
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -18,50 +18,32 @@ class TasksRepo implements AdminRepository {
   @override
   Future<Map<String, dynamic>> inventory({String section = 'all'}) async {
     inventoryReads++;
+    if (failInventory) throw StateError('offline');
     return {'products': [
       {'status': 'published', 'stock_qty': 0},
       {'status': 'draft', 'stock_qty': 0},
       {'status': 'published', 'stock_qty': 0, 'specs': {'reward_only': true}},
     ]};
   }
-  @override
-  Future<Map<String, dynamic>> adsOverview() async {
-    if (failVideos) throw StateError('offline');
-    return {'campaigns': [
-      {'campaign_type': 'rewarded_video', 'status': 'draft'},
-      {'campaign_type': 'rewarded_video', 'status': 'completed'},
-      {'campaign_type': 'display', 'status': 'draft'},
-    ]};
-  }
-  @override
-  Future<Map<String, dynamic>> dailyRewardsOverview() async => {
-    'program': {'enabled': true},
-    'health': {'default_campaign_ready': true, 'fallback_ready': true, 'low_stock_rewards': 2},
-  };
-  @override
-  Future<Map<String, dynamic>> rewardsOverview() async => {
-    'cycles': [{'status': 'open'}, {'status': 'completed'}, {'status': 'cancelled'}],
-  };
 }
 void main() {
   test('tasks are independent and exclude completed records and points stock', () async {
-    final repo = TasksRepo()..failVideos = true;
+    final repo = TasksRepo()..failInventory = true;
     final c = CommerceTasksController(repo, AdminCapabilities.forRole('super_admin'));
     addTearDown(c.dispose);
     await c.refresh();
     expect(c.reviews.single['name'], 'لفة شاورما');
-    expect(c.errors.containsKey(CommerceTaskSource.videos), isTrue);
-    expect(c.emptyStock, 1);
-    expect(c.openDraws, 1);
-    expect(c.scratchSummary, contains('2'));
+    expect(c.errors.containsKey(CommerceTaskSource.inventory), isTrue);
     await c.refresh();
     expect(repo.reviewReads, 1);
     expect(repo.inventoryReads, 1);
-    repo.failVideos = false;
+    repo.failInventory = false;
     await c.refresh(force: true);
     expect(repo.reviewReads, 2);
-    expect(c.unfinishedVideos, 1);
+    expect(c.emptyStock, 1);
     expect(c.errors, isEmpty);
+    // Hidden rewards are not read (the fixture has no such calls).
+    expect(c.sources, {CommerceTaskSource.review, CommerceTaskSource.inventory});
   });
   testWidgets('pending partner product appears and refreshes after review route', (t) async {
     final repo = TasksRepo();

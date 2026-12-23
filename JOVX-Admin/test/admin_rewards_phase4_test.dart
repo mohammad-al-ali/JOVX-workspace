@@ -1,11 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jovx_admin_flutter/core/access/admin_capabilities.dart';
 import 'package:jovx_admin_flutter/core/navigation/admin_destination.dart';
 import 'package:jovx_admin_flutter/core/network/admin_api.dart';
 import 'package:jovx_admin_flutter/core/utils/admin_numbers.dart';
-import 'package:jovx_admin_flutter/features/rewards/rewards_hub_screen.dart';
+import 'package:jovx_admin_flutter/features/daily_rewards/daily_rewards_admin_screen.dart';
 import 'package:jovx_admin_flutter/features/rewards/rewards_admin_screen.dart';
 import 'package:jovx_admin_flutter/features/points/points_control_screen.dart';
 import 'package:jovx_admin_flutter/features/ads/ads_admin_screen.dart';
@@ -267,76 +266,24 @@ void main() {
     },
   );
   test(
-    'program routes have the rewards root while records retain their own root',
+    'program routes sit under the commerce root, notifications under home',
     () {
       for (final id in [
         AdminDestinationId.points,
         AdminDestinationId.dailyRewards,
         AdminDestinationId.rewards,
         AdminDestinationId.ads,
-        AdminDestinationId.notifications,
       ]) {
-        expect(AdminDestinationRegistry.rootOf(id), AdminRootSection.rewards);
+        expect(AdminDestinationRegistry.rootOf(id), AdminRootSection.commerce);
       }
+      expect(
+        AdminDestinationRegistry.rootOf(AdminDestinationId.notifications),
+        AdminRootSection.dashboard,
+      );
       expect(
         AdminDestinationRegistry.rootOf(AdminDestinationId.audit),
         AdminRootSection.more,
       );
-    },
-  );
-  testWidgets(
-    'rewards hub loads only visited sections and preserves point edits through navigation and sync',
-    (tester) async {
-      final repo = RewardsWorkspaceFixture();
-      final key = GlobalKey<RewardsHubScreenState>();
-      await showWorkspace(
-        tester,
-        RewardsHubScreen(
-          key: key,
-          repository: repo,
-          capabilities: AdminCapabilities.forRole('admin'),
-          onOpenDestination: (_) async {},
-        ),
-      );
-      expect(repo.calls, ['ads']);
-      expect(find.text('إعلان صورة'), findsNothing);
-      await section(tester, 'النقاط');
-      expect(repo.calls, ['ads', 'points']);
-      key.currentState!.pointsKey.currentState!.enabled = false;
-      await section(tester, 'امسح واربح');
-      expect(repo.calls.last, 'daily');
-      await section(tester, 'النقاط');
-      expect(repo.calls.where((c) => c == 'points').length, 1);
-      expect(
-        key.currentState!.pointsKey.currentState!.enabled,
-        false,
-      );
-      await key.currentState!.refresh();
-      await tester.pumpAndSettle();
-      expect(
-        key.currentState!.pointsKey.currentState!.enabled,
-        false,
-      );
-      expect(repo.configSaves, 0);
-      await section(tester, 'السحوبات');
-      expect(repo.calls.last, 'draws');
-      expect(find.text('إنشاء سحب'), findsOneWidget);
-      expect(field('اسم السحب'), findsNothing);
-    },
-  );
-  testWidgets(
-    'record hub does not preload rewards and support cannot fetch programs',
-    (tester) async {
-      final repo = RewardsWorkspaceFixture();
-      await showWorkspace(
-        tester,
-        RewardsHubScreen(
-          repository: repo,
-          capabilities: AdminCapabilities.forRole('support'),
-          onOpenDestination: (_) async {},
-        ),
-      );
-      expect(repo.calls, isEmpty);
     },
   );
   testWidgets(
@@ -493,20 +440,14 @@ void main() {
     expect(find.text('فيديو تعريف المتجر'), findsOneWidget);
   });
   testWidgets(
-    'daily changes remain drafts while switching sections and refreshing',
+    'daily changes remain drafts while refreshing',
     (tester) async {
       final repo = RewardsWorkspaceFixture();
-      final key = GlobalKey<RewardsHubScreenState>();
+      final key = GlobalKey<DailyRewardsAdminScreenState>();
       await showWorkspace(
         tester,
-        RewardsHubScreen(
-          key: key,
-          repository: repo,
-          capabilities: AdminCapabilities.forRole('admin'),
-          onOpenDestination: (_) async {},
-        ),
+        DailyRewardsAdminScreen(key: key, repository: repo, embedded: true),
       );
-      await section(tester, 'امسح واربح');
       await tester.scrollUntilVisible(
         find.text('قسيمة تجريبية'),
         300,
@@ -520,12 +461,10 @@ void main() {
       await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pumpAndSettle();
-      expect(key.currentState!.dailyKey.currentState!.hasDrafts, isTrue);
-      await section(tester, 'السحوبات');
-      await section(tester, 'امسح واربح');
+      expect(key.currentState!.hasDrafts, isTrue);
       await key.currentState!.refresh();
       await tester.pumpAndSettle();
-      expect(key.currentState!.dailyKey.currentState!.hasDrafts, isTrue);
+      expect(key.currentState!.hasDrafts, isTrue);
       expect(find.text('اعتماد التغييرات'), findsOneWidget);
     },
   );

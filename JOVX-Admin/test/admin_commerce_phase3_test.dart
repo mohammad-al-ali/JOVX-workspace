@@ -264,16 +264,8 @@ void main() {
     await tester.tap(find.text('المخزون'));
     await tester.pumpAndSettle();
     expect(repo.calls.last, 'inventory');
-    await tester.tap(find.text('دكان الحارة'));
-    await tester.pumpAndSettle();
-    expect(repo.calls, containsAll(['grocery-products', 'grocery-overview']));
-    expect(repo.calls, isNot(contains('grocery-inventory')));
-    expect(find.text('طلبات الزبائن'), findsNothing);
-    await tester.tap(find.text('المخزون والسجل'));
-    await tester.pumpAndSettle();
-    expect(repo.calls, contains('grocery-register'));
-    expect(find.textContaining('السبت إلى الجمعة'), findsOneWidget);
-    expect(repo.calls, isNot(contains('grocery-state')));
+    expect(find.text('دكان الحارة'), findsNothing);
+    expect(repo.calls.any((c) => c.startsWith('grocery')), isFalse);
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets('roles hide unavailable sections without fetching their data', (

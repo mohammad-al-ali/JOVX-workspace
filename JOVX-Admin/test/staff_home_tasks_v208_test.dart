@@ -33,9 +33,6 @@ class ProfileTasksRepo implements AdminRepository {
     {'expiry_date': '2100-01-01', 'on_hand_quantity': 2},
   ]}; }
   @override
-  Future<Map<String, dynamic>> membershipApplications({String status = 'pending'}) async { calls.add('applications:$status'); return {'rows': [{'member_name': 'عضو'}]}; }
-  @override
-  @override
   Future<Map<String, dynamic>> cards({String status = '', String query = ''}) async { calls.add('cards'); return {'rows': []}; }
 }
 void main() {
@@ -46,36 +43,36 @@ void main() {
     expect(homeTaskSources(AdminFocus.commerce), contains(CommerceTaskSource.review));
     expect(homeTaskSources(AdminFocus.pointsStore), isNot(contains(CommerceTaskSource.review)));
   });
-  test('MN2 reads points stock, not partner reviews or general stock', () async {
+  test('MN2 reads points stock only; hidden rewards are not fetched', () async {
     final repo = ProfileTasksRepo();
     final c = CommerceTasksController(repo, AdminCapabilities.forRole('super_admin'), focus: AdminFocus.pointsStore);
     addTearDown(c.dispose);
     await c.refresh();
-    expect(repo.calls.toSet(), {'inventory:points', 'videos', 'scratch', 'draws'});
+    expect(repo.calls.toSet(), {'inventory:points'});
     expect(c.emptyStock, 1);
   });
-  test('DH1 reads only grocery sources and excludes depleted expired lots', () async {
+  test('DH1 fetches nothing while grocery is hidden', () async {
     final repo = ProfileTasksRepo();
     final c = CommerceTasksController(repo, AdminCapabilities.forRole('super_admin'), focus: AdminFocus.grocery);
     addTearDown(c.dispose);
     await c.refresh();
-    expect(repo.calls.toSet(), {'grocery', 'products', 'stock'});
+    expect(c.sources, isEmpty);
+    expect(repo.calls, isEmpty);
+    // The kept grocery rule: depleted expired lots are not counted.
+    c.data[CommerceTaskSource.groceryInventory] = await repo.groceryInventory();
     expect(c.expiredLots, 1);
-    expect(c.countRows(CommerceTaskSource.groceryProducts), 1);
   });
-  test('SC4 loads pending work without downloading the cards directory', () async {
+  test('SC4 loads pending renewals without downloading the cards directory', () async {
     final repo = ProfileTasksRepo();
     final renewals = FakeRenewalRequests(pending: [renewalRow()]);
     final c = CommerceTasksController(repo, AdminCapabilities.forRole('super_admin'), focus: AdminFocus.membershipSupport,
         renewals: () => renewals);
     addTearDown(c.dispose);
     await c.refresh();
-    expect(repo.calls.toSet(), {'applications:pending'});
+    expect(repo.calls, isEmpty);
     expect(renewals.lists, 1);
     expect(renewals.lastStatus, RenewalRequestStatus.pending);
-    expect(c.countRows(CommerceTaskSource.applications), 1);
     expect(c.countRows(CommerceTaskSource.renewals), 1);
-    repo.calls.clear();
     await c.afterVisit(AdminDestinationId.membershipRenewals);
     expect(renewals.lists, 2);
     await c.afterVisit(AdminDestinationId.cards);

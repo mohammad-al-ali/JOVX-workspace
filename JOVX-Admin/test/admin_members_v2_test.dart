@@ -11,10 +11,8 @@ void main() {
     'stats': <String, dynamic>{
       'members': 51,
       'active_members': 47,
-      'active_activation_codes': 3,
     },
     'operation_counts': <String, dynamic>{
-      'membership_pending': 4,
       'membership_renewal_pending': 0,
     },
     'meta': <String, dynamic>{
@@ -34,19 +32,16 @@ void main() {
 
       expect(model.totalMembers, 51);
       expect(model.activeMembers, 47);
-      expect(model.pendingApplications, 4);
-      expect(model.activeActivationCodes, 3);
+      expect(model.pendingRenewals, 0);
       expect(
         model.items.map((item) => item.destination).toList(),
         [
-          AdminDestinationId.membershipReview,
           AdminDestinationId.membershipRenewals,
           AdminDestinationId.members,
           AdminDestinationId.cards,
-          AdminDestinationId.activationCodes,
         ],
       );
-      expect(model.primaryItem?.destination, AdminDestinationId.membershipReview);
+      expect(model.primaryItem, isNull);
     });
 
     test('support only receives read destinations and no decision count', () {
@@ -58,8 +53,7 @@ void main() {
         error: '',
       );
 
-      expect(model.pendingApplications, 0);
-      expect(model.activeActivationCodes, 0);
+      expect(model.pendingRenewals, isNull);
       expect(model.primaryItem, isNull);
       expect(
         model.items.map((item) => item.destination).toList(),

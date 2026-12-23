@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/focus/admin_focus.dart';
 import '../../core/access/admin_capabilities.dart';
+import '../../core/access/admin_feature_visibility.dart';
 import '../../core/navigation/admin_destination.dart';
 import '../../core/theme/admin_tokens.dart';
 import '../../data/admin_repository.dart';
@@ -10,6 +11,12 @@ import '../store_categories/presentation/store_categories_strings.dart';
 import '../partners/partners_screen.dart';
 import '../store/store_admin_screen.dart';
 import '../grocery/grocery_admin_screen.dart';
+import '../ads/ads_admin_screen.dart';
+import '../daily_rewards/daily_rewards_admin_screen.dart';
+import '../points/points_control_screen.dart';
+import '../rewards/rewards_admin_screen.dart';
+import '../sponsored_ads/presentation/sponsored_ads_admin_screen.dart';
+import 'commerce_hub_strings.dart';
 
 class CommerceHubScreen extends StatefulWidget {
   const CommerceHubScreen({
@@ -30,6 +37,19 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
   final storeKey = GlobalKey<StoreAdminScreenState>();
   final generalStoreKey = GlobalKey<StoreAdminScreenState>();
   final groceryKey = GlobalKey<GroceryAdminScreenState>();
+  final pointsKey = GlobalKey<PointsControlScreenState>();
+  final videoKey = GlobalKey<AdsAdminScreenState>();
+  final dailyKey = GlobalKey<DailyRewardsAdminScreenState>();
+  final drawsKey = GlobalKey<RewardsAdminScreenState>();
+  static const _points = 6,
+      _sponsoredAds = 7,
+      _rewardedVideos = 8,
+      _dailyRewards = 9,
+      _draws = 10;
+
+  /// Screens with unsaved edits stay alive while another chip is shown.
+  static const _keepsDrafts = [_points, _dailyRewards];
+  final _draftsBuilt = <int>{};
   int selected = 0;
   bool focusApplied = false;
   Future<void> refresh() async {
@@ -42,6 +62,14 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
         await generalStoreKey.currentState?.load();
       case 2:
         await groceryKey.currentState?.load();
+      case _points:
+        await pointsKey.currentState?.refresh();
+      case _rewardedVideos:
+        await videoKey.currentState?.refresh();
+      case _dailyRewards:
+        await dailyKey.currentState?.refresh();
+      case _draws:
+        await drawsKey.currentState?.refresh();
     }
   }
 
@@ -60,7 +88,8 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
     }
     final focus = AdminFocusScope.of(context);
     final sections = <int, String>{
-      if (focus == AdminFocus.grocery &&
+      if (AdminFeatureVisibility.grocery &&
+          focus == AdminFocus.grocery &&
           widget.capabilities.allows(AdminCapability.groceryManagement))
         2: 'دكان الحارة',
       if (focus == AdminFocus.pointsStore &&
@@ -78,13 +107,28 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
         3: 'المتجر العام',
       if (widget.capabilities.allows(AdminCapability.storeCatalog))
         1: 'متجر النقاط',
-      if (widget.capabilities.allows(AdminCapability.groceryManagement))
+      if (AdminFeatureVisibility.grocery &&
+          widget.capabilities.allows(AdminCapability.groceryManagement))
         2: 'دكان الحارة',
+      if (widget.capabilities.allows(AdminCapability.points))
+        _points: CommerceHubStrings.points,
+      if (widget.capabilities.allows(AdminCapability.ads))
+        _sponsoredAds: CommerceHubStrings.sponsoredAds,
+      if (AdminFeatureVisibility.rewardedVideos &&
+          widget.capabilities.allows(AdminCapability.ads))
+        _rewardedVideos: CommerceHubStrings.rewardedVideos,
+      if (AdminFeatureVisibility.dailyRewards &&
+          widget.capabilities.allows(AdminCapability.dailyRewards))
+        _dailyRewards: CommerceHubStrings.dailyRewards,
+      if (AdminFeatureVisibility.draws &&
+          widget.capabilities.allows(AdminCapability.rewards))
+        _draws: CommerceHubStrings.draws,
     };
     if (sections.isEmpty) {
       return const Center(child: Text('لا توجد أدوات متجر متاحة لهذا الحساب.'));
     }
     if (!sections.containsKey(selected)) selected = sections.keys.first;
+    if (_keepsDrafts.contains(selected)) _draftsBuilt.add(selected);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -131,34 +175,78 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
           ),
         ),
         Expanded(
-          child: switch (selected) {
-            0 => PartnersScreen(
-              key: partnersKey,
-              repository: widget.repository,
-            ),
-            4 => const PartnerTiersScreen(),
-            5 => const StoreCategoriesScreen(),
-            1 => StoreAdminScreen(
-              key: storeKey,
-              section: 'points',
-              repository: widget.repository,
-              role: widget.capabilities.role,
-            ),
-            3 => StoreAdminScreen(
-              key: generalStoreKey,
-              section: 'general',
-              repository: widget.repository,
-              role: widget.capabilities.role,
-            ),
-            _ => GroceryAdminScreen(
-              key: groceryKey,
-              repository: widget.repository,
-              managementOnly: true,
-              initialTabIndex: 1,
-            ),
-          },
+          child: IndexedStack(
+            index: _keepsDrafts.indexOf(selected) + 1,
+            sizing: StackFit.expand,
+            children: [
+              _keepsDrafts.contains(selected)
+                  ? const SizedBox.shrink()
+                  : _section(selected),
+              for (final id in _keepsDrafts)
+                _draftsBuilt.contains(id)
+                    ? _section(id)
+                    : const SizedBox.shrink(),
+            ],
+          ),
         ),
       ],
     );
   }
+
+  Widget _section(int id) => switch (id) {
+    0 => PartnersScreen(
+      key: partnersKey,
+      repository: widget.repository,
+    ),
+    4 => const PartnerTiersScreen(),
+    5 => const StoreCategoriesScreen(),
+    1 => StoreAdminScreen(
+      key: storeKey,
+      section: 'points',
+      repository: widget.repository,
+      role: widget.capabilities.role,
+    ),
+    3 => StoreAdminScreen(
+      key: generalStoreKey,
+      section: 'general',
+      repository: widget.repository,
+      role: widget.capabilities.role,
+    ),
+    _sponsoredAds => const SponsoredAdsAdminScreen(),
+    _points => AdminRewardsFocus(
+      child: PointsControlScreen(
+        key: pointsKey,
+        repository: widget.repository,
+      ),
+    ),
+    _rewardedVideos => AdminRewardsFocus(
+      child: AdsAdminScreen(
+        key: videoKey,
+        repository: widget.repository,
+        role: widget.capabilities.role,
+        embedded: true,
+        rewardedOnly: true,
+      ),
+    ),
+    _dailyRewards => AdminRewardsFocus(
+      child: DailyRewardsAdminScreen(
+        key: dailyKey,
+        repository: widget.repository,
+        embedded: true,
+      ),
+    ),
+    _draws => AdminRewardsFocus(
+      child: RewardsAdminScreen(
+        key: drawsKey,
+        repository: widget.repository,
+        embedded: true,
+      ),
+    ),
+    _ => GroceryAdminScreen(
+      key: groceryKey,
+      repository: widget.repository,
+      managementOnly: true,
+      initialTabIndex: 1,
+    ),
+  };
 }

@@ -97,46 +97,11 @@ class AdminRepository {
       'offset': '$offset',
     },
   );
-  Future<Map<String, dynamic>> inviteFamilyMember(
-    String membershipId, {
-    required String name,
-    required String phone,
-    required String relation,
-  }) => api.function(
-    'admin-member-details',
-    method: 'POST',
-    body: {
-      'action': 'invite_family',
-      'membership_id': membershipId,
-      'name': name,
-      'phone': phone,
-      'relation': relation,
-    },
-  );
   Future<Map<String, dynamic>> memberDetails(String membershipId) => api
       .function('admin-member-details', query: {'membership_id': membershipId});
 
   Future<void> membershipStatus(String id, String status) async {
     await manage('membership_status', {'membership_id': id, 'status': status});
-  }
-
-  Future<Map<String, dynamic>> activationCodes() =>
-      loadSection('activation_codes');
-  Future<Map<String, dynamic>> createActivationCode({
-    String phone = '',
-    int hours = 168,
-    String note = '',
-  }) {
-    return api.function(
-      'admin-create-activation-code',
-      method: 'POST',
-      body: {
-        'plan_code': 'platinum',
-        'phone': phone.trim().isEmpty ? null : phone.trim(),
-        'expires_hours': hours,
-        'note': note.trim().isEmpty ? null : note.trim(),
-      },
-    );
   }
 
   Future<Map<String, dynamic>> partners({
@@ -403,41 +368,6 @@ class AdminRepository {
         'action': action,
         'product_id': id,
         if (note.trim().isNotEmpty) 'note': note.trim(),
-      },
-    );
-  }
-
-  Future<Map<String, dynamic>> membershipApplications({
-    String status = 'pending',
-  }) => api.function('admin-membership-review', query: {'status': status});
-
-  Future<void> approveMembershipApplication(
-    Map<String, dynamic> application,
-  ) async {
-    await api.function(
-      'admin-membership-review',
-      method: 'POST',
-      body: {
-        'action': 'approve',
-        'application_id': s(application['id']),
-        'request_type': s(application['request_type']),
-        'user_id': s(application['user_id']),
-        'plan_code': s(application['plan_code'], 'platinum'),
-      },
-    );
-  }
-
-  Future<void> rejectMembershipApplication(
-    String applicationId,
-    String note,
-  ) async {
-    await api.function(
-      'admin-membership-review',
-      method: 'POST',
-      body: {
-        'action': 'reject',
-        'application_id': applicationId,
-        'note': note.trim(),
       },
     );
   }

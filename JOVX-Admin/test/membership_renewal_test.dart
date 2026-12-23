@@ -19,8 +19,6 @@ import 'support/fake_renewal_requests.dart';
 class FakeRenewalAdmin extends Fake implements AdminRepository {
   @override
   Future<Map<String,dynamic>> searchMembers({String query = '', String status = 'all', int offset = 0}) async => {'rows': []};
-  @override
-  Future<Map<String,dynamic>> membershipApplications({String status = 'pending'}) async => {'rows': []};
 }
 
 FakeRenewalRequests requestsFixture() => FakeRenewalRequests(pending: [renewalRow()])
@@ -38,11 +36,10 @@ void main() {
   });
   test('renewal count is separate and its route requires membership review permission', () {
     MemberManagementV2Model model(dynamic count) => MemberManagementV2Model.fromOverview(
-      snapshot: {'stats': <String,dynamic>{}, 'operation_counts': {'membership_pending': 0, 'membership_renewal_pending': count}},
+      snapshot: {'stats': <String,dynamic>{}, 'operation_counts': {'membership_renewal_pending': count}},
       capabilities: AdminCapabilities.forRole('admin'), refreshing: false, error: '',
     );
     final pending = model(2);
-    expect(pending.pendingApplications, 0);
     expect(pending.pendingRenewals, 2);
     expect(pending.totalPendingRequests, 2);
     expect(pending.primaryItem?.destination, AdminDestinationId.membershipRenewals);
@@ -57,7 +54,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final overview = AdminOverviewController(repository: FakeRenewalAdmin(), initial: {
       'stats': {'members': 57, 'active_members': 7},
-      'operation_counts': {'membership_pending': 0, 'membership_renewal_pending': 1},
+      'operation_counts': {'membership_renewal_pending': 1},
     });
     final boundaryKey = GlobalKey();
     await tester.pumpWidget(ProviderScope(overrides: [renewalRequestRepositoryProvider.overrideWithValue(requestsFixture())],
@@ -69,8 +66,6 @@ void main() {
         onOpenDestination: (_) async {},
       ))),
     )));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('طلبات العضوية'));
     await tester.pumpAndSettle();
     expect(find.text('طلبات التجديد'), findsOneWidget);
     await tester.ensureVisible(find.text('طلبات التجديد'));

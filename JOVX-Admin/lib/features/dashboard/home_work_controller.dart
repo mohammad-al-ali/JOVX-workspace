@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../core/access/admin_capabilities.dart';
+import '../../core/access/admin_feature_visibility.dart';
 import '../../core/network/admin_api.dart';
 import '../../core/utils/admin_utils.dart';
 import '../../data/admin_repository.dart';
@@ -19,6 +20,7 @@ enum HomeWorkSection {
   final AdminCapability capability;
   bool get isStore => this == store || this == generalStore;
   String get storeSection => this == store ? 'points' : 'general';
+  bool get isShown => this != grocery || AdminFeatureVisibility.grocery;
 }
 
 /// Independent snapshots: opening one section never fetches the other queues.

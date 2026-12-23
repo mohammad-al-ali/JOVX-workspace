@@ -21,16 +21,14 @@ class MemberHubItem {
 /// Permission-aware presentation contract for Members V2.
 ///
 /// It consumes only the existing overview snapshot and never estimates card,
-/// family, or application details that are not part of that response.
+/// family, or renewal details that are not part of that response.
 class MemberManagementV2Model {
   final MemberHubHealth health;
   final DateTime? generatedAt;
   final int totalMembers;
   final int activeMembers;
-  final int pendingApplications;
   final int? pendingRenewals;
-  int get totalPendingRequests => pendingApplications + (pendingRenewals ?? 0);
-  final int activeActivationCodes;
+  int get totalPendingRequests => pendingRenewals ?? 0;
   final List<MemberHubItem> items;
 
   const MemberManagementV2Model({
@@ -38,9 +36,7 @@ class MemberManagementV2Model {
     required this.generatedAt,
     required this.totalMembers,
     required this.activeMembers,
-    required this.pendingApplications,
     this.pendingRenewals,
-    required this.activeActivationCodes,
     required this.items,
   });
 
@@ -73,24 +69,12 @@ class MemberManagementV2Model {
     final canMembers = capabilities.allows(AdminCapability.membersRead);
     final canCards = capabilities.allows(AdminCapability.cardsRead);
     final canReview = capabilities.allows(AdminCapability.membershipReview);
-    final canCodes = capabilities.allows(AdminCapability.activationCodes);
     final totalMembers = canMembers ? i(stats['members']) : 0;
     final activeMembers = canMembers ? i(stats['active_members']) : 0;
-    final pendingApplications =
-        canReview ? i(counts['membership_pending']) : 0;
     final pendingRenewals = canReview && counts['membership_renewal_pending'] != null
         ? i(counts['membership_renewal_pending']) : null;
-    final activeActivationCodes =
-        canCodes ? i(stats['active_activation_codes']) : 0;
 
     final items = <MemberHubItem>[
-      if (canReview)
-        MemberHubItem(
-          destination: AdminDestinationId.membershipReview,
-          count: pendingApplications,
-          attention: pendingApplications > 0,
-          sortOrder: 0,
-        ),
       if (canReview)
         MemberHubItem(
           destination: AdminDestinationId.membershipRenewals,
@@ -112,13 +96,6 @@ class MemberManagementV2Model {
           attention: false,
           sortOrder: 3,
         ),
-      if (canCodes)
-        MemberHubItem(
-          destination: AdminDestinationId.activationCodes,
-          count: activeActivationCodes,
-          attention: false,
-          sortOrder: 4,
-        ),
     ]
       ..sort((left, right) {
         if (left.attention != right.attention) return left.attention ? -1 : 1;
@@ -130,9 +107,7 @@ class MemberManagementV2Model {
       generatedAt: generatedAt,
       totalMembers: totalMembers,
       activeMembers: activeMembers,
-      pendingApplications: pendingApplications,
       pendingRenewals: pendingRenewals,
-      activeActivationCodes: activeActivationCodes,
       items: List<MemberHubItem>.unmodifiable(items),
     );
   }

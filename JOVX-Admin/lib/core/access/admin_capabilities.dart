@@ -6,7 +6,6 @@ enum AdminCapability {
   membersWrite,
   cardsRead,
   cardsWrite,
-  activationCodes,
   membershipReview,
   partners,
   storeCatalog,
@@ -56,8 +55,7 @@ class AdminCapabilities {
   bool get hasMemberTools => allowsAny(const {
         AdminCapability.membersRead,
         AdminCapability.cardsRead,
-        AdminCapability.activationCodes,
-        AdminCapability.membershipReview,
+          AdminCapability.membershipReview,
       });
 
   bool get hasCommerceTools => allowsAny(const {
@@ -89,7 +87,6 @@ class AdminCapabilities {
       AdminCapability.membersWrite,
       AdminCapability.cardsRead,
       AdminCapability.cardsWrite,
-      AdminCapability.activationCodes,
       AdminCapability.membershipReview,
       AdminCapability.partners,
       AdminCapability.storeCatalog,
@@ -113,7 +110,6 @@ class AdminCapabilities {
       AdminCapability.membersWrite,
       AdminCapability.cardsRead,
       AdminCapability.cardsWrite,
-      AdminCapability.activationCodes,
       AdminCapability.membershipReview,
       AdminCapability.partners,
       AdminCapability.storeCatalog,
@@ -157,7 +153,6 @@ class AdminCapabilities {
       AdminCapability.membersWrite,
       AdminCapability.cardsRead,
       AdminCapability.cardsWrite,
-      AdminCapability.activationCodes,
       AdminCapability.membershipReview,
     },
   };

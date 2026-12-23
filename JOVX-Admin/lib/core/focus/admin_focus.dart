@@ -17,14 +17,13 @@ enum AdminFocus {
       values.where((v) => v.wire == value).firstOrNull;
   bool highlightsRoot(AdminRootSection root) =>
       isFullAdministrator || root == AdminRootSection.dashboard ||
-      (this == pointsStore && root == AdminRootSection.rewards) ||
       (this == membershipSupport
           ? root == AdminRootSection.members
           : root == AdminRootSection.commerce);
   bool highlightsCommerce(int index) => switch (this) {
     administratorOne || administratorTwo => true,
     grocery => index == 2,
-    pointsStore => index == 1,
+    pointsStore => index == 1 || index == 6,
     commerce => index == 0 || index == 3,
     membershipSupport => false,
   };

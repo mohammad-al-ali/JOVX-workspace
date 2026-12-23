@@ -135,8 +135,6 @@ void main() {
           key.currentState!.selected,
           focus == AdminFocus.membershipSupport
               ? HomeWorkSection.support
-              : focus == AdminFocus.grocery
-              ? HomeWorkSection.grocery
               : focus == AdminFocus.commerce
               ? HomeWorkSection.generalStore
               : HomeWorkSection.store,
@@ -150,7 +148,7 @@ void main() {
     },
   );
   testWidgets(
-    'commerce focus starts the assigned section and allows switching to another',
+    'a focus on a hidden section starts on partners and can switch',
     (tester) async {
       final repo = CommerceWorkspaceFixture();
       await showWorkspace(
@@ -164,12 +162,13 @@ void main() {
           ),
         ),
       );
-      expect(repo.calls.contains('grocery-overview'), isTrue);
-      final partners = find.widgetWithText(ChoiceChip, 'الشركاء');
-      await tester.ensureVisible(partners);
-      await tester.tap(partners);
+      expect(repo.calls, ['partners:::1']);
+      expect(find.widgetWithText(ChoiceChip, 'دكان الحارة'), findsNothing);
+      final general = find.widgetWithText(ChoiceChip, 'المتجر العام');
+      await tester.ensureVisible(general);
+      await tester.tap(general);
       await tester.pumpAndSettle();
-      expect(repo.calls.any((s) => s.startsWith('partners:')), isTrue);
+      expect(repo.calls.last, 'store');
     },
   );
   testWidgets('assigned quick action retains the exact existing destination', (

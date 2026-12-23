@@ -1,6 +1,7 @@
 import '../daily_rewards/daily_delivery_admin_screen.dart';
 import 'package:flutter/material.dart';
 import '../../core/access/admin_capabilities.dart';
+import '../../core/access/admin_feature_visibility.dart';
 import '../../core/focus/admin_focus.dart';
 import '../../core/theme/admin_tokens.dart';
 import '../../data/admin_repository.dart';
@@ -9,7 +10,6 @@ import '../daily_rewards/daily_rewards_admin_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../grocery/grocery_weekly_register.dart';
 import '../members/members_screen.dart';
-import '../members/membership_review_screen.dart';
 import '../members/renewal_review_screen.dart';
 import '../../core/navigation/admin_destination.dart';
 import '../admin_notifications/presentation/admin_notifications_screen.dart';
@@ -17,6 +17,7 @@ import 'legacy_partner_records_picker.dart';
 import '../points/points_control_screen.dart';
 import '../rewards/rewards_admin_screen.dart';
 import 'record_register_screen.dart';
+import 'records_hub_strings.dart';
 import 'records_model.dart';
 import 'source_records_screen.dart';
 
@@ -73,7 +74,7 @@ class RecordsHubScreenState extends State<RecordsHubScreen> {
       if(can(AdminCapability.partners)) _RecordLink('partner_activity', 'نشاط الشريك', 'اختر الشريك لمراجعة تغييراته المسجلة', () => framed('السجلات · اختر الشريك', LegacyPartnerRecordsPicker(repository: widget.repository))),
       if(can(AdminCapability.storeCatalog)) _RecordLink('product_decisions', 'قرارات مراجعة المنتجات', 'قرارات النشر والرفض المسجلة', () => SourceRecordsScreen.productDecisions(widget.repository)),
     ]),
-    _RecordGroup('grocery', 'دكان الحارة', Icons.local_grocery_store_outlined, [
+    if(AdminFeatureVisibility.grocery) _RecordGroup('grocery', 'دكان الحارة', Icons.local_grocery_store_outlined, [
       if(can(AdminCapability.groceryOperations)) _RecordLink('grocery_orders', 'طلبات الزبائن السابقة', 'التسليم والإلغاء وتفاصيل الطلب', () => orders('دكان الحارة · الطلبات السابقة', AdminFocus.grocery)),
       if(can(AdminCapability.groceryManagement)) ...[
         _RecordLink('grocery_all', 'الجرد وحركات المخزون', 'رصيد بداية ونهاية الأسبوع وجميع الحركات', () => movements('الجرد وحركات المخزون', 'all')),
@@ -84,14 +85,13 @@ class RecordsHubScreenState extends State<RecordsHubScreen> {
       ],
     ]),
     _RecordGroup('rewards', 'المكافآت', Icons.redeem_outlined, [
-      if(can(AdminCapability.ads)) _RecordLink('videos', 'شاهد واربح · سجل الفيديوهات', 'الدفع والتشغيل والمشاهدات والحالات السابقة', () => AdsAdminScreen(repository: widget.repository, role: widget.capabilities.role, rewardedOnly: true, historyOnly: true)),
-      if(can(AdminCapability.dailyRewards)) _RecordLink('daily_delivery', 'الجوائز اليومية · سجل التسليم', 'الفائزون وجهات الاستلام وحالات التسليم', () => DailyDeliveryAdminScreen(repository: widget.repository)),
-      if(can(AdminCapability.dailyRewards)) _RecordLink('scratch', 'امسح واربح · الحملات والتغييرات', 'الحملات السابقة وآخر التعديلات المسجلة', () => DailyRewardsAdminScreen(repository: widget.repository, historyOnly: true)),
-      if(can(AdminCapability.rewards)) _RecordLink('draws', 'السحوبات · السحوبات والنتائج', 'الجوائز والفائزون ونتائج السحب', () => RewardsAdminScreen(repository: widget.repository, historyOnly: true)),
+      if(AdminFeatureVisibility.rewardedVideos && can(AdminCapability.ads)) _RecordLink('videos', 'شاهد واربح · سجل الفيديوهات', 'الدفع والتشغيل والمشاهدات والحالات السابقة', () => AdsAdminScreen(repository: widget.repository, role: widget.capabilities.role, rewardedOnly: true, historyOnly: true)),
+      if(AdminFeatureVisibility.dailyRewards && can(AdminCapability.dailyRewards)) _RecordLink('daily_delivery', 'الجوائز اليومية · سجل التسليم', 'الفائزون وجهات الاستلام وحالات التسليم', () => DailyDeliveryAdminScreen(repository: widget.repository)),
+      if(AdminFeatureVisibility.dailyRewards && can(AdminCapability.dailyRewards)) _RecordLink('scratch', 'امسح واربح · الحملات والتغييرات', 'الحملات السابقة وآخر التعديلات المسجلة', () => DailyRewardsAdminScreen(repository: widget.repository, historyOnly: true)),
+      if(AdminFeatureVisibility.draws && can(AdminCapability.rewards)) _RecordLink('draws', 'السحوبات · السحوبات والنتائج', 'الجوائز والفائزون ونتائج السحب', () => RewardsAdminScreen(repository: widget.repository, historyOnly: true)),
     ]),
     _RecordGroup('membership', 'العضوية وخدمة العملاء', Icons.people_outline, [
       if(can(AdminCapability.membershipReview)) ...[
-        _RecordLink('membership_applications', 'طلبات العضوية المقبولة والمرفوضة', 'قرارات تفعيل العضوية', () => MembershipReviewScreen(repository: widget.repository, historyOnly: true)),
         _RecordLink('membership_renewals', 'طلبات التجديد المعتمدة والمرفوضة', 'القيمة والمدة وقرارات التجديد', () => const RenewalReviewScreen(historyOnly: true)),
       ],
       if(can(AdminCapability.membersRead)) _RecordLink('member_transactions', 'عمليات عضو', 'ابحث عن العضو ثم راجع العمليات المسجلة في ملفه', () => framed('السجلات · اختر العضو', MembersScreen(repository: widget.repository, recordsOnly: true))),
@@ -106,7 +106,7 @@ class RecordsHubScreenState extends State<RecordsHubScreen> {
         canSwitchKinds: widget.capabilities.role == 'super_admin',
         onOpenNotice: (notice) => widget.onOpenDestination?.call(AdminRouteIntent.fromPayload(notice.tapPayload)),
       )),
-      if(can(AdminCapability.ads)) _RecordLink('ads', 'سجل الحملات الإعلانية', 'الإعلانات والحملات العامة', () => AdsAdminScreen(repository: widget.repository, role: widget.capabilities.role, historyOnly: true)),
+      if(AdminFeatureVisibility.rewardedVideos && can(AdminCapability.ads)) _RecordLink('ads', 'سجل الحملات الإعلانية', 'الإعلانات والحملات العامة', () => AdsAdminScreen(repository: widget.repository, role: widget.capabilities.role, historyOnly: true)),
     ]),
   ].where((g) => g.links.isNotEmpty).toList();
 
@@ -122,7 +122,7 @@ class RecordsHubScreenState extends State<RecordsHubScreen> {
       const Text('اختر القسم ثم نوع السجل. السجلات المؤرخة مرتبة من السبت إلى الجمعة؛ ملخصات النقاط إجماليات مستقلة.'),
       const SizedBox(height: 14),
       TextField(controller: search, onChanged: (_) => setState(() {}), decoration: InputDecoration(
-        hintText: 'ابحث عن سجل مثل فيديوهات أو تالف أو استبدال', prefixIcon: const Icon(Icons.search),
+        hintText: RecordsHubStrings.searchHint, prefixIcon: const Icon(Icons.search),
         suffixIcon: q.isEmpty ? null : IconButton(tooltip: 'مسح البحث', onPressed: () => setState(search.clear), icon: const Icon(Icons.close)))),
       const SizedBox(height: 12),
       if(visible.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Text('لا يوجد سجل مطابق. جرّب اسم القسم أو العملية.')),

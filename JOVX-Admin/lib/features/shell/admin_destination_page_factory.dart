@@ -11,9 +11,8 @@ import '../sponsored_ads/presentation/sponsored_ads_admin_screen.dart';
 import '../audit/audit_screen.dart';
 import '../daily_rewards/daily_rewards_admin_screen.dart';
 import '../grocery/grocery_admin_screen.dart';
-import '../members/member_management_hub.dart';
+import '../cards/cards_screen.dart';
 import '../members/members_screen.dart';
-import '../members/membership_review_screen.dart';
 import '../admin_notifications/presentation/admin_notifications_screen.dart';
 import '../partners/partners_screen.dart';
 import '../points/points_control_screen.dart';
@@ -96,25 +95,15 @@ class AdminDestinationPageFactory {
           ),
         );
       case AdminDestinationId.cards:
-        return CardsAndActivationScreen(
-          repository: repository,
-          canWriteCards: capabilities.allows(AdminCapability.cardsWrite),
-          showActivationCodes: capabilities.allows(
-            AdminCapability.activationCodes,
+        return _framed(
+          AdminDestinationRegistry.titleOf(intent.destination),
+          CardsScreen(
+            repository: repository,
+            canWrite: capabilities.allows(AdminCapability.cardsWrite),
           ),
-          initialTabIndex: 0,
-        );
-      case AdminDestinationId.activationCodes:
-        return CardsAndActivationScreen(
-          repository: repository,
-          canWriteCards: capabilities.allows(AdminCapability.cardsWrite),
-          showActivationCodes: true,
-          initialTabIndex: 1,
         );
       case AdminDestinationId.membershipRenewals:
         return const RenewalReviewScreen();
-      case AdminDestinationId.membershipReview:
-        return MembershipReviewScreen(repository: repository);
       case AdminDestinationId.partners:
         return _framed(
           AdminDestinationRegistry.titleOf(intent.destination),

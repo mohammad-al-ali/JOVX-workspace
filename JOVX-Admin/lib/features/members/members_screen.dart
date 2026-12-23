@@ -7,7 +7,6 @@ import '../../core/utils/admin_utils.dart';
 import '../../data/admin_repository.dart';
 import '../../widgets/admin_widgets.dart';
 import 'member_management_v2_model.dart';
-import 'membership_invite_dialog.dart';
 import 'renewal_review_screen.dart';
 
 class MembersScreen extends StatefulWidget {
@@ -485,24 +484,7 @@ class _MemberDetailsScreenState extends State<MemberDetailsScreen> {
                       ),
                   ],
                   if (section == 'cards') _cards(current),
-                  if (section == 'family') ...[
-                    if (widget.canWrite && !family && status == 'active')
-                      FilledButton.icon(
-                        onPressed: loading || busy || error.isNotEmpty
-                            ? null
-                            : () async {
-                                await showMembershipInvite(
-                                  context,
-                                  widget.repository,
-                                  membershipId: widget.membershipId,
-                                );
-                                if (mounted) await load();
-                              },
-                        icon: const Icon(Icons.person_add_alt_1),
-                        label: const Text('إضافة فرد للعائلة'),
-                      ),
-                    _family(current),
-                  ],
+                  if (section == 'family') _family(current),
                 ],
               ),
             ),
