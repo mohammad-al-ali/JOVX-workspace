@@ -364,18 +364,6 @@ class AdminRepository {
   Future<Map<String, dynamic>> ensurePartnerStore(String partnerId) =>
       manage('ensure_partner_store', {'partner_id': partnerId});
 
-  Future<Map<String, dynamic>> updatePartnerStore(
-    String partnerId, {
-    bool? pickupEnabled,
-    int? defaultEtaMinutes,
-    bool clearEta = false,
-  }) => manage('update_partner_store', {
-    'partner_id': partnerId,
-    'pickup_enabled': ?pickupEnabled,
-    if (defaultEtaMinutes != null || clearEta)
-      'default_eta_minutes': defaultEtaMinutes,
-  });
-
   Future<Map<String, dynamic>> uploadPartnerImage(
     String partnerId,
     String imagePath,
@@ -425,11 +413,6 @@ class AdminRepository {
       'barcode_value': barcode.trim(),
       'plan_code': 'platinum',
     },
-  );
-  Future<Map<String, dynamic>> generateCards(int count) => api.function(
-    'admin-cards',
-    method: 'POST',
-    body: {'action': 'generate_cards', 'count': count, 'plan_code': 'platinum'},
   );
   Future<Map<String, dynamic>> setCardStatus(String id, String status) =>
       api.function(
@@ -484,20 +467,12 @@ class AdminRepository {
       grocerySection('suppliers');
   Future<Map<String, dynamic>> groceryPurchases() =>
       grocerySection('purchases');
-  Future<Map<String, dynamic>> groceryWaste() => grocerySection('waste');
   Future<Map<String, dynamic>> saveGroceryProduct(Map<String, dynamic> data) =>
       groceryAction('save_product', data);
   Future<Map<String, dynamic>> setGroceryPrice(Map<String, dynamic> data) =>
       groceryAction('set_price', data);
-  Future<Map<String, dynamic>> saveGrocerySupplier(Map<String, dynamic> data) =>
-      groceryAction('save_supplier', data);
-  Future<Map<String, dynamic>> createGroceryPurchase(
-    Map<String, dynamic> data,
-  ) => groceryAction('create_purchase_order', data);
   Future<Map<String, dynamic>> receiveGroceryStock(Map<String, dynamic> data) =>
       groceryAction('receive_stock', data);
-  Future<Map<String, dynamic>> recordGroceryWaste(Map<String, dynamic> data) =>
-      groceryAction('record_waste', data);
   Future<Map<String, dynamic>> setGroceryStoreState(
     Map<String, dynamic> data,
   ) => groceryAction('set_store_state', data);
@@ -527,16 +502,6 @@ class AdminRepository {
 
   Future<Map<String, dynamic>> deleteGroceryProductImage(String productId) =>
       groceryAction('delete_product_image', {'product_id': productId});
-
-  Future<Map<String, dynamic>> groceryOrders({String status = ''}) =>
-      api.function(
-        'admin-grocery-orders',
-        query: {
-          'section': 'orders',
-          'compact': '1',
-          if (status.trim().isNotEmpty) 'status': status.trim(),
-        },
-      );
   Future<Map<String, dynamic>> groceryOrderOperations() => api.function(
     'admin-grocery-orders',
     query: const {'section': 'operations'},
@@ -545,8 +510,6 @@ class AdminRepository {
     'admin-grocery-orders',
     query: const {'section': 'replacement_products'},
   );
-  Future<Map<String, dynamic>> groceryPicking() =>
-      api.function('admin-grocery-orders', query: const {'section': 'picking'});
   Future<Map<String, dynamic>> groceryOrderAction(
     String action,
     Map<String, dynamic> data,
@@ -659,23 +622,6 @@ class AdminRepository {
     method: 'POST',
     body: {'action': 'archive_draft', 'suborder_id': id},
   );
-  Future<void> setSuborderStatus(
-    String id,
-    String status, {
-    String handoffCode = '',
-  }) async {
-    await api.function(
-      'admin-orders',
-      method: 'POST',
-      body: {
-        'action': 'set_suborder_status',
-        'suborder_id': id,
-        'status': status,
-        if (handoffCode.trim().isNotEmpty) 'handoff_code': handoffCode.trim(),
-      },
-    );
-  }
-
   Future<Map<String, dynamic>> productReview() =>
       api.function('admin-product-review');
   Future<void> reviewProduct(
@@ -800,14 +746,6 @@ class AdminRepository {
     },
   );
 
-  Future<void> setProductStatus(String productId, String status) async {
-    await api.function(
-      'admin-store',
-      method: 'POST',
-      body: {'action': 'set_product_status', 'id': productId, 'status': status},
-    );
-  }
-
   Future<Map<String, dynamic>> uploadJovxProductImage({
     required String productId,
     required String filePath,
@@ -874,85 +812,6 @@ class AdminRepository {
       },
     );
   }
-
-  Future<Map<String, dynamic>> createPointsCampaign({
-    required String name,
-    required String scope,
-    String? targetId,
-    required double multiplier,
-    required int fixedBonusPoints,
-    required DateTime startsAt,
-    required DateTime endsAt,
-    int? maxBonusPoints,
-    int? dailyMemberBonusCap,
-    String? happyHourStart,
-    String? happyHourEnd,
-    String timezone = 'Asia/Baghdad',
-    bool active = true,
-  }) => api.function(
-    'admin-points',
-    method: 'POST',
-    body: {
-      'action': 'create_campaign',
-      'name': name.trim(),
-      'scope': scope,
-      'target_id': targetId?.trim().isEmpty == true ? null : targetId?.trim(),
-      'multiplier': multiplier,
-      'fixed_bonus_points': fixedBonusPoints,
-      'starts_at': startsAt.toUtc().toIso8601String(),
-      'ends_at': endsAt.toUtc().toIso8601String(),
-      'max_bonus_points': maxBonusPoints,
-      'daily_member_bonus_cap': dailyMemberBonusCap,
-      'happy_hour_start': happyHourStart,
-      'happy_hour_end': happyHourEnd,
-      'timezone': timezone,
-      'active': active,
-    },
-  );
-
-  Future<Map<String, dynamic>> togglePointsCampaign(String id, bool active) =>
-      api.function(
-        'admin-points',
-        method: 'POST',
-        body: {'action': 'toggle_campaign', 'id': id, 'active': active},
-      );
-
-  Future<Map<String, dynamic>> pointsMissionsOverview() =>
-      api.function('admin-points-missions', method: 'GET');
-
-  Future<Map<String, dynamic>> createPointsMission({
-    required String title,
-    String description = '',
-    required String metric,
-    required int targetValue,
-    required int rewardPoints,
-    required DateTime startsAt,
-    required DateTime endsAt,
-    int? budgetPoints,
-    bool active = true,
-  }) => api.function(
-    'admin-points-missions',
-    method: 'POST',
-    body: {
-      'action': 'create_mission',
-      'title': title.trim(),
-      'description': description.trim(),
-      'metric': metric,
-      'target_value': targetValue,
-      'reward_points': rewardPoints,
-      'starts_at': startsAt.toUtc().toIso8601String(),
-      'ends_at': endsAt.toUtc().toIso8601String(),
-      'budget_points': budgetPoints,
-      'active': active,
-    },
-  );
-
-  Future<Map<String, dynamic>> togglePointsMission(String id, bool active) =>
-      api.function(
-        'admin-points-missions',
-        method: 'POST',
-        body: {'action': 'toggle_mission', 'id': id, 'active': active},
-      );
 
   Future<Map<String, dynamic>> dailyDelivery(String action, [Map<String,dynamic> body = const {}]) =>
       api.function('member-daily-rewards', method: 'POST', body: {...body, 'action': 'delivery', 'delivery_action': action});
@@ -1108,13 +967,6 @@ class AdminRepository {
     },
   );
 
-  Future<Map<String, dynamic>> toggleDailyRewardItem(String id, bool active) =>
-      api.function(
-        'admin-daily-rewards',
-        method: 'POST',
-        body: {'action': 'toggle_reward', 'id': id, 'active': active},
-      );
-
   Future<Map<String, dynamic>> adsOverview() =>
       api.function('admin-ads', method: 'GET');
 
@@ -1204,11 +1056,6 @@ class AdminRepository {
     fields: {'campaign_id': campaignId},
   );
 
-  Future<Map<String, dynamic>> uploadAdImage({
-    required String campaignId,
-    required String filePath,
-  }) => uploadAdMedia(campaignId: campaignId, filePath: filePath);
-
   Future<Map<String, dynamic>> updateAdCreative({
     required String creativeId,
     String? imagePath,
@@ -1246,18 +1093,6 @@ class AdminRepository {
   Future<Map<String, dynamic>> audit() => loadSection('audit');
   Future<Map<String, dynamic>> rewardsOverview() =>
       api.function('admin-rewards', method: 'GET');
-  Future<Map<String, dynamic>> createRewardCycle({
-    required String title,
-    required String code,
-  }) => api.function(
-    'admin-rewards',
-    method: 'POST',
-    body: {
-      'action': 'create_cycle',
-      'title': title.trim(),
-      'code': code.trim(),
-    },
-  );
   Future<Map<String, dynamic>> createRewardDrawPackage({
     required String title,
     required String code,
@@ -1296,17 +1131,4 @@ class AdminRepository {
         method: 'POST',
         body: {'action': 'draw_cycle_all', 'cycle_id': cycleId},
       );
-  Future<Map<String, dynamic>> setRewardCycleStatus(
-    String cycleId,
-    String status,
-  ) => api.function(
-    'admin-rewards',
-    method: 'POST',
-    body: {'action': 'set_cycle_status', 'cycle_id': cycleId, 'status': status},
-  );
-  Future<Map<String, dynamic>> claimReward(String token) => api.function(
-    'admin-rewards',
-    method: 'POST',
-    body: {'action': 'claim', 'claim_token': token.trim()},
-  );
 }

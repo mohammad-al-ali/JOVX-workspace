@@ -35,7 +35,6 @@ final class AdminNotificationsStrings {
   }
 
   String get statsTitle => 'إحصاءات الإرسال';
-  String get statsTooltip => 'إحصاءات الإرسال';
   String get sent => 'أُرسل';
   String get pending => 'بانتظار الإرسال';
   String get skipped => 'تخطّاه النظام';
@@ -47,7 +46,6 @@ final class AdminNotificationsStrings {
   String get engagementSection => 'تفاعل المستلمين';
 
   String get switchesTitle => 'تشغيل أنواع الإشعارات';
-  String get switchesTooltip => 'تشغيل وإيقاف الأنواع';
   String get switchesNote =>
       'إيقاف نوع يمنع إرساله لكل المستلمين. هذا الإعداد للمدير الأعلى فقط.';
 

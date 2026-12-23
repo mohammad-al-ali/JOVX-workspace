@@ -9,7 +9,6 @@ import 'package:jovx_admin_flutter/features/rewards/rewards_hub_screen.dart';
 import 'package:jovx_admin_flutter/features/rewards/rewards_admin_screen.dart';
 import 'package:jovx_admin_flutter/features/points/points_control_screen.dart';
 import 'package:jovx_admin_flutter/features/ads/ads_admin_screen.dart';
-import 'package:jovx_admin_flutter/features/more/more_screen.dart';
 import 'admin_commerce_phase3_test.dart';
 
 class RewardsWorkspaceFixture extends CommerceWorkspaceFixture {
@@ -338,18 +337,6 @@ void main() {
         ),
       );
       expect(repo.calls, isEmpty);
-      await showWorkspace(
-        tester,
-        MoreScreen(
-          repository: repo,
-          capabilities: AdminCapabilities.forRole('admin'),
-          programsEnabled: false,
-          onOpenDestination: (_) async {},
-          onLogout: () {},
-        ),
-      );
-      expect(repo.calls, containsAll(['transactions', 'audit', 'deletions']));
-      expect(repo.calls.length, 3);
     },
   );
   testWidgets(

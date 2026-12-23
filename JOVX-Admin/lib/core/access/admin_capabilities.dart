@@ -80,17 +80,6 @@ class AdminCapabilities {
         AdminCapability.accountDeletions,
       });
 
-  bool get hasAdvancedTools => allowsAny(const {
-        AdminCapability.points,
-        AdminCapability.dailyRewards,
-        AdminCapability.rewards,
-        AdminCapability.notifications,
-        AdminCapability.ads,
-        AdminCapability.transactions,
-        AdminCapability.audit,
-        AdminCapability.accountDeletions,
-      });
-
   static const Map<String, Set<AdminCapability>> _grantsByRole = {
     'super_admin': {
       AdminCapability.storeOperations,

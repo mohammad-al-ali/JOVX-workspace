@@ -260,9 +260,6 @@ void main() {
     ).readAsStringSync();
     final consumers = [
       File(
-        'lib/features/operations/admin_operations_screen.dart',
-      ).readAsStringSync(),
-      File(
         'lib/features/members/member_management_hub.dart',
       ).readAsStringSync(),
     ];

@@ -46,23 +46,4 @@ void main() {
     expect(find.text('الكل'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
-
-  testWidgets('admin hero renders system message', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: buildAdminTheme(),
-        home: const Scaffold(
-          body: AdminHero(
-            eyebrow: 'JOVX CONTROL CENTER',
-            title: 'النظام يعمل من مكان واحد',
-            subtitle: '5 شركاء فعالين',
-            icon: Icons.shield_outlined,
-          ),
-        ),
-      ),
-    );
-
-    expect(find.text('JOVX CONTROL CENTER'), findsOneWidget);
-    expect(find.text('النظام يعمل من مكان واحد'), findsOneWidget);
-  });
 }

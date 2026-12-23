@@ -14,12 +14,6 @@ void main() {
     expect(source, contains('error.status == 401 || error.status == 403'));
   });
 
-  test('admin visible release identity is current', () {
-    final source = File('lib/features/more/more_screen.dart').readAsStringSync();
-    expect(source, contains('AdminConfig.appVersion'));
-    expect(source, contains('AdminConfig.buildNumber'));
-  });
-
   test('release gate verifies visible version configuration', () {
     final gate = File('RELEASE_GATE_WINDOWS.ps1').readAsStringSync();
     expect(gate, contains('lib/core/config/admin_config.dart'));

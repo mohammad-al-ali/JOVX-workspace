@@ -5,7 +5,6 @@ abstract final class AdminPalette {
   // Launcher artwork has its own approved colors; these are UI roles only.
   static const forest = Color(0xFF0F3D32);
   static const emerald = Color(0xFF16C47F);
-  static const emeraldDeep = forest;
   static const mint = Color(0xFFC9F1E6);
   static const accent = emerald;
   static const gold = Color(0xFFE4A93A);
@@ -19,12 +18,10 @@ abstract final class AdminPalette {
   static const greenSoft = Color(0xFFEAF8F3);
   static const softGray = Color(0xFFF1F5F3);
   static const surfaceContainer = Color(0xFFF0F4F2);
-  static const charcoal = Color(0xFF1E2426);
 
   // Shared Member header gradient and readable colors on dark surfaces.
   static const brandHighlight = Color(0xFF207A59);
   static const brandShadow = Color(0xFF092C27);
-  static const onBrand = surface;
   static const onBrandMuted = mint;
   static const onBrandWarning = goldSoft;
   static const onBrandDanger = Color(0xFFFFC7C2);

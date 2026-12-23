@@ -3,7 +3,6 @@ import '../domain/ad_image_spec.dart';
 /// Arabic texts of the ad picture flow (pick, crop, preview, upload). Admin
 /// has no localization layer, so the feature keeps its texts here.
 abstract final class AdImageStrings {
-  static const sectionTitle = 'صورة الإعلان';
   static const pick = 'اختيار صورة';
   static const replace = 'استبدال الصورة';
   static const recrop = 'تعديل القص';

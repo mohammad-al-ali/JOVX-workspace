@@ -8,10 +8,7 @@ final class PartnerRegistrationStrings {
   String get address => 'المنطقة';
   String get addressDetails => 'تفاصيل العنوان (اختياري)';
   String get pickCategory => 'اختر التصنيف';
-  String get pickCity => 'اختر المدينة';
-  String get pickAddress => 'اختر المنطقة';
   String get chooseAll => 'اختر التصنيف والمدينة والمنطقة.';
-  String get optionsLoading => 'تعذر تحميل التصنيفات والمدن.';
   String get retryActivation => 'إعادة التفعيل';
   String get close => 'إغلاق';
 

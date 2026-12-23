@@ -27,7 +27,6 @@ abstract final class StoreCategoriesStrings {
   static const saved = 'حُفظ.';
   static const iconSaved = 'حُفظت الأيقونة.';
   static const deleted = 'حُذف التصنيف.';
-  static const orderSaved = 'حُفظ الترتيب.';
   static const hiddenNote =
       'المخفي يختفي من شرائح التطبيق فقط؛ متاجره تبقى في القائمة والبحث.';
 

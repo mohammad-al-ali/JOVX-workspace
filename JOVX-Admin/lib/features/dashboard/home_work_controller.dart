@@ -149,29 +149,6 @@ List<Map<String, dynamic>> homeRows(
   };
 }
 
-Map<String, String> homeFilters(HomeWorkSection section) => switch (section) {
-  HomeWorkSection.support => const {
-    'waiting_support': 'بانتظار الدعم',
-    'waiting_member': 'بانتظار العضو',
-    'closed': 'مغلقة',
-    'all': 'الكل',
-  },
-  HomeWorkSection.store || HomeWorkSection.generalStore => const {
-    'active': 'الحالية',
-    'new': 'الجديدة',
-    'preparing': 'قيد التجهيز',
-    'ready': 'جاهزة للاستلام',
-    'history': 'السجل',
-  },
-  _ => const {
-    'active': 'الحالية',
-    'new': 'الجديدة',
-    'preparing': 'قيد التجهيز',
-    'ready': 'جاهزة / بالطريق',
-    'history': 'السجل',
-  },
-};
-
 bool homeMatches(
   HomeWorkSection section,
   Map<String, dynamic> row,
