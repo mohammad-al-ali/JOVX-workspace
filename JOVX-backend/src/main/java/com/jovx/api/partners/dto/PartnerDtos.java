@@ -170,6 +170,13 @@ public final class PartnerDtos {
   /**
    * Create or edit a store. Optional fields: null or blank clears them. contactPhone is independent
    * of the login phone. latitude and longitude are given together or not at all.
+   *
+   * <p>instagramUrl, facebookUrl and websiteUrl (owner decision 2026-12-23) are the exception: on an edit, a field that
+   * is absent or null keeps the stored link, an empty (or blank) string clears it, anything else replaces it. On a new
+   * store absent, null and empty all mean none. Links are trimmed, up to 300 characters, http or https; Instagram must
+   * be on instagram.com, Facebook on facebook.com, fb.com or fb.me (subdomains allowed), a website on any public host
+   * name (no localhost, address or private name), none with user information. 400 INVALID_INSTAGRAM_URL,
+   * INVALID_FACEBOOK_URL or INVALID_WEBSITE_URL.
    */
   public record StoreRequest(
       @NotBlank @Size(max = 200) String name,
@@ -180,13 +187,34 @@ public final class PartnerDtos {
       @Size(max = 64) String contactPhone,
       @DecimalMin("-90") @DecimalMax("90") @Digits(integer = 2, fraction = 6) BigDecimal latitude,
       @DecimalMin("-180") @DecimalMax("180") @Digits(integer = 3, fraction = 6) BigDecimal longitude,
-      @Size(max = 1000) String description) {
+      @Size(max = 1000) String description,
+      @Schema(types = {"string", "null"}, maxLength = 300, example = "https://www.instagram.com/mystore",
+          description = "Absent or null keeps the stored link on an edit; empty clears it.") String instagramUrl,
+      @Schema(types = {"string", "null"}, maxLength = 300, example = "https://www.facebook.com/mystore",
+          description = "Absent or null keeps the stored link on an edit; empty clears it.") String facebookUrl,
+      @Schema(types = {"string", "null"}, maxLength = 300, example = "https://mystore.example.com",
+          description = "Absent or null keeps the stored link on an edit; empty clears it.") String websiteUrl) {
     public StoreData data() {
       return new StoreData(
           name, categoryId, cityId, addressId, addressDetails, contactPhone, latitude, longitude,
-          description);
+          description, instagramUrl, facebookUrl, websiteUrl);
     }
   }
+
+  /**
+   * The logo of one store as its owner and administration see it. logoUrl is the approved logo members see (null
+   * while none); pendingLogoUrl waits for administration and is not public; logoReviewStatus is NONE, PENDING,
+   * APPROVED (the last submission was approved) or REJECTED, with logoReviewReason then.
+   */
+  public record StoreLogoView(
+      UUID storeId,
+      @Schema(types = {"string", "null"}) String logoUrl,
+      @Schema(types = {"string", "null"}) String pendingLogoUrl,
+      @Schema(allowableValues = {"NONE", "PENDING", "APPROVED", "REJECTED"}) String logoReviewStatus,
+      @Schema(types = {"string", "null"}) String logoReviewReason) {}
+
+  /** Why a pending logo is refused; shown to the partner. */
+  public record LogoRejectionRequest(@NotBlank @Size(max = 300) String reason) {}
 
   public record StoreCreatedResponse(UUID storeId, String status) {}
 
@@ -223,7 +251,8 @@ public final class PartnerDtos {
 
   /**
    * One store of the public stores list. tier is GOLD, SILVER, BRONZE or REGULAR; pointsPercent is the least
-   * percent of the price a member earns there. logoUrl, contactPhone, addressDetails, latitude, longitude
+   * percent of the price a member earns there. logoUrl is the logo administration approved (a new one is not shown
+   * before it approves it), null while there is none; instagramUrl, facebookUrl and websiteUrl may be null. logoUrl, contactPhone, addressDetails, latitude, longitude
    * (both or neither) and description may be null. distanceMeters is set when the request gave lat and lng
    * and the store has a map point; null otherwise. whatsappPhone is the PARTNER's own contact phone in E.164 form
    * ({@code +9639...}) for a "wa.me" link, as stored (it is normalized when written, owner decision 2026-12-16);
@@ -249,6 +278,12 @@ public final class PartnerDtos {
           description = "The partner's own contact phone in E.164 form, ready for https://wa.me/ (without the plus). Null"
               + " when the partner has none. Never the partner's login phone and not the store's contactPhone.")
       String whatsappPhone,
+      @Schema(types = {"string", "null"}, description = "The store's Instagram link; null when it has none.")
+      String instagramUrl,
+      @Schema(types = {"string", "null"}, description = "The store's Facebook link; null when it has none.")
+      String facebookUrl,
+      @Schema(types = {"string", "null"}, description = "The store's website; null when it has none.")
+      String websiteUrl,
       UUID cityId,
       String cityName,
       String addressName,

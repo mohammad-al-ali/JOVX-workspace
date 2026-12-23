@@ -26,7 +26,8 @@ class PartnerDirectoryServiceTest {
   private final StoreProductSearch products = mock(StoreProductSearch.class);
   private final com.jovx.api.partners.api.PartnerRatingSummaries ratings =
       mock(com.jovx.api.partners.api.PartnerRatingSummaries.class);
-  private final PartnerDirectoryService service = new PartnerDirectoryService(repository, products, ratings, CLOCK);
+  private final com.jovx.api.common.storage.ImageStore images = mock(com.jovx.api.common.storage.ImageStore.class);
+  private final PartnerDirectoryService service = new PartnerDirectoryService(repository, products, ratings, CLOCK, images);
   private final List<DirectoryRow> rows = new ArrayList<>();
   private int next = 1;
 
@@ -719,5 +720,32 @@ class PartnerDirectoryServiceTest {
     assertEquals(2, cards.size());
     for (var card : cards)
       assertEquals(card.partnerId().equals(gold.partnerId()) ? "+963944123456" : null, card.whatsappPhone());
+  }
+
+  @Test
+  void theApprovedLogoAndTheThreeLinksReachTheListTheStoreAndTheFeaturedCard() {
+    when(images.publicUrl(any())).thenAnswer(call -> "https://cdn.test/" + call.getArgument(0));
+    var plain = add("بلا شعار", 7, "GOLD", TODAY.plusDays(5), "5", new BigDecimal("33.1"));
+    var row = new DirectoryRow(plain.id(), plain.partnerId(), "بشعار", plain.categoryId(), plain.category(),
+        plain.discountPercent(), plain.tier(), plain.tierUntil(), plain.tierSince(), null, plain.cityId(),
+        plain.cityName(), plain.addressName(), null, plain.latitude(), plain.longitude(), null, null,
+        "store-logos/a/b.jpg", "https://instagram.com/a", null, "https://a.com");
+    rows.clear();
+    rows.add(row);
+    var item = service.stores(null, null, null, null, null, null, null, null, null).items().getFirst();
+    assertEquals("https://cdn.test/store-logos/a/b.jpg", item.logoUrl());
+    assertEquals("https://instagram.com/a", item.instagramUrl());
+    assertNull(item.facebookUrl());
+    assertEquals("https://a.com", item.websiteUrl());
+    assertEquals(item, service.store(row.id(), null, null));
+    assertEquals("https://cdn.test/store-logos/a/b.jpg",
+        service.featuredPartners(null, null).items().getFirst().logoUrl());
+    // A store without logo and links shows none.
+    rows.clear();
+    rows.add(plain);
+    var bare = service.stores(null, null, null, null, null, null, null, null, null).items().getFirst();
+    assertNull(bare.logoUrl());
+    assertNull(bare.instagramUrl());
+    assertNull(bare.websiteUrl());
   }
 }

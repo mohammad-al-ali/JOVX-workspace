@@ -7,6 +7,7 @@ import com.jovx.api.partners.dto.StoreCategoryDtos.PublicStoreCategoryList;
 import com.jovx.api.partners.model.PartnerModels.PublicStore;
 import com.jovx.api.partners.service.PartnerDirectoryService;
 import com.jovx.api.partners.service.StoreCategoryService;
+import com.jovx.api.partners.service.StoreLogoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -31,10 +32,13 @@ public class PublicPartnerController {
 
   private final PartnerDirectoryService directory;
   private final StoreCategoryService categories;
+  private final StoreLogoService logos;
 
-  public PublicPartnerController(PartnerDirectoryService directory, StoreCategoryService categories) {
+  public PublicPartnerController(PartnerDirectoryService directory, StoreCategoryService categories,
+      StoreLogoService logos) {
     this.directory = directory;
     this.categories = categories;
+    this.logos = logos;
   }
 
   /**
@@ -129,6 +133,15 @@ public class PublicPartnerController {
   @GetMapping("/api/v1/public/images/store-categories/{categoryId}/{file}")
   public ResponseEntity<byte[]> storeCategoryIcon(@PathVariable String categoryId, @PathVariable String file) {
     return categories.localImage("store-categories/" + categoryId + "/" + file)
+        .map(bytes -> ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG)
+            .cacheControl(CacheControl.maxAge(java.time.Duration.ofDays(365)).cachePublic()).body(bytes))
+        .orElseGet(() -> ResponseEntity.notFound().build());
+  }
+
+  /** Development storage only; online logos are served by the storage provider. */
+  @GetMapping("/api/v1/public/images/store-logos/{storeId}/{file}")
+  public ResponseEntity<byte[]> storeLogo(@PathVariable String storeId, @PathVariable String file) {
+    return logos.localImage("store-logos/" + storeId + "/" + file)
         .map(bytes -> ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG)
             .cacheControl(CacheControl.maxAge(java.time.Duration.ofDays(365)).cachePublic()).body(bytes))
         .orElseGet(() -> ResponseEntity.notFound().build());

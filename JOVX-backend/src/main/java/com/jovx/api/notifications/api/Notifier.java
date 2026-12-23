@@ -22,6 +22,8 @@ public interface Notifier {
   String WALLET_REQUEST_RESULT = "WALLET_REQUEST_RESULT";
   /** Partner: a product was approved, rejected or hidden. data: productId. */
   String PRODUCT_REVIEWED = "PRODUCT_REVIEWED";
+  /** Partner (owner): administration approved or rejected a store's new logo. data: storeId. */
+  String STORE_LOGO_REVIEWED = "STORE_LOGO_REVIEWED";
   /** Partner: a message from administration. data: messageId. */
   String ADMIN_MESSAGE = "ADMIN_MESSAGE";
   /** Member: a membership was sold or renewed. */

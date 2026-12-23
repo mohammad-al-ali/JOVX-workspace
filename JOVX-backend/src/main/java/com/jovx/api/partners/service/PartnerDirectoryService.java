@@ -2,6 +2,7 @@ package com.jovx.api.partners.service;
 
 import com.jovx.api.common.DomainException;
 import com.jovx.api.common.DomainException.Kind;
+import com.jovx.api.common.storage.ImageStore;
 import com.jovx.api.partners.api.PartnerRatingSummaries;
 import com.jovx.api.partners.api.PartnerRatingSummaries.RatingSummary;
 import com.jovx.api.partners.api.PartnerTier;
@@ -31,9 +32,12 @@ public class PartnerDirectoryService {
   private final StoreProductSearch products;
   private final PartnerRatingSummaries ratings;
   private final Clock clock;
+  private final ImageStore images;
 
   public PartnerDirectoryService(
-      PartnerRepository repository, StoreProductSearch products, PartnerRatingSummaries ratings, Clock clock) {
+      PartnerRepository repository, StoreProductSearch products, PartnerRatingSummaries ratings, Clock clock,
+      ImageStore images) {
+    this.images = images;
     this.repository = repository;
     this.products = products;
     this.ratings = ratings;
@@ -42,7 +46,11 @@ public class PartnerDirectoryService {
 
   /** Active stores of active partners; the discount shown is the partner-wide minimum. */
   public List<PublicStore> publicDirectory(java.util.UUID city) {
-    return repository.publicDirectory(city);
+    return repository.publicDirectory(city).stream()
+        .map(s -> new PublicStore(s.id(), s.name(), s.category(), s.discountPercent(), s.contactPhone(), s.cityId(),
+            s.cityName(), s.addressName(), s.addressDetails(), s.latitude(), s.longitude(), s.description(),
+            s.hours(), url(s.logoUrl()), s.instagramUrl(), s.facebookUrl(), s.websiteUrl()))
+        .toList();
   }
 
   /**
@@ -159,11 +167,11 @@ public class PartnerDirectoryService {
   }
 
   /** The one place a directory store becomes an item, for the list and for the single-store read. */
-  private static PublicStoreItem item(
+  private PublicStoreItem item(
       DirectoryStore r, List<StoreHours> hours, RatingSummary rating, Boolean favourite, Double lat, Double lng) {
     return new PublicStoreItem(r.id(), r.name(), r.categoryId(), r.category(),
-        r.discountPercent(), r.tier().name(), r.tier().pointsPercent(), null, r.contactPhone(),
-        r.partnerContactPhone(), r.cityId(), r.cityName(), r.addressName(), r.addressDetails(), r.latitude(),
+        r.discountPercent(), r.tier().name(), r.tier().pointsPercent(), url(r.logoKey()), r.contactPhone(),
+        r.partnerContactPhone(), r.instagramUrl(), r.facebookUrl(), r.websiteUrl(), r.cityId(), r.cityName(), r.addressName(), r.addressDetails(), r.latitude(),
         r.longitude(), r.description(), hours, lat == null ? null : distance(r, lat, lng), r.partnerId(),
         rating == null ? null : rating.average(), rating == null ? 0 : rating.count(), favourite);
   }
@@ -194,7 +202,7 @@ public class PartnerDirectoryService {
       var rating = rated.get(c.store().partnerId());
       return new FeaturedPartnerItem(c.store().id(), c.store().name(), c.store().categoryId(),
           c.store().category(), c.store().discountPercent(), c.store().tier().name(),
-          c.store().tier().pointsPercent(), null, c.store().cityId(), c.store().cityName(), c.storeCount(),
+          c.store().tier().pointsPercent(), url(c.store().logoKey()), c.store().cityId(), c.store().cityName(), c.storeCount(),
           c.store().partnerId(), rating == null ? null : rating.average(), rating == null ? 0 : rating.count(),
           nearest(rows, c.store().partnerId(), lat, lng), c.store().partnerContactPhone());
     }).toList();
@@ -227,7 +235,7 @@ public class PartnerDirectoryService {
       return new DirectoryStore(r.id(), r.partnerId(), r.name(), r.categoryId(), r.category(),
           r.discountPercent(), tier, tier.featured() ? r.tierSince() : null, r.contactPhone(), r.cityId(),
           r.cityName(), r.addressName(), r.addressDetails(), r.latitude(), r.longitude(), r.description(),
-          r.partnerContactPhone());
+          r.partnerContactPhone(), r.logoKey(), r.instagramUrl(), r.facebookUrl(), r.websiteUrl());
     }).toList();
   }
 
@@ -258,6 +266,11 @@ public class PartnerDirectoryService {
     if (value == null || value.isBlank() || "false".equals(value)) return false;
     if ("true".equals(value)) return true;
     throw invalid();
+  }
+
+  /** The public URL of an approved logo object, or null (no logo, or image storage not configured). */
+  private String url(String key) {
+    return key == null ? null : images.publicUrl(key);
   }
 
   private static DomainException invalid() {

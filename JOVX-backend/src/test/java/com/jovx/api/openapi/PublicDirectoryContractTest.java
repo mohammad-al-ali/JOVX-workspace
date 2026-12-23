@@ -20,7 +20,8 @@ import tools.jackson.databind.json.JsonMapper;
 class PublicDirectoryContractTest {
   static final Map<String, Set<String>> NULLABLE = Map.of(
       "PublicStoreItem", Set.of("logoUrl", "contactPhone", "whatsappPhone", "addressDetails", "latitude", "longitude",
-          "description", "distanceMeters", "partnerId", "ratingAverage", "ratingCount"),
+          "description", "distanceMeters", "partnerId", "ratingAverage", "ratingCount", "instagramUrl", "facebookUrl",
+          "websiteUrl"),
       // partnerId and the rating fields are always sent; nullable so a client generated before them keeps working.
       "FeaturedPartnerItem", Set.of("logoUrl", "partnerId", "ratingAverage", "ratingCount", "distanceMeters",
           "whatsappPhone"),

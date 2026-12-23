@@ -172,6 +172,208 @@
         }
       }
     },
+    "/api/v1/partner/stores/{storeId}/logo" : {
+      "put" : {
+        "tags" : [ "store-logo-controller" ],
+        "summary" : "Submit a new logo for a store",
+        "description" : "Partner owner only, for its own store. Multipart part 'file': JPEG or PNG up to 2 MB; stored re-encoded as JPEG (at most 1200 px on the long side) without metadata. The logo is NOT public yet: it waits for administration (logoReviewStatus PENDING, pendingLogoUrl) and replaces a submission that was still waiting; the approved logo, if any, stays public until the new one is approved. Errors: 400 IMAGE_TOO_LARGE, IMAGE_TYPE_NOT_ALLOWED or IMAGE_UNREADABLE; 403; 404 STORE_NOT_FOUND; 409 IMAGE_UPLOAD_IN_PROGRESS; 413 IMAGE_TOO_LARGE above the request limit; 502 IMAGE_STORAGE_FAILED; 503 IMAGE_STORAGE_NOT_CONFIGURED or IMAGE_PROCESSING_BUSY. A refused call changes nothing.",
+        "operationId" : "uploadStoreLogo",
+        "parameters" : [ {
+          "name" : "storeId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StoreLogoView"
+                }
+              }
+            }
+          },
+          "413" : {
+            "description" : "IMAGE_TOO_LARGE: over the request limit",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502" : {
+            "description" : "IMAGE_STORAGE_FAILED",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "IMAGE_STORAGE_NOT_CONFIGURED or IMAGE_PROCESSING_BUSY",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "store-logo-controller" ],
+        "summary" : "Remove the newest logo state of a store",
+        "description" : "Partner owner only, for its own store. Removes one thing per call, the newest first: a submission that waits for administration (the approved logo stays public); otherwise a refusal note (the approved logo stays); otherwise the approved logo, after which members see none. Removed images are deleted from storage. Nothing to remove answers the unchanged state, so do not repeat a DELETE blindly after a timeout: read the store first. Errors: 403; 404 STORE_NOT_FOUND.",
+        "operationId" : "removeStoreLogo",
+        "parameters" : [ {
+          "name" : "storeId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StoreLogoView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/partner/stores/{storeId}/hours" : {
       "put" : {
         "tags" : [ "partner-management-controller" ],
@@ -11777,6 +11979,15 @@
             "pattern" : "PENDING|ACTIVE|SUSPENDED|TERMINATED"
           }
         }, {
+          "name" : "logoReview",
+          "in" : "query",
+          "description" : "Only partners with at least one store whose logo is in this review state; PENDING lists the logos waiting for administration.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "NONE|PENDING|APPROVED|REJECTED"
+          }
+        }, {
           "name" : "offset",
           "in" : "query",
           "required" : false,
@@ -12053,6 +12264,190 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/StoreCreatedResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/partners/{partnerId}/stores/{storeId}/logo/rejection" : {
+      "post" : {
+        "tags" : [ "store-logo-controller" ],
+        "summary" : "Refuse a store's waiting logo",
+        "description" : "SUPER_ADMIN or partner.store.manage. The reason (required, up to 300 characters) is shown to the partner and the owner is notified (STORE_LOGO_REVIEWED). The refused image is deleted; the approved logo stays public. Refusing again with the same reason answers the same state. Errors: 400 INVALID_REQUEST or REASON_REQUIRED; 403; 404 PARTNER_NOT_FOUND or STORE_NOT_FOUND; 409 LOGO_NOT_PENDING.",
+        "operationId" : "rejectStoreLogo",
+        "parameters" : [ {
+          "name" : "partnerId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "storeId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LogoRejectionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StoreLogoView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/partners/{partnerId}/stores/{storeId}/logo/approval" : {
+      "post" : {
+        "tags" : [ "store-logo-controller" ],
+        "summary" : "Approve a store's waiting logo",
+        "description" : "SUPER_ADMIN or partner.store.manage. The waiting logo becomes the public one (logoUrl) and the one it replaces is deleted; the partner owner is notified (STORE_LOGO_REVIEWED, by an event handled in the notifications module). Approving again after it was approved answers the same state. Errors: 403; 404 PARTNER_NOT_FOUND or STORE_NOT_FOUND; 409 LOGO_NOT_PENDING.",
+        "operationId" : "approveStoreLogo",
+        "parameters" : [ {
+          "name" : "partnerId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "storeId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StoreLogoView"
                 }
               }
             }
@@ -15719,6 +16114,90 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/LegalDocumentView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/images/store-logos/{storeId}/{file}" : {
+      "get" : {
+        "tags" : [ "public-partner-controller" ],
+        "operationId" : "storeLogo",
+        "parameters" : [ {
+          "name" : "storeId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "file",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
                 }
               }
             }
@@ -21528,6 +22007,24 @@
             "type" : "string",
             "maxLength" : 1000,
             "minLength" : 0
+          },
+          "instagramUrl" : {
+            "type" : [ "string", "null" ],
+            "description" : "Absent or null keeps the stored link on an edit; empty clears it.",
+            "example" : "https://www.instagram.com/mystore",
+            "maxLength" : 300
+          },
+          "facebookUrl" : {
+            "type" : [ "string", "null" ],
+            "description" : "Absent or null keeps the stored link on an edit; empty clears it.",
+            "example" : "https://www.facebook.com/mystore",
+            "maxLength" : 300
+          },
+          "websiteUrl" : {
+            "type" : [ "string", "null" ],
+            "description" : "Absent or null keeps the stored link on an edit; empty clears it.",
+            "example" : "https://mystore.example.com",
+            "maxLength" : 300
           }
         },
         "required" : [ "addressId", "categoryId", "cityId", "name" ]
@@ -21541,6 +22038,28 @@
           }
         },
         "required" : [ "status" ]
+      },
+      "StoreLogoView" : {
+        "type" : "object",
+        "properties" : {
+          "storeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "logoUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "pendingLogoUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "logoReviewStatus" : {
+            "type" : "string",
+            "enum" : [ "NONE", "PENDING", "APPROVED", "REJECTED" ]
+          },
+          "logoReviewReason" : {
+            "type" : [ "string", "null" ]
+          }
+        }
       },
       "DayHours" : {
         "type" : "object",
@@ -24755,6 +25274,17 @@
         },
         "required" : [ "reason" ]
       },
+      "LogoRejectionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "reason" ]
+      },
       "AdminRatingView" : {
         "type" : "object",
         "properties" : {
@@ -25322,6 +25852,18 @@
             "description" : "The partner's own contact phone in E.164 form, ready for https://wa.me/ (without the plus). Null when the partner has none. Never the partner's login phone and not the store's contactPhone.",
             "example" : "+963944123456"
           },
+          "instagramUrl" : {
+            "type" : [ "string", "null" ],
+            "description" : "The store's Instagram link; null when it has none."
+          },
+          "facebookUrl" : {
+            "type" : [ "string", "null" ],
+            "description" : "The store's Facebook link; null when it has none."
+          },
+          "websiteUrl" : {
+            "type" : [ "string", "null" ],
+            "description" : "The store's website; null when it has none."
+          },
           "cityId" : {
             "type" : "string",
             "format" : "uuid"
@@ -25714,6 +26256,18 @@
             "items" : {
               "$ref" : "#/components/schemas/StoreHours"
             }
+          },
+          "logoUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "instagramUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "facebookUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "websiteUrl" : {
+            "type" : [ "string", "null" ]
           }
         }
       },
@@ -26409,8 +26963,31 @@
           "description" : {
             "type" : "string"
           },
-          "logoKey" : {
-            "type" : "string"
+          "logoUrl" : {
+            "type" : [ "string", "null" ],
+            "description" : "The approved logo members see; null while the store has none."
+          },
+          "pendingLogoUrl" : {
+            "type" : [ "string", "null" ],
+            "description" : "A new logo waiting for administration; null when none waits. Not public until approved."
+          },
+          "logoReviewStatus" : {
+            "type" : "string",
+            "description" : "NONE: nothing submitted; PENDING: waits for administration; APPROVED: the last submission was approved; REJECTED: the last submission was refused (see logoReviewReason).",
+            "enum" : [ "NONE", "PENDING", "APPROVED", "REJECTED" ]
+          },
+          "logoReviewReason" : {
+            "type" : [ "string", "null" ],
+            "description" : "Why the last submission was refused; only with REJECTED."
+          },
+          "instagramUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "facebookUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "websiteUrl" : {
+            "type" : [ "string", "null" ]
           },
           "status" : {
             "type" : "string"
