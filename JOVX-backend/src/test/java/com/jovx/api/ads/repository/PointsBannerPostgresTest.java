@@ -49,7 +49,6 @@ class PointsBannerPostgresTest {
     source = new DriverManagerDataSource("jdbc:postgresql://127.0.0.1:15432/" + DATABASE + OPTIONS, "postgres", password);
     Flyway.configure().dataSource(source).cleanDisabled(true).locations("classpath:db/postgresql").load().migrate();
     var jdbc = new JdbcTemplate(source);
-    jdbc.execute(Files.readString(Path.of("src/main/resources/db/postgresql/V45__points_banner.sql.pending")));
     jdbc.update(
         "INSERT INTO users(id,phone_e164,status,name,pin_hash,role_id) VALUES (?,?,'ACTIVE','Admin','$2a$10$hash',1)",
         ACTOR.toString(), "+12025550999");

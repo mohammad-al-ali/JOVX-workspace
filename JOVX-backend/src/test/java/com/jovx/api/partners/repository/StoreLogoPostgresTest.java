@@ -36,9 +36,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The store logo and links SQL (V46) on the isolated local PostgreSQL used by PartnerJourneyTest: a fresh database
- * migrated from V1 and dropped afterwards. V46 is delivered as {@code V46__store_logo_social.sql.pending}, which Flyway
- * does not see, so this test applies that file itself after the migration unless the owner has already renamed and
- * applied it. Skipped without JOVX_POSTGRES_TEST_ADMIN_PASSWORD_FILE (CI, cloud).
+ * migrated from V1 and dropped afterwards. V46 is applied by Flyway now; the fallback below
+ * is only a safety net for a database that skipped it (applied unless
+ * already there). Skipped without JOVX_POSTGRES_TEST_ADMIN_PASSWORD_FILE (CI, cloud).
  */
 @EnabledIfEnvironmentVariable(named = "JOVX_POSTGRES_TEST_ADMIN_PASSWORD_FILE", matches = ".+")
 class StoreLogoPostgresTest {
@@ -68,7 +68,7 @@ class StoreLogoPostgresTest {
     jdbc = new JdbcTemplate(source);
     if (jdbc.queryForObject("SELECT count(*) FROM information_schema.columns WHERE table_name='partner_stores'"
         + " AND column_name='logo_review_status'", Integer.class) == 0) {
-      try (var in = StoreLogoPostgresTest.class.getResourceAsStream("/db/postgresql/V46__store_logo_social.sql.pending")) {
+      try (var in = StoreLogoPostgresTest.class.getResourceAsStream("/db/postgresql/V46__store_logo_social.sql")) {
         jdbc.execute(new String(Objects.requireNonNull(in).readAllBytes(), StandardCharsets.UTF_8));
       }
     }

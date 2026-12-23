@@ -75,7 +75,7 @@ class PartnerJourneyTest {
             var jdbc=new JdbcTemplate(source);
             // V46 (store logo and links) is delivered as .pending until the owner applies it: apply it here when Flyway has not.
             if(jdbc.queryForObject("SELECT count(*) FROM information_schema.columns WHERE table_name='partner_stores' AND column_name='logo_review_status'",Integer.class)==0)
-                try(var in=PartnerJourneyTest.class.getResourceAsStream("/db/postgresql/V46__store_logo_social.sql.pending")){jdbc.execute(new String(java.util.Objects.requireNonNull(in).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8));}
+                try(var in=PartnerJourneyTest.class.getResourceAsStream("/db/postgresql/V46__store_logo_social.sql")){jdbc.execute(new String(java.util.Objects.requireNonNull(in).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8));}
             jdbc.update("INSERT INTO cities(id,name) VALUES (?,?),(?,?)",CITY.toString(),"مدينة اختبار",OTHER_CITY.toString(),"مدينة ثانية");
             jdbc.update("INSERT INTO addresses(id,city_id,name) VALUES (?,?,?)",ADDRESS.toString(),CITY.toString(),"حي اختبار");
             jdbc.update("INSERT INTO categories(id,name) VALUES (?,?)",CATEGORY.toString(),"مطاعم اختبار");
