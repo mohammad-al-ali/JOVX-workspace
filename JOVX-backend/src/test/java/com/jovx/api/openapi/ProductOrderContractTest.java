@@ -37,7 +37,7 @@ class ProductOrderContractTest {
       for (String rule : List.of("needs seed", "four random products of the gold partners",
           "then four of the silver partners", "then of the bronze partners", "then of the regular partners",
           "no product appears twice", "decided by the seed alone", "a new seed gives a new front",
-          "whose name matches come first", "out of stock is not returned"))
+          "whose name starts with it come first", "out of stock is not returned"))
         assertTrue(text.contains(rule), path + ": the sort description misses '" + rule + "'");
       assertTrue(parameter(path, "inStock").path("description").asString().contains("Accepted and ignored"),
           path + ": inStock is still accepted, for the released app");

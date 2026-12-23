@@ -41,8 +41,8 @@ public class CatalogController {
       + " random order, and no product appears twice. Both the draw and the rest are decided by the seed alone: the"
       + " same seed gives the same list, so offset and limit page through it, and a new seed gives a new front and a"
       + " new order after it. Every other filter narrows the products first, and the rules run on what is left."
-      + " With a text q, products whose name matches come first, then those matching only the description, then"
-      + " those matching only through their store's name; inside each group the order of the chosen sort is kept."
+      + " With a text q, products whose name starts with it come first, then those whose name contains it elsewhere,"
+      + " then those matching only the description, then those matching only through their store's name; inside each group the order of the chosen sort is kept."
       + " A product that is out of stock is not returned (and not counted) by any order.";
   private static final String BY_PARTNER = "A category's products in sections, one per partner, for a Store category tab."
       + " categoryId is required; cityId narrows the stores as in the product list. Sections come gold partners"

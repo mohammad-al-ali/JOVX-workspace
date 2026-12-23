@@ -300,7 +300,7 @@ public class CatalogService {
       long day = PartnerTime.today(clock).toEpochDay();
       var ranked = order == ProductSort.RANDOM ? RandomProducts.order(keys, partners.dailyOrder(cityId), seed)
           : RecommendedProducts.order(keys, partners.dailyOrder(cityId), day);
-      // With a text: name matches, then description-only matches, then store-name-only matches, each group
+      // With a text: name-prefix matches, other name matches, description-only matches, then store-name-only, each group
       // keeping the ranked order.
       var textRanks = repository.textRanks(ids, minimums, pointsPercents, q, matching);
       if (!textRanks.isEmpty()) {
