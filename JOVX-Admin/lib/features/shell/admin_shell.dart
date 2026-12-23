@@ -9,14 +9,16 @@ import '../../core/access/admin_capabilities.dart';
 import '../../core/navigation/admin_destination.dart';
 import '../../core/state/admin_overview_controller.dart';
 import '../../core/theme/admin_tokens.dart';
-import '../../core/utils/admin_utils.dart';
 import '../../data/admin_repository.dart';
 import '../commerce/commerce_hub_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../members/member_management_hub.dart';
 import '../records/records_hub_screen.dart';
+import '../renewal_contact/presentation/renewal_contact_screen.dart';
 import '../rewards/rewards_hub_screen.dart';
 import '../notifications/admin_push_service.dart';
+import '../wallet_topup_contact/presentation/wallet_topup_contact_screen.dart';
+import 'admin_account_sheet.dart';
 import 'admin_destination_page_factory.dart';
 
 class AdminShell extends StatefulWidget {
@@ -208,44 +210,27 @@ class _AdminShellState extends State<AdminShell> {
   }
 
   Future<void> _account() async {
-    final logout = await showModalBottomSheet<bool>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'حسابي',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 12),
-              if (widget.identity.username.isNotEmpty)
-                Text('مسؤول ${widget.identity.username}'),
-              if (widget.identity.focus != null)
-                Text('قسم المتابعة: ${widget.identity.focus!.label}'),
-              Text('الصلاحية: ${roleArabic(widget.identity.role)}'),
-              const SizedBox(height: 8),
-              const Text('معرّف الحساب'),
-              SelectableText(
-                widget.identity.userId,
-                textDirection: TextDirection.ltr,
-              ),
-              const SizedBox(height: 20),
-              OutlinedButton.icon(
-                onPressed: () => Navigator.pop(context, true),
-                icon: const Icon(Icons.logout),
-                label: const Text('تسجيل الخروج'),
-              ),
-            ],
-          ),
-        ),
-      ),
+    final action = await showAdminAccountSheet(
+      context,
+      identity: widget.identity,
+      // The server enforces SUPER_ADMIN; this only hides the entries.
+      showContactSettings: capabilities.role == 'super_admin',
     );
-    if (!mounted || logout != true) return;
+    if (!mounted || action == null) return;
+    switch (action) {
+      case AdminAccountAction.renewalContact:
+        await _push(const RenewalContactScreen());
+      case AdminAccountAction.walletTopupContact:
+        await _push(const WalletTopupContactScreen());
+      case AdminAccountAction.logout:
+        await _confirmLogout();
+    }
+  }
+
+  Future<void> _push(Widget page) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+
+  Future<void> _confirmLogout() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
