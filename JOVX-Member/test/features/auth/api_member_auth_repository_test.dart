@@ -131,11 +131,21 @@ void main() {
     expect(sessions.storedPartner, isNull);
   });
 
-  test('a non-member account is signed out on the server and never stored', () async {
+  test('a family member signs in with the same call and is stored in the member slot', () async {
+    serve((_) => _session('FAMILY_MEMBER'));
+
+    expect(await repository.login(identifier: '0911111111', pin: '048291'), SignedInAccount.member);
+    expect(sessions.stored?.refreshToken, _newRefresh);
+    expect(sessions.storedPartner, isNull);
+    expect(server.calls, ['POST /api/v1/auth/login']);
+  });
+
+  test('a staff account is signed out on the server and never stored, without saying what it was', () async {
     serve((o) => o.path.endsWith('/logout') ? _json(204, {}) : _session('ADMIN'));
 
     expect((await failure()).reason, LoginFailureReason.notAMember);
     expect(sessions.stored, isNull);
+    expect(sessions.storedPartner, isNull);
     expect(server.calls, ['POST /api/v1/auth/login', 'POST /api/v1/auth/logout']);
     expect(server.bodies.last, {'refresh_token': _newRefresh});
   });
@@ -304,14 +314,6 @@ void main() {
         expect(server.calls, ['POST /api/v1/auth/login', 'POST /api/v1/auth/logout']);
         expect(server.bodies.last, {'refresh_token': _newRefresh});
       }
-    });
-
-    test('member sign-in with a family account says to use the family sign-in', () async {
-      serve((o) => o.path.endsWith('/logout') ? _json(204, {}) : _session('FAMILY_MEMBER'));
-
-      expect((await failure()).reason, LoginFailureReason.familyAccount);
-      expect(sessions.stored, isNull);
-      expect(server.calls.last, 'POST /api/v1/auth/logout');
     });
 
     test('failures are mapped as for the card holder', () async {

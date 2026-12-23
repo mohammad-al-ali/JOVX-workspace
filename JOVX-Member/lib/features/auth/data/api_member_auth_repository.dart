@@ -23,13 +23,15 @@ final class ApiMemberAuthRepository implements MemberAuthRepository {
 
   @override
   Future<SignedInAccount> login({required String identifier, required String pin}) async {
-    // One request for everyone: the role in the answer decides where the session goes.
-    // A staff or family session is ended and never stored.
+    // One request for everyone: the role in the answer decides where the session goes
+    // (card holder and family member: member area; partner and employee: partner area).
+    // A staff session is ended at once and never stored, and the refusal does not say
+    // what kind of account it was.
     return _signIn(
       identifier,
       pin,
-      accepted: const {'MEMBER', 'PARTNER', 'PARTNER_EMPLOYEE'},
-      refused: (role) => role == familyMemberRole ? LoginFailureReason.familyAccount : LoginFailureReason.notAMember,
+      accepted: const {'MEMBER', familyMemberRole, 'PARTNER', 'PARTNER_EMPLOYEE'},
+      refused: (_) => LoginFailureReason.notAMember,
     );
   }
 
