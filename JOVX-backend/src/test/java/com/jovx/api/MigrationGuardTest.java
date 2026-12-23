@@ -165,25 +165,25 @@ class MigrationGuardTest {
   }
 
   /**
-   * The points banner code reads and writes only V44 tables. V44 is applied by the owner (the file stays
-   * {@code V44__points_banner.sql.pending} until then), so this checks the file as the owner receives it, whichever
+   * The points banner code reads and writes only V45 tables. V45 is applied by the owner (the file stays
+   * {@code V45__points_banner.sql.pending} until then), so this checks the file as the owner receives it, whichever
    * name it has.
    */
   @Test
   void thePointsBannerMigrationFileCarriesWhatTheCodeReads() throws Exception {
     var files = new ArrayList<>(List.of(
-        new PathMatchingResourcePatternResolver().getResources("classpath:db/postgresql/V44__points_banner.sql*")));
-    assertEquals(1, files.size(), "Exactly one V44__points_banner.sql or .sql.pending file is expected");
+        new PathMatchingResourcePatternResolver().getResources("classpath:db/postgresql/V45__points_banner.sql*")));
+    assertEquals(1, files.size(), "Exactly one V45__points_banner.sql or .sql.pending file is expected");
     var sql = new String(files.getFirst().getInputStream().readAllBytes(), StandardCharsets.UTF_8);
     for (String needed : List.of(
         "SET LOCAL lock_timeout", "CREATE TABLE \"points_banner\"", "\"id\" = 1", "\"title\" varchar(60)",
         "\"body\" varchar(140)", "\"image_key\"", "\"enabled\" boolean", "\"updated_by\"",
         "CREATE TABLE \"points_banner_events\"", "points_banner_chk_complete"))
-      assertTrue(sql.contains(needed), "V44 does not contain: " + needed);
+      assertTrue(sql.contains(needed), "V45 does not contain: " + needed);
     String code = sql.toLowerCase(Locale.ROOT).replaceAll("--[^\n]*", "");
-    assertFalse(code.contains("drop "), "V44 must not drop anything");
-    assertFalse(code.contains("alter table"), "V44 must not alter an existing table");
-    assertFalse(code.contains("into \"permissions\"") || code.contains("into permissions"), "V44 adds no permission");
+    assertFalse(code.contains("drop "), "V45 must not drop anything");
+    assertFalse(code.contains("alter table"), "V45 must not alter an existing table");
+    assertFalse(code.contains("into \"permissions\"") || code.contains("into permissions"), "V45 adds no permission");
   }
 
   /** The ads module reads and writes only V34 tables: without them every ad route fails. */

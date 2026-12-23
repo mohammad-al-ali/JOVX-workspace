@@ -18,8 +18,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 /**
- * The points banner SQL (V44 and {@link PointsBannerRepository}) on the isolated local PostgreSQL used by
- * PartnerJourneyTest: a fresh database migrated from V1, dropped afterwards. V44 is still a .pending file (the owner
+ * The points banner SQL (V45 and {@link PointsBannerRepository}) on the isolated local PostgreSQL used by
+ * PartnerJourneyTest: a fresh database migrated from V1, dropped afterwards. V45 is still a .pending file (the owner
  * applies it), so it is run here from that file after the real migrations. Skipped without
  * JOVX_POSTGRES_TEST_ADMIN_PASSWORD_FILE (CI, cloud).
  */
@@ -49,7 +49,7 @@ class PointsBannerPostgresTest {
     source = new DriverManagerDataSource("jdbc:postgresql://127.0.0.1:15432/" + DATABASE + OPTIONS, "postgres", password);
     Flyway.configure().dataSource(source).cleanDisabled(true).locations("classpath:db/postgresql").load().migrate();
     var jdbc = new JdbcTemplate(source);
-    jdbc.execute(Files.readString(Path.of("src/main/resources/db/postgresql/V44__points_banner.sql.pending")));
+    jdbc.execute(Files.readString(Path.of("src/main/resources/db/postgresql/V45__points_banner.sql.pending")));
     jdbc.update(
         "INSERT INTO users(id,phone_e164,status,name,pin_hash,role_id) VALUES (?,?,'ACTIVE','Admin','$2a$10$hash',1)",
         ACTOR.toString(), "+12025550999");

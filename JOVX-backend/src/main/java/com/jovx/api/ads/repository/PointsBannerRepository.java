@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-/** The points banner tables only (V44). The banner is the single row with id 1. Every time is UTC. */
+/** The points banner tables only (V45). The banner is the single row with id 1. Every time is UTC. */
 @Repository
 @Profile("local-postgres")
 public class PointsBannerRepository {
