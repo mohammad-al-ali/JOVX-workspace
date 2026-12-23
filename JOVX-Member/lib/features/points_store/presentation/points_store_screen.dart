@@ -15,6 +15,10 @@ import '../../../core/widgets/jovx_skeleton.dart';
 import '../../../core/widgets/jovx_snack.dart';
 import '../data/api_points_store_repository.dart';
 import '../domain/points_store_repository.dart';
+import '../../get_card/domain/get_card_contact.dart';
+import '../../get_card/presentation/get_card_sheet.dart' show OpenWhatsApp;
+import '../../points_banner/domain/points_banner.dart';
+import '../../points_banner/presentation/points_banner_slot.dart';
 import 'my_reservations_screen.dart';
 import 'points_store_controller.dart';
 import 'points_store_widgets.dart';
@@ -24,7 +28,15 @@ import 'points_store_widgets.dart';
 /// see the products with the reserve action unavailable. The server decides
 /// everything else and every refusal is shown as it gives it.
 class PointsStoreScreen extends StatefulWidget {
-  const PointsStoreScreen({super.key, required this.controller, this.repository, this.store});
+  const PointsStoreScreen({
+    super.key,
+    required this.controller,
+    this.repository,
+    this.store,
+    this.bannerRepository,
+    this.cardContact,
+    this.openWhatsApp,
+  });
 
   final JovxController controller;
 
@@ -33,6 +45,11 @@ class PointsStoreScreen extends StatefulWidget {
 
   /// The list state; made (and owned) by the screen when null.
   final PointsStoreController? store;
+
+  /// Data sources of the banner under the balance card; the real ones when null.
+  final PointsBannerRepository? bannerRepository;
+  final CardContactRepository? cardContact;
+  final OpenWhatsApp? openWhatsApp;
 
   @override
   State<PointsStoreScreen> createState() => _PointsStoreScreenState();
@@ -263,6 +280,13 @@ class _PointsStoreScreenState extends State<PointsStoreScreen> {
       children: [
         // A visitor has no balance to show.
         if (audience != PointsStoreAudience.visitor) _balanceCard(audience),
+        if (audience != PointsStoreAudience.visitor)
+          PointsBannerSlot(
+            familyMember: audience == PointsStoreAudience.family,
+            repository: widget.bannerRepository,
+            cardContact: widget.cardContact,
+            openWhatsApp: widget.openWhatsApp,
+          ),
         if (audience == PointsStoreAudience.family) ...[
           const SizedBox(height: JovxSpacing.sm),
           const PointsStoreNote(key: Key('points-store-viewer-note'), text: JovxPointsStoreStrings.familyViewerNote),
