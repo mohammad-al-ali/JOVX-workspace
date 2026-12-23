@@ -5,10 +5,9 @@ import 'package:latlong2/latlong.dart';
 import '../../../core/network/api_providers.dart';
 import '../../../core/theme/admin_tokens.dart';
 import '../../../widgets/admin_widgets.dart';
-import '../../partners/partner_edit_screen.dart'
-    show BranchLocationPickerScreen;
 import '../data/api_store_location_repository.dart';
 import '../domain/store_locations.dart';
+import 'branch_location_picker_screen.dart';
 import 'store_locations_controller.dart';
 import 'store_locations_strings.dart';
 

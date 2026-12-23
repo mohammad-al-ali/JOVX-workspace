@@ -11,7 +11,6 @@ import 'package:jovx_admin_flutter/features/store/store_admin_screen.dart';
 import 'package:jovx_admin_flutter/features/store/store_product_review_screen.dart';
 import 'package:jovx_admin_flutter/features/store/store_product_summary.dart';
 import 'package:jovx_admin_flutter/features/store/jovx_product_editor_screen.dart';
-import 'package:jovx_admin_flutter/features/partners/partner_store_admin_screen.dart';
 import 'support/image_http_client.dart';
 
 void main() {
@@ -100,20 +99,6 @@ void main() {
     await tester.tap(find.byTooltip('عرض المنتج'));
     await tester.pumpAndSettle();
     expect(find.byType(StoreProductReviewScreen), findsOneWidget);
-  });
-
-  imageTest('partner store list opens published product without changing ownership', (tester) async {
-    await tester.pumpWidget(MaterialApp(home: PartnerStoreAdminScreen(repository: repository, partner: {
-      'id': '51be2a8c-6f63-47c4-90c3-73bd5893aa6b', 'name': 'محمصة فرحان',
-    })));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('عام 240,000 ل.س').last, 300);
-    expect(find.text('عضو 204,000 ل.س'), findsWidgets);
-    expect(find.text('التوفير 36,000 ل.س'), findsWidgets);
-    await tester.tap(find.text(product['name'] as String).last);
-    await tester.pumpAndSettle();
-    expect(find.byType(StoreProductReviewScreen), findsOneWidget);
-    expect(find.byType(JovxProductEditorScreen), findsNothing);
   });
 
   imageTest('internal store editor keeps product prices in whole SYP fields', (tester) async {

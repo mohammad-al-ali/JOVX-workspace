@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_admin_flutter/data/admin_repository.dart';
-import 'package:jovx_admin_flutter/features/partners/partner_store_admin_screen.dart';
 import 'package:jovx_admin_flutter/features/store/store_catalog_management.dart';
 import 'package:jovx_admin_flutter/features/grocery/grocery_admin_rules.dart';
 
@@ -25,19 +24,6 @@ void main() {
       expect(parseGroceryPickedQuantity(bad, weighted: true), isNull);
     }
     expect(parseGroceryPickedQuantity('1.5', weighted: false), isNull);
-  });
-  testWidgets('failed partner load cannot masquerade as a missing store', (t) async {
-    final repo = FailingStore();
-    await t.pumpWidget(MaterialApp(home: PartnerStoreAdminScreen(
-      repository: repo, partner: const {'id': 'p', 'name': 'الشريك'})));
-    await t.pumpAndSettle();
-    expect(find.text('تفعيل متجر الشريك'), findsNothing);
-    expect(find.text('إعادة المحاولة'), findsOneWidget);
-    repo.fail = false;
-    await t.tap(find.text('إعادة المحاولة'));
-    await t.pumpAndSettle();
-    expect(find.text('تفعيل متجر الشريك'), findsOneWidget);
-    expect(t.takeException(), isNull);
   });
   testWidgets('catalog failure displays retry instead of an empty catalog', (t) async {
     final repo = FailingStore();
