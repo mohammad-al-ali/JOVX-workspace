@@ -25,7 +25,8 @@ typedef PartnerPickImage = Future<String?> Function();
 const _maxImages = 4;
 
 /// Adds a product or edits one. The partner types the price; the member price and the
-/// minimum points are the server's, with two optional fields to give more.
+/// points are the server's. The points field is always filled with the minimum the server
+/// computes for the price (the partner's agreed percentage); the partner may only raise it.
 /// Pops with the sentence to show once the server accepted the save.
 class PartnerProductFormScreen extends StatefulWidget {
   const PartnerProductFormScreen({super.key, required this.controller, this.product, this.pickImage});
@@ -47,9 +48,11 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
   late final _memberPrice = TextEditingController(
     text: _product != null && _product!.customMemberPrice ? '${_product!.memberPrice}' : '',
   );
-  late final _points = TextEditingController(
-    text: _product != null && _product!.points > _product!.minimumPoints ? '${_product!.points}' : '',
-  );
+  late final _points = TextEditingController(text: _product == null ? '' : '${_product!.points}');
+  // True once the partner typed their own points; until then the field follows the server's minimum.
+  late bool _pointsEdited = _product != null && _product!.points > _product!.minimumPoints;
+  String _autoPoints = '';
+  int? _minPoints;
   late final _stock = TextEditingController(text: '${_product?.stock ?? 0}');
   late String _category = _product?.categoryId ?? '';
   late bool _tracked = _product?.stockTracked ?? false;
@@ -81,6 +84,7 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
   /// member price and points of what was typed.
   void _preview() {
     if (!mounted) return;
+    if (_points.text != _autoPoints) _pointsEdited = true;
     setState(() {});
     _quoteTimer?.cancel();
     _quoteTimer = Timer(const Duration(milliseconds: 450), _askQuote);
@@ -94,11 +98,20 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
     }
     final seq = ++_quoteSeq;
     try {
-      final q = await widget.controller.quote(price: price, memberPrice: _int(_memberPrice), points: _int(_points));
+      // Typed points go to the server only when they reach the minimum it last gave; below that the
+      // server is asked for the minimum alone, which the field then shows as an error.
+      final typed = _pointsEdited ? _int(_points) : null;
+      final sendPoints = typed != null && typed >= (_minPoints ?? 0) ? typed : null;
+      final q = await widget.controller.quote(price: price, memberPrice: _int(_memberPrice), points: sendPoints);
       if (mounted && seq == _quoteSeq) {
         setState(() {
           _quote = q;
           _quoteFailed = false;
+          _minPoints = q.minimumPoints;
+          if (!_pointsEdited) {
+            _autoPoints = '${q.minimumPoints}';
+            _points.text = _autoPoints;
+          }
         });
       }
     } catch (_) {
@@ -107,6 +120,7 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
         setState(() {
           _quote = null;
           _quoteFailed = true;
+          _minPoints = null;
         });
       }
     }
@@ -133,11 +147,34 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
 
   int? _int(TextEditingController c) => int.tryParse(c.text.trim());
 
-  bool get _complete => _name.text.trim().isNotEmpty && _category.isNotEmpty && (_int(_price) ?? 0) > 0;
+  /// The points are required: filled by the server's minimum, never below it.
+  String? get _pointsError {
+    final typed = _int(_points);
+    final min = _minPoints;
+    // Without a quote (the server refused the price or member price) the minimum is unknown: the
+    // save goes to the server, which gives the real reason.
+    if (min == null) return null;
+    if (typed == null) return JovxPartnerCatalogStrings.pointsRequired;
+    if (typed < min) {
+      return JovxPartnerCatalogStrings.pointsBelowMinimum(JovxCurrency.format(min));
+    }
+    return null;
+  }
+
+  bool get _complete =>
+      _name.text.trim().isNotEmpty &&
+      _category.isNotEmpty &&
+      (_int(_price) ?? 0) > 0 &&
+      _pointsError == null;
 
   Future<void> _submit() async {
     setState(() => _checked = true);
-    if (!_complete) return;
+    if (_minPoints == null && (_int(_price) ?? 0) > 0) {
+      // Saved before the preview answered: the minimum points are needed first.
+      _quoteTimer?.cancel();
+      await _askQuote();
+    }
+    if (!mounted || !_complete) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -402,13 +439,11 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
                 _number(
                   const Key('product-points'),
                   _points,
-                  JovxPartnerCatalogStrings.higherPoints,
-                  helper: product == null
-                      ? JovxPartnerCatalogStrings.higherPointsHelp
-                      : JovxPartnerCatalogStrings.currentPoints(
-                          JovxCurrency.format(product.points),
-                          JovxCurrency.format(product.minimumPoints),
-                        ),
+                  JovxPartnerCatalogStrings.pointsLabel,
+                  helper: _minPoints == null
+                      ? JovxPartnerCatalogStrings.pointsHelpWaiting
+                      : JovxPartnerCatalogStrings.pointsHelp(JovxCurrency.format(_minPoints!)),
+                  error: (_checked || _pointsEdited) && _minPoints != null ? _pointsError : null,
                 ),
                 const SizedBox(height: 8),
                 SwitchListTile(

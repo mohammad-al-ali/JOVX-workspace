@@ -234,7 +234,7 @@ void main() {
       expect(c.data.value!.products.map((p) => p.name), ['شاورما', 'عصير']);
       expect(repo.created.single.$1, 'rid-1');
       expect(repo.created.single.$2.memberPrice, isNull, reason: 'the phone never computes the member price');
-      expect(repo.created.single.$2.points, isNull, reason: 'nor the points');
+      expect(repo.created.single.$2.points, isNull, reason: 'the controller never computes the points; the form sends them');
       c.dispose();
     });
 
@@ -366,7 +366,7 @@ void main() {
       expect(find.byKey(const Key('product-add')), findsNothing);
     });
 
-    testWidgets('add: only the price is required; member price and points are left to the server', (tester) async {
+    testWidgets('add: only the price is typed; the member price and the points come from the server', (tester) async {
       final repo = await open(tester, _FakeCatalog());
       await tester.tap(find.byKey(const Key('product-add')));
       await tester.pumpAndSettle();
@@ -389,10 +389,59 @@ void main() {
       expect(draft.name, 'برغر');
       expect(draft.price, 25000);
       expect(draft.memberPrice, isNull);
-      expect(draft.points, isNull);
+      expect(draft.points, 500, reason: 'points are always sent: the server\'s minimum (price / 50) when not raised');
       expect(find.text('برغر'), findsOneWidget);
       expect(find.text(JovxPartnerCatalogStrings.savedForReview), findsOneWidget);
       expect(find.text(JovxPartnerCatalogStrings.review['pending']!), findsWidgets);
+    });
+
+    testWidgets('points fill in from the price, can be raised, and never go below the minimum', (tester) async {
+      final repo = await open(tester, _FakeCatalog());
+      await tester.tap(find.byKey(const Key('product-add')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('product-name')), 'برغر');
+      await tester.tap(find.byKey(const Key('product-category')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('مطاعم').last);
+      await tester.pumpAndSettle();
+      String pointsText() => tester.widget<TextField>(find.byKey(const Key('product-points'))).controller!.text;
+      expect(pointsText(), isEmpty, reason: 'nothing to compute before the price');
+
+      await tester.enterText(find.byKey(const Key('product-price')), '10000');
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      expect(pointsText(), '200', reason: 'the server\'s minimum, filled in');
+
+      // The price changes: the untouched points follow the new minimum.
+      await tester.enterText(find.byKey(const Key('product-price')), '20000');
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      expect(pointsText(), '400');
+
+      // Lower than the minimum: refused in the form, nothing is saved.
+      await tester.enterText(find.byKey(const Key('product-points')), '100');
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      expect(find.text(JovxPartnerCatalogStrings.pointsBelowMinimum('400')), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('product-save')));
+      await tester.tap(find.byKey(const Key('product-save')));
+      await tester.pumpAndSettle();
+      expect(repo.created, isEmpty);
+
+      // Empty is refused too.
+      await tester.enterText(find.byKey(const Key('product-points')), '');
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      expect(find.text(JovxPartnerCatalogStrings.pointsRequired), findsOneWidget);
+
+      // Higher is the partner's right.
+      await tester.enterText(find.byKey(const Key('product-points')), '900');
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('product-save')));
+      await tester.tap(find.byKey(const Key('product-save')));
+      await tester.pumpAndSettle();
+      expect(repo.created.single.$2.points, 900);
     });
 
     testWidgets('a refusal stays in the form with the Arabic reason', (tester) async {
