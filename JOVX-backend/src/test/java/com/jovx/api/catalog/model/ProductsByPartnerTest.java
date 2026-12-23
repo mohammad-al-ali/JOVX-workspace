@@ -162,7 +162,7 @@ class ProductsByPartnerTest {
 
     assertEquals(List.of(1, 2, 3), partnerNumbers(sections));
     assertEquals(List.of(101, 102, 103, 104, 105, 106), codes(sections.get(0).products()));
-    assertEquals(7, sections.get(0).productCount());
+    assertEquals(8, sections.get(0).productCount());
     assertEquals(List.of(201, 202, 203, 204, 205, 206), codes(sections.get(1).products()));
     assertEquals(7, sections.get(1).productCount());
     assertEquals(List.of(301, 302), codes(sections.get(2).products()));
