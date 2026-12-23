@@ -38,7 +38,7 @@ class PartnerContactPhoneServiceTest {
   private final TransactionTemplate tx = new TransactionTemplate(mock(PlatformTransactionManager.class));
   private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
   private final PartnerManagementService service = new PartnerManagementService(repository, tx, admin, actors,
-      mock(AccountDirectory.class), accounts, clock, events);
+      mock(AccountDirectory.class), accounts, clock, events, mock(com.jovx.api.common.storage.ImageStore.class));
   private final PartnerService registration =
       new PartnerService(repository, mock(ReferenceDefaultsRepository.class), tx, accounts, admin, clock, events);
   private final UUID actor = UUID.randomUUID(), session = UUID.randomUUID(), partner = UUID.randomUUID();

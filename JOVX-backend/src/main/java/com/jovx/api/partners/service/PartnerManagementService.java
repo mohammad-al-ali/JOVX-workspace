@@ -8,6 +8,8 @@ import java.math.BigDecimal;
 import com.jovx.api.partners.api.PartnerTier;
 import com.jovx.api.partners.model.PartnerContactPhone;
 import com.jovx.api.partners.model.PartnerTiers;
+import com.jovx.api.partners.model.StoreSocialLinks;
+import com.jovx.api.common.storage.ImageStore;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -42,6 +44,7 @@ public class PartnerManagementService {
   private final PartnerAccountProvisioning accounts;
   private final Clock clock;
   private final ApplicationEventPublisher events;
+  private final ImageStore images;
 
   public PartnerManagementService(
       PartnerRepository repository,
@@ -51,7 +54,9 @@ public class PartnerManagementService {
       AccountDirectory directory,
       PartnerAccountProvisioning accounts,
       Clock clock,
-      ApplicationEventPublisher events) {
+      ApplicationEventPublisher events,
+      ImageStore images) {
+    this.images = images;
     this.events = events;
     this.repository = repository;
     this.tx = tx;
@@ -70,6 +75,12 @@ public class PartnerManagementService {
    */
   public List<PartnerSummary> list(
       UUID actor, UUID sid, String query, String status, int offset, int limit) {
+    return list(actor, sid, query, status, null, offset, limit);
+  }
+
+  /** As above; {@code logoReview} (NONE, PENDING, APPROVED, REJECTED) keeps the partners with a store in that logo state. */
+  public List<PartnerSummary> list(
+      UUID actor, UUID sid, String query, String status, String logoReview, int offset, int limit) {
     return tx.execute(
         s -> {
           admin.requireAny(actor, sid, READERS);
@@ -77,7 +88,7 @@ public class PartnerManagementService {
           List<UUID> owners =
               search == null ? List.of() : directory.search("PARTNER", search, 100);
           var today = PartnerTiers.today(clock);
-          var page = repository.ownerPage(search, owners, status, offset, limit);
+          var page = repository.ownerPage(search, owners, status, logoReview, offset, limit);
           var accounts = directory.summaries(page.stream().map(OwnerListing::accountId).toList());
           return page.stream()
               .map(
@@ -284,7 +295,9 @@ public class PartnerManagementService {
         account == null ? null : account.phone(),
         owner.status(),
         owner.minimum(),
-        repository.storeDetails(owner.id()),
+        repository.storeDetails(owner.id()).stream()
+            .map(d -> d.withLogos(url(d.logoUrl()), url(d.pendingLogoUrl())))
+            .toList(),
         repository.statusNote(owner.id()).map(Map.Entry::getKey).orElse(null),
         repository.statusNote(owner.id()).map(Map.Entry::getValue).orElse(null),
         owner.tierOn(today).name(),
@@ -361,7 +374,7 @@ public class PartnerManagementService {
    * (null for a new store): it is accepted even when hidden; any other category must be visible.
    */
   private StoreData validated(StoreRequest request, UUID current) {
-    var data =
+    StoreData data =
         new StoreData(
             request.name() == null ? null : request.name().strip(),
             request.categoryId(),
@@ -371,7 +384,18 @@ public class PartnerManagementService {
             optional(request.contactPhone()),
             request.latitude(),
             request.longitude(),
-            optional(request.description()));
+            optional(request.description()),
+            null,
+            null,
+            null);
+    var instagram = StoreSocialLinks.instagram(request.instagramUrl());
+    var facebook = StoreSocialLinks.facebook(request.facebookUrl());
+    var website = StoreSocialLinks.website(request.websiteUrl());
+    for (var link : List.of(instagram, facebook, website))
+      if (link.failure() != null) throw error(Kind.INVALID, link.failure());
+    data = new StoreData(data.name(), data.categoryId(), data.cityId(), data.addressId(), data.addressDetails(),
+        data.contactPhone(), data.latitude(), data.longitude(), data.description(), instagram.value(),
+        facebook.value(), website.value());
     String failure = data.validate();
     if (failure != null) throw error(Kind.INVALID, failure);
     requireCategory(data.categoryId(), current);
@@ -402,6 +426,10 @@ public class PartnerManagementService {
   private void requireLocation(UUID city, UUID address) {
     if (!repository.addressBelongsToCity(address, city))
       throw error(Kind.INVALID, "INVALID_LOCATION_OR_CATEGORY");
+  }
+
+  private String url(String key) {
+    return key == null ? null : images.publicUrl(key);
   }
 
   private static String optional(String value) {

@@ -36,7 +36,8 @@ class MemberPartnerServiceTest {
   private final TransactionTemplate tx = new TransactionTemplate(mock(PlatformTransactionManager.class));
   private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
   private final PartnerDirectoryService directory = new PartnerDirectoryService(directoryRows,
-      mock(StoreProductSearch.class), mock(PartnerRatingSummaries.class), clock);
+      mock(StoreProductSearch.class), mock(PartnerRatingSummaries.class), clock,
+      mock(com.jovx.api.common.storage.ImageStore.class));
   private final MemberPartnerService service = new MemberPartnerService(directory, repository, actors, tx, clock);
   private final List<DirectoryRow> rows = new ArrayList<>();
   private int next = 1;

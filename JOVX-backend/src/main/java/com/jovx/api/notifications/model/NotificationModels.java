@@ -62,7 +62,7 @@ public final class NotificationModels {
         // Partner kinds: only destinations the partner app already knows.
         case Notifier.LOW_BALANCE, Notifier.WALLET_REQUEST_RESULT -> normal(Category.ACCOUNT, "partner_wallet");
         case Notifier.SALE_CANCEL_RESULT -> normal(Category.ACCOUNT, NONE);
-        case Notifier.PRODUCT_REVIEWED, Notifier.PARTNER_RATED -> normal(Category.STORE, NONE);
+        case Notifier.PRODUCT_REVIEWED, Notifier.PARTNER_RATED, Notifier.STORE_LOGO_REVIEWED -> normal(Category.STORE, NONE);
         case Notifier.ADMIN_MESSAGE -> normal(Category.GENERAL, "partner_notifications");
         // Administration kinds: the destinations the Admin app knows.
         case Notifier.ADMIN_SUPPORT_MESSAGE -> new Presentation(Category.SUPPORT, "support_waiting",

@@ -118,7 +118,7 @@ public class LocalSessionSecurity {
                 // One store of that list, public like the list (the product page shows where a product is sold).
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/stores/*").permitAll()
                 // Store categories of the member app and their icons, public like the stores list (owner decision 2026-12-04).
-                .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/store-categories","/api/v1/public/images/store-categories/*/*").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/store-categories","/api/v1/public/images/store-categories/*/*","/api/v1/public/images/store-logos/*/*").permitAll()
                 // Partner ratings with the raters' names and the reasons list, public like the stores list (owner decision 2026-12-04).
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/public/partners/*/ratings","/api/v1/public/rating-reasons").permitAll()
                 // Terms and privacy policy, readable before signing in (owner approval, legal documents plan).

@@ -160,4 +160,33 @@ class MigrationGuardTest {
         "UNIQUE (\"partner_id\",\"account_id\")", "\"hidden_reason\"", "SET LOCAL lock_timeout"))
       assertTrue(sql.contains(needed), "V33 does not contain: " + needed);
   }
+
+  /**
+   * The store logo and links code reads {@code partner_stores.logo_key} and the V46 columns on every partner read and
+   * every public stores read, and approving or refusing a logo raises the STORE_LOGO_REVIEWED notification: without
+   * V46 those fail. V46 is delivered as {@code V46__store_logo_social.sql.pending} (the owner renames it and applies it
+   * with {@code backend-migrate} before the code reaches main), so this guard accepts either name. Flyway ignores the
+   * pending file, and so does {@link #migrationNumbersAreConsecutiveFromOne}; once it is renamed the numbers V44 and V45
+   * must exist as well (they are taken by other branches), or that test fails until they are merged.
+   */
+  @Test
+  void theStoreLogoMigrationV46IsPresentOrPendingAndCarriesWhatTheCodeReads() throws Exception {
+    var found = List.of(new PathMatchingResourcePatternResolver().getResources("classpath:db/postgresql/V46__*"));
+    assertEquals(1, found.size(), "Exactly one V46 file (V46__store_logo_social.sql or its .pending form) is expected");
+    String name = Objects.requireNonNull(found.getFirst().getFilename());
+    assertTrue(name.equals("V46__store_logo_social.sql") || name.equals("V46__store_logo_social.sql.pending"), name);
+    var sql = new String(found.getFirst().getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+    for (String needed : List.of(
+        "SET LOCAL lock_timeout", "ADD COLUMN \"instagram_url\" varchar(300)", "ADD COLUMN \"facebook_url\" varchar(300)",
+        "ADD COLUMN \"website_url\" varchar(300)", "ADD COLUMN \"pending_logo_key\" varchar(300)",
+        "ADD COLUMN \"logo_review_status\" varchar(16) NOT NULL DEFAULT 'NONE'", "ADD COLUMN \"logo_review_reason\"",
+        "ADD COLUMN \"logo_submitted_at\"", "ADD COLUMN \"logo_reviewed_at\"",
+        "'NONE','PENDING','APPROVED','REJECTED'", "\"partner_stores_chk_logo_pending\"", "\"partner_stores_chk_logo_reason\"",
+        "\"partner_stores_ix_logo_pending\"", "('STORE_LOGO_REVIEWED','PARTNER')"))
+      assertTrue(sql.contains(needed), "V46 does not contain: " + needed);
+    // Additive only: nothing is dropped, renamed, rewritten or copied, and the approved logo column is not touched.
+    String code = sql.toLowerCase(Locale.ROOT).replaceAll("--[^\n]*", "");
+    for (String forbidden : List.of("drop ", "rename ", "update ", "delete ", "truncate ", "alter column", "\"logo_key\""))
+      assertFalse(code.contains(forbidden), "V46 must be additive: " + forbidden);
+  }
 }
