@@ -233,9 +233,9 @@ class JovxEntryStrings {
   /// The phone sign-in button: card holders and partners use the same one.
   String get memberLogin => _pick(ar: 'دخول', ku: 'Têketin', en: 'Sign in');
   String get memberLoginHint => _pick(
-        ar: 'استخدم رقم الهاتف أو رقم العضوية مع PIN.',
-        ku: 'Hejmara telefonê an hejmara endamtiyê bi PIN re bikar bîne.',
-        en: 'Use your phone or membership number with your PIN.',
+        ar: 'لكل الحسابات: ادخل برقم الهاتف أو رقم العضوية مع PIN.',
+        ku: 'Ji bo hemû hesaban: hejmara telefonê an hejmara endamtiyê bi PIN re bikar bîne.',
+        en: 'For every account: use your phone or membership number with your PIN.',
       );
   String get identifier => _pick(ar: 'رقم الهاتف أو العضوية', ku: 'Telefon an hejmara endamtiyê', en: 'Phone or membership number');
   String get showPin => _pick(ar: 'إظهار PIN', ku: 'PIN nîşan bide', en: 'Show PIN');
@@ -277,14 +277,9 @@ class JovxEntryStrings {
           en: 'Too many attempts. Try again in $minutes min.',
         );
   String get loginNotAMember => _pick(
-        ar: 'هذا الحساب ليس حساب عضو. استخدم دخول الشركاء.',
-        ku: 'This is not a member account. Use partner sign in.',
-        en: 'This is not a member account. Use partner sign in.',
-      );
-  String get loginFamilyAccount => _pick(
-        ar: 'هذا حساب فرد من العائلة. ادخل من «عضو من العائلة».',
-        ku: 'This is a family account. Sign in with "Family member".',
-        en: 'This is a family account. Sign in with "Family member".',
+        ar: 'تعذر تسجيل الدخول بهذه البيانات في هذا التطبيق.',
+        ku: 'These details cannot be used to sign in to this app.',
+        en: 'These details cannot be used to sign in to this app.',
       );
   String get loginNotAFamilyAccount => _pick(
         ar: 'هذا الرقم ليس لحساب فرد من العائلة. صاحب البطاقة يدخل برقم الهاتف أو رقم العضوية.',

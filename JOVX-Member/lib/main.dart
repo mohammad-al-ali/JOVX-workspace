@@ -20,6 +20,8 @@ import 'features/auth/presentation/login_screen.dart';
 import 'features/card/data/offline_card_service.dart';
 import 'features/device_unlock/data/local_auth_device_unlock.dart';
 import 'features/partner_mode/presentation/partner_shell.dart';
+import 'features/partner_mode/data/partner_repository.dart';
+import 'features/partner_mode/services/partner_push_registration.dart';
 import 'features/device_unlock/domain/device_unlock.dart';
 import 'features/device_unlock/presentation/device_unlock_gate.dart';
 import 'features/notifications/services/notification_push_service.dart';
@@ -54,6 +56,9 @@ void main() {
 
   final controller = JovxController(
     offlineCard: OfflineCardService.forThisDevice(),
+    onPartnerSignedIn: () async {
+      await PartnerPushRegistration.instance.requestPermissionAndRegister(PartnerRepository());
+    },
   );
 
   // First-frame rule: mount Flutter immediately. Platform chrome, local state

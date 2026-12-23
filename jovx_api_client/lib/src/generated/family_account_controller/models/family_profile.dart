@@ -64,6 +64,14 @@ class const FamilyProfile({
   @JsonKey(disallowNullValue: true, includeIfNull: false) final bool? canShowQr,
 
   @JsonKey(
+    disallowNullValue: true,
+    includeIfNull: false,
+    fromJson: FamilyProfile._read_pointsEarned,
+    toJson: FamilyProfile._write_pointsEarned,
+  )
+  final int? pointsEarned,
+
+  @JsonKey(
     readValue: FamilyProfile._extras,
     fromJson: FamilyProfile._readExtras,
     includeToJson: false,
@@ -82,6 +90,7 @@ class const FamilyProfile({
     "state",
     "daysRemaining",
     "canShowQr",
+    "pointsEarned",
   };
 
   factory FamilyProfile.fromJson(Map<String, Object?> json) =>
@@ -101,6 +110,9 @@ class const FamilyProfile({
   static int? _read_daysRemaining(Object? value) =>
       value == null ? null : value as int;
   static Object? _write_daysRemaining(int? value) => value;
+  static int? _read_pointsEarned(Object? value) =>
+      value == null ? null : value as int;
+  static Object? _write_pointsEarned(int? value) => value;
   static Object? _extras(Map map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,

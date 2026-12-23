@@ -9,7 +9,9 @@ import '../../../core/widgets/jovx_skeleton.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/localization/jovx_family_strings.dart';
 import '../../../core/design/jovx_radius.dart';
+import 'package:jovx_api_client/jovx_api_client.dart' as spring;
 import '../data/points_repository.dart';
+import '../data/points_spring_mapper.dart';
 import '../domain/points_models.dart';
 import '../../get_card/domain/get_card_contact.dart';
 import '../../get_card/presentation/get_card_sheet.dart' show OpenWhatsApp;
@@ -103,6 +105,16 @@ class _PointsScreenState extends State<PointsScreen>
   /// no sources, no «my points» wording.
   bool get _familyView => widget.controller?.isFamilyAccount == true;
 
+  /// The family member's page: his own points, read with his profile. No wallet or ledger request is made,
+  /// so the holder's balance never reaches this screen.
+  Future<PointsSnapshot> _ownPointsSnapshot() async {
+    final controller = widget.controller!;
+    await controller.refreshMember();
+    return PointsSnapshot.fromJson(
+      pointsSnapshotJson(balance: spring.Balance(balance: controller.pointsBalance, frozen: false), page: const [], offset: 0),
+    );
+  }
+
   PointsViewState _view(PointsSnapshot data) =>
       PointsViewState(data, fresh: !refreshing && error.isEmpty);
 
@@ -117,13 +129,11 @@ class _PointsScreenState extends State<PointsScreen>
     if (mounted) setState(() {});
 
     try {
-      final result = _familyView
-          ? await repository.loadBalanceOnly()
-          : await repository.load();
+      final result = _familyView ? await _ownPointsSnapshot() : await repository.load();
       if (!mounted || generation != _loadGeneration) return;
       snapshot = result;
       final balance = snapshot?.balance;
-      if (balance != null)
+      if (balance != null && !_familyView)
         widget.controller?.acceptAuthoritativePointsBalance(balance);
       missions = const [];
     } on JovxApiException catch (e) {
@@ -284,11 +294,9 @@ class _PointsScreenState extends State<PointsScreen>
     return PointsBalanceHeader(
       title: 'متجر النقاط',
       subtitle: _familyView ? null : 'حوّل نقاطك إلى مكافآت',
-      label: _familyView
-          ? JovxFamilyStrings.holderBalanceLabel
-          : 'رصيد نقاطي',
+      label: 'رصيد نقاطي',
       balance: _number(data.balance),
-      note: _familyView ? JovxFamilyStrings.pointsPageHolderNote : null,
+      note: _familyView ? JovxFamilyStrings.pointsGoToHolder : null,
       valueLine: !_familyView && data.balanceValueSyp > 0
           ? 'قيمتها ${_isolate(_money(data.balanceValueSyp))} ل.س'
           : null,
