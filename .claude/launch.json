@@ -1,0 +1,178 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "member-web",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "D:\\Projects\\JOVX-workspace\\.claude\\member-web.ps1"
+      ],
+      "port": 5600
+    },
+    {
+      "name": "admin-web",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "D:\\Projects\\JOVX-workspace\\.claude\\admin-web.ps1"
+      ],
+      "port": 5601
+    },
+    {
+      "name": "member-web-ratings",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "D:\\Projects\\JOVX-workspace\\.claude\\member-web-ratings.ps1"
+      ],
+      "port": 5602
+    },
+    {
+      "name": "member-web-frames",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "D:\\Projects\\JOVX-workspace\\.claude\\member-web-frames.ps1"
+      ],
+      "port": 5603
+    },
+    {
+      "name": "member-web-search",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "D:\\Projects\\JOVX-workspace\\.claude\\member-web-search.ps1"
+      ],
+      "port": 5604
+    },
+    {
+      "name": "member-web-layout",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "D:\\Projects\\JOVX-workspace\\.claude\\member-web-layout.ps1"
+      ],
+      "port": 5605
+    },
+    {
+      "name": "member-web-home-logo",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "D:\\Projects\\JOVX-workspace\\.claude\\member-web-home-logo.ps1"
+      ],
+      "port": 5607,
+      "autoPort": false
+    },
+    {
+      "name": "member-web-shared-cards",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "D:\\Projects\\JOVX-workspace\\.claude\\member-web-shared-cards.ps1"
+      ],
+      "port": 5608,
+      "autoPort": false
+    },
+    {
+      "name": "member-web-renewal",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "D:\\Projects\\JOVX-workspace\\.claude\\member-web-renewal.ps1"
+      ],
+      "port": 5610,
+      "autoPort": false
+    },
+    {
+      "name": "member-web-main",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "D:\\Projects\\JOVX-workspace\\.claude\\member-web-main.ps1"
+      ],
+      "port": 5611,
+      "autoPort": false
+    },
+    {
+      "name": "member-web-preview",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "D:\\Projects\\JOVX-workspace\\.claude\\member-web-preview.ps1"
+      ],
+      "port": 5611,
+      "autoPort": false
+    },
+    {
+      "name": "member-web-release",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "D:\\Projects\\JOVX-workspace\\.claude\\member-web-release.ps1"
+      ],
+      "port": 5611
+    },
+    {
+      "name": "partner-web",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "D:\\Projects\\JOVX-workspace\\.claude\\partner-web.ps1"
+      ],
+      "port": 5620
+    },
+    {
+      "name": "oldapp-web",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "D:\\Projects\\JOVX-workspace\\.claude\\oldapp-web.ps1"
+      ],
+      "port": 5621
+    }
+  ]
+}

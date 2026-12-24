@@ -1,0 +1,7 @@
+# Local web development only (not committed). Proxies /api/ to the Spring server, which sends no CORS headers.
+server:
+  host: "localhost"
+  port: 5601
+  proxy:
+    - target: "https://jovx-backend-sy.onrender.com/"
+      prefix: "/api/"
