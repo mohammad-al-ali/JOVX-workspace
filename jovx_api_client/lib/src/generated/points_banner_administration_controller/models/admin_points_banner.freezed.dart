@@ -27,20 +27,20 @@ $AdminPointsBannerCopyWith<AdminPointsBanner> get copyWith => _$AdminPointsBanne
 @override
 bool operator ==(Object other) {
   final _this = this as AdminPointsBanner;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdminPointsBanner&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.imageUrl, _this.imageUrl) || other.imageUrl == _this.imageUrl)&&(identical(other.enabled, _this.enabled) || other.enabled == _this.enabled)&&(identical(other.visible, _this.visible) || other.visible == _this.visible)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.updatedBy, _this.updatedBy) || other.updatedBy == _this.updatedBy)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdminPointsBanner&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.imageUrl, _this.imageUrl) || other.imageUrl == _this.imageUrl)&&(identical(other.enabled, _this.enabled) || other.enabled == _this.enabled)&&(identical(other.audience, _this.audience) || other.audience == _this.audience)&&(identical(other.visible, _this.visible) || other.visible == _this.visible)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.updatedBy, _this.updatedBy) || other.updatedBy == _this.updatedBy)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
 }
 
 
 @override
 int get hashCode {
   final _this = this as AdminPointsBanner;
-  return Object.hash(runtimeType,_this.title,_this.text,_this.imageUrl,_this.enabled,_this.visible,_this.updatedAt,_this.updatedBy,const DeepCollectionEquality().hash(_this.additionalProperties));
+  return Object.hash(runtimeType,_this.title,_this.text,_this.imageUrl,_this.enabled,_this.audience,_this.visible,_this.updatedAt,_this.updatedBy,const DeepCollectionEquality().hash(_this.additionalProperties));
 }
 
 @override
 String toString() {
   final _this = this as AdminPointsBanner;
-  return 'AdminPointsBanner(title: ${_this.title}, text: ${_this.text}, imageUrl: ${_this.imageUrl}, enabled: ${_this.enabled}, visible: ${_this.visible}, updatedAt: ${_this.updatedAt}, updatedBy: ${_this.updatedBy}, additionalProperties: ${_this.additionalProperties})';
+  return 'AdminPointsBanner(title: ${_this.title}, text: ${_this.text}, imageUrl: ${_this.imageUrl}, enabled: ${_this.enabled}, audience: ${_this.audience}, visible: ${_this.visible}, updatedAt: ${_this.updatedAt}, updatedBy: ${_this.updatedBy}, additionalProperties: ${_this.additionalProperties})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $AdminPointsBannerCopyWith<$Res>  {
   factory $AdminPointsBannerCopyWith(AdminPointsBanner value, $Res Function(AdminPointsBanner) _then) = _$AdminPointsBannerCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(required: true, disallowNullValue: true) String title,@JsonKey(required: true, disallowNullValue: true) String text,@JsonKey(includeIfNull: false) String? imageUrl,@JsonKey(required: true, disallowNullValue: true) bool enabled,@JsonKey(required: true, disallowNullValue: true) bool visible,@JsonKey(required: true, disallowNullValue: true, fromJson: AdminPointsBanner._read_updatedAt, toJson: AdminPointsBanner._write_updatedAt) DateTime updatedAt,@JsonKey(includeIfNull: false) String? updatedBy,@JsonKey(readValue: AdminPointsBanner._extras, fromJson: AdminPointsBanner._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
+@JsonKey(required: true, disallowNullValue: true) String title,@JsonKey(required: true, disallowNullValue: true) String text,@JsonKey(includeIfNull: false) String? imageUrl,@JsonKey(required: true, disallowNullValue: true) bool enabled,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: AdminPointsBanner._read_audience, toJson: AdminPointsBanner._write_audience) AdminPointsBannerAudience? audience,@JsonKey(required: true, disallowNullValue: true) bool visible,@JsonKey(required: true, disallowNullValue: true, fromJson: AdminPointsBanner._read_updatedAt, toJson: AdminPointsBanner._write_updatedAt) DateTime updatedAt,@JsonKey(includeIfNull: false) String? updatedBy,@JsonKey(readValue: AdminPointsBanner._extras, fromJson: AdminPointsBanner._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
 });
 
 
@@ -68,13 +68,14 @@ class _$AdminPointsBannerCopyWithImpl<$Res>
 
 /// Create a copy of AdminPointsBanner
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? title = null,Object? text = null,Object? imageUrl = freezed,Object? enabled = null,Object? visible = null,Object? updatedAt = null,Object? updatedBy = freezed,Object? additionalProperties = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? title = null,Object? text = null,Object? imageUrl = freezed,Object? enabled = null,Object? audience = freezed,Object? visible = null,Object? updatedAt = null,Object? updatedBy = freezed,Object? additionalProperties = null,}) {
   return _then(AdminPointsBanner(
 title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
 as String,imageUrl: freezed == imageUrl ? _self.imageUrl : imageUrl // ignore: cast_nullable_to_non_nullable
 as String?,enabled: null == enabled ? _self.enabled : enabled // ignore: cast_nullable_to_non_nullable
-as bool,visible: null == visible ? _self.visible : visible // ignore: cast_nullable_to_non_nullable
+as bool,audience: freezed == audience ? _self.audience : audience // ignore: cast_nullable_to_non_nullable
+as AdminPointsBannerAudience?,visible: null == visible ? _self.visible : visible // ignore: cast_nullable_to_non_nullable
 as bool,updatedAt: null == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,updatedBy: freezed == updatedBy ? _self.updatedBy : updatedBy // ignore: cast_nullable_to_non_nullable
 as String?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable

@@ -33,7 +33,11 @@ class CatalogQuoteTest {
   private final UUID actor = UUID.randomUUID(), session = UUID.randomUUID();
 
   private void partnerWithMinimum(String percent) {
-    var partner = new PartnerRef(UUID.randomUUID(), "ACTIVE", "متجر", new BigDecimal(percent), PartnerTier.REGULAR, null);
+    partner(percent, PartnerTier.REGULAR);
+  }
+
+  private void partner(String percent, PartnerTier tier) {
+    var partner = new PartnerRef(UUID.randomUUID(), "ACTIVE", "متجر", new BigDecimal(percent), tier, null);
     when(partners.ownedBy(actor)).thenReturn(Optional.of(partner));
     when(partners.employerOf(actor)).thenReturn(Optional.of(partner));
   }
@@ -48,6 +52,19 @@ class CatalogQuoteTest {
     assertEquals(200, quote.points());
     verify(actors).requireRole(actor, session, "PARTNER");
     verifyNoInteractions(repository);
+  }
+
+  @Test
+  void memberPointsAreWhatTheTierMakesTheMemberEarnWhileTheMinimumAndTheStoredPointsStay() {
+    partner("10", PartnerTier.GOLD);
+    var automatic = service.quote(actor, session, "PARTNER", new QuoteRequest(20_000L, null, null));
+    assertEquals(400, automatic.minimumPoints());
+    assertEquals(400, automatic.points());
+    assertEquals(1_600, automatic.memberPoints(), "gold raises the least a member earns to 8%");
+    var higher = service.quote(actor, session, "PARTNER", new QuoteRequest(20_000L, null, 2_000L));
+    assertEquals(2_000, higher.memberPoints(), "the partner's own higher figure is kept");
+    partner("10", PartnerTier.REGULAR);
+    assertEquals(400, service.quote(actor, session, "PARTNER", new QuoteRequest(20_000L, null, null)).memberPoints());
   }
 
   @Test

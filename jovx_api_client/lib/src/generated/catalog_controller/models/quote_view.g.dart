@@ -14,6 +14,7 @@ QuoteView _$QuoteViewFromJson(Map<String, dynamic> json) {
       'discountPercent',
       'minimumPoints',
       'points',
+      'memberPoints',
     ],
   );
   return QuoteView(
@@ -23,6 +24,7 @@ QuoteView _$QuoteViewFromJson(Map<String, dynamic> json) {
     discountPercent: QuoteView._read_discountPercent(json['discountPercent']),
     minimumPoints: QuoteView._read_minimumPoints(json['minimumPoints']),
     points: QuoteView._read_points(json['points']),
+    memberPoints: QuoteView._read_memberPoints(json['memberPoints']),
     additionalProperties:
         QuoteView._extras(json, 'additionalProperties') == null
         ? const {}
@@ -41,4 +43,5 @@ Map<String, dynamic> _$QuoteViewToJson(QuoteView instance) => <String, dynamic>{
   ),
   'minimumPoints': ?QuoteView._write_minimumPoints(instance.minimumPoints),
   'points': ?QuoteView._write_points(instance.points),
+  'memberPoints': ?QuoteView._write_memberPoints(instance.memberPoints),
 };

@@ -4411,7 +4411,7 @@
       "get" : {
         "tags" : [ "points-banner-administration-controller" ],
         "summary" : "Read the points banner",
-        "description" : "The one banner of the member app's points page and points store page. title and text are empty until the first save; visible says whether members see it now (switched on and written).",
+        "description" : "The one banner of the member app's points page and points store page. title and text are empty until the first save; visible says whether its audience sees it now (switched on and written). audience: ALL (card holders and family members), HOLDER (only card holders) or FAMILY (only family members).",
         "operationId" : "adminPointsBanner",
         "responses" : {
           "200" : {
@@ -4478,8 +4478,8 @@
       },
       "put" : {
         "tags" : [ "points-banner-administration-controller" ],
-        "summary" : "Write the points banner's title, text and switch",
-        "description" : "Replaces title (up to 60 characters once trimmed), text (up to 140) and enabled; both are one line, and the image has its own calls. Saving the same values again changes nothing visible. 400 INVALID_POINTS_BANNER_TITLE, INVALID_POINTS_BANNER_TEXT, or INVALID_POINTS_BANNER for an enabled banner with an empty title or text.",
+        "summary" : "Write the points banner's title, text, switch and audience",
+        "description" : "Replaces title (up to 60 characters once trimmed), text (up to 140) and enabled; both are one line, and the image has its own calls. audience is ALL, HOLDER or FAMILY; left out, it stays as it is. Saving the same values again changes nothing visible. 400 INVALID_POINTS_BANNER_TITLE, INVALID_POINTS_BANNER_TEXT, INVALID_POINTS_BANNER_AUDIENCE, or INVALID_POINTS_BANNER for an enabled banner with an empty title or text.",
         "operationId" : "savePointsBanner",
         "requestBody" : {
           "content" : {
@@ -19081,7 +19081,7 @@
       "get" : {
         "tags" : [ "member-points-banner-controller" ],
         "summary" : "The promo banner of the points page and the points store",
-        "description" : "One banner for both pages, written by administration: title (up to 60 characters), one line of text (up to 140) and an optional image (imageUrl null when it has none; the picture is public and cacheable, its address changes whenever the picture changes). visible is false, with title, text and imageUrl null, when administration has not written it or has switched it off: the app then hides the place. There is no link; family members get the app's own fixed WhatsApp button.",
+        "description" : "One banner for both pages, written by administration: title (up to 60 characters), one line of text (up to 140) and an optional image (imageUrl null when it has none; the picture is public and cacheable, its address changes whenever the picture changes). visible is false, with title, text and imageUrl null, when administration has not written it, has switched it off, or shows it only to the other kind of account (card holders or family members): the app then hides the place. There is no link; family members get the app's own fixed WhatsApp button.",
         "operationId" : "memberPointsBanner",
         "responses" : {
           "200" : {
@@ -23002,6 +23002,12 @@
           },
           "enabled" : {
             "type" : "boolean"
+          },
+          "audience" : {
+            "type" : "string",
+            "enum" : [ "ALL", "HOLDER", "FAMILY" ],
+            "maxLength" : 16,
+            "minLength" : 0
           }
         },
         "required" : [ "enabled" ]
@@ -23020,6 +23026,10 @@
           },
           "enabled" : {
             "type" : "boolean"
+          },
+          "audience" : {
+            "type" : "string",
+            "enum" : [ "ALL", "HOLDER", "FAMILY" ]
           },
           "visible" : {
             "type" : "boolean"
@@ -24042,6 +24052,10 @@
             "format" : "int64"
           },
           "points" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "memberPoints" : {
             "type" : "integer",
             "format" : "int64"
           }

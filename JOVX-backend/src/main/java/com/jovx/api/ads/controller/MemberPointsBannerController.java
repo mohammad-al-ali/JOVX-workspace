@@ -5,6 +5,7 @@ import com.jovx.api.ads.service.PointsBannerService;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.context.annotation.Profile;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -24,9 +25,10 @@ public class MemberPointsBannerController {
       description = "One banner for both pages, written by administration: title (up to 60 characters), one line of"
           + " text (up to 140) and an optional image (imageUrl null when it has none; the picture is public and"
           + " cacheable, its address changes whenever the picture changes). visible is false, with title, text and imageUrl null,"
-          + " when administration has not written it or has switched it off: the app then hides the place. There is no"
+          + " when administration has not written it, has switched it off, or shows it only to the other kind of account"
+          + " (card holders or family members): the app then hides the place. There is no"
           + " link; family members get the app's own fixed WhatsApp button.")
-  public MemberPointsBanner memberPointsBanner() {
-    return banner.forMembers();
+  public MemberPointsBanner memberPointsBanner(JwtAuthenticationToken actor) {
+    return banner.forMembers(actor.getAuthorities().stream().anyMatch(a -> "ROLE_FAMILY_MEMBER".equals(a.getAuthority())));
   }
 }

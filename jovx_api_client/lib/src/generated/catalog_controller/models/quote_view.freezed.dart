@@ -27,20 +27,20 @@ $QuoteViewCopyWith<QuoteView> get copyWith => _$QuoteViewCopyWithImpl<QuoteView>
 @override
 bool operator ==(Object other) {
   final _this = this as QuoteView;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is QuoteView&&(identical(other.memberPriceAmount, _this.memberPriceAmount) || other.memberPriceAmount == _this.memberPriceAmount)&&(identical(other.discountPercent, _this.discountPercent) || other.discountPercent == _this.discountPercent)&&(identical(other.minimumPoints, _this.minimumPoints) || other.minimumPoints == _this.minimumPoints)&&(identical(other.points, _this.points) || other.points == _this.points)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is QuoteView&&(identical(other.memberPriceAmount, _this.memberPriceAmount) || other.memberPriceAmount == _this.memberPriceAmount)&&(identical(other.discountPercent, _this.discountPercent) || other.discountPercent == _this.discountPercent)&&(identical(other.minimumPoints, _this.minimumPoints) || other.minimumPoints == _this.minimumPoints)&&(identical(other.points, _this.points) || other.points == _this.points)&&(identical(other.memberPoints, _this.memberPoints) || other.memberPoints == _this.memberPoints)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
 }
 
 
 @override
 int get hashCode {
   final _this = this as QuoteView;
-  return Object.hash(runtimeType,_this.memberPriceAmount,_this.discountPercent,_this.minimumPoints,_this.points,const DeepCollectionEquality().hash(_this.additionalProperties));
+  return Object.hash(runtimeType,_this.memberPriceAmount,_this.discountPercent,_this.minimumPoints,_this.points,_this.memberPoints,const DeepCollectionEquality().hash(_this.additionalProperties));
 }
 
 @override
 String toString() {
   final _this = this as QuoteView;
-  return 'QuoteView(memberPriceAmount: ${_this.memberPriceAmount}, discountPercent: ${_this.discountPercent}, minimumPoints: ${_this.minimumPoints}, points: ${_this.points}, additionalProperties: ${_this.additionalProperties})';
+  return 'QuoteView(memberPriceAmount: ${_this.memberPriceAmount}, discountPercent: ${_this.discountPercent}, minimumPoints: ${_this.minimumPoints}, points: ${_this.points}, memberPoints: ${_this.memberPoints}, additionalProperties: ${_this.additionalProperties})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $QuoteViewCopyWith<$Res>  {
   factory $QuoteViewCopyWith(QuoteView value, $Res Function(QuoteView) _then) = _$QuoteViewCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: QuoteView._read_memberPriceAmount, toJson: QuoteView._write_memberPriceAmount) int? memberPriceAmount,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: QuoteView._read_discountPercent, toJson: QuoteView._write_discountPercent) int? discountPercent,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: QuoteView._read_minimumPoints, toJson: QuoteView._write_minimumPoints) int? minimumPoints,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: QuoteView._read_points, toJson: QuoteView._write_points) int? points,@JsonKey(readValue: QuoteView._extras, fromJson: QuoteView._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
+@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: QuoteView._read_memberPriceAmount, toJson: QuoteView._write_memberPriceAmount) int? memberPriceAmount,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: QuoteView._read_discountPercent, toJson: QuoteView._write_discountPercent) int? discountPercent,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: QuoteView._read_minimumPoints, toJson: QuoteView._write_minimumPoints) int? minimumPoints,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: QuoteView._read_points, toJson: QuoteView._write_points) int? points,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: QuoteView._read_memberPoints, toJson: QuoteView._write_memberPoints) int? memberPoints,@JsonKey(readValue: QuoteView._extras, fromJson: QuoteView._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
 });
 
 
@@ -68,12 +68,13 @@ class _$QuoteViewCopyWithImpl<$Res>
 
 /// Create a copy of QuoteView
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? memberPriceAmount = freezed,Object? discountPercent = freezed,Object? minimumPoints = freezed,Object? points = freezed,Object? additionalProperties = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? memberPriceAmount = freezed,Object? discountPercent = freezed,Object? minimumPoints = freezed,Object? points = freezed,Object? memberPoints = freezed,Object? additionalProperties = null,}) {
   return _then(QuoteView(
 memberPriceAmount: freezed == memberPriceAmount ? _self.memberPriceAmount : memberPriceAmount // ignore: cast_nullable_to_non_nullable
 as int?,discountPercent: freezed == discountPercent ? _self.discountPercent : discountPercent // ignore: cast_nullable_to_non_nullable
 as int?,minimumPoints: freezed == minimumPoints ? _self.minimumPoints : minimumPoints // ignore: cast_nullable_to_non_nullable
 as int?,points: freezed == points ? _self.points : points // ignore: cast_nullable_to_non_nullable
+as int?,memberPoints: freezed == memberPoints ? _self.memberPoints : memberPoints // ignore: cast_nullable_to_non_nullable
 as int?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>,
   ));
