@@ -1,34 +1,39 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/network/admin_api.dart';
 import '../../core/theme/admin_tokens.dart';
-import '../../core/utils/admin_utils.dart';
-import '../../data/admin_repository.dart';
-import '../../widgets/admin_widgets.dart';
 import '../../widgets/admin_load_problem.dart';
+import '../../widgets/admin_widgets.dart';
 import 'card_scanner_screen.dart';
+import 'card_stock_providers.dart';
+import 'domain/card_stock.dart';
+import 'presentation/card_entry_dialog.dart';
+import 'presentation/card_stock_row.dart';
+import 'presentation/card_strings.dart';
+import 'presentation/cards_controller.dart';
 
+/// The printed-card stock on `GET /admin/member-cards`: search and status on
+/// the server, and the registration of one card (scanned or typed).
 class CardsScreen extends StatefulWidget {
-  final AdminRepository repository;
+  const CardsScreen({super.key, this.cards, this.canWrite = true});
+
+  /// Tests pass their own; otherwise the Spring repository from the scope.
+  final CardStockRepository? cards;
   final bool canWrite;
-  const CardsScreen({
-    super.key,
-    required this.repository,
-    this.canWrite = true,
-  });
   @override
   State<CardsScreen> createState() => CardsScreenState();
 }
 
 class CardsScreenState extends State<CardsScreen> {
   final search = TextEditingController();
-  String filter = '';
-  List<Map<String, dynamic>> rows = const [];
-  bool loading = true;
-  String busyId = '', error = '';
-  int revision = 0;
-  bool registering = false;
-  bool savingCard = false;
+  late final CardsController controller = CardsController(
+    widget.cards ??
+        ProviderScope.containerOf(
+          context,
+          listen: false,
+        ).read(cardStockRepositoryProvider),
+  )..addListener(_changed);
+  bool _entering = false;
 
   @override
   void initState() {
@@ -39,130 +44,82 @@ class CardsScreenState extends State<CardsScreen> {
   @override
   void dispose() {
     search.dispose();
+    controller
+      ..removeListener(_changed)
+      ..dispose();
     super.dispose();
   }
 
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  /// Kept for parents that refresh the embedded list.
   Future<void> load() async {
-    if (!mounted) return;
-    final request = ++revision;
-    setState(() {
-      loading = true;
-      error = '';
-    });
-    try {
-      final data = await widget.repository.cards(
-        status: filter,
-        query: search.text,
-      );
-      if (!mounted || request != revision) return;
-      rows = mapList(data['rows']);
-    } on AdminApiException catch (e) {
-      if (mounted && request == revision) error = adminErrorText(e);
-    } catch (_) {
-      if (mounted && request == revision) error = 'تعذر تحميل البطاقات.';
-    } finally {
-      if (mounted && request == revision) setState(() => loading = false);
-    }
+    if (mounted) await controller.load(search.text);
   }
 
-  Future<void> scan() async {
-    if (registering || !widget.canWrite) return;
-    setState(() => registering = true);
+  Future<void> scan() => _enter(scanFirst: true);
+
+  Future<void> manual() => _enter(scanFirst: false);
+
+  /// Opens the entry form (with the scanned code, or empty for typing) and
+  /// registers what the staff member confirms.
+  Future<void> _enter({required bool scanFirst}) async {
+    if (_entering || !widget.canWrite) return;
+    setState(() => _entering = true);
     try {
-      final value = await Navigator.push<String>(
-        context,
-        MaterialPageRoute(builder: (_) => const CardScannerScreen()),
-      );
-      if (mounted && value != null && value.trim().isNotEmpty) {
-        await register(value);
+      var code = '';
+      if (scanFirst) {
+        final value = await Navigator.push<String>(
+          context,
+          MaterialPageRoute(builder: (_) => const CardScannerScreen()),
+        );
+        code = value?.trim() ?? '';
+        // The scanner was closed without a code.
+        if (!mounted || code.isEmpty) return;
       }
-    } finally {
-      if (mounted) setState(() => registering = false);
-    }
-  }
-
-  Future<void> manual() async {
-    if (registering || !widget.canWrite) return;
-    setState(() => registering = true);
-    try {
-      final value = await showDialog<String>(
+      final entry = await showDialog<CardEntry>(
         context: context,
-        builder: (_) => const _CardEntryDialog(),
+        builder: (_) => CardEntryDialog(
+          code: code,
+          batchLabel: controller.lastBatchLabel,
+        ),
       );
-      if (mounted && value != null && value.trim().isNotEmpty) {
-        await register(value);
-      }
+      if (mounted && entry != null) await _register(entry);
     } finally {
-      if (mounted) setState(() => registering = false);
+      if (mounted) setState(() => _entering = false);
     }
   }
 
-  Future<void> register(String raw) async {
-    if (!widget.canWrite || savingCard) return;
-    setState(() => savingCard = true);
-    try {
-      final result = await widget.repository.registerCard(raw);
-      if (!mounted) return;
+  Future<void> _register(CardEntry entry) async {
+    final outcome = await controller.register(
+      batchLabel: entry.batchLabel,
+      code: entry.code,
+      query: search.text,
+    );
+    if (!mounted) return;
+    final refused = controller.registrationFailure;
+    if (outcome != null) {
       showAdminSnack(
         context,
-        b(result['already_exists'])
-            ? 'البطاقة مسجّلة مسبقًا.'
-            : b(result['linked_existing'])
-            ? 'البطاقة مرتبطة بعضو سابق، وأُضيفت إلى سجل البطاقات.'
-            : 'تم تسجيل البطاقة. يستطيع الزبون الآن مسحها من تطبيقه وإكمال التفعيل.',
+        CardStrings.registered(outcome),
+        error: outcome == CardRegistration.invalid,
       );
-      await load();
-    } on AdminApiException catch (e) {
-      if (mounted) showAdminSnack(context, adminErrorText(e), error: true);
-    } catch (_) {
-      if (mounted) {
-        showAdminSnack(
-          context,
-          'تعذر تأكيد التسجيل. أعد المحاولة؛ البطاقة نفسها لا تُضاف مرتين.',
-          error: true,
-        );
-      }
-    } finally {
-      if (mounted) setState(() => savingCard = false);
-    }
-  }
-
-  Future<void> status(Map<String, dynamic> row, String next) async {
-    final id = s(row['id']);
-    setState(() => busyId = id);
-    try {
-      await widget.repository.setCardStatus(id, next);
-      await load();
-    } on AdminApiException catch (e) {
-      if (mounted) showAdminSnack(context, adminErrorText(e), error: true);
-    } finally {
-      if (mounted) setState(() => busyId = '');
-    }
-  }
-
-  Future<void> delete(Map<String, dynamic> row) async {
-    final member = mapOf(row['member']);
-    final claimed = member.isNotEmpty || s(row['status']) == 'claimed';
-    final ok = await confirmAdmin(
-      context,
-      title: 'حذف البطاقة؟',
-      body: claimed
-          ? 'سيتم حذف البطاقة وربطها فقط، مع الحفاظ على حساب العضو.'
-          : 'سيتم حذف البطاقة غير المفعلة من المخزون.',
-      confirm: 'حذف',
-      destructive: true,
-    );
-    if (!ok) return;
-    try {
-      await widget.repository.deleteCard(s(row['id']), claimed: claimed);
-      await load();
-    } on AdminApiException catch (e) {
-      if (mounted) showAdminSnack(context, adminErrorText(e), error: true);
+    } else if (refused != null) {
+      showAdminSnack(
+        context,
+        CardStrings.registrationFailure(refused),
+        error: true,
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = controller;
+    final failure = c.failure;
+    final error = failure == null ? '' : CardStrings.loadFailure(failure);
     return Column(
       children: [
         Padding(
@@ -170,54 +127,50 @@ class CardsScreenState extends State<CardsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: search,
-                      onSubmitted: (_) => load(),
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        labelText: 'ابحث بالبطاقة أو العضو',
-                        prefixIcon: const Icon(Icons.search),
-                        suffixIcon: search.text.isEmpty
-                            ? null
-                            : IconButton(
-                                tooltip: 'مسح البحث',
-                                onPressed: () {
-                                  search.clear();
-                                  load();
-                                },
-                                icon: const Icon(Icons.close),
-                              ),
-                      ),
-                    ),
-                  ),
-                ],
+              TextField(
+                controller: search,
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) => load(),
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: CardStrings.searchLabel,
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: search.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: CardStrings.clearSearch,
+                          onPressed: () {
+                            search.clear();
+                            load();
+                          },
+                          icon: const Icon(Icons.close),
+                        ),
+                ),
               ),
               const SizedBox(height: AdminSpace.xs),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    for (final entry in const {
-                      '': 'الكل',
-                      'ready': 'جاهزة',
-                      'claimed': 'مفعلة',
-                      'blocked': 'محظورة',
-                    }.entries)
+                    for (final status in const [
+                      null,
+                      CardStatus.inStock,
+                      CardStatus.assigned,
+                      CardStatus.suspended,
+                    ])
                       Padding(
                         padding: const EdgeInsetsDirectional.only(end: 6),
                         child: ChoiceChip(
-                          label: Text(entry.value),
-                          selected: filter == entry.key,
-                          onSelected: (_) {
-                            setState(() {
-                              filter = entry.key;
-                              rows = [];
-                            });
-                            load();
-                          },
+                          label: Text(
+                            status == null
+                                ? CardStrings.all
+                                : CardStrings.counted(
+                                    CardStrings.status(status),
+                                    c.counts[status],
+                                  ),
+                          ),
+                          selected: c.filter == status,
+                          onSelected: (_) => c.show(status, search.text),
                         ),
                       ),
                   ],
@@ -230,209 +183,83 @@ class CardsScreenState extends State<CardsScreen> {
                   runSpacing: 8,
                   children: [
                     FilledButton.icon(
-                      onPressed: registering ? null : scan,
+                      onPressed: _entering || c.saving ? null : scan,
                       icon: const Icon(Icons.qr_code_scanner),
-                      label: const Text('إضافة بطاقة زبون بالمسح'),
+                      label: const Text(CardStrings.addByScan),
                     ),
                     OutlinedButton.icon(
-                      onPressed: registering ? null : manual,
+                      onPressed: _entering || c.saving ? null : manual,
                       icon: const Icon(Icons.keyboard_alt_outlined),
-                      label: const Text('إدخال الباركود يدويًا'),
+                      label: const Text(CardStrings.addByHand),
                     ),
                   ],
                 ),
-                if (savingCard) const LinearProgressIndicator(),
+                if (c.saving) const LinearProgressIndicator(),
                 const SizedBox(height: AdminSpace.xs),
                 Text(
-                  'تسجيل البطاقات الجديدة حصراً من الإدارة. بعد التسجيل يكمل الزبون التفعيل من تطبيقه.',
+                  CardStrings.stockNote,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
             ],
           ),
         ),
-        if (error.isNotEmpty && rows.isNotEmpty)
+        if (c.loading && c.cards.isNotEmpty)
+          const LinearProgressIndicator(minHeight: 2),
+        if (error.isNotEmpty && c.cards.isNotEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
               children: [
                 Expanded(child: Text(error)),
                 TextButton(
-                  onPressed: loading ? null : load,
-                  child: const Text('إعادة المحاولة'),
+                  onPressed: c.loading ? null : load,
+                  child: const Text(CardStrings.retry),
                 ),
               ],
             ),
           ),
         Expanded(
-          child: loading
+          child: c.loading && c.cards.isEmpty
               ? const Center(child: CircularProgressIndicator())
               : RefreshIndicator(
                   onRefresh: load,
-                  child: rows.isEmpty
+                  child: c.cards.isEmpty
                       ? ListView(
                           physics: const AlwaysScrollableScrollPhysics(),
                           children: [
                             if (error.isNotEmpty)
                               AdminLoadProblem(message: error, onRetry: load)
                             else
-                              const EmptyState(
-                                'لا توجد بطاقات ضمن هذه التصفية',
-                              ),
+                              const EmptyState(CardStrings.empty),
                           ],
                         )
                       : ListView.builder(
+                          physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
-                          itemCount: rows.length,
-                          itemBuilder: (context, index) {
-                            final row = rows[index];
-                            final member = mapOf(row['member']);
-                            final id = s(row['id']);
-                            final st = s(row['status']);
-                            return Card(
-                              margin: const EdgeInsets.only(bottom: 9),
-                              child: ListTile(
-                                leading: const CircleAvatar(
-                                  child: Icon(Icons.credit_card_outlined),
+                          itemCount: c.cards.length + (c.moreOnServer ? 1 : 0),
+                          itemBuilder: (context, index) =>
+                              index == c.cards.length
+                              ? Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 8,
+                                  ),
+                                  child: Text(
+                                    CardStrings.newestOnly,
+                                    textAlign: TextAlign.center,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall,
+                                  ),
+                                )
+                              : CardStockRow(
+                                  key: ValueKey(c.cards[index].id),
+                                  card: c.cards[index],
                                 ),
-                                title: _CardInventoryRef(
-                                  value: s(row['inventory_ref']),
-                                ),
-                                subtitle: member.isEmpty
-                                    ? const Text('بطاقة غير مرتبطة بعضو')
-                                    : Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(s(member['full_name'], 'عضو')),
-                                          Text(
-                                            s(member['member_number']),
-                                            textDirection: TextDirection.ltr,
-                                          ),
-                                          Text(
-                                            s(member['phone']),
-                                            textDirection: TextDirection.ltr,
-                                          ),
-                                        ],
-                                      ),
-                                isThreeLine: member.isNotEmpty,
-                                trailing: busyId == id
-                                    ? const SizedBox.square(
-                                        dimension: 22,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
-                                      )
-                                    : widget.canWrite
-                                    ? PopupMenuButton<String>(
-                                        onSelected: (value) {
-                                          if (value == 'block') {
-                                            status(row, 'blocked');
-                                          }
-                                          if (value == 'enable') {
-                                            status(row, 'active');
-                                          }
-                                          if (value == 'delete') delete(row);
-                                        },
-                                        itemBuilder: (_) => [
-                                          PopupMenuItem(
-                                            enabled: false,
-                                            child: AdminStatusChip(st),
-                                          ),
-                                          if (st != 'blocked')
-                                            const PopupMenuItem(
-                                              value: 'block',
-                                              child: Text('تعطيل البطاقة'),
-                                            ),
-                                          if (st == 'blocked')
-                                            const PopupMenuItem(
-                                              value: 'enable',
-                                              child: Text('إعادة التفعيل'),
-                                            ),
-                                          const PopupMenuItem(
-                                            value: 'delete',
-                                            child: Text('حذف البطاقة'),
-                                          ),
-                                        ],
-                                      )
-                                    : AdminStatusChip(st),
-                              ),
-                            );
-                          },
                         ),
                 ),
         ),
       ],
     );
   }
-}
-
-class _CardInventoryRef extends StatelessWidget {
-  final String value;
-
-  const _CardInventoryRef({required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) => SizedBox(
-        width: constraints.maxWidth,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: AlignmentDirectional.centerStart,
-          child: Text(
-            value,
-            maxLines: 1,
-            softWrap: false,
-            textDirection: TextDirection.ltr,
-            style: const TextStyle(fontWeight: FontWeight.w900),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CardEntryDialog extends StatefulWidget {
-  const _CardEntryDialog();
-  @override
-  State<_CardEntryDialog> createState() => _CardEntryDialogState();
-}
-
-class _CardEntryDialogState extends State<_CardEntryDialog> {
-  final input = TextEditingController();
-  @override
-  void dispose() {
-    input.dispose();
-    super.dispose();
-  }
-
-  void submit() {
-    if (input.text.trim().isNotEmpty) Navigator.pop(context, input.text.trim());
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('تسجيل بطاقة زبون جديدة'),
-    content: TextField(
-      controller: input,
-      textDirection: TextDirection.ltr,
-      autofocus: true,
-      autocorrect: false,
-      enableSuggestions: false,
-      onChanged: (_) => setState(() {}),
-      onSubmitted: (_) => submit(),
-      decoration: const InputDecoration(labelText: 'قيمة الباركود المطبوعة'),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('رجوع'),
-      ),
-      FilledButton(
-        onPressed: input.text.trim().isEmpty ? null : submit,
-        child: const Text('تسجيل البطاقة'),
-      ),
-    ],
-  );
 }

@@ -18,4 +18,17 @@ abstract final class AdminFeatureVisibility {
 
   /// Monthly partner gifts «هدايا الشركاء».
   static const bool partnerGifts = false;
+
+  /// General store «المتجر العام»: chip, home orders queue, shortcuts and order
+  /// records. Its server part (products, stock, orders) is still on the old
+  /// server, where nobody is signed in any more.
+  static const bool generalStore = false;
+
+  /// Points settings «النقاط» and the points records: still on the old server.
+  static const bool pointsSettings = false;
+
+  /// Records still read from the old server: direct purchases, partner
+  /// activity, product decisions, a member's operations, administration
+  /// activity and account deletion requests.
+  static const bool legacyRecords = false;
 }

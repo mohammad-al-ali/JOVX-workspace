@@ -26,6 +26,7 @@ abstract final class AdminPalette {
   static const onBrandWarning = goldSoft;
   static const onBrandDanger = Color(0xFFFFC7C2);
   static const dangerSoft = Color(0xFFFFF1F0);
+  static const heroBadge = Color(0x24FFFFFF);
 
   // Neutral media masks preserve image/camera contrast without brand tinting.
   static const mediaBlack = Color(0xFF000000);

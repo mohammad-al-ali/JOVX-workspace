@@ -47,6 +47,14 @@ class HomeNeedsController extends ChangeNotifier {
   final counts = <HomeNeed, HomeNeedCount>{};
   final failed = <HomeNeed>{};
 
+  /// Everything that waits, added up; null until a first count arrives.
+  int? get waiting => counts.isEmpty
+      ? null
+      : counts.values.fold<int>(0, (sum, value) => sum + value.count);
+
+  /// The server has more than [waiting] says.
+  bool get waitingMore => counts.values.any((value) => value.more);
+
   static const _interval = Duration(seconds: 60);
   DateTime? _last;
   Future<void>? _running;

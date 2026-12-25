@@ -1,10 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_admin_flutter/core/access/admin_capabilities.dart';
 import 'package:jovx_admin_flutter/core/navigation/admin_destination.dart';
-import 'package:jovx_admin_flutter/data/admin_repository.dart';
 import 'package:jovx_admin_flutter/features/members/member_management_v2_model.dart';
-import 'package:jovx_admin_flutter/features/members/members_screen.dart';
 
 void main() {
   const snapshot = <String, dynamic>{
@@ -96,87 +93,5 @@ void main() {
         MemberHubHealth.partial,
       );
     });
-
-    test('member status filters preserve exact backend statuses', () {
-      final rows = <Map<String, dynamic>>[
-        {'id': '1', 'status': 'active'},
-        {'id': '2', 'status': 'suspended'},
-        {'id': '3', 'status': 'expired'},
-        {'id': '4', 'status': 'cancelled'},
-      ];
-
-      expect(filterMemberRows(rows, MemberListFilter.all).length, 4);
-      expect(filterMemberRows(rows, MemberListFilter.active).single['id'], '1');
-      expect(filterMemberRows(rows, MemberListFilter.suspended).single['id'], '2');
-      expect(filterMemberRows(rows, MemberListFilter.expired).single['id'], '3');
-      expect(filterMemberRows(rows, MemberListFilter.other).single['id'], '4');
-    });
-
-    test('duplicate integrity detection reports source rows without deduping', () {
-      final rows = <Map<String, dynamic>>[
-        {
-          'id': 'membership-a',
-          'member_number': 'JVX-0000006',
-          'status': 'active',
-          'profile': {'phone': '0999 111 222'},
-        },
-        {
-          'id': 'membership-b',
-          'member_number': 'JVX-0000006',
-          'status': 'active',
-          'profile': {'phone': '0999 111 222'},
-        },
-      ];
-
-      final duplicates = memberDuplicateCounts(rows);
-      expect(duplicates['member:JVX-0000006'], 2);
-      expect(filterMemberRows(rows, MemberListFilter.all).length, 2);
-    });
   });
-
-  testWidgets('read-only member list hides write actions and filters the server query', (
-    tester,
-  ) async {
-    final repository = _MembersRepository();
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: MembersScreen(repository: repository, canWrite: false),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('عضو فعال'), findsOneWidget);
-    expect(find.text('عضو معلق'), findsOneWidget);
-    expect(find.byType(PopupMenuButton<String>), findsNothing);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'معلقة'));
-    await tester.pumpAndSettle();
-    expect(find.text('عضو فعال'), findsNothing);
-    expect(find.text('عضو معلق'), findsOneWidget);
-  });
-}
-
-class _MembersRepository extends Fake implements AdminRepository {
-  @override
-  Future<Map<String, dynamic>> searchMembers({String query = '', String status = 'all', int offset = 0}) async {
-    return {
-      'rows': [
-        if (status == 'all' || status == 'active') {
-          'id': 'membership-1',
-          'member_number': 'JVX0001',
-          'status': 'active',
-          'profile': {'full_name': 'عضو فعال', 'phone': '111'},
-          'balance': {'savings_syp': 0, 'points_balance': 10},
-        },
-        if (status == 'all' || status == 'suspended') {
-          'id': 'membership-2',
-          'member_number': 'JVX0002',
-          'status': 'suspended',
-          'profile': {'full_name': 'عضو معلق', 'phone': '222'},
-          'balance': {'savings_syp': 0, 'points_balance': 0},
-        },
-      ],
-    };
-  }
 }

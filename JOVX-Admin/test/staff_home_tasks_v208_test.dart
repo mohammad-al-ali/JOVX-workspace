@@ -32,8 +32,6 @@ class ProfileTasksRepo implements AdminRepository {
     {'expiry_date': '2000-01-01', 'on_hand_quantity': 0},
     {'expiry_date': '2100-01-01', 'on_hand_quantity': 2},
   ]}; }
-  @override
-  Future<Map<String, dynamic>> cards({String status = '', String query = ''}) async { calls.add('cards'); return {'rows': []}; }
 }
 void main() {
   test('shared rewards belong to both commerce and points; reviews only commerce', () {

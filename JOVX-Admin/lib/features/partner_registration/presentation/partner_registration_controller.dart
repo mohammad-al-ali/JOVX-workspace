@@ -8,7 +8,8 @@ sealed class RegistrationOutcome {
 
 /// Created and active.
 final class RegistrationDone extends RegistrationOutcome {
-  const RegistrationDone();
+  final String partnerId;
+  const RegistrationDone(this.partnerId);
 }
 
 /// Created, still PENDING: only [PartnerRegistrationController.retryActivation] may follow.
@@ -43,8 +44,7 @@ class PartnerRegistrationController extends ChangeNotifier {
     if (_pendingPartnerId != null) return retryActivation();
     _set(true);
     try {
-      await repository.register(partner);
-      return const RegistrationDone();
+      return RegistrationDone(await repository.register(partner));
     } on PartnerNotActivatedException catch (error) {
       _pendingPartnerId = error.partnerId;
       return RegistrationNotActivated(error.reason);
@@ -62,7 +62,7 @@ class PartnerRegistrationController extends ChangeNotifier {
     try {
       await repository.activate(id);
       _pendingPartnerId = null;
-      return const RegistrationDone();
+      return RegistrationDone(id);
     } on PartnerRegistrationException catch (error) {
       return RegistrationNotActivated(error.reason);
     } finally {

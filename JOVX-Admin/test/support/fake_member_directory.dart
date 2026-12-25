@@ -1,0 +1,101 @@
+import 'dart:async';
+
+import 'package:jovx_admin_flutter/features/members/domain/member_directory.dart';
+
+/// In-memory members: the search matches the name, like the server would.
+class FakeMemberDirectory implements MemberDirectoryRepository {
+  FakeMemberDirectory({List<MemberRow>? rows})
+    : rows = rows ?? [memberRow(), memberRow(id: 'member-2', name: 'سارة علي', memberNumber: 'JVX-000124', phone: '0939000002', state: MembershipState.expired)];
+
+  List<MemberRow> rows;
+  final searches = <String>[];
+  final files = <String>[];
+  final suspensions = <String>[];
+  int familyReads = 0;
+
+  /// Thrown by every call while set.
+  MemberDirectoryFailure? failWith;
+
+  /// Thrown by [suspendCard] only.
+  MemberDirectoryFailure? suspensionFailsWith;
+
+  /// The answer to a search for this text waits for [delayed].
+  String? delayedQuery;
+  Completer<List<MemberRow>>? delayed;
+
+  MemberCard? card = const MemberCard(code: 'JOVX-CARD-0001', status: MemberCardStatus.assigned, batchLabel: 'دفعة 1');
+  MemberFamily familyAnswer = MemberFamily(slots: 2, used: 1, accounts: [
+    FamilyAccount(id: 'family-1', name: 'محمد أحمد', phone: '0939000003', createdAt: DateTime.utc(2026, 12, 1)),
+  ]);
+
+  void _guard() {
+    final reason = failWith;
+    if (reason != null) throw MemberDirectoryException(reason);
+  }
+
+  @override
+  Future<List<MemberRow>> search(String query) async {
+    searches.add(query);
+    _guard();
+    if (query == delayedQuery && delayed != null) return delayed!.future;
+    return [for (final row in rows) if (query.isEmpty || row.name.contains(query)) row];
+  }
+
+  @override
+  Future<MemberFile> file(String memberId) async {
+    files.add(memberId);
+    _guard();
+    final row = rows.firstWhere((r) => r.id == memberId, orElse: () => throw const MemberDirectoryException(MemberDirectoryFailure.memberNotFound));
+    return MemberFile(
+      id: row.id,
+      memberNumber: row.memberNumber,
+      name: row.name,
+      phone: row.phone,
+      planName: row.planName,
+      state: row.state,
+      claimed: row.claimed,
+      startsAt: DateTime.utc(2026, 1, 5, 12),
+      expiresAt: row.expiresAt,
+      card: card,
+    );
+  }
+
+  @override
+  Future<MemberFamily> family(String memberId) async {
+    familyReads++;
+    _guard();
+    return familyAnswer;
+  }
+
+  @override
+  Future<void> suspendCard(String memberId) async {
+    _guard();
+    final reason = suspensionFailsWith;
+    if (reason != null) throw MemberDirectoryException(reason);
+    suspensions.add(memberId);
+    final current = card;
+    if (current != null) {
+      card = MemberCard(code: current.code, status: MemberCardStatus.suspended, batchLabel: current.batchLabel, suspendedAt: DateTime.utc(2026, 12, 25));
+    }
+  }
+}
+
+MemberRow memberRow({
+  String id = 'member-1',
+  String name = 'أحمد محمد',
+  String memberNumber = 'JVX-000123',
+  String phone = '0939000001',
+  MembershipState state = MembershipState.active,
+  bool claimed = true,
+  MemberCardStatus? cardStatus = MemberCardStatus.assigned,
+}) => MemberRow(
+  id: id,
+  memberNumber: memberNumber,
+  name: name,
+  phone: phone,
+  planName: 'بلاتينية',
+  state: state,
+  claimed: claimed,
+  expiresAt: DateTime.utc(2027, 1, 5, 12),
+  cardStatus: cardStatus,
+);

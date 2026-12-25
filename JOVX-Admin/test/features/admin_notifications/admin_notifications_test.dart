@@ -84,6 +84,7 @@ class _FakeMessages implements AdminMessagesRepository {
     required MessageAudience audience,
     required String title,
     required String body,
+    String? partnerId,
   }) async {
     sent.add('${audience.wire}|$title|$body');
     rows = [

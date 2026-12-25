@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_admin_flutter/core/access/admin_capabilities.dart';
+import 'package:jovx_admin_flutter/core/access/admin_feature_visibility.dart';
 import 'package:jovx_admin_flutter/core/focus/admin_focus.dart';
 import 'package:jovx_admin_flutter/core/navigation/admin_destination.dart';
 import 'package:jovx_admin_flutter/data/admin_repository.dart';
@@ -9,6 +10,7 @@ import 'package:jovx_admin_flutter/features/auth/data/admin_auth_repository.dart
 import 'package:jovx_admin_flutter/features/dashboard/dashboard_screen.dart';
 import 'package:jovx_admin_flutter/features/dashboard/home_work_controller.dart';
 import 'package:jovx_admin_flutter/features/commerce/commerce_hub_screen.dart';
+import 'package:jovx_admin_flutter/features/store_categories/presentation/store_categories_strings.dart';
 import 'admin_commerce_phase3_test.dart';
 
 class FocusLoginFixture extends CommerceWorkspaceFixture {
@@ -134,15 +136,16 @@ void main() {
             active: false,
           ),
         );
-        // The points store has no queue on Home any more (null); a full
-        // administrator opens the general store queue first.
+        // The points store has no queue on Home any more (null). The other
+        // accounts open the general store queue, and the support queue while
+        // that store is hidden; grocery is hidden too.
         expect(
           key.currentState!.selected,
-          focus == AdminFocus.membershipSupport
-              ? HomeWorkSection.support
-              // Grocery is hidden, so its account opens the general store queue.
-              : focus == AdminFocus.pointsStore
+          focus == AdminFocus.pointsStore
               ? isNull
+              : focus == AdminFocus.membershipSupport ||
+                    !AdminFeatureVisibility.generalStore
+              ? HomeWorkSection.support
               : HomeWorkSection.generalStore,
         );
         for (final section in HomeWorkSection.values) {
@@ -173,11 +176,18 @@ void main() {
       );
       expect(repo.calls, ['partners:::1']);
       expect(find.widgetWithText(ChoiceChip, 'دكان الحارة'), findsNothing);
-      final general = find.widgetWithText(ChoiceChip, 'المتجر العام');
-      await tester.ensureVisible(general);
-      await tester.tap(general);
+      expect(
+        find.widgetWithText(ChoiceChip, 'المتجر العام'),
+        AdminFeatureVisibility.generalStore ? findsOneWidget : findsNothing,
+      );
+      final other = find.widgetWithText(
+        ChoiceChip,
+        StoreCategoriesStrings.tab,
+      );
+      await tester.ensureVisible(other);
+      await tester.tap(other);
       await tester.pumpAndSettle();
-      expect(repo.calls.last, 'store');
+      expect(tester.widget<ChoiceChip>(other).selected, isTrue);
     },
   );
   testWidgets('assigned quick action retains the exact existing destination', (

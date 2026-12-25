@@ -14,12 +14,11 @@ import 'package:jovx_admin_flutter/features/members/member_management_v2_model.d
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jovx_admin_flutter/features/renewal_requests/domain/renewal_request.dart';
 import 'package:jovx_admin_flutter/features/renewal_requests/presentation/renewal_request_providers.dart';
+import 'package:jovx_admin_flutter/features/members/member_directory_providers.dart';
+import 'support/fake_member_directory.dart';
 import 'support/fake_renewal_requests.dart';
 
-class FakeRenewalAdmin extends Fake implements AdminRepository {
-  @override
-  Future<Map<String,dynamic>> searchMembers({String query = '', String status = 'all', int offset = 0}) async => {'rows': []};
-}
+class FakeRenewalAdmin extends Fake implements AdminRepository {}
 
 FakeRenewalRequests requestsFixture() => FakeRenewalRequests(pending: [renewalRow()])
   ..approved = [renewalRow(id: 'history', status: RenewalRequestStatus.approved, memberName: 'History Member',
@@ -57,7 +56,8 @@ void main() {
       'operation_counts': {'membership_renewal_pending': 1},
     });
     final boundaryKey = GlobalKey();
-    await tester.pumpWidget(ProviderScope(overrides: [renewalRequestRepositoryProvider.overrideWithValue(requestsFixture())],
+    await tester.pumpWidget(ProviderScope(overrides: [renewalRequestRepositoryProvider.overrideWithValue(requestsFixture()),
+        memberDirectoryRepositoryProvider.overrideWithValue(FakeMemberDirectory(rows: const []))],
       child: MaterialApp(
       theme: ThemeData(fontFamily: 'JovxQaArabic', colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0F3D32))),
       builder: (context, child) => RepaintBoundary(key: boundaryKey, child: child!),
@@ -80,12 +80,6 @@ void main() {
       await file.writeAsBytes(bytes!.buffer.asUint8List()); picture.dispose();
     });
     await tester.pumpWidget(const SizedBox()); overview.dispose();
-  });
-  test('expired active rows are excluded from active filter and included in expired', () {
-    final row = {'status': 'active', 'expires_at': '2000-01-01T00:00:00Z'};
-    expect(filterMemberRows([row], MemberListFilter.active), isEmpty);
-    expect(filterMemberRows([row], MemberListFilter.expired), hasLength(1));
-    expect(effectiveMemberStatus({'status': 'suspended', 'expires_at': '2000-01-01T00:00:00Z'}), 'suspended');
   });
   testWidgets('admin cannot approve renewal until collection is confirmed', (tester) async {
     tester.view.physicalSize = const Size(430, 940); tester.view.devicePixelRatio = 1;

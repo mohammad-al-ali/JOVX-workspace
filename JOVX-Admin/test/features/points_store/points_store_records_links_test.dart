@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_admin_flutter/core/access/admin_capabilities.dart';
+import 'package:jovx_admin_flutter/core/access/admin_feature_visibility.dart';
 import 'package:jovx_admin_flutter/data/admin_repository.dart';
 import 'package:jovx_admin_flutter/features/records/records_hub_screen.dart';
 
@@ -25,10 +26,13 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    // The points group stays (points summaries are live); open it.
-    await tester.tap(find.text('متجر النقاط'));
+    // Searching the group's name opens whatever it still links.
+    await tester.enterText(find.byType(TextField), 'متجر النقاط');
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('record-points_summary')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('record-points_summary')),
+      AdminFeatureVisibility.pointsSettings ? findsOneWidget : findsNothing,
+    );
     expect(find.byKey(const ValueKey('record-redemptions')), findsNothing);
     expect(find.byKey(const ValueKey('record-redemptions_cancelled')), findsNothing);
     expect(find.text('طلبات الاستبدال المكتملة'), findsNothing);

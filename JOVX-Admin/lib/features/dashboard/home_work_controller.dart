@@ -19,7 +19,11 @@ enum HomeWorkSection {
   final AdminCapability capability;
   bool get isStore => this == generalStore;
   String get storeSection => 'general';
-  bool get isShown => this != grocery || AdminFeatureVisibility.grocery;
+  bool get isShown => switch (this) {
+    grocery => AdminFeatureVisibility.grocery,
+    generalStore => AdminFeatureVisibility.generalStore,
+    support => true,
+  };
 }
 
 /// Independent snapshots: opening one section never fetches the other queues.

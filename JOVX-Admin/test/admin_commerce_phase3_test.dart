@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_admin_flutter/core/access/admin_capabilities.dart';
+import 'package:jovx_admin_flutter/core/access/admin_feature_visibility.dart';
 import 'package:jovx_admin_flutter/core/network/admin_api.dart';
 import 'package:jovx_admin_flutter/core/theme/admin_theme.dart';
 import 'package:jovx_admin_flutter/features/commerce/commerce_hub_screen.dart';
@@ -12,6 +13,9 @@ import 'package:jovx_admin_flutter/features/partners/partners_screen.dart';
 import 'package:jovx_admin_flutter/features/partners_list/domain/partners_list.dart';
 import 'package:jovx_admin_flutter/features/partners_list/partners_list_providers.dart';
 import 'package:jovx_admin_flutter/features/product_review/product_review_providers.dart';
+import 'package:jovx_admin_flutter/features/store_categories/domain/store_categories.dart';
+import 'package:jovx_admin_flutter/features/store_categories/presentation/store_categories_screen.dart';
+import 'package:jovx_admin_flutter/features/store_categories/presentation/store_categories_strings.dart';
 import 'package:jovx_admin_flutter/features/store/store_admin_screen.dart';
 import 'package:jovx_admin_flutter/features/store/jovx_product_editor_screen.dart';
 import 'package:jovx_admin_flutter/features/grocery/grocery_admin_screen.dart';
@@ -201,7 +205,21 @@ class _NoRegistration implements PartnerRegistrationRepository {
   Future<String> register(NewPartner partner) async => 'p-new';
 }
 
-Future<void> showWorkspace(WidgetTester tester, Widget child) async {
+/// An empty «تصنيفات المتاجر» section that counts its reads.
+class CountingCategories extends Fake implements StoreCategoryRepository {
+  int reads = 0;
+  @override
+  Future<List<AdminStoreCategory>> categories() async {
+    reads++;
+    return const [];
+  }
+}
+
+Future<void> showWorkspace(
+  WidgetTester tester,
+  Widget child, {
+  CountingCategories? categories,
+}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -211,6 +229,7 @@ Future<void> showWorkspace(WidgetTester tester, Widget child) async {
         partnerRegistrationRepositoryProvider.overrideWithValue(_NoRegistration()),
         adminSupportRepositoryProvider.overrideWithValue(FakeAdminSupportRepository()),
         productReviewRepositoryProvider.overrideWithValue(FakeProductReview()),
+        storeCategoryRepositoryProvider.overrideWithValue(categories ?? CountingCategories()),
       ],
       child: MaterialApp(
         theme: buildAdminTheme(),
@@ -230,6 +249,40 @@ void main() {
     expect(catalogSearchText(' TEA-۱۲ '), 'tea-12');
   });
   testWidgets('hub loads only selected scope and refreshes it', (tester) async {
+    final repo = CommerceWorkspaceFixture();
+    final categories = CountingCategories();
+    final key = GlobalKey<CommerceHubScreenState>();
+    await showWorkspace(
+      tester,
+      CommerceHubScreen(
+        key: key,
+        repository: repo,
+        capabilities: AdminCapabilities.forRole('admin'),
+        onOpenDestination: (_) async {},
+      ),
+      categories: categories,
+    );
+    expect(repo.calls, ['partners:::1']);
+    expect(categories.reads, 0);
+    // The section chips scroll sideways; this one may start off screen.
+    await tester.ensureVisible(find.text(StoreCategoriesStrings.tab));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(StoreCategoriesStrings.tab));
+    await tester.pumpAndSettle();
+    expect(categories.reads, 1);
+    await key.currentState!.refresh();
+    await tester.pumpAndSettle();
+    expect(categories.reads, 2);
+    // Only the shown section is read again, and nothing hidden is offered.
+    expect(repo.calls, ['partners:::1']);
+    expect(find.text('دكان الحارة'), findsNothing);
+    expect(
+      find.text('المتجر العام'),
+      AdminFeatureVisibility.generalStore ? findsOneWidget : findsNothing,
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+  testWidgets('hub loads the general store only when selected', (tester) async {
     final repo = CommerceWorkspaceFixture();
     final key = GlobalKey<CommerceHubScreenState>();
     await showWorkspace(
@@ -257,7 +310,7 @@ void main() {
     expect(find.text('دكان الحارة'), findsNothing);
     expect(repo.calls.any((c) => c.startsWith('grocery')), isFalse);
     await tester.pumpWidget(const SizedBox());
-  });
+  }, skip: !AdminFeatureVisibility.generalStore);
   testWidgets('roles hide unavailable sections without fetching their data', (
     tester,
   ) async {
