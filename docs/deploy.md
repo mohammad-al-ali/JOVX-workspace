@@ -26,6 +26,17 @@ typed only into the Render dashboard before the deploy. Set it once and keep it:
 enrol again. Empty means the feature is off.
 `render.yaml` at the repository root records the same configuration.
 
+### Client address behind the proxy
+
+The per-address attempt limits read the client from `CF-Connecting-IP`, which Cloudflare (in front of every Render
+service) overwrites. The `Dockerfile` sets `CLIENT_IP_HEADER` for this; no dashboard step. On a host without Cloudflare
+set it empty. After a deploy, sign in once and check the log has no `No usable CF-Connecting-IP header`.
+
+### Database errors in the log
+
+Every 503 caused by the database logs `Answered 503 to <method> <route> (SQLState ...)` with its cause. Row values are
+kept out (`logServerErrorDetail=false`).
+
 ### Shared cache (Redis, optional)
 
 Set `REDIS_URL` (`redis://...` or `rediss://...` for TLS; it holds the password, so dashboard only) to keep the
@@ -39,7 +50,11 @@ or across a restart, a change whose invalidation could not reach Redis shows onl
 
 ### Database migrations
 
-Flyway does **not** run when the server starts. A deploy that needs a new `V<n>__*.sql` fails or misbehaves until it is applied.
+Flyway does **not** run when the server starts. The server only checks: when the database lacks a `V<n>__*.sql`
+of the build it refuses to start and names the missing ones, so Render keeps the previous version running. It reads
+`flyway_schema_history`; if `DB_USERNAME` may not read that table, the log says `Schema version NOT checked` and the
+server starts unchecked: run `GRANT SELECT ON flyway_schema_history TO <DB_USERNAME>` as the migration user.
+`SCHEMA_CHECK_ENABLED=false` skips the check (emergencies, or a local branch ahead of a shared database).
 
 1. Write the migration so the currently deployed code keeps working (add first, remove later).
 2. Before merging the pull request, run the `backend-migrate` workflow (Actions → backend-migrate → Run workflow):
