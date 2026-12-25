@@ -60,6 +60,11 @@ class SecurityPostgresTest {
         if (created && DATABASE.matches("jovx_identity_test_[a-f0-9]{32}")) admin.execute("DROP DATABASE " + DATABASE);
     }
 
+    @Test void theSchemaCheckReadsTheRealFlywayHistory() {
+        SchemaVersionCheck.verify(source);
+        assertThrows(IllegalStateException.class, () -> SchemaVersionCheck.verify(source, java.util.Set.of(1, 9999)));
+    }
+
     @Test void canonicalPhoneIsUniqueAcrossDifferentRoles() {
         var store = new JdbcAccountStore(source, encoder);
         UUID first = UUID.randomUUID();

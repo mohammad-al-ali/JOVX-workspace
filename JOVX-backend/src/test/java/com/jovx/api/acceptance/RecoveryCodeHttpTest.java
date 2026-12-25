@@ -111,6 +111,7 @@ class RecoveryCodeHttpTest {
     r.add("jovx.wallets.low-balance-alerts-enabled", () -> "false");
     r.add("jovx.membership.expiry-reminders-enabled", () -> "false");
     r.add("jovx.storage.cleanup-enabled", () -> "false");
+    r.add("jovx.security.client-ip-header", () -> "CF-Connecting-IP");
   }
 
   String token(String role) throws Exception {
@@ -153,6 +154,17 @@ class RecoveryCodeHttpTest {
     assertIssued(send("POST", RESET, RESET_BODY, null));
     verify(limiter).consume(eq("recovery"), anyString());
     verifyNoMoreInteractions(limiter);
+  }
+
+  /** The limiter and the recovery ceiling both count the client the proxy names, not the proxy. */
+  @Test
+  void bothLimitsCountTheAddressTheProxyReports() throws Exception {
+    when(recovery.reset(any(), any(), any(), eq("203.0.113.7"))).thenReturn(ISSUED);
+    var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + RESET))
+        .header("Content-Type", "application/json").header("CF-Connecting-IP", "203.0.113.7")
+        .header("X-Forwarded-For", "198.51.100.1").POST(HttpRequest.BodyPublishers.ofString(RESET_BODY)).build();
+    assertIssued(client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)));
+    verify(limiter).consume("recovery", "203.0.113.7");
   }
 
   @Test

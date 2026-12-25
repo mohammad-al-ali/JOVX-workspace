@@ -238,6 +238,12 @@ export 'points_banner_administration_controller/points_banner_administration_con
 export 'points_controller/models/balance.dart';
 export 'points_controller/models/history_entry.dart';
 export 'points_controller/points_controller_client.dart';
+export 'points_overview_controller/models/points_amounts.dart';
+export 'points_overview_controller/models/points_holder.dart';
+export 'points_overview_controller/models/points_holder_kind.dart';
+export 'points_overview_controller/models/points_holder_state.dart';
+export 'points_overview_controller/models/points_overview.dart';
+export 'points_overview_controller/points_overview_controller_client.dart';
 export 'product_review_controller/models/category_request.dart';
 export 'product_review_controller/models/category_view.dart';
 export 'product_review_controller/models/queue_status.dart';

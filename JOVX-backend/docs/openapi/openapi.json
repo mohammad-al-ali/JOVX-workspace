@@ -20417,6 +20417,75 @@
         }
       }
     },
+    "/api/v1/admin/points/overview" : {
+      "get" : {
+        "tags" : [ "points-overview-controller" ],
+        "summary" : "Every point the system holds now: active and frozen, per partner and member",
+        "operationId" : "pointsOverview",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PointsOverview"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/partners/{partnerId}" : {
       "get" : {
         "tags" : [ "partner-management-controller" ],
@@ -27927,6 +27996,69 @@
           },
           "hasMore" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "PointsAmounts" : {
+        "type" : "object",
+        "properties" : {
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "active" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "frozen" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "PointsHolder" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "PARTNER", "MEMBER" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "memberNumber" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "ACTIVE", "PARTNER_STOPPED", "MEMBERSHIP_ENDED", "MEMBER_STOPPED" ]
+          },
+          "points" : {
+            "$ref" : "#/components/schemas/PointsAmounts"
+          }
+        }
+      },
+      "PointsOverview" : {
+        "type" : "object",
+        "properties" : {
+          "all" : {
+            "$ref" : "#/components/schemas/PointsAmounts"
+          },
+          "partners" : {
+            "$ref" : "#/components/schemas/PointsAmounts"
+          },
+          "members" : {
+            "$ref" : "#/components/schemas/PointsAmounts"
+          },
+          "holders" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PointsHolder"
+            }
           }
         }
       },

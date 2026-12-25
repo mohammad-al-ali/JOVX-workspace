@@ -4,6 +4,8 @@ import com.jovx.api.security.api.LoginEligibility;
 import com.jovx.api.security.internal.recovery.PinRecoveryService;
 import com.jovx.api.security.internal.recovery.RecoveryCodes;
 import com.jovx.api.security.internal.sessions.*;
+import com.jovx.api.security.internal.web.ClientAddress;
+import com.jovx.api.security.internal.web.DatabaseFailures;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
@@ -95,7 +97,8 @@ public class LocalSessionSecurity {
         return new SessionCleanup(source,clock,settings.retention(),offlineValidity,settings.enabled());
     }
     @Bean AttemptLimiter attemptLimiter(DataSource source,Clock clock,AuthSettings settings){return new AttemptLimiter(source,clock,settings);}
-    @Bean SecurityFilterChain localApiSecurity(HttpSecurity http,AuthSessionService sessions,AttemptLimiter limiter) throws Exception {
+    @Bean ClientAddress clientAddress(Environment env){return new ClientAddress(env.getProperty("jovx.security.client-ip-header"));}
+    @Bean SecurityFilterChain localApiSecurity(HttpSecurity http,AuthSessionService sessions,AttemptLimiter limiter,ClientAddress addresses) throws Exception {
         return http.csrf(AbstractHttpConfigurer::disable).httpBasic(AbstractHttpConfigurer::disable)
             .formLogin(AbstractHttpConfigurer::disable).logout(AbstractHttpConfigurer::disable)
             .requestCache(AbstractHttpConfigurer::disable).sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -146,12 +149,13 @@ public class LocalSessionSecurity {
                 // endpoint never requires editing this security module.
                 .requestMatchers("/api/v1/**").authenticated()
                 .anyRequest().denyAll())
-            .addFilterBefore(new AuthRequestFilter(limiter),UsernamePasswordAuthenticationFilter.class)
+            .addFilterBefore(new AuthRequestFilter(limiter,addresses),UsernamePasswordAuthenticationFilter.class)
             .exceptionHandling(e->e.authenticationEntryPoint((q,r,x)->AuthRequestFilter.error(r,401,"UNAUTHENTICATED",0))
                 .accessDeniedHandler((q,r,x)->AuthRequestFilter.error(r,403,"FORBIDDEN",0)))
-            .oauth2ResourceServer(o->o.authenticationEntryPoint((q,r,x)->AuthRequestFilter.error(r,
-                x instanceof AuthenticationServiceException ? 503:401,
-                x instanceof AuthenticationServiceException ? "AUTH_UNAVAILABLE":"INVALID_TOKEN",0))
+            .oauth2ResourceServer(o->o.authenticationEntryPoint((q,r,x)->{
+                boolean outage=x instanceof AuthenticationServiceException;
+                if(outage)DatabaseFailures.log(q,x);
+                AuthRequestFilter.error(r,outage?503:401,outage?"AUTH_UNAVAILABLE":"INVALID_TOKEN",0);})
                 .jwt(j->j.jwtAuthenticationConverter(jwt->{
                     try {return new JwtAuthenticationToken(jwt,sessions.authorities(jwt).stream().map(SimpleGrantedAuthority::new).toList());}
                     catch(AuthFailure ex){throw new OAuth2AuthenticationException(new OAuth2Error("invalid_token"));}

@@ -31,6 +31,7 @@ import 'exports.dart'
         PartnerControllerClient,
         PartnerManagementControllerClient,
         PartnerRatingControllerClient,
+        PointsOverviewControllerClient,
         PointsBannerAdministrationControllerClient,
         PointsControllerClient,
         ProductReviewControllerClient,
@@ -133,6 +134,8 @@ final class JovxApi {
   late final clients.PointsBannerAdministrationControllerClient
   pointsBannerAdministrationController =
       clients.PointsBannerAdministrationControllerClient(_client);
+  late final clients.PointsOverviewControllerClient pointsOverviewController =
+      clients.PointsOverviewControllerClient(_client);
   late final clients.PointsControllerClient pointsController =
       clients.PointsControllerClient(_client);
   late final clients.ProductReviewControllerClient productReviewController =
