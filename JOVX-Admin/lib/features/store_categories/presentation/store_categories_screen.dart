@@ -29,13 +29,16 @@ class StoreCategoriesScreen extends ConsumerStatefulWidget {
 
   @override
   ConsumerState<StoreCategoriesScreen> createState() =>
-      _StoreCategoriesScreenState();
+      StoreCategoriesScreenState();
 }
 
-class _StoreCategoriesScreenState extends ConsumerState<StoreCategoriesScreen> {
+class StoreCategoriesScreenState extends ConsumerState<StoreCategoriesScreen> {
   late final StoreCategoriesController controller = StoreCategoriesController(
     ref.read(storeCategoryRepositoryProvider),
   )..load();
+
+  /// Reads again; what is shown stays until the answer arrives.
+  Future<void> refresh() => controller.load();
 
   @override
   void dispose() {
@@ -108,6 +111,7 @@ class _StoreCategoriesScreenState extends ConsumerState<StoreCategoriesScreen> {
               ),
               FilledButton(
                 key: const Key('store-category-delete-confirm'),
+                style: adminDangerButton,
                 onPressed: () => Navigator.pop(context, true),
                 child: const Text(StoreCategoriesStrings.delete),
               ),

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/api_config.dart';
 import '../../../core/network/api_providers.dart';
 import '../../../core/theme/admin_tokens.dart';
+import '../../../widgets/admin_load_problem.dart';
 import '../../points_banner/presentation/points_banner_screen.dart';
 import '../../points_banner/presentation/points_banner_strings.dart';
 import '../data/api_sponsored_ads_admin_repository.dart';
@@ -42,15 +43,18 @@ class SponsoredAdsAdminScreen extends ConsumerStatefulWidget {
 
   @override
   ConsumerState<SponsoredAdsAdminScreen> createState() =>
-      _SponsoredAdsAdminScreenState();
+      SponsoredAdsAdminScreenState();
 }
 
-class _SponsoredAdsAdminScreenState
+class SponsoredAdsAdminScreenState
     extends ConsumerState<SponsoredAdsAdminScreen> {
   late final controller = SponsoredAdsAdminController(
     ref.read(sponsoredAdsAdminRepositoryProvider),
     clock: widget.clock,
   )..load();
+
+  /// Reads again; what is shown stays until the answer arrives.
+  Future<void> refresh() => controller.load();
 
   @override
   void dispose() {
@@ -97,18 +101,9 @@ class _SponsoredAdsAdminScreenState
           return const Center(child: CircularProgressIndicator());
         }
         if (controller.failed && controller.isEmpty) {
-          return Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('تعذر تحميل الإعلانات من الخادم الجديد.'),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: controller.load,
-                  child: const Text('إعادة المحاولة'),
-                ),
-              ],
-            ),
+          return AdminLoadProblem(
+            message: 'تعذر تحميل الإعلانات. تحقق من الاتصال وحاول مجددًا.',
+            onRetry: controller.load,
           );
         }
         final now = controller.clock();

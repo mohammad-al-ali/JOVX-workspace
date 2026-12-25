@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/theme/admin_tokens.dart';
 import '../../core/utils/admin_utils.dart';
 import '../../data/admin_repository.dart';
+import '../../widgets/admin_widgets.dart';
 import '../app_update/presentation/app_update_tile.dart';
 import '../app_update/presentation/installed_version.dart';
 import '../renewal_contact/presentation/renewal_contact_strings.dart';
@@ -16,6 +18,9 @@ abstract final class AdminAccountStrings {
   static const accountId = 'معرّف الحساب';
   static const contactSettings = 'إعدادات التواصل';
   static const logout = 'تسجيل الخروج';
+  static const logoutBody = 'ستحتاج إلى اسم المستخدم والرمز السري للدخول مرة أخرى.';
+  static const copyId = 'نسخ معرّف الحساب';
+  static const idCopied = 'نُسخ معرّف الحساب.';
 
   static String staff(String username) => 'مسؤول $username';
   static String focus(String label) => 'قسم المتابعة: $label';
@@ -87,9 +92,8 @@ class _AdminAccountSheetState extends State<AdminAccountSheet> {
             if (identity.focus != null)
               Text(AdminAccountStrings.focus(identity.focus!.label)),
             Text(AdminAccountStrings.role(identity.role)),
-            const SizedBox(height: AdminSpace.xs),
-            const Text(AdminAccountStrings.accountId),
-            SelectableText(identity.userId, textDirection: TextDirection.ltr),
+            const SizedBox(height: AdminSpace.sm),
+            _accountId(context, identity.userId),
             if (widget.showContactSettings) ...[
               const SizedBox(height: AdminSpace.lg),
               Text(
@@ -115,22 +119,66 @@ class _AdminAccountSheetState extends State<AdminAccountSheet> {
                 onTap: () => _pick(AdminAccountAction.walletTopupContact),
               ),
             ],
-            const SizedBox(height: AdminSpace.lg),
-            OutlinedButton.icon(
-              key: const Key('account-logout'),
-              onPressed: () => _pick(AdminAccountAction.logout),
-              icon: const Icon(Icons.logout),
-              label: const Text(AdminAccountStrings.logout),
-            ),
-            const SizedBox(height: AdminSpace.xs),
             AppUpdateTile(
               leading: const Icon(Icons.system_update_outlined),
               version: widget.loadVersion,
               onTap: () => _pick(AdminAccountAction.appUpdate),
+            ),
+            const SizedBox(height: AdminSpace.md),
+            OutlinedButton.icon(
+              key: const Key('account-logout'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AdminPalette.danger,
+              ),
+              onPressed: () => _pick(AdminAccountAction.logout),
+              icon: const Icon(Icons.logout),
+              label: const Text(AdminAccountStrings.logout),
             ),
           ],
         ),
       ),
     );
   }
+
+  /// Support asks for it now and then: small, and copied with one tap.
+  Widget _accountId(BuildContext context, String id) => Container(
+    padding: const EdgeInsetsDirectional.only(start: AdminSpace.sm),
+    decoration: BoxDecoration(
+      color: AdminPalette.softGray,
+      borderRadius: BorderRadius.circular(AdminRadius.small),
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                AdminAccountStrings.accountId,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              Text(
+                id,
+                textDirection: TextDirection.ltr,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          tooltip: AdminAccountStrings.copyId,
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: id));
+            if (context.mounted) {
+              Navigator.pop(context);
+              showAdminSnack(context, AdminAccountStrings.idCopied);
+            }
+          },
+          icon: const Icon(Icons.copy_outlined, size: 20),
+        ),
+      ],
+    ),
+  );
 }

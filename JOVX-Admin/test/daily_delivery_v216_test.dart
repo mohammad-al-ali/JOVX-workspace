@@ -16,6 +16,6 @@ void main(){testWidgets('admin assigns historical award after valid details',(t)
  await t.tap(find.text('تحديد جهة الاستلام'));await t.pumpAndSettle();await t.tap(find.text('حفظ وتفعيل الاستلام'));await t.pumpAndSettle();
  expect(repo.calls.where((c)=>c['action']=='configure'),isEmpty);
  expect(find.byType(DropdownButtonFormField<String>),findsNothing);
- await t.enterText(find.byType(TextField).first,'شارع الاختبار');await t.tap(find.text('حفظ وتفعيل الاستلام'));await t.pumpAndSettle();
- expect(repo.calls.singleWhere((c)=>c['action']=='configure')['pickup_days'],30);expect(find.textContaining('جاهزة للاستلام'),findsOneWidget);
+ await t.enterText(find.byType(TextField).first,'شارع الاختبار');await t.enterText(find.byType(TextField).last,'٤٥');await t.tap(find.text('حفظ وتفعيل الاستلام'));await t.pumpAndSettle();
+ expect(repo.calls.singleWhere((c)=>c['action']=='configure')['pickup_days'],45);expect(find.textContaining('جاهزة للاستلام'),findsOneWidget);
 });}

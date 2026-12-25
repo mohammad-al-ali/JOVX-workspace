@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/utils/admin_numbers.dart';
 
 /// Owns form state until the dialog route is actually unmounted.
 /// Failed saves keep the entered values available for correction/retry.
@@ -36,6 +37,7 @@ class _GrocerySetupDialogState extends State<GrocerySetupDialog> {
         enabled: !saving,
         decoration: InputDecoration(labelText: label),
         textDirection: coordinate ? TextDirection.ltr : null,
+        inputFormatters: coordinate ? const [AdminDecimalInputFormatter(signed: true)] : null,
         keyboardType: coordinate
             ? const TextInputType.numberWithOptions(decimal: true, signed: true)
             : phone ? TextInputType.phone : TextInputType.text,

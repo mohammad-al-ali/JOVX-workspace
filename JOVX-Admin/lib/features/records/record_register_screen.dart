@@ -6,6 +6,7 @@ import '../../core/utils/admin_week.dart';
 import '../../data/admin_repository.dart';
 import '../../widgets/admin_weekly_records.dart';
 import '../../widgets/admin_widgets.dart';
+import '../../widgets/admin_load_problem.dart';
 import 'oversight_v2_model.dart';
 import 'records_model.dart';
 
@@ -230,7 +231,9 @@ class RecordRegisterScreenState extends State<RecordRegisterScreen> {
               child: Center(child: CircularProgressIndicator()),
             )
           else ...[
-            if (error.isNotEmpty)
+            if (error.isNotEmpty && rows.isEmpty)
+              AdminLoadProblem(message: error, onRetry: refresh)
+            else if (error.isNotEmpty)
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(14),
@@ -241,8 +244,7 @@ class RecordRegisterScreenState extends State<RecordRegisterScreen> {
                         error,
                         style: const TextStyle(color: AdminPalette.danger),
                       ),
-                      if (rows.isNotEmpty)
-                        const Text(
+                      const Text(
                           'البيانات الظاهرة من آخر تحميل ناجح وقد تكون قديمة.',
                         ),
                       TextButton.icon(

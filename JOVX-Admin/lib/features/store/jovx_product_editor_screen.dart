@@ -278,7 +278,7 @@ class _JovxProductEditorScreenState extends State<JovxProductEditorScreen> {
     setState(() => imageBusy = true);
     try {
       final ok = await confirmAdmin(context, title: 'حذف الصورة؟',
-        body: 'سيتم حذف الصورة من المنتج والسيرفر.', confirm: 'حذف');
+        body: 'سيتم حذف الصورة من المنتج والسيرفر.', confirm: 'حذف', destructive: true);
       if (!ok || !mounted) return;
       await widget.repository.deleteStoreProductImage(s(image['id']));
       await reloadProduct();

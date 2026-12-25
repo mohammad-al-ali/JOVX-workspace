@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/utils/admin_utils.dart';
+import '../../widgets/admin_load_problem.dart';
 import '../../data/admin_repository.dart';
 import '../../widgets/admin_weekly_records.dart';
 import 'oversight_v2_model.dart';
@@ -49,9 +50,9 @@ class _SourceRecordsScreenState extends State<SourceRecordsScreen> {
     appBar:AppBar(title:Text(widget.title), actions:[IconButton(tooltip:'تحديث',onPressed:refresh,icon:const Icon(Icons.refresh))]),
     body:FutureBuilder<Map<String,dynamic>>(future:future,builder:(context,snapshot){
       if(snapshot.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());
-      if(snapshot.hasError || !snapshot.hasData)return Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
-        const Text('تعذر تحميل السجل. لم تُعرض بيانات قديمة كأنها محدثة.'),
-        TextButton(onPressed:refresh,child:const Text('إعادة المحاولة'))]));
+      if(snapshot.hasError || !snapshot.hasData)return AdminLoadProblem(
+        message: adminLoadFailure(snapshot.error, 'تعذر تحميل السجل. لم تُعرض بيانات قديمة كأنها محدثة.'),
+        onRetry: refresh);
       final rows=widget.rows(snapshot.data!);
       return RefreshIndicator(onRefresh:refresh,child:ListView(physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.all(16),children:[
         const Text('السجلات المتاحة من المصدر · السبت إلى الجمعة · توقيت سوريا'),

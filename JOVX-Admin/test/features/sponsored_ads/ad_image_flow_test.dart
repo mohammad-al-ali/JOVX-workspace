@@ -328,6 +328,16 @@ void main() {
       expect(find.text(AdImageStrings.pick), findsOneWidget);
     });
 
+    testWidgets('the priority takes Arabic digits as Latin ones', (tester) async {
+      await pump(tester, _Repo(), campaign: _campaign());
+      await tester.enterText(find.byKey(const Key('ad-priority')), '٢٥');
+      await tester.pump();
+      expect(
+        find.descendant(of: find.byKey(const Key('ad-priority')), matching: find.text('25')),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('the preview follows the title and tells when no place is chosen', (tester) async {
       await pump(tester, _Repo(), campaign: _campaign(places: const []));
       expect(find.byKey(const Key('ad-preview-none')), findsOneWidget);

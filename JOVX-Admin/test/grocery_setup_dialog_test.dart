@@ -82,7 +82,7 @@ void main() {
     await tester.tap(find.text('حفظ'));
     await tester.pumpAndSettle();
     expect(saved, isNull);
-    await tester.enterText(find.byKey(const ValueKey('latitude')), '36.509278329477716');
+    await tester.enterText(find.byKey(const ValueKey('latitude')), '٣٦٫٥٠٩٢٧٨٣٢٩٤٧٧٧١٦');
     await tester.tap(find.text('حفظ'));
     await tester.pumpAndSettle();
     expect(saved?['latitude'], 36.509278329477716);

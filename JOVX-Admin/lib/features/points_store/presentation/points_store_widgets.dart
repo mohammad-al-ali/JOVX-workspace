@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/admin_tokens.dart';
+import '../../../widgets/admin_widgets.dart';
 import '../domain/points_store.dart';
 import 'points_store_strings.dart';
 
@@ -54,7 +55,9 @@ class PointsStoreStateView extends StatelessWidget {
         ),
       );
     }
-    if (empty) return Center(child: Text(emptyText));
+    if (empty) {
+      return Center(child: SingleChildScrollView(child: EmptyState(emptyText)));
+    }
     if (!failed) return builder();
     // The rows on screen are still the ones asked for, but the last read
     // (a refresh or the next page) failed: say so, with a retry.

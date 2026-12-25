@@ -6,6 +6,7 @@ import '../../core/theme/admin_tokens.dart';
 import '../../core/utils/admin_utils.dart';
 import '../../data/admin_repository.dart';
 import '../../widgets/admin_widgets.dart';
+import '../../widgets/admin_load_problem.dart';
 import 'member_management_v2_model.dart';
 import 'renewal_review_screen.dart';
 
@@ -167,16 +168,14 @@ class MembersScreenState extends State<MembersScreen> {
           ),
         ),
         if (loading) const LinearProgressIndicator(minHeight: 2),
-        if (error.isNotEmpty)
+        if (error.isNotEmpty && rows.isNotEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
               children: [
                 Expanded(
                   child: Text(
-                    rows.isEmpty
-                        ? error
-                        : 'تعذر التحديث؛ المعروض آخر بيانات محمّلة. $error',
+                    'تعذر التحديث؛ المعروض آخر بيانات محمّلة. $error',
                   ),
                 ),
                 TextButton(
@@ -193,7 +192,12 @@ class MembersScreenState extends State<MembersScreen> {
                 ? ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     children: [
-                      if (!loading && error.isEmpty)
+                      if (error.isNotEmpty)
+                        AdminLoadProblem(
+                          message: error,
+                          onRetry: loading ? null : load,
+                        )
+                      else if (!loading)
                         const EmptyState(
                           'لا توجد عضويات مطابقة للبحث والتصفية',
                         ),
@@ -326,6 +330,7 @@ class _MemberDetailsScreenState extends State<MemberDetailsScreen> {
     final suspended = m['status'] == 'suspended';
     final ok = await confirmAdmin(
       context,
+      destructive: !suspended,
       title: suspended ? 'فك إيقاف العضوية؟' : 'تعليق العضوية؟',
       body: suspended
           ? 'فك الإيقاف لا يضيف مدة. العضوية المنتهية تحتاج تجديدًا.'

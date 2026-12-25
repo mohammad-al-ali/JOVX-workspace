@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import '../../data/admin_repository.dart';
 import '../../core/utils/admin_utils.dart';
 import '../../core/network/admin_api.dart';
+import '../../core/theme/admin_tokens.dart';
+import '../../widgets/admin_load_problem.dart';
+import '../../widgets/admin_widgets.dart';
 
 class PartnerTopupRequestsScreen extends StatefulWidget {
   final AdminRepository repository;
@@ -43,7 +46,7 @@ class _PartnerTopupRequestsScreenState
       if (mounted) {
         error = e is AdminApiException && e.status == 403
             ? 'مراجعة الشحن متاحة للإدارة والمالية فقط.'
-            : 'تعذر تحميل الطلبات.';
+            : adminLoadFailure(e, 'تعذر تحميل الطلبات.');
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -133,10 +136,12 @@ class _PartnerTopupRequestsScreenState
       padding: const EdgeInsets.all(16),
       children: [
         if (busy) const LinearProgressIndicator(),
-        if (error.isNotEmpty)
-          Text(error, style: const TextStyle(color: Colors.red)),
+        if (error.isNotEmpty && requests.isEmpty)
+          AdminLoadProblem(message: error, onRetry: busy ? null : load)
+        else if (error.isNotEmpty)
+          Text(error, style: const TextStyle(color: AdminPalette.danger)),
         if (!busy && requests.isEmpty && error.isEmpty)
-          const Text('لا توجد طلبات بانتظار المراجعة.'),
+          const EmptyState('لا توجد طلبات بانتظار المراجعة.'),
         for (final request in requests)
           Card(
             child: Padding(
@@ -148,7 +153,7 @@ class _PartnerTopupRequestsScreenState
                     '${mapOf(request['partners'])['name'] ?? 'شريك'} • ${request['points']} نقطة',
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
-                  Text('${request['created_at']}'),
+                  Text(dateTimeText(request['created_at'])),
                   if (widget.returnsMode) Text('${request['reason']}'),
                   Wrap(
                     spacing: 12,

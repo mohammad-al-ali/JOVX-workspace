@@ -21,6 +21,9 @@ class PointsBannerController extends ChangeNotifier {
   PointsBannerFailure? loadFailure;
 
   bool enabled = false;
+
+  /// Null while the server does not know audiences.
+  PointsBannerAudience? audience;
   String title = '';
   String text = '';
   bool saving = false;
@@ -38,6 +41,7 @@ class PointsBannerController extends ChangeNotifier {
     final saved = banner;
     if (saved == null) return false;
     return enabled != saved.enabled ||
+        audience != saved.audience ||
         title.trim() != saved.title ||
         text.trim() != saved.text;
   }
@@ -65,12 +69,18 @@ class PointsBannerController extends ChangeNotifier {
 
   void _adopt(PointsBanner read) {
     enabled = read.enabled;
+    audience = read.audience;
     title = read.title;
     text = read.text;
   }
 
   void setEnabled(bool value) {
     enabled = value;
+    _notify();
+  }
+
+  void setAudience(PointsBannerAudience value) {
+    audience = value;
     _notify();
   }
 
@@ -84,7 +94,7 @@ class PointsBannerController extends ChangeNotifier {
     _notify();
   }
 
-  /// Saves title, text and the switch. An enabled banner with an empty title
+  /// Saves title, text, the switch and the audience. An enabled banner with an empty title
   /// or text is refused without a request (the server refuses it too).
   Future<PointsBannerFailure?> save() async {
     if (busy) return null;
@@ -98,6 +108,7 @@ class PointsBannerController extends ChangeNotifier {
         title: title,
         text: text,
         enabled: enabled,
+        audience: audience,
       );
       banner = saved;
       _adopt(saved);

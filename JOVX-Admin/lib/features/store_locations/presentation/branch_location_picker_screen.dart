@@ -4,6 +4,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../core/theme/admin_tokens.dart';
+import '../../../core/utils/admin_numbers.dart';
 
 class BranchLocationPickerScreen extends StatefulWidget {
   final LatLng? initial;
@@ -28,7 +29,7 @@ class _BranchLocationPickerScreenState extends State<BranchLocationPickerScreen>
   Future<void> enterCoordinates() async {
     final lat=TextEditingController(text:chosen?'${selected.latitude}':''),lng=TextEditingController(text:chosen?'${selected.longitude}':'');
     String error='';
-    final point=await showDialog<LatLng>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setLocal)=>AlertDialog(title:const Text('إدخال إحداثيات الفرع'),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:lat,keyboardType:const TextInputType.numberWithOptions(decimal:true,signed:true),decoration:const InputDecoration(labelText:'خط العرض Latitude')),TextField(controller:lng,keyboardType:const TextInputType.numberWithOptions(decimal:true,signed:true),decoration:const InputDecoration(labelText:'خط الطول Longitude')),if(error.isNotEmpty)Text(error)]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:(){final a=double.tryParse(lat.text.trim()),b=double.tryParse(lng.text.trim());if(!validCoordinates(a,b)){setLocal(()=>error='أدخل إحداثيات صحيحة: العرض ±90 والطول ±180.');return;}Navigator.pop(ctx,LatLng(a!,b!));},child:const Text('اعتماد'))])));
+    final point=await showDialog<LatLng>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setLocal)=>AlertDialog(title:const Text('إدخال إحداثيات الفرع'),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:lat,inputFormatters:const [AdminDecimalInputFormatter(signed:true)],keyboardType:const TextInputType.numberWithOptions(decimal:true,signed:true),decoration:const InputDecoration(labelText:'خط العرض Latitude')),TextField(controller:lng,inputFormatters:const [AdminDecimalInputFormatter(signed:true)],keyboardType:const TextInputType.numberWithOptions(decimal:true,signed:true),decoration:const InputDecoration(labelText:'خط الطول Longitude')),if(error.isNotEmpty)Text(error)]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:(){final a=double.tryParse(lat.text.trim()),b=double.tryParse(lng.text.trim());if(!validCoordinates(a,b)){setLocal(()=>error='أدخل إحداثيات صحيحة: العرض ±90 والطول ±180.');return;}Navigator.pop(ctx,LatLng(a!,b!));},child:const Text('اعتماد'))])));
     // Dialog controllers are disposed after the closing animation.
     await Future<void>.delayed(const Duration(milliseconds:300));lat.dispose();lng.dispose();
     if(point!=null&&mounted){setState((){selected=point;chosen=true;});mapController.move(point,16);}

@@ -9,6 +9,7 @@ import '../../core/network/admin_api.dart';
 import '../../core/utils/admin_utils.dart';
 import '../../data/admin_repository.dart';
 import '../../widgets/admin_widgets.dart';
+import '../../widgets/admin_load_problem.dart';
 import '../../widgets/admin_catalog_browser.dart';
 import '../../widgets/admin_weekly_records.dart';
 import 'jovx_product_editor_screen.dart';
@@ -122,7 +123,7 @@ class StoreAdminScreenState extends State<StoreAdminScreen> {
               ],
             ),
           ),
-        if (error != null)
+        if (error != null && data != null)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Column(
@@ -138,9 +139,9 @@ class StoreAdminScreenState extends State<StoreAdminScreen> {
         if (loading && data != null) const LinearProgressIndicator(),
         Expanded(
           child: data == null
-              ? (loading
+              ? (error == null || loading
                     ? const Center(child: CircularProgressIndicator())
-                    : const SizedBox.shrink())
+                    : AdminLoadProblem(message: error, onRetry: load))
               : AbsorbPointer(
                   absorbing: loading || error != null,
                   child: switch (selected) {

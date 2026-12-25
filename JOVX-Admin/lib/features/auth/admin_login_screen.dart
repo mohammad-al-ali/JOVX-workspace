@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'package:flutter/services.dart';
-
 import '../../core/brand/admin_brand_mark.dart';
 import '../../core/theme/admin_tokens.dart';
+import '../../core/utils/admin_numbers.dart';
 import '../../widgets/admin_widgets.dart';
 import '../../data/admin_repository.dart';
 import 'data/admin_auth_repository.dart';
@@ -137,7 +136,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                     controller: pin,
                     textDirection: TextDirection.ltr,
                     keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    inputFormatters: const [AdminDigitsInputFormatter()],
                     obscureText: obscure,
                     maxLength: 6,
                     autocorrect: false,

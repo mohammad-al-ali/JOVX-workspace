@@ -7,6 +7,7 @@ import '../../core/navigation/admin_destination.dart';
 import '../../core/state/admin_overview_controller.dart';
 import '../../core/theme/admin_tokens.dart';
 import '../../data/admin_repository.dart';
+import '../../widgets/admin_section_chips.dart';
 import '../cards/cards_screen.dart';
 import '../membership_sale/presentation/membership_sale_screen.dart';
 import '../membership_sale/presentation/membership_sale_strings.dart';
@@ -80,34 +81,12 @@ class MemberManagementHubState extends State<MemberManagementHub> {
             ),
           ),
         ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Row(
-            children: [
-              for (final entry in sections.entries)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 6),
-                  child: AdminFocusGlow(
-                    enabled:
-                        AdminFocusScope.of(context) ==
-                        AdminFocus.membershipSupport,
-                    child: ChoiceChip(
-                      label: Text(entry.value),
-                      selected: selected == entry.key,
-                      showCheckmark: false,
-                      selectedColor: AdminPalette.forest,
-                      labelStyle: TextStyle(
-                        color: selected == entry.key
-                            ? AdminPalette.surface
-                            : AdminPalette.forest,
-                      ),
-                      onSelected: (_) => setState(() => selected = entry.key),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+        AdminSectionChips<int>(
+          sections: sections,
+          selected: selected,
+          onSelected: (section) => setState(() => selected = section),
+          highlighted: (_) =>
+              AdminFocusScope.of(context) == AdminFocus.membershipSupport,
         ),
         // The sale on the Spring API; the server enforces `member.manage`.
         if (selected != 2 && allows(AdminCapability.membersWrite))

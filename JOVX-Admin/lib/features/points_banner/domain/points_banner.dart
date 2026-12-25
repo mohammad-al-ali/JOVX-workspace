@@ -3,6 +3,15 @@
 // and the points store. The server owns every rule; these types only carry
 // what it answers.
 
+/// Who sees the banner while it is on.
+enum PointsBannerAudience {
+  everyone,
+
+  /// The card holder only («العضو الأساسي»).
+  holder,
+  family,
+}
+
 /// The banner as the server holds it.
 class PointsBanner {
   final String title;
@@ -12,7 +21,10 @@ class PointsBanner {
   final String? imageUrl;
   final bool enabled;
 
-  /// Members see it now (switched on and written).
+  /// Null when the server does not know audiences yet: everyone sees it then.
+  final PointsBannerAudience? audience;
+
+  /// Its audience sees it now (switched on and written).
   final bool visible;
   final DateTime updatedAt;
   final String? updatedBy;
@@ -22,6 +34,7 @@ class PointsBanner {
     required this.text,
     this.imageUrl,
     required this.enabled,
+    this.audience,
     required this.visible,
     required this.updatedAt,
     this.updatedBy,
@@ -54,11 +67,13 @@ final class PointsBannerException implements Exception {
 abstract interface class PointsBannerRepository {
   Future<PointsBanner> read();
 
-  /// Replaces title, text and the switch; the image has its own calls.
+  /// Replaces title, text, the switch and the audience (null leaves it as it
+  /// is); the image has its own calls.
   Future<PointsBanner> save({
     required String title,
     required String text,
     required bool enabled,
+    PointsBannerAudience? audience,
   });
 
   /// Uploads or replaces the picture at [filePath] (JPEG or PNG, up to 2 MB).

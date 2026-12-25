@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../widgets/admin_widgets.dart';
+
 /// The one centred spinner of the notification tabs.
 class NotificationsLoading extends StatelessWidget {
   const NotificationsLoading({super.key});
@@ -35,7 +37,10 @@ class NotificationsMessage extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(text, textAlign: TextAlign.center),
+                if (onRetry == null)
+                  EmptyState(text, icon: Icons.notifications_none_rounded)
+                else
+                  Text(text, textAlign: TextAlign.center),
                 if (onRetry != null) ...[
                   const SizedBox(height: 12),
                   FilledButton(

@@ -1351,7 +1351,7 @@ class DailyRewardsAdminScreenState extends State<DailyRewardsAdminScreen>
               if (type == 'gift' || type == 'coupon') ...[
                 const Text('تسليم الجوائز من إدارة جوفاكس حصراً'),
                 TextField(controller: pickupAddress, decoration: const InputDecoration(labelText: 'عنوان الاستلام بالتفصيل')),
-                TextField(controller: pickupDays, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'مهلة الاستلام بالأيام (1–365)', helperText: 'تبدأ بعد كشف الجائزة. التعديل يطبق على الجوائز القادمة فقط.')),
+                TextField(controller: pickupDays, inputFormatters: const [AdminDigitsInputFormatter()], keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'مهلة الاستلام بالأيام (1–365)', helperText: 'تبدأ بعد كشف الجائزة. التعديل يطبق على الجوائز القادمة فقط.')),
               ],
               if (type == 'no_win') const Text('تستهلك محاولة اليوم دون إضافة نقاط أو إصدار منتج أو قسيمة. تظهر عبارة: حظ أوفر، حاول المرة القادمة.'),
               if (type != 'no_win') ...[

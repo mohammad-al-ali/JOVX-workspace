@@ -7,7 +7,7 @@ abstract final class StoreCategoriesStrings {
   static const title = 'تصنيفات المتاجر';
   static const add = 'تصنيف جديد';
   static const dragHint = 'اسحب لتغيير الترتيب في التطبيق';
-  static const loadFailed = 'تعذر تحميل التصنيفات من الخادم الجديد.';
+  static const loadFailed = 'تعذر تحميل التصنيفات.';
   static const retry = 'إعادة المحاولة';
   static const empty = 'لا توجد تصنيفات بعد.';
   static const visible = 'ظاهر';

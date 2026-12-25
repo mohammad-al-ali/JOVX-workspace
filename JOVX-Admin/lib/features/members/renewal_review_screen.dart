@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/utils/admin_utils.dart';
 import '../../widgets/admin_widgets.dart';
+import '../../widgets/admin_load_problem.dart';
 import '../../widgets/admin_weekly_records.dart';
 import '../renewal_requests/domain/renewal_request.dart';
 import '../renewal_requests/presentation/renewal_request_providers.dart';
@@ -130,13 +131,17 @@ class RenewalReviewScreenState extends State<RenewalReviewScreen> {
           icon: const Icon(Icons.refresh))]),
       body: RefreshIndicator(onRefresh: c.load, child: ListView(padding: const EdgeInsets.all(16),
         physics: const AlwaysScrollableScrollPhysics(), children: [
-        const Text(RenewalRequestStrings.intro),
-        Wrap(spacing: 8, children: [
+        Text(RenewalRequestStrings.intro, style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 8),
+        // One choice is no choice.
+        if (filters.length > 1) Wrap(spacing: 8, children: [
           for (final entry in filters.entries)
             ChoiceChip(label: Text(entry.value), selected: c.status == entry.key,
               onSelected: c.busy || c.loading ? null : (_) => c.show(entry.key)),
         ]),
-        if (c.error.isNotEmpty) Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(c.error))),
+        if (c.error.isNotEmpty && c.rows.isEmpty)
+          AdminLoadProblem(message: c.error, onRetry: c.busy || c.loading ? null : c.load)
+        else if (c.error.isNotEmpty) Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(c.error))),
         if (c.loading) const LinearProgressIndicator(),
         if (!c.loading && c.rows.isEmpty && c.error.isEmpty) const EmptyState(RenewalRequestStrings.empty),
         AdminWeeklyRecords(grouped: widget.historyOnly, storageKey: 'renewals-${c.status.name}',

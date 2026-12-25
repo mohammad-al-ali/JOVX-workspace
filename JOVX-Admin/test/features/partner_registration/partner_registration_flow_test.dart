@@ -158,6 +158,21 @@ void main() {
       expect(find.textContaining('مخبز الأمل'), findsWidgets);
     });
 
+    testWidgets('a discount and a PIN typed in Arabic digits are sent as Latin ones', (tester) async {
+      tester.view.physicalSize = const Size(900, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final registration = _FakeRegistration();
+      await openForm(tester, registration);
+      await fill(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'أدخل نسبة الخصم'), '٧٫٥');
+      await tester.enterText(find.widgetWithText(TextField, '000000'), '٢٧٤٩٥١');
+      await tester.tap(find.text('إنشاء الشريك'));
+      await tester.pumpAndSettle();
+      expect(registration.sent!.discountPercent, 7.5);
+      expect(registration.sent!.pin, '274951');
+    });
+
     testWidgets('the optional WhatsApp contact phone is labelled and sent as typed', (tester) async {
       tester.view.physicalSize = const Size(900, 2400);
       tester.view.devicePixelRatio = 1;

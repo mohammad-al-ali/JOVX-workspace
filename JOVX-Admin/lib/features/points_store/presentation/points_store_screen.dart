@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/platform/admin_media_picker.dart';
 import '../../../core/theme/admin_tokens.dart';
+import '../../../widgets/admin_section_chips.dart';
 import '../../auth/admin_auth_providers.dart';
 import 'handover_section.dart';
 import 'points_store_providers.dart';
@@ -167,30 +168,13 @@ class PointsStoreScreenState extends ConsumerState<PointsStoreScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Row(
-            children: [
-              for (final (section, label) in list)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 6),
-                  child: ChoiceChip(
-                    key: Key('points-store-section-${section.name}'),
-                    label: Text(label),
-                    selected: selected == section,
-                    showCheckmark: false,
-                    selectedColor: AdminPalette.forest,
-                    labelStyle: TextStyle(
-                      color: selected == section
-                          ? AdminPalette.surface
-                          : AdminPalette.forest,
-                    ),
-                    onSelected: (_) => setState(() => selected = section),
-                  ),
-                ),
-            ],
-          ),
+        const SizedBox(height: AdminSpace.xxs),
+        AdminSectionChips<PointsStoreSection>(
+          sections: {for (final (section, label) in list) section: label},
+          selected: selected,
+          secondary: true,
+          chipKey: (section) => Key('points-store-section-${section.name}'),
+          onSelected: (section) => setState(() => selected = section),
         ),
         Expanded(
           child: IndexedStack(

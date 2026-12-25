@@ -20,6 +20,7 @@ class _Repo implements PointsBannerRepository {
   PointsBannerFailure? saveFailure;
   PointsBannerFailure? imageFailure;
   int saves = 0;
+  PointsBannerAudience? savedAudience;
   final uploads = <String>[];
   int removals = 0;
 
@@ -28,11 +29,13 @@ class _Repo implements PointsBannerRepository {
     String text = '',
     String? image,
     bool enabled = false,
+    PointsBannerAudience? audience = PointsBannerAudience.everyone,
   }) => PointsBanner(
     title: title,
     text: text,
     imageUrl: image,
     enabled: enabled,
+    audience: audience,
     visible: enabled && title.isNotEmpty && text.isNotEmpty,
     updatedAt: DateTime.utc(2026, 12, 20),
   );
@@ -48,13 +51,16 @@ class _Repo implements PointsBannerRepository {
     required String title,
     required String text,
     required bool enabled,
+    PointsBannerAudience? audience,
   }) async {
     saves++;
+    savedAudience = audience;
     if (saveFailure != null) throw PointsBannerException(saveFailure!);
     return banner = make(
       title: title.trim(),
       text: text.trim(),
       enabled: enabled,
+      audience: audience,
       image: banner?.imageUrl,
     );
   }
@@ -163,7 +169,7 @@ void main() {
             .text,
         'عرض',
       );
-      expect(find.text(PointsBannerStrings.statusVisible), findsOneWidget);
+      expect(find.text(PointsBannerStrings.statusVisible(PointsBannerAudience.everyone)), findsOneWidget);
       expect(
         tester.widget<Text>(find.byKey(const Key('points-banner-preview-title')))
             .data,
@@ -192,7 +198,7 @@ void main() {
         'نص',
       );
       await tester.pump();
-      expect(find.text(PointsBannerStrings.previewVisible), findsOneWidget);
+      expect(find.text(PointsBannerStrings.previewVisible(PointsBannerAudience.everyone)), findsOneWidget);
     });
 
     testWidgets('fields cap at 60 and 140 characters', (tester) async {
@@ -249,7 +255,41 @@ void main() {
       await tester.pumpAndSettle();
       expect(repo.saves, 1);
       expect(find.text(PointsBannerStrings.saved), findsOneWidget);
-      expect(find.text(PointsBannerStrings.statusVisible), findsOneWidget);
+      expect(find.text(PointsBannerStrings.statusVisible(PointsBannerAudience.everyone)), findsOneWidget);
+    });
+
+    testWidgets('the chosen audience is saved and named in the status', (
+      tester,
+    ) async {
+      final repo = _Repo(
+        banner: _Repo.make(title: 'عنوان', text: 'نص', enabled: true),
+      );
+      await _open(tester, repo);
+      await tester.tap(find.byKey(const Key('points-banner-audience-family')));
+      await tester.pump();
+      expect(
+        find.text(
+          PointsBannerStrings.previewVisible(PointsBannerAudience.family),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('points-banner-save')));
+      await tester.pumpAndSettle();
+      expect(repo.savedAudience, PointsBannerAudience.family);
+      expect(
+        find.text(
+          PointsBannerStrings.statusVisible(PointsBannerAudience.family),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('no audience choice while the server does not know it', (
+      tester,
+    ) async {
+      await _open(tester, _Repo(banner: _Repo.make(audience: null)));
+      expect(find.text(PointsBannerStrings.audienceTitle), findsNothing);
+      expect(find.byKey(const Key('points-banner-save')), findsOneWidget);
     });
 
     testWidgets('a forbidden save shows the permission message', (

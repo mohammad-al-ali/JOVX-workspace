@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/platform/admin_media_picker.dart';
 import '../../../core/theme/admin_tokens.dart';
+import '../../../core/utils/admin_numbers.dart';
 import '../domain/sponsored_ads_admin.dart';
 import 'ad_campaign_editor_controller.dart';
 import 'ad_image_crop_screen.dart';
@@ -275,7 +276,7 @@ class _AdCampaignEditorScreenState extends State<AdCampaignEditorScreen> {
                 key: const Key('ad-priority'),
                 initialValue: '${c.priority}',
                 keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                inputFormatters: const [AdminDigitsInputFormatter()],
                 maxLength: 3,
                 decoration: const InputDecoration(
                   labelText: 'الأولوية',

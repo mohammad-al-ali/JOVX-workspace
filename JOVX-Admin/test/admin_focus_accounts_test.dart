@@ -84,7 +84,8 @@ void main() {
       AdminLoginScreen(auth: auth, onLoggedIn: (v) => result = v),
     );
     await tester.enterText(find.byType(TextField).first, 'dh1');
-    await tester.enterText(find.byType(TextField).last, '123456');
+    // Typed on an Arabic keyboard: the server gets Latin digits.
+    await tester.enterText(find.byType(TextField).last, '١٢٣٤٥٦');
     await tester.tap(find.text('دخول الإدارة'));
     await tester.pumpAndSettle();
     expect(auth.receivedUsername, 'dh1');
