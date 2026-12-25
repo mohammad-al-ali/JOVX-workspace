@@ -21,12 +21,17 @@ class PointsBannerSlot extends StatefulWidget {
   const PointsBannerSlot({
     super.key,
     required this.familyMember,
+    this.refreshes = 0,
     this.repository,
     this.cardContact,
     this.openWhatsApp,
   });
 
   final bool familyMember;
+
+  /// How often the page was refreshed: a new number asks for the banner again,
+  /// so one that administration changed or hid does not stay.
+  final int refreshes;
   final PointsBannerRepository? repository;
   final CardContactRepository? cardContact;
   final OpenWhatsApp? openWhatsApp;
@@ -47,6 +52,12 @@ class _PointsBannerSlotState extends State<PointsBannerSlot> {
   void initState() {
     super.initState();
     _controller.load();
+  }
+
+  @override
+  void didUpdateWidget(PointsBannerSlot oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshes != oldWidget.refreshes) _controller.load();
   }
 
   @override

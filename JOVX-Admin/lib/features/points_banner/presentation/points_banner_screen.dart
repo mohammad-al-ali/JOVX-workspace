@@ -5,13 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/platform/admin_media_picker.dart';
 import '../../../core/theme/admin_tokens.dart';
 import '../domain/points_banner.dart';
+import 'points_banner_audience_section.dart';
 import 'points_banner_controller.dart';
 import 'points_banner_image_section.dart';
 import 'points_banner_preview.dart';
 import 'points_banner_providers.dart';
 import 'points_banner_strings.dart';
 
-/// Edits «بانر النقاط»: the switch, title, text and picture, with a live
+/// Edits «بانر النقاط»: the switch, who sees it, title, text and picture, with a live
 /// preview of what members see. The server enforces every rule.
 class PointsBannerScreen extends ConsumerStatefulWidget {
   /// Picks an image file; tests pass a fake.
@@ -145,7 +146,7 @@ class _PointsBannerScreenState extends ConsumerState<PointsBannerScreen> {
         const SizedBox(height: 8),
         Text(
           banner.visible
-              ? PointsBannerStrings.statusVisible
+              ? PointsBannerStrings.statusVisible(banner.audience)
               : PointsBannerStrings.statusHidden,
           key: const Key('points-banner-status'),
           style: TextStyle(
@@ -166,6 +167,7 @@ class _PointsBannerScreenState extends ConsumerState<PointsBannerScreen> {
           value: controller.enabled,
           onChanged: controller.busy ? null : controller.setEnabled,
         ),
+        PointsBannerAudienceSection(controller: controller),
         TextField(
           key: const Key('points-banner-title'),
           controller: titleField,
@@ -203,6 +205,7 @@ class _PointsBannerScreenState extends ConsumerState<PointsBannerScreen> {
           text: controller.text,
           imageUrl: banner.imageUrl,
           willShow: controller.draftVisible,
+          audience: controller.audience,
         ),
         const SizedBox(height: 16),
         FilledButton(

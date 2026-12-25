@@ -15,7 +15,6 @@ abstract final class JovxFamilyStrings {
   static const cardConnection = 'تعذر تحميل العائلة بسبب الاتصال.';
 
   static const walletTitleHolder = 'محفظة العائلة';
-  static const cardHolderFallback = 'صاحب البطاقة';
   static const familySavings = 'توفير العائلة';
   static const familyPoints = 'رصيد النقاط';
 
@@ -24,7 +23,7 @@ abstract final class JovxFamilyStrings {
   /// The seats line above the holder's list: how many are taken and how many are left.
   static String seatsLeft(int used, int slots) =>
       used >= slots ? '$used من $slots مقاعد' : '$used من $slots مقاعد · بقي ${slots - used}';
-  static String money(String amount) => '$amount SYP';
+  static String money(String amount) => '$amount ل.س';
 
   static const membersTitle = 'أفراد العائلة';
   static const membersNote =
@@ -36,6 +35,9 @@ abstract final class JovxFamilyStrings {
   static const noSeats = 'خطتك الحالية لا تتضمن مقاعد للعائلة.';
   /// The link of the card tab's family card: opens the family page.
   static const cardSettings = 'إعدادات';
+
+  /// The badge of a member on the card tab: every listed account can sign in.
+  static const memberActive = 'مفعل';
 
   /// The unit next to a member's points under his name.
   static const pointsUnit = 'نقاط';

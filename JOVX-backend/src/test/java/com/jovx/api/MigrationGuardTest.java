@@ -186,6 +186,25 @@ class MigrationGuardTest {
     assertFalse(code.contains("into \"permissions\"") || code.contains("into permissions"), "V45 adds no permission");
   }
 
+  /**
+   * Every read and save of the points banner names {@code points_banner.audience}: without V47 the member points page
+   * and the administration of the banner fail. V47 is delivered as a .pending file (the owner renames it and applies it
+   * with {@code backend-migrate} before the code reaches main), so either name is accepted.
+   */
+  @Test
+  void thePointsBannerAudienceMigrationV47IsPresentOrPendingAndCarriesWhatTheCodeReads() throws Exception {
+    var found = List.of(new PathMatchingResourcePatternResolver().getResources("classpath:db/postgresql/V47__*"));
+    assertEquals(1, found.size(), "Exactly one V47 file (.sql or its .pending form) is expected");
+    var sql = new String(found.getFirst().getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+    for (String needed : List.of(
+        "SET LOCAL lock_timeout", "ADD COLUMN \"audience\" varchar(16) NOT NULL DEFAULT 'ALL'",
+        "\"points_banner_chk_audience\"", "'ALL','HOLDER','FAMILY'"))
+      assertTrue(sql.contains(needed), "V47 does not contain: " + needed);
+    String code = sql.toLowerCase(Locale.ROOT).replaceAll("--[^\n]*", "");
+    for (String forbidden : List.of("drop ", "rename ", "update ", "delete ", "truncate ", "alter column"))
+      assertFalse(code.contains(forbidden), "V47 must be additive: " + forbidden);
+  }
+
   /** The ads module reads and writes only V34 tables: without them every ad route fails. */
   @Test
   void theAdsMigrationV34IsPresentAndCarriesWhatTheCodeReads() throws Exception {

@@ -300,21 +300,13 @@ class _StoreScreenState extends State<StoreScreen> {
 
   Widget _productGrid(List<HomeOffer> products) => SliverPadding(
     padding: const EdgeInsets.symmetric(horizontal: 16),
-    sliver: SliverLayoutBuilder(
-      builder: (context, constraints) => SliverGrid(
-        delegate: SliverChildBuilderDelegate(
-          (context, index) => JovxStoreProductCard(
-            product: products[index],
-            onOpen: () => _openProduct(products[index]),
-            favorite: store.isFavorite(products[index].id),
-            onFavorite: () => _toggleFavorite(products[index]),
-          ),
-          childCount: products.length,
-        ),
-        gridDelegate: storeProductGridDelegate(
-          context,
-          constraints.crossAxisExtent,
-        ),
+    sliver: StoreProductGrid(
+      products: products,
+      cardBuilder: (product) => JovxStoreProductCard(
+        product: product,
+        onOpen: () => _openProduct(product),
+        favorite: store.isFavorite(product.id),
+        onFavorite: () => _toggleFavorite(product),
       ),
     ),
   );

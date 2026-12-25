@@ -39,12 +39,16 @@ class PartnerProductQuote {
     required this.discountPercent,
     required this.minimumPoints,
     required this.points,
+    this.memberPoints,
   });
 
   final int memberPrice;
   final int discountPercent;
   final int minimumPoints;
   final int points;
+
+  /// What a member would really earn at the partner's tier; null when the server did not say.
+  final int? memberPoints;
 }
 
 final class PartnerCatalogStore {
@@ -81,6 +85,7 @@ final class PartnerProduct {
     required this.memberPrice,
     required this.customMemberPrice,
     required this.points,
+    required this.memberPoints,
     required this.minimumPoints,
     required this.stockTracked,
     required this.stock,
@@ -102,7 +107,11 @@ final class PartnerProduct {
   /// What a member pays: the custom price, or the server's automatic one.
   final int memberPrice;
   final bool customMemberPrice;
+  /// The points the partner set (at least [minimumPoints]).
   final int points;
+
+  /// What a member really earns and the partner's wallet pays: the server raises [points] by the partner's tier.
+  final int memberPoints;
   final int minimumPoints;
   final bool stockTracked;
   final int? stock;

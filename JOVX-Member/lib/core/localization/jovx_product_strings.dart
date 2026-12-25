@@ -24,6 +24,9 @@ abstract final class JovxProductStrings {
   static String pictureOf(int position, int total) =>
       'صورة $position من $total';
 
+  /// The title over the product's own words.
+  static const about = 'عن المنتج';
+
   // The place section.
   static const whereToGetIt = 'أين تحصل عليه';
   static const placeLoading = 'نحمّل عنوان المتجر';

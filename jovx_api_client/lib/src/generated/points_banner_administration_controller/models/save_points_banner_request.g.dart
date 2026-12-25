@@ -12,12 +12,13 @@ SavePointsBannerRequest _$SavePointsBannerRequestFromJson(
   $checkKeys(
     json,
     requiredKeys: const ['enabled'],
-    disallowNullValues: const ['title', 'text', 'enabled'],
+    disallowNullValues: const ['title', 'text', 'enabled', 'audience'],
   );
   return SavePointsBannerRequest(
     title: json['title'] as String?,
     text: json['text'] as String?,
     enabled: json['enabled'] as bool,
+    audience: SavePointsBannerRequest._read_audience(json['audience']),
     additionalProperties:
         SavePointsBannerRequest._extras(json, 'additionalProperties') == null
         ? const {}
@@ -33,4 +34,5 @@ Map<String, dynamic> _$SavePointsBannerRequestToJson(
   'title': ?instance.title,
   'text': ?instance.text,
   'enabled': instance.enabled,
+  'audience': ?SavePointsBannerRequest._write_audience(instance.audience),
 };

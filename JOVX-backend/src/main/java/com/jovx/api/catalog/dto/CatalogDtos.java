@@ -46,9 +46,12 @@ public final class CatalogDtos {
 
   /**
    * What the product would show members: the member price in force, the whole discount percent (rounded down, as in
-   * the customer-facing product), the minimum points for the price and the points the product would give.
+   * the customer-facing product), the minimum points for the price, the points the
+   * product would store, and memberPoints: what a member earns now and the partner's wallet pays per piece (the stored
+   * points, or the partner tier's minimum when that is more).
    */
-  public record QuoteView(long memberPriceAmount, int discountPercent, long minimumPoints, long points) {}
+  public record QuoteView(long memberPriceAmount, int discountPercent, long minimumPoints, long points,
+      long memberPoints) {}
 
   public record StockRequest(@Min(0) @Max(1_000_000) Integer stock) {}
 

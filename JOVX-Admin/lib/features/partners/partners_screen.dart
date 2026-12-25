@@ -1,12 +1,10 @@
-import 'partner_gifts_screen.dart';
-import 'frozen_points_screen.dart';
 import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../core/access/admin_feature_visibility.dart';
+import '../../core/utils/admin_numbers.dart';
 import '../../data/admin_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../partner_contact_phone/presentation/partner_contact_phone_screen.dart';
@@ -20,16 +18,11 @@ import '../partners_list/partners_list_providers.dart';
 import '../partners_list/presentation/partners_list_controller.dart';
 import '../partners_list/presentation/partners_list_strings.dart';
 import '../../widgets/admin_widgets.dart';
-import 'partner_topup_requests_screen.dart';
-import '../partner_ratings/presentation/partner_ratings_moderation_screen.dart';
-import '../partner_logo_review/presentation/logo_review_screen.dart';
-import '../partner_logo_review/presentation/logo_review_strings.dart';
-import '../product_review/presentation/product_review_screen.dart';
-import '../product_review/presentation/product_review_strings.dart';
-import '../partner_ratings/presentation/partner_ratings_strings.dart';
-import '../partner_ratings/presentation/rating_reasons_screen.dart';
+import '../../widgets/admin_load_problem.dart';
+import 'partner_details_sheet.dart';
+import 'partner_tools_grid.dart';
+import 'partners_screen_strings.dart';
 
-const _ratingsStrings = PartnerRatingsStrings();
 const _registrationStrings = PartnerRegistrationStrings();
 const _listStrings = PartnersListStrings();
 
@@ -235,6 +228,7 @@ class PartnersScreenState extends State<PartnersScreen> {
                 const SizedBox(height: 6),
                 TextField(
                   controller: discount,
+                  inputFormatters: const [AdminDecimalInputFormatter()],
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
                     hintText: 'أدخل نسبة الخصم',
@@ -258,6 +252,7 @@ class PartnersScreenState extends State<PartnersScreen> {
                     const SizedBox(height: 6),
                     TextField(
                       controller: temporaryPin,
+                      inputFormatters: const [AdminDigitsInputFormatter()],
                       keyboardType: TextInputType.number,
                       textDirection: TextDirection.ltr,
                       maxLength: 6,
@@ -356,7 +351,7 @@ class PartnersScreenState extends State<PartnersScreen> {
       }
       return;
     }
-    final discountValue = double.tryParse(discount.text.trim());
+    final discountValue = parseAdminDecimal(discount.text);
     if (discountValue == null || discountValue < 0 || discountValue > 100) {
       if (mounted) {
         showAdminSnack(context, 'الخصم يجب أن يكون بين 0 و100%.', error: true);
@@ -480,41 +475,37 @@ class PartnersScreenState extends State<PartnersScreen> {
     onSelected: (_) => unawaited(list.filterByStatus(value)),
   );
 
-  Widget _filtersPanel() {
-    final filtersActive = search.text.trim().isNotEmpty || list.status != null;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          children: [
-            TextField(
-              controller: search,
-              textInputAction: TextInputAction.search,
-              onChanged: _debouncedSearch,
-              onSubmitted: (text) {
-                _searchTimer?.cancel();
-                unawaited(list.search(text));
-              },
-              decoration: const InputDecoration(
-                labelText: 'ابحث عن شريك',
-                hintText: 'الاسم أو الهاتف',
-                prefixIcon: Icon(Icons.search),
-              ),
-            ),
-            if (filtersActive)
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton.icon(
-                  onPressed: clearFilters,
-                  icon: const Icon(Icons.filter_alt_off_outlined),
-                  label: const Text('مسح البحث والفلاتر'),
-                ),
-              ),
-          ],
+  Widget _search() => TextField(
+    controller: search,
+    textInputAction: TextInputAction.search,
+    onChanged: _debouncedSearch,
+    onSubmitted: (text) {
+      _searchTimer?.cancel();
+      unawaited(list.search(text));
+    },
+    decoration: const InputDecoration(
+      labelText: 'ابحث عن شريك',
+      hintText: 'الاسم أو الهاتف',
+      prefixIcon: Icon(Icons.search),
+    ),
+  );
+
+  /// The list's own heading, with its main action beside it.
+  Widget _listHeader() => Row(
+    children: [
+      Expanded(
+        child: Text(
+          PartnersScreenStrings.listTitle,
+          style: Theme.of(context).textTheme.titleMedium,
         ),
       ),
-    );
-  }
+      FilledButton.icon(
+        onPressed: list.loading || list.failure != null ? null : create,
+        icon: const Icon(Icons.add_business),
+        label: const Text(PartnersScreenStrings.add),
+      ),
+    ],
+  );
 
   Widget _pagination() {
     if (list.page <= 1 && !list.hasMore) return const SizedBox.shrink();
@@ -559,43 +550,14 @@ class PartnersScreenState extends State<PartnersScreen> {
   void _showDetails(ListedPartner partner) {
     showModalBottomSheet<void>(
       context: context,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                partner.name,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(height: 8),
-              if (partner.ownerName.isNotEmpty) Text('المالك: ${partner.ownerName}'),
-              if (partner.phone.isNotEmpty)
-                Text('الهاتف: ${partner.phone}', textDirection: TextDirection.ltr),
-              Text('الحالة: ${_listStrings.status(partner.status)}'),
-              if (partner.discountPercent != null)
-                Text('الخصم الأدنى: ${partner.discountPercent}%'),
-              Text('عدد المتاجر: ${partner.storeCount}'),
-              Text(
-                PartnerContactPhoneStrings.summary(partner.contactPhone),
-                key: ValueKey('partner-contact-phone-${partner.id}'),
-              ),
-              const SizedBox(height: 8),
-              Text(_listStrings.tierHint),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: () {
-                  Navigator.pop(context);
-                  unawaited(_editContactPhone(partner));
-                },
-                icon: const Icon(Icons.chat_outlined),
-                label: const Text(PartnerContactPhoneStrings.entry),
-              ),
-            ],
-          ),
-        ),
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => PartnerDetailsSheet(
+        partner: partner,
+        onEditContactPhone: () {
+          Navigator.pop(context);
+          unawaited(_editContactPhone(partner));
+        },
       ),
     );
   }
@@ -642,59 +604,40 @@ class PartnersScreenState extends State<PartnersScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
         children: [
-          if (AdminFeatureVisibility.partnerGifts) OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PartnerGiftsScreen(repository: widget.repository))), icon: const Icon(Icons.card_giftcard), label: const Text('هدايا الشركاء الشهرية')),
-          OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PartnerTopupRequestsScreen(repository: widget.repository))), icon: const Icon(Icons.account_balance_wallet_outlined), label: const Text('طلبات شحن محافظ الشركاء')),
-          OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>PartnerTopupRequestsScreen(repository:widget.repository,returnsMode:true))),icon:const Icon(Icons.assignment_return_outlined),label:const Text('طلبات استرجاع النقاط')),
-          OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>FrozenPointsScreen(repository:widget.repository))),icon:const Icon(Icons.lock_clock_outlined),label:const Text('أرصدة الحسابات المتوقفة')),
-          OutlinedButton.icon(
-            key: const Key('open-logo-review'),
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LogoReviewScreen())),
-            icon: const Icon(Icons.image_search_outlined),
-            label: const Text(LogoReviewStrings.entry),
+          PartnerToolsGrid(
+            repository: widget.repository,
+            canReviewProducts: widget.canReviewProducts,
           ),
-          if (widget.canReviewProducts)
-            OutlinedButton.icon(
-              key: const Key('open-product-review'),
-              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProductReviewScreen())),
-              icon: const Icon(Icons.rate_review_outlined),
-              label: const Text(ProductReviewStrings.entry),
-            ),
-          Row(children: [
-            Expanded(child: OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PartnerRatingsModerationScreen())), icon: const Icon(Icons.star_outline_rounded), label: Text(_ratingsStrings.entryRatings))),
-            const SizedBox(width: 8),
-            Expanded(child: OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RatingReasonsScreen())), icon: const Icon(Icons.list_alt_outlined), label: Text(_ratingsStrings.entryReasons))),
-          ]),
-          FilledButton.icon(
-            onPressed: list.loading || list.failure != null ? null : create,
-            icon: const Icon(Icons.add_business),
-            label: const Text('إضافة شريك'),
-          ),
+          const SizedBox(height: 16),
+          _listHeader(),
           const SizedBox(height: 8),
-          _filtersPanel(),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _statusChoice(null, 'الكل'),
-                for (final status in const [
-                  PartnerStatus.pending,
-                  PartnerStatus.active,
-                  PartnerStatus.suspended,
-                  PartnerStatus.terminated,
-                ])
-                  _statusChoice(status, _listStrings.status(status)),
-              ],
-            ),
+          _search(),
+          const SizedBox(height: 8),
+          AdminFilterStrip(
+            children: [
+              _statusChoice(null, 'الكل'),
+              for (final status in const [
+                PartnerStatus.pending,
+                PartnerStatus.active,
+                PartnerStatus.suspended,
+                PartnerStatus.terminated,
+              ])
+                _statusChoice(status, _listStrings.status(status)),
+            ],
           ),
+          if (search.text.trim().isNotEmpty || list.status != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: clearFilters,
+                icon: const Icon(Icons.filter_alt_off_outlined),
+                label: const Text('مسح البحث والفلاتر'),
+              ),
+            ),
           if (list.failure != null)
-            Column(
-              children: [
-                Text(_listStrings.loadFailure(list.failure!)),
-                TextButton(
-                  onPressed: list.loading ? null : load,
-                  child: Text(_listStrings.retry),
-                ),
-              ],
+            AdminLoadProblem(
+              message: _listStrings.loadFailure(list.failure!),
+              onRetry: list.loading ? null : load,
             ),
           if (list.loading) ...[
             const SizedBox(height: 14),

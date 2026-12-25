@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../core/network/admin_api.dart';
+import '../../core/theme/admin_tokens.dart';
 import '../../core/utils/admin_utils.dart';
 import '../../data/admin_repository.dart';
 import '../../widgets/admin_widgets.dart';
+import '../../widgets/admin_load_problem.dart';
 import 'card_scanner_screen.dart';
 
 class CardsScreen extends StatefulWidget {
@@ -148,6 +150,7 @@ class CardsScreenState extends State<CardsScreen> {
           ? 'سيتم حذف البطاقة وربطها فقط، مع الحفاظ على حساب العضو.'
           : 'سيتم حذف البطاقة غير المفعلة من المخزون.',
       confirm: 'حذف',
+      destructive: true,
     );
     if (!ok) return;
     try {
@@ -165,6 +168,7 @@ class CardsScreenState extends State<CardsScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
@@ -191,6 +195,7 @@ class CardsScreenState extends State<CardsScreen> {
                   ),
                 ],
               ),
+              const SizedBox(height: AdminSpace.xs),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -237,14 +242,16 @@ class CardsScreenState extends State<CardsScreen> {
                   ],
                 ),
                 if (savingCard) const LinearProgressIndicator(),
-                const Text(
+                const SizedBox(height: AdminSpace.xs),
+                Text(
                   'تسجيل البطاقات الجديدة حصراً من الإدارة. بعد التسجيل يكمل الزبون التفعيل من تطبيقه.',
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
             ],
           ),
         ),
-        if (error.isNotEmpty)
+        if (error.isNotEmpty && rows.isNotEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
@@ -266,7 +273,9 @@ class CardsScreenState extends State<CardsScreen> {
                       ? ListView(
                           physics: const AlwaysScrollableScrollPhysics(),
                           children: [
-                            if (error.isEmpty)
+                            if (error.isNotEmpty)
+                              AdminLoadProblem(message: error, onRetry: load)
+                            else
                               const EmptyState(
                                 'لا توجد بطاقات ضمن هذه التصفية',
                               ),

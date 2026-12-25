@@ -35,6 +35,7 @@ import '../../../core/widgets/jovx_dialogs.dart';
 import '../../../core/design/jovx_spacing.dart';
 import '../../../core/localization/jovx_family_strings.dart';
 import '../../../core/localization/jovx_security_strings.dart';
+import '../../../core/localization/jovx_sign_out_strings.dart';
 
 class ProfileScreen extends StatefulWidget {
   final JovxController controller;
@@ -185,6 +186,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       body: 'ستعود صورة الحساب إلى الأيقونة الافتراضية.',
       confirmText: 'حذف الصورة',
       cancelText: 'رجوع',
+      icon: Icons.delete_outline_rounded,
+      destructive: true,
     );
     if (approved != true) return;
 
@@ -497,7 +500,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       label: 'توفيرك',
                       value:
                           '${JovxCurrency.formatSyp(controller.memberSavings)} ل.س',
-                      ltrValue: true,
                     ),
                     JovxBrandStat(
                       icon: Icons.stars_rounded,
@@ -554,10 +556,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   child: Column(
                     children: [
                       ListTile(
-                        leading: const _ProfileIcon(
-                          Icons.receipt_long_outlined,
-                          value: true,
-                        ),
+                        leading: const _ProfileIcon(Icons.receipt_long_outlined),
                         title: const Text('توفيري وسجل العمليات'),
                         subtitle: Text('شاهد سجل التوفير والعمليات'),
                         trailing: const Icon(
@@ -574,10 +573,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       const Divider(height: 1),
                       ListTile(
-                        leading: const _ProfileIcon(
-                          Icons.stars_rounded,
-                          value: true,
-                        ),
+                        leading: const _ProfileIcon(Icons.stars_rounded),
                         title: const Text('النقاط والمكافآت'),
                         subtitle: Text(
                           family
@@ -758,8 +754,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     if (context.mounted)
                       CustomerHomeNavigation.goLogin(context);
                   },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: JovxColors.error,
+                    side: BorderSide(
+                      color: JovxColors.error.withValues(alpha: .45),
+                    ),
+                  ),
                   icon: const Icon(Icons.logout),
-                  label: const Text('تسجيل الخروج'),
+                  label: const Text(JovxSignOutStrings.confirm),
                 ),
               ],
             ),
@@ -801,9 +803,8 @@ class _ProfileSectionTitle extends StatelessWidget {
 
 class _ProfileIcon extends StatelessWidget {
   final IconData icon;
-  final bool value;
 
-  const _ProfileIcon(this.icon, {this.value = false});
+  const _ProfileIcon(this.icon);
 
   @override
   Widget build(BuildContext context) {
@@ -812,14 +813,10 @@ class _ProfileIcon extends StatelessWidget {
       height: 38,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: value ? JovxColors.mintSoft : JovxColors.softWhite,
+        color: JovxColors.mintSoft,
         borderRadius: BorderRadius.circular(JovxRadii.sm),
       ),
-      child: Icon(
-        icon,
-        color: value ? JovxColors.evergreen : JovxColors.emerald,
-        size: 19,
-      ),
+      child: Icon(icon, color: JovxColors.evergreen, size: 19),
     );
   }
 }

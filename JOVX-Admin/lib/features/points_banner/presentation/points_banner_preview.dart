@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/admin_tokens.dart';
+import '../domain/points_banner.dart';
 import 'points_banner_strings.dart';
 
 /// How a member sees the banner: picture, title and text on one card. Shows
@@ -16,6 +17,9 @@ class PointsBannerPreview extends StatelessWidget {
   final String? imagePath;
   final bool willShow;
 
+  /// Who would see it; named in the note under the card.
+  final PointsBannerAudience? audience;
+
   const PointsBannerPreview({
     super.key,
     required this.title,
@@ -23,6 +27,7 @@ class PointsBannerPreview extends StatelessWidget {
     this.imageUrl,
     this.imagePath,
     required this.willShow,
+    this.audience,
   });
 
   @override
@@ -103,7 +108,7 @@ class PointsBannerPreview extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           willShow
-              ? PointsBannerStrings.previewVisible
+              ? PointsBannerStrings.previewVisible(audience)
               : PointsBannerStrings.previewHidden,
           key: const Key('points-banner-preview-note'),
           style: const TextStyle(color: AdminPalette.muted, fontSize: 12),

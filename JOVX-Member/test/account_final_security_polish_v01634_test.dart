@@ -15,7 +15,7 @@ void main() {
     expect(strings, contains('إزالة الفرد'));
     expect(strings, contains('إلغاء'));
     expect(source, contains('JovxFamilyStrings.removeAction'));
-    expect(source, contains('colorScheme.error'));
+    expect(source, contains('destructive: true'));
   });
 
   test('android image pipeline applies EXIF orientation before square crop', () {

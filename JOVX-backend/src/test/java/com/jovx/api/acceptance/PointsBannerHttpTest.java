@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import com.jovx.api.ads.model.PointsBannerModels.Audience;
 import com.jovx.api.ads.model.PointsBannerModels.PointsBanner;
 import com.jovx.api.ads.repository.AdsRepository;
 import com.jovx.api.ads.repository.PointsBannerRepository;
@@ -132,18 +133,19 @@ class PointsBannerHttpTest {
   /** The single row in memory: empty and off until the first save, like the migration's seed row. */
   @BeforeEach
   void anInMemoryRow() {
-    row.set(new PointsBanner("", "", null, false, Instant.parse("2026-12-20T00:00:00Z"), null));
+    row.set(new PointsBanner("", "", null, false, Audience.ALL, Instant.parse("2026-12-20T00:00:00Z"), null));
     when(repository.find()).thenAnswer(i -> row.get());
     when(repository.lock()).thenAnswer(i -> row.get());
     doAnswer(i -> {
       var b = row.get();
-      row.set(new PointsBanner(i.getArgument(0), i.getArgument(1), b.imageKey(), i.getArgument(2), i.getArgument(4),
-          i.getArgument(3)));
+      row.set(new PointsBanner(i.getArgument(0), i.getArgument(1), b.imageKey(), i.getArgument(2), i.getArgument(3),
+          i.getArgument(5), i.getArgument(4)));
       return null;
-    }).when(repository).save(any(), any(), anyBoolean(), any(), any());
+    }).when(repository).save(any(), any(), anyBoolean(), any(), any(), any());
     doAnswer(i -> {
       var b = row.get();
-      row.set(new PointsBanner(b.title(), b.text(), i.getArgument(0), b.enabled(), i.getArgument(2), i.getArgument(1)));
+      row.set(new PointsBanner(b.title(), b.text(), i.getArgument(0), b.enabled(), b.audience(), i.getArgument(2),
+          i.getArgument(1)));
       return null;
     }).when(repository).setImage(any(), any(), any());
   }
@@ -261,6 +263,31 @@ class PointsBannerHttpTest {
     assertFalse(kept.get("visible").asBoolean());
   }
 
+  static String body(String title, String text, boolean enabled, String audience) {
+    return "{\"title\":\"" + title + "\",\"text\":\"" + text + "\",\"enabled\":" + enabled + ",\"audience\":\""
+        + audience + "\"}";
+  }
+
+  @Test
+  void eachAudienceSeesOnlyItsBanner() throws Exception {
+    var staff = as("ADMIN", "ads.manage");
+    var family = send("PUT", ADMIN, body("عنوان", "نص", true, "FAMILY"), staff.get());
+    assertEquals(200, family.statusCode(), family.body());
+    assertEquals("FAMILY", JSON.readTree(family.body()).get("audience").asString());
+    assertNothingToShow(send("GET", MEMBER, null, token("MEMBER")));
+    assertTrue(JSON.readTree(send("GET", MEMBER, null, token("FAMILY_MEMBER")).body()).get("visible").asBoolean());
+
+    assertEquals(200, send("PUT", ADMIN, body("عنوان", "نص", true, "HOLDER"), staff.get()).statusCode());
+    assertTrue(JSON.readTree(send("GET", MEMBER, null, token("MEMBER")).body()).get("visible").asBoolean());
+    assertNothingToShow(send("GET", MEMBER, null, token("FAMILY_MEMBER")));
+
+    // A request without an audience (an older Admin app) keeps the stored one.
+    var kept = send("PUT", ADMIN, body("عنوان", "نص", true), staff.get());
+    assertEquals("HOLDER", JSON.readTree(kept.body()).get("audience").asString());
+    assertError(400, "INVALID_POINTS_BANNER_AUDIENCE",
+        send("PUT", ADMIN, body("عنوان", "نص", true, "OTHERS"), staff.get()));
+  }
+
   @Test
   void replacingAndRemovingTheImage() throws Exception {
     var staff = as("ADMIN", "ads.manage");
@@ -290,7 +317,7 @@ class PointsBannerHttpTest {
     assertEquals(400, send("PUT", ADMIN, "{\"title\":\"a\",\"text\":\"b\"}", staff.get()).statusCode(), "enabled is required");
     assertEquals(400, send("PUT", ADMIN, body("ع".repeat(401), "نص", true), staff.get()).statusCode(), "transport bound");
     assertEquals(200, send("PUT", ADMIN, body("ع".repeat(60), "ن".repeat(140), true), staff.get()).statusCode());
-    verify(repository, times(1)).save(any(), any(), anyBoolean(), any(), any());
+    verify(repository, times(1)).save(any(), any(), anyBoolean(), any(), any(), any());
   }
 
   @Test
@@ -307,7 +334,7 @@ class PointsBannerHttpTest {
     }
     for (String role : List.of("PARTNER", "PARTNER_EMPLOYEE", "ADMIN", "SUPER_ADMIN"))
       assertEquals(403, send("GET", MEMBER, null, token(role)).statusCode(), role);
-    verify(repository, never()).save(any(), any(), anyBoolean(), any(), any());
+    verify(repository, never()).save(any(), any(), anyBoolean(), any(), any(), any());
     verify(repository, never()).setImage(any(), any(), any());
   }
 

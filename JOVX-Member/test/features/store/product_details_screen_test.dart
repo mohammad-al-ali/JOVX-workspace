@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jovx_flutter_clean/core/design/jovx_colors.dart';
 import 'package:jovx_flutter_clean/core/design/jovx_theme.dart';
+import 'package:jovx_flutter_clean/core/widgets/jovx_whatsapp_button.dart';
 import 'package:jovx_flutter_clean/features/home/domain/home_offer.dart';
 import 'package:jovx_flutter_clean/features/partners/domain/partner_directory.dart';
 import 'package:jovx_flutter_clean/features/partners/presentation/widgets/partners_map_sheet.dart';
@@ -243,6 +245,69 @@ void main() {
     testWidgets('no picture shows the placeholder', (t) async {
       await pump(t);
       expect(find.byIcon(Icons.local_offer_outlined), findsOneWidget);
+      final empty = t.getSize(find.byType(ProductGallery)).height;
+      await pump(t, offer: _offer(imageUrls: ['http://img.test/1.png']));
+      expect(empty, lessThan(t.getSize(find.byType(ProductGallery)).height));
+    });
+  });
+
+  group('the two buttons, under the picture', () {
+    const withPhone = DirectoryStore(
+      id: 's1',
+      name: 'مقهى الشام',
+      cityName: 'دمشق',
+      whatsappPhone: '+963944123456',
+    );
+    final whatsapp = find.byKey(const Key('product-whatsapp'));
+    final store = find.byKey(const Key('product-show-store'));
+    final waiting = find.byKey(const Key('product-whatsapp-loading'));
+
+    testWidgets('sit between the picture and the name, side by side, the same '
+        'size', (t) async {
+      places.answer = withPhone;
+      await pump(t, onShowStore: (_) async => true);
+      final picture = t.getRect(find.byType(ProductGallery));
+      final name = t.getRect(find.text('قهوة عربية'));
+      final chat = t.getRect(whatsapp);
+      final shop = t.getRect(store);
+      expect(chat.top, greaterThanOrEqualTo(picture.bottom));
+      expect(chat.bottom, lessThanOrEqualTo(name.top));
+      expect(chat.top, shop.top);
+      expect(chat.size, shop.size);
+      expect(chat.left, greaterThan(shop.right), reason: 'RTL: WhatsApp first');
+      expect(find.byType(JovxWhatsappButton), findsOneWidget);
+      // One filled button leads; the store is outlined, never a dark block.
+      final outlined = t.widget<OutlinedButton>(
+        find.descendant(of: store, matching: find.byType(OutlinedButton)),
+      );
+      expect(outlined.style!.backgroundColor!.resolve({}), JovxColors.white);
+      expect(
+        outlined.style!.foregroundColor!.resolve({}),
+        JovxColors.brandForest,
+      );
+    });
+
+    testWidgets('keep the WhatsApp place while the store loads, so «عرض '
+        'المتجر» does not move when it comes', (t) async {
+      places.gate = Completer();
+      await pump(t, onShowStore: (_) async => true, settle: false);
+      expect(waiting, findsOneWidget);
+      final before = t.getRect(store);
+      places.gate!.complete(withPhone);
+      await t.pumpAndSettle();
+      expect(waiting, findsNothing);
+      expect(whatsapp, findsOneWidget);
+      expect(t.getRect(store), before);
+    });
+
+    testWidgets('no number: «عرض المتجر» takes the whole row', (t) async {
+      await pump(t, onShowStore: (_) async => true);
+      expect(whatsapp, findsNothing);
+      expect(waiting, findsNothing);
+      expect(
+        t.getRect(store).width,
+        t.getRect(find.byType(ProductGallery)).width,
+      );
     });
   });
 
@@ -284,7 +349,16 @@ void main() {
         expect(find.text('دمشق — المزة، شارع الجلاء'), findsOneWidget);
         expect(find.text('بجانب الصيدلية'), findsOneWidget);
         expect(find.text('يبعد 1.2 كم'), findsOneWidget);
-        expect(find.text('عرض على الخريطة'), findsOneWidget);
+        // RTL: the words of every line start at the same right edge.
+        final edge = t.getRect(find.text('مقهى الشام')).right;
+        for (final key in ['address', 'details', 'distance']) {
+          expect(
+            t.getRect(find.byKey(Key('product-place-$key'))).right,
+            edge,
+            reason: key,
+          );
+        }
+        expect(find.text('الموقع'), findsOneWidget);
         expect(find.text('الاتجاهات'), findsNothing);
         expect(find.text('عرض المتجر'), findsOneWidget);
         expect(find.byKey(const Key('product-place-failed')), findsNothing);
@@ -545,7 +619,7 @@ void main() {
         '«عرض المتجر»', (t) async {
       await pump(t);
       expect(find.byKey(const Key('product-show-store')), findsNothing);
-      expect(find.text('عرض على الخريطة'), findsOneWidget);
+      expect(find.text('الموقع'), findsOneWidget);
     });
   });
 
@@ -589,18 +663,17 @@ void main() {
         );
         await t.pumpAndSettle();
         expect(t.takeException(), isNull, reason: 'loaded');
-        // The page scrolls: reach the last button, and see every button is
-        // a touch target.
-        await t.scrollUntilVisible(
-          find.byKey(const Key('product-show-store')),
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
+        // Top to bottom, reach every button and see it is a touch target.
         for (final key in [
-          'product-show-on-map',
           'product-whatsapp',
           'product-show-store',
+          'product-show-on-map',
         ]) {
+          await t.scrollUntilVisible(
+            find.byKey(Key(key)),
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
           final rect = t.getRect(find.byKey(Key(key)));
           expect(rect.height, greaterThanOrEqualTo(48), reason: key);
           expect(rect.left, greaterThanOrEqualTo(0), reason: key);

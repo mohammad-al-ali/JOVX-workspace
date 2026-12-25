@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_providers.dart';
 import '../../../core/theme/admin_tokens.dart';
+import '../../../widgets/admin_load_problem.dart';
+import '../../../widgets/admin_widgets.dart';
 import '../../partner_ratings/presentation/partner_ratings_moderation_screen.dart';
 import '../../partner_ratings/presentation/partner_ratings_strings.dart';
 import '../data/api_partner_tier_repository.dart';
@@ -24,15 +26,18 @@ class PartnerTiersScreen extends ConsumerStatefulWidget {
   const PartnerTiersScreen({super.key, this.today});
 
   @override
-  ConsumerState<PartnerTiersScreen> createState() => _PartnerTiersScreenState();
+  ConsumerState<PartnerTiersScreen> createState() => PartnerTiersScreenState();
 }
 
-class _PartnerTiersScreenState extends ConsumerState<PartnerTiersScreen> {
+class PartnerTiersScreenState extends ConsumerState<PartnerTiersScreen> {
   late final PartnerTiersController controller = PartnerTiersController(
     ref.read(partnerTierRepositoryProvider),
   )..load();
 
   DateTime get today => widget.today ?? DateTime.now();
+
+  /// Reads again; what is shown stays until the answer arrives.
+  Future<void> refresh() => controller.load();
 
   @override
   void dispose() {
@@ -77,14 +82,13 @@ class _PartnerTiersScreenState extends ConsumerState<PartnerTiersScreen> {
         return const Center(child: CircularProgressIndicator());
       }
       if (controller.failed && controller.isEmpty) {
-        return _Message(
-          text: 'تعذر تحميل الشركاء من الخادم الجديد.',
-          action: 'إعادة المحاولة',
-          onAction: controller.load,
+        return AdminLoadProblem(
+          message: 'تعذر تحميل الشركاء. تحقق من الاتصال وحاول مجددًا.',
+          onRetry: controller.load,
         );
       }
       if (controller.isEmpty) {
-        return const _Message(text: 'لا يوجد شركاء على الخادم الجديد بعد.');
+        return const EmptyState('لا يوجد شركاء بعد.');
       }
       final groups = controller.groups;
       return RefreshIndicator(
@@ -187,28 +191,4 @@ class _PartnerRow extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Message extends StatelessWidget {
-  final String text;
-  final String? action;
-  final VoidCallback? onAction;
-  const _Message({required this.text, this.action, this.onAction});
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(text, textAlign: TextAlign.center),
-          if (action != null) ...[
-            const SizedBox(height: 12),
-            FilledButton(onPressed: onAction, child: Text(action!)),
-          ],
-        ],
-      ),
-    ),
-  );
 }

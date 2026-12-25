@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/design/jovx_button_styles.dart';
 import '../../../core/design/jovx_colors.dart';
-import '../../../core/design/jovx_component_metrics.dart';
+import '../../../core/design/jovx_radius.dart';
+import '../../../core/design/jovx_spacing.dart';
+import '../../../core/design/jovx_typography.dart';
 import '../../../core/localization/jovx_product_strings.dart';
 import '../../partners/presentation/widgets/show_store_button.dart';
 import '../../store/presentation/product_badge.dart';
-import '../../store/presentation/product_benefit_line.dart';
-import '../../store/presentation/store_widgets.dart' show storeMoney;
+import '../../store/presentation/product_headline.dart';
 import '../domain/home_offer.dart';
 import 'home_discount_card.dart';
 import 'home_redesign_widgets.dart';
@@ -19,7 +21,9 @@ typedef OfferSheetAction = void Function(BuildContext sheetContext);
 /// nothing: says whether a page opened.
 typedef OfferSheetOpen = Future<bool> Function(BuildContext sheetContext);
 
-/// The offer's details over the current page. The sheet closes by a drag, the
+/// The offer's details over the current page, in the order and the look of the
+/// product's page: the picture, the product and its price, a few of its words,
+/// the buttons. The sheet closes by a drag, the
 /// back button or a tap outside; it has no button for that.
 ///
 /// [onGetIt] is «احصل عليه» and [onShowStore] is «عرض المتجر»; a button whose
@@ -65,10 +69,6 @@ class HomeOfferSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final from = [
-      offer.storeName,
-      offer.categoryName,
-    ].where((part) => part.isNotEmpty).join(' · ');
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
       child: Column(
@@ -87,7 +87,7 @@ class HomeOfferSheet extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           ClipRRect(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(JovxRadii.lg),
             child: SizedBox(
               height: 180,
               child: Stack(
@@ -96,32 +96,19 @@ class HomeOfferSheet extends StatelessWidget {
                   HomeOfferImage(url: offer.imageUrl),
                   if (offer.discountPercent > 0 || offer.outOfStock)
                     PositionedDirectional(
-                      top: 10,
-                      start: 10,
-                      end: 10,
+                      top: JovxSpacing.xs,
+                      start: JovxSpacing.xs,
+                      end: JovxSpacing.xs,
                       child: Wrap(
                         spacing: 6,
                         runSpacing: 6,
                         children: [
                           if (offer.discountPercent > 0)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 11,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: homeCardGold,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Text(
-                                '${offer.discountPercent}%',
-                                textDirection: TextDirection.ltr,
-                                style: const TextStyle(
-                                  color: homeCardForest,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 17,
-                                ),
-                              ),
+                            ProductBadge(
+                              label: '${offer.discountPercent}%',
+                              background: JovxColors.brandGold,
+                              foreground: JovxColors.onBrandGold,
+                              ltr: true,
                             ),
                           if (offer.outOfStock)
                             const ProductBadge.outOfStock(
@@ -134,58 +121,20 @@ class HomeOfferSheet extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 14),
-          if (from.isNotEmpty)
-            Text(
-              from,
-              style: const TextStyle(color: JovxColors.gray, fontSize: 13),
-            ),
-          const SizedBox(height: 2),
-          Text(
-            offer.name,
-            style: const TextStyle(
-              color: homeCardForest,
-              fontWeight: FontWeight.w700,
-              fontSize: 20,
-            ),
-          ),
+          const SizedBox(height: JovxSpacing.md),
+          ProductHeadline(offer: offer),
           if (offer.description.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(offer.description, style: const TextStyle(height: 1.5)),
-          ],
-          const SizedBox(height: 12),
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.end,
-            spacing: 10,
-            children: [
-              Text(
-                storeMoney(offer.memberPrice),
-                style: const TextStyle(
-                  color: homeCardForest,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 24,
-                ),
-              ),
-              if (offer.price > offer.memberPrice)
-                Text(
-                  storeMoney(offer.price),
-                  style: const TextStyle(
-                    color: JovxColors.gray,
-                    decoration: TextDecoration.lineThrough,
-                    fontSize: 14,
-                  ),
-                ),
-            ],
-          ),
-          if (productBenefitLine(offer) case final benefit?) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: JovxSpacing.sm),
+            // The page behind «احصل عليه» has all of it.
             Text(
-              benefit,
-              style: const TextStyle(color: homeCardForest, fontSize: 14),
+              offer.description,
+              maxLines: onGetIt == null ? null : 3,
+              overflow: onGetIt == null ? null : TextOverflow.ellipsis,
+              style: JovxTypography.body,
             ),
           ],
           if (onGetIt != null || onShowStore != null) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: JovxSpacing.md),
             _buttons(context),
           ],
         ],
@@ -197,19 +146,12 @@ class HomeOfferSheet extends StatelessWidget {
   /// scale [_sideBySideMaxScale], one above the other for larger text. A label
   /// that does not fit its half wraps inside its button.
   Widget _buttons(BuildContext context) {
-    const shape = StadiumBorder();
-    const height = JovxComponentMetrics.buttonHeight;
     final getIt = onGetIt == null
         ? null
         : FilledButton(
             key: getItKey,
             onPressed: () => onGetIt!(context),
-            style: FilledButton.styleFrom(
-              backgroundColor: homeCardForest,
-              foregroundColor: homeCardCream,
-              shape: shape,
-              minimumSize: const Size(0, height),
-            ),
+            style: JovxButtonStyles.primary,
             child: const Text(
               JovxProductStrings.getIt,
               textAlign: TextAlign.center,
@@ -217,31 +159,29 @@ class HomeOfferSheet extends StatelessWidget {
           );
     final store = onShowStore == null
         ? null
-        : ShowStoreButton(
-            open: (_) => onShowStore!(context),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: homeCardForest,
-              side: const BorderSide(color: homeCardForest),
-              shape: shape,
-              minimumSize: const Size(0, height),
-            ),
-          );
+        : ShowStoreButton(open: (_) => onShowStore!(context));
     final buttons = [?getIt, ?store];
     if (buttons.length == 1) return buttons.single;
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
     if (scale > _sideBySideMaxScale) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [buttons.first, const SizedBox(height: 10), buttons.last],
+        children: [
+          buttons.first,
+          const SizedBox(height: JovxSpacing.xs),
+          buttons.last,
+        ],
       );
     }
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(child: buttons.first),
-        const SizedBox(width: 10),
-        Expanded(child: buttons.last),
-      ],
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: buttons.first),
+          const SizedBox(width: JovxSpacing.xs),
+          Expanded(child: buttons.last),
+        ],
+      ),
     );
   }
 }

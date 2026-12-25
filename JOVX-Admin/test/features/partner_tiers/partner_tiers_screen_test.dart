@@ -169,7 +169,7 @@ void main() {
 
   testWidgets('an empty server says so', (tester) async {
     await _pump(tester, const []);
-    expect(find.text('لا يوجد شركاء على الخادم الجديد بعد.'), findsOneWidget);
+    expect(find.text('لا يوجد شركاء بعد.'), findsOneWidget);
   });
 
   testWidgets('the tier page opens the ratings of this partner', (tester) async {

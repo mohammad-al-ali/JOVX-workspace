@@ -167,6 +167,7 @@ class ProductQuoteHttpTest {
     assertEquals(10, quote.path("discountPercent").asInt());
     assertEquals(200, quote.path("minimumPoints").asLong());
     assertEquals(200, quote.path("points").asLong(), "no points typed: the minimum");
+    assertEquals(200, quote.path("memberPoints").asLong(), "a regular partner's member earns the stored points");
     var rounded = ok(post("{\"priceAmount\":12345,\"memberPriceAmount\":null,\"points\":null}", token(owner, "PARTNER")));
     assertEquals(11_111, rounded.path("memberPriceAmount").asLong(), "half up, as when the product is saved");
     assertEquals(247, rounded.path("minimumPoints").asLong());

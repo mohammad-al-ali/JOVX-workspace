@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import '../../core/network/admin_api.dart';
 import '../../core/platform/admin_media_picker.dart';
 import '../../core/theme/admin_tokens.dart';
+import '../../core/utils/admin_numbers.dart';
 import '../../core/utils/admin_utils.dart';
 import '../../data/admin_repository.dart';
 import '../../widgets/admin_widgets.dart';
@@ -972,12 +973,12 @@ Future<bool> _showSubstitutionDialog(BuildContext context, AdminRepository repos
           onChanged: (value) => setLocal(() => productId = value ?? productId),
         ),
         const SizedBox(height: 8),
-        TextField(controller: qty, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'الكمية المقترحة')),
+        TextField(controller: qty, inputFormatters: const [AdminDecimalInputFormatter()], keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'الكمية المقترحة')),
       ]),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
         FilledButton(onPressed: () async {
-          final q = double.tryParse(qty.text.trim());
+          final q = parseAdminDecimal(qty.text);
           if (q == null || q <= 0) return;
           try {
             await repository.proposeGrocerySubstitution(s(item['id']), productId, q, reason: 'بديل أثناء التجهيز');
@@ -1010,7 +1011,7 @@ Future<bool> _showPackDialog(BuildContext context, AdminRepository repository, M
     builder: (context) => StatefulBuilder(builder: (context, setLocal) => AlertDialog(
       title: Text('تغليف ${s(order['order_number'])}'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: bags, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'عدد الأكياس')),
+        TextField(controller: bags, inputFormatters: const [AdminDigitsInputFormatter()], keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'عدد الأكياس')),
         CheckboxListTile(contentPadding: EdgeInsets.zero, value: quality, onChanged: (v) => setLocal(() => quality = v ?? false), title: const Text('فحص الجودة مكتمل')),
         CheckboxListTile(contentPadding: EdgeInsets.zero, value: cold, onChanged: (v) => setLocal(() => cold = v ?? false), title: const Text('المبردات محفوظة بشكل صحيح')),
         CheckboxListTile(contentPadding: EdgeInsets.zero, value: meat, onChanged: (v) => setLocal(() => meat = v ?? false), title: const Text('اللحوم/الفروج مفصولة')),
@@ -1661,12 +1662,12 @@ Future<bool> _showProductDialog(
                   onChanged: (value) => setLocal(() => unit = value ?? unit),
                 ),
                 const SizedBox(height: 8),
-                TextField(controller: step, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'خطوة الكمية')),
+                TextField(controller: step, inputFormatters: const [AdminDecimalInputFormatter()], keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'خطوة الكمية')),
                 const SizedBox(height: 8),
-                TextField(controller: reorder, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'حد إعادة الطلب')),
+                TextField(controller: reorder, inputFormatters: const [AdminDecimalInputFormatter()], keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'حد إعادة الطلب')),
                 if (saleType == 'weight') ...[
                   const SizedBox(height: 8),
-                  TextField(controller: tolerance, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'سماحية الوزن %')),
+                  TextField(controller: tolerance, inputFormatters: const [AdminDecimalInputFormatter()], keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'سماحية الوزن %')),
                 ],
                 const SizedBox(height: 8),
                 TextField(controller: description, minLines: 2, maxLines: 3, decoration: const InputDecoration(labelText: 'وصف مختصر')),
@@ -1706,7 +1707,19 @@ Future<bool> _showProductDialog(
             },
           ),
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('رجوع')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('حفظ')),
+          FilledButton(
+            key: const Key('grocery-product-save'),
+            onPressed: () {
+              // An empty field takes its default; a number that cannot be read is refused, never replaced by it.
+              if ([step, reorder, if (saleType == 'weight') tolerance]
+                  .any((c) => c.text.trim().isNotEmpty && parseAdminDecimal(c.text) == null)) {
+                showAdminSnack(context, 'تحقق من الأرقام. استخدم النقطة للكسور، مثل 0.5.', error: true);
+                return;
+              }
+              Navigator.pop(context, true);
+            },
+            child: const Text('حفظ'),
+          ),
         ],
       ),
     ),
@@ -1737,9 +1750,9 @@ Future<bool> _showProductDialog(
       'category_id': categoryId,
       'sale_type': saleType,
       'unit_code': unit,
-      'quantity_step': double.tryParse(step.text.trim()) ?? 1,
-      'weight_tolerance_percent': double.tryParse(tolerance.text.trim()) ?? 10,
-      'reorder_level': double.tryParse(reorder.text.trim()) ?? 0,
+      'quantity_step': parseAdminDecimal(step.text) ?? 1,
+      'weight_tolerance_percent': parseAdminDecimal(tolerance.text) ?? 10,
+      'reorder_level': parseAdminDecimal(reorder.text) ?? 0,
       'description_ar': description.text.trim(),
       'track_expiry': expiry,
       'perishable': perishable,

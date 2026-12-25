@@ -183,11 +183,18 @@ class EmptyState extends StatelessWidget {
       );
 }
 
+/// The confirm button of an action that stops, deletes or signs out.
+final adminDangerButton = FilledButton.styleFrom(
+  backgroundColor: AdminPalette.danger,
+  foregroundColor: AdminPalette.surface,
+);
+
 Future<bool> confirmAdmin(
   BuildContext context, {
   required String title,
   required String body,
   String confirm = 'تأكيد',
+  bool destructive = false,
 }) async {
   return await showDialog<bool>(
         context: context,
@@ -201,6 +208,7 @@ Future<bool> confirmAdmin(
               child: const Text('رجوع'),
             ),
             FilledButton(
+              style: destructive ? adminDangerButton : null,
               onPressed: () =>
                   Navigator.pop(context, true),
               child: Text(confirm),

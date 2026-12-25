@@ -53,7 +53,7 @@ void main() {
     // The system back button does not sign the partner out.
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('تسجيل الخروج؟'), findsNothing);
+    expect(find.text('هل أنت متأكد من تسجيل الخروج؟'), findsNothing);
     expect(repo.logouts, 0);
 
     // Account page from the top bar, then the sign-out button.
@@ -61,8 +61,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('partner-sign-out')));
     await tester.pumpAndSettle();
-    expect(find.text('تسجيل الخروج؟'), findsOneWidget);
-    await tester.tap(find.text('البقاء في التطبيق'));
+    expect(find.text('هل أنت متأكد من تسجيل الخروج؟'), findsOneWidget);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'إلغاء'));
     await tester.pumpAndSettle();
     expect(repo.logouts, 0);
 

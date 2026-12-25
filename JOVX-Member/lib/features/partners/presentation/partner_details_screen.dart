@@ -10,10 +10,10 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/app/jovx_controller.dart';
 import '../../../core/network/jovx_image_headers.dart';
 import '../../../core/design/jovx_colors.dart';
+import '../../../core/design/jovx_component_metrics.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_shadows.dart';
 import '../../../core/localization/jovx_partners_page_strings.dart';
-import '../../../core/localization/jovx_whatsapp_strings.dart';
 import '../../../core/storage/jovx_disk_image_cache.dart';
 import '../../../core/widgets/jovx_cached_network_image.dart';
 import '../../catalog/data/catalog_repository.dart';
@@ -40,6 +40,7 @@ import 'package:jovx_flutter_clean/core/utils/jovx_currency.dart';
 import '../../../core/design/jovx_spacing.dart';
 import '../../../core/widgets/jovx_empty_state.dart';
 import '../../../core/widgets/jovx_snack.dart';
+import '../../../core/widgets/jovx_whatsapp_button.dart';
 
 /// The tab a partner's page opens on.
 enum PartnerPageTab {
@@ -95,7 +96,7 @@ class PartnerDetailsScreen extends StatefulWidget {
   /// Replaces the OpenStreetMap tiles of the partner's map, in tests.
   final TileLayer? mapTiles;
 
-  /// Replaces opening a link outside the app (directions, call), in tests.
+  /// Replaces opening a link outside the app (the map link, call), in tests.
   final Future<bool> Function(Uri uri)? launchUri;
 
   /// The tab to open on. [PartnerPageTab.store] is taken once, as soon as the
@@ -556,7 +557,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   sliver: SliverToBoxAdapter(child: _hero(context, favorite)),
                 ),
-                // Call, WhatsApp and directions sit right under the partner,
+                // Call, WhatsApp and the map sit right under the partner,
                 // where "use my card" was; the card is the bottom bar's button.
                 if (_hasPrimaryReachActions)
                   SliverPadding(
@@ -754,14 +755,6 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
           context,
           visibleBranches.length == 1 ? 'الموقع' : 'الموقع والفروع',
           Icons.location_on_outlined,
-          trailing: _canShowOnMap
-              ? TextButton.icon(
-                  key: const Key('partner-show-on-map'),
-                  onPressed: _showOnMap,
-                  icon: const Icon(Icons.map_outlined, size: 18),
-                  label: const Text(JovxPartnersPageStrings.showOnMap),
-                )
-              : null,
         ),
         const SizedBox(height: 8),
         ...visibleBranches.map((branch) => _branchCard(context, branch)),
@@ -1230,22 +1223,6 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
   List<PartnerBranch> get _visibleBranches =>
       _placeBranches.where(_branchHasDisplayValue).toList();
 
-  /// The store directions go to: the nearest by the server's distance, or the
-  /// first when there is no distance; only stores with coordinates count.
-  DirectoryStore? _directionsStore() {
-    DirectoryStore? best;
-    for (final store in _springStores) {
-      if (!store.hasLocation) continue;
-      final nearer =
-          best == null ||
-          (store.distanceMeters != null &&
-              (best.distanceMeters == null ||
-                  store.distanceMeters! < best.distanceMeters!));
-      if (nearer) best = store;
-    }
-    return best;
-  }
-
   bool get _canShowOnMap => _springStores.any((store) => store.hasLocation);
 
   Future<void> _showOnMap() => showPartnersMap(
@@ -1277,6 +1254,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
   bool get _hasPrimaryReachActions =>
       partner.phone.trim().isNotEmpty ||
       _whatsappUri() != null ||
+      _canShowOnMap ||
       _preferredBranch() != null;
 
   /// The WhatsApp link of the page, or null for no button.
@@ -1300,7 +1278,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
 
   Widget _reachRow(BuildContext context) {
     final actions = <Widget>[];
-    final directionsBranch = _preferredBranch();
+    final mapBranch = _preferredBranch();
 
     if (partner.phone.trim().isNotEmpty) {
       actions.add(
@@ -1325,24 +1303,30 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
     if (whatsapp != null) {
       actions.add(
         Expanded(
-          child: _BottomReachAction(
-            icon: Icons.chat_outlined,
-            label: JovxWhatsappStrings.button,
-            emphasized: actions.isEmpty,
-            onTap: () => _launch(context, whatsapp),
+          child: SizedBox(
+            height: JovxComponentMetrics.compactButtonHeight,
+            child: JovxWhatsappButton(
+              compact: true,
+              onPressed: () => _launch(context, whatsapp),
+            ),
           ),
         ),
       );
     }
 
-    if (directionsBranch != null) {
+    // The map of the partner's stores; a partner whose stores have no
+    // coordinates is searched by its old branch in the maps app instead.
+    if (_canShowOnMap || mapBranch != null) {
       actions.add(
         Expanded(
           child: _BottomReachAction(
-            icon: Icons.directions_outlined,
-            label: 'الاتجاهات',
+            key: const Key('partner-show-on-map'),
+            icon: Icons.map_outlined,
+            label: JovxPartnersPageStrings.showOnMap,
             emphasized: actions.isEmpty,
-            onTap: () => _openDirections(context, directionsBranch),
+            onTap: () => _canShowOnMap || mapBranch == null
+                ? _showOnMap()
+                : _openDirections(context, mapBranch),
           ),
         ),
       );
@@ -1402,11 +1386,9 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
     );
   }
 
+  /// The old catalog's branch to search on the maps app, for a partner that has
+  /// no Spring store with coordinates.
   PartnerBranch? _preferredBranch() {
-    // The server's coordinates first; the old catalog's branch only when no
-    // Spring store of the partner has any.
-    final store = _directionsStore();
-    if (store != null) return _branchOfStore(store);
     final navigable = partner.branches.where(_branchCanNavigate).toList();
     if (navigable.isEmpty) return null;
 
@@ -1830,9 +1812,8 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
   Widget _sectionTitle(
     BuildContext context,
     String title,
-    IconData icon, {
-    Widget? trailing,
-  }) {
+    IconData icon,
+  ) {
     return Row(
       children: [
         Container(
@@ -1866,10 +1847,6 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
                 ),
           ),
         ),
-        if (trailing != null) ...[
-          const Spacer(),
-          Flexible(child: trailing),
-        ],
       ],
     );
   }
@@ -1970,6 +1947,7 @@ class _BottomReachAction extends StatelessWidget {
   final bool emphasized;
 
   const _BottomReachAction({
+    super.key,
     required this.icon,
     required this.label,
     required this.onTap,
@@ -1978,13 +1956,22 @@ class _BottomReachAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A narrow phone shrinks the words a little rather than cutting them.
+    final words = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        label,
+        maxLines: 1,
+        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+      ),
+    );
     return SizedBox(
-      height: 44,
+      height: JovxComponentMetrics.compactButtonHeight,
       child: emphasized
           ? FilledButton.icon(
               onPressed: onTap,
               style: FilledButton.styleFrom(
-                backgroundColor: JovxColors.evergreen,
+                backgroundColor: JovxColors.brandForest,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 shape: RoundedRectangleBorder(
@@ -1992,37 +1979,21 @@ class _BottomReachAction extends StatelessWidget {
                 ),
               ),
               icon: Icon(icon, size: 17),
-              label: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              label: words,
             )
           : OutlinedButton.icon(
               onPressed: onTap,
               style: OutlinedButton.styleFrom(
-                foregroundColor: JovxColors.evergreen,
+                foregroundColor: JovxColors.brandForest,
                 backgroundColor: JovxColors.white,
-                side: const BorderSide(color: JovxColors.lightGray),
+                side: const BorderSide(color: JovxColors.brandForest),
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(JovxRadii.md),
                 ),
               ),
               icon: Icon(icon, size: 17),
-              label: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              label: words,
             ),
     );
   }

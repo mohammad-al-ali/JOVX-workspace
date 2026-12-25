@@ -454,7 +454,8 @@ public class CatalogService {
       var pricing = pricing(r.priceAmount(), r.memberPriceAmount(), r.points(), partner);
       return new QuoteView(pricing.memberPriceAmount(),
           com.jovx.api.catalog.model.TopDiscounts.percent(pricing.priceAmount(), pricing.memberPriceAmount()),
-          pricing.minimumPoints(), pricing.points());
+          pricing.minimumPoints(), pricing.points(),
+          partner.tier().earnedPoints(pricing.points(), pricing.priceAmount()));
     });
   }
 

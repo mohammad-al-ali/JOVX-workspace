@@ -132,8 +132,8 @@ void main() {
       expect(repository.calls.where((c) => c.startsWith('create')), isEmpty);
 
       await tester.enterText(find.byKey(const Key('reward-editor-name')), 'سماعة');
-      await tester.enterText(find.byKey(const Key('reward-editor-price')), '100');
-      await tester.enterText(find.byKey(const Key('reward-editor-stock')), '4');
+      await tester.enterText(find.byKey(const Key('reward-editor-price')), '١٠٠');
+      await tester.enterText(find.byKey(const Key('reward-editor-stock')), '٤');
       await tester.enterText(find.byKey(const Key('reward-editor-place')), 'الفرع');
       await tester.tap(find.byKey(const Key('reward-editor-pick-image')));
       await tester.pumpAndSettle();

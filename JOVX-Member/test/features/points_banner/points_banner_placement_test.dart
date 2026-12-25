@@ -105,6 +105,33 @@ void main() {
     expect(find.byKey(PointsBannerSlot.buttonKey), findsNothing);
   });
 
+  testWidgets('points page: a refresh removes a banner that was hidden', (
+    tester,
+  ) async {
+    final banner = FakePointsBannerRepository(banner: sampleBanner);
+    await points(tester, HolderController(), banner);
+    banner.banner = null;
+    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.pumpAndSettle();
+    expect(banner.loads, 2);
+    expect(find.byKey(PointsBannerSlot.bannerKey), findsNothing);
+  });
+
+  testWidgets('store page: a refresh removes a banner that was hidden', (
+    tester,
+  ) async {
+    final banner = FakePointsBannerRepository(banner: sampleBanner);
+    await store(tester, HolderController(), banner);
+    banner.banner = null;
+    final refreshed = tester
+        .state<RefreshIndicatorState>(find.byType(RefreshIndicator))
+        .show();
+    await tester.pumpAndSettle();
+    await refreshed;
+    expect(banner.loads, 2);
+    expect(find.byKey(PointsBannerSlot.bannerKey), findsNothing);
+  });
+
   testWidgets('points page: a visitor never asks for the banner', (
     tester,
   ) async {

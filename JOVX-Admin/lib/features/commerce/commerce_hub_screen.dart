@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../core/focus/admin_focus.dart';
 import '../../core/access/admin_capabilities.dart';
@@ -5,6 +7,7 @@ import '../../core/access/admin_feature_visibility.dart';
 import '../../core/navigation/admin_destination.dart';
 import '../../core/theme/admin_tokens.dart';
 import '../../data/admin_repository.dart';
+import '../../widgets/admin_section_chips.dart';
 import '../partner_tiers/presentation/partner_tiers_screen.dart';
 import '../points_store/presentation/points_store_screen.dart';
 import '../points_store/presentation/points_store_strings.dart';
@@ -47,15 +50,24 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
   final videoKey = GlobalKey<AdsAdminScreenState>();
   final dailyKey = GlobalKey<DailyRewardsAdminScreenState>();
   final drawsKey = GlobalKey<RewardsAdminScreenState>();
+  final tiersKey = GlobalKey<PartnerTiersScreenState>();
+  final categoriesKey = GlobalKey<StoreCategoriesScreenState>();
+  final sponsoredKey = GlobalKey<SponsoredAdsAdminScreenState>();
   static const _points = 6,
       _sponsoredAds = 7,
       _rewardedVideos = 8,
       _dailyRewards = 9,
       _draws = 10;
 
-  /// Screens with unsaved edits stay alive while another chip is shown.
+  /// Screens with unsaved edits stay alive while another chip is shown, and
+  /// are not read again behind them.
   static const _keepsDrafts = [_points, _dailyRewards];
-  final _draftsBuilt = <int>{};
+
+  /// Screens that also stay alive: coming back shows what was there at once,
+  /// while a new read runs quietly.
+  static const _keepsContent = [0, 1, 4, 5, _sponsoredAds];
+  static const _kept = [..._keepsDrafts, ..._keepsContent];
+  final _built = <int>{};
   int selected = 0;
   bool focusApplied = false;
   /// The tab stays reachable while the authorities are unknown, to offer the retry.
@@ -71,6 +83,12 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
         await partnersKey.currentState?.load();
       case 1:
         await pointsStoreKey.currentState?.refresh();
+      case 4:
+        await tiersKey.currentState?.refresh();
+      case 5:
+        await categoriesKey.currentState?.refresh();
+      case _sponsoredAds:
+        await sponsoredKey.currentState?.refresh();
       case 3:
         await generalStoreKey.currentState?.load();
       case 2:
@@ -84,6 +102,13 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
       case _draws:
         await drawsKey.currentState?.refresh();
     }
+  }
+
+  void _select(int section) {
+    if (section == selected) return;
+    final again = _keepsContent.contains(section) && _built.contains(section);
+    setState(() => selected = section);
+    if (again) unawaited(refresh());
   }
 
   @override
@@ -139,14 +164,14 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
       return const Center(child: Text('لا توجد أدوات متجر متاحة لهذا الحساب.'));
     }
     if (!sections.containsKey(selected)) selected = sections.keys.first;
-    if (_keepsDrafts.contains(selected)) _draftsBuilt.add(selected);
+    if (_kept.contains(selected)) _built.add(selected);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Padding(
           padding: EdgeInsets.fromLTRB(16, 8, 16, 6),
           child: Text(
-            'إدارة المتجر',
+            CommerceHubStrings.title,
             style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.w800,
@@ -154,48 +179,23 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
             ),
           ),
         ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Row(
-            children: [
-              for (final entry in sections.entries)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 6),
-                  child: AdminFocusGlow(
-                    enabled:
-                        AdminFocusScope.of(
-                          context,
-                        )?.highlightsCommerce(entry.key) ??
-                        false,
-                    child: ChoiceChip(
-                      label: Text(entry.value),
-                      selected: selected == entry.key,
-                      showCheckmark: false,
-                      selectedColor: AdminPalette.forest,
-                      labelStyle: TextStyle(
-                        color: selected == entry.key
-                            ? AdminPalette.surface
-                            : AdminPalette.forest,
-                      ),
-                      onSelected: (_) => setState(() => selected = entry.key),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+        AdminSectionChips<int>(
+          sections: sections,
+          selected: selected,
+          onSelected: _select,
+          highlighted: (section) => focus?.highlightsCommerce(section) ?? false,
         ),
         Expanded(
           child: IndexedStack(
-            index: _keepsDrafts.indexOf(selected) + 1,
+            index: _kept.indexOf(selected) + 1,
             sizing: StackFit.expand,
             children: [
-              _keepsDrafts.contains(selected)
+              _kept.contains(selected)
                   ? const SizedBox.shrink()
                   : _section(selected),
-              for (final id in _keepsDrafts)
-                _draftsBuilt.contains(id)
-                    ? _section(id)
+              for (final id in _kept)
+                _built.contains(id)
+                    ? TickerMode(enabled: id == selected, child: _section(id))
                     : const SizedBox.shrink(),
             ],
           ),
@@ -210,8 +210,8 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
       repository: widget.repository,
       canReviewProducts: widget.capabilities.allows(AdminCapability.storeCatalog),
     ),
-    4 => const PartnerTiersScreen(),
-    5 => const StoreCategoriesScreen(),
+    4 => PartnerTiersScreen(key: tiersKey),
+    5 => StoreCategoriesScreen(key: categoriesKey),
     1 => PointsStoreScreen(
       key: pointsStoreKey,
       canManage: widget.capabilities.allows(AdminCapability.pointsStoreManage),
@@ -227,7 +227,7 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
       repository: widget.repository,
       role: widget.capabilities.role,
     ),
-    _sponsoredAds => const SponsoredAdsAdminScreen(),
+    _sponsoredAds => SponsoredAdsAdminScreen(key: sponsoredKey),
     _points => AdminRewardsFocus(
       child: PointsControlScreen(
         key: pointsKey,

@@ -21,19 +21,24 @@ public final class PointsBannerDtos {
       @Schema(types = {"string", "null"}) String text,
       @Schema(types = {"string", "null"}) String imageUrl) {}
 
-  /** Replaces the texts and the switch; the image has its own calls. */
+  /** Replaces the texts, the switch and the audience (left out or null: unchanged); the image has its own calls. */
   public record SavePointsBannerRequest(
       @Size(max = MAX_AS_SENT) String title,
       @Size(max = MAX_AS_SENT) String text,
-      @NotNull Boolean enabled) {}
+      @NotNull Boolean enabled,
+      @Size(max = 16) @Schema(allowableValues = {"ALL", "HOLDER", "FAMILY"}) String audience) {}
 
-  /** What administration edits: title and text are empty strings until the first save. */
+  /**
+   * What administration edits: title and text are empty strings until the first save. audience is always sent, but not
+   * listed as required: the Admin app must also read a server that does not know it yet.
+   */
   @Schema(requiredProperties = {"title", "text", "enabled", "visible", "updatedAt"})
   public record AdminPointsBanner(
       String title,
       String text,
       @Schema(types = {"string", "null"}) String imageUrl,
       boolean enabled,
+      @Schema(allowableValues = {"ALL", "HOLDER", "FAMILY"}) String audience,
       boolean visible,
       Instant updatedAt,
       @Schema(types = {"string", "null"}, format = "uuid") UUID updatedBy) {}

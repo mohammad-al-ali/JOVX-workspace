@@ -7,7 +7,6 @@ import '../../partners/presentation/jovx_partner_card.dart';
 import '../../partners/presentation/partner_favorite.dart';
 import '../../partners/presentation/partner_favourites_controller.dart';
 import 'home_featured_partners_controller.dart';
-import 'home_redesign_widgets.dart';
 import 'home_snap_strip.dart';
 import 'home_v3_widgets.dart';
 
@@ -66,20 +65,9 @@ class HomeFeaturedPartnersSection extends StatelessWidget {
           HomeV3SectionTitle(
             title: 'شركاء مميزون',
             icon: Icons.workspace_premium_outlined,
-            trailing: TextButton(
+            trailing: HomeSeeAllLink(
               key: const Key('home-featured-all'),
               onPressed: onSeeAll,
-              style: TextButton.styleFrom(
-                foregroundColor: homeCardForest,
-                visualDensity: VisualDensity.compact,
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('عرض الكل'),
-                  Icon(Icons.chevron_left, size: 18),
-                ],
-              ),
             ),
           ),
           const SizedBox(height: 10),

@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_typography.dart';
 import '../../../core/localization/jovx_partner_catalog_strings.dart';
 import '../../../core/platform/native_image_picker.dart';
+import '../../../core/utils/jovx_digits_input.dart';
 import '../../../core/utils/jovx_currency.dart';
 import '../../../core/widgets/jovx_cached_network_image.dart';
 import '../../../core/widgets/jovx_error_state.dart';
@@ -193,10 +193,28 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
       final before = _product;
       if (before == null) {
         await widget.controller.create(_requestId, draft);
-      } else {
-        await widget.controller.update(before, draft);
+        if (mounted) Navigator.pop(context, JovxPartnerCatalogStrings.savedForReview);
+        return;
       }
-      if (mounted) Navigator.pop(context, JovxPartnerCatalogStrings.savedForReview);
+      final after = await widget.controller.update(before, draft);
+      if (!mounted) return;
+      // The server sends a product back to review only when something the administration reviews changed.
+      if (after.review == PartnerReviewStatus.rejected) {
+        setState(() {
+          _product = after;
+          _busy = false;
+          _error = after.stock == before.stock
+              ? JovxPartnerCatalogStrings.resubmitUnchanged
+              : JovxPartnerCatalogStrings.resubmitStockOnly;
+        });
+        return;
+      }
+      Navigator.pop(
+        context,
+        after.review == PartnerReviewStatus.pending
+            ? JovxPartnerCatalogStrings.savedForReview
+            : JovxPartnerCatalogStrings.saved,
+      );
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -264,7 +282,7 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
     controller: c,
     enabled: !_busy,
     keyboardType: TextInputType.number,
-    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+    inputFormatters: [const JovxDigitsInputFormatter()],
     textDirection: TextDirection.ltr,
     decoration: _deco(label, helper: helper, error: error),
   );
@@ -373,6 +391,17 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
           : ListView(
               padding: EdgeInsets.fromLTRB(16, 16, 16, 24 + MediaQuery.paddingOf(context).bottom),
               children: [
+                if (product != null && product.review == PartnerReviewStatus.rejected && product.reviewReason.isNotEmpty)
+                  Container(
+                    key: const Key('product-reject-reason'),
+                    margin: const EdgeInsets.only(bottom: 14),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: JovxColors.errorSoft, borderRadius: BorderRadius.circular(JovxRadii.md)),
+                    child: Text(
+                      JovxPartnerCatalogStrings.reason(product.reviewReason),
+                      style: JovxTypography.body.copyWith(color: JovxColors.error),
+                    ),
+                  ),
                 if (widget.product != null)
                   Container(
                     margin: const EdgeInsets.only(bottom: 14),
@@ -445,6 +474,14 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
                       : JovxPartnerCatalogStrings.pointsHelp(JovxCurrency.format(_minPoints!)),
                   error: (_checked || _pointsEdited) && _minPoints != null ? _pointsError : null,
                 ),
+                if ((_quote?.memberPoints ?? 0) > (_quote?.points ?? 0)) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    JovxPartnerCatalogStrings.pointsEarned(JovxCurrency.format(_quote!.memberPoints!)),
+                    key: const Key('product-points-earned'),
+                    style: JovxTypography.caption.copyWith(color: JovxColors.evergreen, fontWeight: FontWeight.w700),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 SwitchListTile(
                   key: const Key('product-track-stock'),

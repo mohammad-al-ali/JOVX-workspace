@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../data/admin_repository.dart';
 import '../../core/utils/admin_utils.dart';
+import '../../core/theme/admin_tokens.dart';
+import '../../widgets/admin_load_problem.dart';
 import 'partner_wallet_screen.dart';
 
 class FrozenPointsScreen extends StatefulWidget {
@@ -32,12 +34,15 @@ class _FrozenPointsScreenState extends State<FrozenPointsScreen> {
         query: const {'sales': '1', 'frozen': '1'},
       );
       if (mounted) setState(() => data = next);
-    } catch (_) {
-      if (mounted)
+    } catch (e) {
+      if (mounted) {
         setState(
-          () =>
-              error = 'تعذر تحميل الأرصدة. هذه الصفحة متاحة للإدارة والمالية.',
+          () => error = adminLoadFailure(
+            e,
+            'تعذر تحميل الأرصدة. هذه الصفحة متاحة للإدارة والمالية.',
+          ),
         );
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -54,11 +59,15 @@ class _FrozenPointsScreenState extends State<FrozenPointsScreen> {
         ),
       ],
     ),
-    body: ListView(
+    body: data == null
+        ? (error.isEmpty || busy
+              ? const Center(child: CircularProgressIndicator())
+              : AdminLoadProblem(message: error, onRetry: load))
+        : ListView(
       padding: const EdgeInsets.all(16),
       children: [
         if (busy) const LinearProgressIndicator(),
-        if (error.isNotEmpty) Text(error),
+        if (error.isNotEmpty) Text(error, style: const TextStyle(color: AdminPalette.danger)),
         const Text(
           'التوقف يجمّد استخدام الرصيد ولا يحذفه. يعود الاستخدام بعد إعادة تفعيل الحساب والعضوية. نقاط الزبائن لا تُسترجع للشركاء.',
         ),

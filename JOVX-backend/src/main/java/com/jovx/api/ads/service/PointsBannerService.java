@@ -1,6 +1,7 @@
 package com.jovx.api.ads.service;
 
 import com.jovx.api.ads.dto.PointsBannerDtos.*;
+import com.jovx.api.ads.model.PointsBannerModels.Audience;
 import com.jovx.api.ads.model.PointsBannerModels.PointsBanner;
 import com.jovx.api.ads.model.PointsBannerRules;
 import com.jovx.api.ads.repository.PointsBannerRepository;
@@ -54,10 +55,13 @@ public class PointsBannerService {
 
   // ---- member ----
 
-  /** What members see; visible is false (and nothing else is given) when the banner is off or not yet written. */
-  public MemberPointsBanner forMembers() {
+  /**
+   * What a card holder or a family member sees; visible is false (and nothing else is given) when the banner is off,
+   * not yet written, or meant for the other one.
+   */
+  public MemberPointsBanner forMembers(boolean familyMember) {
     var banner = repository.find();
-    if (!banner.visible()) return new MemberPointsBanner(false, null, null, null);
+    if (!banner.visibleTo(familyMember)) return new MemberPointsBanner(false, null, null, null);
     return new MemberPointsBanner(true, banner.title(), banner.text(), imageUrl(banner));
   }
 
@@ -70,18 +74,23 @@ public class PointsBannerService {
     });
   }
 
-  /** Replaces the title, the text and the switch. An enabled banner needs both texts (400 INVALID_POINTS_BANNER). */
+  /**
+   * Replaces the title, the text, the switch and the audience; a request without an audience keeps the stored one. An
+   * enabled banner needs both texts (400 INVALID_POINTS_BANNER).
+   */
   public AdminPointsBanner save(UUID actor, UUID sid, SavePointsBannerRequest r) {
     String title = PointsBannerRules.normalized(r.title()), text = PointsBannerRules.normalized(r.text());
     if (!PointsBannerRules.fits(title, PointsBannerRules.MAX_TITLE)) throw fail(Kind.INVALID, "INVALID_POINTS_BANNER_TITLE");
     if (!PointsBannerRules.fits(text, PointsBannerRules.MAX_TEXT)) throw fail(Kind.INVALID, "INVALID_POINTS_BANNER_TEXT");
     boolean enabled = Boolean.TRUE.equals(r.enabled());
     if (enabled && (title.isEmpty() || text.isEmpty())) throw fail(Kind.INVALID, "INVALID_POINTS_BANNER");
+    Audience asked = r.audience() == null ? null
+        : Audience.of(r.audience()).orElseThrow(() -> fail(Kind.INVALID, "INVALID_POINTS_BANNER_AUDIENCE"));
     return tx.execute(s -> {
       admin.require(actor, sid, PERMISSION);
-      repository.lock();
+      var current = repository.lock();
       var now = clock.instant();
-      repository.save(title, text, enabled, actor, now);
+      repository.save(title, text, enabled, asked == null ? current.audience() : asked, actor, now);
       repository.audit(actor, enabled ? "BANNER_SAVED_ON" : "BANNER_SAVED_OFF", now);
       return view(repository.find());
     });
@@ -158,8 +167,8 @@ public class PointsBannerService {
   }
 
   private AdminPointsBanner view(PointsBanner b) {
-    return new AdminPointsBanner(b.title(), b.text(), imageUrl(b), b.enabled(), b.visible(), b.updatedAt(),
-        b.updatedBy());
+    return new AdminPointsBanner(b.title(), b.text(), imageUrl(b), b.enabled(), b.audience().name(), b.visible(),
+        b.updatedAt(), b.updatedBy());
   }
 
   private String imageUrl(PointsBanner b) {

@@ -6,6 +6,7 @@ import '../../core/network/admin_api.dart';
 import '../../core/utils/admin_utils.dart';
 import '../../data/admin_repository.dart';
 import '../../widgets/admin_widgets.dart';
+import '../../widgets/admin_load_problem.dart';
 import 'source_records_screen.dart';
 
 /// Picks a partner whose recorded activity to review. The records still sit in
@@ -81,10 +82,7 @@ class _LegacyPartnerRecordsPickerState extends State<LegacyPartnerRecordsPicker>
           ),
           if (loading) const LinearProgressIndicator(),
           if (error.isNotEmpty)
-            Column(children: [
-              Text(error),
-              TextButton(onPressed: loading ? null : load, child: const Text('إعادة المحاولة')),
-            ]),
+            AdminLoadProblem(message: error, onRetry: loading ? null : load),
           if (!loading && error.isEmpty && rows.isEmpty) const EmptyState('لا توجد نتائج مطابقة'),
           for (final partner in rows)
             Card(

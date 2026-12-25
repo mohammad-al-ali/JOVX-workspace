@@ -313,6 +313,9 @@ bool isDefinitiveSessionFailure(AdminApiException error) => const {
   'ADMIN_ACCESS_DENIED', 'ADMIN_IDENTITY_MISMATCH',
 }.contains(error.code);
 
+/// A screen that still asks the old server, where nobody is signed in any more.
+const adminScreenNotMovedText = 'هذه الشاشة لم تُنقل إلى الخادم الجديد بعد.';
+
 String adminErrorText(AdminApiException error) {
   return switch (error.code) {
     'invalid_credentials' ||
@@ -348,7 +351,7 @@ String adminErrorText(AdminApiException error) {
     'INVALID_SESSION' => 'انتهت جلسة الإدارة. سجّل الدخول من جديد.',
     // Sign-in moved to the Spring server (2026-12-04): a legacy function has
     // no session any more until its screen migrates.
-    'AUTH_REQUIRED' => 'هذه الشاشة لم تُنقل إلى الخادم الجديد بعد.',
+    'AUTH_REQUIRED' => adminScreenNotMovedText,
     'NETWORK_TIMEOUT' => 'انتهت مهلة الاتصال. حاول مرة أخرى.',
     'NETWORK_ERROR' => 'تعذر الاتصال بالشبكة.',
     'JOVX_HANDOFF_CODE_REQUIRED' || 'JOVX_HANDOFF_PROOF_REQUIRED' =>

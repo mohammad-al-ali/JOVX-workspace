@@ -63,6 +63,8 @@ class _MemberLocationScreenState extends State<MemberLocationScreen> {
       body: JovxMemberLocationStrings.deleteBody,
       confirmText: JovxMemberLocationStrings.deleteConfirm,
       cancelText: JovxMemberLocationStrings.back,
+      icon: Icons.location_off_outlined,
+      destructive: true,
     );
     if (!agreed || !mounted) return;
     try {

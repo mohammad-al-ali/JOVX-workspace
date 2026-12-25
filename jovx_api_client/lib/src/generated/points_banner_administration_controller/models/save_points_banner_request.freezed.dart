@@ -27,20 +27,20 @@ $SavePointsBannerRequestCopyWith<SavePointsBannerRequest> get copyWith => _$Save
 @override
 bool operator ==(Object other) {
   final _this = this as SavePointsBannerRequest;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SavePointsBannerRequest&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.enabled, _this.enabled) || other.enabled == _this.enabled)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SavePointsBannerRequest&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.enabled, _this.enabled) || other.enabled == _this.enabled)&&(identical(other.audience, _this.audience) || other.audience == _this.audience)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
 }
 
 
 @override
 int get hashCode {
   final _this = this as SavePointsBannerRequest;
-  return Object.hash(runtimeType,_this.title,_this.text,_this.enabled,const DeepCollectionEquality().hash(_this.additionalProperties));
+  return Object.hash(runtimeType,_this.title,_this.text,_this.enabled,_this.audience,const DeepCollectionEquality().hash(_this.additionalProperties));
 }
 
 @override
 String toString() {
   final _this = this as SavePointsBannerRequest;
-  return 'SavePointsBannerRequest(title: ${_this.title}, text: ${_this.text}, enabled: ${_this.enabled}, additionalProperties: ${_this.additionalProperties})';
+  return 'SavePointsBannerRequest(title: ${_this.title}, text: ${_this.text}, enabled: ${_this.enabled}, audience: ${_this.audience}, additionalProperties: ${_this.additionalProperties})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $SavePointsBannerRequestCopyWith<$Res>  {
   factory $SavePointsBannerRequestCopyWith(SavePointsBannerRequest value, $Res Function(SavePointsBannerRequest) _then) = _$SavePointsBannerRequestCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(disallowNullValue: true, includeIfNull: false) String? title,@JsonKey(disallowNullValue: true, includeIfNull: false) String? text,@JsonKey(required: true, disallowNullValue: true) bool enabled,@JsonKey(readValue: SavePointsBannerRequest._extras, fromJson: SavePointsBannerRequest._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
+@JsonKey(disallowNullValue: true, includeIfNull: false) String? title,@JsonKey(disallowNullValue: true, includeIfNull: false) String? text,@JsonKey(required: true, disallowNullValue: true) bool enabled,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: SavePointsBannerRequest._read_audience, toJson: SavePointsBannerRequest._write_audience) SavePointsBannerRequestAudience? audience,@JsonKey(readValue: SavePointsBannerRequest._extras, fromJson: SavePointsBannerRequest._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
 });
 
 
@@ -68,12 +68,13 @@ class _$SavePointsBannerRequestCopyWithImpl<$Res>
 
 /// Create a copy of SavePointsBannerRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? title = freezed,Object? text = freezed,Object? enabled = null,Object? additionalProperties = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? title = freezed,Object? text = freezed,Object? enabled = null,Object? audience = freezed,Object? additionalProperties = null,}) {
   return _then(SavePointsBannerRequest(
 title: freezed == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String?,text: freezed == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
 as String?,enabled: null == enabled ? _self.enabled : enabled // ignore: cast_nullable_to_non_nullable
-as bool,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
+as bool,audience: freezed == audience ? _self.audience : audience // ignore: cast_nullable_to_non_nullable
+as SavePointsBannerRequestAudience?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>,
   ));
 }

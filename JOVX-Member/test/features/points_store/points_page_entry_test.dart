@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jovx_flutter_clean/core/localization/jovx_points_store_strings.dart';
 import 'package:jovx_flutter_clean/features/points/data/points_repository.dart';
 import 'package:jovx_flutter_clean/features/points/domain/points_models.dart';
 import 'package:jovx_flutter_clean/features/points/presentation/points_screen.dart';
@@ -61,6 +62,12 @@ void main() {
     await tester.tap(find.byKey(const Key('points-open-reservations')));
     await tester.pumpAndSettle();
     expect(find.byType(MyReservationsScreen), findsOneWidget);
+  });
+
+  testWidgets('the page is named for the points, and the store only once, on its row', (tester) async {
+    await mount(tester, HolderController());
+    expect(find.text(JovxPointsStoreStrings.pointsPageTitle), findsOneWidget);
+    expect(find.text(JovxPointsStoreStrings.title), findsOneWidget);
   });
 
   testWidgets('a family member can open the points store but has no حجوزاتي', (tester) async {

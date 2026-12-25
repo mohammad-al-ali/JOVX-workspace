@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_typography.dart';
+import '../../../core/localization/jovx_partner_employees_strings.dart';
 import '../../../core/localization/jovx_partner_home_strings.dart';
 import '../../../core/localization/jovx_partner_store_strings.dart';
 import '../../../core/widgets/jovx_member_bar.dart';
@@ -10,7 +11,7 @@ import 'partner_home_controller.dart';
 
 /// The partner's account page: who is signed in, the owner's way into «متجري», and sign-out.
 class PartnerAccountScreen extends StatelessWidget {
-  const PartnerAccountScreen({super.key, required this.controller, required this.onSignOut, required this.signingOut, this.onOpenStore, this.onOpenStats, this.onOpenContactPhone, this.onOpenRatings});
+  const PartnerAccountScreen({super.key, required this.controller, required this.onSignOut, required this.signingOut, this.onOpenStore, this.onOpenStats, this.onOpenContactPhone, this.onOpenRatings, this.onOpenEmployees});
 
   final PartnerHomeController controller;
   final VoidCallback onSignOut;
@@ -23,6 +24,9 @@ class PartnerAccountScreen extends StatelessWidget {
   /// The contact phone members open on WhatsApp; the owner only (the server refuses others).
   final VoidCallback? onOpenContactPhone;
   final VoidCallback? onOpenRatings;
+
+  /// Employees and permissions; the owner only (the server refuses others).
+  final VoidCallback? onOpenEmployees;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -110,6 +114,10 @@ class PartnerAccountScreen extends StatelessWidget {
                   onTap: onOpenStats,
                 ),
               ),
+            ],
+            if (onOpenEmployees != null && (header?.owner ?? false)) ...[
+              const SizedBox(height: 12),
+              _Entry(key: const Key('partner-open-employees'), icon: Icons.group_outlined, title: JovxPartnerEmployeesStrings.title, subtitle: JovxPartnerEmployeesStrings.entrySubtitle, onTap: onOpenEmployees),
             ],
             if (onOpenContactPhone != null && (header?.owner ?? false)) ...[
               const SizedBox(height: 12),

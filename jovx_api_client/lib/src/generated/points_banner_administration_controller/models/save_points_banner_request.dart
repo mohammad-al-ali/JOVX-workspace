@@ -2,6 +2,8 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'save_points_banner_request_audience.dart';
+
 part 'save_points_banner_request.freezed.dart';
 part 'save_points_banner_request.g.dart';
 
@@ -19,17 +21,29 @@ class const SavePointsBannerRequest({
   @JsonKey(required: true, disallowNullValue: true) required final bool enabled,
 
   @JsonKey(
+    disallowNullValue: true,
+    includeIfNull: false,
+    fromJson: SavePointsBannerRequest._read_audience,
+    toJson: SavePointsBannerRequest._write_audience,
+  )
+  final SavePointsBannerRequestAudience? audience,
+
+  @JsonKey(
     readValue: SavePointsBannerRequest._extras,
     fromJson: SavePointsBannerRequest._readExtras,
     includeToJson: false,
   )
   final Map<String, Object?> additionalProperties = const {},
 }) with _$SavePointsBannerRequest {
-  static const _knownKeys = <String>{"title", "text", "enabled"};
+  static const _knownKeys = <String>{"title", "text", "enabled", "audience"};
 
   factory SavePointsBannerRequest.fromJson(Map<String, Object?> json) =>
       _$SavePointsBannerRequestFromJson(json);
 
+  static SavePointsBannerRequestAudience? _read_audience(Object? value) =>
+      value == null ? null : SavePointsBannerRequestAudience.fromJson(value);
+  static Object? _write_audience(SavePointsBannerRequestAudience? value) =>
+      value?.toJson();
   static Object? _extras(Map<Object?, Object?> map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,

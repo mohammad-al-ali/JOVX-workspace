@@ -24,6 +24,7 @@ final class ApiPointsBannerRepository implements PointsBannerRepository {
     required String title,
     required String text,
     required bool enabled,
+    PointsBannerAudience? audience,
   }) => _call(
     () async => _banner(
       await _admin.savePointsBanner(
@@ -31,6 +32,9 @@ final class ApiPointsBannerRepository implements PointsBannerRepository {
           title: title.trim(),
           text: text.trim(),
           enabled: enabled,
+          audience: audience == null
+              ? null
+              : SavePointsBannerRequestAudience.fromJson(_wire[audience]),
         ),
       ),
     ),
@@ -58,11 +62,25 @@ final class ApiPointsBannerRepository implements PointsBannerRepository {
   Future<PointsBanner> removeImage() =>
       _call(() async => _banner(await _admin.removePointsBannerImage()));
 
+  static const _wire = {
+    PointsBannerAudience.everyone: 'ALL',
+    PointsBannerAudience.holder: 'HOLDER',
+    PointsBannerAudience.family: 'FAMILY',
+  };
+
+  static PointsBannerAudience? _audience(String? name) {
+    for (final entry in _wire.entries) {
+      if (entry.value == name) return entry.key;
+    }
+    return null;
+  }
+
   PointsBanner _banner(AdminPointsBanner view) => PointsBanner(
     title: view.title,
     text: view.text,
     imageUrl: _absolute(view.imageUrl),
     enabled: view.enabled,
+    audience: _audience(view.audience?.toJson()),
     visible: view.visible,
     updatedAt: view.updatedAt,
     updatedBy: view.updatedBy,

@@ -1,6 +1,7 @@
 import '../store/order_actions.dart';
 import 'package:flutter/material.dart';
 import '../../core/network/admin_api.dart';
+import '../../core/utils/admin_numbers.dart';
 import '../../core/utils/admin_utils.dart';
 import '../../data/admin_repository.dart';
 import '../../widgets/admin_widgets.dart';
@@ -99,6 +100,7 @@ class _GroceryWhatsAppCardState extends State<GroceryWhatsAppCard> {
                 ))
                   TextFormField(
                     controller: weights[s(item['id'])],
+                    inputFormatters: const [AdminDecimalInputFormatter()],
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
@@ -107,8 +109,8 @@ class _GroceryWhatsAppCardState extends State<GroceryWhatsAppCard> {
                           'الوزن الفعلي: ${s(item['product_name_snapshot'])} (${s(item['unit_code'])})',
                     ),
                     validator: (value) {
-                      final qty = double.tryParse(value?.trim() ?? '');
-                      return qty == null || !qty.isFinite || qty <= 0
+                      final qty = parseAdminDecimal(value ?? '');
+                      return qty == null || qty <= 0
                           ? 'أدخل الوزن الفعلي'
                           : null;
                     },
@@ -133,7 +135,7 @@ class _GroceryWhatsAppCardState extends State<GroceryWhatsAppCard> {
     );
     final quantities = <String, dynamic>{
       for (final entry in weights.entries)
-        entry.key: double.tryParse(entry.value.text.trim()),
+        entry.key: parseAdminDecimal(entry.value.text),
     };
     // Dialog route can still be animating; controllers remain valid until next frame.
     WidgetsBinding.instance.addPostFrameCallback((_) {

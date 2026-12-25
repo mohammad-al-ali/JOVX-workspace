@@ -377,9 +377,6 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
                       if (_familySectionRelevant(member)) ...[
                         const SizedBox(height: 18),
                         FamilyOverviewCard(
-                          memberName: member.name,
-                          memberStatus: member.status,
-                          holderPoints: widget.controller.pointsBalance,
                           overview: familyOverview,
                           loading: familyLoading,
                           error: familyError,
@@ -702,21 +699,16 @@ class _QrPanel extends StatelessWidget {
   }
 }
 
+/// The holder's family members, without the holder, each with the points his
+/// own purchases earned.
 class FamilyOverviewCard extends StatelessWidget {
-  final String memberName;
-  final String memberStatus;
-
-  /// The holder's own current balance, shown under «أساسي».
-  final int holderPoints;
   final FamilyOverview? overview;
   final bool loading;
   final String error;
   final VoidCallback onManage;
 
   const FamilyOverviewCard({
-    required this.memberName,
-    required this.memberStatus,
-    required this.holderPoints,
+    super.key,
     required this.overview,
     required this.loading,
     required this.error,
@@ -768,6 +760,8 @@ class FamilyOverviewCard extends StatelessWidget {
           ] else if (people.isNotEmpty) ...[
             const SizedBox(height: 8),
             Row(
+              // A member without a points line stays level with the others.
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (final person in people.take(5))
                   Expanded(child: _FamilyPersonTile(person: person)),
@@ -795,58 +789,19 @@ class FamilyOverviewCard extends StatelessWidget {
     );
   }
 
-  List<_FamilyPerson> _people() {
-    final result = <_FamilyPerson>[
-      _FamilyPerson(
-        name: memberName.trim().isEmpty
-            ? JovxFamilyStrings.cardHolderFallback
-            : memberName,
-        status: memberStatus,
-        primary: true,
-        points: holderPoints,
-      ),
-    ];
-    for (final account in overview?.accounts ?? const <FamilyAccount>[]) {
-      final name = account.name.trim();
-      if (name.isEmpty) continue;
-      result.add(
-        _FamilyPerson(
-          name: name,
-          status: 'active',
-          primary: false,
-          points: account.pointsEarned,
-        ),
-      );
-    }
-    return result;
-  }
-}
-
-class _FamilyPerson {
-  final String name;
-  final String status;
-  final bool primary;
-
-  /// Null when the server did not say: nothing is shown rather than 0.
-  final int? points;
-
-  const _FamilyPerson({
-    required this.name,
-    required this.status,
-    required this.primary,
-    this.points,
-  });
+  List<FamilyAccount> _people() => [
+    for (final account in overview?.accounts ?? const <FamilyAccount>[])
+      if (account.name.trim().isNotEmpty) account,
+  ];
 }
 
 class _FamilyPersonTile extends StatelessWidget {
-  final _FamilyPerson person;
+  final FamilyAccount person;
 
   const _FamilyPersonTile({required this.person});
 
   @override
   Widget build(BuildContext context) {
-    final active =
-        person.status.trim().toLowerCase() == 'active' || person.primary;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2),
       child: Column(
@@ -859,10 +814,8 @@ class _FamilyPersonTile extends StatelessWidget {
               shape: BoxShape.circle,
               border: Border.all(color: JovxColors.mint, width: 1.5),
             ),
-            child: Icon(
-              person.primary
-                  ? Icons.person_rounded
-                  : Icons.person_outline_rounded,
+            child: const Icon(
+              Icons.person_outline_rounded,
               color: JovxColors.evergreen,
               size: 22,
             ),
@@ -879,29 +832,25 @@ class _FamilyPersonTile extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
             decoration: BoxDecoration(
-              color: active ? JovxColors.mintSoft : JovxColors.softGray,
+              color: JovxColors.mintSoft,
               borderRadius: BorderRadius.circular(JovxRadii.pill),
             ),
-            child: Text(
-              person.primary
-                  ? 'أساسي'
-                  : active
-                  ? 'مفعل'
-                  : 'معلق',
+            child: const Text(
+              JovxFamilyStrings.memberActive,
               maxLines: 1,
               style: TextStyle(
-                color: active ? JovxColors.evergreen : JovxColors.gray,
+                color: JovxColors.evergreen,
                 fontSize: 8.5,
                 fontWeight: FontWeight.w700,
               ),
             ),
           ),
-          if (person.points != null) ...[
+          if (person.pointsEarned != null) ...[
             const SizedBox(height: 3),
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
-                '${JovxCurrency.formatNumber(person.points!)} ${JovxFamilyStrings.pointsUnit}',
+                '${JovxCurrency.formatNumber(person.pointsEarned!)} ${JovxFamilyStrings.pointsUnit}',
                 key: const Key('card-family-points'),
                 maxLines: 1,
                 style: const TextStyle(

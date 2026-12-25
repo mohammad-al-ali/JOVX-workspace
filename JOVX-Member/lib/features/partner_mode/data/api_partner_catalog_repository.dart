@@ -37,6 +37,7 @@ final class ApiPartnerCatalogRepository implements PartnerCatalogRepository {
       discountPercent: q.discountPercent ?? 0,
       minimumPoints: q.minimumPoints ?? 0,
       points: q.points ?? 0,
+      memberPoints: q.memberPoints,
     );
   });
 
@@ -133,6 +134,7 @@ PartnerProduct productFromView(spring.ProductView p, {String? baseUrl}) {
     memberPrice: p.memberPriceAmount ?? 0,
     customMemberPrice: p.customMemberPrice ?? false,
     points: p.points ?? 0,
+    memberPoints: p.memberPoints ?? p.points ?? 0,
     minimumPoints: p.minimumPoints ?? 0,
     stockTracked: p.stockTracked ?? false,
     stock: p.stock,

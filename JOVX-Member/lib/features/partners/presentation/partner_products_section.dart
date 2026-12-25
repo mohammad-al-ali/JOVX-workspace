@@ -188,22 +188,14 @@ class _PartnerProductsSectionState extends State<PartnerProductsSection> {
           if (products.isNotEmpty)
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              sliver: SliverLayoutBuilder(
-                builder: (context, constraints) => SliverGrid(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) => JovxStoreProductCard(
-                      product: products[index],
-                      onOpen: () => showProductSheetInStore(
-                        context,
-                        products[index],
-                        controller: widget.controller,
-                      ),
-                    ),
-                    childCount: products.length,
-                  ),
-                  gridDelegate: storeProductGridDelegate(
+              sliver: StoreProductGrid(
+                products: products,
+                cardBuilder: (product) => JovxStoreProductCard(
+                  product: product,
+                  onOpen: () => showProductSheetInStore(
                     context,
-                    constraints.crossAxisExtent,
+                    product,
+                    controller: widget.controller,
                   ),
                 ),
               ),

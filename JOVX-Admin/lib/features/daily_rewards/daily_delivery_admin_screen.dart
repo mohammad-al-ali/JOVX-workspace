@@ -1,5 +1,6 @@
 import 'admin_prize_receipt_screen.dart';
 import 'package:flutter/material.dart';
+import '../../core/utils/admin_numbers.dart';
 import '../../data/admin_repository.dart';
 
 class DailyDeliveryAdminScreen extends StatefulWidget {
@@ -73,7 +74,7 @@ class _AssignPrizeDialogState extends State<_AssignPrizeDialog> {
   Widget build(BuildContext context)=>AlertDialog(title:const Text('جهة استلام الجائزة'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
     const Text('جهة التسليم: إدارة جوفاكس حصراً'),
     TextField(controller:address,decoration:const InputDecoration(labelText:'عنوان الاستلام بالتفصيل')),
-    TextField(controller:days,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'مهلة الاستلام بالأيام')),
+    TextField(controller:days,inputFormatters:const [AdminDigitsInputFormatter()],keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'مهلة الاستلام بالأيام')),
     if(error.isNotEmpty)Text(error),
   ])),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('إلغاء')),FilledButton(onPressed:(){final n=int.tryParse(days.text);if(address.text.trim().length<3||n==null||n<1||n>365){setState(()=>error='أدخل عنوان الإدارة ومهلة من 1 إلى 365 يوماً.');return;}Navigator.pop(context,{'pickup_address':address.text.trim(),'pickup_days':n});},child:const Text('حفظ وتفعيل الاستلام'))]);
 }

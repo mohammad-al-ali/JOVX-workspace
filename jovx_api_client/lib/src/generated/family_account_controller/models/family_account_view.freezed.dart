@@ -27,20 +27,20 @@ $FamilyAccountViewCopyWith<FamilyAccountView> get copyWith => _$FamilyAccountVie
 @override
 bool operator ==(Object other) {
   final _this = this as FamilyAccountView;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is FamilyAccountView&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.phone, _this.phone) || other.phone == _this.phone)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is FamilyAccountView&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.phone, _this.phone) || other.phone == _this.phone)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.pointsEarned, _this.pointsEarned) || other.pointsEarned == _this.pointsEarned)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
 }
 
 
 @override
 int get hashCode {
   final _this = this as FamilyAccountView;
-  return Object.hash(runtimeType,_this.id,_this.name,_this.phone,_this.createdAt,const DeepCollectionEquality().hash(_this.additionalProperties));
+  return Object.hash(runtimeType,_this.id,_this.name,_this.phone,_this.createdAt,_this.pointsEarned,const DeepCollectionEquality().hash(_this.additionalProperties));
 }
 
 @override
 String toString() {
   final _this = this as FamilyAccountView;
-  return 'FamilyAccountView(id: ${_this.id}, name: ${_this.name}, phone: ${_this.phone}, createdAt: ${_this.createdAt}, additionalProperties: ${_this.additionalProperties})';
+  return 'FamilyAccountView(id: ${_this.id}, name: ${_this.name}, phone: ${_this.phone}, createdAt: ${_this.createdAt}, pointsEarned: ${_this.pointsEarned}, additionalProperties: ${_this.additionalProperties})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $FamilyAccountViewCopyWith<$Res>  {
   factory $FamilyAccountViewCopyWith(FamilyAccountView value, $Res Function(FamilyAccountView) _then) = _$FamilyAccountViewCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(disallowNullValue: true, includeIfNull: false) String? id,@JsonKey(disallowNullValue: true, includeIfNull: false) String? name,@JsonKey(disallowNullValue: true, includeIfNull: false) String? phone,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: FamilyAccountView._read_createdAt, toJson: FamilyAccountView._write_createdAt) DateTime? createdAt,@JsonKey(readValue: FamilyAccountView._extras, fromJson: FamilyAccountView._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
+@JsonKey(disallowNullValue: true, includeIfNull: false) String? id,@JsonKey(disallowNullValue: true, includeIfNull: false) String? name,@JsonKey(disallowNullValue: true, includeIfNull: false) String? phone,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: FamilyAccountView._read_createdAt, toJson: FamilyAccountView._write_createdAt) DateTime? createdAt,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: FamilyAccountView._read_pointsEarned, toJson: FamilyAccountView._write_pointsEarned) int? pointsEarned,@JsonKey(readValue: FamilyAccountView._extras, fromJson: FamilyAccountView._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
 });
 
 
@@ -68,13 +68,14 @@ class _$FamilyAccountViewCopyWithImpl<$Res>
 
 /// Create a copy of FamilyAccountView
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = freezed,Object? name = freezed,Object? phone = freezed,Object? createdAt = freezed,Object? additionalProperties = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = freezed,Object? name = freezed,Object? phone = freezed,Object? createdAt = freezed,Object? pointsEarned = freezed,Object? additionalProperties = null,}) {
   return _then(FamilyAccountView(
 id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String?,name: freezed == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String?,phone: freezed == phone ? _self.phone : phone // ignore: cast_nullable_to_non_nullable
 as String?,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
-as DateTime?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
+as DateTime?,pointsEarned: freezed == pointsEarned ? _self.pointsEarned : pointsEarned // ignore: cast_nullable_to_non_nullable
+as int?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>,
   ));
 }

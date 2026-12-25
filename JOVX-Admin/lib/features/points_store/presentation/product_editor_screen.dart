@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/platform/admin_media_picker.dart';
+import '../../../core/utils/admin_numbers.dart';
 import '../../../widgets/admin_widgets.dart';
 import '../domain/points_store.dart';
 import 'points_store_strings.dart';
@@ -153,6 +154,7 @@ class _ProductEditorScreenState extends State<ProductEditorScreen> {
       minLines: lines,
       maxLines: lines,
       keyboardType: number ? TextInputType.number : TextInputType.text,
+      inputFormatters: number ? const [AdminDigitsInputFormatter()] : null,
       decoration: InputDecoration(labelText: label),
     ),
   );

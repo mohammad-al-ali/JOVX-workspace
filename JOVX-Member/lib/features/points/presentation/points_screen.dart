@@ -118,9 +118,13 @@ class _PointsScreenState extends State<PointsScreen>
   PointsViewState _view(PointsSnapshot data) =>
       PointsViewState(data, fresh: !refreshing && error.isEmpty);
 
+  /// Refreshes the member asked for; the banner loads again with each.
+  int _refreshes = 0;
+
   Future<void> load({bool refresh = false}) async {
     if (_requestRunning) return;
     _requestRunning = true;
+    if (refresh) _refreshes++;
     final generation = ++_loadGeneration;
     loading = snapshot == null;
     refreshing = true;
@@ -193,7 +197,7 @@ class _PointsScreenState extends State<PointsScreen>
 
     return Scaffold(
       appBar: JovxMemberBar(
-        title: 'متجر النقاط',
+        title: JovxPointsStoreStrings.pointsPageTitle,
         actions: [
           if (!_familyView) ...[
             IconButton(
@@ -244,6 +248,7 @@ class _PointsScreenState extends State<PointsScreen>
                     if (widget.controller?.loggedIn == true)
                       PointsBannerSlot(
                         familyMember: _familyView,
+                        refreshes: _refreshes,
                         repository: widget.bannerRepository,
                         cardContact: widget.cardContact,
                         openWhatsApp: widget.openWhatsApp,
@@ -292,8 +297,9 @@ class _PointsScreenState extends State<PointsScreen>
 
   Widget _pointsHero(PointsSnapshot data) {
     return PointsBalanceHeader(
-      title: 'متجر النقاط',
-      subtitle: _familyView ? null : 'حوّل نقاطك إلى مكافآت',
+      title: _familyView
+          ? JovxPointsStoreStrings.pointsPageTitle
+          : JovxPointsStoreStrings.pointsPageHeadline,
       label: 'رصيد نقاطي',
       balance: _number(data.balance),
       note: _familyView ? JovxFamilyStrings.pointsGoToHolder : null,

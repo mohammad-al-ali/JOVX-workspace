@@ -92,7 +92,7 @@ Future<void> _pump(
 }
 
 void main() {
-  testWidgets('call and directions sit under the partner, not at the bottom', (
+  testWidgets('call and the map sit under the partner, not at the bottom', (
     tester,
   ) async {
     await _pump(tester, _partner());
@@ -104,7 +104,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(of: row, matching: find.text('الاتجاهات')),
+      find.descendant(of: row, matching: find.text('الموقع')),
       findsOneWidget,
     );
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);

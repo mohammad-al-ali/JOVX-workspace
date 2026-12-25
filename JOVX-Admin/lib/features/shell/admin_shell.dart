@@ -11,6 +11,7 @@ import '../../core/navigation/admin_destination.dart';
 import '../../core/state/admin_overview_controller.dart';
 import '../../core/theme/admin_tokens.dart';
 import '../../data/admin_repository.dart';
+import '../../widgets/admin_widgets.dart';
 import '../commerce/commerce_hub_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../members/member_management_hub.dart';
@@ -245,12 +246,14 @@ class _AdminShellState extends State<AdminShell> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('تسجيل الخروج؟'),
+        content: const Text(AdminAccountStrings.logoutBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             child: const Text('رجوع'),
           ),
           FilledButton(
+            style: adminDangerButton,
             onPressed: () => Navigator.pop(context, true),
             child: const Text('تسجيل الخروج'),
           ),

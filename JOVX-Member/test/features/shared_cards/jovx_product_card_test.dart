@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jovx_flutter_clean/features/home/domain/home_offer.dart';
 import 'package:jovx_flutter_clean/features/store/presentation/jovx_product_card.dart';
+import 'package:jovx_flutter_clean/features/store/presentation/store_grid_layout.dart';
 import 'package:jovx_flutter_clean/features/store/presentation/store_widgets.dart'
     show storeMoney;
 
@@ -40,7 +42,61 @@ Future<void> _pump(
   );
 }
 
+HomeOffer _offer(String id, String name) => HomeOffer(
+  id: id,
+  name: name,
+  storeName: 'متجر',
+  price: 1000,
+  memberPrice: 900,
+  discountPercent: 10,
+  points: 9,
+);
+
 void main() {
+  testWidgets('a grid row is as tall as its longer name needs', (tester) async {
+    tester.view.physicalSize = const Size(390, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: CustomScrollView(
+              slivers: [
+                StoreProductGrid(
+                  products: [
+                    _offer('a', 'منتج'),
+                    _offer('b', 'منتج'),
+                    _offer('c', 'فيتامين سي 1000 ملغ عبوة كبيرة من ستين قرصاً'),
+                    _offer('d', 'منتج'),
+                    _offer('e', 'منتج'),
+                  ],
+                  cardBuilder: (product) => JovxProductCard(
+                    key: ValueKey(product.id),
+                    image: _image,
+                    seller: product.storeName,
+                    name: product.name,
+                    price: product.memberPrice,
+                    oldPrice: product.price,
+                    points: product.points,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    Size size(String id) => tester.getSize(find.byKey(ValueKey(id)));
+    expect(size('a'), size('b'));
+    expect(size('c'), size('d'));
+    expect(size('c').height, greaterThan(size('a').height));
+    // The odd one at the end keeps the width of the others.
+    expect(size('e'), size('a'));
+  });
+
   testWidgets('shows seller, name, prices, discount and points', (
     tester,
   ) async {

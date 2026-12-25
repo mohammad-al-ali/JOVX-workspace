@@ -265,7 +265,8 @@ void main() {
       await tester.pumpWidget(
         host(SavingsTransactionCard(row: _row('7', saved: 950))),
       );
-      expect(find.text('متجر 7'), findsWidgets);
+      // The branch has the store's own name: written once.
+      expect(find.text('متجر 7'), findsOneWidget);
       await tester.tap(find.byType(SavingsTransactionCard));
       await tester.pumpAndSettle();
       expect(find.text('قيمة الخصم'), findsOneWidget);

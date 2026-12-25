@@ -44,7 +44,8 @@ class _ProductGalleryState extends State<ProductGallery> {
     return ClipRRect(
       borderRadius: BorderRadius.circular(JovxRadii.lg),
       child: AspectRatio(
-        aspectRatio: 4 / 3,
+        // Nothing to look at: the placeholder leaves the room to the words.
+        aspectRatio: pictures.isEmpty ? 2 : 4 / 3,
         child: Stack(
           fit: StackFit.expand,
           children: [

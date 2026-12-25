@@ -30,7 +30,7 @@ void main() {
     expect(source, contains('resizeToAvoidBottomInset: true'));
     expect(source, contains('MediaQuery.viewInsetsOf(context).bottom'));
     expect(source, contains('Scrollable.ensureVisible('));
-    expect(source, contains('FilteringTextInputFormatter.digitsOnly'));
+    expect(source, contains('JovxDigitsInputFormatter()'));
     expect(source, contains("tooltip: obscureNewPin ? 'إظهار PIN' : 'إخفاء PIN'"));
     expect(source, contains("tooltip: obscureConfirmPin ? 'إظهار PIN' : 'إخفاء PIN'"));
   });

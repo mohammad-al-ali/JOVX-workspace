@@ -33,16 +33,18 @@ public class PointsBannerAdministrationController {
   @GetMapping("/api/v1/admin/points-banner")
   @Operation(operationId = "adminPointsBanner", summary = "Read the points banner",
       description = "The one banner of the member app's points page and points store page. title and text are empty"
-          + " until the first save; visible says whether members see it now (switched on and written).")
+          + " until the first save; visible says whether its audience sees it now (switched on and written). audience: ALL"
+          + " (card holders and family members), HOLDER (only card holders) or FAMILY (only family members).")
   public AdminPointsBanner adminPointsBanner(JwtAuthenticationToken actor) {
     return banner.read(id(actor), sid(actor));
   }
 
   @PutMapping("/api/v1/admin/points-banner")
-  @Operation(operationId = "savePointsBanner", summary = "Write the points banner's title, text and switch",
+  @Operation(operationId = "savePointsBanner", summary = "Write the points banner's title, text, switch and audience",
       description = "Replaces title (up to 60 characters once trimmed), text (up to 140) and enabled; both are one"
-          + " line, and the image has its own calls. Saving the same values again changes nothing visible. 400"
-          + " INVALID_POINTS_BANNER_TITLE, INVALID_POINTS_BANNER_TEXT, or INVALID_POINTS_BANNER for an enabled"
+          + " line, and the image has its own calls. audience is ALL, HOLDER or FAMILY; left out, it stays as it is."
+          + " Saving the same values again changes nothing visible. 400 INVALID_POINTS_BANNER_TITLE,"
+          + " INVALID_POINTS_BANNER_TEXT, INVALID_POINTS_BANNER_AUDIENCE, or INVALID_POINTS_BANNER for an enabled"
           + " banner with an empty title or text.")
   public AdminPointsBanner savePointsBanner(
       JwtAuthenticationToken actor, @Valid @RequestBody SavePointsBannerRequest body) {

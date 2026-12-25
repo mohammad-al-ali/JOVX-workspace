@@ -6,6 +6,10 @@ abstract final class JovxPointsStoreStrings {
   static const title = 'متجر النقاط';
   static const myReservations = 'حجوزاتي';
 
+  /// The points page: the balance, with the ways into the store and «حجوزاتي».
+  static const pointsPageTitle = 'النقاط';
+  static const pointsPageHeadline = 'حوّل نقاطك إلى مكافآت';
+
   // Entry card on the points page.
   static const entrySubtitle = 'احجز مكافآتك بنقاطك';
   static const myReservationsSubtitle = 'مكافآتك المحجوزة وآخر يوم للاستلام';

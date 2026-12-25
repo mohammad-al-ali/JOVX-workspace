@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/localization/jovx_security_strings.dart';
+import '../../../core/utils/jovx_digits_input.dart';
 import '../domain/member_pin_repository.dart';
 
 /// A six-digit PIN input: hidden, digits only, left to right.
@@ -35,7 +36,7 @@ class PinField extends StatelessWidget {
         textDirection: TextDirection.ltr,
         textInputAction: onSubmitted == null ? TextInputAction.next : TextInputAction.done,
         inputFormatters: [
-          FilteringTextInputFormatter.digitsOnly,
+          const JovxDigitsInputFormatter(),
           LengthLimitingTextInputFormatter(6),
         ],
         decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),

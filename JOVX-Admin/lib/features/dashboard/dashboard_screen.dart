@@ -11,12 +11,15 @@ import '../../core/navigation/admin_destination.dart';
 import '../../core/theme/admin_tokens.dart';
 import '../../core/utils/admin_utils.dart';
 import '../../data/admin_repository.dart';
+import '../../widgets/admin_load_problem.dart';
 import '../../widgets/admin_weekly_records.dart';
 import '../../widgets/admin_widgets.dart';
 import '../grocery/grocery_admin_screen.dart';
 import '../store/store_admin_screen.dart';
 import '../support/presentation/support_ticket_screen.dart';
 import '../support/support_providers.dart';
+import 'home_needs.dart';
+import 'home_needs_controller.dart';
 import 'home_work_controller.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -52,6 +55,10 @@ class DashboardScreenState extends State<DashboardScreen>
   Timer? timer;
   bool foreground = true;
   final commerceTasksKey = GlobalKey<CommerceHomeTasksState>();
+  final needsKey = GlobalKey<HomeNeedsState>();
+
+  /// An administrator without a focus account gets the summary of waiting work.
+  bool get needsHome => !widget.historyOnly && widget.focus == null && widget.onOpenDestination != null;
   bool get staffHome => !widget.historyOnly && widget.focus != null && widget.onOpenDestination != null;
 
   @override
@@ -111,6 +118,7 @@ class DashboardScreenState extends State<DashboardScreen>
     await Future.wait<void>([
       if (section != null) work.refresh(section),
       if (staffHome && commerceTasksKey.currentState != null) commerceTasksKey.currentState!.refresh(force: force),
+      if (needsKey.currentState != null) needsKey.currentState!.refresh(force: force),
     ]);
   }
 
@@ -178,6 +186,8 @@ class DashboardScreenState extends State<DashboardScreen>
             ),
           ),
         ),
+      if (!history && needsHome)
+        HomeNeeds(key: needsKey, capabilities: widget.capabilities, onOpen: widget.onOpenDestination!),
       if (staffHome) CommerceHomeTasks(
         key: commerceTasksKey, repository: widget.repository,
         capabilities: widget.capabilities, focus: widget.focus!, onOpen: widget.onOpenDestination!),
@@ -203,6 +213,10 @@ class DashboardScreenState extends State<DashboardScreen>
           ),
         ],
       );
+    }
+    if (section == null && needsHome &&
+        HomeNeed.values.any((need) => widget.capabilities.allows(need.capability))) {
+      return ListView(children: _staffHeader(false));
     }
     if (section == null) {
       return const Center(
@@ -242,14 +256,22 @@ class DashboardScreenState extends State<DashboardScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      history ? 'سجل ${section.label}' : widget.focus == AdminFocus.commerce ? 'طلبات المتجر العام والشركاء' : 'مهامك وطلباتك',
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                        color: AdminPalette.forest,
-                      ),
+                      history
+                          ? 'سجل ${section.label}'
+                          : widget.focus == AdminFocus.commerce
+                          ? 'طلبات المتجر العام والشركاء'
+                          : needsHome
+                          ? (section == HomeWorkSection.support ? section.label : 'طلبات ${section.label}')
+                          : 'مهامك وطلباتك',
+                      style: needsHome
+                          ? Theme.of(context).textTheme.titleMedium
+                          : const TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w800,
+                              color: AdminPalette.forest,
+                            ),
                     ),
-                    Text(
+                    if (!needsHome) Text(
                       !history &&
                               section == HomeWorkSection.grocery &&
                               data != null
@@ -266,7 +288,8 @@ class DashboardScreenState extends State<DashboardScreen>
                   ],
                 ),
               ),
-              Padding(
+              // Without data the body says it loads or why it could not.
+              if (data != null) Padding(
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
                 child: Text(
                   busy
@@ -279,16 +302,14 @@ class DashboardScreenState extends State<DashboardScreen>
               ),
               if (busy && data != null)
                 const LinearProgressIndicator(minHeight: 2),
-              if (error != null)
+              if (error != null && data != null)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(
                     children: [
                       Expanded(
                         child: Text(
-                          data == null
-                              ? error
-                              : 'تعذر التحديث؛ هذه آخر بيانات محمّلة. $error',
+                          'تعذر التحديث؛ هذه آخر بيانات محمّلة. $error',
                           style: const TextStyle(color: AdminPalette.warning),
                         ),
                       ),
@@ -307,9 +328,10 @@ class DashboardScreenState extends State<DashboardScreen>
         children: [
           Expanded(
             child: data == null
-                ? busy
-                      ? const Center(child: CircularProgressIndicator())
-                      : const Center(child: Text('تعذر تحميل القائمة'))
+                // A quiet retry keeps the reason on screen instead of blinking.
+                ? error != null
+                      ? AdminLoadProblem(message: error, compact: needsHome, onRetry: busy ? null : refresh)
+                      : const Center(child: CircularProgressIndicator())
                 : section.isStore
                 ? StoreOrderQueue(
                     repository: widget.repository,

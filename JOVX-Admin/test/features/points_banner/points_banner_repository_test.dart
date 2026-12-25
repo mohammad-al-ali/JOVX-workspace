@@ -50,11 +50,13 @@ Map<String, Object?> _view({
   String? image,
   bool enabled = true,
   bool visible = true,
+  String? audience,
 }) => {
   'title': title,
   'text': text,
   'imageUrl': ?image,
   'enabled': enabled,
+  'audience': ?audience,
   'visible': visible,
   'updatedAt': '2026-12-20T10:00:00Z',
   'updatedBy': 'Sara',
@@ -101,6 +103,34 @@ void main() {
     });
   });
 
+  test('reads and sends who sees the banner', () async {
+    const wire = {
+      PointsBannerAudience.everyone: 'ALL',
+      PointsBannerAudience.holder: 'HOLDER',
+      PointsBannerAudience.family: 'FAMILY',
+    };
+    for (final MapEntry(key: audience, value: name) in wire.entries) {
+      serve((_) => _json(200, _view(audience: name)));
+      final saved = await repository.save(
+        title: 'a',
+        text: 'b',
+        enabled: true,
+        audience: audience,
+      );
+      expect(saved.audience, audience);
+      final data = server.requests.single.data;
+      expect(
+        (data is String ? jsonDecode(data) : data) as Map,
+        containsPair('audience', name),
+      );
+    }
+  });
+
+  test('an older server says nothing about the audience', () async {
+    serve((_) => _json(200, _view()));
+    expect((await repository.read()).audience, isNull);
+  });
+
   test('uploads the picture as multipart file and removes it', () async {
     serve((_) => _json(200, _view()));
     final dir = Directory.systemTemp.createTempSync('banner');
@@ -115,7 +145,10 @@ void main() {
     await repository.removeImage();
     expect(server.requests.last.method, 'DELETE');
     expect(server.requests.last.path, '/api/v1/admin/points-banner/image');
-    dir.deleteSync(recursive: true);
+    // Windows may still hold the uploaded file; the system clears its temporary folder.
+    try {
+      dir.deleteSync(recursive: true);
+    } on FileSystemException catch (_) {}
   });
 
   Future<PointsBannerFailure> refusal(int status, String code) async {

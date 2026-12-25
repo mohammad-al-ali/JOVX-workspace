@@ -4,12 +4,13 @@ import '../domain/points_banner.dart';
 /// so the feature keeps its texts here.
 abstract final class PointsBannerStrings {
   static const tileTitle = 'بانر النقاط';
-  static const tileSubtitle = 'بانر واحد يظهر لحاملي البطاقة وأفراد العائلة';
+  static const tileSubtitle = 'للترويج عن البطاقة: للعضو الأساسي أو لأفراد العائلة أو للاثنين';
   static const screenTitle = 'بانر النقاط';
   static const intro =
       'بانر واحد (صورة وعنوان ونص، بلا رابط) يظهر في صفحة النقاط ومتجر النقاط. '
       'إن كان مطفأً أو فارغاً يختفي مكانه.';
   static const enabledSwitch = 'إظهار البانر للأعضاء';
+  static const audienceTitle = 'من يرى البانر؟';
   static const titleLabel = 'العنوان';
   static const textLabel = 'النص';
   static const imageTitle = 'الصورة (اختيارية)';
@@ -22,8 +23,6 @@ abstract final class PointsBannerStrings {
   static const previewTitlePlaceholder = 'العنوان';
   static const previewTextPlaceholder = 'النص';
   static const previewHidden = 'لن يظهر للأعضاء الآن.';
-  static const previewVisible = 'سيظهر للأعضاء بعد الحفظ.';
-  static const statusVisible = 'ظاهر للأعضاء الآن';
   static const statusHidden = 'غير ظاهر للأعضاء الآن';
   static const save = 'حفظ';
   static const saved = 'حُفظ البانر.';
@@ -34,6 +33,24 @@ abstract final class PointsBannerStrings {
   static const pickerUnavailable = 'اختيار الصور غير متاح على هذا الجهاز.';
   static const imageLoadFailed = 'تعذر تحميل الصورة.';
   static const emptyWhileEnabled = 'اكتب العنوان والنص قبل إظهار البانر.';
+
+  static String audienceName(PointsBannerAudience audience) =>
+      switch (audience) {
+        PointsBannerAudience.everyone => 'الجميع',
+        PointsBannerAudience.holder => 'العضو الأساسي فقط',
+        PointsBannerAudience.family => 'أفراد العائلة فقط',
+      };
+
+  static String _to(PointsBannerAudience? audience) => switch (audience) {
+    PointsBannerAudience.holder => 'للعضو الأساسي فقط',
+    PointsBannerAudience.family => 'لأفراد العائلة فقط',
+    PointsBannerAudience.everyone || null => 'لكل الأعضاء',
+  };
+
+  static String previewVisible(PointsBannerAudience? audience) =>
+      'سيظهر ${_to(audience)} بعد الحفظ.';
+  static String statusVisible(PointsBannerAudience? audience) =>
+      'ظاهر ${_to(audience)} الآن';
 
   static String updatedBy(String name) => 'آخر تعديل بواسطة $name';
 

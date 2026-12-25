@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/network/admin_api.dart';
 import '../../core/theme/admin_tokens.dart';
 import '../../core/utils/admin_utils.dart';
+import '../../widgets/admin_load_problem.dart';
 import '../../data/admin_repository.dart';
 
 class PointsControlScreen extends StatefulWidget {
@@ -147,8 +148,7 @@ class PointsControlScreenState extends State<PointsControlScreen> {
   Widget build(BuildContext context) {
     if (loading) return const Center(child: CircularProgressIndicator());
     if(loadFailed) {
-      return Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
-      Text(error),TextButton(onPressed:refresh,child:const Text('إعادة المحاولة'))])));
+      return AdminLoadProblem(message: error, onRetry: refresh);
     }
 
     final isSuperAdmin = role == 'super_admin';
@@ -339,10 +339,10 @@ class _PointsOperationsScreenState extends State<PointsOperationsScreen> {
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError || !snapshot.hasData) {
-          return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('تعذر تحميل عمليات النقاط.'),
-            TextButton(onPressed: refresh, child: const Text('إعادة المحاولة')),
-          ]));
+          return AdminLoadProblem(
+            message: adminLoadFailure(snapshot.error, 'تعذر تحميل عمليات النقاط.'),
+            onRetry: refresh,
+          );
         }
         final data = snapshot.data!;
         final stats = mapOf(data['stats']);

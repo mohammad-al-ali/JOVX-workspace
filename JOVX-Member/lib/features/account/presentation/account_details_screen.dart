@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_account_strings.dart';
 import '../../../core/localization/jovx_birth_date_strings.dart';
 import '../../../core/widgets/jovx_member_bar.dart';
 import '../../../core/widgets/jovx_snack.dart';
@@ -165,19 +166,6 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                             onEdit: savingBirthDate ? null : () => editBirthDate(data.birthDate),
                           ),
                         ],
-                      ),
-                    ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      child: Text(
-                        'بيانات حسابك. لتصحيحها تواصل مع خدمة العملاء.',
-                        style: TextStyle(
-                          color: JovxColors.gray,
-                          fontSize: 12,
-                        ),
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -410,7 +398,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'الاسم ورقم الهاتف وبيانات العضوية الحساسة للقراءة فقط.',
+                    JovxAccountStrings.correctionNote,
                     style: TextStyle(color: JovxColors.ink, height: 1.35),
                   ),
                 ),

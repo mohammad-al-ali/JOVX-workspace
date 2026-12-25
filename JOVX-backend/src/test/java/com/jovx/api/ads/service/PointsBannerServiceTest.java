@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import com.jovx.api.ads.dto.PointsBannerDtos.*;
+import com.jovx.api.ads.model.PointsBannerModels.Audience;
 import com.jovx.api.ads.model.PointsBannerModels.PointsBanner;
 import com.jovx.api.ads.repository.PointsBannerRepository;
 import com.jovx.api.common.DomainException;
@@ -33,7 +34,7 @@ class PointsBannerServiceTest {
   final PointsBannerService service = new PointsBannerService(repository, admin, images, new ImageProcessor(),
       deletions, new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.fixed(NOW, ZoneOffset.UTC));
   final UUID actor = UUID.randomUUID(), session = UUID.randomUUID();
-  PointsBanner stored = new PointsBanner("", "", null, false, NOW.minusSeconds(60), null);
+  PointsBanner stored = new PointsBanner("", "", null, false, Audience.ALL, NOW.minusSeconds(60), null);
 
   static void fails(Kind kind, String code, Executable call) {
     var e = assertThrows(DomainException.class, call);
@@ -55,22 +56,22 @@ class PointsBannerServiceTest {
     when(repository.lock()).thenAnswer(i -> stored);
     doAnswer(i -> {
       stored = new PointsBanner(i.getArgument(0), i.getArgument(1), stored.imageKey(), i.getArgument(2),
-          i.getArgument(4), i.getArgument(3));
+          i.getArgument(3), i.getArgument(5), i.getArgument(4));
       return null;
-    }).when(repository).save(any(), any(), anyBoolean(), any(), any());
+    }).when(repository).save(any(), any(), anyBoolean(), any(), any(), any());
     doAnswer(i -> {
-      stored = new PointsBanner(stored.title(), stored.text(), i.getArgument(0), stored.enabled(), i.getArgument(2),
-          i.getArgument(1));
+      stored = new PointsBanner(stored.title(), stored.text(), i.getArgument(0), stored.enabled(), stored.audience(),
+          i.getArgument(2), i.getArgument(1));
       return null;
     }).when(repository).setImage(any(), any(), any());
   }
 
   @Test
   void savingChecksThePermissionFirstStoresTrimmedTextAndAudits() {
-    var view = service.save(actor, session, new SavePointsBannerRequest("  احصل على نقاطك  ", " اشترِ واجمع النقاط ", true));
+    var view = service.save(actor, session, new SavePointsBannerRequest("  احصل على نقاطك  ", " اشترِ واجمع النقاط ", true, null));
     InOrder order = inOrder(admin, repository);
     order.verify(admin).require(actor, session, "ads.manage");
-    order.verify(repository).save("احصل على نقاطك", "اشترِ واجمع النقاط", true, actor, NOW);
+    order.verify(repository).save("احصل على نقاطك", "اشترِ واجمع النقاط", true, Audience.ALL, actor, NOW);
     order.verify(repository).audit(actor, "BANNER_SAVED_ON", NOW);
     assertEquals("احصل على نقاطك", view.title());
     assertTrue(view.visible());
@@ -79,10 +80,10 @@ class PointsBannerServiceTest {
 
   @Test
   void anEnabledBannerNeedsATitleAndATextButADisabledOneMayBeEmpty() {
-    fails(Kind.INVALID, "INVALID_POINTS_BANNER", () -> service.save(actor, session, new SavePointsBannerRequest(" ", "نص", true)));
-    fails(Kind.INVALID, "INVALID_POINTS_BANNER", () -> service.save(actor, session, new SavePointsBannerRequest("عنوان", null, true)));
+    fails(Kind.INVALID, "INVALID_POINTS_BANNER", () -> service.save(actor, session, new SavePointsBannerRequest(" ", "نص", true, null)));
+    fails(Kind.INVALID, "INVALID_POINTS_BANNER", () -> service.save(actor, session, new SavePointsBannerRequest("عنوان", null, true, null)));
     verifyNoInteractions(repository);
-    var off = service.save(actor, session, new SavePointsBannerRequest("", "", false));
+    var off = service.save(actor, session, new SavePointsBannerRequest("", "", false, null));
     assertFalse(off.enabled());
     assertFalse(off.visible());
     verify(repository).audit(actor, "BANNER_SAVED_OFF", NOW);
@@ -90,20 +91,20 @@ class PointsBannerServiceTest {
 
   @Test
   void lengthsAreCheckedOnTrimmedTextOneLineOnly() {
-    assertDoesNotThrow(() -> service.save(actor, session, new SavePointsBannerRequest(" " + "ع".repeat(60) + " ", "ن".repeat(140), true)));
+    assertDoesNotThrow(() -> service.save(actor, session, new SavePointsBannerRequest(" " + "ع".repeat(60) + " ", "ن".repeat(140), true, null)));
     fails(Kind.INVALID, "INVALID_POINTS_BANNER_TITLE",
-        () -> service.save(actor, session, new SavePointsBannerRequest("ع".repeat(61), "نص", true)));
+        () -> service.save(actor, session, new SavePointsBannerRequest("ع".repeat(61), "نص", true, null)));
     fails(Kind.INVALID, "INVALID_POINTS_BANNER_TEXT",
-        () -> service.save(actor, session, new SavePointsBannerRequest("عنوان", "ن".repeat(141), true)));
+        () -> service.save(actor, session, new SavePointsBannerRequest("عنوان", "ن".repeat(141), true, null)));
     fails(Kind.INVALID, "INVALID_POINTS_BANNER_TEXT",
-        () -> service.save(actor, session, new SavePointsBannerRequest("عنوان", "سطر\nثان", true)));
+        () -> service.save(actor, session, new SavePointsBannerRequest("عنوان", "سطر\nثان", true, null)));
   }
 
   @Test
   void withoutThePermissionNothingIsReadOrWritten() {
     doThrow(new DomainException(Kind.FORBIDDEN, "FORBIDDEN")).when(admin).require(actor, session, "ads.manage");
     fails(Kind.FORBIDDEN, "FORBIDDEN", () -> service.read(actor, session));
-    fails(Kind.FORBIDDEN, "FORBIDDEN", () -> service.save(actor, session, new SavePointsBannerRequest("a", "b", true)));
+    fails(Kind.FORBIDDEN, "FORBIDDEN", () -> service.save(actor, session, new SavePointsBannerRequest("a", "b", true, null)));
     fails(Kind.FORBIDDEN, "FORBIDDEN", () -> service.removeImage(actor, session));
     fails(Kind.FORBIDDEN, "FORBIDDEN", () -> service.uploadImage(actor, session, new byte[] {1}));
     verifyNoInteractions(repository);
@@ -112,17 +113,45 @@ class PointsBannerServiceTest {
 
   @Test
   void membersSeeNothingUntilItIsWrittenAndOn() {
-    assertFalse(service.forMembers().visible());
-    service.save(actor, session, new SavePointsBannerRequest("عنوان", "نص", false));
-    var off = service.forMembers();
+    assertFalse(service.forMembers(false).visible());
+    service.save(actor, session, new SavePointsBannerRequest("عنوان", "نص", false, null));
+    var off = service.forMembers(false);
     assertFalse(off.visible());
     assertNull(off.title());
-    service.save(actor, session, new SavePointsBannerRequest("عنوان", "نص", true));
-    var on = service.forMembers();
+    service.save(actor, session, new SavePointsBannerRequest("عنوان", "نص", true, null));
+    var on = service.forMembers(false);
     assertTrue(on.visible());
     assertEquals("عنوان", on.title());
     assertEquals("نص", on.text());
     assertNull(on.imageUrl());
+  }
+
+  @Test
+  void theAudienceDecidesWhoSeesItAndIsKeptWhenTheRequestLeavesItOut() {
+    var view = service.save(actor, session, new SavePointsBannerRequest("عنوان", "نص", true, "FAMILY"));
+    assertEquals("FAMILY", view.audience());
+    assertTrue(service.forMembers(true).visible());
+    var holder = service.forMembers(false);
+    assertFalse(holder.visible());
+    assertNull(holder.title(), "nothing is given to the one who must not see it");
+
+    service.save(actor, session, new SavePointsBannerRequest("عنوان آخر", "نص", true, null));
+    assertEquals(Audience.FAMILY, stored.audience(), "an older Admin app does not reset it");
+
+    service.save(actor, session, new SavePointsBannerRequest("عنوان", "نص", true, "HOLDER"));
+    assertFalse(service.forMembers(true).visible());
+    assertTrue(service.forMembers(false).visible());
+
+    service.save(actor, session, new SavePointsBannerRequest("عنوان", "نص", true, "ALL"));
+    assertTrue(service.forMembers(true).visible());
+    assertTrue(service.forMembers(false).visible());
+    service.save(actor, session, new SavePointsBannerRequest("عنوان", "نص", false, "ALL"));
+    assertFalse(service.forMembers(true).visible());
+    assertFalse(service.forMembers(false).visible());
+
+    for (String unknown : new String[] {"", "family", "NONE"})
+      fails(Kind.INVALID, "INVALID_POINTS_BANNER_AUDIENCE",
+          () -> service.save(actor, session, new SavePointsBannerRequest("عنوان", "نص", true, unknown)));
   }
 
   @Test

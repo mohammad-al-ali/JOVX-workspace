@@ -92,7 +92,7 @@ class PartnerProductPreview extends StatelessWidget {
                     price: q?.memberPrice ?? price ?? 0,
                     oldPrice: q != null && (price ?? 0) > q.memberPrice ? price : null,
                     discountPercent: q?.discountPercent ?? 0,
-                    points: q?.points ?? 0,
+                    points: q?.memberPoints ?? 0,
                   ),
                 ),
               ),

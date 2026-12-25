@@ -2,6 +2,8 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'admin_points_banner_audience.dart';
+
 part 'admin_points_banner.freezed.dart';
 part 'admin_points_banner.g.dart';
 
@@ -19,6 +21,14 @@ class const AdminPointsBanner({
   @JsonKey(includeIfNull: false) final String? imageUrl,
 
   @JsonKey(required: true, disallowNullValue: true) required final bool enabled,
+
+  @JsonKey(
+    disallowNullValue: true,
+    includeIfNull: false,
+    fromJson: AdminPointsBanner._read_audience,
+    toJson: AdminPointsBanner._write_audience,
+  )
+  final AdminPointsBannerAudience? audience,
 
   @JsonKey(required: true, disallowNullValue: true) required final bool visible,
 
@@ -44,6 +54,7 @@ class const AdminPointsBanner({
     "text",
     "imageUrl",
     "enabled",
+    "audience",
     "visible",
     "updatedAt",
     "updatedBy",
@@ -52,6 +63,10 @@ class const AdminPointsBanner({
   factory AdminPointsBanner.fromJson(Map<String, Object?> json) =>
       _$AdminPointsBannerFromJson(json);
 
+  static AdminPointsBannerAudience? _read_audience(Object? value) =>
+      value == null ? null : AdminPointsBannerAudience.fromJson(value);
+  static Object? _write_audience(AdminPointsBannerAudience? value) =>
+      value?.toJson();
   static DateTime _read_updatedAt(Object? value) =>
       DateTime.parse(value as String).toUtc();
   static Object? _write_updatedAt(DateTime value) =>

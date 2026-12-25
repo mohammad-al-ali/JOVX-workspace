@@ -38,7 +38,7 @@ Future<void> showGetCardSheet(
       JovxGateAction(
         key: const Key('get-card-whatsapp'),
         label: JovxGetCardStrings.button,
-        filled: true,
+        whatsapp: true,
         onPressed: (sheetContext) async {
           Navigator.of(sheetContext).pop();
           final opened = await openGetCardWhatsApp(

@@ -115,20 +115,20 @@ class RecordsHubScreenState extends State<RecordsHubScreen> {
     return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
       const Text('السجلات', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AdminPalette.forest)),
       const SizedBox(height: 6),
-      const Text('اختر القسم ثم نوع السجل. السجلات المؤرخة مرتبة من السبت إلى الجمعة؛ ملخصات النقاط إجماليات مستقلة.'),
+      Text(RecordsHubStrings.intro, style: Theme.of(context).textTheme.bodySmall),
       const SizedBox(height: 14),
       TextField(controller: search, onChanged: (_) => setState(() {}), decoration: InputDecoration(
         hintText: RecordsHubStrings.searchHint, prefixIcon: const Icon(Icons.search),
         suffixIcon: q.isEmpty ? null : IconButton(tooltip: 'مسح البحث', onPressed: () => setState(search.clear), icon: const Icon(Icons.close)))),
       const SizedBox(height: 12),
       if(visible.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Text('لا يوجد سجل مطابق. جرّب اسم القسم أو العملية.')),
-      for(final group in visible) Card(child: ExpansionTile(
+      for(final group in visible) Card(margin: const EdgeInsets.only(bottom: 8), clipBehavior: Clip.antiAlias, child: ExpansionTile(
         key: ValueKey('${group.id}:${q.isNotEmpty}'), initiallyExpanded: q.isNotEmpty,
         leading: Icon(group.icon, color: AdminPalette.forest),
         title: Text(group.title, style: const TextStyle(fontWeight: FontWeight.w800)),
-        subtitle: Text('${group.links.length} أنواع سجلات'),
+        subtitle: Text(RecordsHubStrings.count(group.links.length), style: Theme.of(context).textTheme.bodySmall),
         children: [for(final link in group.links) ListTile(
-          key: ValueKey('record-${link.id}'), title: Text(link.title), subtitle: Text(link.description),
+          key: ValueKey('record-${link.id}'), title: Text(link.title), subtitle: Text(link.description, style: Theme.of(context).textTheme.bodySmall),
           trailing: const Icon(Icons.chevron_left), onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => link.build())),
         )],
