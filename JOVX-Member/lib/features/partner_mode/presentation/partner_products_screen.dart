@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_shadows.dart';
 import '../../../core/design/jovx_typography.dart';
 import '../../../core/localization/jovx_partner_catalog_strings.dart';
 import '../../../core/localization/jovx_partner_home_strings.dart';
+import '../../../core/utils/jovx_digits_input.dart';
 import '../../../core/utils/jovx_currency.dart';
 import '../../../core/widgets/jovx_brand_panel.dart';
 import '../../../core/widgets/jovx_brand_stats.dart';
@@ -435,7 +435,7 @@ class _ProductCard extends StatelessWidget {
                       ),
                       Text(
                         '${JovxPartnerCatalogStrings.memberPrice(JovxCurrency.format(p.memberPrice))} · '
-                        '${JovxPartnerCatalogStrings.points(JovxCurrency.format(p.points))}',
+                        '${JovxPartnerCatalogStrings.points(JovxCurrency.format(p.memberPoints))}',
                         style: JovxTypography.caption.copyWith(
                           color: JovxColors.gray,
                         ),
@@ -567,7 +567,7 @@ class _StockDialogState extends State<_StockDialog> {
       controller: _field,
       autofocus: true,
       keyboardType: TextInputType.number,
-      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      inputFormatters: [const JovxDigitsInputFormatter()],
       textDirection: TextDirection.ltr,
       decoration: const InputDecoration(
         helperText: JovxPartnerCatalogStrings.stockHelp,

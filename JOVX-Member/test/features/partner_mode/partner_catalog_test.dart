@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_api_client/jovx_api_client.dart' as spring;
@@ -8,23 +10,27 @@ import 'package:jovx_flutter_clean/features/partner_mode/data/api_partner_catalo
 import 'package:jovx_flutter_clean/features/partner_mode/domain/partner_catalog_repository.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_catalog_controller.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_products_screen.dart';
+import 'package:jovx_flutter_clean/features/store/presentation/jovx_product_card.dart';
 
 /// In memory, like the server: it gives the automatic member price and the minimum points
 /// (2% of the price here), puts every new or edited product in review, and keeps versions.
 class _FakeCatalog implements PartnerCatalogRepository {
-  _FakeCatalog({this.hasStore = true, bool mixed = false}) {
+  _FakeCatalog({this.hasStore = true, this.tierPercent = 2, bool mixed = false}) {
     products_.add(_product('p1', 'شاورما', 10000, review: PartnerReviewStatus.approved, tracked: true, stock: 5));
     if (mixed) {
       products_.addAll([
         _product('p2', 'برغر', 20000),
         _product('p3', 'فلافل', 3000, review: PartnerReviewStatus.approved, published: false),
         _product('p4', 'بيتزا', 9000, review: PartnerReviewStatus.approved, tracked: true, stock: 0),
-        _product('p5', 'سلطة', 4000, review: PartnerReviewStatus.rejected),
+        _product('p5', 'سلطة', 4000, review: PartnerReviewStatus.rejected, reason: 'أضف صورة'),
       ]);
     }
   }
 
   final bool hasStore;
+
+  /// The least percent of the price a member earns at the partner's tier: 2 regular, 8 gold.
+  final int tierPercent;
   Object? refuse;
   final products_ = <PartnerProduct>[];
   final created = <(String, PartnerProductDraft)>[];
@@ -34,7 +40,7 @@ class _FakeCatalog implements PartnerCatalogRepository {
   final images = <String>[];
   var _n = 1;
 
-  static PartnerProduct _product(
+  PartnerProduct _product(
     String id,
     String name,
     int price, {
@@ -45,6 +51,7 @@ class _FakeCatalog implements PartnerCatalogRepository {
     int version = 1,
     int? customMember,
     int? points,
+    String reason = '',
     List<PartnerProductImage> images = const [],
   }) => PartnerProduct(
     id: id,
@@ -57,15 +64,18 @@ class _FakeCatalog implements PartnerCatalogRepository {
     customMemberPrice: customMember != null,
     points: points ?? price ~/ 50,
     minimumPoints: price ~/ 50,
+    memberPoints: _earned(price, points ?? price ~/ 50),
     stockTracked: tracked,
     stock: stock,
     review: review,
-    reviewReason: '',
+    reviewReason: reason,
     published: published,
     visibleToMembers: review == PartnerReviewStatus.approved && published,
     version: version,
     images: images,
   );
+
+  int _earned(int price, int points) => max(points, price * tierPercent ~/ 100);
 
   void _check() {
     final e = refuse;
@@ -106,7 +116,19 @@ class _FakeCatalog implements PartnerCatalogRepository {
     _check();
     updated.add((expectedVersion, d));
     final i = products_.indexWhere((p) => p.id == productId);
-    final p = _product(productId, d.name, d.price, version: expectedVersion + 1, tracked: d.stockTracked, stock: d.stock);
+    final old = products_[i];
+    // Like the server: only a change the administration reviews sends the product back to review.
+    final same = old.name == d.name && old.price == d.price && old.description == d.description && old.categoryId == d.categoryId && old.points == d.points && old.stockTracked == d.stockTracked;
+    final p = _product(
+      productId,
+      d.name,
+      d.price,
+      version: expectedVersion + 1,
+      tracked: d.stockTracked,
+      stock: d.stock,
+      review: same ? old.review : PartnerReviewStatus.pending,
+      reason: same ? old.reviewReason : '',
+    );
     products_[i] = p;
     return p;
   }
@@ -161,6 +183,7 @@ class _FakeCatalog implements PartnerCatalogRepository {
       discountPercent: ((price - member) * 100 / price).round(),
       minimumPoints: price ~/ 50,
       points: points ?? price ~/ 50,
+      memberPoints: _earned(price, points ?? price ~/ 50),
     );
   }
 
@@ -185,6 +208,7 @@ void main() {
         memberPriceAmount: 40000,
         minimumPoints: 1000,
         points: 1500,
+        memberPoints: 4000,
         stockTracked: true,
         stock: 0,
         reviewStatus: spring.ProductViewReviewStatus.rejected,
@@ -205,6 +229,7 @@ void main() {
     expect(p.memberPrice, 40000);
     expect(p.customMemberPrice, isTrue);
     expect(p.points, 1500);
+    expect(p.memberPoints, 4000, reason: 'what the server says a member earns at the partner\'s tier');
     expect(p.minimumPoints, 1000);
     expect(p.outOfStock, isTrue);
     expect(p.version, 3);
@@ -500,6 +525,60 @@ void main() {
       expect(repo.quotes.last, (10000, null, null), reason: 'the phone sends what was typed and nothing else');
       expect(find.text('برغر'), findsWidgets);
       expect(find.text(JovxPartnerCatalogStrings.previewPending), findsOneWidget);
+    });
+
+    testWidgets('a gold partner sees the points the member really earns: list, preview and a note', (tester) async {
+      await open(tester, _FakeCatalog(tierPercent: 8));
+      expect(find.textContaining(JovxPartnerCatalogStrings.points('800')), findsOneWidget, reason: 'not the 200 stored');
+
+      await tester.tap(find.byKey(const Key('product-add')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('product-price')), '20000');
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(find.byKey(const Key('product-points'))).controller!.text, '400');
+      expect(find.text(JovxPartnerCatalogStrings.pointsEarned('1,600')), findsOneWidget);
+      expect(tester.widget<JovxProductCard>(find.byType(JovxProductCard)).points, 1600);
+
+      await tester.enterText(find.byKey(const Key('product-points')), '2000');
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('product-points-earned')), findsNothing, reason: 'the typed points are already more');
+    });
+
+    testWidgets('a rejected product: the reason is on top, and sending it unchanged says so instead of closing', (tester) async {
+      final repo = await open(tester, _FakeCatalog(mixed: true));
+      await tester.ensureVisible(find.byKey(const ValueKey('product-edit-p5')));
+      await tester.tap(find.byKey(const ValueKey('product-edit-p5')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('product-reject-reason')), findsOneWidget);
+      expect(find.text(JovxPartnerCatalogStrings.reason('أضف صورة')), findsOneWidget);
+
+      await tester.ensureVisible(find.byKey(const Key('product-save')));
+      await tester.tap(find.byKey(const Key('product-save')));
+      await tester.pumpAndSettle();
+      expect(find.text(JovxPartnerCatalogStrings.resubmitUnchanged), findsOneWidget);
+      expect(find.text(JovxPartnerCatalogStrings.savedForReview), findsNothing);
+
+      await tester.ensureVisible(find.byKey(const Key('product-name')));
+      await tester.enterText(find.byKey(const Key('product-name')), 'سلطة خضراء');
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.ensureVisible(find.byKey(const Key('product-save')));
+      await tester.tap(find.byKey(const Key('product-save')));
+      await tester.pumpAndSettle();
+      expect(find.text(JovxPartnerCatalogStrings.savedForReview), findsOneWidget);
+      expect(repo.updated.last.$1, repo.updated.first.$1 + 1, reason: 'the second try carries the version of the first answer');
+    });
+
+    testWidgets('Arabic digits typed as the price become Latin ones and are what the server gets', (tester) async {
+      final repo = await open(tester, _FakeCatalog());
+      await tester.tap(find.byKey(const Key('product-add')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('product-price')), '١٢٠٠٠');
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(find.byKey(const Key('product-price'))).controller!.text, '12000');
+      expect(repo.quotes.last, (12000, null, null));
     });
 
     testWidgets('the preview says a tracked product with no quantity is hidden from customers', (tester) async {

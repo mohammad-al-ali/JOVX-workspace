@@ -6,6 +6,7 @@ import '../../../core/widgets/jovx_member_bar.dart';
 
 import '../../../core/localization/jovx_family_strings.dart';
 import '../../../core/widgets/jovx_brand_panel.dart';
+import '../../../core/widgets/jovx_dialogs.dart';
 import '../../../core/widgets/jovx_skeleton.dart';
 import '../../../core/widgets/jovx_snack.dart';
 import '../data/api_family_repository.dart';
@@ -72,10 +73,10 @@ class _FamilyScreenState extends State<FamilyScreen> {
       body: JovxBarOverGreen(
         title: JovxFamilyStrings.title,
         actions: [
-          IconButton(
+          JovxBrandCircleButton(
             tooltip: JovxFamilyStrings.refresh,
             onPressed: c.refreshing ? null : () => c.load(refresh: true),
-            icon: const Icon(Icons.refresh),
+            child: const Icon(Icons.refresh),
           ),
         ],
         child: _content(c),
@@ -214,26 +215,16 @@ class _FamilyScreenState extends State<FamilyScreen> {
 
   Future<void> _confirmRemove(FamilyAccount account) async {
     final name = account.name.isEmpty ? JovxFamilyStrings.memberDefaultName : account.name;
-    final approved = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(JovxFamilyStrings.removeTitle(name)),
-        content: const Text(JovxFamilyStrings.removeBody),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text(JovxFamilyStrings.cancel)),
-          FilledButton.icon(
-            onPressed: () => Navigator.pop(context, true),
-            icon: const Icon(Icons.delete_outline),
-            label: const Text(JovxFamilyStrings.removeAction),
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Theme.of(context).colorScheme.onError,
-            ),
-          ),
-        ],
-      ),
+    final approved = await showJovxConfirm(
+      context,
+      title: JovxFamilyStrings.removeTitle(name),
+      body: JovxFamilyStrings.removeBody,
+      confirmText: JovxFamilyStrings.removeAction,
+      cancelText: JovxFamilyStrings.cancel,
+      icon: Icons.person_remove_outlined,
+      destructive: true,
     );
-    if (approved != true) return;
+    if (!approved) return;
     final code = await _controller.remove(account.id);
     if (!mounted) return;
     showJovxSnack(context, code == null ? JovxFamilyStrings.removed : JovxFamilyStrings.error(code));

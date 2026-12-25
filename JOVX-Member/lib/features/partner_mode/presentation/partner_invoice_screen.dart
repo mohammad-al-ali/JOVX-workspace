@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_typography.dart';
 import '../../../core/localization/jovx_partner_home_strings.dart';
 import '../../../core/localization/jovx_partner_sales_strings.dart';
+import '../../../core/utils/jovx_digits_input.dart';
 import '../../../core/utils/jovx_currency.dart';
 import '../../../core/widgets/jovx_error_state.dart';
 import '../../../core/widgets/jovx_member_bar.dart';
@@ -301,7 +301,7 @@ class _FreePart extends StatelessWidget {
           key: const Key('free-gross'),
           enabled: !busy,
           keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          inputFormatters: [const JovxDigitsInputFormatter()],
           textDirection: TextDirection.ltr,
           onChanged: controller.setGross,
           decoration: deco(JovxPartnerSalesStrings.grossLabel),
@@ -312,7 +312,7 @@ class _FreePart extends StatelessWidget {
           initialValue: controller.percentText,
           enabled: !busy,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+          inputFormatters: [const JovxDigitsInputFormatter.decimal()],
           textDirection: TextDirection.ltr,
           onChanged: controller.setPercent,
           decoration: deco(JovxPartnerSalesStrings.percentLabel, help: JovxPartnerSalesStrings.percentHelp(minText)),
@@ -322,7 +322,7 @@ class _FreePart extends StatelessWidget {
           key: const Key('free-points'),
           enabled: !busy,
           keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          inputFormatters: [const JovxDigitsInputFormatter()],
           textDirection: TextDirection.ltr,
           onChanged: controller.setPoints,
           decoration: deco(JovxPartnerSalesStrings.pointsLabel, help: JovxPartnerSalesStrings.pointsHelp),

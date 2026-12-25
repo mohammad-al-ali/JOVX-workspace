@@ -122,7 +122,13 @@ void main() {
               'slots': 3,
               'used': 1,
               'accounts': [
-                {'id': 'a1', 'name': 'ليلى', 'phone': '0912345678', 'createdAt': '2026-12-01T08:00:00Z'},
+                {
+                  'id': 'a1',
+                  'name': 'ليلى',
+                  'phone': '0912345678',
+                  'createdAt': '2026-12-01T08:00:00Z',
+                  'pointsEarned': 65,
+                },
               ],
             },
           ));
@@ -132,6 +138,7 @@ void main() {
       expect(overview.used, 1);
       expect(overview.full, isFalse);
       expect(overview.accounts.single.name, 'ليلى');
+      expect(overview.accounts.single.pointsEarned, 65);
     });
 
     test('creates an account with the request id, name, phone and PIN', () async {
@@ -314,12 +321,17 @@ void main() {
       expect(find.byType(PopupMenuButton<bool>), findsNothing);
     });
 
+    test('household money is written in the app\'s currency sign', () {
+      expect(JovxFamilyStrings.money('1,950'), '1,950 ل.س');
+    });
+
     testWidgets('the holder removes an account with its visible button, after confirming', (tester) async {
       final fake = _Fake()..accounts = [const FamilyAccount(id: 'a1', name: 'ليلى', phone: '0911')];
       await open(tester, FamilyScreen(repository: fake));
       await tester.tap(find.byKey(const Key('family-remove-a1')));
       await tester.pumpAndSettle();
       expect(fake.removed, isEmpty);
+      expect(find.text(JovxFamilyStrings.removeBody), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, JovxFamilyStrings.removeAction));
       await tester.pumpAndSettle();
       expect(fake.removed, ['a1']);

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'jovx_sheet.dart';
+import 'jovx_whatsapp_button.dart';
 
 /// One button of a [JovxGateSheet].
 class JovxGateAction {
@@ -9,6 +10,7 @@ class JovxGateAction {
     required this.label,
     required this.onPressed,
     this.filled = false,
+    this.whatsapp = false,
   });
 
   final Key key;
@@ -19,6 +21,9 @@ class JovxGateAction {
 
   /// The main button of the sheet (filled); the others are outlined.
   final bool filled;
+
+  /// The button opens WhatsApp: it is the app's one WhatsApp button.
+  final bool whatsapp;
 }
 
 /// Opens a [JovxGateSheet] on the shared [showJovxSheet].
@@ -93,6 +98,9 @@ class JovxGateButton extends StatelessWidget {
     const size = Size.fromHeight(50);
     final label = Text(action.label, textAlign: TextAlign.center);
     void tap() => action.onPressed(context);
+    if (action.whatsapp) {
+      return JovxWhatsappButton(key: action.key, onPressed: tap, label: action.label);
+    }
     return action.filled
         ? FilledButton(
             key: action.key,

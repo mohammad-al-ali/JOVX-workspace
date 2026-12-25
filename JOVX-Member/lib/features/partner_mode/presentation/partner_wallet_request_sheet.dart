@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_typography.dart';
 import '../../../core/localization/jovx_partner_wallet_strings.dart';
+import '../../../core/utils/jovx_digits_input.dart';
 import '../../../core/utils/jovx_currency.dart';
+import '../../../core/widgets/jovx_whatsapp_button.dart';
 import '../domain/partner_wallet_repository.dart';
 import 'partner_sell_controller.dart' show newSaleRequestId;
 import 'partner_wallet_controller.dart';
@@ -141,7 +142,7 @@ class _PartnerWalletRequestSheetState extends State<PartnerWalletRequestSheet> {
               controller: _amount,
               enabled: !_busy,
               keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              inputFormatters: [const JovxDigitsInputFormatter()],
               textDirection: TextDirection.ltr,
               decoration: _deco(JovxPartnerWalletStrings.amountLabel, error: _fieldError),
               onChanged: (_) {
@@ -190,16 +191,19 @@ class _PartnerWalletRequestSheetState extends State<PartnerWalletRequestSheet> {
                 child: Text(_error!, key: const Key('wallet-error'), style: const TextStyle(color: JovxColors.error)),
               ),
             const SizedBox(height: 16),
-            FilledButton(
-              key: const Key('wallet-send'),
-              onPressed: _busy ? null : _submit,
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: JovxColors.evergreen),
-              child: Text(_busy
-                  ? JovxPartnerWalletStrings.sending
-                  : _topup
-                  ? JovxPartnerWalletStrings.topupSendWhatsapp
-                  : JovxPartnerWalletStrings.send),
-            ),
+            if (_topup)
+              JovxWhatsappButton(
+                key: const Key('wallet-send'),
+                onPressed: _busy ? null : _submit,
+                label: _busy ? JovxPartnerWalletStrings.sending : JovxPartnerWalletStrings.topupSendWhatsapp,
+              )
+            else
+              FilledButton(
+                key: const Key('wallet-send'),
+                onPressed: _busy ? null : _submit,
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: JovxColors.evergreen),
+                child: Text(_busy ? JovxPartnerWalletStrings.sending : JovxPartnerWalletStrings.send),
+              ),
             TextButton(
               onPressed: _busy ? null : () => Navigator.pop(context),
               child: const Text(JovxPartnerWalletStrings.cancel),

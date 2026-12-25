@@ -37,6 +37,11 @@ abstract final class JovxColors {
 
   static const softGray = Color(0xFFF1F5F3);
 
+  /// Every button that opens WhatsApp (`JovxWhatsappButton`): the light green
+  /// of the brand panels, so it belongs to the app's own greens (owner decision
+  /// 2026-12-24). White words on it stay readable (5.2:1).
+  static const whatsapp = brandGreenLight;
+
   // Brand panel family: the colours of the Home savings card, shared by every
   // green panel so they read as one family (owner decision 2026-12-08).
   /// Text and icons on a green panel.

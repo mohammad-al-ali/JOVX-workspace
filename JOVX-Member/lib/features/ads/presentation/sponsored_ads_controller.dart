@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../data/api_sponsored_ads_repository.dart';
@@ -12,14 +14,25 @@ class SponsoredAdsController extends ChangeNotifier {
   SponsoredAdsController(
     this.slot, {
     this.repository = const ApiSponsoredAdsRepository(),
+    this.retryGap = const Duration(seconds: 15),
   });
 
   List<SponsoredAd> ads = const [];
   final _viewed = <String>{};
   bool _disposed = false;
+
+  /// The least time between two requests of a page with nothing to show. The
+  /// banner is built again every time it scrolls back into view.
+  final Duration retryGap;
+
+  /// When the page last asked for its ads.
+  DateTime? _askedAt;
   Future<void>? _running;
 
-  Future<void> load() => _running ??= _load().whenComplete(() => _running = null);
+  Future<void> load() {
+    _askedAt = DateTime.now();
+    return _running ??= _load().whenComplete(() => _running = null);
+  }
 
   Future<void> _load() async {
     final answer = await repository.ads(slot);
@@ -33,7 +46,14 @@ class SponsoredAdsController extends ChangeNotifier {
     if (_viewed.add(ad.id)) repository.record(ad, AdEventKind.view);
   }
 
-  void newVisit() => _viewed.clear();
+  /// Counts views afresh. With nothing to show it asks again: a request that
+  /// failed when the app opened reads as "no ads" too.
+  void newVisit() {
+    _viewed.clear();
+    final asked = _askedAt;
+    if (asked == null || ads.isNotEmpty) return;
+    if (DateTime.now().difference(asked) >= retryGap) unawaited(load());
+  }
 
   void clicked(SponsoredAd ad) {
     if (!_disposed) repository.record(ad, AdEventKind.click);

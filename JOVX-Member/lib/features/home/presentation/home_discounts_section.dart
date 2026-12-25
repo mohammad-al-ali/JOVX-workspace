@@ -6,7 +6,6 @@ import '../domain/home_offer.dart';
 import '../../store/presentation/jovx_product_card.dart';
 import 'home_discount_card.dart';
 import 'home_discounts_controller.dart';
-import 'home_redesign_widgets.dart';
 import 'home_snap_strip.dart';
 import 'home_v3_widgets.dart';
 
@@ -44,20 +43,9 @@ class HomeDiscountsSection extends StatelessWidget {
             icon: Icons.local_offer_outlined,
             trailing: offers.isEmpty || onSeeAll == null
                 ? null
-                : TextButton(
+                : HomeSeeAllLink(
                     key: const Key('home-discounts-all'),
                     onPressed: onSeeAll,
-                    style: TextButton.styleFrom(
-                      foregroundColor: homeCardForest,
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('عرض الكل'),
-                        Icon(Icons.chevron_left, size: 18),
-                      ],
-                    ),
                   ),
           ),
           const SizedBox(height: 10),

@@ -594,7 +594,7 @@ void main() {
     );
 
     testWidgets(
-      'the family card says «إعدادات», shows points under each person and opens the family page',
+      'the family card says «إعدادات», shows each member\'s own points without the holder, and opens the family page',
       (t) async {
         _size(t);
         final holder = await _signedIn(family: false);
@@ -608,6 +608,7 @@ void main() {
                 accounts: const [
                   FamilyAccount(id: 'a1', name: 'سامر', phone: '0911', pointsEarned: 1200),
                   FamilyAccount(id: 'a2', name: 'ليلى', phone: '0922'),
+                  FamilyAccount(id: 'a3', name: 'كريم', phone: '0933', pointsEarned: 0),
                 ],
               ),
             ),
@@ -616,13 +617,13 @@ void main() {
         await t.pump();
         await t.pump(const Duration(milliseconds: 300));
         await t.pump(const Duration(milliseconds: 300));
-        // The holder: his own balance under «أساسي»; the member: pointsEarned;
-        // the member without the figure (older server): nothing, not 0.
+        // Family members only, each with pointsEarned (zero included); the
+        // member without the figure (older server): nothing, not 0.
         final unit = JovxFamilyStrings.pointsUnit;
-        expect(find.text('2,500 $unit'), findsOneWidget);
+        expect(find.text('2,500 $unit'), findsNothing);
         expect(find.text('1,200 $unit'), findsOneWidget);
         expect(find.byKey(const Key('card-family-points')), findsNWidgets(2));
-        expect(find.text('0 $unit'), findsNothing);
+        expect(find.text('0 $unit'), findsOneWidget);
         expect(find.text('إضافة فرد'), findsNothing);
         expect(find.text('إدارة'), findsNothing);
         expect(find.text(JovxFamilyStrings.cardSettings), findsOneWidget);
@@ -636,7 +637,7 @@ void main() {
     );
 
     testWidgets(
-      'the family card does not overflow at 320 px, scale 2.0, holder and four members',
+      'the family card does not overflow at 320 px, scale 2.0, five members',
       (t) async {
         _size(t, width: 320, height: 900);
         await t.pumpWidget(
@@ -644,14 +645,11 @@ void main() {
             Scaffold(
               body: SingleChildScrollView(
                 child: FamilyOverviewCard(
-                  memberName: 'صاحب البطاقة',
-                  memberStatus: 'active',
-                  holderPoints: 99999,
                   overview: FamilyOverview(
-                    slots: 4,
-                    used: 4,
+                    slots: 5,
+                    used: 5,
                     accounts: [
-                      for (var i = 1; i <= 4; i++)
+                      for (var i = 1; i <= 5; i++)
                         FamilyAccount(
                           id: 'a$i',
                           name: 'فرد $i',

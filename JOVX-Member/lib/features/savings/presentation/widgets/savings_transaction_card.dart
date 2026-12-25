@@ -18,6 +18,12 @@ String _dateTime(DateTime date) {
   return '$day/$month/${local.year} $hour:$minute';
 }
 
+/// Whether the branch says more than the store's name above it.
+bool _hasOwnBranchName(SavingsTransaction row) {
+  final branch = row.branchName.trim();
+  return branch.isNotEmpty && branch != row.partnerName.trim();
+}
+
 /// One purchase of the savings history; a tap opens its details.
 class SavingsTransactionCard extends StatelessWidget {
   final SavingsTransaction row;
@@ -95,7 +101,7 @@ Widget _transactionCard(BuildContext context, SavingsTransaction row) {
                       textDirection: TextDirection.ltr,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
-                  ] else if (row.branchName.isNotEmpty) ...[
+                  ] else if (_hasOwnBranchName(row)) ...[
                     const SizedBox(height: 2),
                     Text(
                       row.branchName,
@@ -214,7 +220,7 @@ Future<void> showSavingsDetails(
               ),
               if (row.isStore && row.reference.isNotEmpty)
                 Text('طلب ${row.reference}', textDirection: TextDirection.ltr)
-              else if (row.branchName.isNotEmpty)
+              else if (_hasOwnBranchName(row))
                 Text(row.branchName),
               const SizedBox(height: 18),
               _detailRow(

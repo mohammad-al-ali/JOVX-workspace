@@ -10,6 +10,7 @@ import 'renewal_models.dart';
 import 'renewal_repository.dart';
 import 'renewal_whatsapp.dart';
 import '../../core/widgets/jovx_dialogs.dart';
+import '../../core/widgets/jovx_whatsapp_button.dart';
 import '../../core/design/jovx_spacing.dart';
 
 /// The card holder renews the plan they hold: the request is recorded on the
@@ -130,9 +131,8 @@ class _RenewalScreenState extends State<RenewalScreen> {
               const Text(JovxRenewalStrings.noAutomaticCharge),
             ]))),
             if (pending) const ListTile(leading: Icon(Icons.schedule), title: Text(JovxRenewalStrings.pending)),
-            if (pending && staffPhone != null) OutlinedButton.icon(
-              onPressed: busy ? null : contactOnWhatsApp,
-              icon: const Icon(Icons.chat_outlined), label: const Text(JovxRenewalStrings.contactOnWhatsApp)),
+            if (pending && staffPhone != null) JovxWhatsappButton(
+              onPressed: busy ? null : contactOnWhatsApp, label: JovxRenewalStrings.contactOnWhatsApp),
             if (request?.status == RenewalRequestStatus.approved) ListTile(leading: const Icon(Icons.check_circle_outline),
               title: const Text(JovxRenewalStrings.approved),
               subtitle: Text(JovxRenewalStrings.approvedEnd(date(request!.newExpiresAt)))),

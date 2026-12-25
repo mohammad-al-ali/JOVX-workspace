@@ -165,6 +165,7 @@ void main() {
           // RTL: the primary button is at the start, the right.
           expect(getIt.left, greaterThan(store.left));
           expect(getIt.overlaps(store), isFalse);
+          expect(getIt.size, store.size);
         } else {
           expect(store.top, greaterThanOrEqualTo(getIt.bottom));
         }

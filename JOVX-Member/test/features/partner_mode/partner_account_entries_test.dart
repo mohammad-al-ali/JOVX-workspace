@@ -6,7 +6,7 @@ import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_ho
 import '../../support/fake_partner_home.dart';
 
 void main() {
-  Future<void> open(WidgetTester tester, {VoidCallback? phone, VoidCallback? ratings}) async {
+  Future<void> open(WidgetTester tester, {VoidCallback? phone, VoidCallback? ratings, VoidCallback? employees}) async {
     await tester.binding.setSurfaceSize(const Size(390, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final controller = PartnerHomeController(repository: FakePartnerHome())..load();
@@ -21,6 +21,7 @@ void main() {
             signingOut: false,
             onOpenContactPhone: phone,
             onOpenRatings: ratings,
+            onOpenEmployees: employees,
           ),
         ),
       ),
@@ -29,16 +30,18 @@ void main() {
   }
 
   testWidgets('the contact phone and the ratings are reachable from the account page', (tester) async {
-    var phone = 0, ratings = 0;
-    await open(tester, phone: () => phone++, ratings: () => ratings++);
+    var phone = 0, ratings = 0, employees = 0;
+    await open(tester, phone: () => phone++, ratings: () => ratings++, employees: () => employees++);
     await tester.tap(find.byKey(const Key('partner-open-contact-phone')));
     await tester.tap(find.byKey(const Key('partner-open-ratings')));
-    expect((phone, ratings), (1, 1));
+    await tester.tap(find.byKey(const Key('partner-open-employees')));
+    expect((phone, ratings, employees), (1, 1, 1));
   });
 
   testWidgets('without the callbacks the entries are not shown', (tester) async {
     await open(tester);
     expect(find.byKey(const Key('partner-open-contact-phone')), findsNothing);
     expect(find.byKey(const Key('partner-open-ratings')), findsNothing);
+    expect(find.byKey(const Key('partner-open-employees')), findsNothing);
   });
 }

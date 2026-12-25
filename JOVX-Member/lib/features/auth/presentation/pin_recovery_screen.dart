@@ -9,6 +9,7 @@ import '../../../core/localization/jovx_security_strings.dart';
 import '../data/auth_repository.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_spacing.dart';
+import '../../../core/utils/jovx_digits_input.dart';
 
 class PinRecoveryScreen extends StatefulWidget {
   final String initialIdentifier;
@@ -545,7 +546,7 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
             textDirection: TextDirection.ltr,
             textInputAction: TextInputAction.next,
             inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
+              const JovxDigitsInputFormatter(),
               LengthLimitingTextInputFormatter(6),
             ],
             maxLength: 6,
@@ -577,7 +578,7 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
             textDirection: TextDirection.ltr,
             textInputAction: TextInputAction.done,
             inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
+              const JovxDigitsInputFormatter(),
               LengthLimitingTextInputFormatter(6),
             ],
             maxLength: 6,

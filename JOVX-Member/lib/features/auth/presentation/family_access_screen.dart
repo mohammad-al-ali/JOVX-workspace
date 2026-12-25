@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/app/jovx_controller.dart';
 import '../../../core/design/jovx_spacing.dart';
 import '../../../core/localization/jovx_locale.dart';
+import '../../../core/utils/jovx_digits_input.dart';
 import '../../../core/utils/jovx_phone_input.dart';
 
 /// Sign-in of a family account: the phone and the six-digit PIN the card holder
@@ -105,7 +105,7 @@ class _FamilyAccessScreenState extends State<FamilyAccessScreen> {
                   maxLength: 6,
                   textInputAction: TextInputAction.done,
                   autofillHints: const [AutofillHints.password],
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  inputFormatters: [const JovxDigitsInputFormatter()],
                   onSubmitted: (_) => submit(),
                   decoration: InputDecoration(
                     labelText: text.familySignInPin,

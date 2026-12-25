@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../../core/widgets/jovx_member_bar.dart';
-import 'package:flutter/services.dart';
 import 'legal_document_screen.dart';
 
 import '../../../core/network/jovx_api.dart';
@@ -8,6 +7,7 @@ import '../data/account_repository.dart';
 import '../domain/account_models.dart';
 import '../../../core/widgets/jovx_dialogs.dart';
 import '../../../core/design/jovx_spacing.dart';
+import '../../../core/utils/jovx_digits_input.dart';
 
 class AccountDeletionScreen extends StatefulWidget {
   const AccountDeletionScreen({super.key});
@@ -69,7 +69,7 @@ class _AccountDeletionScreenState
       return;
     }
 
-    final approved = await showJovxConfirm(context, title: 'إرسال طلب حذف الحساب؟', body: 'هذا يرسل طلب حذف للإدارة. لن يتم الحذف النهائي فوراً، ويمكن إلغاء الطلب ما دام بحالة «قيد الانتظار».', confirmText: 'إرسال الطلب', cancelText: 'رجوع');
+    final approved = await showJovxConfirm(context, title: 'إرسال طلب حذف الحساب؟', body: 'هذا يرسل طلب حذف للإدارة. لن يتم الحذف النهائي فوراً، ويمكن إلغاء الطلب ما دام بحالة «قيد الانتظار».', confirmText: 'إرسال الطلب', cancelText: 'رجوع', icon: Icons.person_remove_outlined, destructive: true);
 
     if (approved != true) return;
 
@@ -333,7 +333,7 @@ class _AccountDeletionScreenState
               maxLength: 6,
               obscureText: true,
               keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              inputFormatters: [const JovxDigitsInputFormatter()],
               enableSuggestions: false,
               autocorrect: false,
               decoration: const InputDecoration(

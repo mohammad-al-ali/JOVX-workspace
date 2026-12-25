@@ -37,6 +37,9 @@ import 'partner_store_hub.dart';
 import 'partner_account_pages.dart';
 import 'partner_contact_phone_controller.dart';
 import '../data/api_partner_contact_phone_repository.dart';
+import '../data/api_partner_employees_repository.dart';
+import 'partner_employees_controller.dart';
+import 'partner_employees_screen.dart';
 import '../../partner_ratings/data/api_partner_own_ratings_repository.dart';
 import '../../../core/network/api_providers.dart';
 import '../../../core/app/jovx_controller.dart';
@@ -163,6 +166,16 @@ class _PartnerShellState extends State<PartnerShell> {
         .then((_) => controller.dispose());
   }
 
+  void _openEmployees() {
+    final controller = PartnerEmployeesController(
+      repository: ApiPartnerEmployeesRepository(api: appContainer.read(partnerJovxApiProvider)),
+      stores: widget.stores ?? ApiPartnerStoreRepository(),
+    )..load();
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => PartnerEmployeesScreen(controller: controller)))
+        .then((_) => controller.dispose());
+  }
+
   void _openRatings() => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => PartnerOwnRatingsScreen(
@@ -196,6 +209,7 @@ class _PartnerShellState extends State<PartnerShell> {
             onOpenStats: _openStats,
             onOpenContactPhone: _openContactPhone,
             onOpenRatings: _openRatings,
+            onOpenEmployees: _openEmployees,
           ),
         ),
       ),

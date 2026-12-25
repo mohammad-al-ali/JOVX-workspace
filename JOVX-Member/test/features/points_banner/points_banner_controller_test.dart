@@ -19,6 +19,20 @@ void main() {
     expect(c.banner, isNull);
   });
 
+  test('a refresh shows the change; one that fails keeps what is shown', () async {
+    final repository = FakePointsBannerRepository(banner: sampleBanner);
+    final c = PointsBannerController(repository);
+    await c.load();
+    repository.failure = Exception('x');
+    await c.load();
+    expect(c.banner?.title, 'عرض الشهر');
+    repository
+      ..failure = null
+      ..banner = null;
+    await c.load();
+    expect(c.banner, isNull);
+  });
+
   test('an error leaves the place empty', () async {
     final c = PointsBannerController(
       FakePointsBannerRepository(failure: Exception('x')),

@@ -200,6 +200,40 @@ void main() {
     });
   });
 
+  testWidgets('a destructive confirm is red, beside a cancel of the same size', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showJovxConfirm(
+              context,
+              title: 't',
+              body: 'b',
+              icon: Icons.logout_rounded,
+              destructive: true,
+            ),
+            child: const Text('افتح'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('افتح'));
+    await tester.pumpAndSettle();
+    final confirm = find.byType(FilledButton);
+    expect(
+      tester.widget<FilledButton>(confirm).style!.backgroundColor!.resolve({}),
+      JovxColors.error,
+    );
+    expect(
+      tester.getSize(confirm),
+      tester.getSize(find.byType(OutlinedButton)),
+    );
+    expect(find.byIcon(Icons.logout_rounded), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('showJovxSnack shows the message', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

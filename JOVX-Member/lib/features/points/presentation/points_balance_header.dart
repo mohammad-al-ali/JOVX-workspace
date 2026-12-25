@@ -4,16 +4,15 @@ import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_spacing.dart';
 
 /// The green header at the top of the points page, one design for the card
-/// holder and the family member: the page title, then the balance label and
-/// figure. What differs is only the text passed in: [subtitle] (holder),
-/// [note] under the figure (family member), [valueLine] (holder).
+/// holder and the family member: a headline, then the balance label and
+/// figure. What differs is only the text passed in: [title], [note] under the
+/// figure (family member), [valueLine] (holder).
 class PointsBalanceHeader extends StatelessWidget {
   const PointsBalanceHeader({
     super.key,
     required this.title,
     required this.label,
     required this.balance,
-    this.subtitle,
     this.note,
     this.valueLine,
   });
@@ -23,7 +22,6 @@ class PointsBalanceHeader extends StatelessWidget {
 
   /// The balance, already formatted.
   final String balance;
-  final String? subtitle;
   final String? note;
   final String? valueLine;
 
@@ -72,14 +70,6 @@ class PointsBalanceHeader extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        if (subtitle != null)
-                          Text(
-                            subtitle!,
-                            style: const TextStyle(
-                              color: JovxColors.mint,
-                              fontSize: 12,
-                            ),
-                          ),
                         const SizedBox(height: 12),
                         Text(
                           label,

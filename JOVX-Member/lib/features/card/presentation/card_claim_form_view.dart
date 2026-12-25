@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/design/jovx_spacing.dart';
 import '../../../core/localization/jovx_card_claim_strings.dart';
+import '../../../core/utils/jovx_digits_input.dart';
 import '../../../core/utils/jovx_phone_input.dart';
 import 'card_claim_controller.dart';
 
@@ -120,7 +120,7 @@ class _PinField extends StatelessWidget {
         keyboardType: TextInputType.number,
         obscureText: true,
         maxLength: 6,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        inputFormatters: [const JovxDigitsInputFormatter()],
         decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), counterText: ''),
       );
 }

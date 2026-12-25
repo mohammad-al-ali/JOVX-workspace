@@ -37,8 +37,8 @@ abstract final class JovxPartnersPageStrings {
   static String mapTruncated(int shown) =>
       'نعرض أول $shown متجر فقط. ضيّق البحث لعرض البقية.';
 
-  /// The partner page's button that opens the map on its stores.
-  static const showOnMap = 'عرض على الخريطة';
+  /// The button of a partner's and a product's page that opens the map.
+  static const showOnMap = 'الموقع';
 
   static String partnersCount(int count) => switch (count) {
     0 => 'لا يوجد شركاء',

@@ -65,6 +65,8 @@ abstract final class JovxPartnerCatalogStrings {
   static const pointsLabel = 'نقاط العضو';
   static const pointsHelpWaiting = 'تُحسب النقاط تلقائياً بعد إدخال السعر.';
   static String pointsHelp(String minimum) => 'تُحسب تلقائياً (الحد الأدنى $minimum). يمكنك رفعها فقط، لا خفضها.';
+  static String pointsEarned(String points) =>
+      'برتبة متجرك الحالية يكسب العضو $points نقطة عن كل قطعة، وتُخصم من محفظتك عند البيع.';
   static const pointsRequired = 'النقاط مطلوبة.';
   static String pointsBelowMinimum(String minimum) => 'لا يمكن أن تقل النقاط عن الحد الأدنى ($minimum).';
   static String currentMemberPrice(String v) => 'سعر العضو الحالي: $v ل.س';
@@ -76,6 +78,9 @@ abstract final class JovxPartnerCatalogStrings {
   static const required = 'هذا الحقل مطلوب.';
   static const priceInvalid = 'أدخل سعراً صحيحاً.';
   static const savedForReview = 'حُفظ المنتج، ويظهر للأعضاء بعد موافقة الإدارة.';
+  static const saved = 'حُفظ المنتج.';
+  static const resubmitUnchanged = 'لم تغيّر شيئاً. عدّل المنتج حسب سبب الرفض ثم أرسله.';
+  static const resubmitStockOnly = 'حُفظ المخزون، لكن المنتج ما زال مرفوضاً. عدّله حسب سبب الرفض ثم أرسله.';
 
   // Images
   static String imagesTitle(int n, int max) => 'صور المنتج ($n/$max)';

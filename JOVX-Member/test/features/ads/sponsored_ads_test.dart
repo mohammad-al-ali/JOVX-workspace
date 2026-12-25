@@ -69,6 +69,15 @@ class _Ads implements SponsoredAdsRepository {
       events.add((ad.id, kind));
 }
 
+/// Nothing the first time, as after a failed request; then the ads.
+class _LateAds extends _Ads {
+  _LateAds(super.answer);
+  int asked = 0;
+  @override
+  Future<List<SponsoredAd>> ads(AdSlot slot) async =>
+      asked++ == 0 ? const [] : answer;
+}
+
 SponsoredAd _ad(
   String id, {
   AdDestination destination = AdDestination.partner,
@@ -456,6 +465,39 @@ void main() {
         expect(opened.map((ad) => ad.id), ['1']);
       });
     }
+  });
+
+  test('scrolling back to an empty banner does not ask at once', () async {
+    final repo = _LateAds([_ad('a')]);
+    final controller = SponsoredAdsController(
+      AdSlot.homeTop,
+      repository: repo,
+    );
+    addTearDown(controller.dispose);
+    await controller.load();
+    controller.newVisit();
+    await pumpEventQueue();
+    expect(repo.asked, 1);
+  });
+
+  test('a visit with nothing to show asks for the ads again', () async {
+    final repo = _LateAds([_ad('a')]);
+    final controller = SponsoredAdsController(
+      AdSlot.homeTop,
+      repository: repo,
+      retryGap: Duration.zero,
+    );
+    addTearDown(controller.dispose);
+    await controller.load();
+    expect(controller.ads, isEmpty);
+
+    controller.newVisit();
+    await pumpEventQueue();
+    expect(controller.ads, hasLength(1));
+
+    controller.newVisit();
+    await pumpEventQueue();
+    expect(repo.asked, 2);
   });
 
   test('a load answered after the screen closed changes nothing', () async {

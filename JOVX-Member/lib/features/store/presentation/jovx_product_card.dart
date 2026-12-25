@@ -13,8 +13,8 @@ import 'store_widgets.dart' show storeMoney;
 /// seller, the name on two lines, the price with the old price struck out,
 /// and the points.
 ///
-/// Its height depends only on its width and the text size, so a grid or a
-/// strip can size every card the same with [heightFor].
+/// Its height depends only on its width, the text size and the lines of its
+/// name ([nameLines]), so a grid can size a row of cards with [heightFor].
 class JovxProductCard extends StatelessWidget {
   static const _sellerSize = 11.0;
   static const _nameSize = 13.5;
@@ -66,13 +66,36 @@ class JovxProductCard extends StatelessWidget {
   /// use it, so the cards match.
   static double widthFor(double contentWidth) => (contentWidth - 12) / 2;
 
+  /// How many lines [name] takes on a card [width] wide: one or two.
+  static int nameLines(BuildContext context, String name, double width) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: name,
+        style: Theme.of(context).textTheme.bodyMedium
+            ?.merge(_nameStyle)
+            .copyWith(fontSize: _nameSize, height: _lineHeight),
+      ),
+      maxLines: 1,
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      // The side padding, and a little to spare for rounding.
+    )..layout(maxWidth: width - 22);
+    final lines = painter.didExceedMaxLines ? 2 : 1;
+    painter.dispose();
+    return lines;
+  }
+
   /// The card's height at [width]: picture plus text.
-  static double heightFor(double width, TextScaler scaler) =>
+  static double heightFor(
+    double width,
+    TextScaler scaler, {
+    int nameLines = 2,
+  }) =>
       width / JovxMediaPolicy.productGrid.aspectRatio +
       8 +
       _line(scaler, _sellerSize) +
       2 +
-      _line(scaler, _nameSize) * 2 +
+      _line(scaler, _nameSize) * nameLines +
       4 +
       _line(scaler, _priceSize) +
       5 +
@@ -223,10 +246,7 @@ class JovxProductCard extends StatelessWidget {
                   _text(
                     name,
                     _nameSize,
-                    const TextStyle(
-                      color: JovxColors.ink,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    _nameStyle,
                     lines: 2,
                   ),
                   const SizedBox(height: 4),
@@ -322,6 +342,10 @@ class JovxProductCard extends StatelessWidget {
     style: style.copyWith(fontSize: size, height: _lineHeight),
   );
 
+  static const _nameStyle = TextStyle(
+    color: JovxColors.ink,
+    fontWeight: FontWeight.w700,
+  );
   static const _gold = Color(0xFFE8C66B);
   static const _forest = Color(0xFF07543B);
 }

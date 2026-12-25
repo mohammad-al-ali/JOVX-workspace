@@ -62,6 +62,7 @@ class _PointsStoreScreenState extends State<PointsStoreScreen> {
   late final bool _ownsStore = widget.store == null;
   final _scroll = ScrollController();
   bool _confirming = false;
+  int _refreshes = 0;
 
   PointsStoreAudience get _audience => PointsStoreAudience.of(widget.controller);
 
@@ -85,6 +86,7 @@ class _PointsStoreScreenState extends State<PointsStoreScreen> {
   }
 
   Future<void> _refresh() async {
+    setState(() => _refreshes++);
     if (widget.controller.loggedIn) widget.controller.refreshPointsBalance();
     await _store.load(refresh: true);
   }
@@ -283,6 +285,7 @@ class _PointsStoreScreenState extends State<PointsStoreScreen> {
         if (audience != PointsStoreAudience.visitor)
           PointsBannerSlot(
             familyMember: audience == PointsStoreAudience.family,
+            refreshes: _refreshes,
             repository: widget.bannerRepository,
             cardContact: widget.cardContact,
             openWhatsApp: widget.openWhatsApp,

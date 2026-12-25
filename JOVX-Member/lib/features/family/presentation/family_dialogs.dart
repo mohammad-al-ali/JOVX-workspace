@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/localization/jovx_family_strings.dart';
+import '../../../core/utils/jovx_digits_input.dart';
 import '../../../core/utils/jovx_member_presentation.dart';
 import '../../../core/utils/jovx_phone_input.dart';
 import '../../../core/widgets/jovx_sheet.dart';
@@ -380,7 +380,7 @@ class _PinField extends StatelessWidget {
       obscureText: obscure,
       maxLength: 6,
       textInputAction: TextInputAction.done,
-      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      inputFormatters: [const JovxDigitsInputFormatter()],
       onSubmitted: (_) => onSubmitted(),
       decoration: InputDecoration(
         labelText: JovxFamilyStrings.pin,

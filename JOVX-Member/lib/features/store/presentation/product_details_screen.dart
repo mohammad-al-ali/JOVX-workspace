@@ -1,36 +1,31 @@
 import 'package:flutter/material.dart';
-
-import '../../../core/widgets/jovx_member_bar.dart';
-
 import 'package:flutter_map/flutter_map.dart' show TileLayer;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/design/jovx_colors.dart';
-import '../../../core/design/jovx_component_metrics.dart';
-import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_spacing.dart';
 import '../../../core/design/jovx_typography.dart';
-import '../../../core/localization/jovx_partners_page_strings.dart';
 import '../../../core/localization/jovx_product_strings.dart';
-import '../../../core/localization/jovx_whatsapp_strings.dart';
-import '../../../core/widgets/jovx_error_state.dart';
+import '../../../core/widgets/jovx_member_bar.dart';
 import '../../../core/widgets/jovx_snack.dart';
 import '../../home/domain/home_offer.dart';
 import '../../partners/domain/partner_directory.dart';
-import '../../partners/domain/partner_experience_utils.dart';
 import '../../partners/domain/partner_whatsapp.dart';
 import '../../partners/presentation/partners_map_controller.dart';
 import '../../partners/presentation/widgets/partners_map_sheet.dart';
-import '../../partners/presentation/widgets/show_store_button.dart';
 import '../data/directory_product_place_repository.dart';
 import '../domain/product_place_repository.dart';
+import 'product_actions.dart';
 import 'product_badge.dart';
-import 'product_benefit_line.dart';
 import 'product_details_controller.dart';
 import 'product_gallery.dart';
-import 'store_widgets.dart' show storeMoney;
+import 'product_headline.dart';
+import 'product_place_card.dart';
+import 'product_section_card.dart';
 
-/// «احصل عليه»: everything about one product and where to get it.
+/// «احصل عليه»: everything about one product and where to get it, from top to
+/// bottom: the picture, the two buttons, the product and its price, its words,
+/// the store's place (owner decision 2026-12-24).
 ///
 /// The product shows at once from the data of the list it was tapped in; the
 /// store's place is read on its own and has its own loading and failure
@@ -105,10 +100,14 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   );
 
   /// WhatsApp on the partner's contact phone (the server puts it on the
-  /// store), with a message that names the product. Null when the partner has
-  /// none: no button.
-  Uri? _whatsappUri(DirectoryStore store) =>
-      whatsappUri(store.whatsappPhone, productWhatsappMessage(offer.name));
+  /// store), with a message that names the product. Null when the store is not
+  /// known or the partner has none: no button.
+  Uri? get _whatsappUri => _details.status == ProductPlaceStatus.found
+      ? whatsappUri(
+          _details.store?.whatsappPhone ?? '',
+          productWhatsappMessage(offer.name),
+        )
+      : null;
 
   Future<void> _openLink(Uri uri) async {
     var opened = false;
@@ -141,13 +140,34 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
           ),
           children: [
             ProductGallery(pictures: offer.pictures, badges: _badges()),
-            const SizedBox(height: JovxSpacing.md),
-            ..._info(),
-            if (offer.storeId.isNotEmpty) ...[
-              const SizedBox(height: JovxSpacing.md),
+            if (offer.storeId.isNotEmpty)
               ListenableBuilder(
                 listenable: _details,
-                builder: (context, _) => _placeSection(),
+                builder: (context, _) => _actions(),
+              ),
+            const SizedBox(height: JovxSpacing.sm),
+            ProductSectionCard(children: [ProductHeadline(offer: offer)]),
+            if (offer.description.isNotEmpty) ...[
+              const SizedBox(height: JovxSpacing.sm),
+              ProductSectionCard(
+                title: JovxProductStrings.about,
+                children: [
+                  Text(offer.description, style: JovxTypography.body),
+                ],
+              ),
+            ],
+            if (offer.storeId.isNotEmpty) ...[
+              const SizedBox(height: JovxSpacing.sm),
+              ListenableBuilder(
+                listenable: _details,
+                builder: (context, _) => ProductPlaceCard(
+                  key: const Key('product-place-section'),
+                  offer: offer,
+                  store: _details.store,
+                  status: _details.status,
+                  onRetry: _details.load,
+                  onShowMap: _showOnMap,
+                ),
               ),
             ],
           ],
@@ -169,250 +189,12 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       const ProductBadge.outOfStock(key: Key('product-out-of-stock-badge')),
   ];
 
-  List<Widget> _info() {
-    final from = [
-      offer.storeName,
-      offer.categoryName,
-    ].where((part) => part.isNotEmpty).join(' · ');
-    return [
-      if (from.isNotEmpty) Text(from, style: JovxTypography.caption),
-      Text(
-        offer.name,
-        style: JovxTypography.sectionTitle.copyWith(
-          color: JovxColors.brandForest,
-        ),
-      ),
-      const SizedBox(height: JovxSpacing.xs),
-      Wrap(
-        crossAxisAlignment: WrapCrossAlignment.end,
-        spacing: JovxSpacing.sm,
-        children: [
-          Text(
-            storeMoney(offer.memberPrice),
-            style: JovxTypography.metric.copyWith(
-              color: JovxColors.brandForest,
-              fontSize: 24,
-            ),
-          ),
-          if (offer.price > offer.memberPrice)
-            Text(
-              storeMoney(offer.price),
-              style: JovxTypography.label.copyWith(
-                color: JovxColors.gray,
-                decoration: TextDecoration.lineThrough,
-              ),
-            ),
-        ],
-      ),
-      if (productBenefitLine(offer) case final benefit?) ...[
-        const SizedBox(height: JovxSpacing.xxs),
-        Text(
-          benefit,
-          style: JovxTypography.label.copyWith(color: JovxColors.brandForest),
-        ),
-      ],
-      if (offer.description.isNotEmpty) ...[
-        const SizedBox(height: JovxSpacing.sm),
-        Text(offer.description, style: JovxTypography.body),
-      ],
-    ];
-  }
-
-  Widget _placeSection() {
-    final store = _details.store;
-    final status = _details.status;
-    final name = store?.name ?? offer.storeName;
-    final distance = store?.distanceKm;
-    final place = store?.placeLabel ?? '';
-    return Container(
-      key: const Key('product-place-section'),
-      padding: const EdgeInsets.all(JovxComponentMetrics.cardPadding),
-      decoration: BoxDecoration(
-        color: JovxColors.white,
-        borderRadius: BorderRadius.circular(JovxRadii.lg),
-        border: Border.all(color: JovxColors.lightGray),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.place_outlined, color: JovxColors.brandForest),
-              const SizedBox(width: JovxSpacing.xs),
-              Expanded(
-                child: Text(
-                  JovxProductStrings.whereToGetIt,
-                  style: JovxTypography.h3,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: JovxSpacing.sm),
-          if (name.isNotEmpty) Text(name, style: JovxTypography.bodyStrong),
-          switch (status) {
-            ProductPlaceStatus.none => const SizedBox.shrink(),
-            ProductPlaceStatus.loading => _knownCity(
-              extra: const _PlaceLoading(),
-            ),
-            ProductPlaceStatus.failed => Padding(
-              padding: const EdgeInsets.only(top: JovxSpacing.xs),
-              child: JovxErrorState(
-                key: const Key('product-place-failed'),
-                layout: JovxErrorLayout.banner,
-                title: JovxProductStrings.placeFailedTitle,
-                message: JovxProductStrings.placeFailedMessage,
-                onRetry: _details.load,
-              ),
-            ),
-            ProductPlaceStatus.notFound => _knownCity(
-              extra: const _Quiet(
-                key: Key('product-place-none'),
-                JovxProductStrings.placeNoAddress,
-              ),
-            ),
-            ProductPlaceStatus.found => Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (place.isNotEmpty)
-                  Text(
-                    place,
-                    key: const Key('product-place-address'),
-                    style: JovxTypography.body,
-                  )
-                else
-                  const _Quiet(
-                    key: Key('product-place-none'),
-                    JovxProductStrings.placeNoAddress,
-                  ),
-                if (store!.addressDetails.isNotEmpty)
-                  Text(
-                    store.addressDetails,
-                    key: const Key('product-place-details'),
-                    style: JovxTypography.label.copyWith(
-                      color: JovxColors.gray,
-                    ),
-                  ),
-                // Only what the server said: the phone never works it out.
-                if (distance != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: JovxSpacing.xxs),
-                    child: Text(
-                      JovxPartnersPageStrings.distanceAway(
-                        partnerDistanceText(distance),
-                      ),
-                      key: const Key('product-place-distance'),
-                      style: JovxTypography.label.copyWith(
-                        color: JovxColors.brandForest,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          },
-          const SizedBox(height: JovxSpacing.sm),
-          // The place's actions: the map and WhatsApp side by side, then the
-          // store's page on its own line.
-          ..._actions(store, status),
-        ],
-      ),
+  Widget _actions() {
+    final link = _whatsappUri;
+    return ProductActions(
+      loading: _details.status == ProductPlaceStatus.loading,
+      onWhatsapp: link == null ? null : () => _openLink(link),
+      onShowStore: widget.onShowStore,
     );
   }
-
-  List<Widget> _actions(DirectoryStore? store, ProductPlaceStatus status) {
-    final found = status == ProductPlaceStatus.found && store != null;
-    final map = found && store.hasLocation
-        ? OutlinedButton.icon(
-            key: const Key('product-show-on-map'),
-            style: _actionStyle,
-            onPressed: () => _showOnMap(store),
-            icon: const Icon(Icons.map_outlined),
-            label: const Text(JovxPartnersPageStrings.showOnMap),
-          )
-        : null;
-    final chat = found && _whatsappUri(store) != null
-        ? OutlinedButton.icon(
-            key: const Key('product-whatsapp'),
-            style: _actionStyle,
-            onPressed: () => _openLink(_whatsappUri(store)!),
-            icon: const Icon(Icons.chat_outlined),
-            label: const Text(JovxWhatsappStrings.button),
-          )
-        : null;
-    return [
-      if (map != null || chat != null) ...[
-        const SizedBox(height: JovxSpacing.sm),
-        Row(
-          children: [
-            if (map != null) Expanded(child: map),
-            if (map != null && chat != null)
-              const SizedBox(width: JovxSpacing.xs),
-            if (chat != null) Expanded(child: chat),
-          ],
-        ),
-      ],
-      if (widget.onShowStore != null) ...[
-        const SizedBox(height: JovxSpacing.xs),
-        SizedBox(
-          width: double.infinity,
-          child: ShowStoreButton(
-            key: const Key('product-show-store'),
-            open: widget.onShowStore!,
-            style: _actionStyle,
-          ),
-        ),
-      ],
-    ];
-  }
-
-  /// The city the list already gave, while the store itself is not known.
-  Widget _knownCity({required Widget extra}) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      if (offer.cityName.isNotEmpty)
-        Text(offer.cityName, style: JovxTypography.body),
-      Padding(
-        padding: const EdgeInsets.only(top: JovxSpacing.xxs),
-        child: extra,
-      ),
-    ],
-  );
-
-  static final _actionStyle = OutlinedButton.styleFrom(
-    foregroundColor: JovxColors.brandForest,
-    side: const BorderSide(color: JovxColors.brandForest),
-    minimumSize: const Size(0, JovxComponentMetrics.touchTarget),
-    padding: const EdgeInsets.symmetric(horizontal: JovxSpacing.xs),
-    iconSize: 20,
-  );
-}
-
-class _PlaceLoading extends StatelessWidget {
-  const _PlaceLoading();
-
-  @override
-  Widget build(BuildContext context) => Row(
-    key: const Key('product-place-loading'),
-    children: [
-      const SizedBox.square(
-        dimension: 16,
-        child: CircularProgressIndicator(strokeWidth: 2),
-      ),
-      const SizedBox(width: JovxSpacing.xs),
-      Expanded(
-        child: Text(
-          JovxProductStrings.placeLoading,
-          style: JovxTypography.caption,
-        ),
-      ),
-    ],
-  );
-}
-
-class _Quiet extends StatelessWidget {
-  final String text;
-  const _Quiet(this.text, {super.key});
-
-  @override
-  Widget build(BuildContext context) =>
-      Text(text, style: JovxTypography.label.copyWith(color: JovxColors.gray));
 }

@@ -314,6 +314,29 @@ class HomeV3SectionTitle extends StatelessWidget {
   }
 }
 
+/// The «عرض الكل» link at the end of every section title of Home.
+class HomeSeeAllLink extends StatelessWidget {
+  final VoidCallback? onPressed;
+
+  const HomeSeeAllLink({super.key, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    onPressed: onPressed,
+    style: TextButton.styleFrom(
+      foregroundColor: JovxColors.brandForest,
+      visualDensity: VisualDensity.compact,
+    ),
+    child: const Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(JovxNearbyPartnersStrings.seeAll),
+        Icon(Icons.chevron_left, size: 18),
+      ],
+    ),
+  );
+}
+
 class HomeV3OrderStrip extends StatelessWidget {
   final String status;
   final String partner;
@@ -408,10 +431,9 @@ class HomeV3DiscoveryStrip extends StatelessWidget {
         HomeV3SectionTitle(
           title: JovxNearbyPartnersStrings.title,
           icon: Icons.location_on_outlined,
-          trailing: TextButton(
+          trailing: HomeSeeAllLink(
             key: const Key('home-nearby-see-all'),
             onPressed: locating ? null : onSeeAll,
-            child: const Text(JovxNearbyPartnersStrings.seeAll),
           ),
         ),
         const SizedBox(height: 9),
