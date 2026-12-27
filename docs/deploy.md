@@ -67,10 +67,11 @@ applied to the database: merge `main` into it first.
 The workflow uses the repository secrets `JOVX_MIGRATION_URL` (JDBC URL), `JOVX_MIGRATION_USER` and `JOVX_MIGRATION_PASSWORD`,
 and the GitHub environment `production` (add required reviewers there to gate it).
 
-### What CI does not cover
+### Database tests in CI
 
-The database-gated tests (`SecurityPostgresTest`, `PartnerJourneyTest`) need the isolated local PostgreSQL and are skipped in CI.
-Run `.\mvnw.cmd verify` locally with `JOVX_POSTGRES_TEST_ADMIN_PASSWORD_FILE` set before merging storage or security changes.
+The `backend` workflow starts a throwaway PostgreSQL 18 container, so the database-gated tests run there too, and it
+fails when any test is skipped. Render therefore does not deploy a `main` whose SQL fails on a real database. Locally
+they still need the isolated server and `JOVX_POSTGRES_TEST_ADMIN_PASSWORD_FILE` (docs/backend-lead-handoff.md).
 
 ### Checking a deploy
 
