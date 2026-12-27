@@ -125,6 +125,10 @@ class FamilyController extends HolderController {
 }
 
 Widget app(Widget home) => MaterialApp(
-      builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
+      // Still frames: the glow of an affordable product never ends, and pumpAndSettle would wait for it.
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: true),
+        child: Directionality(textDirection: TextDirection.rtl, child: child!),
+      ),
       home: home,
     );

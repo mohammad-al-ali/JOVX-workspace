@@ -1,3 +1,5 @@
+import '../utils/jovx_currency.dart';
+
 /// Words of the points store («متجر النقاط») and «حجوزاتي» (Arabic, RTL).
 ///
 /// Rules and refusals are stated by the server; the lines here only phrase what
@@ -16,7 +18,7 @@ abstract final class JovxPointsStoreStrings {
 
   // Balance.
   static const balanceLabel = 'رصيد نقاطك';
-  static String points(int n) => '$n نقطة';
+  static String points(int n) => '${JovxCurrency.formatNumber(n)} نقطة';
 
   // What a visitor and a family member are told: they see the products only.
   static const familyViewerNote = 'الحجز لصاحب البطاقة فقط. يمكنك تصفح المكافآت.';
@@ -25,6 +27,8 @@ abstract final class JovxPointsStoreStrings {
 
   // A product.
   static const reserve = 'احجز';
+  static const enoughPoints = 'نقاطك تكفي';
+  static String remaining(int n) => 'باقي ${points(n)}';
   static const reserving = 'جارٍ الحجز…';
   static const pickupPlace = 'مكان الاستلام';
   static String pickupMonths(int m) => switch (m) {

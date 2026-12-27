@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/app/jovx_controller.dart';
@@ -20,6 +22,7 @@ import '../../get_card/presentation/get_card_sheet.dart' show OpenWhatsApp;
 import '../../ads/domain/sponsored_ads.dart';
 import '../../ads/presentation/points_ad_slot.dart';
 import 'my_reservations_screen.dart';
+import 'points_store_card.dart';
 import 'points_store_controller.dart';
 import 'points_store_widgets.dart';
 
@@ -27,6 +30,8 @@ import 'points_store_widgets.dart';
 /// administration offers. A card holder reserves; a family member and a visitor
 /// see the products with the reserve action unavailable. The server decides
 /// everything else and every refusal is shown as it gives it.
+const _cardGap = 12.0;
+
 class PointsStoreScreen extends StatefulWidget {
   const PointsStoreScreen({
     super.key,
@@ -100,6 +105,7 @@ class _PointsStoreScreenState extends State<PointsStoreScreen> {
         context,
         title: JovxPointsStoreStrings.confirmTitle,
         body: '${JovxPointsStoreStrings.confirmBody(product.name, product.pointsPrice, product.pickupPlace)}\n'
+            '${JovxPointsStoreStrings.pickupMonths(product.pickupMonths)}\n'
             '${JovxPointsStoreStrings.confirmNoRefund}',
         confirmText: JovxPointsStoreStrings.confirmAction,
         cancelText: JovxPointsStoreStrings.confirmCancel,
@@ -241,16 +247,15 @@ class _PointsStoreScreenState extends State<PointsStoreScreen> {
               subtitle: JovxPointsStoreStrings.emptyBody,
             )
           else ...[
-            for (final product in store.products)
+            for (var i = 0; i < store.products.length; i += 2)
               Padding(
-                padding: const EdgeInsets.only(bottom: JovxSpacing.sm),
-                child: _ProductCard(
-                  key: ValueKey('points-product-${product.id}'),
-                  product: product,
+                padding: const EdgeInsets.only(bottom: _cardGap),
+                child: PointsStoreRow(
+                  products: store.products.sublist(i, math.min(i + 2, store.products.length)),
+                  balance: widget.controller.pointsBalance,
                   canReserve: audience.canReserve,
-                  reserving: store.reservingId == product.id,
-                  locked: store.reservingId != null,
-                  onReserve: () => _reserve(product),
+                  reservingId: store.reservingId,
+                  onReserve: _reserve,
                 ),
               ),
             if (store.loadingMore)
@@ -341,90 +346,6 @@ class _PointsStoreScreenState extends State<PointsStoreScreen> {
               ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ProductCard extends StatelessWidget {
-  const _ProductCard({
-    super.key,
-    required this.product,
-    required this.canReserve,
-    required this.reserving,
-    required this.locked,
-    required this.onReserve,
-  });
-
-  final PointsStoreProduct product;
-  final bool canReserve;
-  final bool reserving;
-
-  /// Some reservation is running: no button starts another.
-  final bool locked;
-  final VoidCallback onReserve;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: JovxColors.white,
-        borderRadius: BorderRadius.circular(JovxRadii.md),
-        border: Border.all(color: JovxColors.lightGray),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              PointsStoreImage(url: product.imageUrl),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      product.name,
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JovxColors.evergreen),
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        const Icon(Icons.stars_rounded, size: 18, color: JovxColors.warmAccent),
-                        const SizedBox(width: 4),
-                        Text(
-                          JovxPointsStoreStrings.points(product.pointsPrice),
-                          key: const Key('points-product-price'),
-                          style: const TextStyle(fontWeight: FontWeight.w700, color: JovxColors.charcoal),
-                        ),
-                      ],
-                    ),
-                    PointsStoreInfoLine(
-                      icon: Icons.place_outlined,
-                      text: '${JovxPointsStoreStrings.pickupPlace}: ${product.pickupPlace}',
-                    ),
-                    PointsStoreInfoLine(
-                      icon: Icons.schedule_outlined,
-                      text: JovxPointsStoreStrings.pickupMonths(product.pickupMonths),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          if (canReserve) ...[
-            const SizedBox(height: 10),
-            FilledButton(
-              key: const Key('points-product-reserve'),
-              onPressed: locked ? null : onReserve,
-              child: reserving
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Text(JovxPointsStoreStrings.reserve),
-            ),
-          ],
         ],
       ),
     );
