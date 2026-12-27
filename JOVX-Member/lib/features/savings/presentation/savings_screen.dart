@@ -10,6 +10,10 @@ import '../../../core/network/jovx_api.dart';
 import '../../../core/widgets/jovx_brand_panel.dart';
 import '../../../core/widgets/jovx_error_state.dart';
 import '../../../core/widgets/jovx_skeleton.dart';
+import '../../cancellations/data/api_cancellation_repository.dart';
+import '../../cancellations/domain/cancellation_repository.dart';
+import '../../cancellations/presentation/cancellation_controller.dart';
+import '../../cancellations/presentation/cancellation_requests_section.dart';
 import '../data/api_savings_history_repository.dart';
 import '../data/savings_repository.dart';
 import '../domain/savings_history.dart';
@@ -29,7 +33,10 @@ class SavingsScreen extends StatefulWidget {
   /// The history's source; the Spring API by default, tests pass their own.
   final SavingsHistoryRepository? history;
 
-  const SavingsScreen({super.key, this.controller, this.history});
+  /// The requests waiting for an answer; the Spring API by default.
+  final CancellationRepository? cancellations;
+
+  const SavingsScreen({super.key, this.controller, this.history, this.cancellations});
 
   @override
   State<SavingsScreen> createState() => _SavingsScreenState();
@@ -39,6 +46,9 @@ class _SavingsScreenState extends State<SavingsScreen> {
   final SavingsRepository repository = SavingsRepository();
   late final SavingsHistoryController history = SavingsHistoryController(
     widget.history ?? ApiSavingsHistoryRepository(),
+  )..load();
+  late final CancellationController cancellations = CancellationController(
+    repository: widget.cancellations ?? const ApiCancellationRepository(),
   )..load();
   final search = TextEditingController();
 
@@ -58,6 +68,7 @@ class _SavingsScreenState extends State<SavingsScreen> {
   void dispose() {
     widget.controller?.removeListener(_controllerChanged);
     history.dispose();
+    cancellations.dispose();
     search.dispose();
     super.dispose();
   }
@@ -99,7 +110,7 @@ class _SavingsScreenState extends State<SavingsScreen> {
   }
 
   Future<void> _refreshAll() async {
-    await Future.wait([load(refresh: true), history.load()]);
+    await Future.wait([load(refresh: true), history.load(), cancellations.load()]);
   }
 
   Future<void> _openFilters() async {
@@ -169,6 +180,10 @@ class _SavingsScreenState extends State<SavingsScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            CancellationRequestsSection(
+                              controller: cancellations,
+                              onAnswered: _refreshAll,
+                            ),
                             if (error.isNotEmpty) ...[
                               _ErrorCard(message: error, onRetry: load),
                               const SizedBox(height: 12),
