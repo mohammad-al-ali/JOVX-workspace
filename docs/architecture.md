@@ -57,4 +57,5 @@ Apps keep tokens in `flutter_secure_storage` and refresh through one HTTP interc
 ## Storage and realtime (replaces Supabase Storage / Realtime)
 
 - Images/files: upload through Spring (`ImageStore`: local in dev, S3-compatible in prod), served via `/api/v1/public/images/...` or signed URLs.
+- Pictures are chosen only through `jovx_image_upload` (`pickImageWithPreview`): nothing is uploaded before the person previews and confirms it. Each picture kind is an `ImageUploadSpec` in the app.
 - Realtime: start with push (FCM) + pull-to-refresh/polling. Add SSE or WebSocket only for a screen that proves it needs it.

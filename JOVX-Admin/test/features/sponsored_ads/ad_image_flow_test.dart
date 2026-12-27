@@ -10,9 +10,9 @@ import 'package:jovx_admin_flutter/features/sponsored_ads/domain/ad_image_spec.d
 import 'package:jovx_admin_flutter/features/sponsored_ads/domain/sponsored_ads_admin.dart';
 import 'package:jovx_admin_flutter/features/sponsored_ads/presentation/ad_campaign_editor_controller.dart';
 import 'package:jovx_admin_flutter/features/sponsored_ads/presentation/ad_campaign_editor_screen.dart';
-import 'package:jovx_admin_flutter/features/sponsored_ads/presentation/ad_crop_geometry.dart';
 import 'package:jovx_admin_flutter/features/sponsored_ads/presentation/ad_image_strings.dart';
 import 'package:jovx_api_client/jovx_api_client.dart';
+import 'package:jovx_image_upload/testing.dart';
 
 final _now = DateTime(2026, 12, 12, 10);
 
@@ -142,40 +142,6 @@ void main() {
     });
   });
 
-  group('AdCropGeometry', () {
-    const frame = Size(320, 140);
-
-    test('starts centred and covers the frame', () {
-      final g = AdCropGeometry.initial(imageWidth: 1000, imageHeight: 1000, viewport: frame);
-      expect(g.displayed.width, 320);
-      expect(g.displayed.height, 320);
-      expect(g.offset, const Offset(0, -90));
-      final rect = g.sourceRect;
-      expect(rect.width, closeTo(1000, 1e-6));
-      expect(rect.height, closeTo(437.5, 1e-6));
-      expect(rect.width / rect.height, closeTo(frame.width / frame.height, 1e-6));
-    });
-
-    test('never lets the picture leave a gap and keeps the ratio when zoomed', () {
-      var g = AdCropGeometry.initial(imageWidth: 2000, imageHeight: 800, viewport: frame);
-      g = g.zoomedTo(3).panned(const Offset(5000, 5000));
-      expect(g.offset, const Offset(0, 0));
-      final rect = g.sourceRect;
-      expect(rect.left, 0);
-      expect(rect.top, 0);
-      expect(rect.width / rect.height, closeTo(frame.width / frame.height, 1e-6));
-      g = g.panned(const Offset(-99999, -99999));
-      expect(g.sourceRect.right, closeTo(2000, 1e-6));
-      expect(g.sourceRect.bottom, closeTo(800, 1e-6));
-    });
-
-    test('zoom is limited to 1..maxZoom', () {
-      final g = AdCropGeometry.initial(imageWidth: 1000, imageHeight: 500, viewport: frame);
-      expect(g.zoomedTo(99).zoom, AdCropGeometry.maxZoom);
-      expect(g.zoomedTo(0.2).zoom, 1);
-    });
-  });
-
   group('AdCampaignEditorController image', () {
     test('a file over 2 MB or an empty one is refused with a clear text', () async {
       final big = _controller(_Repo(), length: AdImageSpec.maxBytes + 1);
@@ -286,7 +252,7 @@ void main() {
               campaign: campaign,
               clock: () => _now,
               pickImage: pick,
-              cropImage: (_, source) async => '$source.cropped',
+              cropImage: (_, source) async => source,
             ),
           ),
         ),
@@ -313,11 +279,14 @@ void main() {
     });
 
     testWidgets('picking crops, marks the new image and can be discarded', (tester) async {
-      await pump(tester, _Repo(), pick: () async => '/tmp/a.jpg');
+      final picture = createTestPicture().path;
+      await pump(tester, _Repo(), pick: () async => picture);
       expect(find.text(AdImageStrings.pick), findsOneWidget);
       await tester.tap(find.byKey(const Key('ad-image-pick')));
-      await tester.pump();
-      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('ad-image-pending')), findsNothing, reason: 'not confirmed yet');
+      await tester.tap(find.byKey(const Key('image-preview-confirm')));
+      await tester.pumpAndSettle();
       expect(find.byKey(const Key('ad-image-pending')), findsOneWidget);
       expect(find.byKey(const Key('ad-image-recrop')), findsOneWidget);
       expect(find.text(AdImageStrings.replace), findsOneWidget);

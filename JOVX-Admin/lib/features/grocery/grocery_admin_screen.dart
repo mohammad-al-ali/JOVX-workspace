@@ -11,8 +11,10 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 
 import 'package:flutter/material.dart';
+import 'package:jovx_image_upload/jovx_image_upload.dart';
 
 import '../../core/network/admin_api.dart';
+import '../../core/media/admin_image_uploads.dart';
 import '../../core/platform/admin_media_picker.dart';
 import '../../core/theme/admin_tokens.dart';
 import '../../core/utils/admin_numbers.dart';
@@ -21,7 +23,6 @@ import '../../data/admin_repository.dart';
 import '../../widgets/admin_widgets.dart';
 import '../../widgets/admin_catalog_browser.dart';
 import '../../widgets/admin_weekly_records.dart';
-import 'grocery_product_image_crop_screen.dart';
 import 'grocery_admin_rules.dart';
 import 'grocery_setup_dialog.dart';
 
@@ -1306,10 +1307,22 @@ class _GroceryProductThumb extends StatelessWidget {
   }
 }
 
+/// Picks, crops to a square, previews and confirms a grocery product picture;
+/// answers the confirmed file.
 Future<String?> _pickAndCropGroceryProductImage(BuildContext context) async {
-  String? path;
+  final picked = <String>[];
+  ConfirmedImage? image;
   try {
-    path = await AdminMediaPicker.pickProductImage();
+    image = await pickImageWithPreview(
+      context,
+      pick: () async {
+        final path = await AdminMediaPicker.pickProductImage();
+        if (path != null && path.trim().isNotEmpty) picked.add(path);
+        return path;
+      },
+      spec: AdminImageUploads.groceryProduct,
+      confirmLabel: ImageUploadStrings.use,
+    );
   } on PlatformException catch (error) {
     if (context.mounted) {
       showAdminSnack(
@@ -1320,23 +1333,18 @@ Future<String?> _pickAndCropGroceryProductImage(BuildContext context) async {
         error: true,
       );
     }
-    return null;
   }
-  if (path == null || path.trim().isEmpty || !context.mounted) return null;
-  final sourcePath = path;
-  final cropped = await Navigator.push<String>(
-    context,
-    MaterialPageRoute(
-      builder: (_) => GroceryProductImageCropScreen(sourcePath: sourcePath),
-    ),
-  );
-  try {
-    final sourceFile = File(sourcePath);
-    if (await sourceFile.exists()) await sourceFile.delete();
-  } catch (_) {
-    // Cache cleanup is best effort and must never break image selection.
+  for (final path in picked) {
+    try {
+      final sourceFile = File(path);
+      if (path != image?.value && await sourceFile.exists()) {
+        await sourceFile.delete();
+      }
+    } catch (_) {
+      // Cache cleanup is best effort and must never break image selection.
+    }
   }
-  return cropped;
+  return image?.value;
 }
 
 class _InventoryTab extends StatefulWidget {

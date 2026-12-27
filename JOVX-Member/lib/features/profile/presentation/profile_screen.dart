@@ -11,6 +11,7 @@ import '../../../core/router/customer_home_navigation.dart';
 import '../../../core/router/logout_confirmation.dart';
 
 import 'package:flutter/material.dart';
+import 'package:jovx_image_upload/jovx_image_upload.dart';
 import '../../member_location/presentation/member_location_tile.dart';
 
 import '../../../core/app/jovx_controller.dart';
@@ -20,6 +21,7 @@ import '../../../core/network/jovx_image_headers.dart';
 import '../../../core/widgets/jovx_cached_network_image.dart';
 import '../../../core/widgets/jovx_skeleton.dart';
 import '../../../core/utils/jovx_member_presentation.dart';
+import '../../../core/media/member_image_uploads.dart';
 import '../../../core/platform/native_image_picker.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
@@ -94,19 +96,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> uploadAvatar({bool camera = false}) async {
     if (avatarBusy) return;
-    String? image;
+    final ConfirmedImage? image;
     try {
-      image = camera
-          ? await picker.captureJpegDataUri(
-              square: true,
-              maxBytes: 900000,
-              maxDimension: 1024,
-            )
-          : await picker.pickJpegDataUri(
-              square: true,
-              maxBytes: 900000,
-              maxDimension: 1024,
-            );
+      image = await pickImageWithPreview(
+        context,
+        pick: () => camera
+            ? picker.captureJpegDataUri(
+                square: true,
+                maxBytes: 900000,
+                maxDimension: 1024,
+              )
+            : picker.pickJpegDataUri(
+                square: true,
+                maxBytes: 900000,
+                maxDimension: 1024,
+              ),
+        spec: MemberImageUploads.avatar,
+        confirmLabel: ImageUploadStrings.upload,
+      );
     } on NativeImagePickerException {
       if (mounted) {
         setState(
@@ -117,13 +124,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }
       return;
     }
-    if (image == null || image.isEmpty) return;
+    if (image == null || !mounted) return;
 
     avatarBusy = true;
     avatarError = '';
     setState(() {});
     try {
-      await controller.memberRepo.uploadAvatar(image);
+      await controller.memberRepo.uploadAvatar(image.value);
       await controller.refreshMember();
     } on JovxApiException catch (e) {
       avatarError = _avatarError(e.code);

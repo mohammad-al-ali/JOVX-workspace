@@ -3,7 +3,7 @@ import 'dart:ui';
 
 /// Pan and zoom of a picture behind a fixed crop frame, and the rectangle of
 /// the original it covers. Pure maths so it can be tested without a screen.
-class AdCropGeometry {
+class CropGeometry {
   static const maxZoom = 5.0;
 
   final int imageWidth;
@@ -16,7 +16,7 @@ class AdCropGeometry {
   /// Top left of the picture inside the frame, in frame pixels.
   final Offset offset;
 
-  const AdCropGeometry._({
+  const CropGeometry._({
     required this.imageWidth,
     required this.imageHeight,
     required this.viewport,
@@ -25,13 +25,13 @@ class AdCropGeometry {
   });
 
   /// Centred, at zoom 1.
-  factory AdCropGeometry.initial({
+  factory CropGeometry.initial({
     required int imageWidth,
     required int imageHeight,
     required Size viewport,
   }) {
     final base = _base(imageWidth, imageHeight, viewport);
-    return AdCropGeometry._(
+    return CropGeometry._(
       imageWidth: imageWidth,
       imageHeight: imageHeight,
       viewport: viewport,
@@ -53,7 +53,7 @@ class AdCropGeometry {
 
   /// A new zoom and offset that keep the point under [focal] in place;
   /// [startZoom] and [startOffset] are those when the gesture began.
-  AdCropGeometry zoomedAround(
+  CropGeometry zoomedAround(
     Offset focal, {
     required double toZoom,
     required double startZoom,
@@ -73,18 +73,18 @@ class AdCropGeometry {
     );
   }
 
-  AdCropGeometry zoomedTo(double value) => zoomedAround(
+  CropGeometry zoomedTo(double value) => zoomedAround(
     viewport.center(Offset.zero),
     toZoom: value,
     startZoom: zoom,
     startOffset: offset,
   );
 
-  AdCropGeometry _with(double zoom, Offset candidate) {
+  CropGeometry _with(double zoom, Offset candidate) {
     final base = _base(imageWidth, imageHeight, viewport);
     final w = imageWidth * base * zoom;
     final h = imageHeight * base * zoom;
-    return AdCropGeometry._(
+    return CropGeometry._(
       imageWidth: imageWidth,
       imageHeight: imageHeight,
       viewport: viewport,
@@ -97,7 +97,7 @@ class AdCropGeometry {
   }
 
   /// Same zoom, moved by [delta] on screen.
-  AdCropGeometry panned(Offset delta) => _with(zoom, offset + delta);
+  CropGeometry panned(Offset delta) => _with(zoom, offset + delta);
 
   /// What the frame shows, in pixels of the original picture.
   Rect get sourceRect {

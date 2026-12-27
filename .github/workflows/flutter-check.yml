@@ -1,5 +1,6 @@
-# Runs flutter analyze and flutter test for the two apps on every pull request and every branch push
-# that touches them, so problems show up before a merge (app-release only tests after the merge).
+# Runs flutter analyze and flutter test for the two apps and the shared image upload package on every
+# pull request and every branch push that touches them, so problems show up before a merge
+# (app-release only tests after the merge).
 #
 # The known failures in docs/known-test-failures.md still exist, so the test step does not demand zero:
 # it fails when MORE tests fail than the baseline below. Lower the baseline whenever known failures are fixed.
@@ -11,6 +12,7 @@ on:
       - 'JOVX-Member/**'
       - 'JOVX-Admin/**'
       - 'jovx_api_client/**'
+      - 'jovx_image_upload/**'
       - '.github/workflows/flutter-check.yml'
   push:
     branches-ignore: [main]
@@ -18,6 +20,7 @@ on:
       - 'JOVX-Member/**'
       - 'JOVX-Admin/**'
       - 'jovx_api_client/**'
+      - 'jovx_image_upload/**'
       - '.github/workflows/flutter-check.yml'
 
 concurrency:
@@ -41,6 +44,9 @@ jobs:
           - app: admin
             dir: JOVX-Admin
             known_failures: 14
+          - app: image_upload
+            dir: jovx_image_upload
+            known_failures: 0
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2

@@ -31,6 +31,8 @@ dependencies:
   video_player: ^2.14.0
   flutter_riverpod: ^3.5.0
   dio: ^5.11.1
+  jovx_image_upload:
+    path: ../jovx_image_upload
   jovx_api_client:
     path: ../jovx_api_client
   package_info_plus: ^10.2.2
