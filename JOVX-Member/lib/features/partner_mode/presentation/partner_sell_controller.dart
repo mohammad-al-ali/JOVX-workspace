@@ -91,9 +91,8 @@ class PartnerSellStartController extends ChangeNotifier {
   }
 }
 
-enum PartnerInvoiceKind { products, free }
-
-/// One invoice for one scanned member. Every amount the seller sees before confirming is
+/// One invoice for one scanned member: store products, with what the member put in the
+/// cart already chosen, and free lines. Every amount the seller sees before confirming is
 /// a display of the server's prices; the real amounts and points come back on the receipt.
 class PartnerInvoiceController extends ChangeNotifier {
   PartnerInvoiceController({
@@ -102,11 +101,11 @@ class PartnerInvoiceController extends ChangeNotifier {
     required this.canSellProducts,
     required this.canSellFree,
     DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now,
-       kind = canSellProducts ? PartnerInvoiceKind.products : PartnerInvoiceKind.free,
-       percentText = _plain(scan.minimumDiscountPercent) {
+  }) : _clock = clock ?? DateTime.now {
     _tick();
   }
+
+  static const _maxQuantity = 1000;
 
   final PartnerSalesRepository repository;
   final PartnerMemberScan scan;
@@ -117,20 +116,16 @@ class PartnerInvoiceController extends ChangeNotifier {
   /// Created once: a retried submit returns the first sale instead of selling twice.
   final String requestId = newSaleRequestId();
 
-  PartnerInvoiceKind kind;
   List<PartnerSellableProduct>? products;
   String? productsError;
   bool loadingProducts = false;
   final quantities = <String, int>{};
-  String grossText = '';
-  String percentText;
-  String pointsText = '';
+  final freeLines = <PartnerFreeLine>[];
   bool submitting = false;
   String? error;
   Duration left = Duration.zero;
+  bool _cartTaken = false;
   bool _disposed = false;
-
-  static String _plain(num v) => v % 1 == 0 ? v.toInt().toString() : v.toString();
 
   bool get expired => left == Duration.zero;
 
@@ -152,6 +147,7 @@ class PartnerInvoiceController extends ChangeNotifier {
     _notify();
     try {
       products = await repository.products(scan.storeId);
+      _takeCart();
     } catch (e) {
       productsError = partnerSaleErrorText(e);
     }
@@ -159,64 +155,91 @@ class PartnerInvoiceController extends ChangeNotifier {
     _notify();
   }
 
-  void selectKind(PartnerInvoiceKind value) {
-    kind = value;
-    error = null;
-    _notify();
+  /// Chooses what the member asked for, once: a reload keeps the seller's own changes.
+  void _takeCart() {
+    if (_cartTaken) return;
+    _cartTaken = true;
+    for (final line in scan.cart) {
+      if (line.available && _offers(line.productId)) {
+        quantities[line.productId] = line.quantity.clamp(1, _maxQuantity);
+      }
+    }
   }
 
+  bool _offers(String productId) => (products ?? const <PartnerSellableProduct>[]).any((p) => p.id == productId);
+
+  /// How many the member asked for; null for a product that was not in the cart.
+  int? requested(String productId) {
+    for (final line in scan.cart) {
+      if (line.productId == productId && line.available) return line.quantity;
+    }
+    return null;
+  }
+
+  List<PartnerSellableProduct> get fromCart => [
+    for (final p in products ?? const <PartnerSellableProduct>[])
+      if (requested(p.id) != null) p,
+  ];
+
+  List<PartnerSellableProduct> get otherProducts => [
+    for (final p in products ?? const <PartnerSellableProduct>[])
+      if (requested(p.id) == null) p,
+  ];
+
+  /// Asked for, but not offered any more: shown to the seller, never sold.
+  List<PartnerCartLine> get unavailable => products == null
+      ? const []
+      : [
+          for (final line in scan.cart)
+            if (!line.available || !_offers(line.productId)) line,
+        ];
+
+  /// The server allows a sale beyond the counted stock; the seller is warned.
   void change(PartnerSellableProduct product, int delta) {
-    final max = product.stock ?? 1000;
-    quantities[product.id] = ((quantities[product.id] ?? 0) + delta).clamp(0, max);
+    quantities[product.id] = ((quantities[product.id] ?? 0) + delta).clamp(0, _maxQuantity);
     error = null;
     _notify();
   }
 
-  void setGross(String v) {
-    grossText = v;
+  bool aboveStock(PartnerSellableProduct product) {
+    final stock = product.stock;
+    return stock != null && (quantities[product.id] ?? 0) > stock;
+  }
+
+  void addFreeLine(PartnerFreeLine line) {
+    freeLines.add(line);
+    error = null;
     _notify();
   }
 
-  void setPercent(String v) {
-    percentText = v;
+  void removeFreeLine(int index) {
+    freeLines.removeAt(index);
+    error = null;
     _notify();
   }
 
-  void setPoints(String v) {
-    pointsText = v;
-    _notify();
-  }
-
-  List<(PartnerSellableProduct, int)> get cart => [
+  /// The products chosen for this invoice with their quantities.
+  List<(PartnerSellableProduct, int)> get chosen => [
     for (final p in products ?? const <PartnerSellableProduct>[])
       if ((quantities[p.id] ?? 0) > 0) (p, quantities[p.id]!),
   ];
 
-  int? get gross => int.tryParse(grossText.trim());
-  num? get percent => num.tryParse(percentText.trim().replaceAll(',', '.'));
-  int? get points => pointsText.trim().isEmpty ? null : int.tryParse(pointsText.trim());
+  /// The amount less the discount (the server's minimum when the line names none). Display only.
+  int approxFreeNet(PartnerFreeLine line) {
+    final percent = line.discountPercent ?? scan.minimumDiscountPercent;
+    return (line.gross - line.gross * percent / 100).round();
+  }
 
   /// What the server will charge the member, as far as the phone can show it: the sum of
-  /// the server's member prices, or the amount less the typed percent. Display only.
+  /// the server's member prices and of the free lines. Display only.
   int? get approxNet {
-    if (kind == PartnerInvoiceKind.products) {
-      final lines = cart;
-      return lines.isEmpty ? null : lines.fold<int>(0, (s, l) => s + l.$1.memberPrice * l.$2);
-    }
-    final g = gross, p = percent;
-    if (g == null || g <= 0 || p == null || p < 0 || p > 100) return null;
-    return (g - g * p / 100).round();
+    final lines = chosen;
+    if (lines.isEmpty && freeLines.isEmpty) return null;
+    return lines.fold<int>(0, (s, l) => s + l.$1.memberPrice * l.$2) +
+        freeLines.fold<int>(0, (s, l) => s + approxFreeNet(l));
   }
 
-  /// Why the free-sale fields cannot be sent yet, or null.
-  bool get canSubmit {
-    if (expired || submitting) return false;
-    if (kind == PartnerInvoiceKind.products) return cart.isNotEmpty;
-    final g = gross, p = percent;
-    if (g == null || g <= 0 || p == null) return false;
-    if (pointsText.trim().isNotEmpty && points == null) return false;
-    return true;
-  }
+  bool get canSubmit => !expired && !submitting && (chosen.isNotEmpty || freeLines.isNotEmpty);
 
   /// Sells. Returns the receipt, or null with [error] set.
   Future<PartnerSaleItem?> submit() async {
@@ -225,19 +248,12 @@ class PartnerInvoiceController extends ChangeNotifier {
     error = null;
     _notify();
     try {
-      return kind == PartnerInvoiceKind.products
-          ? await repository.sellProducts(
-              requestId: requestId,
-              scanId: scan.scanId,
-              quantities: {for (final l in cart) l.$1.id: l.$2},
-            )
-          : await repository.sellFree(
-              requestId: requestId,
-              scanId: scan.scanId,
-              gross: gross!,
-              discountPercent: percent,
-              points: points,
-            );
+      return await repository.sellInvoice(
+        requestId: requestId,
+        scanId: scan.scanId,
+        quantities: {for (final l in chosen) l.$1.id: l.$2},
+        freeLines: List.of(freeLines),
+      );
     } catch (e) {
       error = partnerSaleErrorText(e);
       return null;

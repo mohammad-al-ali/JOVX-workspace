@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/app/jovx_controller.dart';
+import '../../cart/data/api_cart_repository.dart';
 import '../../home/domain/home_offer.dart';
 import '../../home/presentation/home_offer_sheet.dart';
 import '../data/directory_product_place_repository.dart';
@@ -29,6 +30,7 @@ void openProductPage(
         userLongitude: controller.userLongitude,
         onShowStore: onShowStore,
         places: places ?? const DirectoryProductPlaceRepository(),
+        cart: controller.loggedIn ? const ApiCartRepository() : null,
       ),
     ),
   );

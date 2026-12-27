@@ -13,22 +13,14 @@ abstract interface class PartnerSalesRepository {
   /// The store's approved, shown products at the member price.
   Future<List<PartnerSellableProduct>> products(String storeId);
 
-  /// Sells products. [requestId] is created once per invoice: sending the same one again
-  /// returns the first sale instead of selling twice.
-  Future<PartnerSaleItem> sellProducts({
+  /// Sells one invoice: store products ([quantities] by product id), free lines, or both.
+  /// [requestId] is created once per invoice: sending the same one again returns the first
+  /// sale instead of selling twice.
+  Future<PartnerSaleItem> sellInvoice({
     required String requestId,
     required String scanId,
     required Map<String, int> quantities,
-  });
-
-  /// A sale without products. A null [discountPercent] or [points] means the server's
-  /// minimum.
-  Future<PartnerSaleItem> sellFree({
-    required String requestId,
-    required String scanId,
-    required int gross,
-    num? discountPercent,
-    int? points,
+    List<PartnerFreeLine> freeLines = const [],
   });
 
   /// The receipt of one sale.
@@ -75,6 +67,7 @@ final class PartnerMemberScan {
     required this.memberNumber,
     required this.maskedCard,
     required this.minimumDiscountPercent,
+    this.cart = const [],
   });
   final String scanId;
   final String storeId;
@@ -83,6 +76,29 @@ final class PartnerMemberScan {
   final String memberNumber;
   final String maskedCard;
   final num minimumDiscountPercent;
+
+  /// What the buyer asked for from this store; nothing is reserved.
+  final List<PartnerCartLine> cart;
+}
+
+final class PartnerCartLine {
+  const PartnerCartLine({required this.productId, required this.name, required this.quantity, required this.available});
+  final String productId;
+  final String name;
+  final int quantity;
+
+  /// False for a product that is no longer offered: it cannot be sold.
+  final bool available;
+}
+
+/// A service, or a product the store does not list. A null [discountPercent] or [points]
+/// means the server's minimum.
+final class PartnerFreeLine {
+  const PartnerFreeLine({required this.name, required this.gross, this.discountPercent, this.points});
+  final String name;
+  final int gross;
+  final num? discountPercent;
+  final int? points;
 }
 
 final class PartnerSellableProduct {

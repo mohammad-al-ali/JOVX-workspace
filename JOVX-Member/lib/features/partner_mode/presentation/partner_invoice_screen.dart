@@ -7,12 +7,12 @@ import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_typography.dart';
 import '../../../core/localization/jovx_partner_home_strings.dart';
 import '../../../core/localization/jovx_partner_sales_strings.dart';
-import '../../../core/utils/jovx_digits_input.dart';
 import '../../../core/utils/jovx_currency.dart';
 import '../../../core/widgets/jovx_error_state.dart';
 import '../../../core/widgets/jovx_member_bar.dart';
 import '../../../core/widgets/jovx_skeleton.dart';
 import '../domain/partner_sales_repository.dart';
+import 'partner_free_lines.dart';
 import 'partner_sell_controller.dart';
 
 String _money(int v) => '${JovxCurrency.format(v)} ${JovxPartnerHomeStrings.currencyUnit}';
@@ -93,30 +93,30 @@ class _PartnerInvoiceScreenState extends State<PartnerInvoiceScreen> {
     appBar: const JovxMemberBar(title: JovxPartnerSalesStrings.invoiceTitle),
     body: ListenableBuilder(
       listenable: _c,
-      builder: (context, _) {
-        final both = widget.canSellProducts && widget.canSellFree;
-        return Column(
-          children: [
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  _MemberCard(scan: widget.scan, left: _c.left, expired: _c.expired),
-                  if (_c.expired)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 10),
-                      child: Text(JovxPartnerSalesStrings.expiredNotice, style: TextStyle(color: JovxColors.error)),
-                    ),
-                  if (both) ...[const SizedBox(height: 14), _KindSwitch(controller: _c)],
-                  const SizedBox(height: 14),
-                  if (_c.kind == PartnerInvoiceKind.products) _ProductsPart(controller: _c) else _FreePart(controller: _c),
+      builder: (context, _) => Column(
+        children: [
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                _MemberCard(scan: widget.scan, left: _c.left, expired: _c.expired),
+                if (_c.expired)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 10),
+                    child: Text(JovxPartnerSalesStrings.expiredNotice, style: TextStyle(color: JovxColors.error)),
+                  ),
+                const SizedBox(height: 14),
+                if (widget.canSellProducts) _ProductsPart(controller: _c),
+                if (widget.canSellFree) ...[
+                  const _SectionTitle(JovxPartnerSalesStrings.freeTitle),
+                  PartnerFreeLines(controller: _c),
                 ],
-              ),
+              ],
             ),
-            _Bar(controller: _c, onConfirm: _confirm),
-          ],
-        );
-      },
+          ),
+          _Bar(controller: _c, onConfirm: _confirm),
+        ],
+      ),
     ),
   );
 }
@@ -179,22 +179,18 @@ class _MemberCard extends StatelessWidget {
   );
 }
 
-class _KindSwitch extends StatelessWidget {
-  const _KindSwitch({required this.controller});
-  final PartnerInvoiceController controller;
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+  final String text;
 
   @override
-  Widget build(BuildContext context) => SegmentedButton<PartnerInvoiceKind>(
-    key: const Key('invoice-kind'),
-    segments: const [
-      ButtonSegment(value: PartnerInvoiceKind.products, label: Text(JovxPartnerSalesStrings.kindProducts)),
-      ButtonSegment(value: PartnerInvoiceKind.free, label: Text(JovxPartnerSalesStrings.kindFree)),
-    ],
-    selected: {controller.kind},
-    onSelectionChanged: controller.submitting ? null : (s) => controller.selectKind(s.first),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 4, bottom: 8),
+    child: Text(text, style: JovxTypography.label.copyWith(fontWeight: FontWeight.w800)),
   );
 }
 
+/// The store's products: what the member asked for first, then the rest.
 class _ProductsPart extends StatelessWidget {
   const _ProductsPart({required this.controller});
   final PartnerInvoiceController controller;
@@ -207,15 +203,49 @@ class _ProductsPart extends StatelessWidget {
           ? JovxErrorState(message: controller.productsError!, onRetry: controller.loadProducts)
           : const JovxSkeletonBar(height: 140, radius: 18);
     }
-    if (products.isEmpty) {
-      return Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: JovxColors.warmSoft, borderRadius: BorderRadius.circular(JovxRadii.md)),
-        child: const Text(JovxPartnerSalesStrings.noProducts),
-      );
-    }
-    return Column(children: [for (final p in products) _ProductTile(product: p, controller: controller)]);
+    final cart = controller.fromCart;
+    final gone = controller.unavailable;
+    final others = controller.otherProducts;
+    final hasCart = cart.isNotEmpty || gone.isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (hasCart) ...[
+          const _SectionTitle(JovxPartnerSalesStrings.cartTitle),
+          for (final p in cart) _ProductTile(product: p, controller: controller),
+          for (final line in gone) _UnavailableTile(line: line),
+          if (others.isNotEmpty) const _SectionTitle(JovxPartnerSalesStrings.otherProducts),
+        ],
+        for (final p in others) _ProductTile(product: p, controller: controller),
+        if (products.isEmpty)
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: JovxColors.warmSoft, borderRadius: BorderRadius.circular(JovxRadii.md)),
+            child: const Text(JovxPartnerSalesStrings.noProducts),
+          ),
+      ],
+    );
   }
+}
+
+class _UnavailableTile extends StatelessWidget {
+  const _UnavailableTile({required this.line});
+  final PartnerCartLine line;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: ValueKey('gone-${line.productId}'),
+    margin: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    decoration: BoxDecoration(color: JovxColors.lightGray, borderRadius: BorderRadius.circular(JovxRadii.md)),
+    child: Row(
+      children: [
+        Expanded(child: Text(line.name, style: JovxTypography.label.copyWith(color: JovxColors.gray))),
+        Text(JovxPartnerSalesStrings.unavailable, style: JovxTypography.caption.copyWith(color: JovxColors.error)),
+      ],
+    ),
+  );
 }
 
 class _ProductTile extends StatelessWidget {
@@ -228,6 +258,7 @@ class _ProductTile extends StatelessWidget {
     final q = controller.quantities[product.id] ?? 0;
     final p = product;
     final busy = controller.submitting;
+    final asked = controller.requested(p.id);
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -243,6 +274,12 @@ class _ProductTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(p.name, style: JovxTypography.label.copyWith(fontWeight: FontWeight.w700)),
+                if (asked != null)
+                  Text(
+                    JovxPartnerSalesStrings.requested(asked),
+                    key: ValueKey('asked-${p.id}'),
+                    style: JovxTypography.caption.copyWith(color: JovxColors.emerald),
+                  ),
                 Text(
                   '${JovxPartnerSalesStrings.memberPrice(_money(p.memberPrice))} • ${JovxPartnerSalesStrings.pointsEach(JovxCurrency.format(p.points))}',
                   style: JovxTypography.caption.copyWith(color: JovxColors.gray),
@@ -257,6 +294,12 @@ class _ProductTile extends StatelessWidget {
                     p.outOfStock ? JovxPartnerSalesStrings.outOfStock : JovxPartnerSalesStrings.stock(p.stock!),
                     style: JovxTypography.caption.copyWith(color: p.outOfStock ? JovxColors.error : JovxColors.gray),
                   ),
+                if (controller.aboveStock(p))
+                  Text(
+                    JovxPartnerSalesStrings.aboveStock,
+                    key: ValueKey('above-stock-${p.id}'),
+                    style: JovxTypography.caption.copyWith(color: JovxColors.error),
+                  ),
               ],
             ),
           ),
@@ -268,66 +311,11 @@ class _ProductTile extends StatelessWidget {
           Text('$q', key: ValueKey('qty-${p.id}'), style: const TextStyle(fontWeight: FontWeight.w800)),
           IconButton(
             key: ValueKey('plus-${p.id}'),
-            onPressed: p.outOfStock || busy || (p.stock != null && q >= p.stock!) ? null : () => controller.change(p, 1),
+            onPressed: busy ? null : () => controller.change(p, 1),
             icon: const Icon(Icons.add_circle_outline),
           ),
         ],
       ),
-    );
-  }
-}
-
-class _FreePart extends StatelessWidget {
-  const _FreePart({required this.controller});
-  final PartnerInvoiceController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final busy = controller.submitting;
-    final min = controller.scan.minimumDiscountPercent;
-    final minText = min % 1 == 0 ? min.toInt().toString() : min.toString();
-    InputDecoration deco(String label, {String? help}) => InputDecoration(
-      labelText: label,
-      helperText: help,
-      helperMaxLines: 2,
-      filled: true,
-      fillColor: Colors.white,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(JovxRadii.md)),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TextField(
-          key: const Key('free-gross'),
-          enabled: !busy,
-          keyboardType: TextInputType.number,
-          inputFormatters: [const JovxDigitsInputFormatter()],
-          textDirection: TextDirection.ltr,
-          onChanged: controller.setGross,
-          decoration: deco(JovxPartnerSalesStrings.grossLabel),
-        ),
-        const SizedBox(height: 14),
-        TextFormField(
-          key: const Key('free-percent'),
-          initialValue: controller.percentText,
-          enabled: !busy,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [const JovxDigitsInputFormatter.decimal()],
-          textDirection: TextDirection.ltr,
-          onChanged: controller.setPercent,
-          decoration: deco(JovxPartnerSalesStrings.percentLabel, help: JovxPartnerSalesStrings.percentHelp(minText)),
-        ),
-        const SizedBox(height: 14),
-        TextField(
-          key: const Key('free-points'),
-          enabled: !busy,
-          keyboardType: TextInputType.number,
-          inputFormatters: [const JovxDigitsInputFormatter()],
-          textDirection: TextDirection.ltr,
-          onChanged: controller.setPoints,
-          decoration: deco(JovxPartnerSalesStrings.pointsLabel, help: JovxPartnerSalesStrings.pointsHelp),
-        ),
-      ],
     );
   }
 }
@@ -340,7 +328,7 @@ class _Bar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final net = controller.approxNet;
-    final free = controller.kind == PartnerInvoiceKind.free;
+    final approximate = controller.freeLines.isNotEmpty;
     return Material(
       elevation: 8,
       color: Colors.white,
@@ -364,7 +352,7 @@ class _Bar extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          free ? JovxPartnerSalesStrings.approxNet : JovxPartnerSalesStrings.cartTotal,
+                          approximate ? JovxPartnerSalesStrings.approxNet : JovxPartnerSalesStrings.cartTotal,
                           style: JovxTypography.body.copyWith(color: JovxColors.gray),
                         ),
                       ),
@@ -376,7 +364,7 @@ class _Bar extends StatelessWidget {
                     ],
                   ),
                 ),
-              if (net != null && free)
+              if (net != null && approximate)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Text(JovxPartnerSalesStrings.approxNote, style: JovxTypography.caption.copyWith(color: JovxColors.gray)),

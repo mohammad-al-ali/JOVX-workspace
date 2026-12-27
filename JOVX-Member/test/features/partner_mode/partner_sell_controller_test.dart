@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_flutter_clean/core/localization/jovx_partner_sales_strings.dart';
 import 'package:jovx_flutter_clean/core/network/jovx_api.dart' show JovxApiException;
+import 'package:jovx_flutter_clean/features/partner_mode/domain/partner_sales_repository.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_sell_controller.dart';
 
 import '../../support/fake_partner_home.dart';
@@ -64,49 +65,60 @@ void main() {
       c.dispose();
     });
 
-    test('quantity never exceeds the stock the server reported', () async {
+    test('a quantity beyond the counted stock is allowed and flagged, never below zero', () async {
       final (c, _) = await make();
       final coffee = c.products!.first;
-      for (var i = 0; i < 10; i++) {
-        c.change(coffee, 1);
-      }
-      expect(c.quantities['p1'], 3);
+      c.change(coffee, 3);
+      expect(c.aboveStock(coffee), isFalse);
+      c.change(coffee, 1);
+      expect(c.quantities['p1'], 4);
+      expect(c.aboveStock(coffee), isTrue);
       c.change(coffee, -10);
       expect(c.quantities['p1'], 0);
       c.dispose();
     });
 
-    test('free sale: the minimum discount is the default and the points are left to the server', () async {
-      final (c, repo) = await make(products: false);
-      expect(c.kind, PartnerInvoiceKind.free);
-      expect(c.percentText, '5');
-      c.setGross('100000');
-      expect(c.approxNet, 95000, reason: 'a display only: gross less the typed percent');
+    test('the member\'s cart is chosen already, and what is gone is listed, not sold', () async {
+      final repo = FakePartnerSales()
+        ..cart = const [
+          PartnerCartLine(productId: 'p2', name: 'شاي', quantity: 2, available: true),
+          PartnerCartLine(productId: 'gone', name: 'قديم', quantity: 1, available: false),
+        ];
+      final scan = await repo.scan(storeId: 's1', code: 'c');
+      final c = PartnerInvoiceController(repository: repo, scan: scan, canSellProducts: true, canSellFree: true);
+      await c.loadProducts();
+      expect(c.quantities, {'p2': 2});
+      expect(c.requested('p2'), 2);
+      expect([for (final p in c.fromCart) p.id], ['p2']);
+      expect([for (final line in c.unavailable) line.productId], ['gone']);
+
+      c.change(c.fromCart.single, -1);
+      await c.loadProducts();
+      expect(c.quantities['p2'], 1, reason: 'a reload keeps what the seller changed');
       await c.submit();
-      expect(repo.sold.single['gross'], 100000);
-      expect(repo.sold.single['percent'], 5);
-      expect(repo.sold.single['points'], isNull, reason: 'null lets the server give its minimum');
+      expect(repo.sold.single['quantities'], {'p2': 1});
       c.dispose();
     });
 
-    test('free sale: higher points typed by the seller are sent as typed', () async {
-      final (c, repo) = await make(products: false);
-      c.setGross('100000');
-      c.setPercent('10');
-      c.setPoints('3000');
+    test('products and a service make one invoice', () async {
+      final (c, repo) = await make();
+      c.change(c.products!.first, 1);
+      c.addFreeLine(const PartnerFreeLine(name: 'تركيب', gross: 100000));
+      expect(c.approxNet, 900 + 95000, reason: 'a display only: the line less the minimum 5%');
       await c.submit();
-      expect(repo.sold.single['percent'], 10);
-      expect(repo.sold.single['points'], 3000);
+      expect(repo.sold.single['quantities'], {'p1': 1});
+      expect((repo.sold.single['freeLines'] as List<PartnerFreeLine>).single.name, 'تركيب');
       c.dispose();
     });
 
-    test('free sale cannot be sent without an amount', () async {
+    test('a service alone can be sold, and removing it leaves nothing to send', () async {
       final (c, _) = await make(products: false);
       expect(c.canSubmit, isFalse);
-      c.setGross('0');
-      expect(c.canSubmit, isFalse);
-      c.setGross('500');
+      c.addFreeLine(const PartnerFreeLine(name: 'تركيب', gross: 500, discountPercent: 10, points: 30));
       expect(c.canSubmit, isTrue);
+      expect(c.approxNet, 450);
+      c.removeFreeLine(0);
+      expect(c.canSubmit, isFalse);
       c.dispose();
     });
 
