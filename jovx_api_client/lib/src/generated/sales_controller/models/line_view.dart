@@ -12,8 +12,8 @@ part 'line_view.g.dart';
   disallowUnrecognizedKeys: false,
 )
 class const LineView({
-  @JsonKey(disallowNullValue: true, includeIfNull: false)
-  final String? productId,
+  /// null for a free line (a service or an unlisted product)
+  @JsonKey(includeIfNull: false) final String? productId,
 
   @JsonKey(disallowNullValue: true, includeIfNull: false) final String? name,
 
@@ -104,7 +104,7 @@ class const LineView({
   static int? _read_linePoints(Object? value) =>
       value == null ? null : value as int;
   static Object? _write_linePoints(int? value) => value;
-  static Object? _extras(Map map, String _) => {
+  static Object? _extras(Map<Object?, Object?> map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,
   };

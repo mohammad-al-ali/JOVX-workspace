@@ -1,25 +1,22 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-
-import '../../core/utils/admin_numbers.dart';
-import '../../data/admin_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../partner_contact_phone/presentation/partner_contact_phone_screen.dart';
-import '../partner_contact_phone/presentation/partner_contact_phone_strings.dart';
+
+import '../../data/admin_repository.dart';
+import '../../widgets/admin_load_problem.dart';
+import '../../widgets/admin_widgets.dart';
+import '../partner_file/presentation/partner_file_screen.dart';
 import '../partner_registration/domain/partner_registration.dart';
 import '../partner_registration/partner_registration_providers.dart';
-import '../partner_registration/presentation/partner_registration_controller.dart';
+import '../partner_registration/presentation/partner_create_screen.dart';
 import '../partner_registration/presentation/partner_registration_strings.dart';
+import '../partner_wallets/presentation/partner_wallet_screen.dart';
 import '../partners_list/domain/partners_list.dart';
 import '../partners_list/partners_list_providers.dart';
 import '../partners_list/presentation/partners_list_controller.dart';
 import '../partners_list/presentation/partners_list_strings.dart';
-import '../../widgets/admin_widgets.dart';
-import '../../widgets/admin_load_problem.dart';
-import 'partner_details_sheet.dart';
+import 'partner_list_card.dart';
 import 'partner_tools_grid.dart';
 import 'partners_screen_strings.dart';
 
@@ -41,6 +38,9 @@ class PartnersScreen extends StatefulWidget {
   /// Shows the entry to the partner product review; the server still decides.
   final bool canReviewProducts;
 
+  /// The wallet page a partner's file links to; the Spring wallet when null.
+  final PartnerPageBuilder? walletPage;
+
   const PartnersScreen({
     super.key,
     required this.repository,
@@ -48,6 +48,7 @@ class PartnersScreen extends StatefulWidget {
     this.initialStatus = '',
     this.registration,
     this.partnersList,
+    this.walletPage,
   });
 
   @override
@@ -128,345 +129,39 @@ class PartnersScreenState extends State<PartnersScreen> {
     }
   }
 
-  bool _weakPin(String value) {
-    if (RegExp(r'^(\d)\1{5}$').hasMatch(value)) return true;
-    return const {
-      '123456',
-      '654321',
-      '000000',
-      '111111',
-      '222222',
-      '333333',
-      '444444',
-      '555555',
-      '666666',
-      '777777',
-      '888888',
-      '999999',
-    }.contains(value);
-  }
-
-  Future<void> create() async {
-    final controller = PartnerRegistrationController(
+  PartnerRegistrationRepository get _registration =>
       widget.registration ??
-          ProviderScope.containerOf(context).read(partnerRegistrationRepositoryProvider),
+      ProviderScope.containerOf(context, listen: false).read(partnerRegistrationRepositoryProvider);
+
+  /// Opens the add-partner page, then the new partner's file when asked.
+  Future<void> create() async {
+    final outcome = await Navigator.push<PartnerCreateOutcome>(
+      context,
+      MaterialPageRoute(builder: (_) => PartnerCreateScreen(repository: _registration)),
     );
-    try {
-      await _createWith(controller);
-    } finally {
-      controller.dispose();
+    if (outcome == null || !mounted) return;
+    unawaited(load());
+    final id = outcome.partnerId;
+    if (id == null) return;
+    if (outcome.openFile) {
+      await _openFile(id, outcome.name);
+    } else {
+      showAdminSnack(context, _registrationStrings.created(outcome.name));
     }
   }
 
-  Future<void> _createWith(PartnerRegistrationController controller) async {
-    final RegistrationOptions options;
-    try {
-      options = await controller.options();
-    } on PartnerRegistrationException catch (error) {
-      if (mounted) showAdminSnack(context, _registrationStrings.failure(error.reason), error: true);
-      return;
-    }
-    if (!mounted) return;
-    final name = TextEditingController();
-    final phone = TextEditingController();
-    final contactPhone = TextEditingController();
-    final temporaryPin = TextEditingController(
-      text: (100000 + Random.secure().nextInt(900000)).toString(),
-    );
-    final discount = TextEditingController(text: '10');
-    final addressDetails = TextEditingController();
-    String? categoryId;
-    String? cityId;
-    String? addressId;
-
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialog) => AlertDialog(
-          title: const Text('إضافة شريك'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: name,
-                  decoration: const InputDecoration(labelText: 'اسم الشريك'),
-                ),
-                const SizedBox(height: 14),
-                const _PartnerDialogFieldLabel('التصنيف'),
-                const SizedBox(height: 6),
-                DropdownButtonFormField<String>(
-                  initialValue: categoryId,
-                  decoration: InputDecoration(hintText: _registrationStrings.pickCategory),
-                  items: options.categories
-                      .map((c) => DropdownMenuItem(value: c.id, child: Text(c.name)))
-                      .toList(),
-                  onChanged: (value) => setDialog(() => categoryId = value),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: phone,
-                  keyboardType: TextInputType.phone,
-                  textDirection: TextDirection.ltr,
-                  decoration: const InputDecoration(
-                    labelText: 'رقم هاتف الدخول',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: contactPhone,
-                  keyboardType: TextInputType.phone,
-                  textDirection: TextDirection.ltr,
-                  decoration: const InputDecoration(
-                    labelText: PartnerContactPhoneStrings.addLabel,
-                    helperText: PartnerContactPhoneStrings.addHelper,
-                    helperMaxLines: 3,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                const _PartnerDialogFieldLabel('الخصم الافتراضي'),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: discount,
-                  inputFormatters: const [AdminDecimalInputFormatter()],
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    hintText: 'أدخل نسبة الخصم',
-                    suffixText: '%',
-                  ),
-                ),
-                const SizedBox(height: 6),
-                ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  childrenPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.tune_outlined),
-                  title: const Text(
-                    'بيانات الدخول والتفاصيل',
-                    style: TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  subtitle: const Text(
-                    'مُجهزة تلقائيًا ويمكن تعديلها عند الحاجة',
-                  ),
-                  children: [
-                    const _PartnerDialogFieldLabel('PIN مؤقت من 6 أرقام'),
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: temporaryPin,
-                      inputFormatters: const [AdminDigitsInputFormatter()],
-                      keyboardType: TextInputType.number,
-                      textDirection: TextDirection.ltr,
-                      maxLength: 6,
-                      decoration: InputDecoration(
-                        hintText: '000000',
-                        counterText: '',
-                        suffixIcon: IconButton(
-                          tooltip: 'توليد PIN جديد',
-                          onPressed: () => temporaryPin.text =
-                              (100000 + Random.secure().nextInt(900000))
-                                  .toString(),
-                          icon: const Icon(Icons.casino_outlined),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    const Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Text(
-                        'سيُطلب من الشريك تغيير هذا PIN إجباريًا عند أول دخول.',
-                        style: TextStyle(fontSize: 12),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    DropdownButtonFormField<String>(
-                      initialValue: cityId,
-                      decoration: InputDecoration(labelText: _registrationStrings.city),
-                      items: options.cities
-                          .map((c) => DropdownMenuItem(value: c.id, child: Text(c.name)))
-                          .toList(),
-                      onChanged: (value) => setDialog(() {
-                        cityId = value;
-                        addressId = null;
-                      }),
-                    ),
-                    const SizedBox(height: 8),
-                    DropdownButtonFormField<String>(
-                      key: ValueKey('address-$cityId'),
-                      initialValue: addressId,
-                      decoration: InputDecoration(labelText: _registrationStrings.address),
-                      items: (cityId == null ? const <AddressOption>[] : options.addressesOf(cityId!))
-                          .map((a) => DropdownMenuItem(value: a.id, child: Text(a.name)))
-                          .toList(),
-                      onChanged: (value) => setDialog(() => addressId = value),
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: addressDetails,
-                      decoration: InputDecoration(labelText: _registrationStrings.addressDetails),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('رجوع'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('إنشاء الشريك'),
-            ),
-          ],
+  Future<void> _openFile(String partnerId, String name) async {
+    final changed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PartnerFileScreen(
+          partnerId: partnerId,
+          partnerName: name,
+          walletPage: widget.walletPage ?? _walletPage,
         ),
       ),
     );
-    if (ok != true) return;
-
-    if (!RegExp(r'^\d{6}$').hasMatch(temporaryPin.text.trim())) {
-      if (mounted) {
-        showAdminSnack(context, 'PIN المؤقت يجب أن يكون 6 أرقام.', error: true);
-      }
-      return;
-    }
-    if (_weakPin(temporaryPin.text.trim())) {
-      if (mounted) {
-        showAdminSnack(
-          context,
-          'اختر PIN مؤقت أقوى وتجنب الأرقام المتكررة أو المتسلسلة.',
-          error: true,
-        );
-      }
-      return;
-    }
-    if (name.text.trim().length < 2) {
-      if (mounted) showAdminSnack(context, 'أدخل اسم شريك صحيح.', error: true);
-      return;
-    }
-    if (!RegExp(
-      r'^(?:\+?963|0)?9\d{8}$',
-    ).hasMatch(phone.text.replaceAll(RegExp(r'[\s-]'), ''))) {
-      if (mounted) {
-        showAdminSnack(context, 'أدخل رقم هاتف سوري صحيح.', error: true);
-      }
-      return;
-    }
-    final discountValue = parseAdminDecimal(discount.text);
-    if (discountValue == null || discountValue < 0 || discountValue > 100) {
-      if (mounted) {
-        showAdminSnack(context, 'الخصم يجب أن يكون بين 0 و100%.', error: true);
-      }
-      return;
-    }
-
-    if (categoryId == null || cityId == null || addressId == null) {
-      if (mounted) showAdminSnack(context, _registrationStrings.chooseAll, error: true);
-      return;
-    }
-
-    var outcome = await controller.submit(
-      NewPartner(
-        name: name.text,
-        categoryId: categoryId!,
-        phone: phone.text.replaceAll(RegExp(r'[\s-]'), ''),
-        pin: temporaryPin.text,
-        discountPercent: discountValue,
-        cityId: cityId!,
-        addressId: addressId!,
-        addressDetails: addressDetails.text,
-        contactPhone: contactPhone.text,
-      ),
-    );
-    final partnerName = name.text.trim();
-    final loginPhone = phone.text.trim();
-    final temp = temporaryPin.text.trim();
-    // The PIN is only needed to hand it to the partner; nothing keeps it after this.
-    temporaryPin.clear();
-    while (outcome is RegistrationNotActivated) {
-      if (!mounted) return;
-      final reason = outcome.reason;
-      final retry = await showDialog<bool>(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => AlertDialog(
-          title: Text(_registrationStrings.notActivatedTitle(partnerName)),
-          content: Text(
-            _registrationStrings.notActivatedBody(_registrationStrings.failure(reason)),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(_registrationStrings.close),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(_registrationStrings.retryActivation),
-            ),
-          ],
-        ),
-      );
-      if (retry != true) {
-        if (mounted) unawaited(load());
-        return;
-      }
-      outcome = await controller.retryActivation();
-    }
-    if (outcome is RegistrationFailed) {
-      if (mounted) {
-        showAdminSnack(context, _registrationStrings.failure(outcome.reason), error: true);
-      }
-      return;
-    }
-    {
-      unawaited(load());
-      if (!mounted) return;
-      showAdminSnack(context, _registrationStrings.created(partnerName));
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => AlertDialog(
-          title: const Text('بيانات دخول الشريك'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'أرسل هذه البيانات للشريك. سيُجبر على إنشاء PIN دائم عند أول دخول.',
-              ),
-              const SizedBox(height: 16),
-              SelectableText(
-                'الهاتف: $loginPhone',
-                textDirection: TextDirection.ltr,
-              ),
-              const SizedBox(height: 8),
-              SelectableText(
-                'PIN المؤقت: $temp',
-                textDirection: TextDirection.ltr,
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton.icon(
-              onPressed: () => Clipboard.setData(
-                ClipboardData(
-                  text: 'JOVX\nالهاتف: $loginPhone\nPIN المؤقت: $temp',
-                ),
-              ),
-              icon: const Icon(Icons.copy),
-              label: const Text('نسخ'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('تم'),
-            ),
-          ],
-        ),
-      );
-    }
+    if (changed == true && mounted) unawaited(load());
   }
 
   Widget _statusChoice(PartnerStatus? value, String label) => ChoiceChip(
@@ -484,8 +179,8 @@ class PartnersScreenState extends State<PartnersScreen> {
       unawaited(list.search(text));
     },
     decoration: const InputDecoration(
-      labelText: 'ابحث عن شريك',
-      hintText: 'الاسم أو الهاتف',
+      labelText: PartnersScreenStrings.search,
+      hintText: PartnersScreenStrings.searchHint,
       prefixIcon: Icon(Icons.search),
     ),
   );
@@ -515,19 +210,19 @@ class PartnersScreenState extends State<PartnersScreen> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           IconButton.filledTonal(
-            tooltip: 'الصفحة السابقة',
+            tooltip: PartnersScreenStrings.previousPage,
             onPressed: list.page > 1 && !list.loading ? list.previousPage : null,
             icon: const Icon(Icons.chevron_right),
           ),
           Expanded(
             child: Text(
-              'صفحة ${list.page}',
+              PartnersScreenStrings.page(list.page),
               textAlign: TextAlign.center,
               style: const TextStyle(fontWeight: FontWeight.w800),
             ),
           ),
           IconButton.filledTonal(
-            tooltip: 'الصفحة التالية',
+            tooltip: PartnersScreenStrings.nextPage,
             onPressed: list.hasMore && !list.loading ? list.nextPage : null,
             icon: const Icon(Icons.chevron_left),
           ),
@@ -536,68 +231,9 @@ class PartnersScreenState extends State<PartnersScreen> {
     );
   }
 
-  Future<void> _editContactPhone(ListedPartner partner) => Navigator.push<void>(
-    context,
-    MaterialPageRoute(
-      builder: (_) => PartnerContactPhoneScreen(
-        partnerId: partner.id,
-        partnerName: partner.name,
-        onSaved: (phone) => list.contactPhoneChanged(partner.id, phone),
-      ),
-    ),
-  );
-
-  void _showDetails(ListedPartner partner) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (context) => PartnerDetailsSheet(
-        partner: partner,
-        onEditContactPhone: () {
-          Navigator.pop(context);
-          unawaited(_editContactPhone(partner));
-        },
-      ),
-    );
-  }
-
-  Widget _partnerCard(ListedPartner partner) {
-    final busy = list.isActivating(partner.id);
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: ListTile(
-        onTap: () => _showDetails(partner),
-        leading: const CircleAvatar(child: Icon(Icons.storefront_outlined)),
-        title: Text(partner.name, style: const TextStyle(fontWeight: FontWeight.w900)),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text([
-              if (partner.ownerName.isNotEmpty) partner.ownerName,
-              if (partner.discountPercent != null) 'خصم ${partner.discountPercent}%',
-            ].join(' · ')),
-            const SizedBox(height: 4),
-            AdminStatusChip(
-              partner.status.wire.toLowerCase(),
-              label: _listStrings.status(partner.status),
-            ),
-          ],
-        ),
-        trailing: partner.status == PartnerStatus.pending
-            ? FilledButton.tonal(
-                onPressed: busy ? null : () => _activate(partner),
-                child: busy
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : Text(_listStrings.activate),
-              )
-            : const Icon(Icons.chevron_left),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
+    final filtered = search.text.trim().isNotEmpty || list.status != null;
     return RefreshIndicator(
       onRefresh: load,
       child: ListView(
@@ -615,7 +251,7 @@ class PartnersScreenState extends State<PartnersScreen> {
           const SizedBox(height: 8),
           AdminFilterStrip(
             children: [
-              _statusChoice(null, 'الكل'),
+              _statusChoice(null, PartnersScreenStrings.all),
               for (final status in const [
                 PartnerStatus.pending,
                 PartnerStatus.active,
@@ -625,13 +261,13 @@ class PartnersScreenState extends State<PartnersScreen> {
                 _statusChoice(status, _listStrings.status(status)),
             ],
           ),
-          if (search.text.trim().isNotEmpty || list.status != null)
+          if (filtered)
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: TextButton.icon(
                 onPressed: clearFilters,
                 icon: const Icon(Icons.filter_alt_off_outlined),
-                label: const Text('مسح البحث والفلاتر'),
+                label: const Text(PartnersScreenStrings.clearFilters),
               ),
             ),
           if (list.failure != null)
@@ -645,9 +281,18 @@ class PartnersScreenState extends State<PartnersScreen> {
           ],
           const SizedBox(height: 10),
           if (!list.loading && list.failure == null && list.items.isEmpty)
-            EmptyState(_listStrings.empty)
+            EmptyState(
+              filtered ? _listStrings.empty : PartnersScreenStrings.noPartners,
+              icon: Icons.storefront_outlined,
+            )
           else
-            ...list.items.map(_partnerCard),
+            for (final partner in list.items)
+              PartnerListCard(
+                partner: partner,
+                activating: list.isActivating(partner.id),
+                onOpen: () => _openFile(partner.id, partner.name),
+                onActivate: () => _activate(partner),
+              ),
           _pagination(),
         ],
       ),
@@ -655,21 +300,5 @@ class PartnersScreenState extends State<PartnersScreen> {
   }
 }
 
-class _PartnerDialogFieldLabel extends StatelessWidget {
-  final String text;
-
-  const _PartnerDialogFieldLabel(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
-      ),
-    );
-  }
-}
+Widget _walletPage(String partnerId, String partnerName) =>
+    PartnerWalletScreen(partnerId: partnerId, partnerName: partnerName);

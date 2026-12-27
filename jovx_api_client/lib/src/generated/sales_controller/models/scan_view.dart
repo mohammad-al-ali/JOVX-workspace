@@ -2,6 +2,7 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../../cart_controller/models/cart_line_view.dart';
 import 'member_view.dart';
 
 part 'scan_view.freezed.dart';
@@ -32,6 +33,10 @@ class const ScanView({
   @JsonKey(disallowNullValue: true, includeIfNull: false)
   final num? minimumDiscountPercent,
 
+  /// What the buyer asked for from this store (a request list, nothing is reserved). Empty when there is none or the seller may not sell products.
+  @JsonKey(disallowNullValue: true, includeIfNull: false)
+  final List<CartLineView>? cart,
+
   @JsonKey(
     readValue: ScanView._extras,
     fromJson: ScanView._readExtras,
@@ -45,6 +50,7 @@ class const ScanView({
     "expiresAt",
     "member",
     "minimumDiscountPercent",
+    "cart",
   };
 
   factory ScanView.fromJson(Map<String, Object?> json) =>
@@ -54,7 +60,7 @@ class const ScanView({
       value == null ? null : DateTime.parse(value as String).toUtc();
   static Object? _write_expiresAt(DateTime? value) =>
       value?.toUtc().toIso8601String();
-  static Object? _extras(Map map, String _) => {
+  static Object? _extras(Map<Object?, Object?> map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,
   };

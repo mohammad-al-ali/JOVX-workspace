@@ -128,6 +128,14 @@ public class RewardsRepository {
   // ---- reservations ----
 
   /** Serializes retries of one requestId, so two parallel submits cannot both reserve. */
+  /** Points of READY reservations, per member account. */
+  public java.util.Map<UUID, Long> readyPointsByMember() {
+    var result = new java.util.HashMap<UUID, Long>();
+    jdbc.query("SELECT member_account_id,SUM(points_paid) FROM reward_reservations WHERE status='READY' GROUP BY member_account_id",
+        r -> { result.put(UUID.fromString(r.getString(1)), r.getLong(2)); });
+    return result;
+  }
+
   public void lockRequest(UUID requestId) {
     jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", requestId.toString());
   }

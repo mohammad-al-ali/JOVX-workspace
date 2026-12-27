@@ -33,6 +33,7 @@ bool _isShown(CommerceTaskSource source) => switch (source) {
   CommerceTaskSource.groceryOverview ||
   CommerceTaskSource.groceryProducts ||
   CommerceTaskSource.groceryInventory => AdminFeatureVisibility.grocery,
+  CommerceTaskSource.inventory => AdminFeatureVisibility.generalStore,
   _ => true,
 };
 
@@ -253,7 +254,7 @@ class CommerceHomeTasksState extends State<CommerceHomeTasks> {
     final sources = controller.sources.toSet();
     return Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (widget.focus == AdminFocus.pointsStore) ...[
+        if (AdminFeatureVisibility.pointsSettings && widget.focus == AdminFocus.pointsStore) ...[
           actionCard('إعدادات النقاط', 'تشغيل النقاط وإدارة قنوات الكسب والاستبدال', AdminDestinationId.points, AdminCapability.points),
         ],
         if (sources.contains(CommerceTaskSource.groceryOverview)) section(CommerceTaskSource.groceryOverview,

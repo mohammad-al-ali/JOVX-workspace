@@ -2,6 +2,8 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'ad_placement_request_audience.dart';
+
 part 'ad_placement_request.freezed.dart';
 part 'ad_placement_request.g.dart';
 
@@ -15,18 +17,30 @@ class const AdPlacementRequest({
   @JsonKey(required: true, disallowNullValue: true) required final bool enabled,
 
   @JsonKey(
+    disallowNullValue: true,
+    includeIfNull: false,
+    fromJson: AdPlacementRequest._read_audience,
+    toJson: AdPlacementRequest._write_audience,
+  )
+  final AdPlacementRequestAudience? audience,
+
+  @JsonKey(
     readValue: AdPlacementRequest._extras,
     fromJson: AdPlacementRequest._readExtras,
     includeToJson: false,
   )
   final Map<String, Object?> additionalProperties = const {},
 }) with _$AdPlacementRequest {
-  static const _knownKeys = <String>{"enabled"};
+  static const _knownKeys = <String>{"enabled", "audience"};
 
   factory AdPlacementRequest.fromJson(Map<String, Object?> json) =>
       _$AdPlacementRequestFromJson(json);
 
-  static Object? _extras(Map map, String _) => {
+  static AdPlacementRequestAudience? _read_audience(Object? value) =>
+      value == null ? null : AdPlacementRequestAudience.fromJson(value);
+  static Object? _write_audience(AdPlacementRequestAudience? value) =>
+      value?.toJson();
+  static Object? _extras(Map<Object?, Object?> map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,
   };

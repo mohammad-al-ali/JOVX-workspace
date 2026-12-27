@@ -27,20 +27,20 @@ $SaleRequestCopyWith<SaleRequest> get copyWith => _$SaleRequestCopyWithImpl<Sale
 @override
 bool operator ==(Object other) {
   final _this = this as SaleRequest;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SaleRequest&&(identical(other.requestId, _this.requestId) || other.requestId == _this.requestId)&&(identical(other.scanId, _this.scanId) || other.scanId == _this.scanId)&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&const DeepCollectionEquality().equals(other.lines, _this.lines)&&(identical(other.grossAmount, _this.grossAmount) || other.grossAmount == _this.grossAmount)&&(identical(other.discountPercent, _this.discountPercent) || other.discountPercent == _this.discountPercent)&&(identical(other.points, _this.points) || other.points == _this.points)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SaleRequest&&(identical(other.requestId, _this.requestId) || other.requestId == _this.requestId)&&(identical(other.scanId, _this.scanId) || other.scanId == _this.scanId)&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&const DeepCollectionEquality().equals(other.lines, _this.lines)&&(identical(other.grossAmount, _this.grossAmount) || other.grossAmount == _this.grossAmount)&&(identical(other.discountPercent, _this.discountPercent) || other.discountPercent == _this.discountPercent)&&(identical(other.points, _this.points) || other.points == _this.points)&&const DeepCollectionEquality().equals(other.freeLines, _this.freeLines)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
 }
 
 
 @override
 int get hashCode {
   final _this = this as SaleRequest;
-  return Object.hash(runtimeType,_this.requestId,_this.scanId,_this.kind,const DeepCollectionEquality().hash(_this.lines),_this.grossAmount,_this.discountPercent,_this.points,const DeepCollectionEquality().hash(_this.additionalProperties));
+  return Object.hash(runtimeType,_this.requestId,_this.scanId,_this.kind,const DeepCollectionEquality().hash(_this.lines),_this.grossAmount,_this.discountPercent,_this.points,const DeepCollectionEquality().hash(_this.freeLines),const DeepCollectionEquality().hash(_this.additionalProperties));
 }
 
 @override
 String toString() {
   final _this = this as SaleRequest;
-  return 'SaleRequest(requestId: ${_this.requestId}, scanId: ${_this.scanId}, kind: ${_this.kind}, lines: ${_this.lines}, grossAmount: ${_this.grossAmount}, discountPercent: ${_this.discountPercent}, points: ${_this.points}, additionalProperties: ${_this.additionalProperties})';
+  return 'SaleRequest(requestId: ${_this.requestId}, scanId: ${_this.scanId}, kind: ${_this.kind}, lines: ${_this.lines}, grossAmount: ${_this.grossAmount}, discountPercent: ${_this.discountPercent}, points: ${_this.points}, freeLines: ${_this.freeLines}, additionalProperties: ${_this.additionalProperties})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $SaleRequestCopyWith<$Res>  {
   factory $SaleRequestCopyWith(SaleRequest value, $Res Function(SaleRequest) _then) = _$SaleRequestCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(required: true, disallowNullValue: true) String requestId,@JsonKey(required: true, disallowNullValue: true) String scanId,@JsonKey(required: true, disallowNullValue: true, fromJson: SaleRequest._read_kind, toJson: SaleRequest._write_kind) SaleRequestKind kind,@JsonKey(disallowNullValue: true, includeIfNull: false) List<LineRequest>? lines,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: SaleRequest._read_grossAmount, toJson: SaleRequest._write_grossAmount) int? grossAmount,@JsonKey(disallowNullValue: true, includeIfNull: false) num? discountPercent,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: SaleRequest._read_points, toJson: SaleRequest._write_points) int? points,@JsonKey(readValue: SaleRequest._extras, fromJson: SaleRequest._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
+@JsonKey(required: true, disallowNullValue: true) String requestId,@JsonKey(required: true, disallowNullValue: true) String scanId,@JsonKey(required: true, disallowNullValue: true, fromJson: SaleRequest._read_kind, toJson: SaleRequest._write_kind) SaleRequestKind kind,@JsonKey(disallowNullValue: true, includeIfNull: false) List<LineRequest>? lines,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: SaleRequest._read_grossAmount, toJson: SaleRequest._write_grossAmount) int? grossAmount,@JsonKey(disallowNullValue: true, includeIfNull: false) num? discountPercent,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: SaleRequest._read_points, toJson: SaleRequest._write_points) int? points,@JsonKey(disallowNullValue: true, includeIfNull: false) List<FreeLineRequest>? freeLines,@JsonKey(readValue: SaleRequest._extras, fromJson: SaleRequest._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
 });
 
 
@@ -68,7 +68,7 @@ class _$SaleRequestCopyWithImpl<$Res>
 
 /// Create a copy of SaleRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? requestId = null,Object? scanId = null,Object? kind = null,Object? lines = freezed,Object? grossAmount = freezed,Object? discountPercent = freezed,Object? points = freezed,Object? additionalProperties = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? requestId = null,Object? scanId = null,Object? kind = null,Object? lines = freezed,Object? grossAmount = freezed,Object? discountPercent = freezed,Object? points = freezed,Object? freeLines = freezed,Object? additionalProperties = null,}) {
   return _then(SaleRequest(
 requestId: null == requestId ? _self.requestId : requestId // ignore: cast_nullable_to_non_nullable
 as String,scanId: null == scanId ? _self.scanId : scanId // ignore: cast_nullable_to_non_nullable
@@ -77,7 +77,8 @@ as SaleRequestKind,lines: freezed == lines ? _self.lines : lines // ignore: cast
 as List<LineRequest>?,grossAmount: freezed == grossAmount ? _self.grossAmount : grossAmount // ignore: cast_nullable_to_non_nullable
 as int?,discountPercent: freezed == discountPercent ? _self.discountPercent : discountPercent // ignore: cast_nullable_to_non_nullable
 as num?,points: freezed == points ? _self.points : points // ignore: cast_nullable_to_non_nullable
-as int?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
+as int?,freeLines: freezed == freeLines ? _self.freeLines : freeLines // ignore: cast_nullable_to_non_nullable
+as List<FreeLineRequest>?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>,
   ));
 }

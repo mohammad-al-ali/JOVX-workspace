@@ -93,7 +93,7 @@ abstract final class JovxFamilyStrings {
 
   /// The one sentence beside the family member's own points on every screen
   /// (Home, «حسابي», the points page, the points store).
-  static const pointsGoToHolder = 'نقاط تذهب لصاحب البطاقة';
+  static const pointsGoToHolder = 'نقاطك تذهب لصاحب البطاقة';
 
   /// The «النقاط والمكافآت» row of «حسابي» for the family member.
   static const pointsRowSubtitle = 'نقاطك من مشترياتك';

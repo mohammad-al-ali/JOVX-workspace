@@ -1,5 +1,6 @@
 package com.jovx.api.ads.service;
 
+import com.jovx.api.ads.model.PointsBannerModels.Audience;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -65,6 +66,22 @@ class PublicAdsServiceTest {
   void aPlaceThatIsOffOrEmptyAnswersNoItems() {
     when(repository.inForce(Placement.STORE_TOP, NOW)).thenReturn(List.of());
     assertEquals(List.of(), service.ads("STORE_TOP").items());
+  }
+
+  @Test
+  void thePointsPlaceIsNotPublicAndFollowsItsAudience() {
+    when(repository.inForce(Placement.POINTS_TOP, NOW))
+        .thenReturn(List.of(campaign(1, 5, DestinationType.NONE, null)));
+    assertEquals(List.of(), service.ads("POINTS_TOP").items());
+    // Nothing chosen (or everyone): card holders and family members both see it.
+    assertEquals(1, service.pointsAds(false).items().size());
+    assertEquals(1, service.pointsAds(true).items().size());
+    when(repository.audience(Placement.POINTS_TOP)).thenReturn(Optional.of(Audience.HOLDER));
+    assertEquals(1, service.pointsAds(false).items().size());
+    assertEquals(List.of(), service.pointsAds(true).items());
+    when(repository.audience(Placement.POINTS_TOP)).thenReturn(Optional.of(Audience.FAMILY));
+    assertEquals(List.of(), service.pointsAds(false).items());
+    assertEquals("POINTS_TOP", service.pointsAds(true).items().getFirst().placement());
   }
 
   @Test

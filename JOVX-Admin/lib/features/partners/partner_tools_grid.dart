@@ -7,10 +7,12 @@ import '../partner_logo_review/presentation/logo_review_screen.dart';
 import '../partner_ratings/presentation/partner_ratings_moderation_screen.dart';
 import '../partner_ratings/presentation/partner_ratings_strings.dart';
 import '../partner_ratings/presentation/rating_reasons_screen.dart';
+import '../partner_wallets/domain/partner_wallets.dart';
+import '../partner_wallets/presentation/wallet_list_screen.dart';
+import '../partner_wallets/presentation/wallet_requests_screen.dart';
+import '../points_report/presentation/points_report_screen.dart';
 import '../product_review/presentation/product_review_screen.dart';
-import 'frozen_points_screen.dart';
 import 'partner_gifts_screen.dart';
-import 'partner_topup_requests_screen.dart';
 import 'partners_screen_strings.dart';
 
 /// The doors from the partners page to its reviews and requests.
@@ -58,24 +60,32 @@ class PartnerToolsGrid extends StatelessWidget {
           onTap: open(() => const RatingReasonsScreen()),
         ),
         AdminTile(
+          key: const Key('open-wallet-topups'),
           icon: Icons.account_balance_wallet_outlined,
           label: PartnersScreenStrings.topups,
-          onTap: open(() => PartnerTopupRequestsScreen(repository: repository)),
-        ),
-        AdminTile(
-          icon: Icons.assignment_return_outlined,
-          label: PartnersScreenStrings.returns,
           onTap: open(
-            () => PartnerTopupRequestsScreen(
-              repository: repository,
-              returnsMode: true,
-            ),
+            () => const WalletRequestsScreen(kind: WalletRequestKind.topup),
           ),
         ),
         AdminTile(
-          icon: Icons.lock_clock_outlined,
+          key: const Key('open-wallet-refunds'),
+          icon: Icons.assignment_return_outlined,
+          label: PartnersScreenStrings.returns,
+          onTap: open(
+            () => const WalletRequestsScreen(kind: WalletRequestKind.refund),
+          ),
+        ),
+        AdminTile(
+          key: const Key('open-wallet-list'),
+          icon: Icons.savings_outlined,
           label: PartnersScreenStrings.frozen,
-          onTap: open(() => FrozenPointsScreen(repository: repository)),
+          onTap: open(() => const WalletListScreen()),
+        ),
+        AdminTile(
+          key: const Key('open-points-report'),
+          icon: Icons.stacked_bar_chart_outlined,
+          label: PartnersScreenStrings.pointsReport,
+          onTap: open(() => const PointsReportScreen()),
         ),
         if (AdminFeatureVisibility.partnerGifts)
           AdminTile(

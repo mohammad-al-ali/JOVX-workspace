@@ -1,8 +1,10 @@
 package com.jovx.api.ads.repository;
 
+import com.jovx.api.ads.model.PointsBannerModels.Audience;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.jovx.api.ads.model.AdModels.*;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -48,6 +50,10 @@ class AdsPostgresTest {
     created = true;
     source = new DriverManagerDataSource("jdbc:postgresql://127.0.0.1:15432/" + DATABASE + OPTIONS, "postgres", password);
     Flyway.configure().dataSource(source).cleanDisabled(true).locations("classpath:db/postgresql").load().migrate();
+    // V49 stays .pending until the owner renames it; apply it here while it does.
+    try (var pending = AdsPostgresTest.class.getResourceAsStream("/db/postgresql/V49__points_ad_placement.sql.pending")) {
+      if (pending != null) new JdbcTemplate(source).execute(new String(pending.readAllBytes(), StandardCharsets.UTF_8));
+    }
     new JdbcTemplate(source).update(
         "INSERT INTO users(id,phone_e164,status,name,pin_hash,role_id) VALUES (?,?,'ACTIVE','Admin','$2a$10$hash',1)",
         ACTOR.toString(), "+12025550999");
@@ -78,7 +84,7 @@ class AdsPostgresTest {
     assertEquals("ADMIN", jdbc.queryForObject("SELECT level FROM permissions WHERE id=47 AND \"key\"='ads.manage'",
         String.class));
     var places = repository.placements(NOW);
-    assertEquals(List.of(Placement.HOME_TOP, Placement.PARTNERS_LIST, Placement.STORE_TOP),
+    assertEquals(List.of(Placement.HOME_TOP, Placement.PARTNERS_LIST, Placement.POINTS_TOP, Placement.STORE_TOP),
         places.stream().map(PlacementState::code).toList());
     assertTrue(places.stream().allMatch(PlacementState::enabled));
   }
@@ -120,6 +126,12 @@ class AdsPostgresTest {
         .orElseThrow().campaignsInForce());
 
     assertEquals(Optional.of(true), repository.lockPlacement(Placement.HOME_TOP));
+    assertEquals(Optional.of(Audience.ALL), repository.audience(Placement.POINTS_TOP));
+    repository.setAudience(Placement.POINTS_TOP, Audience.FAMILY, ACTOR, NOW);
+    assertEquals(Optional.of(Audience.FAMILY), repository.audience(Placement.POINTS_TOP));
+    // Only the points place may be narrowed, whatever the code asks.
+    assertThrows(RuntimeException.class,
+        () -> repository.setAudience(Placement.HOME_TOP, Audience.HOLDER, ACTOR, NOW));
     repository.setPlacement(Placement.HOME_TOP, false, ACTOR, NOW);
     assertEquals(List.of(), repository.inForce(Placement.HOME_TOP, NOW));
     assertEquals(1, repository.inForce(Placement.STORE_TOP, NOW).size());

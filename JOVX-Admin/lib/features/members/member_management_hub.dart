@@ -6,7 +6,6 @@ import '../../core/access/admin_capabilities.dart';
 import '../../core/navigation/admin_destination.dart';
 import '../../core/state/admin_overview_controller.dart';
 import '../../core/theme/admin_tokens.dart';
-import '../../data/admin_repository.dart';
 import '../../widgets/admin_section_chips.dart';
 import '../cards/cards_screen.dart';
 import '../membership_sale/presentation/membership_sale_screen.dart';
@@ -34,13 +33,15 @@ class MemberManagementHubState extends State<MemberManagementHub> {
   final cardsKey = GlobalKey<CardsScreenState>();
   final renewalsKey = GlobalKey<RenewalReviewScreenState>();
   int selected = 0;
-  AdminRepository get repository => widget.overview.repository;
   bool allows(AdminCapability value) => widget.capabilities.allows(value);
-  // The lists here still read Supabase, so a Spring sale does not appear in
-  // them; nothing to reload afterwards.
-  Future<void> sellMembership() => Navigator.of(
-    context,
-  ).push<bool>(MaterialPageRoute(builder: (_) => const MembershipSaleScreen()));
+  /// A recorded sale adds a member and takes a card out of stock: the open
+  /// list is read again.
+  Future<void> sellMembership() async {
+    final sold = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const MembershipSaleScreen()),
+    );
+    if (sold == true && mounted) await refresh();
+  }
 
   Future<void> refresh() async {
     switch (selected) {
@@ -103,13 +104,11 @@ class MemberManagementHubState extends State<MemberManagementHub> {
           child: switch (selected) {
             0 => MembersScreen(
               key: membersKey,
-              repository: repository,
               canWrite: allows(AdminCapability.membersWrite),
               canReview: allows(AdminCapability.membershipReview),
             ),
             1 => CardsScreen(
               key: cardsKey,
-              repository: repository,
               canWrite: allows(AdminCapability.cardsWrite),
             ),
             _ => RenewalReviewScreen(key: renewalsKey, embedded: true),

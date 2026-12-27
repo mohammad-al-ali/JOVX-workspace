@@ -44,6 +44,13 @@ class JovxProductCard extends StatelessWidget {
   final VoidCallback? onFavoriteTap;
   final VoidCallback? onTap;
 
+  /// Says the price in words of its own (the points store prices in points).
+  final String? priceText;
+
+  /// Takes the place of the points chip, [footerHeight] tall.
+  final Widget? footer;
+  final double? footerHeight;
+
   const JovxProductCard({
     super.key,
     required this.image,
@@ -59,6 +66,9 @@ class JovxProductCard extends StatelessWidget {
     this.favorite,
     this.onFavoriteTap,
     this.onTap,
+    this.priceText,
+    this.footer,
+    this.footerHeight,
   });
 
   /// The width of every product card in a page [contentWidth] wide (inside
@@ -90,6 +100,7 @@ class JovxProductCard extends StatelessWidget {
     double width,
     TextScaler scaler, {
     int nameLines = 2,
+    double? footerHeight,
   }) =>
       width / JovxMediaPolicy.productGrid.aspectRatio +
       8 +
@@ -99,7 +110,7 @@ class JovxProductCard extends StatelessWidget {
       4 +
       _line(scaler, _priceSize) +
       5 +
-      _pointsHeight(scaler) +
+      (footerHeight ?? _pointsHeight(scaler)) +
       10 +
       2; // Border.
 
@@ -261,7 +272,7 @@ class JovxProductCard extends StatelessWidget {
                         textBaseline: TextBaseline.alphabetic,
                         children: [
                           Text(
-                            storeMoney(price),
+                            priceText ?? storeMoney(price),
                             style: const TextStyle(
                               color: JovxColors.evergreen,
                               fontSize: _priceSize,
@@ -286,8 +297,8 @@ class JovxProductCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 5),
                   SizedBox(
-                    height: _pointsHeight(scaler),
-                    child: points > 0 ? _points() : null,
+                    height: footerHeight ?? _pointsHeight(scaler),
+                    child: footer ?? (points > 0 ? _points() : null),
                   ),
                 ],
               ),

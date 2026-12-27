@@ -3,15 +3,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_admin_flutter/core/access/admin_capabilities.dart';
+import 'package:jovx_admin_flutter/core/access/admin_feature_visibility.dart';
 import 'package:jovx_admin_flutter/core/network/admin_api.dart';
 import 'package:jovx_admin_flutter/core/theme/admin_theme.dart';
 import 'package:jovx_admin_flutter/data/admin_repository.dart';
 import 'package:jovx_admin_flutter/features/dashboard/dashboard_screen.dart';
 import 'package:jovx_admin_flutter/features/dashboard/home_work_controller.dart';
+import 'package:jovx_admin_flutter/features/partner_logo_review/domain/partner_logo_review.dart';
+import 'package:jovx_admin_flutter/features/partner_logo_review/partner_logo_review_providers.dart';
+import 'package:jovx_admin_flutter/features/product_review/product_review_providers.dart';
+import 'package:jovx_admin_flutter/features/renewal_requests/presentation/renewal_request_providers.dart';
 import 'package:jovx_admin_flutter/features/shell/admin_shell.dart';
+import 'package:jovx_admin_flutter/features/support/domain/support.dart';
 import 'package:jovx_admin_flutter/features/support/support_providers.dart';
 
 import 'features/support/support_fakes.dart';
+import 'support/fake_product_review.dart';
+import 'support/fake_renewal_requests.dart';
 
 class HomeRepository implements AdminRepository {
   int groceries = 0, stores = 0, older = 0;
@@ -126,11 +134,28 @@ class HomeRepository implements AdminRepository {
       throw StateError('Unexpected ${invocation.memberName}');
 }
 
+/// One open and one closed conversation for the support queue of Home.
+HomeRepository withTickets() => HomeRepository()
+  ..supportTickets.tickets.addAll([
+    supportSummary(id: 'open', subject: 'OPEN-TICKET'),
+    supportSummary(
+      id: 'closed',
+      subject: 'CLOSED-TICKET',
+      status: SupportTicketStatus.closed,
+    ),
+  ]);
+
+class _NoLogos extends Fake implements LogoReviewRepository {
+  @override
+  Future<List<PendingLogo>> pending() async => const [];
+}
+
 Future<void> showHome(
   WidgetTester tester,
   HomeRepository repo, {
   String role = 'admin',
   bool active = true,
+  bool historyOnly = false,
   GlobalKey<DashboardScreenState>? key,
 }) async {
   await tester.pumpWidget(
@@ -148,6 +173,7 @@ Future<void> showHome(
               repository: repo,
               capabilities: AdminCapabilities.forRole(role),
               active: active,
+              historyOnly: historyOnly,
             ),
           ),
         ),
@@ -247,7 +273,20 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },
+    skip: !AdminFeatureVisibility.generalStore,
   );
+  testWidgets('home displays the open conversations without filters', (
+    tester,
+  ) async {
+    final repo = withTickets();
+    await showHome(tester, repo, role: 'support');
+    expect(repo.tickets, 1);
+    expect(find.text('OPEN-TICKET'), findsOneWidget);
+    expect(find.text('CLOSED-TICKET'), findsNothing);
+    expect(find.byType(ChoiceChip), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
   testWidgets('history keeps closed orders accessible outside home', (
     tester,
   ) async {
@@ -271,6 +310,20 @@ void main() {
     expect(repo.stores, 1);
     expect(repo.groceries, 0);
     await tester.pumpWidget(const SizedBox());
+  }, skip: !AdminFeatureVisibility.generalStore);
+  testWidgets('history keeps closed conversations accessible outside home', (
+    tester,
+  ) async {
+    final repo = withTickets();
+    await showHome(tester, repo, role: 'support', historyOnly: true);
+    expect(find.text('CLOSED-TICKET'), findsOneWidget);
+    expect(find.text('OPEN-TICKET'), findsNothing);
+    expect(find.byType(ChoiceChip), findsNothing);
+    await tester.pump(const Duration(seconds: 16));
+    expect(repo.tickets, 1);
+    expect(repo.stores, 0);
+    expect(repo.groceries, 0);
+    await tester.pumpWidget(const SizedBox());
   });
   testWidgets('support cannot see or fetch order queues', (tester) async {
     final repo = HomeRepository();
@@ -287,10 +340,10 @@ void main() {
   ) async {
     final repo = HomeRepository();
     final key = GlobalKey<DashboardScreenState>();
-    await showHome(tester, repo, key: key);
+    await showHome(tester, repo, role: 'support', key: key);
     await tester.pump(const Duration(seconds: 15));
     await tester.pumpAndSettle();
-    expect(repo.stores, 2);
+    expect(repo.tickets, 2);
     final navigator = Navigator.of(
       tester.element(find.byType(DashboardScreen)),
     );
@@ -303,25 +356,27 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 16));
-    expect(repo.stores, 2);
+    expect(repo.tickets, 2);
     navigator.pop();
     await tester.pumpAndSettle();
-    await showHome(tester, repo, key: key, active: false);
+    await showHome(tester, repo, role: 'support', key: key, active: false);
     await tester.pump(const Duration(seconds: 16));
-    expect(repo.stores, 2);
+    expect(repo.tickets, 2);
     await tester.pumpWidget(const SizedBox());
   });
-  testWidgets('initial error has retry and never claims empty orders', (
+  testWidgets('initial error has retry and never claims an empty queue', (
     tester,
   ) async {
-    final repo = HomeRepository()..fail = true;
-    await showHome(tester, repo);
+    final repo = withTickets()
+      ..supportTickets.failNext = const SupportFailure(
+        SupportFailureKind.network,
+      );
+    await showHome(tester, repo, role: 'support');
     expect(find.text('إعادة المحاولة'), findsOneWidget);
-    expect(find.text('لا توجد طلبات ضمن هذه التصفية'), findsNothing);
-    repo.fail = false;
+    expect(find.text('لا توجد مهام معلّقة حالياً'), findsNothing);
     await tester.tap(find.text('إعادة المحاولة'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('ORD-NEW'), findsOneWidget);
+    expect(find.text('OPEN-TICKET'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets(
@@ -331,31 +386,52 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      final repo = HomeRepository();
+      final repo = withTickets();
+      // Reads of the queue under the summary: the general store's while it is
+      // shown, the conversations otherwise.
+      int queueReads() => AdminFeatureVisibility.generalStore
+          ? repo.stores
+          : repo.supportTickets.calls.where((c) => c == 'list:ALL').length;
       await tester.pumpWidget(
-        MaterialApp(
-          theme: buildAdminTheme(),
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: const TextScaler.linear(1.6)),
-            child: child!,
-          ),
-          home: Directionality(
-            textDirection: TextDirection.rtl,
-            child: AdminShell(
-              repository: repo,
-              identity: const AdminIdentity(
-                role: 'admin',
-                userId: 'test-admin',
+        ProviderScope(
+          overrides: [
+            adminSupportRepositoryProvider.overrideWithValue(
+              repo.supportTickets,
+            ),
+            productReviewRepositoryProvider.overrideWithValue(
+              FakeProductReview(),
+            ),
+            renewalRequestRepositoryProvider.overrideWithValue(
+              FakeRenewalRequests(),
+            ),
+            // A sync waits for every Home count, this one included.
+            logoReviewRepositoryProvider.overrideWithValue(_NoLogos()),
+          ],
+          child: MaterialApp(
+            theme: buildAdminTheme(),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(1.6)),
+              child: child!,
+            ),
+            home: Directionality(
+              textDirection: TextDirection.rtl,
+              child: AdminShell(
+                repository: repo,
+                identity: const AdminIdentity(
+                  role: 'admin',
+                  userId: 'test-admin',
+                ),
+                initialOverview: const {'stats': {}},
+                onLogout: () {},
               ),
-              initialOverview: const {'stats': {}},
-              onLogout: () {},
             ),
           ),
         ),
       );
       await tester.pumpAndSettle();
+      expect(queueReads(), 1);
       expect(
         find.image(const AssetImage('assets/branding/app_icon.png')),
         findsOneWidget,
@@ -364,7 +440,7 @@ void main() {
       expect(tester.getCenter(find.byTooltip('حسابي')).dx, lessThan(160));
       await tester.tap(find.byTooltip('مزامنة'));
       await tester.pumpAndSettle();
-      expect(repo.stores, 2);
+      expect(queueReads(), 2);
       expect(repo.groceries, 0);
       await tester.tap(find.byTooltip('حسابي'));
       await tester.pumpAndSettle();

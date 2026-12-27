@@ -255,6 +255,13 @@ class AdminDestinationRegistry {
     AdminDestinationId.groceryManagement => !AdminFeatureVisibility.grocery,
     AdminDestinationId.dailyRewards => !AdminFeatureVisibility.dailyRewards,
     AdminDestinationId.rewards => !AdminFeatureVisibility.draws,
+    AdminDestinationId.storeOrders ||
+    AdminDestinationId.storeProducts ||
+    AdminDestinationId.storeInventory => !AdminFeatureVisibility.generalStore,
+    AdminDestinationId.points => !AdminFeatureVisibility.pointsSettings,
+    AdminDestinationId.transactions ||
+    AdminDestinationId.audit ||
+    AdminDestinationId.accountDeletions => !AdminFeatureVisibility.legacyRecords,
     AdminDestinationId.ads =>
       payload['rewarded_only'] == true && !AdminFeatureVisibility.rewardedVideos,
     _ => false,

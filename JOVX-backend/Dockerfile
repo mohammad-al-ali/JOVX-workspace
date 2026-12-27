@@ -16,7 +16,10 @@ WORKDIR /app
 COPY --from=build /workspace/target/jovx-api-0.0.1-SNAPSHOT.jar app.jar
 
 # Listen on all interfaces inside the container; Render supplies PORT at runtime.
+# Render is reached through Cloudflare, which overwrites CF-Connecting-IP. Set CLIENT_IP_HEADER= (empty) on a host
+# without Cloudflare in front: callers could write the header themselves there.
 ENV SERVER_ADDRESS=0.0.0.0 \
+    CLIENT_IP_HEADER=CF-Connecting-IP \
     PORT=8080 \
     JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -Duser.timezone=UTC"
 EXPOSE 8080

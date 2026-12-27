@@ -132,7 +132,8 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
         2: 'دكان الحارة',
       if (focus == AdminFocus.pointsStore && _hasPointsStore)
         1: PointsStoreStrings.tab,
-      if (focus == AdminFocus.commerce &&
+      if (AdminFeatureVisibility.generalStore &&
+          focus == AdminFocus.commerce &&
           widget.capabilities.allows(AdminCapability.storeCatalog))
         3: 'المتجر العام',
       if (widget.capabilities.allows(AdminCapability.partners)) 0: 'الشركاء',
@@ -140,13 +141,15 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
         4: 'رتب الشركاء',
       if (widget.capabilities.allows(AdminCapability.partners))
         5: StoreCategoriesStrings.tab,
-      if (widget.capabilities.allows(AdminCapability.storeCatalog))
+      if (AdminFeatureVisibility.generalStore &&
+          widget.capabilities.allows(AdminCapability.storeCatalog))
         3: 'المتجر العام',
       if (_hasPointsStore) 1: PointsStoreStrings.tab,
       if (AdminFeatureVisibility.grocery &&
           widget.capabilities.allows(AdminCapability.groceryManagement))
         2: 'دكان الحارة',
-      if (widget.capabilities.allows(AdminCapability.points))
+      if (AdminFeatureVisibility.pointsSettings &&
+          widget.capabilities.allows(AdminCapability.points))
         _points: CommerceHubStrings.points,
       if (widget.capabilities.allows(AdminCapability.ads))
         _sponsoredAds: CommerceHubStrings.sponsoredAds,

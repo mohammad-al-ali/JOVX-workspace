@@ -18,6 +18,7 @@ SaleRequest _$SaleRequestFromJson(Map<String, dynamic> json) {
       'grossAmount',
       'discountPercent',
       'points',
+      'freeLines',
     ],
   );
   return SaleRequest(
@@ -30,6 +31,9 @@ SaleRequest _$SaleRequestFromJson(Map<String, dynamic> json) {
     grossAmount: SaleRequest._read_grossAmount(json['grossAmount']),
     discountPercent: json['discountPercent'] as num?,
     points: SaleRequest._read_points(json['points']),
+    freeLines: (json['freeLines'] as List<dynamic>?)
+        ?.map((e) => FreeLineRequest.fromJson(e as Map<String, dynamic>))
+        .toList(),
     additionalProperties:
         SaleRequest._extras(json, 'additionalProperties') == null
         ? const {}
@@ -48,4 +52,5 @@ Map<String, dynamic> _$SaleRequestToJson(SaleRequest instance) =>
       'grossAmount': ?SaleRequest._write_grossAmount(instance.grossAmount),
       'discountPercent': ?instance.discountPercent,
       'points': ?SaleRequest._write_points(instance.points),
+      'freeLines': ?instance.freeLines?.map((e) => e.toJson()).toList(),
     };

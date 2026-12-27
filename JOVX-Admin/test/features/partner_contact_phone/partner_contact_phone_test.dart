@@ -12,11 +12,13 @@ import 'package:jovx_admin_flutter/features/partner_contact_phone/domain/partner
 import 'package:jovx_admin_flutter/features/partner_contact_phone/partner_contact_phone_providers.dart';
 import 'package:jovx_admin_flutter/features/partner_contact_phone/presentation/partner_contact_phone_controller.dart';
 import 'package:jovx_admin_flutter/features/partner_contact_phone/presentation/partner_contact_phone_screen.dart';
+import 'package:jovx_admin_flutter/features/partner_file/partner_file_providers.dart';
 import 'package:jovx_admin_flutter/features/partner_registration/domain/partner_registration.dart';
 import 'package:jovx_admin_flutter/features/partners/partners_screen.dart';
 import 'package:jovx_api_client/jovx_api_client.dart';
 
 import '../../admin_commerce_phase3_test.dart';
+import '../../support/fake_partner_file.dart';
 
 class _Request {
   _Request(this.method, this.path, this.body);
@@ -329,15 +331,19 @@ void main() {
     });
   });
 
-  group('the partner details sheet', () {
+  group('the partner file', () {
     testWidgets('shows the number or غير محدد and opens the edit screen', (tester) async {
       tester.view.physicalSize = const Size(900, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final repository = _FakeRepository()..stored = '+963944123456';
+      final repository = _FakeRepository();
+      final file = FakePartnerFile()..contactPhoneOf = () => repository.stored;
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [partnerContactPhoneRepositoryProvider.overrideWithValue(repository)],
+          overrides: [
+            partnerContactPhoneRepositoryProvider.overrideWithValue(repository),
+            partnerFileRepositoryProvider.overrideWithValue(file),
+          ],
           child: MaterialApp(
             theme: buildAdminTheme(),
             home: Directionality(
@@ -356,21 +362,19 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('محمصة الحارة'));
       await tester.pumpAndSettle();
-      expect(find.text('رقم تواصل الشريك: غير محدد'), findsOneWidget);
-      await tester.tap(find.text('تعديل رقم تواصل الشريك'));
+      final row = find.byKey(const Key('partner-file-contact-phone'));
+      expect(find.descendant(of: row, matching: find.text('غير محدد')), findsOneWidget);
+      await tester.tap(find.text('تعديل رقم التواصل'));
       await tester.pumpAndSettle();
       final field = find.widgetWithText(TextField, 'رقم تواصل الشريك (واتساب)');
-      expect(tester.widget<TextField>(field).controller!.text, '+963944123456');
       await tester.enterText(field, '0955111222');
       await tester.tap(find.text('حفظ'));
       await tester.pumpAndSettle();
       expect(repository.saved, ['0955111222']);
-      // Back on the list the row reflects the new number.
+      // Back on the file the row reflects the new number.
       Navigator.of(tester.element(field)).pop();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('محمصة الحارة'));
-      await tester.pumpAndSettle();
-      expect(find.text('رقم تواصل الشريك: 0955111222'), findsOneWidget);
+      expect(find.descendant(of: row, matching: find.text('0955111222')), findsOneWidget);
     });
   });
 }

@@ -148,6 +148,7 @@ class _AdminShellState extends State<AdminShell> {
       builder: () => DashboardScreen(
         key: homeKey,
         focus: widget.identity.focus,
+        accountName: widget.identity.username,
         onOpenDestination: _openDestination,
         repository: widget.repository,
         capabilities: capabilities,

@@ -90,7 +90,6 @@ class AdminDestinationPageFactory {
         return _framed(
           AdminDestinationRegistry.titleOf(intent.destination),
           MembersScreen(
-            repository: repository,
             canWrite: capabilities.allows(AdminCapability.membersWrite),
             canReview: capabilities.allows(AdminCapability.membershipReview),
           ),
@@ -99,7 +98,6 @@ class AdminDestinationPageFactory {
         return _framed(
           AdminDestinationRegistry.titleOf(intent.destination),
           CardsScreen(
-            repository: repository,
             canWrite: capabilities.allows(AdminCapability.cardsWrite),
           ),
         );

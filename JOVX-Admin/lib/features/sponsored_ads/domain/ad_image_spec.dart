@@ -21,7 +21,7 @@ abstract final class AdImageSpec {
 
   /// Width over height of the banner in the member app, for [place].
   static double ratioOf(AdPlace place) => switch (place) {
-    AdPlace.homeTop || AdPlace.partnersList || AdPlace.storeTop =>
+    AdPlace.homeTop || AdPlace.partnersList || AdPlace.storeTop || AdPlace.pointsTop =>
       _ratioWidth / _ratioHeight,
   };
 

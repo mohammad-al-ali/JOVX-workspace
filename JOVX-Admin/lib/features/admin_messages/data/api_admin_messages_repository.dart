@@ -34,9 +34,10 @@ final class ApiAdminMessagesRepository implements AdminMessagesRepository {
     required MessageAudience audience,
     required String title,
     required String body,
+    String? partnerId,
   }) async {
     final text = (title: title.trim(), body: body.trim());
-    final key = '${audience.wire}\u0000${text.title}\u0000${text.body}';
+    final key = '${audience.wire}\u0000${partnerId ?? ''}\u0000${text.title}\u0000${text.body}';
     final requestId = _pending.putIfAbsent(key, _newRequestId);
     try {
       final result = await _call(
@@ -48,6 +49,7 @@ final class ApiAdminMessagesRepository implements AdminMessagesRepository {
               MessageAudience.partners =>
                 AudienceMessageRequestAudience.partners,
             },
+            partnerId: partnerId,
             title: text.title,
             body: text.body,
           ),

@@ -2,6 +2,7 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'ad_placement_view_audience.dart';
 import 'ad_placement_view_code.dart';
 
 part 'ad_placement_view.freezed.dart';
@@ -23,6 +24,14 @@ class const AdPlacementView({
   required final AdPlacementViewCode code,
 
   @JsonKey(required: true, disallowNullValue: true) required final bool enabled,
+
+  @JsonKey(
+    disallowNullValue: true,
+    includeIfNull: false,
+    fromJson: AdPlacementView._read_audience,
+    toJson: AdPlacementView._write_audience,
+  )
+  final AdPlacementViewAudience? audience,
 
   @JsonKey(
     required: true,
@@ -50,6 +59,7 @@ class const AdPlacementView({
   static const _knownKeys = <String>{
     "code",
     "enabled",
+    "audience",
     "updatedAt",
     "campaignsInForce",
   };
@@ -60,13 +70,17 @@ class const AdPlacementView({
   static AdPlacementViewCode _read_code(Object? value) =>
       AdPlacementViewCode.fromJson(value);
   static Object? _write_code(AdPlacementViewCode value) => value.toJson();
+  static AdPlacementViewAudience? _read_audience(Object? value) =>
+      value == null ? null : AdPlacementViewAudience.fromJson(value);
+  static Object? _write_audience(AdPlacementViewAudience? value) =>
+      value?.toJson();
   static DateTime _read_updatedAt(Object? value) =>
       DateTime.parse(value as String).toUtc();
   static Object? _write_updatedAt(DateTime value) =>
       value.toUtc().toIso8601String();
   static int _read_campaignsInForce(Object? value) => value as int;
   static Object? _write_campaignsInForce(int value) => value;
-  static Object? _extras(Map map, String _) => {
+  static Object? _extras(Map<Object?, Object?> map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,
   };

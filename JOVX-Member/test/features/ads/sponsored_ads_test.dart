@@ -147,6 +147,13 @@ void main() {
       expect(ads.last.imageUrl, 'https://cdn/b.png');
     });
 
+    test('the points place is read on the member route', () async {
+      serve((_) => _json(200, {'items': []}));
+      expect(await repository.ads(AdSlot.pointsTop), isEmpty);
+      expect(server.requests.single.path, '/api/v1/member/ads/points');
+      expect(server.requests.single.queryParameters, isEmpty);
+    });
+
     test('a failing or older server gives no ads', () async {
       serve((_) => _json(404, {'code': 'NOT_FOUND'}));
       expect(await repository.ads(AdSlot.storeTop), isEmpty);

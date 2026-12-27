@@ -27,20 +27,20 @@ $ScanViewCopyWith<ScanView> get copyWith => _$ScanViewCopyWithImpl<ScanView>(thi
 @override
 bool operator ==(Object other) {
   final _this = this as ScanView;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ScanView&&(identical(other.scanId, _this.scanId) || other.scanId == _this.scanId)&&(identical(other.storeId, _this.storeId) || other.storeId == _this.storeId)&&(identical(other.expiresAt, _this.expiresAt) || other.expiresAt == _this.expiresAt)&&(identical(other.member, _this.member) || other.member == _this.member)&&(identical(other.minimumDiscountPercent, _this.minimumDiscountPercent) || other.minimumDiscountPercent == _this.minimumDiscountPercent)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ScanView&&(identical(other.scanId, _this.scanId) || other.scanId == _this.scanId)&&(identical(other.storeId, _this.storeId) || other.storeId == _this.storeId)&&(identical(other.expiresAt, _this.expiresAt) || other.expiresAt == _this.expiresAt)&&(identical(other.member, _this.member) || other.member == _this.member)&&(identical(other.minimumDiscountPercent, _this.minimumDiscountPercent) || other.minimumDiscountPercent == _this.minimumDiscountPercent)&&const DeepCollectionEquality().equals(other.cart, _this.cart)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
 }
 
 
 @override
 int get hashCode {
   final _this = this as ScanView;
-  return Object.hash(runtimeType,_this.scanId,_this.storeId,_this.expiresAt,_this.member,_this.minimumDiscountPercent,const DeepCollectionEquality().hash(_this.additionalProperties));
+  return Object.hash(runtimeType,_this.scanId,_this.storeId,_this.expiresAt,_this.member,_this.minimumDiscountPercent,const DeepCollectionEquality().hash(_this.cart),const DeepCollectionEquality().hash(_this.additionalProperties));
 }
 
 @override
 String toString() {
   final _this = this as ScanView;
-  return 'ScanView(scanId: ${_this.scanId}, storeId: ${_this.storeId}, expiresAt: ${_this.expiresAt}, member: ${_this.member}, minimumDiscountPercent: ${_this.minimumDiscountPercent}, additionalProperties: ${_this.additionalProperties})';
+  return 'ScanView(scanId: ${_this.scanId}, storeId: ${_this.storeId}, expiresAt: ${_this.expiresAt}, member: ${_this.member}, minimumDiscountPercent: ${_this.minimumDiscountPercent}, cart: ${_this.cart}, additionalProperties: ${_this.additionalProperties})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $ScanViewCopyWith<$Res>  {
   factory $ScanViewCopyWith(ScanView value, $Res Function(ScanView) _then) = _$ScanViewCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(disallowNullValue: true, includeIfNull: false) String? scanId,@JsonKey(disallowNullValue: true, includeIfNull: false) String? storeId,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: ScanView._read_expiresAt, toJson: ScanView._write_expiresAt) DateTime? expiresAt,@JsonKey(disallowNullValue: true, includeIfNull: false) MemberView? member,@JsonKey(disallowNullValue: true, includeIfNull: false) num? minimumDiscountPercent,@JsonKey(readValue: ScanView._extras, fromJson: ScanView._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
+@JsonKey(disallowNullValue: true, includeIfNull: false) String? scanId,@JsonKey(disallowNullValue: true, includeIfNull: false) String? storeId,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: ScanView._read_expiresAt, toJson: ScanView._write_expiresAt) DateTime? expiresAt,@JsonKey(disallowNullValue: true, includeIfNull: false) MemberView? member,@JsonKey(disallowNullValue: true, includeIfNull: false) num? minimumDiscountPercent,@JsonKey(disallowNullValue: true, includeIfNull: false) List<CartLineView>? cart,@JsonKey(readValue: ScanView._extras, fromJson: ScanView._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
 });
 
 
@@ -68,14 +68,15 @@ class _$ScanViewCopyWithImpl<$Res>
 
 /// Create a copy of ScanView
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? scanId = freezed,Object? storeId = freezed,Object? expiresAt = freezed,Object? member = freezed,Object? minimumDiscountPercent = freezed,Object? additionalProperties = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? scanId = freezed,Object? storeId = freezed,Object? expiresAt = freezed,Object? member = freezed,Object? minimumDiscountPercent = freezed,Object? cart = freezed,Object? additionalProperties = null,}) {
   return _then(ScanView(
 scanId: freezed == scanId ? _self.scanId : scanId // ignore: cast_nullable_to_non_nullable
 as String?,storeId: freezed == storeId ? _self.storeId : storeId // ignore: cast_nullable_to_non_nullable
 as String?,expiresAt: freezed == expiresAt ? _self.expiresAt : expiresAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,member: freezed == member ? _self.member : member // ignore: cast_nullable_to_non_nullable
 as MemberView?,minimumDiscountPercent: freezed == minimumDiscountPercent ? _self.minimumDiscountPercent : minimumDiscountPercent // ignore: cast_nullable_to_non_nullable
-as num?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
+as num?,cart: freezed == cart ? _self.cart : cart // ignore: cast_nullable_to_non_nullable
+as List<CartLineView>?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>,
   ));
 }

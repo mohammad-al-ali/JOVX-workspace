@@ -10,6 +10,7 @@ import 'package:jovx_admin_flutter/features/sponsored_ads/domain/sponsored_ads_a
 import 'package:jovx_admin_flutter/features/sponsored_ads/presentation/sponsored_ads_admin_controller.dart';
 import 'package:jovx_admin_flutter/features/sponsored_ads/presentation/sponsored_ads_admin_screen.dart';
 import 'package:jovx_api_client/jovx_api_client.dart';
+import 'package:jovx_image_upload/testing.dart';
 
 class _Server implements HttpClientAdapter {
   _Server(this.respond);
@@ -103,13 +104,24 @@ class _Repo implements SponsoredAdsAdminRepository {
   final created = <AdCampaignDraft>[];
   final uploaded = <(String, String)>[];
   final switched = <(AdPlace, bool)>[];
+  final audiences = <AdAudience>[];
 
   @override
   Future<List<AdPlaceSwitch>> places() async => placeList;
   @override
-  Future<AdPlaceSwitch> setPlace(AdPlace place, {required bool enabled}) async {
+  Future<AdPlaceSwitch> setPlace(
+    AdPlace place, {
+    required bool enabled,
+    AdAudience? audience,
+  }) async {
     switched.add((place, enabled));
-    return AdPlaceSwitch(place: place, enabled: enabled, campaignsInForce: 0);
+    if (audience != null) audiences.add(audience);
+    return AdPlaceSwitch(
+      place: place,
+      enabled: enabled,
+      campaignsInForce: 0,
+      audience: audience ?? AdAudience.all,
+    );
   }
 
   @override
@@ -298,6 +310,20 @@ void main() {
       return repo;
     }
 
+    testWidgets('chooses who sees the points place, and only that place', (tester) async {
+      final repo = await pump(tester);
+      expect(find.text('من يرى إعلان النقاط؟'), findsOneWidget);
+      expect(find.byKey(const ValueKey('ads-audience-ALL')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('ads-audience-FAMILY')));
+      await tester.pumpAndSettle();
+      expect(repo.switched, [(AdPlace.pointsTop, true)]);
+      expect(repo.audiences, [AdAudience.family]);
+      final chip = tester.widget<ChoiceChip>(
+        find.byKey(const ValueKey('ads-audience-FAMILY')),
+      );
+      expect(chip.selected, isTrue);
+    });
+
     testWidgets('shows the place switches, the campaign and its counts', (tester) async {
       final repo = await pump(tester);
       expect(find.byKey(const ValueKey('ads-place-HOME_TOP')), findsOneWidget);
@@ -316,7 +342,8 @@ void main() {
     });
 
     testWidgets('a new campaign needs a picture, then is created and uploaded', (tester) async {
-      final repo = await pump(tester, pick: () async => '/tmp/ad.jpg');
+      final picture = createTestPicture('ad.jpg').path;
+      final repo = await pump(tester, pick: () async => picture);
       await tester.tap(find.byKey(const Key('ads-admin-new')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('ad-title')), 'خصم الصيف');
@@ -331,22 +358,28 @@ void main() {
 
       await tester.ensureVisible(find.byKey(const Key('ad-image')));
       await tester.tap(find.byKey(const Key('ad-image')));
-      await tester.pump();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('image-preview-confirm')));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const Key('ad-save')));
       await tester.tap(find.byKey(const Key('ad-save')));
       await tester.pumpAndSettle();
       expect(repo.created.single.title, 'خصم الصيف');
       expect(repo.created.single.places, {AdPlace.homeTop});
       expect(repo.created.single.target, AdTarget.none);
-      expect(repo.uploaded, [('new', '/tmp/ad.jpg')]);
+      expect(repo.uploaded, [('new', picture)]);
       expect(find.byKey(const Key('ads-admin-list')), findsOneWidget);
     });
 
     testWidgets('a partner ad cannot be saved without its partner', (tester) async {
-      await pump(tester, pick: () async => '/tmp/ad.jpg');
+      final picture = createTestPicture('ad.jpg').path;
+      await pump(tester, pick: () async => picture);
       await tester.tap(find.byKey(const Key('ads-admin-new')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('ad-image')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('image-preview-confirm')));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('ad-title')), 'شريك');
       await tester.tap(find.byKey(const ValueKey('ad-place-STORE_TOP')));
       await tester.pump();

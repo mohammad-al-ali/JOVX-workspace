@@ -23,7 +23,17 @@ public class LocalAccountConfiguration {
         settings.setMaximumPoolSize(environment.getProperty("jovx.database.pool-size", Integer.class, 4));
         settings.setConnectionTimeout(5000);
         settings.setPoolName("jovx-local-identity");
-        return new HikariDataSource(settings);
+        // Server details quote row values (phones, names) and would reach the log with every failed statement.
+        settings.addDataSourceProperty("logServerErrorDetail", "false");
+        var pool = new HikariDataSource(settings);
+        try {
+            // Here rather than in a bean of its own: nothing can use the pool before the check.
+            if (environment.getProperty("jovx.database.schema-check", Boolean.class, true)) SchemaVersionCheck.verify(pool);
+            return pool;
+        } catch (RuntimeException ex) {
+            pool.close();
+            throw ex;
+        }
     }
 
     @Bean SixDigitPinEncoder pinEncoder() { return new SixDigitPinEncoder(); }

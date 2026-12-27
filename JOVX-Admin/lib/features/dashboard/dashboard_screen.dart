@@ -20,6 +20,8 @@ import '../support/presentation/support_ticket_screen.dart';
 import '../support/support_providers.dart';
 import 'home_needs.dart';
 import 'home_needs_controller.dart';
+import 'home_shortcuts.dart';
+import 'home_task_strings.dart';
 import 'home_work_controller.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -33,7 +35,11 @@ class DashboardScreen extends StatefulWidget {
     this.recordStatus,
     this.focus,
     this.onOpenDestination,
+    this.accountName = '',
   });
+
+  /// The signed-in account, greeted on the administrator's Home.
+  final String accountName;
   final AdminRepository repository;
   final AdminCapabilities capabilities;
   final bool active;
@@ -186,8 +192,10 @@ class DashboardScreenState extends State<DashboardScreen>
             ),
           ),
         ),
-      if (!history && needsHome)
-        HomeNeeds(key: needsKey, capabilities: widget.capabilities, onOpen: widget.onOpenDestination!),
+      if (!history && needsHome) ...[
+        HomeNeeds(key: needsKey, name: widget.accountName, capabilities: widget.capabilities, onOpen: widget.onOpenDestination!),
+        HomeShortcuts(capabilities: widget.capabilities, onOpen: widget.onOpenDestination!),
+      ],
       if (staffHome) CommerceHomeTasks(
         key: commerceTasksKey, repository: widget.repository,
         capabilities: widget.capabilities, focus: widget.focus!, onOpen: widget.onOpenDestination!),
@@ -258,10 +266,10 @@ class DashboardScreenState extends State<DashboardScreen>
                     Text(
                       history
                           ? 'سجل ${section.label}'
-                          : widget.focus == AdminFocus.commerce
+                          : widget.focus == AdminFocus.commerce && section == HomeWorkSection.generalStore
                           ? 'طلبات المتجر العام والشركاء'
                           : needsHome
-                          ? (section == HomeWorkSection.support ? section.label : 'طلبات ${section.label}')
+                          ? (section == HomeWorkSection.support ? HomeTaskStrings.supportQueue : 'طلبات ${section.label}')
                           : 'مهامك وطلباتك',
                       style: needsHome
                           ? Theme.of(context).textTheme.titleMedium
@@ -296,7 +304,7 @@ class DashboardScreenState extends State<DashboardScreen>
                       ? 'جارٍ تحديث ${section.label}…'
                       : updated == null
                       ? 'لم تُحمّل البيانات بعد'
-                      : 'آخر تحديث ${TimeOfDay.fromDateTime(updated).format(context)}${history ? ' · السجلات من السبت إلى الجمعة' : ' · طلبات تحتاج متابعة'}',
+                      : 'آخر تحديث ${TimeOfDay.fromDateTime(updated).format(context)}${history ? ' · السجلات من السبت إلى الجمعة' : section == HomeWorkSection.support ? ' · ${HomeTaskStrings.supportQueueNote}' : ' · طلبات تحتاج متابعة'}',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
@@ -410,11 +418,17 @@ class DashboardScreenState extends State<DashboardScreen>
           ? ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
-                EmptyState(
-                  history
-                      ? 'لا توجد سجلات محمّلة'
-                      : 'لا توجد مهام معلّقة حالياً',
-                ),
+                if (needsHome && !history)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16),
+                    child: Text(HomeTaskStrings.supportQueueEmpty),
+                  )
+                else
+                  EmptyState(
+                    history
+                        ? 'لا توجد سجلات محمّلة'
+                        : 'لا توجد مهام معلّقة حالياً',
+                  ),
               ],
             )
           : history

@@ -1,11 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:jovx_image_upload/jovx_image_upload.dart';
 
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_shadows.dart';
 import '../../../core/design/jovx_typography.dart';
 import '../../../core/localization/jovx_partner_catalog_strings.dart';
 import '../../../core/localization/jovx_partner_store_strings.dart';
+import '../../../core/media/member_image_uploads.dart';
 import '../../../core/platform/native_image_picker.dart';
 import '../../../core/widgets/jovx_snack.dart';
 import '../../../core/widgets/jovx_status_pill.dart';
@@ -141,16 +143,21 @@ Future<void> changeStoreLogo(
     showJovxSnack(context, JovxPartnerCatalogStrings.imageNotOnWeb);
     return;
   }
-  String? path;
+  final ConfirmedImage? image;
   try {
-    path = await (pickImage ?? const NativeImagePicker().pickProductImageFile)();
+    image = await pickImageWithPreview(
+      context,
+      pick: pickImage ?? const NativeImagePicker().pickProductImageFile,
+      spec: MemberImageUploads.storeLogo,
+      confirmLabel: ImageUploadStrings.upload,
+    );
   } on NativeImagePickerException {
     if (context.mounted) showJovxSnack(context, JovxPartnerCatalogStrings.imagePickFailed);
     return;
   }
-  if (path == null || path.isEmpty) return;
+  if (image == null) return;
   try {
-    await controller.uploadLogo(store.id, path);
+    await controller.uploadLogo(store.id, image.value);
     if (context.mounted) showJovxSnack(context, JovxPartnerStoreStrings.logoSent);
   } catch (e) {
     if (context.mounted) showJovxSnack(context, partnerStoreErrorText(e));

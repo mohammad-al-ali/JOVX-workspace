@@ -49,26 +49,26 @@ class RecordsHubScreenState extends State<RecordsHubScreen> {
       repository: widget.repository, refreshToken: kind, initialKind: kind)]));
   List<_RecordGroup> get groups => [
     _RecordGroup('points', 'متجر النقاط', Icons.stars_outlined, [
-      if(can(AdminCapability.points)) ...[
+      if(AdminFeatureVisibility.pointsSettings && can(AdminCapability.points)) ...[
         _RecordLink('points_summary', 'ملخص إصدار واستبدال النقاط', 'الأرصدة والنقاط الصادرة والمصروفة', () => PointsOperationsScreen(repository: widget.repository, section: 'summary')),
         _RecordLink('points_sources', 'مصادر النقاط', 'توزيع النقاط حسب سبب الكسب', () => PointsOperationsScreen(repository: widget.repository, section: 'sources')),
         _RecordLink('points_funding', 'مساهمة الشركاء', 'المبيعات المؤهلة والمستحقات المرتبطة بالنقاط', () => PointsOperationsScreen(repository: widget.repository, section: 'funding')),
       ],
     ]),
     _RecordGroup('general', 'المتجر العام', Icons.storefront_outlined, [
-      if(can(AdminCapability.storeOperations)) ...[
+      if(AdminFeatureVisibility.generalStore && can(AdminCapability.storeOperations)) ...[
         _RecordLink('general_orders', 'عمليات الشراء المكتملة', 'الطلبات التي تتضمن منتجات المتجر العام', () => orders('المتجر العام · المشتريات', AdminFocus.commerce, seller: 'general', status: 'completed')),
         _RecordLink('general_cancelled', 'الطلبات الملغاة والمستردة', 'الرجوع إلى الطلبات المغلقة', () => orders('المتجر العام · الإلغاء والاسترداد', AdminFocus.commerce, seller: 'general', status: 'cancelled')),
       ],
     ]),
     _RecordGroup('partners', 'الشركاء', Icons.handshake_outlined, [
-      if(can(AdminCapability.storeOperations)) ...[
+      if(AdminFeatureVisibility.generalStore && can(AdminCapability.storeOperations)) ...[
         _RecordLink('partner_orders', 'طلبات منتجات الشركاء المكتملة', 'الطلبات التي تتضمن منتجًا من شريك', () => orders('الشركاء · طلبات المنتجات', AdminFocus.commerce, seller: 'partner', status: 'completed')),
         _RecordLink('partner_cancelled', 'الطلبات الملغاة والمستردة', 'طلبات الشركاء المغلقة بالإلغاء أو الاسترداد', () => orders('الشركاء · الإلغاء والاسترداد', AdminFocus.commerce, seller: 'partner', status: 'cancelled')),
       ],
-      if(can(AdminCapability.transactions)) _RecordLink('partner_purchases', 'عمليات الشراء المباشر والخصومات', 'العمليات المالية والتوفير المسجل', () => register('الشركاء · الشراء والخصومات', RecordKind.transactions)),
-      if(can(AdminCapability.partners)) _RecordLink('partner_activity', 'نشاط الشريك', 'اختر الشريك لمراجعة تغييراته المسجلة', () => framed('السجلات · اختر الشريك', LegacyPartnerRecordsPicker(repository: widget.repository))),
-      if(can(AdminCapability.storeCatalog)) _RecordLink('product_decisions', 'قرارات مراجعة المنتجات', 'قرارات النشر والرفض المسجلة', () => SourceRecordsScreen.productDecisions(widget.repository)),
+      if(AdminFeatureVisibility.legacyRecords && can(AdminCapability.transactions)) _RecordLink('partner_purchases', 'عمليات الشراء المباشر والخصومات', 'العمليات المالية والتوفير المسجل', () => register('الشركاء · الشراء والخصومات', RecordKind.transactions)),
+      if(AdminFeatureVisibility.legacyRecords && can(AdminCapability.partners)) _RecordLink('partner_activity', 'نشاط الشريك', 'اختر الشريك لمراجعة تغييراته المسجلة', () => framed('السجلات · اختر الشريك', LegacyPartnerRecordsPicker(repository: widget.repository))),
+      if(AdminFeatureVisibility.legacyRecords && can(AdminCapability.storeCatalog)) _RecordLink('product_decisions', 'قرارات مراجعة المنتجات', 'قرارات النشر والرفض المسجلة', () => SourceRecordsScreen.productDecisions(widget.repository)),
     ]),
     if(AdminFeatureVisibility.grocery) _RecordGroup('grocery', 'دكان الحارة', Icons.local_grocery_store_outlined, [
       if(can(AdminCapability.groceryOperations)) _RecordLink('grocery_orders', 'طلبات الزبائن السابقة', 'التسليم والإلغاء وتفاصيل الطلب', () => orders('دكان الحارة · الطلبات السابقة', AdminFocus.grocery)),
@@ -90,12 +90,12 @@ class RecordsHubScreenState extends State<RecordsHubScreen> {
       if(can(AdminCapability.membershipReview)) ...[
         _RecordLink('membership_renewals', 'طلبات التجديد المعتمدة والمرفوضة', 'القيمة والمدة وقرارات التجديد', () => const RenewalReviewScreen(historyOnly: true)),
       ],
-      if(can(AdminCapability.membersRead)) _RecordLink('member_transactions', 'عمليات عضو', 'ابحث عن العضو ثم راجع العمليات المسجلة في ملفه', () => framed('السجلات · اختر العضو', MembersScreen(repository: widget.repository, recordsOnly: true))),
+      if(AdminFeatureVisibility.legacyRecords && can(AdminCapability.membersRead)) _RecordLink('member_transactions', 'عمليات عضو', 'ابحث عن العضو ثم راجع العمليات المسجلة في ملفه', () => framed('السجلات · اختر العضو', MembersScreen(repository: widget.repository, recordsOnly: true))),
       if(can(AdminCapability.supportOperations)) _RecordLink('support_closed', 'محادثات خدمة العملاء المغلقة', 'الرسائل السابقة وتفاصيل المتابعة', () => orders('خدمة العملاء · المحادثات المغلقة', AdminFocus.membershipSupport)),
-      if(can(AdminCapability.accountDeletions)) _RecordLink('account_deletions', 'طلبات حذف الحساب', 'طلبات الخصوصية وقراراتها', () => register('العضوية · طلبات حذف الحساب', RecordKind.deletions)),
+      if(AdminFeatureVisibility.legacyRecords && can(AdminCapability.accountDeletions)) _RecordLink('account_deletions', 'طلبات حذف الحساب', 'طلبات الخصوصية وقراراتها', () => register('العضوية · طلبات حذف الحساب', RecordKind.deletions)),
     ]),
     _RecordGroup('administration', 'الإدارة والإعلانات', Icons.admin_panel_settings_outlined, [
-      if(can(AdminCapability.audit)) _RecordLink('audit', 'نشاط الإدارة', 'من نفّذ الإجراء ومتى وما الذي تغيّر', () => register('الإدارة · سجل النشاط', RecordKind.audit)),
+      if(AdminFeatureVisibility.legacyRecords && can(AdminCapability.audit)) _RecordLink('audit', 'نشاط الإدارة', 'من نفّذ الإجراء ومتى وما الذي تغيّر', () => register('الإدارة · سجل النشاط', RecordKind.audit)),
       if(can(AdminCapability.notifications)) _RecordLink('notifications', 'سجل الإشعارات', 'الرسائل المرسلة إلى الأعضاء والشركاء وعدد من وصلت إليه', () => AdminNotificationsScreen(
         initialTab: AdminNotificationsTab.sent,
         canSend: true,

@@ -12,11 +12,13 @@ import 'exports.dart'
         AdminRatingControllerClient,
         AdminSupportControllerClient,
         AuthControllerClient,
+        CartControllerClient,
         CatalogControllerClient,
         EmployeeControllerClient,
         FamilyAccountControllerClient,
         FamilyAdminControllerClient,
         LegalDocumentControllerClient,
+        MemberAdsControllerClient,
         MemberCardSignInControllerClient,
         MemberControllerClient,
         MemberLocationControllerClient,
@@ -33,6 +35,7 @@ import 'exports.dart'
         PartnerRatingControllerClient,
         PointsBannerAdministrationControllerClient,
         PointsControllerClient,
+        PointsOverviewControllerClient,
         ProductReviewControllerClient,
         PublicAdsControllerClient,
         PublicPartnerControllerClient,
@@ -86,6 +89,8 @@ final class JovxApi {
       clients.AdminSupportControllerClient(_client);
   late final clients.AuthControllerClient authController =
       clients.AuthControllerClient(_client);
+  late final clients.CartControllerClient cartController =
+      clients.CartControllerClient(_client);
   late final clients.CatalogControllerClient catalogController =
       clients.CatalogControllerClient(_client);
   late final clients.EmployeeControllerClient employeeController =
@@ -96,6 +101,8 @@ final class JovxApi {
       clients.FamilyAdminControllerClient(_client);
   late final clients.LegalDocumentControllerClient legalDocumentController =
       clients.LegalDocumentControllerClient(_client);
+  late final clients.MemberAdsControllerClient memberAdsController =
+      clients.MemberAdsControllerClient(_client);
   late final clients.MemberCardSignInControllerClient
   memberCardSignInController = clients.MemberCardSignInControllerClient(
     _client,
@@ -135,6 +142,8 @@ final class JovxApi {
       clients.PointsBannerAdministrationControllerClient(_client);
   late final clients.PointsControllerClient pointsController =
       clients.PointsControllerClient(_client);
+  late final clients.PointsOverviewControllerClient pointsOverviewController =
+      clients.PointsOverviewControllerClient(_client);
   late final clients.ProductReviewControllerClient productReviewController =
       clients.ProductReviewControllerClient(_client);
   late final clients.PublicAdsControllerClient publicAdsController =

@@ -104,11 +104,19 @@ class SponsoredAdsAdminController extends ChangeNotifier {
   }
 
   /// Turns a place on or off. Returns the failure, or null when it worked.
-  Future<AdAdminFailure?> togglePlace(AdPlace place, bool enabled) async {
+  Future<AdAdminFailure?> togglePlace(
+    AdPlace place,
+    bool enabled, {
+    AdAudience? audience,
+  }) async {
     if (!switching.add(place)) return null;
     _notify();
     try {
-      final updated = await repository.setPlace(place, enabled: enabled);
+      final updated = await repository.setPlace(
+        place,
+        enabled: enabled,
+        audience: audience,
+      );
       places = [
         for (final item in places)
           item.place == place ? updated : item,

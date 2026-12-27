@@ -9,7 +9,6 @@ final class PartnersListStrings {
   String get activated => 'تم تفعيل الشريك.';
   String get empty => 'لا توجد نتائج مطابقة';
   String get retry => 'إعادة المحاولة';
-  String get tierHint => 'الرتبة تُضبط من تبويب "رتب الشركاء".';
 
   String status(PartnerStatus status) => switch (status) {
     PartnerStatus.pending => 'بانتظار التفعيل',

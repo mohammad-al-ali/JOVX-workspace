@@ -1,0 +1,234 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/theme/admin_tokens.dart';
+import '../../../core/utils/admin_utils.dart';
+import '../../../widgets/admin_load_problem.dart';
+import '../../../widgets/admin_widgets.dart';
+import '../domain/member_directory.dart';
+import '../member_directory_providers.dart';
+import '../renewal_review_screen.dart';
+import 'member_file_controller.dart';
+import 'member_file_sections.dart';
+import 'member_strings.dart';
+
+enum _Section { details, card, family }
+
+/// The member file on `GET /admin/members/{id}`: the term, the printed card
+/// and the family accounts. Suspending the card is the only action.
+class MemberDetailsScreen extends StatefulWidget {
+  const MemberDetailsScreen({
+    super.key,
+    required this.memberId,
+    this.members,
+    this.canWrite = false,
+    this.canReview = false,
+  });
+
+  final String memberId;
+
+  /// Tests pass their own; otherwise the Spring repository from the scope.
+  final MemberDirectoryRepository? members;
+  final bool canWrite, canReview;
+  @override
+  State<MemberDetailsScreen> createState() => _MemberDetailsScreenState();
+}
+
+class _MemberDetailsScreenState extends State<MemberDetailsScreen> {
+  late final MemberFileController controller = MemberFileController(
+    widget.members ??
+        ProviderScope.containerOf(
+          context,
+          listen: false,
+        ).read(memberDirectoryRepositoryProvider),
+    widget.memberId,
+  )..addListener(_changed);
+  _Section section = _Section.details;
+
+  @override
+  void initState() {
+    super.initState();
+    controller.load();
+  }
+
+  @override
+  void dispose() {
+    controller
+      ..removeListener(_changed)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  void _show(_Section next) {
+    setState(() => section = next);
+    if (next == _Section.family) controller.openFamily();
+  }
+
+  Future<void> _suspendCard() async {
+    final c = controller;
+    if (c.busy || c.loading || c.failure != null || !widget.canWrite) return;
+    final ok = await confirmAdmin(
+      context,
+      destructive: true,
+      title: MemberStrings.suspendTitle,
+      body: MemberStrings.suspendBody,
+      confirm: MemberStrings.suspendConfirm,
+    );
+    if (!ok || !mounted) return;
+    final done = await c.suspendCard();
+    if (!mounted) return;
+    final refused = c.suspensionFailure;
+    if (done) {
+      showAdminSnack(context, MemberStrings.suspended);
+    } else if (refused != null) {
+      showAdminSnack(
+        context,
+        MemberStrings.suspensionFailure(refused),
+        error: true,
+      );
+    }
+  }
+
+  Future<void> _openRenewals(MemberFile file) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RenewalReviewScreen(memberNumber: file.memberNumber),
+      ),
+    );
+    if (mounted) await controller.load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    final file = c.file;
+    final failure = c.failure;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(MemberStrings.fileTitle),
+        actions: [
+          IconButton(
+            tooltip: MemberStrings.refreshFile,
+            onPressed: c.loading || c.busy ? null : c.load,
+            icon: const Icon(Icons.sync),
+          ),
+        ],
+      ),
+      body: file == null
+          ? failure == null
+                ? const Center(child: CircularProgressIndicator())
+                : AdminLoadProblem(
+                    message: MemberStrings.fileFailure(failure),
+                    onRetry: c.loading ? null : c.load,
+                  )
+          : RefreshIndicator(
+              onRefresh: c.load,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: [
+                  if (c.loading || c.busy) const LinearProgressIndicator(),
+                  if (failure != null)
+                    Text(
+                      MemberStrings.stale(MemberStrings.fileFailure(failure)),
+                      style: const TextStyle(color: AdminPalette.warning),
+                    ),
+                  _header(file),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      for (final entry in const {
+                        _Section.details: MemberStrings.sectionDetails,
+                        _Section.card: MemberStrings.sectionCard,
+                        _Section.family: MemberStrings.sectionFamily,
+                      }.entries)
+                        ChoiceChip(
+                          label: Text(entry.value),
+                          selected: section == entry.key,
+                          onSelected: (_) => _show(entry.key),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (section == _Section.details) ..._details(file),
+                  if (section == _Section.card) MemberCardPanel(card: file.card),
+                  if (section == _Section.family)
+                    MemberFamilyPanel(
+                      family: c.family,
+                      loading: c.familyLoading,
+                      failure: c.familyFailure,
+                      onRetry: c.loadFamily,
+                    ),
+                ],
+              ),
+            ),
+    );
+  }
+
+  Widget _header(MemberFile file) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            file.name.isEmpty ? MemberStrings.noName : file.name,
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+          ),
+          Text(file.memberNumber, textDirection: TextDirection.ltr),
+          Text(file.phone, textDirection: TextDirection.ltr),
+          Wrap(
+            spacing: 8,
+            children: [
+              AdminStatusChip(
+                file.state.name,
+                label: MemberStrings.state(file.state),
+              ),
+              if (file.card?.status == MemberCardStatus.suspended)
+                const AdminStatusChip(
+                  'blocked',
+                  label: MemberStrings.cardSuspended,
+                ),
+            ],
+          ),
+          Text(MemberStrings.expiry(dateText(file.expiresAt))),
+        ],
+      ),
+    ),
+  );
+
+  List<Widget> _details(MemberFile file) {
+    final c = controller;
+    return [
+      MemberFilePanel(
+        title: MemberStrings.membership,
+        children: [
+          Text(MemberStrings.plan(file.planName)),
+          Text(MemberStrings.starts(dateText(file.startsAt))),
+          Text(file.claimed ? MemberStrings.claimed : MemberStrings.waitingClaim),
+        ],
+      ),
+      if (widget.canReview)
+        OutlinedButton.icon(
+          onPressed: () => _openRenewals(file),
+          icon: const Icon(Icons.autorenew),
+          label: const Text(MemberStrings.memberRenewals),
+        ),
+      if (widget.canWrite && c.canSuspendCard)
+        TextButton.icon(
+          onPressed: c.loading || c.busy || c.failure != null
+              ? null
+              : _suspendCard,
+          icon: const Icon(Icons.pause_circle_outline),
+          label: const Text(MemberStrings.suspendCard),
+        ),
+    ];
+  }
+}

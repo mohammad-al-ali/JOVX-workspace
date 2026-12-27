@@ -52,6 +52,15 @@ final class ApiPartnerSalesRepository implements PartnerSalesRepository {
         memberNumber: (s.member?.memberNumber ?? '').trim(),
         maskedCard: (s.member?.maskedCard ?? '').trim(),
         minimumDiscountPercent: s.minimumDiscountPercent ?? 0,
+        cart: [
+          for (final line in s.cart ?? const <spring.CartLineView>[])
+            PartnerCartLine(
+              productId: line.productId ?? '',
+              name: (line.name ?? '').trim(),
+              quantity: line.quantity ?? 0,
+              available: line.available ?? false,
+            ),
+        ],
       );
     } catch (error) {
       throw legacyApiException(error);
@@ -80,34 +89,30 @@ final class ApiPartnerSalesRepository implements PartnerSalesRepository {
   }
 
   @override
-  Future<PartnerSaleItem> sellProducts({
+  Future<PartnerSaleItem> sellInvoice({
     required String requestId,
     required String scanId,
     required Map<String, int> quantities,
+    List<PartnerFreeLine> freeLines = const [],
   }) => _sell(
     spring.SaleRequest(
       requestId: requestId,
       scanId: scanId,
       kind: spring.SaleRequestKind.products,
-      lines: [for (final e in quantities.entries) spring.LineRequest(productId: e.key, quantity: e.value)],
-    ),
-  );
-
-  @override
-  Future<PartnerSaleItem> sellFree({
-    required String requestId,
-    required String scanId,
-    required int gross,
-    num? discountPercent,
-    int? points,
-  }) => _sell(
-    spring.SaleRequest(
-      requestId: requestId,
-      scanId: scanId,
-      kind: spring.SaleRequestKind.free,
-      grossAmount: gross,
-      discountPercent: discountPercent,
-      points: points,
+      lines: quantities.isEmpty
+          ? null
+          : [for (final e in quantities.entries) spring.LineRequest(productId: e.key, quantity: e.value)],
+      freeLines: freeLines.isEmpty
+          ? null
+          : [
+              for (final f in freeLines)
+                spring.FreeLineRequest(
+                  name: f.name,
+                  grossAmount: f.gross,
+                  discountPercent: f.discountPercent,
+                  points: f.points,
+                ),
+            ],
     ),
   );
 

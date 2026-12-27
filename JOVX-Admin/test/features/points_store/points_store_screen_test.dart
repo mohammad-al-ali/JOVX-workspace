@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jovx_image_upload/testing.dart';
 import 'package:jovx_admin_flutter/features/points_store/domain/points_store.dart';
 import 'package:jovx_admin_flutter/features/points_store/presentation/points_store_providers.dart';
 import 'package:jovx_admin_flutter/features/points_store/presentation/points_store_screen.dart';
@@ -118,7 +119,8 @@ void main() {
 
     testWidgets('adds a product with 3 months by default and a picture', (tester) async {
       final repository = FakePointsStore();
-      await pump(tester, repository, picked: 'gift.png');
+      final picture = createTestPicture('gift.png').path;
+      await pump(tester, repository, picked: picture);
       await tester.tap(find.byKey(const Key('reward-product-add')));
       await tester.pumpAndSettle();
       expect(
@@ -137,10 +139,16 @@ void main() {
       await tester.enterText(find.byKey(const Key('reward-editor-place')), 'الفرع');
       await tester.tap(find.byKey(const Key('reward-editor-pick-image')));
       await tester.pumpAndSettle();
+      // Nothing is taken before the preview is confirmed.
+      expect(find.byKey(const Key('image-preview')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('image-preview-confirm')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('reward-editor-picked-image')), findsOneWidget);
+      expect(repository.calls.where((c) => c.startsWith('image')), isEmpty);
       await tester.tap(find.byKey(const Key('reward-editor-save')));
       await tester.pumpAndSettle();
       expect(repository.calls, contains('create سماعة 3 true'));
-      expect(repository.calls, contains('image new-0 gift.png'));
+      expect(repository.calls, contains('image new-0 $picture'));
       expect(find.text('سماعة'), findsOneWidget);
       expect(find.text('أُضيف المنتج.'), findsOneWidget);
     });

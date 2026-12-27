@@ -8,7 +8,6 @@ abstract final class PartnerContactPhoneStrings {
       'الرقم الذي يتواصل عليه الزبائن مع الشريك عبر واتساب، وليس رقم الدخول.';
 
   /// Edit screen.
-  static const entry = 'تعديل رقم تواصل الشريك';
   static const title = 'رقم تواصل الشريك';
   static const label = 'رقم تواصل الشريك (واتساب)';
   static const helper =
@@ -19,7 +18,6 @@ abstract final class PartnerContactPhoneStrings {
   static const retry = 'إعادة المحاولة';
   static const saved = 'تم حفظ رقم التواصل.';
   static const cleared = 'تمت إزالة رقم التواصل.';
-  static String summary(String? phone) => 'رقم تواصل الشريك: ${phone ?? none}';
 
   /// The message under the field when the server refused the number.
   static const invalidPhone =

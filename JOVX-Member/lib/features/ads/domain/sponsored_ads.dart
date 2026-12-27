@@ -3,7 +3,10 @@
 enum AdSlot {
   homeTop('HOME_TOP'),
   partnersList('PARTNERS_LIST'),
-  storeTop('STORE_TOP');
+  storeTop('STORE_TOP'),
+
+  /// The points page and the points store.
+  pointsTop('POINTS_TOP');
 
   final String wire;
   const AdSlot(this.wire);

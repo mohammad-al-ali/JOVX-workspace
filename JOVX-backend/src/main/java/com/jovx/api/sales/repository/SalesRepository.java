@@ -73,7 +73,7 @@ public final class SalesRepository {
     for (var l : lines)
       jdbc.update("INSERT INTO sale_lines(sale_id,line_no,product_id,name,unit_price,unit_member_price,unit_points,quantity)"
               + " VALUES (?,?,?,?,?,?,?,?)",
-          s.id().toString(), l.lineNo(), l.productId().toString(), l.name(), l.unitPrice(), l.unitMemberPrice(),
+          s.id().toString(), l.lineNo(), text(l.productId()), l.name(), l.unitPrice(), l.unitMemberPrice(),
           l.unitPoints(), l.quantity());
   }
 
@@ -169,7 +169,8 @@ public final class SalesRepository {
             + " WHERE sale_id IN (" + marks + ") ORDER BY sale_id,line_no",
         (org.springframework.jdbc.core.RowCallbackHandler) r -> result
             .computeIfAbsent(UUID.fromString(r.getString(1)), k -> new ArrayList<>())
-            .add(new SaleLine(r.getInt(2), UUID.fromString(r.getString(3)), r.getString(4), r.getLong(5),
+            // uuid() answers null for a free line, which has no product.
+            .add(new SaleLine(r.getInt(2), uuid(r, 3), r.getString(4), r.getLong(5),
                 r.getLong(6), r.getLong(7), r.getInt(8))),
         keys.toArray());
     return result;
@@ -202,7 +203,7 @@ public final class SalesRepository {
     args.add(limit);
     return jdbc.query("SELECT l.product_id,MAX(l.name),SUM(l.quantity),SUM(l.unit_member_price*l.quantity)"
             + " FROM sale_lines l JOIN sales s ON s.id=l.sale_id WHERE " + where + " AND s." + COMPLETED
-            + " GROUP BY l.product_id ORDER BY SUM(l.quantity) DESC,MAX(l.name) LIMIT ?",
+            + " AND l.product_id IS NOT NULL GROUP BY l.product_id ORDER BY SUM(l.quantity) DESC,MAX(l.name) LIMIT ?",
         (r, i) -> new TopProduct(UUID.fromString(r.getString(1)), r.getString(2), r.getLong(3), r.getLong(4)),
         args.toArray());
   }

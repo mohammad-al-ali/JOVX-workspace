@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:jovx_image_upload/jovx_image_upload.dart';
 
+import '../../../core/media/admin_image_uploads.dart';
 import '../../../core/network/api_providers.dart';
 import '../../../core/platform/admin_media_picker.dart';
 import '../../../core/theme/admin_tokens.dart';
@@ -87,10 +89,15 @@ class StoreCategoriesScreenState extends ConsumerState<StoreCategoriesScreen> {
           StoreCategoriesStrings.saved,
         );
       case StoreCategoryAction.icon:
-        final path = await widget.pickIcon();
-        if (path == null || path.isEmpty) return;
+        final image = await pickImageWithPreview(
+          context,
+          pick: widget.pickIcon,
+          spec: AdminImageUploads.categoryIcon,
+          confirmLabel: ImageUploadStrings.upload,
+        );
+        if (image == null || !mounted) return;
         _report(
-          await controller.uploadIcon(category.id, path),
+          await controller.uploadIcon(category.id, image.value),
           StoreCategoriesStrings.iconSaved,
         );
       case StoreCategoryAction.toggleHidden:

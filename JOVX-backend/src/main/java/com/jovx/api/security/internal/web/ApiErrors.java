@@ -26,7 +26,8 @@ public class ApiErrors {
     @ExceptionHandler({MethodArgumentNotValidException.class,HttpMessageNotReadableException.class,IllegalArgumentException.class})
     ResponseEntity<ApiError> input(Exception ex){return error(400,"INVALID_REQUEST",0);}
     @ExceptionHandler(DuplicateKeyException.class) ResponseEntity<ApiError> duplicate(){return error(409,"CONFLICT",0);}
-    @ExceptionHandler({DataAccessException.class,AuthenticationServiceException.class}) ResponseEntity<ApiError> database(){return error(503,"SERVICE_UNAVAILABLE",0);}
+    @ExceptionHandler({DataAccessException.class,AuthenticationServiceException.class})
+    ResponseEntity<ApiError> database(Exception ex,jakarta.servlet.http.HttpServletRequest request){DatabaseFailures.log(request,ex);return error(503,"SERVICE_UNAVAILABLE",0);}
     @ExceptionHandler(AccessDeniedException.class) ResponseEntity<ApiError> denied(){return error(403,"FORBIDDEN",0);}
     /** The only place a business failure kind becomes an HTTP status. */
     @ExceptionHandler(com.jovx.api.common.DomainException.class)

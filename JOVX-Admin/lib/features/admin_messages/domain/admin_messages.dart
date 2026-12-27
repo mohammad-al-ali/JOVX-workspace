@@ -48,11 +48,13 @@ abstract interface class AdminMessagesRepository {
   Future<int> audienceSize(MessageAudience audience);
 
   /// Sends once: the same text to the same audience, repeated after a lost
-  /// answer, is not sent twice. Returns how many it reached.
+  /// answer, is not sent twice. Returns how many it reached. With [partnerId]
+  /// (partners only) it goes to that one partner.
   Future<int> send({
     required MessageAudience audience,
     required String title,
     required String body,
+    String? partnerId,
   });
 
   /// The latest messages, newest first.

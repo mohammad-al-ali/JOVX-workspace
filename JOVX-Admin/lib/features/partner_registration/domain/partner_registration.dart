@@ -19,10 +19,16 @@ class RegistrationOptions {
   final List<LookupOption> cities;
   final List<AddressOption> addresses;
   final List<LookupOption> categories;
+
+  /// The city and area administration chose as the usual ones; null while none.
+  final String? defaultCityId;
+  final String? defaultAddressId;
   const RegistrationOptions({
     required this.cities,
     required this.addresses,
     required this.categories,
+    this.defaultCityId,
+    this.defaultAddressId,
   });
 
   List<AddressOption> addressesOf(String cityId) =>
@@ -62,6 +68,7 @@ enum PartnerRegistrationFailure {
   phoneTaken,
   invalidPhone,
   invalidDiscount,
+  weakPin,
   invalidRequest,
   sessionEnded,
   forbidden,

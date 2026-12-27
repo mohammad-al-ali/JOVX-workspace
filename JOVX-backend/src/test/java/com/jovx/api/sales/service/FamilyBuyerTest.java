@@ -59,7 +59,7 @@ class FamilyBuyerTest {
   private final TransactionTemplate tx = new TransactionTemplate(mock(PlatformTransactionManager.class));
   private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
   private final SaleService sales = new SaleService(repository, sellers, scans, mock(ProductSales.class), wallets,
-      credits, views, events, tx, clock);
+      credits, views, events, mock(CartService.class), tx, clock);
   private final SaleCancellationService cancellations = new SaleCancellationService(repository, sellers, actors, debits,
       returns, mock(ProductSales.class), views, events, tx, clock, scans, households);
 

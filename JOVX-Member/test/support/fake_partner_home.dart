@@ -88,8 +88,12 @@ class FakePartnerSales implements PartnerSalesRepository {
       memberNumber: 'M-100',
       maskedCard: '**** 1234',
       minimumDiscountPercent: 5,
+      cart: cart,
     );
   }
+
+  /// What the scanned member asked for.
+  List<PartnerCartLine> cart = const [];
 
   @override
   Future<List<PartnerSellableProduct>> products(String storeId) async => const [
@@ -109,25 +113,16 @@ class FakePartnerSales implements PartnerSalesRepository {
   );
 
   @override
-  Future<PartnerSaleItem> sellProducts({required String requestId, required String scanId, required Map<String, int> quantities}) async {
-    final e = sellError;
-    if (e != null) throw e;
-    sold.add({'requestId': requestId, 'scanId': scanId, 'quantities': quantities});
-    return _receipt();
-  }
-
-  @override
-  Future<PartnerSaleItem> sellFree({
+  Future<PartnerSaleItem> sellInvoice({
     required String requestId,
     required String scanId,
-    required int gross,
-    num? discountPercent,
-    int? points,
+    required Map<String, int> quantities,
+    List<PartnerFreeLine> freeLines = const [],
   }) async {
     final e = sellError;
     if (e != null) throw e;
-    sold.add({'requestId': requestId, 'scanId': scanId, 'gross': gross, 'percent': discountPercent, 'points': points});
-    return _receipt(net: 800, points: points ?? 40, free: true);
+    sold.add({'requestId': requestId, 'scanId': scanId, 'quantities': quantities, 'freeLines': freeLines});
+    return _receipt();
   }
 
   @override

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_admin_flutter/core/access/admin_capabilities.dart';
+import 'package:jovx_admin_flutter/core/access/admin_feature_visibility.dart';
 import 'package:jovx_admin_flutter/core/focus/admin_focus.dart';
 import 'package:jovx_admin_flutter/core/theme/admin_theme.dart';
 import 'package:jovx_admin_flutter/data/admin_repository.dart';
@@ -118,7 +119,40 @@ void main() {
     });
   }
 
-  testWidgets('commerce hub carries points and sponsored ads, no hidden chips', (
+  testWidgets('commerce hub carries sponsored ads and no hidden chips', (
+    tester,
+  ) async {
+    final repo = RewardsWorkspaceFixture();
+    await showWorkspace(
+      tester,
+      CommerceHubScreen(
+        repository: repo,
+        capabilities: AdminCapabilities.forRole('super_admin'),
+        onOpenDestination: (_) async {},
+      ),
+    );
+    Finder chip(String label) => find.widgetWithText(ChoiceChip, label);
+    expect(chip('الحملات الإعلانية'), findsOneWidget);
+    expect(
+      chip('النقاط'),
+      AdminFeatureVisibility.pointsSettings ? findsOneWidget : findsNothing,
+    );
+    expect(
+      chip('المتجر العام'),
+      AdminFeatureVisibility.generalStore ? findsOneWidget : findsNothing,
+    );
+    for (final hidden in [
+      'دكان الحارة',
+      'امسح واربح',
+      'السحوبات',
+      'شاهد واربح',
+    ]) {
+      expect(chip(hidden), findsNothing);
+    }
+    expect(repo.calls, isNot(contains('points')));
+  });
+
+  testWidgets('the unsaved points switch survives another chip and a sync', (
     tester,
   ) async {
     final repo = RewardsWorkspaceFixture();
@@ -132,22 +166,10 @@ void main() {
         onOpenDestination: (_) async {},
       ),
     );
-    Finder chip(String label) => find.widgetWithText(ChoiceChip, label);
-    expect(chip('النقاط'), findsOneWidget);
-    expect(chip('الحملات الإعلانية'), findsOneWidget);
-    for (final hidden in [
-      'دكان الحارة',
-      'امسح واربح',
-      'السحوبات',
-      'شاهد واربح',
-    ]) {
-      expect(chip(hidden), findsNothing);
-    }
-    expect(repo.calls, isNot(contains('points')));
-
     Future<void> open(String label) async {
-      await tester.ensureVisible(chip(label));
-      await tester.tap(chip(label));
+      final chip = find.widgetWithText(ChoiceChip, label);
+      await tester.ensureVisible(chip);
+      await tester.tap(chip);
       await tester.pumpAndSettle();
     }
 
@@ -159,10 +181,9 @@ void main() {
     await open('النقاط');
     await key.currentState!.refresh();
     await tester.pumpAndSettle();
-    // The unsaved switch survives the other chip and the sync.
     expect(key.currentState!.pointsKey.currentState!.enabled, isFalse);
     expect(repo.configSaves, 0);
-  });
+  }, skip: !AdminFeatureVisibility.pointsSettings);
 
   testWidgets('records hub links no hidden or deleted records', (tester) async {
     await showWorkspace(

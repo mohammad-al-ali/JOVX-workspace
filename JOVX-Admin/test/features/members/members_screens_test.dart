@@ -1,0 +1,329 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jovx_admin_flutter/core/theme/admin_theme.dart';
+import 'package:jovx_admin_flutter/data/admin_repository.dart';
+import 'package:jovx_admin_flutter/features/members/domain/member_directory.dart';
+import 'package:jovx_admin_flutter/features/members/member_directory_providers.dart';
+import 'package:jovx_admin_flutter/features/members/members_screen.dart';
+import 'package:jovx_admin_flutter/features/members/presentation/member_file_screen.dart';
+import 'package:jovx_admin_flutter/features/members/renewal_review_screen.dart';
+import 'package:jovx_admin_flutter/features/records/source_records_screen.dart';
+import 'package:jovx_admin_flutter/features/renewal_requests/presentation/renewal_request_providers.dart';
+
+import '../../support/fake_member_directory.dart';
+import '../../support/fake_renewal_requests.dart';
+
+class _LegacyRecords extends Fake implements AdminRepository {
+  final asked = <String>[];
+  @override
+  Future<Map<String, dynamic>> memberDetails(String membershipId) async {
+    asked.add(membershipId);
+    return {'transactions': []};
+  }
+}
+
+void main() {
+  late FakeMemberDirectory members;
+  late FakeRenewalRequests renewals;
+
+  setUp(() {
+    members = FakeMemberDirectory();
+    renewals = FakeRenewalRequests();
+  });
+
+  Future<void> show(WidgetTester tester, Widget child) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          memberDirectoryRepositoryProvider.overrideWithValue(members),
+          renewalRequestRepositoryProvider.overrideWithValue(renewals),
+        ],
+        child: MaterialApp(
+          theme: buildAdminTheme(),
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(body: child),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  group('members list', () {
+    testWidgets('reads the Spring repository of the scope and shows the rows', (
+      tester,
+    ) async {
+      members.rows = [
+        memberRow(),
+        memberRow(
+          id: 'member-2',
+          name: 'سارة علي',
+          state: MembershipState.expired,
+          claimed: false,
+        ),
+        memberRow(
+          id: 'member-3',
+          name: 'ليلى حسن',
+          cardStatus: MemberCardStatus.suspended,
+        ),
+      ];
+      await show(tester, const MembersScreen());
+      expect(members.searches, ['']);
+      expect(find.text('أحمد محمد'), findsOneWidget);
+      expect(find.text('JVX-000123'), findsNWidgets(3));
+      expect(find.text('الانتهاء: 05/01/2027'), findsNWidgets(3));
+      expect(find.text('لم يفعّل العضو حسابه بعد'), findsOneWidget);
+      // A blank search is the newest members only, and the list says so.
+      expect(find.textContaining('تُعرض أحدث العضويات فقط'), findsOneWidget);
+
+      // The chips choose among the loaded rows; the server is not asked again.
+      await tester.tap(find.widgetWithText(ChoiceChip, 'منتهية'));
+      await tester.pumpAndSettle();
+      expect(find.text('سارة علي'), findsOneWidget);
+      expect(find.text('أحمد محمد'), findsNothing);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'البطاقة موقوفة'));
+      await tester.pumpAndSettle();
+      expect(find.text('ليلى حسن'), findsOneWidget);
+      expect(find.text('سارة علي'), findsNothing);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'فعالة'));
+      await tester.pumpAndSettle();
+      expect(find.text('أحمد محمد'), findsOneWidget);
+      expect(find.text('ليلى حسن'), findsOneWidget);
+      expect(find.text('سارة علي'), findsNothing);
+      expect(members.searches, hasLength(1));
+      // What the server does not offer is not offered.
+      expect(find.text('أخرى'), findsNothing);
+      expect(find.text('تحميل المزيد'), findsNothing);
+    });
+
+    testWidgets('an older search answer cannot replace a newer search', (
+      tester,
+    ) async {
+      members
+        ..delayedQuery = 'old'
+        ..delayed = Completer<List<MemberRow>>();
+      await show(tester, MembersScreen(members: members));
+      await tester.enterText(find.byType(TextField), 'old');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.enterText(find.byType(TextField), 'أحمد');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(find.text('أحمد محمد'), findsOneWidget);
+      members.delayed!.complete(const []);
+      await tester.pumpAndSettle();
+      expect(find.text('أحمد محمد'), findsOneWidget);
+      expect(members.searches.last, 'أحمد');
+    });
+
+    testWidgets('a failed first load is not an empty list; retry restores it', (
+      tester,
+    ) async {
+      members.failWith = MemberDirectoryFailure.network;
+      await show(tester, MembersScreen(members: members));
+      expect(find.text('لا توجد عضويات مطابقة للبحث والتصفية'), findsNothing);
+      expect(find.textContaining('تعذر الاتصال بالخادم'), findsOneWidget);
+      expect(find.text('هذا القسم قيد التجهيز'), findsNothing);
+      members.failWith = null;
+      await tester.tap(find.text('إعادة المحاولة'));
+      await tester.pumpAndSettle();
+      expect(find.text('أحمد محمد'), findsOneWidget);
+    });
+
+    testWidgets('a refused account is told so, and no match is an empty list', (
+      tester,
+    ) async {
+      members.failWith = MemberDirectoryFailure.forbidden;
+      await show(tester, MembersScreen(members: members));
+      expect(find.text('ليست لديك صلاحية إدارة الأعضاء.'), findsOneWidget);
+      members.failWith = null;
+      await tester.enterText(find.byType(TextField), 'لا أحد');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(find.text('لا توجد عضويات مطابقة للبحث والتصفية'), findsOneWidget);
+    });
+
+    testWidgets('a failed refresh keeps the rows and says they are stale', (
+      tester,
+    ) async {
+      final key = GlobalKey<MembersScreenState>();
+      await show(tester, MembersScreen(key: key, members: members));
+      members.failWith = MemberDirectoryFailure.network;
+      await key.currentState!.load();
+      await tester.pumpAndSettle();
+      expect(find.text('أحمد محمد'), findsOneWidget);
+      expect(find.textContaining('المعروض آخر بيانات محمّلة'), findsOneWidget);
+    });
+
+    testWidgets('records mode opens the member records, not the file', (
+      tester,
+    ) async {
+      final legacy = _LegacyRecords();
+      await show(
+        tester,
+        MembersScreen(members: members, repository: legacy, recordsOnly: true),
+      );
+      await tester.tap(find.text('أحمد محمد'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SourceRecordsScreen), findsOneWidget);
+      expect(find.byType(MemberDetailsScreen), findsNothing);
+      expect(legacy.asked, ['member-1']);
+    });
+  });
+
+  group('member file', () {
+    testWidgets('opens from the list with the term and the account state', (
+      tester,
+    ) async {
+      members.rows = [memberRow(claimed: false)];
+      await show(tester, MembersScreen(members: members, canWrite: true));
+      await tester.tap(find.text('أحمد محمد'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MemberDetailsScreen), findsOneWidget);
+      expect(members.files, ['member-1']);
+      expect(find.text('الخطة: بلاتينية'), findsOneWidget);
+      expect(find.text('البداية: 05/01/2026'), findsOneWidget);
+      expect(find.text('الانتهاء: 05/01/2027'), findsOneWidget);
+      expect(find.text('الحساب: بانتظار تفعيل العضو'), findsOneWidget);
+      // Balances are not part of the Spring member file.
+      expect(find.textContaining('التوفير'), findsNothing);
+      expect(find.textContaining('النقاط'), findsNothing);
+    });
+
+    testWidgets('shows the printed card and scopes the renewal requests', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        MemberDetailsScreen(
+          members: members,
+          memberId: 'member-1',
+          canWrite: true,
+          canReview: true,
+        ),
+      );
+      await tester.tap(find.text('البطاقة'));
+      await tester.pumpAndSettle();
+      expect(find.text('JOVX-CARD-0001'), findsOneWidget);
+      expect(find.text('الدفعة: دفعة 1'), findsOneWidget);
+      expect(find.text('مرتبطة'), findsOneWidget);
+      await tester.tap(find.text('البيانات'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('طلبات تجديد هذا العضو'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RenewalReviewScreen), findsOneWidget);
+      expect(renewals.lastMemberNumber, 'JVX-000123');
+    });
+
+    testWidgets('suspends the card after a confirmation, with no way back', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        MemberDetailsScreen(
+          members: members,
+          memberId: 'member-1',
+          canWrite: true,
+        ),
+      );
+      expect(find.text('فك إيقاف العضوية'), findsNothing);
+      await tester.tap(find.text('إيقاف بطاقة العضو'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('لا يمكن إعادة تفعيلها'), findsOneWidget);
+      await tester.tap(find.text('رجوع'));
+      await tester.pumpAndSettle();
+      expect(members.suspensions, isEmpty);
+
+      await tester.tap(find.text('إيقاف بطاقة العضو'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'إيقاف البطاقة'));
+      await tester.pumpAndSettle();
+      expect(members.suspensions, ['member-1']);
+      expect(find.text('تم إيقاف البطاقة.'), findsOneWidget);
+      expect(find.text('البطاقة موقوفة'), findsOneWidget);
+      // A suspended card offers nothing more: the server has no re-activation.
+      expect(find.text('إيقاف بطاقة العضو'), findsNothing);
+    });
+
+    testWidgets('a refused suspension shows the server reason', (tester) async {
+      members.suspensionFailsWith = MemberDirectoryFailure.cardNotActive;
+      await show(
+        tester,
+        MemberDetailsScreen(
+          members: members,
+          memberId: 'member-1',
+          canWrite: true,
+        ),
+      );
+      await tester.tap(find.text('إيقاف بطاقة العضو'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'إيقاف البطاقة'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('لا توجد بطاقة فعالة لهذا العضو'), findsOneWidget);
+    });
+
+    testWidgets('read-only staff see no action', (tester) async {
+      await show(
+        tester,
+        MemberDetailsScreen(members: members, memberId: 'member-1'),
+      );
+      expect(find.text('أحمد محمد'), findsOneWidget);
+      expect(find.text('إيقاف بطاقة العضو'), findsNothing);
+      expect(find.text('طلبات تجديد هذا العضو'), findsNothing);
+    });
+
+    testWidgets('the family section reads the family and offers no invitation', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        MemberDetailsScreen(
+          members: members,
+          memberId: 'member-1',
+          canWrite: true,
+        ),
+      );
+      expect(members.familyReads, 0);
+      await tester.tap(find.text('العائلة'));
+      await tester.pumpAndSettle();
+      expect(members.familyReads, 1);
+      expect(find.text('محمد أحمد'), findsOneWidget);
+      expect(find.text('0939000003'), findsOneWidget);
+      expect(find.text('المقاعد المستخدمة: 1 من 2'), findsOneWidget);
+      expect(find.text('إضافة فرد للعائلة'), findsNothing);
+    });
+
+    testWidgets('a family that cannot be read offers a retry', (tester) async {
+      await show(
+        tester,
+        MemberDetailsScreen(members: members, memberId: 'member-1'),
+      );
+      members.failWith = MemberDirectoryFailure.network;
+      await tester.tap(find.text('العائلة'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('تعذر الاتصال بالخادم'), findsOneWidget);
+      members.failWith = null;
+      await tester.tap(find.text('إعادة المحاولة'));
+      await tester.pumpAndSettle();
+      expect(find.text('محمد أحمد'), findsOneWidget);
+    });
+
+    testWidgets('a file that cannot be read says why and retries', (
+      tester,
+    ) async {
+      members.failWith = MemberDirectoryFailure.memberNotFound;
+      await show(
+        tester,
+        MemberDetailsScreen(members: members, memberId: 'member-1'),
+      );
+      expect(find.text('العضو غير موجود. حدّث قائمة الأعضاء.'), findsOneWidget);
+      members.failWith = null;
+      await tester.tap(find.text('إعادة المحاولة'));
+      await tester.pumpAndSettle();
+      expect(find.text('أحمد محمد'), findsOneWidget);
+    });
+  });
+}

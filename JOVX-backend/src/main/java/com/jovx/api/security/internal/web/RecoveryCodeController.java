@@ -21,7 +21,8 @@ public class RecoveryCodeController {
     /** The shared error schema, registered by the OpenAPI configuration. */
     private static final String API_ERROR="#/components/schemas/ApiError";
     private final PinRecoveryService recovery;
-    public RecoveryCodeController(PinRecoveryService recovery){this.recovery=recovery;}
+    private final ClientAddress addresses;
+    public RecoveryCodeController(PinRecoveryService recovery,ClientAddress addresses){this.recovery=recovery;this.addresses=addresses;}
 
     @PostMapping("/api/v1/member/recovery-code/rotation") @PreAuthorize("hasRole('MEMBER')")
     @Operation(summary="Issue a new recovery code for the signed-in member",deprecated=true,
@@ -57,8 +58,8 @@ public class RecoveryCodeController {
     @ApiResponse(responseCode="503",description="RECOVERY_BUSY, AUTH_UNAVAILABLE or SERVICE_UNAVAILABLE",
         content=@Content(mediaType="application/json",schema=@Schema(ref=API_ERROR)))
     public IssuedRecoveryCode recoverPin(@Valid @RequestBody RecoverPinRequest body,HttpServletRequest request){
-        // The same address the request limiter counts; forwarding headers are not trusted here.
-        return recovery.reset(body.username(),body.recoveryCode(),body.newPin(),request.getRemoteAddr());
+        // The same address the request limiter counts.
+        return recovery.reset(body.username(),body.recoveryCode(),body.newPin(),addresses.of(request));
     }
 
     public record RotateRecoveryCodeRequest(@NotNull @Pattern(regexp="[0-9]{6}") String currentPin){

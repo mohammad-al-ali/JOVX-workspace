@@ -6,7 +6,8 @@ import '../../../core/config/api_config.dart';
 import '../../../core/network/api_providers.dart';
 import '../domain/sponsored_ads.dart';
 
-/// [SponsoredAdsRepository] on `GET /public/ads` and `POST /public/ads/events`.
+/// [SponsoredAdsRepository] on `GET /public/ads` (the points place on
+/// `GET /member/ads/points`) and `POST /public/ads/events`.
 final class ApiSponsoredAdsRepository implements SponsoredAdsRepository {
   const ApiSponsoredAdsRepository({JovxApi? api, String? baseUrl})
     : _injectedApi = api,
@@ -20,9 +21,12 @@ final class ApiSponsoredAdsRepository implements SponsoredAdsRepository {
   @override
   Future<List<SponsoredAd>> ads(AdSlot slot) async {
     try {
-      final answer = await _api.publicAdsController.publicAds(
-        placement: PublicAdsPlacement.fromJson(slot.wire),
-      );
+      // The points place depends on who is signed in, so it is a member route.
+      final answer = slot == AdSlot.pointsTop
+          ? await _api.memberAdsController.memberPointsAds()
+          : await _api.publicAdsController.publicAds(
+              placement: PublicAdsPlacement.fromJson(slot.wire),
+            );
       return [
         for (final item in answer.items)
           if (item.imageUrl.trim().isNotEmpty) _ad(item, slot),

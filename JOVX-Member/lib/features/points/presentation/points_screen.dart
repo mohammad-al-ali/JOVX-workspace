@@ -15,8 +15,8 @@ import '../data/points_spring_mapper.dart';
 import '../domain/points_models.dart';
 import '../../get_card/domain/get_card_contact.dart';
 import '../../get_card/presentation/get_card_sheet.dart' show OpenWhatsApp;
-import '../../points_banner/domain/points_banner.dart';
-import '../../points_banner/presentation/points_banner_slot.dart';
+import '../../ads/domain/sponsored_ads.dart';
+import '../../ads/presentation/points_ad_slot.dart';
 import 'points_balance_header.dart';
 import 'points_view_state.dart';
 import 'package:jovx_flutter_clean/core/utils/jovx_currency.dart';
@@ -31,7 +31,7 @@ class PointsScreen extends StatefulWidget {
   final bool historyOnly;
 
   /// Data sources of the banner under the balance; the real ones when null.
-  final PointsBannerRepository? bannerRepository;
+  final SponsoredAdsRepository? adsRepository;
   final CardContactRepository? cardContact;
   final OpenWhatsApp? openWhatsApp;
 
@@ -40,7 +40,7 @@ class PointsScreen extends StatefulWidget {
     this.controller,
     this.repository,
     this.historyOnly = false,
-    this.bannerRepository,
+    this.adsRepository,
     this.cardContact,
     this.openWhatsApp,
   });
@@ -246,10 +246,11 @@ class _PointsScreenState extends State<PointsScreen>
                   if (data != null) ...[
                     _pointsHero(data),
                     if (widget.controller?.loggedIn == true)
-                      PointsBannerSlot(
+                      PointsAdSlot(
                         familyMember: _familyView,
+                        controller: widget.controller,
                         refreshes: _refreshes,
-                        repository: widget.bannerRepository,
+                        repository: widget.adsRepository,
                         cardContact: widget.cardContact,
                         openWhatsApp: widget.openWhatsApp,
                       ),

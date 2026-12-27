@@ -17,17 +17,25 @@ abstract final class JovxPartnerSalesStrings {
 
   // Invoice
   static const invoiceTitle = 'فاتورة جديدة';
-  static const kindProducts = 'منتجات';
-  static const kindFree = 'بيع حر';
+  static const cartTitle = 'من سلة العضو';
+  static const otherProducts = 'باقي منتجات المتجر';
+  static String requested(int n) => 'طلب العضو: $n';
+  static const unavailable = 'غير متاح';
+  static const aboveStock = 'الكمية أكبر من المخزون المسجّل. تأكد أنها موجودة أمامك.';
+  static const freeTitle = 'خدمة أو منتج غير مدرج';
+  static const addFreeLine = 'أضف خدمة أو منتجاً غير مدرج';
+  static const freeName = 'اسم الخدمة أو المنتج';
+  static const addLine = 'إضافة';
+  static const removeLine = 'حذف السطر';
   static const timeLeft = 'المهلة المتبقية';
   static const expired = 'انتهت';
   static const expiredNotice = 'انتهت مهلة الفاتورة. ارجع وامسح العضو من جديد.';
-  static const noProducts = 'لا توجد منتجات معتمدة وظاهرة في هذا المتجر. استخدم البيع الحر، أو أضف منتجات من تبويب المنتجات.';
+  static const noProducts = 'لا توجد منتجات معتمدة وظاهرة في هذا المتجر. أضف منتجات من تبويب المنتجات.';
   static const outOfStock = 'نفد';
   static String stock(int n) => 'المخزون $n';
   static String memberPrice(String price) => '$price للعضو';
   static String pointsEach(String points) => '$points نقطة';
-  static const grossLabel = 'إجمالي الفاتورة قبل الخصم (ل.س)';
+  static const grossLabel = 'المبلغ قبل الخصم (ل.س)';
   static const percentLabel = 'نسبة الخصم %';
   static String percentHelp(String min) => 'لا تقل عن الحد الأدنى $min%، ويمكنك زيادتها.';
   static const pointsLabel = 'نقاط أعلى (اختياري)';
@@ -71,7 +79,7 @@ abstract final class JovxPartnerSalesStrings {
     'OUT_OF_STOCK': 'الكمية المطلوبة أكبر من المخزون.',
     'PRODUCT_NOT_AVAILABLE': 'أحد المنتجات لم يعد متاحاً للبيع.',
     'PRODUCT_NOT_FOUND': 'أحد المنتجات غير موجود في هذا المتجر.',
-    'INVALID_SALE_LINES': 'اختر منتجاً واحداً على الأقل بكميات صحيحة.',
+    'INVALID_SALE_LINES': 'أضف منتجاً أو سطراً واحداً على الأقل، وبحد أقصى خمسين سطراً.',
     'INVALID_AMOUNT': 'المبلغ غير صحيح.',
     'DISCOUNT_BELOW_MINIMUM': 'نسبة الخصم أقل من الحد الأدنى المسموح لشريكك.',
     'POINTS_BELOW_MINIMUM': 'النقاط أقل من الحد الأدنى المطلوب لهذه العملية.',

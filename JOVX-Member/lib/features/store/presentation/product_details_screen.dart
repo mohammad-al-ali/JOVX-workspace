@@ -8,6 +8,8 @@ import '../../../core/design/jovx_typography.dart';
 import '../../../core/localization/jovx_product_strings.dart';
 import '../../../core/widgets/jovx_member_bar.dart';
 import '../../../core/widgets/jovx_snack.dart';
+import '../../cart/domain/cart_repository.dart';
+import '../../cart/presentation/add_to_cart_button.dart';
 import '../../home/domain/home_offer.dart';
 import '../../partners/domain/partner_directory.dart';
 import '../../partners/domain/partner_whatsapp.dart';
@@ -53,6 +55,9 @@ class ProductDetailsScreen extends StatefulWidget {
   /// Replaces opening a link outside the app (WhatsApp), in tests.
   final Future<bool> Function(Uri uri)? launchUri;
 
+  /// The signed-in account's cart; null (a guest) shows no «أضف للسلة».
+  final CartRepository? cart;
+
   const ProductDetailsScreen({
     super.key,
     required this.offer,
@@ -62,6 +67,7 @@ class ProductDetailsScreen extends StatefulWidget {
     this.places = const DirectoryProductPlaceRepository(),
     this.mapTiles,
     this.launchUri,
+    this.cart,
   });
 
   @override
@@ -147,6 +153,10 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
               ),
             const SizedBox(height: JovxSpacing.sm),
             ProductSectionCard(children: [ProductHeadline(offer: offer)]),
+            if (widget.cart != null && offer.id.isNotEmpty && !offer.outOfStock) ...[
+              const SizedBox(height: JovxSpacing.sm),
+              AddToCartButton(productId: offer.id, repository: widget.cart!),
+            ],
             if (offer.description.isNotEmpty) ...[
               const SizedBox(height: JovxSpacing.sm),
               ProductSectionCard(

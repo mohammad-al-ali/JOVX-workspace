@@ -24,11 +24,7 @@ class PointsStoreImage extends StatelessWidget {
 
   static const placeholderKey = Key('points-store-placeholder');
 
-  Widget _placeholder() => const ColoredBox(
-        key: placeholderKey,
-        color: JovxColors.warmSoft,
-        child: Center(child: Icon(Icons.card_giftcard_rounded, size: 34, color: JovxColors.warmAccent)),
-      );
+  Widget _placeholder() => const PointsStorePlaceholder();
 
   @override
   Widget build(BuildContext context) => ClipRRect(
@@ -46,6 +42,18 @@ class PointsStoreImage extends StatelessWidget {
                   errorBuilder: _placeholder,
                 ),
         ),
+      );
+}
+
+/// What stands for a product with no picture, or one still loading.
+class PointsStorePlaceholder extends StatelessWidget {
+  const PointsStorePlaceholder({super.key});
+
+  @override
+  Widget build(BuildContext context) => const ColoredBox(
+        key: PointsStoreImage.placeholderKey,
+        color: JovxColors.warmSoft,
+        child: Center(child: Icon(Icons.card_giftcard_rounded, size: 34, color: JovxColors.warmAccent)),
       );
 }
 

@@ -7,7 +7,8 @@ part 'admin_ad_campaigns_placement.freezed.dart';
 enum AdminAdCampaignsPlacementValue {
   homeTop("HOME_TOP"),
   partnersList("PARTNERS_LIST"),
-  storeTop("STORE_TOP");
+  storeTop("STORE_TOP"),
+  pointsTop("POINTS_TOP");
 
   const AdminAdCampaignsPlacementValue(this.value);
   final String value;
@@ -23,6 +24,9 @@ sealed class AdminAdCampaignsPlacement {
   );
   static const storeTop = AdminAdCampaignsPlacementKnown(
     AdminAdCampaignsPlacementValue.storeTop,
+  );
+  static const pointsTop = AdminAdCampaignsPlacementKnown(
+    AdminAdCampaignsPlacementValue.pointsTop,
   );
   factory AdminAdCampaignsPlacement.fromJson(Object? json) {
     if (!(json is String)) {

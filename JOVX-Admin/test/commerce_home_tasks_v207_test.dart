@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_admin_flutter/core/access/admin_capabilities.dart';
+import 'package:jovx_admin_flutter/core/access/admin_feature_visibility.dart';
 import 'package:jovx_admin_flutter/core/navigation/admin_destination.dart';
 import 'package:jovx_admin_flutter/data/admin_repository.dart';
 import 'package:jovx_admin_flutter/features/dashboard/commerce_home_tasks.dart';
+import 'package:jovx_admin_flutter/features/product_review/domain/product_review.dart';
 import 'package:jovx_admin_flutter/features/product_review/product_review_providers.dart';
 import 'support/fake_product_review.dart';
 
@@ -46,7 +48,25 @@ void main() {
     expect(c.errors, isEmpty);
     // Hidden rewards are not read (the fixture has no such calls).
     expect(c.sources, {CommerceTaskSource.review, CommerceTaskSource.inventory});
-  });
+  }, skip: !AdminFeatureVisibility.generalStore);
+  test('review tasks are cached and report their failure; hidden stock is not read', () async {
+    final repo = TasksRepo();
+    final reviews = waiting()..loadFails = ProductReviewFailure.network;
+    final c = CommerceTasksController(repo, AdminCapabilities.forRole('super_admin'), productReview: () => reviews);
+    addTearDown(c.dispose);
+    await c.refresh();
+    expect(c.errors.containsKey(CommerceTaskSource.review), isTrue);
+    expect(c.reviews, isEmpty);
+    await c.refresh();
+    expect(reviews.lists, hasLength(1));
+    reviews.loadFails = null;
+    await c.refresh(force: true);
+    expect(reviews.lists, hasLength(2));
+    expect(c.reviews.single['name'], 'لفة شاورما');
+    expect(c.errors, isEmpty);
+    expect(c.sources, {CommerceTaskSource.review});
+    expect(repo.inventoryReads, 0);
+  }, skip: AdminFeatureVisibility.generalStore);
   testWidgets('pending partner product appears and refreshes after review route', (t) async {
     final repo = TasksRepo();
     final reviews = waiting();

@@ -39,6 +39,7 @@ abstract final class PointsStoreStrings {
   static const image = 'الصورة';
   static const pickImage = 'اختيار صورة';
   static const changeImage = 'تغيير الصورة';
+  static const imagePending = 'صورة جديدة، تُرفع عند الحفظ.';
   static const save = 'حفظ';
   static const required = 'هذا الحقل مطلوب.';
   static const wholeNumber = 'أدخل عدداً صحيحاً.';

@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_api_client/jovx_api_client.dart';
+import 'package:jovx_image_upload/testing.dart';
 import 'package:jovx_admin_flutter/features/store_categories/data/api_store_category_repository.dart';
 import 'package:jovx_admin_flutter/features/store_categories/domain/store_categories.dart';
 import 'package:jovx_admin_flutter/features/store_categories/presentation/store_categories_controller.dart';
@@ -406,9 +407,13 @@ void main() {
     });
 
     testWidgets('changes the icon with the picked picture', (tester) async {
-      final repository = await pump(tester, [_food], pickedIcon: 'food.png');
+      final picture = createTestPicture('food.png').path;
+      final repository = await pump(tester, [_food], pickedIcon: picture);
       await menu(tester, 'food', 'تغيير الأيقونة');
-      expect(repository.calls.last, 'icon food food.png');
+      expect(repository.calls.where((c) => c.startsWith('icon')), isEmpty);
+      await tester.tap(find.byKey(const Key('image-preview-confirm')));
+      await tester.pumpAndSettle();
+      expect(repository.calls.last, 'icon food $picture');
       expect(find.text('حُفظت الأيقونة.'), findsOneWidget);
       expect(find.textContaining('بلا أيقونة'), findsNothing);
     });

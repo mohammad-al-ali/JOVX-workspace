@@ -1,0 +1,104 @@
+import 'package:flutter/foundation.dart';
+
+import '../domain/member_directory.dart';
+
+/// One opened member file: the member, the family (read when its section is
+/// first opened) and the card suspension. Every rule is the server's.
+class MemberFileController extends ChangeNotifier {
+  MemberFileController(this.repository, this.memberId);
+
+  final MemberDirectoryRepository repository;
+  final String memberId;
+
+  MemberFile? file;
+  bool loading = false, busy = false;
+
+  /// Why the last load failed; null when it did not.
+  MemberDirectoryFailure? failure;
+
+  MemberFamily? family;
+  bool familyLoading = false;
+  MemberDirectoryFailure? familyFailure;
+
+  /// Why the last suspension was refused; null before one and after a success.
+  MemberDirectoryFailure? suspensionFailure;
+
+  bool _familyOpened = false;
+  bool _disposed = false;
+
+  /// Only hides the button: the server decides whether a card can be suspended.
+  bool get canSuspendCard => file?.card?.status == MemberCardStatus.assigned;
+
+  Future<void> load() async {
+    if (loading) return;
+    loading = true;
+    _notify();
+    try {
+      file = await repository.file(memberId);
+      failure = null;
+    } on MemberDirectoryException catch (error) {
+      failure = error.reason;
+    } catch (_) {
+      failure = MemberDirectoryFailure.unknown;
+    } finally {
+      loading = false;
+      _notify();
+    }
+    if (_familyOpened) await loadFamily();
+  }
+
+  /// The family section was opened: reads the family once.
+  Future<void> openFamily() async {
+    _familyOpened = true;
+    if (family == null) await loadFamily();
+  }
+
+  Future<void> loadFamily() async {
+    if (familyLoading) return;
+    familyLoading = true;
+    _notify();
+    try {
+      family = await repository.family(memberId);
+      familyFailure = null;
+    } on MemberDirectoryException catch (error) {
+      familyFailure = error.reason;
+    } catch (_) {
+      familyFailure = MemberDirectoryFailure.unknown;
+    } finally {
+      familyLoading = false;
+      _notify();
+    }
+  }
+
+  /// Suspends the member's card; true when the server did it.
+  Future<bool> suspendCard() async {
+    if (busy || loading) return false;
+    busy = true;
+    suspensionFailure = null;
+    _notify();
+    var done = false;
+    try {
+      await repository.suspendCard(memberId);
+      done = true;
+    } on MemberDirectoryException catch (error) {
+      suspensionFailure = error.reason;
+    } catch (_) {
+      suspensionFailure = MemberDirectoryFailure.unknown;
+    } finally {
+      busy = false;
+      _notify();
+    }
+    if (done) await load();
+    return done;
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}

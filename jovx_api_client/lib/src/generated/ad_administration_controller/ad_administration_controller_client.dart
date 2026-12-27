@@ -82,9 +82,9 @@ abstract class AdAdministrationControllerClient {
     return AdPlacementView.fromJson(response.data as Map<String, Object?>);
   }
 
-  /// Switch an ad place on or off
+  /// Switch an ad place on or off, and choose who sees the points place
   ///
-  /// Off: the place answers no ads whatever its campaigns. Asking for the current state changes nothing. 400 INVALID_PLACEMENT.
+  /// Off: the place answers no ads whatever its campaigns. Asking for the current state changes nothing. audience is ALL (card holders and family members), HOLDER or FAMILY and only POINTS_TOP may be narrowed; left out, it stays as it is. 400 INVALID_PLACEMENT or INVALID_AD_AUDIENCE.
   @PUT('/api/v1/admin/ads/placements/{code}')
   @Headers({'Content-Type': 'application/json'})
   Future<AdPlacementView> setAdPlacement({
@@ -196,7 +196,7 @@ abstract class AdAdministrationControllerClient {
 
   /// Edit an ad campaign
   ///
-  /// Replaces every field except the image and the status. 404 AD_CAMPAIGN_NOT_FOUND; 409 AD_CAMPAIGN_ARCHIVED. title: 1-80 characters once trimmed, one line (400 INVALID_AD_TITLE); subtitle: optional, up to 160 (400 INVALID_AD_SUBTITLE); destinationType PARTNER or PRODUCT with destinationId, NONE without (400 INVALID_AD_DESTINATION); the partner or store product must exist (400 AD_DESTINATION_NOT_FOUND) and the partner not be terminated (409 AD_PARTNER_TERMINATED); placements: one or more of HOME_TOP, PARTNERS_LIST, STORE_TOP (400 INVALID_PLACEMENT); startsAt and endsAt are instants (UTC), endsAt after startsAt and after now, startsAt at most 366 days ahead (400 INVALID_AD_WINDOW, AD_WINDOW_ENDED), at most 366 days long (400 AD_WINDOW_TOO_LONG); priority 1-100, higher shown first.
+  /// Replaces every field except the image and the status. 404 AD_CAMPAIGN_NOT_FOUND; 409 AD_CAMPAIGN_ARCHIVED. title: 1-80 characters once trimmed, one line (400 INVALID_AD_TITLE); subtitle: optional, up to 160 (400 INVALID_AD_SUBTITLE); destinationType PARTNER or PRODUCT with destinationId, NONE without (400 INVALID_AD_DESTINATION); the partner or store product must exist (400 AD_DESTINATION_NOT_FOUND) and the partner not be terminated (409 AD_PARTNER_TERMINATED); placements: one or more of HOME_TOP, PARTNERS_LIST, STORE_TOP, POINTS_TOP (400 INVALID_PLACEMENT); startsAt and endsAt are instants (UTC), endsAt after startsAt and after now, startsAt at most 366 days ahead (400 INVALID_AD_WINDOW, AD_WINDOW_ENDED), at most 366 days long (400 AD_WINDOW_TOO_LONG); priority 1-100, higher shown first.
   @PUT('/api/v1/admin/ads/campaigns/{campaignId}')
   @Headers({'Content-Type': 'application/json'})
   Future<AdCampaignView> updateAdCampaign({
@@ -414,7 +414,7 @@ abstract class AdAdministrationControllerClient {
 
   /// Create an ad campaign
   ///
-  /// Created ACTIVE but shown only once its image is uploaded. Retrying with the same requestId returns the campaign already created. title: 1-80 characters once trimmed, one line (400 INVALID_AD_TITLE); subtitle: optional, up to 160 (400 INVALID_AD_SUBTITLE); destinationType PARTNER or PRODUCT with destinationId, NONE without (400 INVALID_AD_DESTINATION); the partner or store product must exist (400 AD_DESTINATION_NOT_FOUND) and the partner not be terminated (409 AD_PARTNER_TERMINATED); placements: one or more of HOME_TOP, PARTNERS_LIST, STORE_TOP (400 INVALID_PLACEMENT); startsAt and endsAt are instants (UTC), endsAt after startsAt and after now, startsAt at most 366 days ahead (400 INVALID_AD_WINDOW, AD_WINDOW_ENDED), at most 366 days long (400 AD_WINDOW_TOO_LONG); priority 1-100, higher shown first.
+  /// Created ACTIVE but shown only once its image is uploaded. Retrying with the same requestId returns the campaign already created. title: 1-80 characters once trimmed, one line (400 INVALID_AD_TITLE); subtitle: optional, up to 160 (400 INVALID_AD_SUBTITLE); destinationType PARTNER or PRODUCT with destinationId, NONE without (400 INVALID_AD_DESTINATION); the partner or store product must exist (400 AD_DESTINATION_NOT_FOUND) and the partner not be terminated (409 AD_PARTNER_TERMINATED); placements: one or more of HOME_TOP, PARTNERS_LIST, STORE_TOP, POINTS_TOP (400 INVALID_PLACEMENT); startsAt and endsAt are instants (UTC), endsAt after startsAt and after now, startsAt at most 366 days ahead (400 INVALID_AD_WINDOW, AD_WINDOW_ENDED), at most 366 days long (400 AD_WINDOW_TOO_LONG); priority 1-100, higher shown first.
   @POST('/api/v1/admin/ads/campaigns')
   @Headers({'Content-Type': 'application/json'})
   Future<AdCampaignView> createAdCampaign({

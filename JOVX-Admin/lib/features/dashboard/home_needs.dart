@@ -10,6 +10,7 @@ import '../partner_logo_review/presentation/logo_review_screen.dart';
 import '../product_review/product_review_providers.dart';
 import '../renewal_requests/presentation/renewal_request_providers.dart';
 import '../support/support_providers.dart';
+import 'home_hero.dart';
 import 'home_needs_controller.dart';
 import 'home_task_strings.dart';
 
@@ -19,8 +20,11 @@ class HomeNeeds extends StatefulWidget {
     super.key,
     required this.capabilities,
     required this.onOpen,
+    this.name = '',
   });
 
+  /// The signed-in account, for the greeting.
+  final String name;
   final AdminCapabilities capabilities;
   final AdminDestinationOpener onOpen;
 
@@ -99,36 +103,47 @@ class HomeNeedsState extends State<HomeNeeds> {
     listenable: controller,
     builder: (context, _) {
       if (controller.needs.isEmpty) return const SizedBox.shrink();
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AdminSpace.md,
-          AdminSpace.xs,
-          AdminSpace.md,
-          AdminSpace.xs,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              HomeTaskStrings.needsTitle,
-              style: Theme.of(context).textTheme.titleMedium,
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          HomeHero(
+            name: widget.name,
+            waiting: controller.waiting,
+            more: controller.waitingMore,
+            failed: controller.failed.isNotEmpty,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AdminSpace.md,
+              0,
+              AdminSpace.md,
+              AdminSpace.xs,
             ),
-            const SizedBox(height: AdminSpace.xs),
-            AdminTileGrid(
-              tiles: [
-                for (final need in controller.needs)
-                  AdminTile(
-                    key: ValueKey('home-need-${need.name}'),
-                    icon: _icon(need),
-                    label: HomeTaskStrings.need(need),
-                    detail: _status(need),
-                    marked: (controller.counts[need]?.count ?? 0) > 0,
-                    onTap: () => _open(need),
-                  ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  HomeTaskStrings.needsTitle,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: AdminSpace.xs),
+                AdminTileGrid(
+                  tiles: [
+                    for (final need in controller.needs)
+                      AdminTile(
+                        key: ValueKey('home-need-${need.name}'),
+                        icon: _icon(need),
+                        label: HomeTaskStrings.need(need),
+                        detail: _status(need),
+                        marked: (controller.counts[need]?.count ?? 0) > 0,
+                        onTap: () => _open(need),
+                      ),
+                  ],
+                ),
               ],
             ),
-          ],
-        ),
+          ),
+        ],
       );
     },
   );

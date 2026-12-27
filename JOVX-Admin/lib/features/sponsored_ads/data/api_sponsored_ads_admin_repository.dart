@@ -34,15 +34,23 @@ final class ApiSponsoredAdsAdminRepository
   });
 
   @override
-  Future<AdPlaceSwitch> setPlace(AdPlace place, {required bool enabled}) =>
-      _call(() async {
-        final row = await _ads.setAdPlacement(
-          code: place.wire,
-          body: AdPlacementRequest(enabled: enabled),
-        );
-        return _switch(row) ??
-            AdPlaceSwitch(place: place, enabled: enabled, campaignsInForce: 0);
-      });
+  Future<AdPlaceSwitch> setPlace(
+    AdPlace place, {
+    required bool enabled,
+    AdAudience? audience,
+  }) => _call(() async {
+    final row = await _ads.setAdPlacement(
+      code: place.wire,
+      body: AdPlacementRequest(
+        enabled: enabled,
+        audience: audience == null
+            ? null
+            : AdPlacementRequestAudience.fromJson(audience.wire),
+      ),
+    );
+    return _switch(row) ??
+        AdPlaceSwitch(place: place, enabled: enabled, campaignsInForce: 0);
+  });
 
   @override
   Future<List<AdCampaign>> campaigns() => _call(() async {
@@ -232,6 +240,7 @@ final class ApiSponsoredAdsAdminRepository
       place: place,
       enabled: row.enabled,
       campaignsInForce: row.campaignsInForce,
+      audience: AdAudience.parse(row.audience?.toJson()),
     );
   }
 

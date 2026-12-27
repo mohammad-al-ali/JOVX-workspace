@@ -23,6 +23,8 @@ final class ApiPartnerRegistrationRepository implements PartnerRegistrationRepos
             if ((a.id ?? '').isNotEmpty && (a.cityId ?? '').isNotEmpty)
               AddressOption(a.id!, a.cityId!, (a.name ?? '').trim().isEmpty ? a.id! : a.name!.trim()),
         ],
+        defaultCityId: data.defaults?.cityId,
+        defaultAddressId: data.defaults?.addressId,
       );
     } on DioException catch (error) {
       throw PartnerRegistrationException(_reason(ApiFailure.from(error)));
@@ -75,6 +77,7 @@ final class ApiPartnerRegistrationRepository implements PartnerRegistrationRepos
     'PHONE_ALREADY_REGISTERED' => PartnerRegistrationFailure.phoneTaken,
     'INVALID_PHONE_NUMBER' => PartnerRegistrationFailure.invalidPhone,
     'INVALID_DISCOUNT_PRECISION' => PartnerRegistrationFailure.invalidDiscount,
+    'PIN_TOO_WEAK' => PartnerRegistrationFailure.weakPin,
     _ when failure.isNetwork => PartnerRegistrationFailure.network,
     _ when failure.isUnauthenticated => PartnerRegistrationFailure.sessionEnded,
     _ when failure.isForbidden => PartnerRegistrationFailure.forbidden,

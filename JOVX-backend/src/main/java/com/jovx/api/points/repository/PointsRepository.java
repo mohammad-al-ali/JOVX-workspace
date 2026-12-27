@@ -22,6 +22,14 @@ public final class PointsRepository {
     return rows.isEmpty() ? 0 : rows.getFirst();
   }
 
+  /** Every account that holds points. */
+  public java.util.Map<UUID, Long> positiveBalances() {
+    var result = new java.util.HashMap<UUID, Long>();
+    jdbc.query("SELECT member_account_id,balance FROM points_accounts WHERE balance>0",
+        r -> { result.put(UUID.fromString(r.getString(1)), r.getLong(2)); });
+    return result;
+  }
+
   /** Creates the account on first use and locks it for the caller's transaction; returns the balance. */
   public long lockAccount(UUID member, Instant now) {
     jdbc.update("INSERT INTO points_accounts(member_account_id,balance,updated_at) VALUES (?,0,?) ON CONFLICT (member_account_id) DO NOTHING",

@@ -76,38 +76,10 @@ class AdminRepository {
     );
   }
 
-  Future<Map<String, dynamic>> manage(
-    String action,
-    Map<String, dynamic> data,
-  ) {
-    return api.function(
-      'admin-manage',
-      method: 'POST',
-      body: {'action': action, ...data},
-    );
-  }
-
-  Future<Map<String, dynamic>> members([String query = '']) =>
-      loadSection('members', query: query);
-  Future<Map<String, dynamic>> searchMembers({
-    String query = '',
-    String status = 'all',
-    int offset = 0,
-  }) => api.function(
-    'admin-member-details',
-    query: {
-      'action': 'search',
-      'q': query.trim(),
-      'status': status,
-      'offset': '$offset',
-    },
-  );
+  /// Still read by the member's records (`SourceRecordsScreen.member`); the
+  /// member list and file are on the Spring API (`features/members`).
   Future<Map<String, dynamic>> memberDetails(String membershipId) => api
       .function('admin-member-details', query: {'membership_id': membershipId});
-
-  Future<void> membershipStatus(String id, String status) async {
-    await manage('membership_status', {'membership_id': id, 'status': status});
-  }
 
   Future<Map<String, dynamic>> partners({
     String q = '',
@@ -133,39 +105,6 @@ class AdminRepository {
 
   Future<Map<String, dynamic>> partnerDetails(String partnerId) =>
       api.function('admin-partners', query: {'partner_id': partnerId});
-
-  Future<Map<String, dynamic>> cards({String status = '', String query = ''}) =>
-      api.function(
-        'admin-cards',
-        query: {
-          if (status.isNotEmpty) 'status': status,
-          if (query.trim().isNotEmpty) 'q': query.trim(),
-        },
-      );
-  Future<Map<String, dynamic>> registerCard(String barcode) => api.function(
-    'admin-cards',
-    method: 'POST',
-    body: {
-      'action': 'register_card',
-      'barcode_value': barcode.trim(),
-      'plan_code': 'platinum',
-    },
-  );
-  Future<Map<String, dynamic>> setCardStatus(String id, String status) =>
-      api.function(
-        'admin-cards',
-        method: 'POST',
-        body: {'action': 'set_card_status', 'card_id': id, 'status': status},
-      );
-  Future<Map<String, dynamic>> deleteCard(String id, {required bool claimed}) =>
-      api.function(
-        'admin-cards',
-        method: 'POST',
-        body: {
-          'action': claimed ? 'delete_card' : 'delete_unclaimed_card',
-          'card_id': id,
-        },
-      );
 
   Future<Map<String, dynamic>> grocerySection(
     String section, {

@@ -1,0 +1,96 @@
+import '../domain/member_directory.dart';
+import 'members_list_controller.dart';
+
+/// Texts of the members list and the member file (Arabic, RTL).
+abstract final class MemberStrings {
+  // The list.
+  static const searchLabel = 'الاسم، الهاتف أو رقم العضوية';
+  static const clearSearch = 'مسح البحث';
+  static const retry = 'إعادة المحاولة';
+  static const empty = 'لا توجد عضويات مطابقة للبحث والتصفية';
+  static const recentOnly =
+      'تُعرض أحدث العضويات فقط. استخدم البحث للوصول إلى عضو آخر.';
+  static const noName = 'بدون اسم';
+  static const noInitial = '؟';
+  static const member = 'عضو';
+  static const cardSuspended = 'البطاقة موقوفة';
+  static const notClaimed = 'لم يفعّل العضو حسابه بعد';
+
+  static String filter(MemberFilter filter) => switch (filter) {
+    MemberFilter.all => 'الكل',
+    MemberFilter.active => 'فعالة',
+    MemberFilter.expired => 'منتهية',
+    MemberFilter.cardSuspended => cardSuspended,
+  };
+
+  static String state(MembershipState state) => switch (state) {
+    MembershipState.active => 'فعالة',
+    MembershipState.expired => 'منتهية',
+    MembershipState.unknown => 'غير معروفة',
+  };
+
+  static String expiry(String date) => 'الانتهاء: $date';
+  static String stale(String error) =>
+      'تعذر التحديث؛ المعروض آخر بيانات محمّلة. $error';
+
+  // The member file.
+  static const fileTitle = 'ملف العضو';
+  static const refreshFile = 'تحديث ملف العضو';
+  static const sectionDetails = 'البيانات';
+  static const sectionCard = 'البطاقة';
+  static const sectionFamily = 'العائلة';
+  static const membership = 'العضوية';
+  static const claimed = 'الحساب: فعّله العضو';
+  static const waitingClaim = 'الحساب: بانتظار تفعيل العضو';
+  static const memberRenewals = 'طلبات تجديد هذا العضو';
+  static const suspendCard = 'إيقاف بطاقة العضو';
+  static const suspendTitle = 'إيقاف بطاقة العضو؟';
+  static const suspendBody =
+      'ستتوقف البطاقة ورموز المسح النشطة لهذا العضو. لا يمكن إعادة تفعيلها من هذا التطبيق.';
+  static const suspendConfirm = 'إيقاف البطاقة';
+  static const suspended = 'تم إيقاف البطاقة.';
+  static const linkedCard = 'البطاقة المرتبطة';
+  static const noCard = 'لا توجد بطاقة مرتبطة';
+  static const family = 'أفراد العائلة';
+  static const noFamily = 'لا يوجد أفراد عائلة مرتبطون';
+  static const familyMember = 'فرد عائلة';
+
+  static String plan(String name) => 'الخطة: $name';
+  static String starts(String date) => 'البداية: $date';
+  static String batch(String label) => 'الدفعة: $label';
+  static String assignedAt(String date) => 'تاريخ الربط: $date';
+  static String suspendedAt(String date) => 'تاريخ الإيقاف: $date';
+  static String addedAt(String date) => 'أضيف في: $date';
+  static String slots(int used, int slots) =>
+      'المقاعد المستخدمة: $used من $slots';
+
+  static String cardStatus(MemberCardStatus status) => switch (status) {
+    MemberCardStatus.inStock => 'في المخزون',
+    MemberCardStatus.assigned => 'مرتبطة',
+    MemberCardStatus.suspended => 'موقوفة',
+    MemberCardStatus.unknown => 'غير معروفة',
+  };
+
+  // Failures.
+  static String listFailure(MemberDirectoryFailure reason) =>
+      _shared(reason) ?? 'تعذر تحميل الأعضاء.';
+  static String fileFailure(MemberDirectoryFailure reason) =>
+      _shared(reason) ?? 'تعذر تحميل ملف العضو.';
+  static String familyFailure(MemberDirectoryFailure reason) =>
+      _shared(reason) ?? 'تعذر تحميل أفراد العائلة.';
+  static String suspensionFailure(MemberDirectoryFailure reason) =>
+      _shared(reason) ??
+      'تعذر تأكيد الإيقاف. حدّث ملف العضو قبل إعادة المحاولة.';
+
+  static String? _shared(MemberDirectoryFailure reason) => switch (reason) {
+    MemberDirectoryFailure.network =>
+      'تعذر الاتصال بالخادم. تحقق من الاتصال ثم أعد المحاولة.',
+    MemberDirectoryFailure.sessionEnded => 'انتهت الجلسة. سجّل الدخول من جديد.',
+    MemberDirectoryFailure.forbidden => 'ليست لديك صلاحية إدارة الأعضاء.',
+    MemberDirectoryFailure.memberNotFound =>
+      'العضو غير موجود. حدّث قائمة الأعضاء.',
+    MemberDirectoryFailure.cardNotActive =>
+      'لا توجد بطاقة فعالة لهذا العضو: غير مرتبطة أو موقوفة من قبل.',
+    MemberDirectoryFailure.unknown => null,
+  };
+}

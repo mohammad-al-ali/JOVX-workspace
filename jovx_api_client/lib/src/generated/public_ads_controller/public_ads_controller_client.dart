@@ -123,7 +123,7 @@ abstract class PublicAdsControllerClient {
 
   /// Ads of one place in the member app
   ///
-  /// Public. Up to 5 ads in display order: higher priority first; equal priorities take daily turns (the same order for everyone during one Asia/Damascus day). HOME_TOP is shown as a carousel, the other places one at a time. items is empty when the place is switched off or has no campaign in force: the app then hides the place. A campaign is in force when it is active (not paused or archived), has its image and now is between startsAt (included) and endsAt (excluded). PARTNER ads give the store to open in destinationId and storeId; PRODUCT ads the product id and its store; an ad whose partner or product is no longer shown to members is left out. 400 INVALID_PLACEMENT for a missing or unknown place.
+  /// Public. Up to 5 ads in display order: higher priority first; equal priorities take daily turns (the same order for everyone during one Asia/Damascus day). HOME_TOP is shown as a carousel, the other places one at a time. items is empty when the place is switched off or has no campaign in force: the app then hides the place. A campaign is in force when it is active (not paused or archived), has its image and now is between startsAt (included) and endsAt (excluded). PARTNER ads give the store to open in destinationId and storeId; PRODUCT ads the product id and its store; an ad whose partner or product is no longer shown to members is left out. POINTS_TOP is always empty here: signed-in members read it from GET /api/v1/member/ads/points. 400 INVALID_PLACEMENT for a missing or unknown place.
   Future<models.PublicAdList> publicAds({
     Map<String, Object?> extra = const {
       "openapi.servers": [
@@ -139,7 +139,7 @@ abstract class PublicAdsControllerClient {
     CancelToken? cancelToken,
     Options? options,
 
-    /// HOME_TOP, PARTNERS_LIST or STORE_TOP
+    /// HOME_TOP, PARTNERS_LIST, STORE_TOP or POINTS_TOP
     models.PublicAdsPlacement? placement,
   }) async {
     final _options = (options ?? Options()).copyWith(

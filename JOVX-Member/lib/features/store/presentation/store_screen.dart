@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 
 import '../../../core/app/jovx_controller.dart';
 import '../../../core/diagnostics/jovx_performance_telemetry.dart';
+import '../../../core/localization/jovx_cart_strings.dart';
 import '../../../core/localization/jovx_store_strings.dart';
+import '../../cart/presentation/cart_screen.dart';
 import '../../../core/network/jovx_api.dart' show JovxApiException;
 import '../../../core/widgets/jovx_snack.dart';
 import '../../../core/widgets/jovx_member_bar.dart';
@@ -421,7 +423,17 @@ class _StoreScreenState extends State<StoreScreen> {
 
       return Column(
         children: [
-          const JovxMemberBar(),
+          JovxMemberBar(
+            actions: [
+              if (_signedIn)
+                IconButton(
+                  key: const Key('store-cart'),
+                  tooltip: JovxCartStrings.title,
+                  onPressed: () => openCart(context),
+                  icon: const Icon(Icons.shopping_cart_outlined),
+                ),
+            ],
+          ),
           Expanded(
             child: RefreshIndicator(
               onRefresh: () => Future.wait([store.refresh(), ads.load()]),

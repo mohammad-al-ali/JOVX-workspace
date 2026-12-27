@@ -7,6 +7,7 @@ import 'package:jovx_flutter_clean/core/localization/jovx_points_store_strings.d
 import 'package:jovx_flutter_clean/core/network/jovx_api.dart';
 import 'package:jovx_flutter_clean/core/widgets/jovx_error_state.dart';
 import 'package:jovx_flutter_clean/features/points_store/presentation/my_reservations_screen.dart';
+import 'package:jovx_flutter_clean/features/points_store/presentation/points_store_card.dart';
 import 'package:jovx_flutter_clean/features/points_store/presentation/points_store_screen.dart';
 import 'package:jovx_flutter_clean/features/points_store/presentation/points_store_widgets.dart';
 
@@ -38,12 +39,31 @@ void main() {
     expect(find.byKey(const ValueKey('points-product-p1')), findsOneWidget);
     expect(find.text('مكافأة 1'), findsOneWidget);
     expect(find.text(JovxPointsStoreStrings.points(500)), findsOneWidget);
-    expect(find.text('${JovxPointsStoreStrings.pickupPlace}: فرع دمشق'), findsNWidgets(2));
-    expect(find.text(JovxPointsStoreStrings.pickupMonths(3)), findsOneWidget);
-    expect(find.text(JovxPointsStoreStrings.pickupMonths(1)), findsOneWidget);
+    expect(find.text('فرع دمشق'), findsNWidgets(2));
     expect(find.byKey(const Key('points-product-reserve')), findsNWidgets(2));
     expect(find.byKey(const Key('points-store-viewer-note')), findsNothing);
     expect(find.byKey(const Key('points-store-open-reservations')), findsOneWidget);
+  });
+
+  testWidgets('each product shows how far the points are, and only the covered ones glow', (tester) async {
+    repo.catalogue = [product(1, price: 500), product(2, price: 4800)];
+    await mount(tester, HolderController());
+    expect(find.text(JovxPointsStoreStrings.enoughPoints), findsOneWidget);
+    expect(find.text(JovxPointsStoreStrings.remaining(3600)), findsOneWidget);
+    expect(find.byKey(const ValueKey('points-progress-p1')), findsOneWidget);
+    expect(find.byType(PointsStoreGlow), findsOneWidget);
+    FractionallySizedBox bar(String id) => tester.widget(
+      find.descendant(of: find.byKey(ValueKey('points-progress-$id')), matching: find.byType(FractionallySizedBox)),
+    );
+    expect(bar('p1').widthFactor, 1);
+    expect(bar('p2').widthFactor, .25);
+  });
+
+  testWidgets('who cannot reserve sees no progress and no glow', (tester) async {
+    await mount(tester, FamilyController());
+    expect(find.text(JovxPointsStoreStrings.enoughPoints), findsNothing);
+    expect(find.byType(PointsStoreGlow), findsNothing);
+    expect(find.byKey(const ValueKey('points-progress-p1')), findsNothing);
   });
 
   testWidgets('a product with no picture shows the placeholder', (tester) async {
@@ -105,7 +125,8 @@ void main() {
     expect(find.textContaining('500'), findsWidgets);
     expect(
       find.text(
-        '${JovxPointsStoreStrings.confirmBody('مكافأة 1', 500, 'فرع دمشق')}\n${JovxPointsStoreStrings.confirmNoRefund}',
+        '${JovxPointsStoreStrings.confirmBody('مكافأة 1', 500, 'فرع دمشق')}\n'
+        '${JovxPointsStoreStrings.pickupMonths(3)}\n${JovxPointsStoreStrings.confirmNoRefund}',
       ),
       findsOneWidget,
     );

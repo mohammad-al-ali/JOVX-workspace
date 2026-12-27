@@ -1,6 +1,8 @@
 import '../../core/utils/admin_numbers.dart';
 import 'package:flutter/material.dart';
+import 'package:jovx_image_upload/jovx_image_upload.dart';
 
+import '../../core/media/admin_image_uploads.dart';
 import '../../core/network/admin_api.dart';
 import '../../core/platform/admin_media_picker.dart';
 import '../../core/utils/admin_utils.dart';
@@ -259,10 +261,15 @@ class _JovxProductEditorScreenState extends State<JovxProductEditorScreen> {
     }
     setState(() => imageBusy = true);
     try {
-      final path = await AdminMediaPicker.pickImage();
-      if (path == null || path.isEmpty || !mounted) return;
+      final image = await pickImageWithPreview(
+        context,
+        pick: AdminMediaPicker.pickImage,
+        spec: AdminImageUploads.storeProduct,
+        confirmLabel: ImageUploadStrings.upload,
+      );
+      if (image == null || !mounted) return;
       await widget.repository.uploadJovxProductImage(
-        productId: s(product?['id']), filePath: path, sortOrder: images.length);
+        productId: s(product?['id']), filePath: image.value, sortOrder: images.length);
       await reloadProduct();
       if (mounted) showAdminSnack(context, 'تم رفع الصورة.');
     } catch (error) {

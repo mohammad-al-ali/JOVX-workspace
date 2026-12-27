@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_admin_flutter/core/access/admin_capabilities.dart';
+import 'package:jovx_admin_flutter/core/access/admin_feature_visibility.dart';
 import 'package:jovx_admin_flutter/core/focus/admin_focus.dart';
 import 'package:jovx_admin_flutter/core/navigation/admin_destination.dart';
 import 'package:jovx_admin_flutter/features/commerce/commerce_hub_screen.dart';
@@ -9,6 +10,7 @@ import 'package:jovx_admin_flutter/features/dashboard/dashboard_screen.dart';
 import 'package:jovx_admin_flutter/features/dashboard/home_work_controller.dart';
 import 'package:jovx_admin_flutter/features/product_review/product_review_providers.dart';
 import 'package:jovx_admin_flutter/features/store/jovx_product_editor_screen.dart';
+import 'package:jovx_admin_flutter/features/support/support_providers.dart';
 
 import 'features/support/support_fakes.dart';
 import 'support/fake_product_review.dart';
@@ -121,7 +123,26 @@ void main() {
     final other = find.widgetWithText(ChoiceChip, 'متجر النقاط');
     await tester.ensureVisible(other);
     expect(other, findsOneWidget);
-  });
+  }, skip: !AdminFeatureVisibility.generalStore);
+  testWidgets('SH3 starts on partners while the general store is hidden', (
+    tester,
+  ) async {
+    final repo = SeparateStoreFixture();
+    await showWorkspace(
+      tester,
+      AdminFocusScope(
+        focus: AdminFocus.commerce,
+        child: CommerceHubScreen(
+          repository: repo,
+          capabilities: AdminCapabilities.forRole('super_admin'),
+          onOpenDestination: (_) async {},
+        ),
+      ),
+    );
+    expect(repo.calls, ['partners:::1']);
+    expect(repo.reads, isEmpty);
+    expect(find.widgetWithText(ChoiceChip, 'المتجر العام'), findsNothing);
+  }, skip: AdminFeatureVisibility.generalStore);
   testWidgets('focused home remains usable at 320px with large Arabic text', (
     tester,
   ) async {
@@ -131,7 +152,12 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     for (final focus in [AdminFocus.pointsStore, AdminFocus.commerce]) {
       await tester.pumpWidget(
-        ProviderScope(overrides: [productReviewRepositoryProvider.overrideWithValue(FakeProductReview())], child: MaterialApp(
+        ProviderScope(overrides: [
+          productReviewRepositoryProvider.overrideWithValue(FakeProductReview()),
+          adminSupportRepositoryProvider.overrideWithValue(
+            FakeAdminSupportRepository(tickets: [supportSummary()]),
+          ),
+        ], child: MaterialApp(
           home: MediaQuery(
             data: const MediaQueryData(
               size: Size(320, 900),
@@ -172,20 +198,24 @@ void main() {
           },
         ),
       );
-      await tester.tap(
-        find.widgetWithText(
-          OutlinedButton,
-          focus == AdminFocus.pointsStore
-              ? 'متجر النقاط'
-              : 'منتجات المتجر العام',
-        ),
-      );
-      expect(
-        opened.single.destination,
-        focus == AdminFocus.pointsStore
-            ? AdminDestinationId.commerceHub
-            : AdminDestinationId.storeProducts,
-      );
+      // While the general store is hidden, SH3 keeps only the partners and
+      // product review shortcuts.
+      if (focus == AdminFocus.commerce && !AdminFeatureVisibility.generalStore) {
+        for (final gone in [
+          'طلبات المتجر العام',
+          'منتجات المتجر العام',
+          'المخزون',
+        ]) {
+          expect(find.widgetWithText(OutlinedButton, gone), findsNothing);
+        }
+      }
+      final (label, destination) = focus == AdminFocus.pointsStore
+          ? ('متجر النقاط', AdminDestinationId.commerceHub)
+          : AdminFeatureVisibility.generalStore
+          ? ('منتجات المتجر العام', AdminDestinationId.storeProducts)
+          : ('مراجعة منتجات الشركاء', AdminDestinationId.storeReview);
+      await tester.tap(find.widgetWithText(OutlinedButton, label));
+      expect(opened.single.destination, destination);
       expect(
         opened.single.payload['store_section'],
         focus == AdminFocus.pointsStore ? isNull : 'general',
