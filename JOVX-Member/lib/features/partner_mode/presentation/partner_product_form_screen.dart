@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:jovx_image_upload/jovx_image_upload.dart';
 
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_typography.dart';
 import '../../../core/localization/jovx_partner_catalog_strings.dart';
+import '../../../core/media/member_image_uploads.dart';
 import '../../../core/platform/native_image_picker.dart';
 import '../../../core/utils/jovx_digits_input.dart';
 import '../../../core/utils/jovx_currency.dart';
@@ -237,9 +239,14 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
       _error = null;
     });
     try {
-      final path = await (widget.pickImage ?? const NativeImagePicker().pickProductImageFile)();
-      if (path == null || path.isEmpty) return;
-      final updated = await widget.controller.addImage(product.id, path);
+      final image = await pickImageWithPreview(
+        context,
+        pick: widget.pickImage ?? const NativeImagePicker().pickProductImageFile,
+        spec: MemberImageUploads.partnerProduct,
+        confirmLabel: ImageUploadStrings.upload,
+      );
+      if (image == null) return;
+      final updated = await widget.controller.addImage(product.id, image.value);
       if (mounted) setState(() => _product = updated);
     } on NativeImagePickerException {
       if (mounted) setState(() => _error = JovxPartnerCatalogStrings.imagePickFailed);

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:jovx_image_upload/jovx_image_upload.dart';
 
+import '../../../core/media/admin_image_uploads.dart';
 import '../../../core/platform/admin_media_picker.dart';
 import '../../../core/utils/admin_numbers.dart';
 import '../../../widgets/admin_widgets.dart';
@@ -74,9 +76,14 @@ class _ProductEditorScreenState extends State<ProductEditorScreen> {
       };
 
   Future<void> _pick() async {
-    final path = await widget.pickImage();
-    if (path == null || path.isEmpty || !mounted) return;
-    setState(() => pickedImage = path);
+    final image = await pickImageWithPreview(
+      context,
+      pick: widget.pickImage,
+      spec: AdminImageUploads.rewardProduct,
+      confirmLabel: ImageUploadStrings.use,
+    );
+    if (image == null || !mounted) return;
+    setState(() => pickedImage = image.value);
   }
 
   Future<void> _save() async {
@@ -224,13 +231,19 @@ class _ProductEditorScreenState extends State<ProductEditorScreen> {
               ),
             Row(
               children: [
-                ProductThumb(url: widget.product?.imageUrl, size: 72),
+                if (pickedImage == null)
+                  ProductThumb(url: widget.product?.imageUrl, size: 72)
+                else
+                  PickedImageThumbnail(
+                    key: const Key('reward-editor-picked-image'),
+                    source: pickedImage!,
+                  ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     pickedImage == null
                         ? PointsStoreStrings.image
-                        : pickedImage!.split(RegExp(r'[\\/]')).last,
+                        : PointsStoreStrings.imagePending,
                   ),
                 ),
                 OutlinedButton(

@@ -11,6 +11,7 @@ on:
       - 'JOVX-Admin/android/**'
       - 'JOVX-Admin/pubspec.*'
       - 'jovx_api_client/**'
+      - 'jovx_image_upload/**'
       - '.github/workflows/android-build-check.yml'
   push:
     branches-ignore: [main]
@@ -20,6 +21,7 @@ on:
       - 'JOVX-Admin/android/**'
       - 'JOVX-Admin/pubspec.*'
       - 'jovx_api_client/**'
+      - 'jovx_image_upload/**'
       - '.github/workflows/android-build-check.yml'
 
 permissions:

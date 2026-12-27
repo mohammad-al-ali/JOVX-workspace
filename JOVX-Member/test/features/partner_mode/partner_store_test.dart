@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jovx_image_upload/testing.dart';
 import 'package:jovx_api_client/jovx_api_client.dart' as spring;
 import 'package:jovx_flutter_clean/core/localization/jovx_partner_store_strings.dart';
 import 'package:jovx_flutter_clean/core/network/jovx_api.dart' show JovxApiException;
@@ -251,13 +252,17 @@ void main() {
 
     testWidgets('logo: a picked picture waits for review and the approved one stays; it can be cancelled', (tester) async {
       final repo = _FakeStores()..logo = const PartnerStoreLogo(logoUrl: 'https://img.test/old.jpg', status: PartnerLogoStatus.approved);
-      await open(tester, repo, pick: () async => '/tmp/logo.png');
+      final picture = createTestPicture('logo.png').path;
+      await open(tester, repo, pick: () async => picture);
       expect(find.byKey(const Key('store-logo-card')), findsOneWidget);
       expect(find.text(JovxPartnerStoreStrings.logoPendingPill), findsNothing);
 
       await tester.tap(find.byKey(const Key('store-logo-pick')));
       await tester.pumpAndSettle();
-      expect(repo.uploads, ['/tmp/logo.png']);
+      expect(repo.uploads, isEmpty, reason: 'previewed first, not sent yet');
+      await tester.tap(find.byKey(const Key('image-preview-confirm')));
+      await tester.pumpAndSettle();
+      expect(repo.uploads, [picture]);
       expect(find.text(JovxPartnerStoreStrings.logoPendingPill), findsOneWidget);
       expect(find.text(JovxPartnerStoreStrings.logoPendingNote), findsOneWidget, reason: 'the old logo stays public');
       expect(repo.logo.logoUrl, 'https://img.test/old.jpg');
@@ -293,8 +298,11 @@ void main() {
 
     testWidgets('logo: the server\'s refusal is said in Arabic and nothing changes', (tester) async {
       final repo = _FakeStores(refuse: JovxApiException('IMAGE_TOO_LARGE', status: 400));
-      await open(tester, repo, pick: () async => '/tmp/big.png');
+      final picture = createTestPicture('big.png').path;
+      await open(tester, repo, pick: () async => picture);
       await tester.tap(find.byKey(const Key('store-logo-pick')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('image-preview-confirm')));
       await tester.pumpAndSettle();
       expect(find.text(JovxPartnerStoreStrings.errors['IMAGE_TOO_LARGE']!), findsOneWidget);
       expect(find.text(JovxPartnerStoreStrings.logoPendingPill), findsNothing);

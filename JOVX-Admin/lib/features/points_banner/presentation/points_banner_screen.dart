@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:jovx_image_upload/jovx_image_upload.dart';
 
+import '../../../core/media/admin_image_uploads.dart';
 import '../../../core/platform/admin_media_picker.dart';
 import '../../../core/theme/admin_tokens.dart';
 import '../domain/points_banner.dart';
@@ -71,15 +73,20 @@ class _PointsBannerScreenState extends ConsumerState<PointsBannerScreen> {
   }
 
   Future<void> _pick() async {
-    String? path;
+    final ConfirmedImage? image;
     try {
-      path = await (widget.pickImage ?? AdminMediaPicker.pickImage)();
+      image = await pickImageWithPreview(
+        context,
+        pick: widget.pickImage ?? AdminMediaPicker.pickImage,
+        spec: AdminImageUploads.pointsBanner,
+        confirmLabel: ImageUploadStrings.upload,
+      );
     } catch (_) {
       _say(PointsBannerStrings.pickerUnavailable);
       return;
     }
-    if (path == null || path.isEmpty) return;
-    final failure = await controller.uploadImage(path);
+    if (image == null || !mounted) return;
+    final failure = await controller.uploadImage(image.value);
     _report(failure, PointsBannerStrings.imageSaved);
   }
 

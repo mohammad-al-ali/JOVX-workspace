@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jovx_image_upload/testing.dart';
 import 'package:jovx_admin_flutter/features/points_banner/domain/points_banner.dart';
 import 'package:jovx_admin_flutter/features/points_banner/presentation/points_banner_controller.dart';
 import 'package:jovx_admin_flutter/features/points_banner/presentation/points_banner_providers.dart';
@@ -308,10 +309,13 @@ void main() {
 
     testWidgets('picks a picture, then removes it', (tester) async {
       final repo = _Repo();
-      await _open(tester, repo, pick: () async => '/tmp/p.jpg');
+      final picture = createTestPicture('p.png').path;
+      await _open(tester, repo, pick: () async => picture);
       await tester.tap(find.byKey(const Key('points-banner-image-pick')));
       await tester.pumpAndSettle();
-      expect(repo.uploads, ['/tmp/p.jpg']);
+      await tester.tap(find.byKey(const Key('image-preview-confirm')));
+      await tester.pumpAndSettle();
+      expect(repo.uploads, [picture]);
       expect(find.byKey(const Key('points-banner-image-remove')), findsOneWidget);
       await tester.tap(find.byKey(const Key('points-banner-image-remove')));
       await tester.pumpAndSettle();
@@ -320,12 +324,15 @@ void main() {
     });
 
     testWidgets('a too large picture shows its message', (tester) async {
+      final picture = createTestPicture('p.png').path;
       await _open(
         tester,
         _Repo(imageFailure: PointsBannerFailure.imageTooLarge),
-        pick: () async => '/tmp/p.jpg',
+        pick: () async => picture,
       );
       await tester.tap(find.byKey(const Key('points-banner-image-pick')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('image-preview-confirm')));
       await tester.pumpAndSettle();
       expect(
         find.text(

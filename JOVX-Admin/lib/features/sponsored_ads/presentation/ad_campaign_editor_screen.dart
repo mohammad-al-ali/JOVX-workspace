@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:jovx_image_upload/jovx_image_upload.dart';
 
 import '../../../core/platform/admin_media_picker.dart';
 import '../../../core/theme/admin_tokens.dart';
 import '../../../core/utils/admin_numbers.dart';
 import '../domain/sponsored_ads_admin.dart';
 import 'ad_campaign_editor_controller.dart';
-import 'ad_image_crop_screen.dart';
 import 'ad_image_section.dart';
 import 'ad_image_strings.dart';
+import 'ad_image_upload.dart';
 import 'ad_preview.dart';
 import 'ad_target_picker.dart';
 import 'sponsored_ad_texts.dart';
@@ -53,10 +54,18 @@ class _AdCampaignEditorScreenState extends State<AdCampaignEditorScreen> {
     super.dispose();
   }
 
-  Future<void> _pickImage() async {
-    final String? source;
+  /// Pick, crop to the ad ratio, preview and confirm; the confirmed picture is
+  /// uploaded on save. [source] cuts an already picked file again.
+  Future<void> _pickImage({String? source}) async {
+    final ConfirmedImage? image;
     try {
-      source = await (widget.pickImage ?? AdminMediaPicker.pickImage)();
+      image = await pickImageWithPreview(
+        context,
+        pick: widget.pickImage ?? AdminMediaPicker.pickImage,
+        spec: adCampaignImage(cropStep: widget.cropImage),
+        confirmLabel: ImageUploadStrings.use,
+        source: source,
+      );
     } on PlatformException catch (error) {
       c.update(
         () => c.error = error.code == 'PICKER_BUSY'
@@ -68,21 +77,9 @@ class _AdCampaignEditorScreenState extends State<AdCampaignEditorScreen> {
       c.update(() => c.error = AdImageStrings.pickerUnavailable);
       return;
     }
-    if (source == null || source.isEmpty || !mounted) return;
-    await _crop(source);
+    if (image == null || !mounted) return;
+    await c.attachImage(image.value, source: image.source);
   }
-
-  /// Crops [source] to the ad ratio and takes the result as the next picture.
-  Future<void> _crop(String source) async {
-    final cropped = await (widget.cropImage ?? _openCrop)(context, source);
-    if (cropped == null || cropped.isEmpty) return;
-    await c.attachImage(cropped, source: source);
-  }
-
-  Future<String?> _openCrop(BuildContext context, String source) =>
-      Navigator.of(context).push<String>(
-        MaterialPageRoute(builder: (_) => AdImageCropScreen(sourcePath: source)),
-      );
 
   Future<void> _pickTarget() async {
     final product = c.target == AdTarget.product;
@@ -180,7 +177,7 @@ class _AdCampaignEditorScreenState extends State<AdCampaignEditorScreen> {
               AdImageSection(
                 controller: c,
                 onPick: _pickImage,
-                onRecrop: () => _crop(c.imageSource),
+                onRecrop: () => _pickImage(source: c.imageSource),
               ),
               const SizedBox(height: 12),
               TextFormField(

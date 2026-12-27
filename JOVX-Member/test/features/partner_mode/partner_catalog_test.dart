@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jovx_image_upload/testing.dart';
 import 'package:jovx_api_client/jovx_api_client.dart' as spring;
 import 'package:jovx_flutter_clean/core/localization/jovx_partner_catalog_strings.dart';
 import 'package:jovx_flutter_clean/core/network/jovx_api.dart' show JovxApiException;
@@ -307,7 +308,7 @@ void main() {
   });
 
   group('the products tab', () {
-    Future<_FakeCatalog> open(WidgetTester tester, _FakeCatalog repo) async {
+    Future<_FakeCatalog> open(WidgetTester tester, _FakeCatalog repo, {String? picture}) async {
       await tester.binding.setSurfaceSize(const Size(390, 2800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final c = PartnerCatalogController(repository: repo)..load();
@@ -317,7 +318,7 @@ void main() {
           home: Directionality(
             textDirection: TextDirection.rtl,
             child: Scaffold(
-              body: PartnerProductsScreen(controller: c, pickImage: () async => '/tmp/photo.jpg'),
+              body: PartnerProductsScreen(controller: c, pickImage: () async => picture),
             ),
           ),
         ),
@@ -597,14 +598,20 @@ void main() {
     });
 
     testWidgets('edit: images are added after saving; the picked file goes to the server', (tester) async {
-      final repo = await open(tester, _FakeCatalog());
+      final picture = createTestPicture('photo.jpg').path;
+      final repo = await open(tester, _FakeCatalog(), picture: picture);
       await tester.tap(find.byKey(const ValueKey('product-edit-p1')));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const Key('product-image-add')));
       await tester.tap(find.byKey(const Key('product-image-add')));
+      // The form keeps its spinner behind the preview, so no pumpAndSettle.
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(repo.images, ['/tmp/photo.jpg']);
+      await tester.pump(const Duration(seconds: 1));
+      expect(repo.images, isEmpty, reason: 'previewed first, not sent yet');
+      await tester.tap(find.byKey(const Key('image-preview-confirm')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(repo.images, [picture]);
     });
   });
 }
