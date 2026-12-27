@@ -3,6 +3,7 @@ package com.jovx.api.ads.service;
 import com.jovx.api.ads.dto.AdDtos.*;
 import com.jovx.api.ads.model.AdModels.*;
 import com.jovx.api.ads.model.AdRules;
+import com.jovx.api.ads.model.PointsBannerModels.Audience;
 import com.jovx.api.ads.repository.AdsRepository;
 import com.jovx.api.catalog.api.ProductDirectory;
 import com.jovx.api.common.DomainException;
@@ -58,6 +59,19 @@ public class PublicAdsService {
    */
   public PublicAdList ads(String placementText) {
     var placement = placement(placementText);
+    // The points place is for signed-in members only: see forMember.
+    if (placement == Placement.POINTS_TOP) return new PublicAdList(List.of());
+    return inPlace(placement);
+  }
+
+  /** The points place as a card holder or a family member sees it: empty when it is not meant for them. */
+  public PublicAdList pointsAds(boolean familyMember) {
+    if (!repository.audience(Placement.POINTS_TOP).orElse(Audience.ALL).includes(familyMember))
+      return new PublicAdList(List.of());
+    return inPlace(Placement.POINTS_TOP);
+  }
+
+  private PublicAdList inPlace(Placement placement) {
     var now = clock.instant();
     var candidates = repository.inForce(placement, now).stream().filter(c -> AdRules.inForce(c, now)).toList();
     var ordered = AdRules.order(candidates, PartnerTime.today(clock).toEpochDay(), Integer.MAX_VALUE);

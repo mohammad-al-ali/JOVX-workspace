@@ -3,6 +3,7 @@ package com.jovx.api.ads.service;
 import com.jovx.api.ads.dto.AdDtos.*;
 import com.jovx.api.ads.model.AdModels.*;
 import com.jovx.api.ads.model.AdRules;
+import com.jovx.api.ads.model.PointsBannerModels.Audience;
 import com.jovx.api.ads.repository.AdsRepository;
 import com.jovx.api.catalog.api.ProductDirectory;
 import com.jovx.api.common.DomainException;
@@ -73,9 +74,16 @@ public class AdAdministrationService {
     });
   }
 
-  /** Idempotent: asking for the current state changes and records nothing. */
-  public AdPlacementView setPlacement(UUID actor, UUID sid, String code, boolean enabled) {
+  /**
+   * Idempotent: asking for the current state changes and records nothing. audience null keeps the stored one; only
+   * the points place may be narrowed (400 INVALID_AD_AUDIENCE otherwise).
+   */
+  public AdPlacementView setPlacement(UUID actor, UUID sid, String code, boolean enabled, String audienceText) {
     var placement = PublicAdsService.placement(code);
+    Audience asked = audienceText == null ? null
+        : Audience.of(audienceText).orElseThrow(() -> fail(Kind.INVALID, "INVALID_AD_AUDIENCE"));
+    if (asked != null && asked != Audience.ALL && placement != Placement.POINTS_TOP)
+      throw fail(Kind.INVALID, "INVALID_AD_AUDIENCE");
     return tx.execute(s -> {
       admin.require(actor, sid, PERMISSION);
       var current = repository.lockPlacement(placement).orElseThrow(() -> fail(Kind.NOT_FOUND, "INVALID_PLACEMENT"));
@@ -83,6 +91,10 @@ public class AdAdministrationService {
       if (current != enabled) {
         repository.setPlacement(placement, enabled, actor, now);
         repository.audit(null, placement, actor, enabled ? "PLACEMENT_ENABLED" : "PLACEMENT_DISABLED", now);
+      }
+      if (asked != null && asked != repository.audience(placement).orElse(Audience.ALL)) {
+        repository.setAudience(placement, asked, actor, now);
+        repository.audit(null, placement, actor, "PLACEMENT_AUDIENCE_" + asked.name(), now);
       }
       return repository.placements(now).stream().filter(p -> p.code() == placement).findFirst()
           .map(AdAdministrationService::view).orElseThrow();
@@ -309,7 +321,8 @@ public class AdAdministrationService {
   }
 
   private static AdPlacementView view(PlacementState p) {
-    return new AdPlacementView(p.code().name(), p.enabled(), p.updatedAt(), p.campaignsInForce());
+    return new AdPlacementView(p.code().name(), p.enabled(), p.audience().name(), p.updatedAt(),
+        p.campaignsInForce());
   }
 
   private static LocalDate date(String text) {

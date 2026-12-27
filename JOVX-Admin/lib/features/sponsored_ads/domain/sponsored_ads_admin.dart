@@ -2,7 +2,8 @@
 enum AdPlace {
   homeTop('HOME_TOP', 'الرئيسية'),
   partnersList('PARTNERS_LIST', 'الشركاء'),
-  storeTop('STORE_TOP', 'المتجر');
+  storeTop('STORE_TOP', 'المتجر'),
+  pointsTop('POINTS_TOP', 'النقاط');
 
   final String wire;
   final String label;
@@ -14,6 +15,23 @@ enum AdPlace {
     }
     return null;
   }
+}
+
+/// Who sees a place. Only the points place may be narrowed; the server decides.
+enum AdAudience {
+  all('ALL', 'الكل'),
+  holder('HOLDER', 'صاحب البطاقة'),
+  family('FAMILY', 'العائلة');
+
+  final String wire;
+  final String label;
+  const AdAudience(this.wire, this.label);
+
+  static AdAudience parse(String? value) => switch (value) {
+    'HOLDER' => holder,
+    'FAMILY' => family,
+    _ => all,
+  };
 }
 
 /// What a tap on the ad opens.
@@ -69,10 +87,13 @@ class AdPlaceSwitch {
   /// Campaigns that would show here while the place is on.
   final int campaignsInForce;
 
+  final AdAudience audience;
+
   const AdPlaceSwitch({
     required this.place,
     required this.enabled,
     required this.campaignsInForce,
+    this.audience = AdAudience.all,
   });
 }
 
@@ -182,7 +203,12 @@ class AdAdminException implements Exception {
 
 abstract interface class SponsoredAdsAdminRepository {
   Future<List<AdPlaceSwitch>> places();
-  Future<AdPlaceSwitch> setPlace(AdPlace place, {required bool enabled});
+  /// [audience] null keeps the stored one.
+  Future<AdPlaceSwitch> setPlace(
+    AdPlace place, {
+    required bool enabled,
+    AdAudience? audience,
+  });
 
   /// Every campaign, newest first.
   Future<List<AdCampaign>> campaigns();

@@ -7,7 +7,8 @@ part 'public_ads_placement.freezed.dart';
 enum PublicAdsPlacementValue {
   homeTop("HOME_TOP"),
   partnersList("PARTNERS_LIST"),
-  storeTop("STORE_TOP");
+  storeTop("STORE_TOP"),
+  pointsTop("POINTS_TOP");
 
   const PublicAdsPlacementValue(this.value);
   final String value;
@@ -23,6 +24,9 @@ sealed class PublicAdsPlacement {
   );
   static const storeTop = PublicAdsPlacementKnown(
     PublicAdsPlacementValue.storeTop,
+  );
+  static const pointsTop = PublicAdsPlacementKnown(
+    PublicAdsPlacementValue.pointsTop,
   );
   factory PublicAdsPlacement.fromJson(Object? json) {
     if (!(json is String)) {

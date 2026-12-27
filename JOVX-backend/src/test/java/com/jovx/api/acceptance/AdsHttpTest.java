@@ -1,5 +1,6 @@
 package com.jovx.api.acceptance;
 
+import com.jovx.api.ads.model.PointsBannerModels.Audience;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -81,6 +82,7 @@ class AdsHttpTest {
   final Map<UUID, Campaign> campaigns = new ConcurrentHashMap<>();
   final Map<Placement, Boolean> enabled = new EnumMap<>(Placement.class);
   final Set<UUID> receipts = ConcurrentHashMap.newKeySet();
+  final Map<Placement, Audience> audiences = new EnumMap<>(Placement.class);
 
   static TransactionTemplate noDatabaseTransactions() {
     return new TransactionTemplate(new AbstractPlatformTransactionManager() {
@@ -146,9 +148,12 @@ class AdsHttpTest {
   void anInMemoryAdStore() {
     for (var p : Placement.values()) enabled.put(p, true);
     when(repository.placements(any())).thenAnswer(i -> Arrays.stream(Placement.values())
-        .map(p -> new PlacementState(p, enabled.get(p), Instant.parse("2026-12-04T00:00:00Z"), 0)).toList());
+        .map(p -> new PlacementState(p, enabled.get(p), audiences.getOrDefault(p, Audience.ALL),
+            Instant.parse("2026-12-04T00:00:00Z"), 0)).toList());
     when(repository.lockPlacement(any())).thenAnswer(i -> Optional.of(enabled.get(i.<Placement>getArgument(0))));
     doAnswer(i -> enabled.put(i.getArgument(0), i.getArgument(1))).when(repository).setPlacement(any(), anyBoolean(), any(), any());
+    when(repository.audience(any())).thenAnswer(i -> Optional.ofNullable(audiences.get(i.<Placement>getArgument(0))));
+    doAnswer(i -> audiences.put(i.getArgument(0), i.getArgument(1))).when(repository).setAudience(any(), any(), any(), any());
     doAnswer(i -> campaigns.put(i.<Campaign>getArgument(0).id(), i.getArgument(0))).when(repository).insert(any());
     when(repository.campaign(any())).thenAnswer(i -> Optional.ofNullable(campaigns.get(i.<UUID>getArgument(0))));
     when(repository.lock(any())).thenAnswer(i -> Optional.ofNullable(campaigns.get(i.<UUID>getArgument(0))));
@@ -374,11 +379,28 @@ class AdsHttpTest {
   }
 
   @Test
+  void thePointsPlaceIsForMembersAndAdministrationChoosesWhichOfThem() throws Exception {
+    String member = "/api/v1/member/ads/points";
+    assertEquals(401, send("GET", member, null, null).statusCode());
+    assertEquals(403, send("GET", member, null, token("PARTNER")).statusCode());
+    assertEquals(200, send("GET", member, null, token("MEMBER")).statusCode());
+    assertEquals(200, send("GET", member, null, token("FAMILY_MEMBER")).statusCode());
+    var set = send("PUT", ADMIN + "/placements/POINTS_TOP", "{\"enabled\":true,\"audience\":\"HOLDER\"}",
+        token("ADMIN", "ads.manage"));
+    assertEquals(200, set.statusCode(), set.body());
+    assertEquals("HOLDER", JSON.readTree(set.body()).get("audience").asString());
+    var refused = send("PUT", ADMIN + "/placements/HOME_TOP", "{\"enabled\":true,\"audience\":\"HOLDER\"}",
+        token("ADMIN", "ads.manage"));
+    assertEquals(400, refused.statusCode(), refused.body());
+    assertEquals("INVALID_AD_AUDIENCE", JSON.readTree(refused.body()).get("code").asString());
+  }
+
+  @Test
   void aGrantedAdminSwitchesPlacesAndTheServiceRechecksThePermission() throws Exception {
     String access = token("ADMIN", "ads.manage");
     var list = send("GET", ADMIN + "/placements", null, access);
     assertEquals(200, list.statusCode(), list.body());
-    assertEquals(3, JSON.readTree(list.body()).size());
+    assertEquals(4, JSON.readTree(list.body()).size());
     var off = send("PUT", ADMIN + "/placements/STORE_TOP", "{\"enabled\":false}", access);
     assertEquals(200, off.statusCode(), off.body());
     assertTrue(off.body().contains("\"code\":\"STORE_TOP\",\"enabled\":false"), off.body());

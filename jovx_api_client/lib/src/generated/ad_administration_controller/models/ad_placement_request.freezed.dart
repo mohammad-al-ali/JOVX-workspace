@@ -27,20 +27,20 @@ $AdPlacementRequestCopyWith<AdPlacementRequest> get copyWith => _$AdPlacementReq
 @override
 bool operator ==(Object other) {
   final _this = this as AdPlacementRequest;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdPlacementRequest&&(identical(other.enabled, _this.enabled) || other.enabled == _this.enabled)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdPlacementRequest&&(identical(other.enabled, _this.enabled) || other.enabled == _this.enabled)&&(identical(other.audience, _this.audience) || other.audience == _this.audience)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
 }
 
 
 @override
 int get hashCode {
   final _this = this as AdPlacementRequest;
-  return Object.hash(runtimeType,_this.enabled,const DeepCollectionEquality().hash(_this.additionalProperties));
+  return Object.hash(runtimeType,_this.enabled,_this.audience,const DeepCollectionEquality().hash(_this.additionalProperties));
 }
 
 @override
 String toString() {
   final _this = this as AdPlacementRequest;
-  return 'AdPlacementRequest(enabled: ${_this.enabled}, additionalProperties: ${_this.additionalProperties})';
+  return 'AdPlacementRequest(enabled: ${_this.enabled}, audience: ${_this.audience}, additionalProperties: ${_this.additionalProperties})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $AdPlacementRequestCopyWith<$Res>  {
   factory $AdPlacementRequestCopyWith(AdPlacementRequest value, $Res Function(AdPlacementRequest) _then) = _$AdPlacementRequestCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(required: true, disallowNullValue: true) bool enabled,@JsonKey(readValue: AdPlacementRequest._extras, fromJson: AdPlacementRequest._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
+@JsonKey(required: true, disallowNullValue: true) bool enabled,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: AdPlacementRequest._read_audience, toJson: AdPlacementRequest._write_audience) AdPlacementRequestAudience? audience,@JsonKey(readValue: AdPlacementRequest._extras, fromJson: AdPlacementRequest._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
 });
 
 
@@ -68,10 +68,11 @@ class _$AdPlacementRequestCopyWithImpl<$Res>
 
 /// Create a copy of AdPlacementRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? enabled = null,Object? additionalProperties = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? enabled = null,Object? audience = freezed,Object? additionalProperties = null,}) {
   return _then(AdPlacementRequest(
 enabled: null == enabled ? _self.enabled : enabled // ignore: cast_nullable_to_non_nullable
-as bool,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
+as bool,audience: freezed == audience ? _self.audience : audience // ignore: cast_nullable_to_non_nullable
+as AdPlacementRequestAudience?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>,
   ));
 }

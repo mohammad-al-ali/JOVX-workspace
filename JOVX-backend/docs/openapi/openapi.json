@@ -6325,8 +6325,8 @@
     "/api/v1/admin/ads/placements/{code}" : {
       "put" : {
         "tags" : [ "ad-administration-controller" ],
-        "summary" : "Switch an ad place on or off",
-        "description" : "Off: the place answers no ads whatever its campaigns. Asking for the current state changes nothing. 400 INVALID_PLACEMENT.",
+        "summary" : "Switch an ad place on or off, and choose who sees the points place",
+        "description" : "Off: the place answers no ads whatever its campaigns. Asking for the current state changes nothing. audience is ALL (card holders and family members), HOLDER or FAMILY and only POINTS_TOP may be narrowed; left out, it stays as it is. 400 INVALID_PLACEMENT or INVALID_AD_AUDIENCE.",
         "operationId" : "setAdPlacement",
         "parameters" : [ {
           "name" : "code",
@@ -6491,7 +6491,7 @@
       "put" : {
         "tags" : [ "ad-administration-controller" ],
         "summary" : "Edit an ad campaign",
-        "description" : "Replaces every field except the image and the status. 404 AD_CAMPAIGN_NOT_FOUND; 409 AD_CAMPAIGN_ARCHIVED. title: 1-80 characters once trimmed, one line (400 INVALID_AD_TITLE); subtitle: optional, up to 160 (400 INVALID_AD_SUBTITLE); destinationType PARTNER or PRODUCT with destinationId, NONE without (400 INVALID_AD_DESTINATION); the partner or store product must exist (400 AD_DESTINATION_NOT_FOUND) and the partner not be terminated (409 AD_PARTNER_TERMINATED); placements: one or more of HOME_TOP, PARTNERS_LIST, STORE_TOP (400 INVALID_PLACEMENT); startsAt and endsAt are instants (UTC), endsAt after startsAt and after now, startsAt at most 366 days ahead (400 INVALID_AD_WINDOW, AD_WINDOW_ENDED), at most 366 days long (400 AD_WINDOW_TOO_LONG); priority 1-100, higher shown first.",
+        "description" : "Replaces every field except the image and the status. 404 AD_CAMPAIGN_NOT_FOUND; 409 AD_CAMPAIGN_ARCHIVED. title: 1-80 characters once trimmed, one line (400 INVALID_AD_TITLE); subtitle: optional, up to 160 (400 INVALID_AD_SUBTITLE); destinationType PARTNER or PRODUCT with destinationId, NONE without (400 INVALID_AD_DESTINATION); the partner or store product must exist (400 AD_DESTINATION_NOT_FOUND) and the partner not be terminated (409 AD_PARTNER_TERMINATED); placements: one or more of HOME_TOP, PARTNERS_LIST, STORE_TOP, POINTS_TOP (400 INVALID_PLACEMENT); startsAt and endsAt are instants (UTC), endsAt after startsAt and after now, startsAt at most 366 days ahead (400 INVALID_AD_WINDOW, AD_WINDOW_ENDED), at most 366 days long (400 AD_WINDOW_TOO_LONG); priority 1-100, higher shown first.",
         "operationId" : "updateAdCampaign",
         "parameters" : [ {
           "name" : "campaignId",
@@ -14395,7 +14395,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "HOME_TOP", "PARTNERS_LIST", "STORE_TOP" ]
+            "enum" : [ "HOME_TOP", "PARTNERS_LIST", "STORE_TOP", "POINTS_TOP" ]
           }
         }, {
           "name" : "offset",
@@ -14482,7 +14482,7 @@
       "post" : {
         "tags" : [ "ad-administration-controller" ],
         "summary" : "Create an ad campaign",
-        "description" : "Created ACTIVE but shown only once its image is uploaded. Retrying with the same requestId returns the campaign already created. title: 1-80 characters once trimmed, one line (400 INVALID_AD_TITLE); subtitle: optional, up to 160 (400 INVALID_AD_SUBTITLE); destinationType PARTNER or PRODUCT with destinationId, NONE without (400 INVALID_AD_DESTINATION); the partner or store product must exist (400 AD_DESTINATION_NOT_FOUND) and the partner not be terminated (409 AD_PARTNER_TERMINATED); placements: one or more of HOME_TOP, PARTNERS_LIST, STORE_TOP (400 INVALID_PLACEMENT); startsAt and endsAt are instants (UTC), endsAt after startsAt and after now, startsAt at most 366 days ahead (400 INVALID_AD_WINDOW, AD_WINDOW_ENDED), at most 366 days long (400 AD_WINDOW_TOO_LONG); priority 1-100, higher shown first.",
+        "description" : "Created ACTIVE but shown only once its image is uploaded. Retrying with the same requestId returns the campaign already created. title: 1-80 characters once trimmed, one line (400 INVALID_AD_TITLE); subtitle: optional, up to 160 (400 INVALID_AD_SUBTITLE); destinationType PARTNER or PRODUCT with destinationId, NONE without (400 INVALID_AD_DESTINATION); the partner or store product must exist (400 AD_DESTINATION_NOT_FOUND) and the partner not be terminated (409 AD_PARTNER_TERMINATED); placements: one or more of HOME_TOP, PARTNERS_LIST, STORE_TOP, POINTS_TOP (400 INVALID_PLACEMENT); startsAt and endsAt are instants (UTC), endsAt after startsAt and after now, startsAt at most 366 days ahead (400 INVALID_AD_WINDOW, AD_WINDOW_ENDED), at most 366 days long (400 AD_WINDOW_TOO_LONG); priority 1-100, higher shown first.",
         "operationId" : "createAdCampaign",
         "requestBody" : {
           "content" : {
@@ -17107,16 +17107,16 @@
       "get" : {
         "tags" : [ "public-ads-controller" ],
         "summary" : "Ads of one place in the member app",
-        "description" : "Public. Up to 5 ads in display order: higher priority first; equal priorities take daily turns (the same order for everyone during one Asia/Damascus day). HOME_TOP is shown as a carousel, the other places one at a time. items is empty when the place is switched off or has no campaign in force: the app then hides the place. A campaign is in force when it is active (not paused or archived), has its image and now is between startsAt (included) and endsAt (excluded). PARTNER ads give the store to open in destinationId and storeId; PRODUCT ads the product id and its store; an ad whose partner or product is no longer shown to members is left out. 400 INVALID_PLACEMENT for a missing or unknown place.",
+        "description" : "Public. Up to 5 ads in display order: higher priority first; equal priorities take daily turns (the same order for everyone during one Asia/Damascus day). HOME_TOP is shown as a carousel, the other places one at a time. items is empty when the place is switched off or has no campaign in force: the app then hides the place. A campaign is in force when it is active (not paused or archived), has its image and now is between startsAt (included) and endsAt (excluded). PARTNER ads give the store to open in destinationId and storeId; PRODUCT ads the product id and its store; an ad whose partner or product is no longer shown to members is left out. POINTS_TOP is always empty here: signed-in members read it from GET /api/v1/member/ads/points. 400 INVALID_PLACEMENT for a missing or unknown place.",
         "operationId" : "publicAds",
         "parameters" : [ {
           "name" : "placement",
           "in" : "query",
-          "description" : "HOME_TOP, PARTNERS_LIST or STORE_TOP",
+          "description" : "HOME_TOP, PARTNERS_LIST, STORE_TOP or POINTS_TOP",
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "HOME_TOP", "PARTNERS_LIST", "STORE_TOP" ]
+            "enum" : [ "HOME_TOP", "PARTNERS_LIST", "STORE_TOP", "POINTS_TOP" ]
           }
         } ],
         "responses" : {
@@ -19606,6 +19606,76 @@
                   "items" : {
                     "$ref" : "#/components/schemas/SaleView"
                   }
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/member/ads/points" : {
+      "get" : {
+        "tags" : [ "member-ads-controller" ],
+        "summary" : "Ads of the points page and the points store",
+        "description" : "The ads of POINTS_TOP, chosen and ordered as GET /api/v1/public/ads does it. items is empty when the place is switched off, has no campaign in force, or administration shows it only to the other kind of account (card holders or family members). Views and clicks are reported to POST /api/v1/public/ads/events.",
+        "operationId" : "memberPointsAds",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicAdList"
                 }
               }
             }
@@ -23736,6 +23806,12 @@
         "properties" : {
           "enabled" : {
             "type" : "boolean"
+          },
+          "audience" : {
+            "type" : "string",
+            "enum" : [ "ALL", "HOLDER", "FAMILY" ],
+            "maxLength" : 16,
+            "minLength" : 0
           }
         },
         "required" : [ "enabled" ]
@@ -23745,10 +23821,14 @@
         "properties" : {
           "code" : {
             "type" : "string",
-            "enum" : [ "HOME_TOP", "PARTNERS_LIST", "STORE_TOP" ]
+            "enum" : [ "HOME_TOP", "PARTNERS_LIST", "STORE_TOP", "POINTS_TOP" ]
           },
           "enabled" : {
             "type" : "boolean"
+          },
+          "audience" : {
+            "type" : "string",
+            "enum" : [ "ALL", "HOLDER", "FAMILY" ]
           },
           "updatedAt" : {
             "type" : "string",
@@ -23791,7 +23871,7 @@
               "maxLength" : 32,
               "minLength" : 0
             },
-            "maxItems" : 3,
+            "maxItems" : 4,
             "minItems" : 1
           },
           "startsAt" : {
@@ -23968,7 +24048,7 @@
           },
           "placement" : {
             "type" : "string",
-            "enum" : [ "HOME_TOP", "PARTNERS_LIST", "STORE_TOP" ],
+            "enum" : [ "HOME_TOP", "PARTNERS_LIST", "STORE_TOP", "POINTS_TOP" ],
             "maxLength" : 32,
             "minLength" : 0
           },
@@ -26144,7 +26224,7 @@
               "maxLength" : 32,
               "minLength" : 0
             },
-            "maxItems" : 3,
+            "maxItems" : 4,
             "minItems" : 1
           },
           "startsAt" : {
@@ -26965,7 +27045,7 @@
           },
           "placement" : {
             "type" : "string",
-            "enum" : [ "HOME_TOP", "PARTNERS_LIST", "STORE_TOP" ]
+            "enum" : [ "HOME_TOP", "PARTNERS_LIST", "STORE_TOP", "POINTS_TOP" ]
           },
           "title" : {
             "type" : "string"
@@ -28847,7 +28927,7 @@
           },
           "placement" : {
             "type" : "string",
-            "enum" : [ "HOME_TOP", "PARTNERS_LIST", "STORE_TOP" ]
+            "enum" : [ "HOME_TOP", "PARTNERS_LIST", "STORE_TOP", "POINTS_TOP" ]
           },
           "views" : {
             "type" : "integer",
@@ -28865,7 +28945,7 @@
         "properties" : {
           "placement" : {
             "type" : "string",
-            "enum" : [ "HOME_TOP", "PARTNERS_LIST", "STORE_TOP" ]
+            "enum" : [ "HOME_TOP", "PARTNERS_LIST", "STORE_TOP", "POINTS_TOP" ]
           },
           "views" : {
             "type" : "integer",

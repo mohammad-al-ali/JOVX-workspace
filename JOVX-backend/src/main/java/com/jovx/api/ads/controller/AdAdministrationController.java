@@ -30,7 +30,7 @@ public class AdAdministrationController {
       + " subtitle: optional, up to 160 (400 INVALID_AD_SUBTITLE); destinationType PARTNER or PRODUCT with"
       + " destinationId, NONE without (400 INVALID_AD_DESTINATION); the partner or store product must exist (400"
       + " AD_DESTINATION_NOT_FOUND) and the partner not be terminated (409 AD_PARTNER_TERMINATED); placements: one"
-      + " or more of HOME_TOP, PARTNERS_LIST, STORE_TOP (400 INVALID_PLACEMENT); startsAt and endsAt are instants"
+      + " or more of HOME_TOP, PARTNERS_LIST, STORE_TOP, POINTS_TOP (400 INVALID_PLACEMENT); startsAt and endsAt are instants"
       + " (UTC), endsAt after startsAt and after now, startsAt at most 366 days ahead (400 INVALID_AD_WINDOW,"
       + " AD_WINDOW_ENDED), at most 366 days long (400 AD_WINDOW_TOO_LONG); priority 1-100, higher shown first.";
   private final AdAdministrationService ads;
@@ -47,12 +47,13 @@ public class AdAdministrationController {
   }
 
   @PutMapping("/api/v1/admin/ads/placements/{code}")
-  @Operation(operationId = "setAdPlacement", summary = "Switch an ad place on or off",
+  @Operation(operationId = "setAdPlacement", summary = "Switch an ad place on or off, and choose who sees the points place",
       description = "Off: the place answers no ads whatever its campaigns. Asking for the current state changes"
-          + " nothing. 400 INVALID_PLACEMENT.")
+          + " nothing. audience is ALL (card holders and family members), HOLDER or FAMILY and only POINTS_TOP may"
+          + " be narrowed; left out, it stays as it is. 400 INVALID_PLACEMENT or INVALID_AD_AUDIENCE.")
   public AdPlacementView setAdPlacement(
       JwtAuthenticationToken actor, @PathVariable String code, @Valid @RequestBody AdPlacementRequest body) {
-    return ads.setPlacement(id(actor), sid(actor), code, body.enabled());
+    return ads.setPlacement(id(actor), sid(actor), code, body.enabled(), body.audience());
   }
 
   @GetMapping("/api/v1/admin/ads/campaigns")
@@ -63,7 +64,7 @@ public class AdAdministrationController {
       JwtAuthenticationToken actor,
       @Parameter(schema = @Schema(allowableValues = {"ACTIVE", "PAUSED", "ARCHIVED"}))
       @RequestParam(required = false) String status,
-      @Parameter(schema = @Schema(allowableValues = {"HOME_TOP", "PARTNERS_LIST", "STORE_TOP"}))
+      @Parameter(schema = @Schema(allowableValues = {"HOME_TOP", "PARTNERS_LIST", "STORE_TOP", "POINTS_TOP"}))
       @RequestParam(required = false) String placement,
       @Parameter(description = "0 to 10000 (default 0)") @RequestParam(required = false) Integer offset,
       @Parameter(description = "1 to 100 (default 20)") @RequestParam(required = false) Integer limit) {

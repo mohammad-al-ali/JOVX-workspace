@@ -1,5 +1,6 @@
 package com.jovx.api.ads.model;
 
+import com.jovx.api.ads.model.PointsBannerModels.Audience;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
@@ -15,7 +16,9 @@ public final class AdModels {
     /** Partners page, between partner cards: one at a time. */
     PARTNERS_LIST,
     /** Store page, top: one at a time. */
-    STORE_TOP;
+    STORE_TOP,
+    /** The points page and the points store, top: one at a time (owner, 2026-12-27). */
+    POINTS_TOP;
 
     /** Empty for null, blank or unknown text; exact upper-case names only. */
     public static Optional<Placement> parse(String text) {
@@ -93,7 +96,9 @@ public final class AdModels {
       Instant endsAt,
       int priority) {}
 
-  public record PlacementState(Placement code, boolean enabled, Instant updatedAt, int campaignsInForce) {}
+  /** audience is ALL for every place but {@link Placement#POINTS_TOP}, the only one that may narrow it. */
+  public record PlacementState(Placement code, boolean enabled, Audience audience, Instant updatedAt,
+      int campaignsInForce) {}
 
   /** Counts of one campaign in one place on one Damascus day. */
   public record DailyCount(LocalDate day, Placement placement, long views, long clicks) {}

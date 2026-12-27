@@ -1,6 +1,7 @@
 package com.jovx.api.ads.repository;
 
 import com.jovx.api.ads.model.AdModels.*;
+import com.jovx.api.ads.model.PointsBannerModels.Audience;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -32,11 +33,11 @@ public class AdsRepository {
   /** Every place with the number of its campaigns in force at {@code now} (image set, active, inside the window). */
   public List<PlacementState> placements(Instant now) {
     return jdbc.query(
-        "SELECT p.code,p.enabled,p.updated_at,(SELECT count(*) FROM ad_campaign_placements x"
+        "SELECT p.code,p.enabled,p.audience,p.updated_at,(SELECT count(*) FROM ad_campaign_placements x"
             + " JOIN ad_campaigns c ON c.id=x.campaign_id WHERE x.placement=p.code AND c.status='ACTIVE'"
             + " AND c.image_key IS NOT NULL AND c.starts_at<=? AND c.ends_at>?) FROM ad_placements p ORDER BY p.code",
         (r, i) -> new PlacementState(Placement.valueOf(r.getString(1)), r.getBoolean(2),
-            r.getTimestamp(3).toInstant(), r.getInt(4)),
+            Audience.valueOf(r.getString(3)), r.getTimestamp(4).toInstant(), r.getInt(5)),
         ts(now), ts(now));
   }
 
@@ -49,6 +50,17 @@ public class AdsRepository {
   public void setPlacement(Placement placement, boolean enabled, UUID actor, Instant now) {
     jdbc.update("UPDATE ad_placements SET enabled=?,updated_at=?,updated_by=? WHERE code=?",
         enabled, ts(now), actor.toString(), placement.name());
+  }
+
+  /** Who sees the place; empty only if the seed rows are missing. */
+  public Optional<Audience> audience(Placement placement) {
+    return jdbc.query("SELECT audience FROM ad_placements WHERE code=?",
+        (r, i) -> Audience.valueOf(r.getString(1)), placement.name()).stream().findFirst();
+  }
+
+  public void setAudience(Placement placement, Audience audience, UUID actor, Instant now) {
+    jdbc.update("UPDATE ad_placements SET audience=?,updated_at=?,updated_by=? WHERE code=?",
+        audience.name(), ts(now), actor.toString(), placement.name());
   }
 
   // ---- campaigns ----

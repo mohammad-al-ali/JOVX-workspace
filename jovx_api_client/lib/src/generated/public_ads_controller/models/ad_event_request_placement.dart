@@ -7,7 +7,8 @@ part 'ad_event_request_placement.freezed.dart';
 enum AdEventRequestPlacementValue {
   homeTop("HOME_TOP"),
   partnersList("PARTNERS_LIST"),
-  storeTop("STORE_TOP");
+  storeTop("STORE_TOP"),
+  pointsTop("POINTS_TOP");
 
   const AdEventRequestPlacementValue(this.value);
   final String value;
@@ -23,6 +24,9 @@ sealed class AdEventRequestPlacement {
   );
   static const storeTop = AdEventRequestPlacementKnown(
     AdEventRequestPlacementValue.storeTop,
+  );
+  static const pointsTop = AdEventRequestPlacementKnown(
+    AdEventRequestPlacementValue.pointsTop,
   );
   factory AdEventRequestPlacement.fromJson(Object? json) {
     if (!(json is String)) {

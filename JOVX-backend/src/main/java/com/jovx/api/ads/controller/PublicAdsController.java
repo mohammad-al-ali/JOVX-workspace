@@ -37,13 +37,14 @@ public class PublicAdsController {
           + " app then hides the place. A campaign is in force when it is active (not paused or archived), has its"
           + " image and now is between startsAt (included) and endsAt (excluded). PARTNER ads give the store to open"
           + " in destinationId and storeId; PRODUCT ads the product id and its store; an ad whose partner or product"
-          + " is no longer shown to members is left out. 400 INVALID_PLACEMENT for a missing or unknown place.")
+          + " is no longer shown to members is left out. POINTS_TOP is always empty here: signed-in members read it"
+          + " from GET /api/v1/member/ads/points. 400 INVALID_PLACEMENT for a missing or unknown place.")
   @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
   @ApiResponse(responseCode = "400", description = "INVALID_PLACEMENT",
       content = @Content(mediaType = "application/json", schema = @Schema(ref = API_ERROR)))
   public PublicAdList publicAds(
-      @Parameter(description = "HOME_TOP, PARTNERS_LIST or STORE_TOP",
-          schema = @Schema(allowableValues = {"HOME_TOP", "PARTNERS_LIST", "STORE_TOP"}))
+      @Parameter(description = "HOME_TOP, PARTNERS_LIST, STORE_TOP or POINTS_TOP",
+          schema = @Schema(allowableValues = {"HOME_TOP", "PARTNERS_LIST", "STORE_TOP", "POINTS_TOP"}))
       @RequestParam(required = false) String placement) {
     return ads.ads(placement);
   }

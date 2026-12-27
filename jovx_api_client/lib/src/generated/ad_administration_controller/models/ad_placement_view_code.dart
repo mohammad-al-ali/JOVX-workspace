@@ -7,7 +7,8 @@ part 'ad_placement_view_code.freezed.dart';
 enum AdPlacementViewCodeValue {
   homeTop("HOME_TOP"),
   partnersList("PARTNERS_LIST"),
-  storeTop("STORE_TOP");
+  storeTop("STORE_TOP"),
+  pointsTop("POINTS_TOP");
 
   const AdPlacementViewCodeValue(this.value);
   final String value;
@@ -23,6 +24,9 @@ sealed class AdPlacementViewCode {
   );
   static const storeTop = AdPlacementViewCodeKnown(
     AdPlacementViewCodeValue.storeTop,
+  );
+  static const pointsTop = AdPlacementViewCodeKnown(
+    AdPlacementViewCodeValue.pointsTop,
   );
   factory AdPlacementViewCode.fromJson(Object? json) {
     if (!(json is String)) {

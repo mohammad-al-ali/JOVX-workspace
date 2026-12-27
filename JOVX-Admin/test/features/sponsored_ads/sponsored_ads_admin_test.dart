@@ -103,13 +103,24 @@ class _Repo implements SponsoredAdsAdminRepository {
   final created = <AdCampaignDraft>[];
   final uploaded = <(String, String)>[];
   final switched = <(AdPlace, bool)>[];
+  final audiences = <AdAudience>[];
 
   @override
   Future<List<AdPlaceSwitch>> places() async => placeList;
   @override
-  Future<AdPlaceSwitch> setPlace(AdPlace place, {required bool enabled}) async {
+  Future<AdPlaceSwitch> setPlace(
+    AdPlace place, {
+    required bool enabled,
+    AdAudience? audience,
+  }) async {
     switched.add((place, enabled));
-    return AdPlaceSwitch(place: place, enabled: enabled, campaignsInForce: 0);
+    if (audience != null) audiences.add(audience);
+    return AdPlaceSwitch(
+      place: place,
+      enabled: enabled,
+      campaignsInForce: 0,
+      audience: audience ?? AdAudience.all,
+    );
   }
 
   @override
@@ -297,6 +308,20 @@ void main() {
       await tester.pumpAndSettle();
       return repo;
     }
+
+    testWidgets('chooses who sees the points place, and only that place', (tester) async {
+      final repo = await pump(tester);
+      expect(find.text('من يرى إعلان النقاط؟'), findsOneWidget);
+      expect(find.byKey(const ValueKey('ads-audience-ALL')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('ads-audience-FAMILY')));
+      await tester.pumpAndSettle();
+      expect(repo.switched, [(AdPlace.pointsTop, true)]);
+      expect(repo.audiences, [AdAudience.family]);
+      final chip = tester.widget<ChoiceChip>(
+        find.byKey(const ValueKey('ads-audience-FAMILY')),
+      );
+      expect(chip.selected, isTrue);
+    });
 
     testWidgets('shows the place switches, the campaign and its counts', (tester) async {
       final repo = await pump(tester);

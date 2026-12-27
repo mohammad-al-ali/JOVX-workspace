@@ -7,7 +7,8 @@ part 'ad_day_count_placement.freezed.dart';
 enum AdDayCountPlacementValue {
   homeTop("HOME_TOP"),
   partnersList("PARTNERS_LIST"),
-  storeTop("STORE_TOP");
+  storeTop("STORE_TOP"),
+  pointsTop("POINTS_TOP");
 
   const AdDayCountPlacementValue(this.value);
   final String value;
@@ -23,6 +24,9 @@ sealed class AdDayCountPlacement {
   );
   static const storeTop = AdDayCountPlacementKnown(
     AdDayCountPlacementValue.storeTop,
+  );
+  static const pointsTop = AdDayCountPlacementKnown(
+    AdDayCountPlacementValue.pointsTop,
   );
   factory AdDayCountPlacement.fromJson(Object? json) {
     if (!(json is String)) {

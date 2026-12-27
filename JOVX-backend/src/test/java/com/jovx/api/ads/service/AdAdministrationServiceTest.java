@@ -1,5 +1,6 @@
 package com.jovx.api.ads.service;
 
+import com.jovx.api.ads.model.PointsBannerModels.Audience;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -122,7 +123,7 @@ class AdAdministrationServiceTest {
     doThrow(new DomainException(Kind.FORBIDDEN, "FORBIDDEN")).when(admin).require(actor, session, "ads.manage");
     fails(Kind.FORBIDDEN, "FORBIDDEN", this::created);
     fails(Kind.FORBIDDEN, "FORBIDDEN", () -> service.placements(actor, session));
-    fails(Kind.FORBIDDEN, "FORBIDDEN", () -> service.setPlacement(actor, session, "HOME_TOP", false));
+    fails(Kind.FORBIDDEN, "FORBIDDEN", () -> service.setPlacement(actor, session, "HOME_TOP", false, null));
     fails(Kind.FORBIDDEN, "FORBIDDEN", () -> service.stats(actor, session, UUID.randomUUID(), null, null));
     verifyNoInteractions(repository);
   }
@@ -223,15 +224,32 @@ class AdAdministrationServiceTest {
   @Test
   void aPlaceSwitchIsIdempotentAndAudited() {
     when(repository.lockPlacement(Placement.STORE_TOP)).thenReturn(Optional.of(true), Optional.of(false));
-    when(repository.placements(NOW)).thenReturn(List.of(new PlacementState(Placement.STORE_TOP, false, NOW, 2)));
-    var view = service.setPlacement(actor, session, "STORE_TOP", false);
+    when(repository.placements(NOW)).thenReturn(List.of(new PlacementState(Placement.STORE_TOP, false, Audience.ALL, NOW, 2)));
+    var view = service.setPlacement(actor, session, "STORE_TOP", false, null);
     assertEquals("STORE_TOP", view.code());
     assertFalse(view.enabled());
     assertEquals(2, view.campaignsInForce());
-    service.setPlacement(actor, session, "STORE_TOP", false);
+    service.setPlacement(actor, session, "STORE_TOP", false, null);
     verify(repository, times(1)).setPlacement(Placement.STORE_TOP, false, actor, NOW);
     verify(repository, times(1)).audit(null, Placement.STORE_TOP, actor, "PLACEMENT_DISABLED", NOW);
-    fails(Kind.INVALID, "INVALID_PLACEMENT", () -> service.setPlacement(actor, session, "CITY_TOP", true));
+    fails(Kind.INVALID, "INVALID_PLACEMENT", () -> service.setPlacement(actor, session, "CITY_TOP", true, null));
+  }
+
+  @Test
+  void onlyThePointsPlaceMayBeNarrowedAndTheChoiceIsAudited() {
+    when(repository.lockPlacement(any())).thenReturn(Optional.of(true));
+    when(repository.audience(Placement.POINTS_TOP)).thenReturn(Optional.of(Audience.ALL), Optional.of(Audience.FAMILY));
+    when(repository.placements(NOW))
+        .thenReturn(List.of(new PlacementState(Placement.POINTS_TOP, true, Audience.FAMILY, NOW, 0)));
+    assertEquals("FAMILY", service.setPlacement(actor, session, "POINTS_TOP", true, "FAMILY").audience());
+    service.setPlacement(actor, session, "POINTS_TOP", true, "FAMILY");
+    verify(repository, times(1)).setAudience(Placement.POINTS_TOP, Audience.FAMILY, actor, NOW);
+    verify(repository, times(1)).audit(null, Placement.POINTS_TOP, actor, "PLACEMENT_AUDIENCE_FAMILY", NOW);
+    fails(Kind.INVALID, "INVALID_AD_AUDIENCE",
+        () -> service.setPlacement(actor, session, "HOME_TOP", true, "HOLDER"));
+    fails(Kind.INVALID, "INVALID_AD_AUDIENCE",
+        () -> service.setPlacement(actor, session, "POINTS_TOP", true, "GUEST"));
+    verify(repository, times(1)).setAudience(any(), any(), any(), any());
   }
 
   @Test

@@ -17,8 +17,8 @@ import '../data/api_points_store_repository.dart';
 import '../domain/points_store_repository.dart';
 import '../../get_card/domain/get_card_contact.dart';
 import '../../get_card/presentation/get_card_sheet.dart' show OpenWhatsApp;
-import '../../points_banner/domain/points_banner.dart';
-import '../../points_banner/presentation/points_banner_slot.dart';
+import '../../ads/domain/sponsored_ads.dart';
+import '../../ads/presentation/points_ad_slot.dart';
 import 'my_reservations_screen.dart';
 import 'points_store_controller.dart';
 import 'points_store_widgets.dart';
@@ -33,7 +33,7 @@ class PointsStoreScreen extends StatefulWidget {
     required this.controller,
     this.repository,
     this.store,
-    this.bannerRepository,
+    this.adsRepository,
     this.cardContact,
     this.openWhatsApp,
   });
@@ -47,7 +47,7 @@ class PointsStoreScreen extends StatefulWidget {
   final PointsStoreController? store;
 
   /// Data sources of the banner under the balance card; the real ones when null.
-  final PointsBannerRepository? bannerRepository;
+  final SponsoredAdsRepository? adsRepository;
   final CardContactRepository? cardContact;
   final OpenWhatsApp? openWhatsApp;
 
@@ -283,10 +283,11 @@ class _PointsStoreScreenState extends State<PointsStoreScreen> {
         // A visitor has no balance to show.
         if (audience != PointsStoreAudience.visitor) _balanceCard(audience),
         if (audience != PointsStoreAudience.visitor)
-          PointsBannerSlot(
+          PointsAdSlot(
             familyMember: audience == PointsStoreAudience.family,
+            controller: widget.controller,
             refreshes: _refreshes,
-            repository: widget.bannerRepository,
+            repository: widget.adsRepository,
             cardContact: widget.cardContact,
             openWhatsApp: widget.openWhatsApp,
           ),
