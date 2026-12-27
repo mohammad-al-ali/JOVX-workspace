@@ -2,6 +2,7 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'free_line_request.dart';
 import 'line_request.dart';
 import 'sale_request_kind.dart';
 
@@ -51,6 +52,9 @@ class const SaleRequest({
   )
   final int? points,
 
+  @JsonKey(disallowNullValue: true, includeIfNull: false)
+  final List<FreeLineRequest>? freeLines,
+
   @JsonKey(
     readValue: SaleRequest._extras,
     fromJson: SaleRequest._readExtras,
@@ -66,6 +70,7 @@ class const SaleRequest({
     "grossAmount",
     "discountPercent",
     "points",
+    "freeLines",
   };
 
   factory SaleRequest.fromJson(Map<String, Object?> json) =>
@@ -80,7 +85,7 @@ class const SaleRequest({
   static int? _read_points(Object? value) =>
       value == null ? null : value as int;
   static Object? _write_points(int? value) => value;
-  static Object? _extras(Map map, String _) => {
+  static Object? _extras(Map<Object?, Object?> map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,
   };

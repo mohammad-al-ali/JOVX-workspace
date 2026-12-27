@@ -10,7 +10,9 @@ import com.jovx.api.partners.api.PartnerTier;
 import com.jovx.api.common.DomainException.Kind;
 import com.jovx.api.membership.api.MemberScans;
 import com.jovx.api.membership.api.MemberScans.ScannedMember;
+import com.jovx.api.partners.api.PartnerLookup.PartnerRef;
 import com.jovx.api.points.api.PointsCredits;
+import com.jovx.api.sales.dto.CartDtos.CartLineView;
 import com.jovx.api.sales.dto.SalesDtos.*;
 import com.jovx.api.sales.model.SalesModels.*;
 import com.jovx.api.sales.repository.SalesRepository;
@@ -43,16 +45,17 @@ public class SaleService {
   private final PointsCredits points;
   private final SaleViews views;
   private final SaleEvents events;
+  private final CartService carts;
   private final TransactionTemplate tx;
   private final Clock clock;
 
   public SaleService(
       SalesRepository repository, Sellers sellers, MemberScans scans, ProductSales products, WalletDebits wallets,
-      PointsCredits points, SaleViews views, SaleEvents events,
+      PointsCredits points, SaleViews views, SaleEvents events, CartService carts,
       @Qualifier("salesTransactions") TransactionTemplate tx, Clock clock) {
     this.repository = repository; this.sellers = sellers; this.scans = scans; this.products = products;
-    this.wallets = wallets; this.points = points; this.views = views; this.events = events; this.tx = tx;
-    this.clock = clock;
+    this.wallets = wallets; this.points = points; this.views = views; this.events = events; this.carts = carts;
+    this.tx = tx; this.clock = clock;
   }
 
   public SalesContext context(UUID actor, UUID sid, String role) {
@@ -95,15 +98,25 @@ public class SaleService {
       var scan = new Scan(UUID.randomUUID(), seller.partner().id(), store.id(), member.memberAccount(), member.cardId(),
           qr ? ScanMethod.QR : ScanMethod.CARD, actor, now, now.plus(SCAN_WINDOW), null, member.presentedBy());
       repository.insertScan(scan);
+      List<CartLineView> cart = seller.may(SELL)
+          ? carts.forSale(cartOwner(scan), store.id()) : List.of();
       return new ScanView(scan.id(), store.id(), scan.expiresAt(), views.member(member),
-          seller.partner().minimumDiscountPercent());
+          seller.partner().minimumDiscountPercent(), cart);
     });
   }
 
   public SaleView sell(UUID actor, UUID sid, String role, SaleRequest r) {
     return tx.execute(s -> {
       var seller = sellers.of(actor, sid, role);
-      seller.require(r.kind() == SaleKind.FREE ? FREE : SELL);
+      // An itemised invoice needs each permission only for the kind of line it carries.
+      boolean hasProducts = r.lines() != null && !r.lines().isEmpty();
+      boolean hasFreeLines = r.freeLines() != null && !r.freeLines().isEmpty();
+      if (r.kind() == SaleKind.FREE) seller.require(FREE);
+      else {
+        if (hasProducts || !hasFreeLines) seller.require(SELL);
+        if (hasFreeLines) seller.require(FREE);
+      }
+      if (r.kind() == SaleKind.FREE && hasFreeLines) throw fail(Kind.INVALID, "INVALID_SALE_LINES");
       String digest = digest(r);
       repository.lockRequest(r.requestId());
       var earlier = repository.byRequest(r.requestId());
@@ -132,26 +145,24 @@ public class SaleService {
       long gross, net, total;
       BigDecimal percent = null;
       if (r.kind() == SaleKind.PRODUCTS) {
-        lines.addAll(productLines(r.lines(), scan.storeId(), seller.partner().tier(), warnings));
+        if (hasProducts || !hasFreeLines)
+          lines.addAll(productLines(r.lines(), scan.storeId(), seller.partner().tier(), warnings));
+        if (hasFreeLines) addFreeLines(lines, r.freeLines(), seller.partner());
         gross = lines.stream().mapToLong(SaleLine::gross).sum();
+        if (gross > MAX_AMOUNT) throw fail(Kind.INVALID, "INVALID_AMOUNT");
         net = lines.stream().mapToLong(SaleLine::net).sum();
         total = lines.stream().mapToLong(SaleLine::points).sum();
       } else {
-        var minimum = seller.partner().minimumDiscountPercent();
-        gross = r.grossAmount() == null ? 0 : r.grossAmount();
-        if (gross <= 0 || gross > MAX_AMOUNT) throw fail(Kind.INVALID, "INVALID_AMOUNT");
-        percent = r.discountPercent() == null ? minimum : r.discountPercent().stripTrailingZeros();
-        if (percent.scale() < 0) percent = percent.setScale(0);
-        if (!Rules.validDiscount(percent, minimum)) throw fail(Kind.INVALID, "DISCOUNT_BELOW_MINIMUM");
-        net = gross - Rules.discount(gross, percent);
-        // The tier raises the minimum; null means exactly that minimum (owner decision 2026-12-01).
-        long minimumPoints = seller.partner().tier().minimumPoints(gross);
-        total = r.points() == null ? minimumPoints : r.points();
-        if (total < minimumPoints) throw fail(Kind.INVALID, "POINTS_BELOW_MINIMUM");
+        var price = freePrice(r.grossAmount(), r.discountPercent(), r.points(), seller.partner());
+        gross = price.gross();
+        percent = price.percent();
+        net = price.net();
+        total = price.points();
       }
       if (!wallets.debitSalePoints(seller.partner().id(), total, saleId, actor, now))
         throw fail(Kind.CONFLICT, "INSUFFICIENT_WALLET_BALANCE");
-      for (var l : lines) products.takeStock(l.productId(), l.quantity(), now);
+      for (var l : lines)
+        if (l.productId() != null) products.takeStock(l.productId(), l.quantity(), now);
       // Always the card holder: a family account that buys earns no points (owner decision 2026-11-29).
       points.credit(scan.memberAccount(), total, POINTS_KIND, saleId, now);
       var sale = new Sale(saleId, r.requestId(), digest, seller.partner().id(), scan.storeId(), scan.memberAccount(),
@@ -159,6 +170,7 @@ public class SaleService {
           SaleStatus.COMPLETED, null, scan.buyer(), seller.partner().tier().featured() ? seller.partner().tier().name() : null);
       repository.insertSale(sale, lines);
       repository.consumeScan(scan.id(), now);
+      carts.clear(cartOwner(scan), scan.storeId());
       events.saleCompleted(sale);
       return views.sale(sale, lines).withStockWarnings(warnings);
     });
@@ -195,6 +207,36 @@ public class SaleService {
     return lines;
   }
 
+  private record FreePrice(long gross, BigDecimal percent, long net, long points) {}
+
+  /** One amount without a product: the partner's minimum discount and tier points, or more. */
+  private static FreePrice freePrice(Long grossAmount, BigDecimal discountPercent, Long points, PartnerRef partner) {
+    var minimum = partner.minimumDiscountPercent();
+    long gross = grossAmount == null ? 0 : grossAmount;
+    if (gross <= 0 || gross > MAX_AMOUNT) throw fail(Kind.INVALID, "INVALID_AMOUNT");
+    var percent = discountPercent == null ? minimum : discountPercent.stripTrailingZeros();
+    if (percent.scale() < 0) percent = percent.setScale(0);
+    if (!Rules.validDiscount(percent, minimum)) throw fail(Kind.INVALID, "DISCOUNT_BELOW_MINIMUM");
+    // The tier raises the minimum; null means exactly that minimum (owner decision 2026-12-01).
+    long minimumPoints = partner.tier().minimumPoints(gross);
+    long given = points == null ? minimumPoints : points;
+    if (given < minimumPoints) throw fail(Kind.INVALID, "POINTS_BELOW_MINIMUM");
+    return new FreePrice(gross, percent, gross - Rules.discount(gross, percent), given);
+  }
+
+  private static void addFreeLines(List<SaleLine> lines, List<FreeLineRequest> requested, PartnerRef partner) {
+    if (lines.size() + requested.size() > MAX_LINES) throw fail(Kind.INVALID, "INVALID_SALE_LINES");
+    for (var f : requested) {
+      var price = freePrice(f.grossAmount(), f.discountPercent(), f.points(), partner);
+      lines.add(new SaleLine(lines.size() + 1, null, f.name().strip(), price.gross(), price.net(), price.points(), 1));
+    }
+  }
+
+  /** The cart of the account that showed the code: a family account's own, else the card holder's. */
+  private static UUID cartOwner(Scan scan) {
+    return scan.buyer() != null ? scan.buyer() : scan.memberAccount();
+  }
+
   /** Decisions 50, 55: an ended membership or a stopped card cannot buy. */
   private static void requireCanBuy(ScannedMember m) {
     if (!m.termActive()) throw fail(Kind.CONFLICT, "MEMBERSHIP_EXPIRED");
@@ -204,13 +246,20 @@ public class SaleService {
   /** Same requestId with different content is refused instead of returning another sale. */
   static String digest(SaleRequest r) {
     var text = new StringBuilder(r.kind().name()).append('|').append(r.scanId());
-    if (r.kind() == SaleKind.PRODUCTS && r.lines() != null)
-      r.lines().stream().sorted(Comparator.comparing(LineRequest::productId))
-          .forEach(l -> text.append('|').append(l.productId()).append(':').append(l.quantity()));
-    else
+    if (r.kind() == SaleKind.PRODUCTS) {
+      if (r.lines() != null)
+        r.lines().stream().sorted(Comparator.comparing(LineRequest::productId))
+            .forEach(l -> text.append('|').append(l.productId()).append(':').append(l.quantity()));
+    } else
       text.append('|').append(r.grossAmount()).append('|')
           .append(r.discountPercent() == null ? "" : r.discountPercent().stripTrailingZeros().toPlainString())
           .append('|').append(r.points());
+    // Names are length-prefixed: a name is free text and may hold the separators.
+    if (r.freeLines() != null)
+      r.freeLines().forEach(f -> text.append("|F").append(f.name().length()).append('~').append(f.name())
+          .append(':').append(f.grossAmount()).append(':')
+          .append(f.discountPercent() == null ? "" : f.discountPercent().stripTrailingZeros().toPlainString())
+          .append(':').append(f.points()));
     try {
       return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.toString().getBytes(StandardCharsets.UTF_8)));
     } catch (java.security.NoSuchAlgorithmException ex) {

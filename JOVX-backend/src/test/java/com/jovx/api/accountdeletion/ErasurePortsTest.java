@@ -19,6 +19,7 @@ import com.jovx.api.notifications.repository.NotificationRepository;
 import com.jovx.api.notifications.service.NotificationService;
 import com.jovx.api.points.repository.PointsRepository;
 import com.jovx.api.points.service.PointsCreditService;
+import com.jovx.api.sales.repository.CartRepository;
 import com.jovx.api.sales.repository.SalesRepository;
 import com.jovx.api.sales.service.SalesErasureService;
 import com.jovx.api.security.api.ActorAccess;
@@ -165,7 +166,9 @@ class ErasurePortsTest {
   @Test
   void salesClosesOpenCancellationsAndRemovesTheirReasonsInOneStep() {
     var repository = mock(SalesRepository.class);
-    new SalesErasureService(repository).eraseMember(member, NOW);
+    var carts = mock(CartRepository.class);
+    new SalesErasureService(repository, carts).eraseMember(member, NOW);
+    verify(carts).erase(member);
     verify(repository).closeCancellations(member, NOW);
     verifyNoMoreInteractions(repository);
   }
@@ -177,7 +180,7 @@ class ErasurePortsTest {
     var sales = mock(SalesRepository.class);
     assertThrows(IllegalStateException.class, () -> membership.lockForErasure(member));
     assertThrows(IllegalStateException.class, () -> membership.erase(member, admin, NOW));
-    assertThrows(IllegalStateException.class, () -> new SalesErasureService(sales).eraseMember(member, NOW));
+    assertThrows(IllegalStateException.class, () -> new SalesErasureService(sales, mock(CartRepository.class)).eraseMember(member, NOW));
     verifyNoInteractions(memberships, sales);
   }
 }

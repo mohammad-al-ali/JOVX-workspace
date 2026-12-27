@@ -35,6 +35,16 @@ public class ProductSaleService implements ProductSales {
         .filter(SellableProduct::sellable).toList();
   }
 
+  public Optional<SellableProduct> view(UUID productId) {
+    return repository.product(productId).map(p -> {
+      var partner = partners.byId(p.partnerId());
+      return sellable(p,
+          partner.map(PartnerLookup.PartnerRef::minimumDiscountPercent).orElse(BigDecimal.ZERO),
+          partner.map(PartnerLookup.PartnerRef::tier).orElse(PartnerTier.REGULAR),
+          repository.images(List.of(p.id())).getOrDefault(p.id(), List.of()));
+    });
+  }
+
   public Optional<SellableProduct> lockForSale(UUID productId, PartnerTier tier) {
     return repository.lock(productId).map(p -> sellable(p, minimumDiscount(p.partnerId()), tier, List.of()));
   }

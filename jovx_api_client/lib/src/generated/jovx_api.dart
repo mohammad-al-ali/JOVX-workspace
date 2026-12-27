@@ -12,6 +12,7 @@ import 'exports.dart'
         AdminRatingControllerClient,
         AdminSupportControllerClient,
         AuthControllerClient,
+        CartControllerClient,
         CatalogControllerClient,
         EmployeeControllerClient,
         FamilyAccountControllerClient,
@@ -31,9 +32,9 @@ import 'exports.dart'
         PartnerControllerClient,
         PartnerManagementControllerClient,
         PartnerRatingControllerClient,
-        PointsOverviewControllerClient,
         PointsBannerAdministrationControllerClient,
         PointsControllerClient,
+        PointsOverviewControllerClient,
         ProductReviewControllerClient,
         PublicAdsControllerClient,
         PublicPartnerControllerClient,
@@ -87,6 +88,8 @@ final class JovxApi {
       clients.AdminSupportControllerClient(_client);
   late final clients.AuthControllerClient authController =
       clients.AuthControllerClient(_client);
+  late final clients.CartControllerClient cartController =
+      clients.CartControllerClient(_client);
   late final clients.CatalogControllerClient catalogController =
       clients.CatalogControllerClient(_client);
   late final clients.EmployeeControllerClient employeeController =
@@ -134,10 +137,10 @@ final class JovxApi {
   late final clients.PointsBannerAdministrationControllerClient
   pointsBannerAdministrationController =
       clients.PointsBannerAdministrationControllerClient(_client);
-  late final clients.PointsOverviewControllerClient pointsOverviewController =
-      clients.PointsOverviewControllerClient(_client);
   late final clients.PointsControllerClient pointsController =
       clients.PointsControllerClient(_client);
+  late final clients.PointsOverviewControllerClient pointsOverviewController =
+      clients.PointsOverviewControllerClient(_client);
   late final clients.ProductReviewControllerClient productReviewController =
       clients.ProductReviewControllerClient(_client);
   late final clients.PublicAdsControllerClient publicAdsController =

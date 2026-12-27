@@ -18,10 +18,18 @@ public final class SalesDtos {
 
   public record LineRequest(@NotNull UUID productId, @NotNull @Min(1) @Max(MAX_QUANTITY_VALUE) Integer quantity) {}
 
+  /** A service, or a product the store does not list: priced like a free sale, inside an itemised invoice. */
+  public record FreeLineRequest(
+      @NotBlank @Size(max = 200) String name,
+      @NotNull @Positive Long grossAmount,
+      @DecimalMin("0") @DecimalMax("100") @Digits(integer = 3, fraction = 2) BigDecimal discountPercent,
+      @PositiveOrZero Long points) {}
+
   /**
    * requestId is created once per invoice screen; a retried submit returns the first sale.
-   * PRODUCTS: lines. FREE: grossAmount (before discount), discountPercent and points; both optional and
-   * then the partner's minimum discount and 2% points (decisions 6, 10).
+   * PRODUCTS: an itemised invoice with lines, freeLines or both (at most 50 together). FREE: grossAmount (before
+   * discount), discountPercent and points; both optional and then the partner's minimum discount and 2% points
+   * (decisions 6, 10).
    */
   public record SaleRequest(
       @NotNull UUID requestId,
@@ -30,7 +38,13 @@ public final class SalesDtos {
       @Size(max = 50) List<@Valid LineRequest> lines,
       @Positive Long grossAmount,
       @DecimalMin("0") @DecimalMax("100") @Digits(integer = 3, fraction = 2) BigDecimal discountPercent,
-      @PositiveOrZero Long points) {}
+      @PositiveOrZero Long points,
+      @Size(max = 50) List<@Valid FreeLineRequest> freeLines) {
+    public SaleRequest(UUID requestId, UUID scanId, SaleKind kind, List<LineRequest> lines, Long grossAmount,
+        BigDecimal discountPercent, Long points) {
+      this(requestId, scanId, kind, lines, grossAmount, discountPercent, points, null);
+    }
+  }
 
   public static final int MAX_QUANTITY_VALUE = 1000;
 
@@ -61,11 +75,16 @@ public final class SalesDtos {
   public record MemberView(String name, String memberNumber, String maskedCard) {}
 
   public record ScanView(
-      UUID scanId, UUID storeId, Instant expiresAt, MemberView member, BigDecimal minimumDiscountPercent) {}
+      UUID scanId, UUID storeId, Instant expiresAt, MemberView member, BigDecimal minimumDiscountPercent,
+      @Schema(description = "What the buyer asked for from this store (a request list, nothing is reserved). Empty"
+          + " when there is none or the seller may not sell products.")
+      List<CartDtos.CartLineView> cart) {}
 
   public record LineView(
-      UUID productId, String name, long unitPrice, long unitMemberPrice, long unitPoints, int quantity,
-      long lineNet, long linePoints) {
+      @Schema(types = {"string", "null"}, format = "uuid",
+          description = "null for a free line (a service or an unlisted product)")
+      UUID productId,
+      String name, long unitPrice, long unitMemberPrice, long unitPoints, int quantity, long lineNet, long linePoints) {
     public static LineView of(SaleLine l) {
       return new LineView(l.productId(), l.name(), l.unitPrice(), l.unitMemberPrice(), l.unitPoints(), l.quantity(),
           l.net(), l.points());

@@ -40,7 +40,7 @@ class TierSaleTest {
   private final SaleViews views = mock(SaleViews.class);
   private final TransactionTemplate tx = new TransactionTemplate(mock(PlatformTransactionManager.class));
   private final SaleService sales = new SaleService(repository, sellers, scans, products, wallets, credits, views,
-      mock(SaleEvents.class), tx, Clock.fixed(NOW, ZoneOffset.UTC));
+      mock(SaleEvents.class), mock(CartService.class), tx, Clock.fixed(NOW, ZoneOffset.UTC));
 
   private final UUID holder = UUID.randomUUID(), seller = UUID.randomUUID(), session = UUID.randomUUID();
   private final UUID partnerId = UUID.randomUUID(), storeId = UUID.randomUUID(), cardId = UUID.randomUUID();

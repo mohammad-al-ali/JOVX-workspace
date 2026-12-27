@@ -10,7 +10,6 @@ LineView _$LineViewFromJson(Map<String, dynamic> json) {
   $checkKeys(
     json,
     disallowNullValues: const [
-      'productId',
       'name',
       'unitPrice',
       'unitMemberPrice',

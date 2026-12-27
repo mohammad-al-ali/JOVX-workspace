@@ -205,6 +205,21 @@ class MigrationGuardTest {
       assertFalse(code.contains(forbidden), "V47 must be additive: " + forbidden);
   }
 
+  /**
+   * Every scan reads {@code member_cart_items}: without V48 no sale can start. Delivered as a .pending file like V47
+   * (the owner renames it and applies it before the code reaches main), so either name is accepted.
+   */
+  @Test
+  void theMemberCartMigrationV48IsPresentOrPendingAndCarriesWhatTheCodeReads() throws Exception {
+    var found = List.of(new PathMatchingResourcePatternResolver().getResources("classpath:db/postgresql/V48__*"));
+    assertEquals(1, found.size(), "Exactly one V48 file (.sql or its .pending form) is expected");
+    var sql = new String(found.getFirst().getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+    for (String needed : List.of(
+        "SET LOCAL lock_timeout", "CREATE TABLE \"member_cart_items\"", "\"expires_at\"",
+        "ALTER TABLE \"sale_lines\" ALTER COLUMN \"product_id\" DROP NOT NULL"))
+      assertTrue(sql.contains(needed), "V48 does not contain: " + needed);
+  }
+
   /** The ads module reads and writes only V34 tables: without them every ad route fails. */
   @Test
   void theAdsMigrationV34IsPresentAndCarriesWhatTheCodeReads() throws Exception {

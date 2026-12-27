@@ -2402,6 +2402,171 @@
         }
       }
     },
+    "/api/v1/member/cart/items/{productId}" : {
+      "put" : {
+        "tags" : [ "cart-controller" ],
+        "summary" : "Add a product to the cart or set its quantity",
+        "description" : "404 PRODUCT_NOT_FOUND; 409 PRODUCT_NOT_AVAILABLE or CART_FULL (50 products a store).",
+        "operationId" : "putCartItem",
+        "parameters" : [ {
+          "name" : "productId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CartItemRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CartView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "cart-controller" ],
+        "summary" : "Remove a product from the cart",
+        "operationId" : "removeCartItem",
+        "parameters" : [ {
+          "name" : "productId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CartView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/birth-date" : {
       "put" : {
         "tags" : [ "member-controller" ],
@@ -19355,6 +19520,76 @@
         }
       }
     },
+    "/api/v1/member/cart" : {
+      "get" : {
+        "tags" : [ "cart-controller" ],
+        "summary" : "The reader's cart, by store",
+        "description" : "A request list, nothing is reserved. A store's part is removed a day after its last addition.",
+        "operationId" : "memberCart",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CartView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/cancellations" : {
       "get" : {
         "tags" : [ "sales-controller" ],
@@ -22643,6 +22878,95 @@
         },
         "required" : [ "pin" ]
       },
+      "CartItemRequest" : {
+        "type" : "object",
+        "properties" : {
+          "quantity" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 1000,
+            "minimum" : 1
+          }
+        },
+        "required" : [ "quantity" ]
+      },
+      "CartLineView" : {
+        "type" : "object",
+        "properties" : {
+          "productId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "quantity" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "priceAmount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "memberPrice" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "points" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "stock" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "outOfStock" : {
+            "type" : "boolean"
+          },
+          "available" : {
+            "type" : "boolean"
+          },
+          "coverImageUrl" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "CartStoreView" : {
+        "type" : "object",
+        "properties" : {
+          "storeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "storeName" : {
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CartLineView"
+            }
+          }
+        }
+      },
+      "CartView" : {
+        "type" : "object",
+        "properties" : {
+          "stores" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CartStoreView"
+            }
+          }
+        }
+      },
       "BirthDateRequest" : {
         "type" : "object",
         "properties" : {
@@ -23796,6 +24120,32 @@
         },
         "required" : [ "product", "requestId" ]
       },
+      "FreeLineRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "grossAmount" : {
+            "type" : "integer",
+            "format" : "int64",
+            "exclusiveMinimum" : 0
+          },
+          "discountPercent" : {
+            "type" : "number",
+            "maximum" : 100,
+            "minimum" : 0
+          },
+          "points" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "grossAmount", "name" ]
+      },
       "LineRequest" : {
         "type" : "object",
         "properties" : {
@@ -23849,6 +24199,14 @@
             "type" : "integer",
             "format" : "int64",
             "minimum" : 0
+          },
+          "freeLines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FreeLineRequest"
+            },
+            "maxItems" : 50,
+            "minItems" : 0
           }
         },
         "required" : [ "kind", "requestId", "scanId" ]
@@ -23885,8 +24243,9 @@
         "type" : "object",
         "properties" : {
           "productId" : {
-            "type" : "string",
-            "format" : "uuid"
+            "type" : [ "string", "null" ],
+            "format" : "uuid",
+            "description" : "null for a free line (a service or an unlisted product)"
           },
           "name" : {
             "type" : "string"
@@ -24078,6 +24437,13 @@
           },
           "minimumDiscountPercent" : {
             "type" : "number"
+          },
+          "cart" : {
+            "type" : "array",
+            "description" : "What the buyer asked for from this store (a request list, nothing is reserved). Empty when there is none or the seller may not sell products.",
+            "items" : {
+              "$ref" : "#/components/schemas/CartLineView"
+            }
           }
         }
       },

@@ -127,7 +127,9 @@ public class SaleCancellationService {
         if (!points.debit(sale.memberAccount(), sale.points(), POINTS_KIND, sale.id(), now))
           throw fail(Kind.CONFLICT, "INSUFFICIENT_MEMBER_POINTS");
         wallets.returnSalePoints(sale.partnerId(), sale.points(), sale.id(), actor, now);
-        for (var line : lines) products.returnStock(line.productId(), line.quantity(), now);
+        // A free line has no product and no stock.
+        for (var line : lines)
+          if (line.productId() != null) products.returnStock(line.productId(), line.quantity(), now);
         repository.markCancelled(sale.id(), now);
       }
       repository.decide(request.id(), wanted, now);

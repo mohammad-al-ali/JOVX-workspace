@@ -12,6 +12,12 @@ public interface ProductSales {
    */
   List<SellableProduct> sellableIn(UUID storeId, com.jovx.api.partners.api.PartnerTier tier);
 
+  /**
+   * One product as it would sell now, at its partner's tier today, without a lock: for a member's cart. Empty when
+   * it does not exist or was deleted; {@code sellable} says whether it is shown.
+   */
+  Optional<SellableProduct> view(UUID productId);
+
   /** Locks one product row for the sale. Empty when it does not exist or was deleted. Points as in {@link #sellableIn}. */
   Optional<SellableProduct> lockForSale(UUID productId, com.jovx.api.partners.api.PartnerTier tier);
 

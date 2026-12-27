@@ -42,7 +42,7 @@ class SaleStockWarningTest {
   private final WalletDebits wallets = mock(WalletDebits.class);
   private final SaleViews views = mock(SaleViews.class);
   private final SaleService sales = new SaleService(repository, sellers, scans, products, wallets,
-      mock(PointsCredits.class), views, mock(SaleEvents.class),
+      mock(PointsCredits.class), views, mock(SaleEvents.class), mock(CartService.class),
       new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.fixed(NOW, ZoneOffset.UTC));
 
   private final UUID holder = UUID.randomUUID(), seller = UUID.randomUUID(), session = UUID.randomUUID();
