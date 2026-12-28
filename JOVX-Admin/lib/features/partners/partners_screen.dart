@@ -191,6 +191,7 @@ class PartnersScreenState extends State<PartnersScreen> {
     onFilter: _chooseFilter,
     toolsTooltip: PartnersScreenStrings.toolsTooltip,
     onTools: _openTools,
+    toolsIcon: Icons.settings_outlined,
   );
 
   Widget _pagination() {

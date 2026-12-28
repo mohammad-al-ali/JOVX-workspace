@@ -62,33 +62,6 @@ class AdminStatusChip extends StatelessWidget {
   }
 }
 
-class AdminFilterStrip extends StatelessWidget {
-  final List<Widget> children;
-  final double spacing;
-
-  const AdminFilterStrip({
-    super.key,
-    required this.children,
-    this.spacing = 7,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var index = 0; index < children.length; index++) ...[
-            if (index > 0) SizedBox(width: spacing),
-            children[index],
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 class AdminSectionHeader extends StatelessWidget {
   final String title;
   final String? subtitle;

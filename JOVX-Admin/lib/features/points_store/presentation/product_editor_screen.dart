@@ -3,7 +3,9 @@ import 'package:jovx_image_upload/jovx_image_upload.dart';
 
 import '../../../core/media/admin_image_uploads.dart';
 import '../../../core/platform/admin_media_picker.dart';
+import '../../../core/theme/admin_tokens.dart';
 import '../../../core/utils/admin_numbers.dart';
+import '../../../widgets/admin_form_widgets.dart';
 import '../../../widgets/admin_widgets.dart';
 import '../domain/points_store.dart';
 import 'points_store_strings.dart';
@@ -152,18 +154,60 @@ class _ProductEditorScreenState extends State<ProductEditorScreen> {
     bool number = false,
     int lines = 1,
     Key? key,
-  }) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: TextFormField(
-      key: key,
-      controller: c,
-      validator: validator,
-      minLines: lines,
-      maxLines: lines,
-      keyboardType: number ? TextInputType.number : TextInputType.text,
-      inputFormatters: number ? const [AdminDigitsInputFormatter()] : null,
-      decoration: InputDecoration(labelText: label),
-    ),
+  }) => TextFormField(
+    key: key,
+    controller: c,
+    validator: validator,
+    minLines: lines,
+    maxLines: lines,
+    keyboardType: number ? TextInputType.number : TextInputType.text,
+    inputFormatters: number ? const [AdminDigitsInputFormatter()] : null,
+    decoration: InputDecoration(labelText: label),
+  );
+
+  /// The picture as the member's card shows it (4:3); a tap picks another.
+  Widget _picture() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      InkWell(
+        onTap: controller.saving ? null : _pick,
+        borderRadius: BorderRadius.circular(AdminRadius.medium),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AdminRadius.medium),
+          child: AspectRatio(
+            aspectRatio: 4 / 3,
+            child: pickedImage == null
+                ? ProductThumb(url: widget.product?.imageUrl, size: null)
+                : Image(
+                    key: const Key('reward-editor-picked-image'),
+                    image: ImageSource(pickedImage!).provider,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) =>
+                        const Icon(Icons.broken_image_outlined),
+                  ),
+          ),
+        ),
+      ),
+      if (pickedImage != null)
+        const Padding(
+          padding: EdgeInsets.only(top: AdminSpace.xxs),
+          child: Text(
+            PointsStoreStrings.imagePending,
+            style: TextStyle(color: AdminPalette.muted, fontSize: 12),
+          ),
+        ),
+      const SizedBox(height: AdminSpace.xs),
+      OutlinedButton.icon(
+        key: const Key('reward-editor-pick-image'),
+        onPressed: controller.saving ? null : _pick,
+        icon: const Icon(Icons.add_photo_alternate_outlined),
+        label: Text(
+          widget.product?.imageUrl == null && pickedImage == null
+              ? PointsStoreStrings.pickImage
+              : PointsStoreStrings.changeImage,
+        ),
+      ),
+    ],
   );
 
   @override
@@ -181,93 +225,113 @@ class _ProductEditorScreenState extends State<ProductEditorScreen> {
         key: formKey,
         // An error left by a save attempt goes as soon as the field is fixed.
         autovalidateMode: AutovalidateMode.onUserInteractionIfError,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            _field(
-              PointsStoreStrings.name,
-              name,
-              validator: _required,
-              key: const Key('reward-editor-name'),
-            ),
-            _field(
-              PointsStoreStrings.description,
-              description,
-              lines: 3,
-              key: const Key('reward-editor-description'),
-            ),
-            _field(
-              PointsStoreStrings.price,
-              price,
-              validator: _whole(1, 1000000000, PointsStoreStrings.priceRange),
-              number: true,
-              key: const Key('reward-editor-price'),
-            ),
-            _field(
-              PointsStoreStrings.stock,
-              stock,
-              validator: _whole(0, 1000000, PointsStoreStrings.stockRange),
-              number: true,
-              key: const Key('reward-editor-stock'),
-            ),
-            _field(
-              PointsStoreStrings.pickupPlace,
-              place,
-              validator: _required,
-              key: const Key('reward-editor-place'),
-            ),
-            _field(
-              PointsStoreStrings.pickupMonths,
-              months,
-              validator: _whole(1, 60, PointsStoreStrings.monthsRange),
-              number: true,
-              key: const Key('reward-editor-months'),
-            ),
-            if (widget.product == null)
-              SwitchListTile(
-                key: const Key('reward-editor-published'),
-                contentPadding: EdgeInsets.zero,
-                title: const Text(PointsStoreStrings.publishSwitch),
-                value: published,
-                onChanged: (value) => setState(() => published = value),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AdminSpace.md),
+          // A column, so every field stays built and is checked on save.
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AdminFormCard(
+                title: PointsStoreStrings.image,
+                children: [_picture()],
               ),
-            Row(
-              children: [
-                if (pickedImage == null)
-                  ProductThumb(url: widget.product?.imageUrl, size: 72)
-                else
-                  PickedImageThumbnail(
-                    key: const Key('reward-editor-picked-image'),
-                    source: pickedImage!,
+              AdminFormCard(
+                title: PointsStoreStrings.cardProduct,
+                children: [
+                  _field(
+                    PointsStoreStrings.name,
+                    name,
+                    validator: _required,
+                    key: const Key('reward-editor-name'),
                   ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    pickedImage == null
-                        ? PointsStoreStrings.image
-                        : PointsStoreStrings.imagePending,
+                  const SizedBox(height: AdminSpace.sm),
+                  _field(
+                    PointsStoreStrings.description,
+                    description,
+                    lines: 3,
+                    key: const Key('reward-editor-description'),
+                  ),
+                ],
+              ),
+              AdminFormCard(
+                title: PointsStoreStrings.cardPrice,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: _field(
+                          PointsStoreStrings.price,
+                          price,
+                          validator: _whole(
+                            1,
+                            1000000000,
+                            PointsStoreStrings.priceRange,
+                          ),
+                          number: true,
+                          key: const Key('reward-editor-price'),
+                        ),
+                      ),
+                      const SizedBox(width: AdminSpace.xs),
+                      Expanded(
+                        child: _field(
+                          PointsStoreStrings.stockShort,
+                          stock,
+                          validator: _whole(
+                            0,
+                            1000000,
+                            PointsStoreStrings.stockRange,
+                          ),
+                          number: true,
+                          key: const Key('reward-editor-stock'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              AdminFormCard(
+                title: PointsStoreStrings.cardPickup,
+                children: [
+                  _field(
+                    PointsStoreStrings.pickupPlace,
+                    place,
+                    validator: _required,
+                    key: const Key('reward-editor-place'),
+                  ),
+                  const SizedBox(height: AdminSpace.sm),
+                  _field(
+                    PointsStoreStrings.pickupMonths,
+                    months,
+                    validator: _whole(1, 60, PointsStoreStrings.monthsRange),
+                    number: true,
+                    key: const Key('reward-editor-months'),
+                  ),
+                ],
+              ),
+              if (widget.product == null)
+                Card(
+                  margin: EdgeInsets.zero,
+                  child: SwitchListTile(
+                    key: const Key('reward-editor-published'),
+                    title: const Text(PointsStoreStrings.publishSwitch),
+                    value: published,
+                    onChanged: (value) => setState(() => published = value),
                   ),
                 ),
-                OutlinedButton(
-                  key: const Key('reward-editor-pick-image'),
-                  onPressed: controller.saving ? null : _pick,
-                  child: Text(
-                    widget.product?.imageUrl == null && pickedImage == null
-                        ? PointsStoreStrings.pickImage
-                        : PointsStoreStrings.changeImage,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            if (controller.saving) const LinearProgressIndicator(minHeight: 2),
-            FilledButton(
-              key: const Key('reward-editor-save'),
-              onPressed: controller.saving ? null : _save,
-              child: const Text(PointsStoreStrings.save),
-            ),
-          ],
+            ],
+          ),
         ),
+      ),
+      bottomNavigationBar: AdminPinnedBar(
+        children: [
+          if (controller.saving) const LinearProgressIndicator(minHeight: 2),
+          FilledButton(
+            key: const Key('reward-editor-save'),
+            onPressed: controller.saving ? null : _save,
+            child: const Text(PointsStoreStrings.save),
+          ),
+        ],
       ),
     ),
   );

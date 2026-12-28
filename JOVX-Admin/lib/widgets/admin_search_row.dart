@@ -19,6 +19,7 @@ class AdminSearchRow extends StatelessWidget {
     this.onTools,
     this.toolsTooltip,
     this.toolsIcon = Icons.widgets_outlined,
+    this.toolsKey = const Key('search-tools'),
   });
 
   final TextEditingController controller;
@@ -34,6 +35,7 @@ class AdminSearchRow extends StatelessWidget {
   final VoidCallback? onTools;
   final String? toolsTooltip;
   final IconData toolsIcon;
+  final Key toolsKey;
 
   /// How many filters are on; the button is filled green while any is.
   final int filterCount;
@@ -45,7 +47,6 @@ class AdminSearchRow extends StatelessWidget {
       borderRadius: radius,
       borderSide: const BorderSide(color: AdminPalette.line),
     );
-    final on = filterCount > 0;
     return Row(
       children: [
         Expanded(
@@ -73,32 +74,56 @@ class AdminSearchRow extends StatelessWidget {
           ),
         ),
         const SizedBox(width: AdminSpace.xs),
-        _SquareButton(
-          buttonKey: const Key('search-filter'),
+        AdminFilterButton(
           tooltip: filterTooltip,
           onTap: onFilter,
-          filled: on,
-          child: Badge(
-            isLabelVisible: on,
-            backgroundColor: AdminPalette.gold,
-            textColor: AdminPalette.forest,
-            label: Text('$filterCount'),
-            child: Icon(
-              Icons.tune_rounded,
-              color: on ? AdminPalette.surface : AdminPalette.forest,
-            ),
-          ),
+          count: filterCount,
         ),
         if (onTools != null) ...[
           const SizedBox(width: AdminSpace.xs),
           _SquareButton(
-            buttonKey: const Key('search-tools'),
+            buttonKey: toolsKey,
             tooltip: toolsTooltip ?? '',
             onTap: onTools!,
             child: Icon(toolsIcon, color: AdminPalette.forest),
           ),
         ],
       ],
+    );
+  }
+}
+
+/// The sliders button of a list: white, and filled green while a filter is on.
+class AdminFilterButton extends StatelessWidget {
+  const AdminFilterButton({
+    super.key,
+    required this.tooltip,
+    required this.onTap,
+    required this.count,
+  });
+
+  final String tooltip;
+  final VoidCallback onTap;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = count > 0;
+    return _SquareButton(
+      buttonKey: const Key('search-filter'),
+      tooltip: tooltip,
+      onTap: onTap,
+      filled: on,
+      child: Badge(
+        isLabelVisible: on,
+        backgroundColor: AdminPalette.gold,
+        textColor: AdminPalette.forest,
+        label: Text('$count'),
+        child: Icon(
+          Icons.tune_rounded,
+          color: on ? AdminPalette.surface : AdminPalette.forest,
+        ),
+      ),
     );
   }
 }

@@ -8,7 +8,7 @@ abstract final class AdminShellStrings {
 
   static const account = 'حسابي';
 
-  /// The raised button, when the account cannot sell a membership.
+  /// The raised button, when the account has nothing to create by a tap.
   static const add = 'إضافة';
 
   static const quickSale = 'بيع عضوية';
@@ -17,6 +17,11 @@ abstract final class AdminShellStrings {
   static const quickMessage = 'إرسال رسالة';
   static const quickCampaign = 'حملة إعلانية';
   static const quickProduct = 'منتج نقاط';
+
+  // Under «+», when a tap creates what the open tab is about.
+  static const addMember = 'إضافة عضو';
+  static const newCampaign = 'حملة جديدة';
+  static const newProduct = 'منتج جديد';
   static const releaseToChoose = 'أفلت إصبعك على ما تريد إضافته';
   static const holdToAdd = 'اضغط مطوّلًا على «+» ثم أفلت على ما تريد.';
 }

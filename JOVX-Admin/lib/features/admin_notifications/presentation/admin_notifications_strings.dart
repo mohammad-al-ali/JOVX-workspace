@@ -10,7 +10,6 @@ final class AdminNotificationsStrings {
   String get emptyInbox => 'لا توجد إشعارات.';
   String get retry => 'إعادة المحاولة';
   String get moreMenuTooltip => 'المزيد';
-  String get refresh => 'تحديث';
 
   String get tabInbox => 'الوارد';
   String get tabSent => 'المرسَل';

@@ -23,10 +23,14 @@ class CommerceHubScreen extends StatefulWidget {
     required this.repository,
     required this.capabilities,
     required this.onOpenDestination,
+    this.onCampaigns,
   });
   final AdminRepository repository;
   final AdminCapabilities capabilities;
   final AdminDestinationOpener onOpenDestination;
+
+  /// Told when a chip changes the section: true for the ad campaigns.
+  final ValueChanged<bool>? onCampaigns;
 
   @override
   State<CommerceHubScreen> createState() => CommerceHubScreenState();
@@ -93,6 +97,7 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
     if (section == selected) return;
     final again = _keepsContent.contains(section) && _built.contains(section);
     setState(() => selected = section);
+    widget.onCampaigns?.call(section == _sponsoredAds);
     if (again) unawaited(refresh());
   }
 

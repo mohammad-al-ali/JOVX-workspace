@@ -42,6 +42,10 @@ abstract final class PointsStoreStrings {
   static const pickupPlace = 'مكان الاستلام';
   static const pickupMonths = 'مدة الاستلام بالأشهر';
   static const image = 'الصورة';
+  static const cardProduct = 'المنتج';
+  static const cardPrice = 'السعر والمخزون';
+  static const cardPickup = 'الاستلام';
+  static const stockShort = 'المخزون';
   static const pickImage = 'اختيار صورة';
   static const changeImage = 'تغيير الصورة';
   static const imagePending = 'صورة جديدة، تُرفع عند الحفظ.';

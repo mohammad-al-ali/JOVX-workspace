@@ -87,13 +87,6 @@ class _PartnerWalletScreenState extends ConsumerState<PartnerWalletScreen> {
       return Scaffold(
         appBar: AppBar(
           title: const Text(PartnerWalletStrings.walletTitle),
-          actions: [
-            IconButton(
-              tooltip: PartnerWalletStrings.refresh,
-              onPressed: c.loading || c.busy ? null : c.load,
-              icon: const Icon(Icons.refresh),
-            ),
-          ],
         ),
         body: _body(c),
       );

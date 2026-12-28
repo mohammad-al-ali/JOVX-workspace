@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../widgets/admin_load_problem.dart';
+import '../../../widgets/admin_widgets.dart';
 import '../../partner_wallets/presentation/partner_wallet_screen.dart';
 import '../domain/points_report.dart';
 import '../points_report_providers.dart';
@@ -34,29 +35,56 @@ class _PointsReportScreenState extends ConsumerState<PointsReportScreen> {
     _loadPeriod();
   }
 
-  Future<void> _loadOverview() async {
-    setState(() {
-      overview = null;
-      overviewFailure = null;
-    });
+  /// A first load shows the spinner; [keep] (pull to refresh) leaves what is
+  /// shown in place and only says when reading again failed.
+  Future<void> _loadOverview({bool keep = false}) async {
+    if (!keep) {
+      setState(() {
+        overview = null;
+        overviewFailure = null;
+      });
+    }
     try {
       final loaded = await _repository.overview();
       if (mounted) setState(() => overview = loaded);
     } on PointsReportException catch (error) {
-      if (mounted) setState(() => overviewFailure = error.reason);
+      if (!mounted) return;
+      if (keep) {
+        showAdminSnack(
+          context,
+          PointsReportStrings.failure(error.reason),
+          error: true,
+        );
+      } else {
+        setState(() => overviewFailure = error.reason);
+      }
     }
   }
 
-  Future<void> _loadPeriod() async {
-    setState(() {
-      period = null;
-      periodFailure = null;
-    });
+  Future<void> _loadPeriod({bool keep = false}) async {
+    if (!keep) {
+      setState(() {
+        period = null;
+        periodFailure = null;
+      });
+    }
     try {
-      final loaded = await _repository.period(from: chosen?.start, to: chosen?.end);
+      final loaded = await _repository.period(
+        from: chosen?.start,
+        to: chosen?.end,
+      );
       if (mounted) setState(() => period = loaded);
     } on PointsReportException catch (error) {
-      if (mounted) setState(() => periodFailure = error.reason);
+      if (!mounted) return;
+      if (keep) {
+        showAdminSnack(
+          context,
+          PointsReportStrings.failure(error.reason),
+          error: true,
+        );
+      } else {
+        setState(() => periodFailure = error.reason);
+      }
     }
   }
 
@@ -93,16 +121,6 @@ class _PointsReportScreenState extends ConsumerState<PointsReportScreen> {
     child: Scaffold(
       appBar: AppBar(
         title: const Text(PointsReportStrings.title),
-        actions: [
-          IconButton(
-            tooltip: PointsReportStrings.refresh,
-            onPressed: () {
-              _loadOverview();
-              _loadPeriod();
-            },
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
         bottom: const TabBar(
           tabs: [
             Tab(text: PointsReportStrings.tabNow),
@@ -113,11 +131,23 @@ class _PointsReportScreenState extends ConsumerState<PointsReportScreen> {
       body: TabBarView(
         children: [
           switch (overview) {
-            final loaded? => PointsNowTab(overview: loaded, onOpenPartner: _openPartner),
+            final loaded? => RefreshIndicator(
+              onRefresh: () => _loadOverview(keep: true),
+              child: PointsNowTab(
+                overview: loaded,
+                onOpenPartner: _openPartner,
+              ),
+            ),
             null => _state(overviewFailure, _loadOverview),
           },
           switch (period) {
-            final loaded? => PointsPeriodTab(period: loaded, onChangePeriod: _changePeriod),
+            final loaded? => RefreshIndicator(
+              onRefresh: () => _loadPeriod(keep: true),
+              child: PointsPeriodTab(
+                period: loaded,
+                onChangePeriod: _changePeriod,
+              ),
+            ),
             null => _state(periodFailure, _loadPeriod),
           },
         ],

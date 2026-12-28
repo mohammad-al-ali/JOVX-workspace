@@ -64,13 +64,6 @@ class _WalletRequestsScreenState extends ConsumerState<WalletRequestsScreen> {
       return Scaffold(
         appBar: AppBar(
           title: Text(PartnerWalletStrings.requestsTitle(widget.kind)),
-          actions: [
-            IconButton(
-              tooltip: PartnerWalletStrings.refresh,
-              onPressed: idle ? c.load : null,
-              icon: const Icon(Icons.refresh),
-            ),
-          ],
         ),
         body: _body(c, idle),
       );

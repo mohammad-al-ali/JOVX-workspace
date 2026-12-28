@@ -160,9 +160,6 @@ class ProductsSectionState extends State<ProductsSection> {
               onClear: _clearSearch,
               filterCount: visibility == null ? 0 : 1,
               onFilter: _chooseFilter,
-              toolsTooltip: PointsStoreStrings.addProduct,
-              toolsIcon: Icons.add_rounded,
-              onTools: () => _open(),
             ),
           ),
           if (visibility != null)

@@ -80,32 +80,3 @@ class AdPhasePill extends StatelessWidget {
   }
 }
 
-/// The campaign picture, or a plain tile while it has none.
-class AdThumbnail extends StatelessWidget {
-  final String url;
-  final double width;
-  final double height;
-  const AdThumbnail(this.url, {super.key, this.width = 64, this.height = 40});
-
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(8),
-    child: SizedBox(
-      width: width,
-      height: height,
-      child: url.isEmpty
-          ? const ColoredBox(
-              color: AdminPalette.softGray,
-              child: Icon(Icons.image_outlined, color: AdminPalette.muted, size: 18),
-            )
-          : Image.network(
-              url,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const ColoredBox(
-                color: AdminPalette.mint,
-                child: Icon(Icons.broken_image_outlined, color: AdminPalette.forest, size: 18),
-              ),
-            ),
-    ),
-  );
-}

@@ -28,7 +28,8 @@ class AdminBarTab {
 /// The staff bar, in the language of the member and partner apps: a white bar
 /// with rounded top corners and a raised «+» in the middle.
 ///
-/// A tap on «+» sells a membership. Holding it until the ring closes opens the
+/// A tap on «+» creates what the open tab is about (a membership sale unless
+/// [tapId] says otherwise). Holding it until the ring closes opens the
 /// other actions in an arc: the finger slides to one and lets go on it.
 class AdminBottomBar extends StatelessWidget {
   const AdminBottomBar({
@@ -37,6 +38,8 @@ class AdminBottomBar extends StatelessWidget {
     required this.selectedIndex,
     required this.onSelected,
     this.actions = const [],
+    this.tapId = 'sale',
+    this.tapLabel,
   });
 
   /// How far the «+» ring reaches above the white bar.
@@ -48,6 +51,11 @@ class AdminBottomBar extends StatelessWidget {
 
   /// Empty for an account that cannot create anything: no «+» then.
   final List<AdminQuickAction> actions;
+
+  /// The action a tap runs on the open tab, and what is written under «+»
+  /// for it; the action's own label when null.
+  final String tapId;
+  final String? tapLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -125,7 +133,11 @@ class AdminBottomBar extends StatelessWidget {
               right: 0,
               child: Align(
                 alignment: Alignment.topCenter,
-                child: _AddButton(actions: actions),
+                child: _AddButton(
+                  actions: actions,
+                  tapId: tapId,
+                  tapLabel: tapLabel,
+                ),
               ),
             ),
         ],
@@ -202,7 +214,14 @@ class _BarTab extends StatelessWidget {
 }
 
 class _AddButton extends StatefulWidget {
-  const _AddButton({required this.actions});
+  const _AddButton({
+    required this.actions,
+    required this.tapId,
+    this.tapLabel,
+  });
+
+  final String tapId;
+  final String? tapLabel;
 
   static const width = 88.0;
 
@@ -237,13 +256,14 @@ class _AddButtonState extends State<_AddButton> with TickerProviderStateMixin {
   int? _pointer;
   bool _pressed = false;
 
-  /// The tap's own action, when the account may sell.
-  AdminQuickAction? get _sale =>
-      widget.actions.where((action) => action.id == 'sale').firstOrNull;
+  /// The tap's own action, when the account may do it.
+  AdminQuickAction? get _tapped => widget.actions
+      .where((action) => action.id == widget.tapId)
+      .firstOrNull;
 
-  /// What holding offers: the sale is already the tap.
+  /// What holding offers: everything the tap does not already do.
   List<AdminQuickAction> get _choices =>
-      widget.actions.where((action) => action.id != 'sale').toList();
+      widget.actions.where((action) => action.id != widget.tapId).toList();
 
   void _onStatus(AnimationStatus status) {
     if (status != AnimationStatus.completed || _pointer == null) return;
@@ -320,9 +340,9 @@ class _AddButtonState extends State<_AddButton> with TickerProviderStateMixin {
   }
 
   void _tap() {
-    final sale = _sale;
-    if (sale != null) {
-      sale.run();
+    final tapped = _tapped;
+    if (tapped != null) {
+      tapped.run();
       return;
     }
     ScaffoldMessenger.of(context).showSnackBar(
@@ -341,10 +361,10 @@ class _AddButtonState extends State<_AddButton> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final sale = _sale;
-    final label = sale == null
+    final tapped = _tapped;
+    final label = tapped == null
         ? AdminShellStrings.add
-        : AdminShellStrings.quickSale;
+        : widget.tapLabel ?? tapped.label;
     return Semantics(
       button: true,
       label: label,

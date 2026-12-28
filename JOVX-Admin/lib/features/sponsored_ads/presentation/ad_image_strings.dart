@@ -21,10 +21,13 @@ abstract final class AdImageStrings {
       'النسبة ${AdImageSpec.ratioLabel} · JPG أو PNG حتى 2 ميغا · '
       'تُحفظ بحد أقصى ${AdImageSpec.maxEdge} بكسل';
 
-  static const previewTitle = 'معاينة في تطبيق العضو';
-  static const previewNone = 'اختر مكاناً واحداً على الأقل لترى المعاينة.';
+  static const previewTitle = 'الصورة كما يراها العضو';
+  static const cardText = 'النص';
+  static const cardPlaces = 'أين يظهر';
+  static const cardTarget = 'عند الضغط يفتح';
+  static const cardPeriod = 'المدة';
+  static const advanced = 'إعدادات متقدمة';
   static const previewTitlePlaceholder = 'عنوان الإعلان';
-  static const previewNoImage = 'ستظهر الصورة هنا';
   static const adMark = 'إعلان';
 
   static String uploading(int percent) => 'جارٍ رفع الصورة… $percent%';

@@ -127,8 +127,7 @@ class RenewalReviewScreenState extends State<RenewalReviewScreen> {
     return Scaffold(
       appBar: widget.embedded ? null : AppBar(
         title: Text(widget.memberNumber == null ? RenewalRequestStrings.title : RenewalRequestStrings.memberTitle),
-        actions: [IconButton(tooltip: RenewalRequestStrings.refresh, onPressed: c.busy || c.loading ? null : c.load,
-          icon: const Icon(Icons.refresh))]),
+      ),
       body: RefreshIndicator(onRefresh: c.load, child: ListView(padding: const EdgeInsets.all(16),
         physics: const AlwaysScrollableScrollPhysics(), children: [
         Text(RenewalRequestStrings.intro, style: Theme.of(context).textTheme.bodySmall),

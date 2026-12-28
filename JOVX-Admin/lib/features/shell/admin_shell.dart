@@ -183,6 +183,7 @@ class _AdminShellState extends State<AdminShell> {
         selectedIcon: Icons.storefront_rounded,
         builder: () => CommerceHubScreen(
           key: commerceKey,
+          onCampaigns: (shown) => setState(() => campaignsShown = shown),
           repository: widget.repository,
           capabilities: capabilities,
           onOpenDestination: _openDestination,
@@ -248,6 +249,32 @@ class _AdminShellState extends State<AdminShell> {
       builtRoots.add(root);
     });
     await WidgetsBinding.instance.endOfFrame;
+  }
+
+  /// The commerce tab's section: false for the partners, true for campaigns.
+  bool? campaignsShown;
+
+  /// What a tap on «+» creates on the open tab, and what it is called there;
+  /// an account that cannot do it gets the sale.
+  ({String id, String? label}) _tapFor(List<AdminQuickAction> actions) {
+    final onCampaigns =
+        campaignsShown ?? !capabilities.allows(AdminCapability.partners);
+    final (String id, String? label) = switch (selectedRoot) {
+      AdminRootSection.members => ('sale', AdminShellStrings.addMember),
+      AdminRootSection.commerce when onCampaigns => (
+        'campaign',
+        AdminShellStrings.newCampaign,
+      ),
+      AdminRootSection.commerce => ('partner', null),
+      AdminRootSection.pointsStore => (
+        'product',
+        AdminShellStrings.newProduct,
+      ),
+      _ => ('sale', null),
+    };
+    return actions.any((action) => action.id == id)
+        ? (id: id, label: label)
+        : (id: 'sale', label: null);
   }
 
   /// What «+» can create for this account; the server still decides.
@@ -372,6 +399,8 @@ class _AdminShellState extends State<AdminShell> {
       currentIndex = 0;
     }
     builtRoots.add(selectedRoot);
+    final actions = quickActions;
+    final tap = _tapFor(actions);
 
     return AdminFocusScope(
       focus: widget.identity.focus,
@@ -404,7 +433,9 @@ class _AdminShellState extends State<AdminShell> {
         bottomNavigationBar: AdminBottomBar(
           selectedIndex: currentIndex,
           onSelected: (value) => _select(items[value].root),
-          actions: quickActions,
+          actions: actions,
+          tapId: tap.id,
+          tapLabel: tap.label,
           tabs: [
             for (final item in items)
               AdminBarTab(

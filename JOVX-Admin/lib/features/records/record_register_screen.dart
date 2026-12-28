@@ -4,10 +4,13 @@ import '../../core/theme/admin_tokens.dart';
 import '../../core/utils/admin_utils.dart';
 import '../../core/utils/admin_week.dart';
 import '../../data/admin_repository.dart';
+import '../../widgets/admin_filter_sheet.dart';
+import '../../widgets/admin_search_row.dart';
 import '../../widgets/admin_weekly_records.dart';
 import '../../widgets/admin_widgets.dart';
 import '../../widgets/admin_load_problem.dart';
 import 'oversight_v2_model.dart';
+import 'record_register_strings.dart';
 import 'records_model.dart';
 
 class RecordRegisterScreen extends StatefulWidget {
@@ -113,14 +116,27 @@ class RecordRegisterScreenState extends State<RecordRegisterScreen> {
     }
   }
 
-  void clearFilters() {
-    search.clear();
-    week = 'all';
-    if (widget.kind == RecordKind.deletions && filter != 'all') {
-      filter = 'all';
-      load();
+  /// The status a register opens with; only another one counts as a filter.
+  String get _defaultFilter =>
+      widget.kind == RecordKind.deletions ? 'pending' : 'all';
+
+  Future<void> _chooseFilter(Map<String, String> weeks) async {
+    final chosen = await showAdminFilterGroups(
+      context,
+      groups: [
+        (
+          title: RecordRegisterStrings.status,
+          options: filters,
+          current: filter,
+        ),
+        (title: RecordRegisterStrings.week, options: weeks, current: week),
+      ],
+    );
+    if (chosen == null || !mounted) return;
+    if (chosen.group == 0) {
+      changeFilter(chosen.value);
     } else {
-      setState(() => filter = 'all');
+      setState(() => week = chosen.value);
     }
   }
 
@@ -149,6 +165,7 @@ class RecordRegisterScreenState extends State<RecordRegisterScreen> {
     if (!weeks.containsKey(week)) {
       weeks[week] = week == 'undated' ? 'بلا تاريخ' : 'أسبوع $week';
     }
+    final statusOn = filter != _defaultFilter, weekOn = week != 'all';
     final hasFilter =
         search.text.isNotEmpty || week != 'all' || filter != 'all';
     return RefreshIndicator(
@@ -158,71 +175,38 @@ class RecordRegisterScreenState extends State<RecordRegisterScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
         children: [
-          TextField(
+          AdminSearchRow(
             controller: search,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              hintText: switch (widget.kind) {
-                RecordKind.transactions => 'ابحث بعضو أو شريك أو رقم العملية',
-                RecordKind.audit => 'ابحث بالإجراء أو المعرّف',
-                RecordKind.deletions => 'ابحث بالاسم أو الهاتف أو رقم الطلب',
-              },
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: search.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'مسح البحث',
-                      onPressed: () {
-                        search.clear();
-                        setState(() {});
-                      },
-                      icon: const Icon(Icons.close),
-                    ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          DropdownButtonFormField<String>(
-            key: ValueKey('week-$week'),
-            initialValue: week,
-            isExpanded: true,
-            decoration: const InputDecoration(
-              labelText: 'الأسبوع',
-              prefixIcon: Icon(Icons.date_range_outlined),
-            ),
-            items: weeks.entries
-                .map(
-                  (e) => DropdownMenuItem(value: e.key, child: Text(e.value)),
-                )
-                .toList(),
-            onChanged: (value) {
-              if (value != null) setState(() => week = value);
+            hintText: switch (widget.kind) {
+              RecordKind.transactions => 'ابحث بعضو أو شريك أو رقم العملية',
+              RecordKind.audit => 'ابحث بالإجراء أو المعرّف',
+              RecordKind.deletions => 'ابحث بالاسم أو الهاتف أو رقم الطلب',
             },
+            clearTooltip: RecordRegisterStrings.clearSearch,
+            filterTooltip: RecordRegisterStrings.filter,
+            filterCount: (statusOn ? 1 : 0) + (weekOn ? 1 : 0),
+            onChanged: (_) => setState(() {}),
+            onClear: () {
+              search.clear();
+              setState(() {});
+            },
+            onFilter: () => _chooseFilter(weeks),
           ),
-          const SizedBox(height: 8),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
+          if (statusOn || weekOn)
+            Wrap(
+              spacing: 6,
               children: [
-                for (final e in filters.entries)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 6),
-                    child: ChoiceChip(
-                      label: Text(e.value),
-                      selected: filter == e.key,
-                      onSelected: (_) => changeFilter(e.key),
-                    ),
+                if (statusOn)
+                  InputChip(
+                    label: Text(filters[filter] ?? filter),
+                    onDeleted: () => changeFilter(_defaultFilter),
+                  ),
+                if (weekOn)
+                  InputChip(
+                    label: Text(weeks[week]!),
+                    onDeleted: () => setState(() => week = 'all'),
                   ),
               ],
-            ),
-          ),
-          if (hasFilter)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
-                onPressed: clearFilters,
-                icon: const Icon(Icons.filter_alt_off_outlined),
-                label: const Text('مسح البحث والتصفية'),
-              ),
             ),
           const SizedBox(height: 8),
           if (loading)
