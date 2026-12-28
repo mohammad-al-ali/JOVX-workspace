@@ -7,7 +7,6 @@ abstract final class JovxFamilyStrings {
   // The account page of a family account (its own details are on the family page).
   static String get accountPrivacyTitle => jovxL10n.familyAccountPrivacyTitle;
   static String get accountPrivacySubtitle => jovxL10n.familyAccountPrivacySubtitle;
-  static String get refresh => jovxL10n.familyRefresh;
   static String get back => jovxL10n.commonBack;
   static String get retry => jovxL10n.commonRetry;
   static String get cancel => jovxL10n.commonCancel;

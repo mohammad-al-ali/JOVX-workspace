@@ -3,7 +3,6 @@ import 'jovx_l10n.dart';
 /// Texts of membership renewal (owner decisions 2026-12-13), Arabic (RTL).
 abstract final class JovxRenewalStrings {
   static String get title => jovxL10n.renewalTitle;
-  static String get refresh => jovxL10n.renewalRefresh;
   static String get retry => jovxL10n.commonRetry;
   static String get loadFailed => jovxL10n.renewalLoadFailed;
   static String get confirmTitle => jovxL10n.renewalConfirmTitle;

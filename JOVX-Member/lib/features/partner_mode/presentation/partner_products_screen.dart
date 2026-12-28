@@ -13,6 +13,7 @@ import '../../../core/widgets/jovx_brand_stats.dart';
 import '../../../core/widgets/jovx_cached_network_image.dart';
 import '../../../core/widgets/jovx_empty_state.dart';
 import '../../../core/widgets/jovx_error_state.dart';
+import '../../../core/widgets/jovx_filter.dart';
 import '../../../core/widgets/jovx_member_bar.dart';
 import '../../../core/widgets/jovx_skeleton.dart';
 import '../../../core/widgets/jovx_snack.dart';
@@ -281,7 +282,8 @@ class _PartnerProductsScreenState extends State<PartnerProductsScreen> {
   );
 }
 
-/// One chip per group with its count, so the partner sees at a glance what is live.
+/// The filter button of the list; its sheet counts each group, so the partner
+/// sees at a glance what is live.
 class _FilterBar extends StatelessWidget {
   const _FilterBar({
     required this.selected,
@@ -293,40 +295,43 @@ class _FilterBar extends StatelessWidget {
   final List<PartnerProduct> products;
   final ValueChanged<PartnerProductFilter> onSelected;
 
+  String _label(PartnerProductFilter f) =>
+      '${f.label} (${products.where(f.matches).length})';
+
+  Future<void> _choose(BuildContext context) async {
+    final chosen = await showJovxFilterSheet<PartnerProductFilter>(
+      context,
+      title: JovxPartnerCatalogStrings.filterTitle,
+      current: selected,
+      options: [
+        for (final f in PartnerProductFilter.values)
+          (
+            value: f,
+            label: _label(f),
+            key: ValueKey('products-filter-${f.name}'),
+          ),
+      ],
+    );
+    if (chosen != null) onSelected(chosen.value);
+  }
+
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 40,
-    child: SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+  Widget build(BuildContext context) {
+    final on = selected != PartnerProductFilter.all;
+    return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        children: [
-          for (final f in PartnerProductFilter.values)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 8),
-              child: ChoiceChip(
-                key: ValueKey('products-filter-${f.name}'),
-                selected: f == selected,
-                onSelected: (_) => onSelected(f),
-                showCheckmark: false,
-                label: Text('${f.label} (${products.where(f.matches).length})'),
-                labelStyle: JovxTypography.caption.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: f == selected ? Colors.white : JovxColors.evergreen,
-                ),
-                selectedColor: JovxColors.evergreen,
-                backgroundColor: Colors.white,
-                side: BorderSide(
-                  color: f == selected
-                      ? JovxColors.evergreen
-                      : JovxColors.lightGray,
-                ),
-              ),
-            ),
-        ],
+      child: JovxFilterLine(
+        chosen: on ? _label(selected) : null,
+        onClear: () => onSelected(PartnerProductFilter.all),
+        button: JovxFilterButton(
+          key: const Key('products-filter'),
+          tooltip: JovxPartnerCatalogStrings.filterTitle,
+          count: on ? 1 : 0,
+          onTap: () => _choose(context),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _ProductCard extends StatelessWidget {

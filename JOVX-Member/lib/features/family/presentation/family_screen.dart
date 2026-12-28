@@ -72,13 +72,6 @@ class _FamilyScreenState extends State<FamilyScreen> {
     return Scaffold(
       body: JovxBarOverGreen(
         title: JovxFamilyStrings.title,
-        actions: [
-          JovxBrandCircleButton(
-            tooltip: JovxFamilyStrings.refresh,
-            onPressed: c.refreshing ? null : () => c.load(refresh: true),
-            child: const Icon(Icons.refresh),
-          ),
-        ],
         child: _content(c),
       ),
     );

@@ -98,13 +98,6 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
     return Scaffold(
       appBar: JovxMemberBar(
         title: jovxL10n.accountPersonalData,
-        actions: [
-          IconButton(
-            tooltip: jovxL10n.commonRefresh,
-            onPressed: refreshing ? null : () => load(refresh: true),
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
       ),
       body: loading
           ? const Padding(

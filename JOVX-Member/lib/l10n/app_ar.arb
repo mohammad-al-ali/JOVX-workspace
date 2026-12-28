@@ -313,7 +313,6 @@
   "commonPhoneNumber": "رقم الهاتف",
   "commonPointUnit": "نقطة",
   "commonPoints": "النقاط",
-  "commonRefresh": "تحديث",
   "commonRetry": "إعادة المحاولة",
   "commonSend": "إرسال",
   "commonSettings": "الإعدادات",
@@ -667,7 +666,6 @@
   "familyPointsGoToHolder": "نقاطك تذهب لصاحب البطاقة",
   "familyPointsRowSubtitle": "نقاطك من مشترياتك",
   "familyPointsUnit": "نقاط",
-  "familyRefresh": "تحديث",
   "familyRemove": "إزالة",
   "familyRemoveAction": "إزالة الفرد",
   "familyRemoveBody": "سيُغلق حسابه ويُحرَّر رقم هاتفه ومقعده، ولن يتمكن من الدخول أو الشراء ببطاقتك بعد الآن.",
@@ -962,7 +960,6 @@
   },
   "notificationsQuietHoursInvalid": "اختر فترة هدوء لا تتجاوز 16 ساعة، وببداية تختلف عن النهاية.",
   "notificationsReadAll": "قراءة الكل",
-  "notificationsRefreshTooltip": "تحديث",
   "notificationsRelative": "منذ {inHours} س",
   "@notificationsRelative": {
     "placeholders": {
@@ -1099,6 +1096,7 @@
   "partnerCatalogFilterNotShown": "غير ظاهرة",
   "partnerCatalogFilterPending": "قيد المراجعة",
   "partnerCatalogFilterShown": "ظاهرة",
+  "partnerCatalogFilterTitle": "تصفية المنتجات",
   "partnerCatalogHiddenByYou": "مخفي منك",
   "partnerCatalogHide": "إخفاء عن الأعضاء",
   "partnerCatalogImageAdded": "أُضيفت الصورة، وعاد المنتج للمراجعة.",
@@ -1377,6 +1375,7 @@
   "partnerHomeRoleEmployee": "موظف",
   "partnerHomeRoleOwner": "صاحب الحساب",
   "partnerHomeSaleDetails": "تفاصيل العملية",
+  "partnerHomeSalesFilterTitle": "تصفية العمليات",
   "partnerHomeSalesListTitle": "العمليات",
   "partnerHomeSalesTitle": "المبيعات",
   "partnerHomeSalesUnit": "عملية بيع",
@@ -2102,6 +2101,7 @@
   "pointsEarningStore": "نقاط مشتريات المتجر تعمل",
   "pointsEarningUnknown": "تعذر التحقق من حالة كسب النقاط",
   "pointsEntriesLoadFailed": "تعذر تحميل الحركات. حاول مجددًا.",
+  "pointsFilterTitle": "تصفية الحركات",
   "pointsEntriesLoading": "جارٍ تحميل الحركات…",
   "pointsEntriesShown": "{length} حركة معروضة",
   "@pointsEntriesShown": {
@@ -2532,7 +2532,6 @@
       }
     }
   },
-  "renewalRefresh": "تحديث",
   "renewalRejected": "لم يُعتمد طلب التجديد",
   "renewalRequest": "طلب تجديد العضوية",
   "renewalRequestAgain": "طلب تجديد جديد",

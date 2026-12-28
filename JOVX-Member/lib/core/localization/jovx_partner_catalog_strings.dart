@@ -32,6 +32,7 @@ abstract final class JovxPartnerCatalogStrings {
   static String get filterShown => jovxL10n.partnerCatalogFilterShown;
   static String get filterPending => jovxL10n.partnerCatalogFilterPending;
   static String get filterNotShown => jovxL10n.partnerCatalogFilterNotShown;
+  static String get filterTitle => jovxL10n.partnerCatalogFilterTitle;
   static String get emptyFilter => jovxL10n.partnerCatalogEmptyFilter;
   static String get hiddenByYou => jovxL10n.partnerCatalogHiddenByYou;
 

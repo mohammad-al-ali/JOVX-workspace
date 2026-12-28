@@ -6,6 +6,7 @@ import '../../../core/design/jovx_typography.dart';
 import '../../../core/localization/jovx_partner_home_strings.dart';
 import '../../../core/widgets/jovx_empty_state.dart';
 import '../../../core/widgets/jovx_error_state.dart';
+import '../../../core/widgets/jovx_filter.dart';
 import '../../../core/widgets/jovx_member_bar.dart';
 import '../../../core/widgets/jovx_skeleton.dart';
 import '../domain/partner_home_repository.dart';
@@ -51,9 +52,7 @@ class PartnerStatsScreen extends StatelessWidget {
                       const SizedBox(height: 12),
                       PartnerStatsFigures(controller: controller),
                       const SizedBox(height: 22),
-                      Text(JovxPartnerHomeStrings.salesListTitle, style: partnerSectionTitle()),
-                      const SizedBox(height: 8),
-                      _StatusChips(selected: controller.status, onSelected: controller.selectStatus),
+                      _StatusFilter(selected: controller.status, onSelected: controller.selectStatus),
                     ],
                   ),
                 ),
@@ -176,35 +175,48 @@ class _Periods extends StatelessWidget {
   );
 }
 
-class _StatusChips extends StatelessWidget {
-  const _StatusChips({required this.selected, required this.onSelected});
+/// The title of the sales list with its filter button.
+class _StatusFilter extends StatelessWidget {
+  const _StatusFilter({required this.selected, required this.onSelected});
   final PartnerSaleStatus? selected;
   final ValueChanged<PartnerSaleStatus?> onSelected;
 
-  @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 8,
-    children: [
-      for (final (value, label) in [
-        (null, JovxPartnerHomeStrings.filterAll),
-        (PartnerSaleStatus.completed, JovxPartnerHomeStrings.statusDone),
-        (PartnerSaleStatus.cancelled, JovxPartnerHomeStrings.cancelled),
-      ])
-        ChoiceChip(
-          key: ValueKey('partner-stats-status-${value?.name ?? 'all'}'),
-          label: Text(label),
-          selected: selected == value,
-          onSelected: (_) => onSelected(value),
-          showCheckmark: false,
-          selectedColor: JovxColors.evergreen,
-          backgroundColor: Colors.white,
-          side: const BorderSide(color: JovxColors.lightGray),
-          shape: const StadiumBorder(),
-          labelStyle: JovxTypography.label.copyWith(
-            fontSize: 13,
-            color: selected == value ? Colors.white : JovxColors.evergreen,
+  String _label(PartnerSaleStatus? status) => switch (status) {
+    null => JovxPartnerHomeStrings.filterAll,
+    PartnerSaleStatus.completed => JovxPartnerHomeStrings.statusDone,
+    PartnerSaleStatus.cancelled => JovxPartnerHomeStrings.cancelled,
+  };
+
+  Future<void> _choose(BuildContext context) async {
+    final chosen = await showJovxFilterSheet<PartnerSaleStatus?>(
+      context,
+      title: JovxPartnerHomeStrings.salesFilterTitle,
+      current: selected,
+      options: [
+        for (final status in [null, ...PartnerSaleStatus.values])
+          (
+            value: status,
+            label: _label(status),
+            key: ValueKey('partner-stats-status-${status?.name ?? 'all'}'),
           ),
-        ),
-    ],
+      ],
+    );
+    if (chosen != null) onSelected(chosen.value);
+  }
+
+  @override
+  Widget build(BuildContext context) => JovxFilterLine(
+    leading: Text(
+      JovxPartnerHomeStrings.salesListTitle,
+      style: partnerSectionTitle(),
+    ),
+    chosen: selected == null ? null : _label(selected),
+    onClear: () => onSelected(null),
+    button: JovxFilterButton(
+      key: const Key('partner-stats-filter'),
+      tooltip: JovxPartnerHomeStrings.salesFilterTitle,
+      count: selected == null ? 0 : 1,
+      onTap: () => _choose(context),
+    ),
   );
 }

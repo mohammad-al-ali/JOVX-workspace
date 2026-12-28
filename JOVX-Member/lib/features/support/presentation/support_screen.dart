@@ -59,13 +59,6 @@ class _SupportScreenState extends State<SupportScreen> {
       backgroundColor: JovxColors.softWhite,
       appBar: JovxMemberBar(
         title: jovxL10n.commonCustomerService,
-        actions: [
-          IconButton(
-            tooltip: jovxL10n.commonRefresh,
-            onPressed: refreshing ? null : () => load(refresh: true),
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
       ),
       floatingActionButton: loading
           ? null
@@ -439,11 +432,6 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
       appBar: JovxMemberBar(
         title: ticket?.subject ?? widget.fallbackSubject,
         actions: [
-          IconButton(
-            tooltip: jovxL10n.commonRefresh,
-            onPressed: refreshing ? null : () => load(refresh: true),
-            icon: const Icon(Icons.refresh),
-          ),
           if (ticket != null && !closed)
             PopupMenuButton<String>(
               onSelected: (value) {

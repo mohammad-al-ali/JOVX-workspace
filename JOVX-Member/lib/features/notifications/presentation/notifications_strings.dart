@@ -8,7 +8,6 @@ abstract final class JovxNotificationsStrings {
   // App bar.
   static String get readAll => jovxL10n.notificationsReadAll;
   static String get close => jovxL10n.commonClose;
-  static String get refreshTooltip => jovxL10n.notificationsRefreshTooltip;
 
   // Day headers.
   static String get today => jovxL10n.notificationsToday;

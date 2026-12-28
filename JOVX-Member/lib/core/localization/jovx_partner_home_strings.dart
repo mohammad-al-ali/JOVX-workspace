@@ -38,6 +38,7 @@ abstract final class JovxPartnerHomeStrings {
   static String dayFigures(String day, String amount, String sales) => jovxL10n.partnerHomeDayFigures(day, amount, sales);
   static String get topProductsTitle => jovxL10n.partnerHomeTopProductsTitle;
   static String get salesListTitle => jovxL10n.partnerHomeSalesListTitle;
+  static String get salesFilterTitle => jovxL10n.partnerHomeSalesFilterTitle;
   static String get filterAll => jovxL10n.commonAll;
   static String get yesterday => jovxL10n.partnerHomeYesterday;
   static String get noMatch => jovxL10n.partnerHomeNoMatch;

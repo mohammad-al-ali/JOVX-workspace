@@ -133,18 +133,11 @@ class _SavingsScreenState extends State<SavingsScreen> {
   @override
   Widget build(BuildContext context) {
     final data = snapshot;
-    // The page's own button, between the title and the bar's two icons.
-    final refreshButton = JovxBrandCircleButton(
-      tooltip: jovxL10n.commonRefresh,
-      onPressed: refreshing ? null : _refreshAll,
-      child: const Icon(Icons.refresh),
-    );
     final daysRemaining =
         widget.controller?.member?.daysRemaining ?? data?.daysRemaining ?? 0;
     return Scaffold(
       body: JovxBarOverGreen(
         title: jovxL10n.savingsDetailsTitle,
-        actions: [refreshButton],
         child: loading && data == null
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

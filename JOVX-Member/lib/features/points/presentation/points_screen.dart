@@ -1,4 +1,5 @@
 import '../../../core/utils/jovx_week.dart';
+import '../../../core/widgets/jovx_filter.dart';
 import '../../../core/widgets/jovx_member_bar.dart';
 import '../../../core/storage/session_store.dart';
 import 'package:flutter/material.dart';
@@ -213,11 +214,6 @@ class _PointsScreenState extends State<PointsScreen>
               icon: const Icon(Icons.info_outline_rounded),
             ),
           ],
-          IconButton(
-            tooltip: jovxL10n.commonRefresh,
-            onPressed: refreshing ? null : () => load(refresh: true),
-            icon: const Icon(Icons.refresh),
-          ),
         ],
       ),
       body: loading
@@ -707,42 +703,30 @@ class _PointsScreenState extends State<PointsScreen>
                             ],
                           ),
                         ),
+                        JovxFilterButton(
+                          key: const Key('points-filter'),
+                          tooltip: jovxL10n.pointsFilterTitle,
+                          count: selected == 'all' ? 0 : 1,
+                          onTap: () => _chooseHistoryFilter(
+                            context,
+                            selected,
+                            selectFilter,
+                          ),
+                        ),
                       ],
                     ),
                   ),
-                  SizedBox(
-                    height: 46,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
+                  if (selected != 'all')
+                    Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
-                      children: [
-                        _historyFilterChip(
-                          label: jovxL10n.commonAll,
-                          value: 'all',
-                          selected: selected,
-                          onSelected: selectFilter,
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: InputChip(
+                          label: Text(_historyFilterLabel(selected)),
+                          onDeleted: () => selectFilter('all'),
                         ),
-                        _historyFilterChip(
-                          label: jovxL10n.navStore,
-                          value: 'store',
-                          selected: selected,
-                          onSelected: selectFilter,
-                        ),
-                        _historyFilterChip(
-                          label: jovxL10n.navPartners,
-                          value: 'partners',
-                          selected: selected,
-                          onSelected: selectFilter,
-                        ),
-                        _historyFilterChip(
-                          label: jovxL10n.pointsRewards,
-                          value: 'rewards',
-                          selected: selected,
-                          onSelected: selectFilter,
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
                   const SizedBox(height: 6),
                   Expanded(
                     child: filtered.isEmpty
@@ -794,29 +778,32 @@ class _PointsScreenState extends State<PointsScreen>
     _historyRoute = null;
   }
 
-  Widget _historyFilterChip({
-    required String label,
-    required String value,
-    required String selected,
-    required ValueChanged<String> onSelected,
-  }) {
-    final active = value == selected;
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(end: 8),
-      child: ChoiceChip(
-        label: Text(label),
-        selected: active,
-        onSelected: (_) => onSelected(value),
-        selectedColor: JovxColors.mintSoft,
-        side: BorderSide(
-          color: active ? JovxColors.emerald : JovxColors.lightGray,
-        ),
-        labelStyle: TextStyle(
-          color: active ? JovxColors.evergreen : JovxColors.gray,
-          fontWeight: active ? FontWeight.w700 : FontWeight.w700,
-        ),
-      ),
+  String _historyFilterLabel(String value) => switch (value) {
+    'store' => jovxL10n.navStore,
+    'partners' => jovxL10n.navPartners,
+    'rewards' => jovxL10n.pointsRewards,
+    _ => jovxL10n.commonAll,
+  };
+
+  Future<void> _chooseHistoryFilter(
+    BuildContext context,
+    String current,
+    ValueChanged<String> onSelected,
+  ) async {
+    final chosen = await showJovxFilterSheet<String>(
+      context,
+      title: jovxL10n.pointsFilterTitle,
+      current: current,
+      options: [
+        for (final value in const ['all', 'store', 'partners', 'rewards'])
+          (
+            value: value,
+            label: _historyFilterLabel(value),
+            key: ValueKey('points-filter-$value'),
+          ),
+      ],
     );
+    if (chosen != null) onSelected(chosen.value);
   }
 
   Widget _sectionHeader(String title, String subtitle, IconData icon) {

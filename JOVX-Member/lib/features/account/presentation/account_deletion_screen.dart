@@ -42,8 +42,9 @@ class _AccountDeletionScreenState
     super.dispose();
   }
 
-  Future<void> load() async {
-    loading = true;
+  /// [quiet] keeps the page as it is while a pull reads it again.
+  Future<void> load({bool quiet = false}) async {
+    loading = !quiet;
     error = '';
     if (mounted) setState(() {});
 
@@ -122,32 +123,29 @@ class _AccountDeletionScreenState
     return Scaffold(
       appBar: JovxMemberBar(
         title: jovxL10n.accountDeleteDataTitle,
-        actions: [
-          IconButton(
-            tooltip: jovxL10n.commonRefresh,
-            onPressed: busy ? null : load,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
-              children: [
-                if (error.isNotEmpty) ...[
-                  _errorCard(),
+          : RefreshIndicator(
+              onRefresh: () => load(quiet: true),
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
+                children: [
+                  if (error.isNotEmpty) ...[
+                    _errorCard(),
+                    const SizedBox(height: 12),
+                  ],
+                  _warningCard(context),
                   const SizedBox(height: 12),
+                  _retentionCard(context),
+                  const SizedBox(height: 14),
+                  if (request != null)
+                    _requestCard(context, request!)
+                  else
+                    _requestForm(context),
                 ],
-                _warningCard(context),
-                const SizedBox(height: 12),
-                _retentionCard(context),
-                const SizedBox(height: 14),
-                if (request != null)
-                  _requestCard(context, request!)
-                else
-                  _requestForm(context),
-              ],
+              ),
             ),
     );
   }

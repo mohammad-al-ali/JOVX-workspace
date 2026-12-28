@@ -108,12 +108,11 @@ class _RenewalScreenState extends State<RenewalScreen> {
     final request = quote?.request;
     final pending = request?.pending == true;
     return Scaffold(
-      appBar: JovxMemberBar(title: JovxRenewalStrings.title, actions: [IconButton(
-        tooltip: JovxRenewalStrings.refresh, onPressed: busy || loading ? null : () async {
-          await load(); await widget.controller.refreshMember();
-        }, icon: const Icon(Icons.refresh))]),
+      appBar: JovxMemberBar(title: JovxRenewalStrings.title),
       body: loading ? const Center(child: CircularProgressIndicator()) : RefreshIndicator(
-        onRefresh: load, child: ListView(padding: const EdgeInsets.all(JovxSpacing.ml),
+        onRefresh: () async {
+          await load(); await widget.controller.refreshMember();
+        }, child: ListView(padding: const EdgeInsets.all(JovxSpacing.ml),
           physics: const AlwaysScrollableScrollPhysics(), children: [
           if (error.isNotEmpty) Card(child: Padding(padding: const EdgeInsets.all(JovxSpacing.md), child: Column(children: [
             Text(error), TextButton(onPressed: busy ? null : load, child: Text(JovxRenewalStrings.retry))]))),

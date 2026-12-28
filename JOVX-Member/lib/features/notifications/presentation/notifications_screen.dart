@@ -257,15 +257,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
                   : Text(JovxNotificationsStrings.readAll, style: TextStyle(fontWeight: FontWeight.w600)),
             ),
-          IconButton(
-            key: const Key('notifications-refresh'),
-            tooltip: JovxNotificationsStrings.refreshTooltip,
-            color: JovxColors.evergreen,
-            onPressed: refreshing || loading ? null : () => load(refresh: true),
-            icon: refreshing
-                ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.refresh_rounded),
-          ),
         ],
       ),
       body: loading && data == null
