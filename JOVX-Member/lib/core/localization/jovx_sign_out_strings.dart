@@ -1,8 +1,10 @@
+import 'jovx_l10n.dart';
+
 /// Words of the sign-out confirmation (Arabic, RTL), for the member and the
 /// partner.
 abstract final class JovxSignOutStrings {
-  static const title = 'هل أنت متأكد من تسجيل الخروج؟';
-  static const body = 'ستعود إلى شاشة تسجيل الدخول.';
-  static const confirm = 'تسجيل الخروج';
-  static const cancel = 'إلغاء';
+  static String get title => jovxL10n.signOutTitle;
+  static String get body => jovxL10n.signOutBody;
+  static String get confirm => jovxL10n.signOutConfirm;
+  static String get cancel => jovxL10n.commonCancel;
 }

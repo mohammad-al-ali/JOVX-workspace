@@ -1,0 +1,2799 @@
+{
+  "@@locale": "ar",
+  "textDirection": "rtl",
+  "accountLanguage": "اللغة",
+  "scanReadsByItself": "سيُقرأ الرمز تلقائياً بعد المسح",
+  "scanCameraUnavailable": "تعذر فتح الكاميرا",
+  "scanPermissionHint": "امنح JOVX إذن الكاميرا من إعدادات الهاتف ثم أعد المحاولة.",
+  "scanToggleFlash": "تشغيل أو إيقاف الفلاش",
+  "scanSwitchCamera": "تبديل الكاميرا",
+  "imagePreviewTitle": "معاينة الصورة",
+  "imageAsShown": "كما ستظهر",
+  "imageWholePicture": "الصورة كاملة",
+  "imageUpload": "رفع الصورة",
+  "imageUse": "اعتماد الصورة",
+  "imagePickAnother": "اختيار صورة أخرى",
+  "imageRecrop": "تعديل القص",
+  "imageUnreadable": "تعذر قراءة الصورة المختارة. اختر صورة أخرى.",
+  "imageTooLarge": "الصورة أكبر من {size}. اختر صورة أصغر.",
+  "@imageTooLarge": {"placeholders": {"size": {"type": "Object"}}},
+  "imageSizeOf": "حجم الملف: {size}",
+  "@imageSizeOf": {"placeholders": {"size": {"type": "Object"}}},
+  "imageKilobytes": "{value} كيلوبايت",
+  "@imageKilobytes": {"placeholders": {"value": {"type": "Object"}}},
+  "imageMegabytes": "{value} ميغا",
+  "@imageMegabytes": {"placeholders": {"value": {"type": "Object"}}},
+  "imageCropTitle": "قص الصورة",
+  "imageCropHint": "حرّك الصورة وكبّرها حتى يصبح الجزء المهم داخل الإطار. ما داخل الإطار هو ما سيُرفع.",
+  "imageCropReset": "إعادة ضبط",
+  "imageCropDone": "اعتماد القص",
+  "imageCropWorking": "جارٍ القص…",
+  "imageZoomOut": "تصغير",
+  "imageZoomIn": "تكبير",
+  "imageCropInvalid": "تعذر تحديد منطقة القص. أعد ضبط الصورة وحاول مجدداً.",
+  "imageCropMissing": "ملف الصورة لم يعد متاحاً. اختر الصورة من جديد.",
+  "imageCropTooBig": "الصورة بعد القص أكبر من 2 ميغا. اختر صورة أبسط أو أصغر.",
+  "imageCropFailed": "تعذر قص الصورة. حاول مرة أخرى.",
+  "commonConfirm": "تأكيد",
+  "partnerOfferOnInvoice": "على الفاتورة",
+  "entryHeadlineStart": "بطاقتك…\nبداية كل ",
+  "entryHeadlineHighlight": "توفير",
+  "entryArtworkDiscovery": "تسوق وأنت بالبيت. اكتشف أفضل العروض والخصومات والخدمات من حولك بضغطة زر.",
+  "entryArtworkRewards": "هدايا وجوائز ومكافآت. توفير في كل شيء. يمكنك تجميع نقاطك من عمليات الشراء المختلفة والحصول على عدة ميزات.",
+  "accountActionFailed": "تعذر إكمال العملية حالياً.",
+  "accountBirthDate": "تاريخ الميلاد",
+  "accountBirthDateInvalid": "تاريخ الميلاد غير صالح.",
+  "accountContactSupport": "التواصل مع خدمة العملاء",
+  "accountCorrectionNote": "لتصحيح الاسم أو رقم الهاتف أو بيانات العضوية، تواصل مع خدمة العملاء.",
+  "accountDeleteDataTitle": "حذف الحساب والبيانات",
+  "accountDeletionAlreadyStarted": "بدأت معالجة الطلب ولم يعد قابلاً للإلغاء من التطبيق.",
+  "accountDetailsLoadFailed": "تعذر تحميل تفاصيل الحساب.",
+  "accountFullName": "الاسم والكنية",
+  "accountMembership": "العضوية",
+  "accountMembershipEnd": "انتهاء العضوية",
+  "accountMembershipStart": "بداية العضوية",
+  "accountMembershipStatus": "حالة العضوية",
+  "accountNoDeletionRequest": "لا يوجد طلب حذف مفتوح.",
+  "accountPersonalData": "بياناتي الشخصية",
+  "accountPlan": "الخطة",
+  "accountPlanAndValidity": "الخطة والصلاحية",
+  "accountRenewMembership": "تجديد العضوية",
+  "accountSecurityPrivacy": "الأمان والخصوصية",
+  "accountStatusCancelled": "ملغاة",
+  "accountStatusInReview": "قيد المراجعة",
+  "adLabel": "إعلان",
+  "adSemantics": "{adLabel}: {title}، {subtitle}",
+  "@adSemantics": {
+    "placeholders": {
+      "adLabel": {
+        "type": "Object"
+      },
+      "title": {
+        "type": "Object"
+      },
+      "subtitle": {
+        "type": "Object"
+      }
+    }
+  },
+  "avatarActionFailed": "تعذر إكمال عملية الصورة.",
+  "avatarBadFormat": "تعذر تجهيز الصورة بصيغة مناسبة.",
+  "avatarCameraFailed": "تعذر فتح الكاميرا أو تجهيز الصورة.",
+  "avatarChange": "تغيير الصورة",
+  "avatarChooseFromGallery": "اختيار من المعرض",
+  "avatarDailyLimit": "بلغت حد تغيير الصورة اليوم. حاول غداً.",
+  "avatarDelete": "حذف الصورة",
+  "avatarDeleteBody": "ستعود صورة الحساب إلى الأيقونة الافتراضية.",
+  "avatarDeleteFailed": "تعذر حذف الصورة.",
+  "avatarDeleteTitle": "حذف صورة الحساب؟",
+  "avatarGalleryFailed": "تعذر فتح معرض الصور أو تجهيز الصورة.",
+  "avatarSaveFailed": "تعذر حفظ صورة الحساب.",
+  "avatarTakePhoto": "التقاط صورة",
+  "avatarTooLarge": "الصورة كبيرة جدًا. اختر صورة أخرى.",
+  "avatarUploadFailed": "تعذر رفع الصورة.",
+  "birthDateSave": "حفظ",
+  "birthDateSaved": "تم حفظ تاريخ الميلاد.",
+  "birthDateTitle": "تاريخ الميلاد",
+  "cancellationAccept": "موافق على الإلغاء",
+  "cancellationAcceptBody": "ستُلغى العملية وتُسحب نقاطها وتوفيرها منك. لا يمكن التراجع.",
+  "cancellationAcceptTitle": "إلغاء العملية؟",
+  "cancellationAccepted": "تم إلغاء العملية.",
+  "cancellationBuyer": "المشتري",
+  "cancellationDate": "تاريخ العملية",
+  "cancellationErrorsAuthRequired": "انتهت الجلسة. سجّل الدخول من جديد.",
+  "cancellationErrorsCancelRequestClosed": "تم الرد على هذا الطلب من قبل.",
+  "cancellationErrorsCancelRequestExpired": "انتهت مهلة الرد على هذا الطلب، والعملية باقية.",
+  "cancellationErrorsCancelRequestNotFound": "هذا الطلب لم يعد موجوداً.",
+  "cancellationErrorsInsufficientMemberPoints": "لا يمكن الإلغاء لأن نقاط هذه العملية استُخدمت.",
+  "cancellationErrorsNetworkError": "تعذر الوصول إلى JOVX الآن. تحقق من الإنترنت وأعد المحاولة.",
+  "cancellationExplanation": "طلب البائع إلغاء هذه العملية. إذا وافقت تُلغى وتُسحب نقاطها وتوفيرها، وإذا رفضت أو لم ترد تبقى كما هي.",
+  "cancellationHoursLeft": "أمامك {hours} ساعة تقريباً للرد",
+  "@cancellationHoursLeft": {
+    "placeholders": {
+      "hours": {
+        "type": "Object"
+      }
+    }
+  },
+  "cancellationLessThanHour": "أمامك أقل من ساعة للرد",
+  "cancellationPaid": "المبلغ المدفوع",
+  "cancellationPoints": "نقاط العملية",
+  "cancellationReason": "السبب",
+  "cancellationReject": "رفض",
+  "cancellationRejectBody": "ستبقى العملية كما هي. لا يمكن التراجع.",
+  "cancellationRejectTitle": "رفض طلب الإلغاء؟",
+  "cancellationRejected": "رفضت طلب الإلغاء، والعملية باقية.",
+  "cancellationSaving": "توفيرك من العملية",
+  "cancellationSeller": "البائع",
+  "cancellationTitle": "طلب إلغاء عملية",
+  "cancellationUnknownError": "تعذر تنفيذ الطلب الآن. حاول مرة أخرى.",
+  "cardAddFavorite": "إضافة للمفضلة",
+  "cardClaimCameraPermissionHint": "يمكنك مسح البطاقة بعد منح JOVX إذن الكاميرا من إعدادات الهاتف، أو كتابة رمز البطاقة يدوياً.",
+  "cardClaimCardCodeLabel": "رمز البطاقة",
+  "cardClaimDoneBody": "بطاقتك مفعّلة الآن. سجّل الدخول برقم هاتفك والرمز السري الذي اخترته.",
+  "cardClaimDoneButton": "العودة إلى تسجيل الدخول",
+  "cardClaimDoneHeading": "تم تفعيل البطاقة",
+  "cardClaimFormHeading": "فعّل بطاقتك",
+  "cardClaimFormIntro": "اكتب رقم الهاتف الذي سجّله البائع عند البيع، ثم اختر رمزاً سرياً من 6 أرقام.",
+  "cardClaimPhoneLabel": "رقم الهاتف",
+  "cardClaimPinConfirmLabel": "تأكيد الرمز السري",
+  "cardClaimPinLabel": "الرمز السري (6 أرقام)",
+  "cardClaimProblemAlreadyClaimed": "هذه البطاقة مفعّلة مسبقاً. سجّل الدخول برقم هاتفك والرمز السري.",
+  "cardClaimProblemInvalidRequest": "البيانات المدخلة غير صالحة. راجعها وحاول مرة أخرى.",
+  "cardClaimProblemNetwork": "تعذر الاتصال بالخادم. تحقق من الإنترنت وحاول مجدداً.",
+  "cardClaimProblemPhoneMissing": "أدخل رقم الهاتف.",
+  "cardClaimProblemPinFormat": "الرمز السري يجب أن يكون 6 أرقام.",
+  "cardClaimProblemPinMismatch": "تأكيد الرمز السري غير مطابق.",
+  "cardClaimProblemRateLimited": "محاولات كثيرة. حاول بعد قليل.",
+  "cardClaimProblemRateLimitedAfter": "محاولات كثيرة. حاول بعد {retryAfter} دقيقة.",
+  "@cardClaimProblemRateLimitedAfter": {
+    "placeholders": {
+      "retryAfter": {
+        "type": "Object"
+      }
+    }
+  },
+  "cardClaimProblemRejected": "تعذر تفعيل البطاقة. تحقق من رمز البطاقة ورقم الهاتف وحاول مرة أخرى.",
+  "cardClaimProblemSuspended": "هذه البطاقة موقوفة حالياً. تواصل مع إدارة JOVX.",
+  "cardClaimProblemTooLarge": "البيانات المرسلة كبيرة جداً. تحقق من رمز البطاقة وحاول مرة أخرى.",
+  "cardClaimProblemUnknown": "تعذر إكمال التفعيل. حاول مرة ثانية.",
+  "cardClaimProblemUnreadableCard": "رمز البطاقة غير مقروء. أعد مسح البطاقة أو اكتب الرمز كما هو مطبوع.",
+  "cardClaimProblemWeakPin": "اختر رمزاً سرياً أصعب في التخمين، ولا تستخدم أرقاماً متكررة أو متسلسلة.",
+  "cardClaimRecoveryContinue": "متابعة",
+  "cardClaimRecoveryCopied": "تم نسخ رمز الاسترجاع.",
+  "cardClaimRecoveryCopy": "نسخ الرمز",
+  "cardClaimRecoveryHeading": "احفظ رمز الاسترجاع",
+  "cardClaimRecoveryIntro": "يظهر هذا الرمز الآن فقط. تحتاجه إذا نسيت الرمز السري. لا ترسله لأي شخص.",
+  "cardClaimRecoveryLeaveBlocked": "احفظ رمز الاسترجاع وأكّد الحفظ قبل مغادرة هذه الخطوة.",
+  "cardClaimRecoverySaved": "حفظت رمز الاسترجاع في مكان آمن.",
+  "cardClaimRecoveryUnconfirmed": "أكّد أنك حفظت رمز الاسترجاع قبل المتابعة.",
+  "cardClaimRescan": "إعادة المسح",
+  "cardClaimScanHint": "ضع باركود البطاقة داخل الإطار",
+  "cardClaimSubmit": "تفعيل البطاقة",
+  "cardClaimSubmitting": "جارٍ التفعيل...",
+  "cardClaimTitle": "تفعيل بطاقة JOVX",
+  "cardClaimTypeCode": "كتابة الرمز يدوياً",
+  "cardCodeCreateFailed": "تعذر إنشاء رمز البطاقة الآن.",
+  "cardCodeRateLimited": "تم تحديث الرمز مرات كثيرة. انتظر قليلًا ثم حاول مجددًا.",
+  "cardCodeRenewsIn": "آمن • يتجدد خلال {remainingSeconds} ث",
+  "@cardCodeRenewsIn": {
+    "placeholders": {
+      "remainingSeconds": {
+        "type": "Object"
+      }
+    }
+  },
+  "cardCodeSecureSeconds": "آمن • {qrRemainingSeconds} ث",
+  "@cardCodeSecureSeconds": {
+    "placeholders": {
+      "qrRemainingSeconds": {
+        "type": "Object"
+      }
+    }
+  },
+  "cardDataLoadFailed": "تعذر تحميل بيانات البطاقة. أعد المحاولة.",
+  "cardDaysCount": "{value} يوم",
+  "@cardDaysCount": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "cardDaysRemaining": "الأيام المتبقية",
+  "cardDetails": "تفاصيل البطاقة",
+  "cardExpiryDate": "تاريخ الانتهاء",
+  "cardFeatured": "مميز",
+  "cardMemberFirstNameFallback": "عضو",
+  "cardMemberNumber": "رقم العضوية",
+  "cardMemberNumberCopied": "تم نسخ رقم العضوية.",
+  "cardMembershipExpired": "انتهت صلاحية العضوية.",
+  "cardMembershipInactive": "العضوية غير فعالة.",
+  "cardMembershipNotStarted": "العضوية لم تبدأ بعد.",
+  "cardNotActive": "لا توجد بطاقة رقمية فعالة لهذا الحساب.",
+  "cardOfflineCodeExpired": "اتصل بالإنترنت لتجديد رمز بطاقتك.",
+  "cardOutOfStock": "نفد حاليًا",
+  "cardPoints": "{amount} نقطة",
+  "@cardPoints": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "cardQrSemantics": "رمز QR لبطاقة JOVX",
+  "cardRefreshCode": "تحديث الرمز",
+  "cardRemoveFavorite": "إزالة من المفضلة",
+  "cardSafetyBody": "رمز المسح مؤقت، وبطاقتك شخصية وغير قابلة للتحويل.",
+  "cardSafetyTitle": "استخدم بطاقتك بأمان",
+  "cardShowCodeToPartner": "اعرض الرمز عند الشريك",
+  "cardSupport": "الدعم وخدمة العملاء",
+  "cardTotalOperations": "إجمالي العمليات",
+  "cardTotalPoints": "إجمالي النقاط",
+  "cardTotalSavings": "إجمالي التوفير",
+  "cardUsageSummary": "ملخص استخدام البطاقة",
+  "cardViews": "{count} مشاهدة",
+  "@cardViews": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "cartAdd": "أضف للسلة",
+  "cartAdded": "أُضيف إلى سلتك (الكمية {quantity})",
+  "@cartAdded": {
+    "placeholders": {
+      "quantity": {
+        "type": "Object"
+      }
+    }
+  },
+  "cartAdding": "جارٍ الإضافة...",
+  "cartDecrease": "إنقاص الكمية",
+  "cartEmpty": "سلتك فارغة. أضف منتجات من صفحة المنتج.",
+  "cartErrorsAuthRequired": "انتهت الجلسة. سجّل الدخول من جديد.",
+  "cartErrorsCartFull": "وصلت سلة هذا المتجر إلى الحد الأقصى.",
+  "cartErrorsNetworkError": "تعذر الوصول إلى JOVX الآن. تحقق من الإنترنت وأعد المحاولة.",
+  "cartErrorsProductNotAvailable": "هذا المنتج غير متاح الآن.",
+  "cartErrorsProductNotFound": "هذا المنتج لم يعد موجوداً.",
+  "cartHoursLeft": "تبقى في السلة {hours} ساعة تقريباً",
+  "@cartHoursLeft": {
+    "placeholders": {
+      "hours": {
+        "type": "Object"
+      }
+    }
+  },
+  "cartIncrease": "زيادة الكمية",
+  "cartIntro": "أظهر رمزك للبائع في المتجر ليرى ما في سلتك. السلة ليست حجزاً.",
+  "cartLessThanHour": "تُمسح من السلة خلال أقل من ساعة",
+  "cartNoticeBody": "السلة قائمة بما تنوي شراءه، وليست حجزاً. يراها البائع عندما يمسح رمزك في متجره. وتُمسح منتجات المتجر تلقائياً بعد يوم من آخر إضافة، أو بعد الشراء منه.",
+  "cartNoticeOk": "فهمت",
+  "cartNoticeTitle": "كيف تعمل السلة؟",
+  "cartOutOfStock": "نفدت الكمية، اسأل البائع",
+  "cartRemove": "حذف من السلة",
+  "cartTitle": "سلتي",
+  "cartUnavailable": "غير متاح",
+  "cartUnknownError": "تعذر تحديث السلة الآن. حاول مرة أخرى.",
+  "cartView": "عرض السلة",
+  "catalogLoadFailed": "تعذر تحميل بيانات الشركاء والعروض. تحقق من الاتصال وحاول مجدداً.",
+  "commonAll": "الكل",
+  "commonAmountSyp": "{totalSavings} ل.س",
+  "@commonAmountSyp": {
+    "placeholders": {
+      "totalSavings": {
+        "type": "Object"
+      }
+    }
+  },
+  "commonBack": "رجوع",
+  "commonBranchFallback": "الفرع",
+  "commonCall": "اتصال",
+  "commonCancel": "إلغاء",
+  "commonChecking": "جارٍ التحقق...",
+  "commonClose": "إغلاق",
+  "commonCompleted": "مكتمل",
+  "commonContinue": "متابعة",
+  "commonCurrencySyp": "ل.س",
+  "commonCustomerService": "خدمة العملاء",
+  "commonDayLeft": "يوم متبقٍ",
+  "commonHidePin": "إخفاء PIN",
+  "commonLinkOpenFailed": "تعذر فتح الرابط على هذا الجهاز.",
+  "commonListSeparator": "، ",
+  "commonLoadMore": "تحميل المزيد",
+  "commonLoading": "جارٍ التحميل…",
+  "commonLocation": "الموقع",
+  "commonMemberFallback": "عضو JOVX",
+  "commonName": "الاسم",
+  "commonNotRegistered": "غير مسجّل",
+  "commonOk": "حسنًا",
+  "commonOpen": "فتح",
+  "commonPartnerFallback": "شريك JOVX",
+  "commonPhoneNumber": "رقم الهاتف",
+  "commonPointUnit": "نقطة",
+  "commonPoints": "النقاط",
+  "commonRefresh": "تحديث",
+  "commonRetry": "إعادة المحاولة",
+  "commonSend": "إرسال",
+  "commonSettings": "الإعدادات",
+  "commonShowPin": "إظهار PIN",
+  "commonSoon": "قريباً",
+  "commonStatus": "الحالة",
+  "commonToday": "اليوم",
+  "currencyCompactMillion": "{amount} مليون",
+  "@currencyCompactMillion": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "currencyCompactThousand": "{amount} ألف",
+  "@currencyCompactThousand": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "dailyRewardAction": "امسح",
+  "dailyRewardComingSoon": "امسح واربح قريباً. خلّيك قريب لتكون أول الرابحين",
+  "dailyRewardTeaser": "شي حلو عم يتحضّر…",
+  "dailyRewardTitle": "امسح واربح",
+  "deletionCancelBody": "سيبقى حسابك فعالاً ولن يتم حذف البيانات بسبب هذا الطلب.",
+  "deletionCancelConfirm": "إلغاء الطلب",
+  "deletionCancelFailed": "تعذر إلغاء طلب الحذف.",
+  "deletionCancelRequest": "إلغاء طلب الحذف",
+  "deletionCancelTitle": "إلغاء طلب الحذف؟",
+  "deletionCannotCancel": "بدأت الإدارة معالجة الطلب، لذلك لم يعد قابلاً للإلغاء من التطبيق.",
+  "deletionCreateFailed": "تعذر إنشاء طلب الحذف.",
+  "deletionCurrentPin": "رمز PIN الحالي",
+  "deletionErrorCode": "رمز الخطأ",
+  "deletionLabelCancelled": "ملغى",
+  "deletionLabelFailed": "فشل",
+  "deletionLabelPending": "قيد الانتظار",
+  "deletionLabelProcessing": "قيد المعالجة",
+  "deletionNewRequest": "إنشاء طلب جديد",
+  "deletionPinAndConfirmRequired": "أدخل رمز PIN من 6 أرقام وفعّل مربع التأكيد.",
+  "deletionReadPrivacy": "قراءة سياسة الخصوصية",
+  "deletionRequestDate": "تاريخ الطلب",
+  "deletionRequestNumber": "رقم الطلب",
+  "deletionRequestTitle": "طلب حذف الحساب",
+  "deletionRetentionBody": "قد تبقى سجلات مالية أو أمنية محدودة بعد نزع الهوية عندما تكون لازمة للتدقيق، تسوية المعاملات أو مكافحة الاحتيال.",
+  "deletionRetentionTitle": "ما الذي قد يبقى؟",
+  "deletionSendRequest": "إرسال طلب الحذف",
+  "deletionStatusLoadFailed": "تعذر تحميل حالة طلب الحذف.",
+  "deletionStatusProcessFailed": "تعذرت معالجة الطلب",
+  "deletionStatusProcessing": "جاري معالجة طلب الحذف",
+  "deletionStatusRecorded": "طلب الحذف مسجل",
+  "deletionSubmitBody": "هذا يرسل طلب حذف للإدارة. لن يتم الحذف النهائي فوراً، ويمكن إلغاء الطلب ما دام بحالة «قيد الانتظار».",
+  "deletionSubmitConfirm": "إرسال الطلب",
+  "deletionSubmitTitle": "إرسال طلب حذف الحساب؟",
+  "deletionUnderstand": "أفهم أنني أطلب حذف حسابي والبيانات المرتبطة به.",
+  "deletionWarningBody": "بعد تنفيذ الحذف النهائي تُزال بيانات الحساب الشخصية والجلسات والبطاقات والصورة ورسائل الدعم والبيانات الشخصية المرتبطة بالخدمة.",
+  "deletionWarningTitle": "هذا إجراء حساس",
+  "deviceUnlockNote": "افتح التطبيق ببصمة الإصبع أو ملامح الوجه أو قفل شاشة هاتفك.",
+  "deviceUnlockReason": "أكّد هويتك لفتح JOVX",
+  "deviceUnlockRetry": "فتح التطبيق",
+  "deviceUnlockTitle": "JOVX مقفل",
+  "deviceUnlockUsePin": "الدخول برمز PIN",
+  "distanceKilometers": "{km} كم",
+  "@distanceKilometers": {
+    "placeholders": {
+      "km": {
+        "type": "Object"
+      }
+    }
+  },
+  "distanceKilometersAway": "{km} كم عنك",
+  "@distanceKilometersAway": {
+    "placeholders": {
+      "km": {
+        "type": "Object"
+      }
+    }
+  },
+  "distanceMeters": "{meters} م",
+  "@distanceMeters": {
+    "placeholders": {
+      "meters": {
+        "type": "Object"
+      }
+    }
+  },
+  "distanceMetersAway": "{round} م عنك",
+  "@distanceMetersAway": {
+    "placeholders": {
+      "round": {
+        "type": "Object"
+      }
+    }
+  },
+  "entryAdoptAssistant": "اعتمد {name}",
+  "@entryAdoptAssistant": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "entryAssistantAbuWatan": "أبو وطن",
+  "entryAssistantAbuWatanBlurb": "قريب منك وبيعطيك النصيحة بطريقته.",
+  "entryAssistantNasef": "ناصيف",
+  "entryAssistantNasefBlurb": "سريع ومباشر ويركز على أقوى فرصة إلك.",
+  "entryChooseAssistantFirst": "اختَر ناصيف أو أبو وطن أولاً.",
+  "entryChooseLoginType": "اختر نوع الدخول المناسب لك.",
+  "entryCourier": "الدخول كمندوب JOVX",
+  "entryCourierHint": "الوصول إلى مهام التوصيل والتتبع.",
+  "entryFamilyIncluded": "يشمل توفير العائلة",
+  "entryFamilyLoginInvalidCredentials": "رقم الهاتف أو PIN غير صحيح.",
+  "entryFamilyMember": "عضو من العائلة",
+  "entryFamilyMemberHint": "الدخول بحساب فرد مرتبط بعضوية JOVX.",
+  "entryFamilySignInBody": "ادخل برقم هاتفك وPIN المكوّن من 6 أرقام الذي اختاره لك صاحب البطاقة.",
+  "entryFamilySignInForgotPin": "نسيت PIN؟ اطلب من صاحب البطاقة رمزاً جديداً من صفحة «العائلة».",
+  "entryFamilySignInHeading": "أهلاً بك في JOVX",
+  "entryFamilySignInIncomplete": "أدخل رقم الهاتف وPIN من 6 أرقام.",
+  "entryFamilySignInPhone": "رقم الهاتف",
+  "entryFamilySignInPhoneHelp": "يُقبل مع \u2066+963\u2069 أو مع الصفر أو بدونهما.",
+  "entryFamilySignInPin": "PIN من 6 أرقام",
+  "entryFamilySignInSubmit": "تسجيل الدخول",
+  "entryFamilySignInTitle": "دخول فرد العائلة",
+  "entryForgotPin": "نسيت PIN؟",
+  "entryGuest": "الدخول كزائر",
+  "entryGuestHint": "استكشف التطبيق بدون تسجيل دخول كامل.",
+  "entryHidePin": "إخفاء PIN",
+  "entryIdentifier": "رقم الهاتف أو العضوية",
+  "entryLoginError": "تعذر تسجيل الدخول. تحقق من البيانات والاتصال.",
+  "entryLoginHeroBenefits": "عروض حصرية • توفير دائم • مكافآت أكثر",
+  "entryLoginInvalidCredentials": "رقم العضوية أو الهاتف أو PIN غير صحيح.",
+  "entryLoginLocked": "تم قفل الدخول مؤقتاً. حاول لاحقاً.",
+  "entryLoginLockedMinutes": "تم قفل الدخول مؤقتاً. حاول بعد {minutes} دقيقة.",
+  "@entryLoginLockedMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "Object"
+      }
+    }
+  },
+  "entryLoginNetwork": "تعذر الاتصال بالسيرفر. تحقق من الإنترنت.",
+  "entryLoginNotAFamilyAccount": "هذا الرقم ليس لحساب فرد من العائلة. صاحب البطاقة يدخل برقم الهاتف أو رقم العضوية.",
+  "entryLoginNotAMember": "تعذر تسجيل الدخول بهذه البيانات في هذا التطبيق.",
+  "entryLoginRateLimited": "محاولات كثيرة جداً. حاول لاحقاً.",
+  "entryLoginRateLimitedMinutes": "محاولات كثيرة جداً. حاول بعد {minutes} دقيقة.",
+  "@entryLoginRateLimitedMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "Object"
+      }
+    }
+  },
+  "entryLoginTagline": "عضويتك. مكافآتك. توفيرك.",
+  "entryLoginTryAgain": "تعذر تسجيل الدخول. حاول مرة أخرى.",
+  "entryMemberLogin": "دخول",
+  "entryMemberLoginHint": "لكل الحسابات: ادخل برقم الهاتف أو رقم العضوية مع PIN.",
+  "entryNext": "التالي",
+  "entryOnboardingOneBody": "مطاعم وكافيهات ومراكز طبية ومتاجر قريبة منك… واستفادة يومية من عضويتك مع شركاء JOVX.",
+  "entryOnboardingOneTitle": "خصومات مدينتك… كلها في مكان واحد.",
+  "entryOnboardingThreeBody": "استخدم JOVX عند الشركاء، تابع نقاطك، وادخل على الجوائز والمكافآت من تطبيق واحد.",
+  "entryOnboardingThreeTitle": "وفّر أكثر. اجمع نقاطًا. واربح.",
+  "entryOnboardingTwoBody": "هو اللي رح يرافقك، ينبهك للفرص ويساعدك تستفيد أكثر من عضويتك.",
+  "entryOnboardingTwoTitle": "اختَر شريكك في JOVX",
+  "entryOrMembershipData": "أو ادخل ببيانات العضوية",
+  "entryOtherLoginHint": "اختر الدخول برقم الهاتف، كعضو من العائلة، كزائر أو كشريك.",
+  "entryOtherLoginOptions": "الدخول بطرق أخرى",
+  "entryPartner": "الدخول كشريك",
+  "entryPartnerHint": "لوحة دخول شركاء JOVX وإدارة النشاط.",
+  "entryPhoneLogin": "الدخول برقم الهاتف",
+  "entryPointsLabel": "نقاطك",
+  "entryRewardsLabel": "مكافآت وجوائز",
+  "entrySavedAmount": "245,000 SYP",
+  "entrySavedSoFar": "وفّرت حتى الآن",
+  "entryScanCard": "مسح كود البطاقة",
+  "entrySessionExpired": "انتهت جلسة الدخول. سجّل الدخول من جديد.",
+  "entryShowPin": "إظهار PIN",
+  "entrySignInMethodUnavailable": "هذه الطريقة في الدخول غير متاحة في هذا الإصدار بعد.",
+  "entrySkip": "تخطي",
+  "entryStart": "ابدأ مع JOVX",
+  "entryUpdateAvailableTitle": "يتوفر تحديث جديد",
+  "entryUpdateCancel": "إيقاف التنزيل",
+  "entryUpdateCheckAgain": "التحقق من جديد",
+  "entryUpdateCheckFailed": "تعذر التحقق من التحديثات",
+  "entryUpdateChecking": "جارٍ التحقق…",
+  "entryUpdateDownloadHint": "إذا ضعف الاتصال أو انقطع، يُستكمل التنزيل من حيث توقف.",
+  "entryUpdateDownloaded": "تم تنزيل {done} من {total} ميغابايت ({percent}%)",
+  "@entryUpdateDownloaded": {
+    "placeholders": {
+      "done": {
+        "type": "Object"
+      },
+      "total": {
+        "type": "Object"
+      },
+      "percent": {
+        "type": "Object"
+      }
+    }
+  },
+  "entryUpdateDownloadingTitle": "جارٍ تنزيل التحديث",
+  "entryUpdateFailedInstall": "تعذر فتح مثبّت التطبيقات. اسمح بتثبيت التطبيقات من JOVX ثم حاول مجدداً.",
+  "entryUpdateFailedIntegrity": "الملف الذي تم تنزيله غير سليم ولم يُثبَّت. حاول مجدداً.",
+  "entryUpdateFailedNetwork": "تعذر تنزيل التحديث. تحقق من الإنترنت وحاول مجدداً.",
+  "entryUpdateFailedOffline": "لا يوجد اتصال بالإنترنت. اتصل بالإنترنت ثم حاول مجدداً.",
+  "entryUpdateFailedStorage": "لا توجد مساحة كافية على الهاتف. احذف بعض الملفات ثم حاول مجدداً.",
+  "entryUpdateFailedTimeout": "توقف التنزيل لأن الاتصال بطيء جداً أو انقطع. حاول مجدداً على شبكة أقوى.",
+  "entryUpdateFailedTooLarge": "الملف أكبر من حجم التحديث المعلن، فأوقفنا التنزيل. حاول لاحقاً.",
+  "entryUpdateInstallHint": "اكتمل التنزيل. أكمل التثبيت من نافذة النظام.",
+  "entryUpdateInstalledVersion": "الإصدار {version}",
+  "@entryUpdateInstalledVersion": {
+    "placeholders": {
+      "version": {
+        "type": "Object"
+      }
+    }
+  },
+  "entryUpdateKept": "تم حفظ {done} من {total} ميغابايت، والمتابعة تبدأ من حيث توقف التنزيل.",
+  "@entryUpdateKept": {
+    "placeholders": {
+      "done": {
+        "type": "Object"
+      },
+      "total": {
+        "type": "Object"
+      }
+    }
+  },
+  "entryUpdateLater": "لاحقاً",
+  "entryUpdateNow": "تحديث الآن",
+  "entryUpdateOpenInBrowser": "تنزيل من المتصفح",
+  "entryUpdatePageTitle": "تحديث التطبيق",
+  "entryUpdateRequiredAfter": "إجباري بعد {day}",
+  "@entryUpdateRequiredAfter": {
+    "placeholders": {
+      "day": {
+        "type": "Object"
+      }
+    }
+  },
+  "entryUpdateRequiredBody": "هذه النسخة لم تعد مدعومة. حدّث التطبيق للمتابعة.",
+  "entryUpdateRequiredTitle": "تحديث مطلوب",
+  "entryUpdateResume": "متابعة التنزيل",
+  "entryUpdateRetry": "إعادة المحاولة",
+  "entryUpdateUpToDate": "تطبيقك محدّث",
+  "entryUpdateVersionLine": "الإصدار {version} · {megabytes} ميغابايت",
+  "@entryUpdateVersionLine": {
+    "placeholders": {
+      "version": {
+        "type": "Object"
+      },
+      "megabytes": {
+        "type": "Object"
+      }
+    }
+  },
+  "errorCurrentPinWrong": "رمز PIN الحالي غير صحيح.",
+  "errorServerUnreachable": "تعذر الاتصال بالسيرفر. تحقق من الإنترنت.",
+  "errorServerUnreachableShort": "تعذر الاتصال بالسيرفر.",
+  "errorServiceBusy": "الخدمة مشغولة. أعد المحاولة بعد قليل.",
+  "errorSlowConnection": "الاتصال بطيء. حاول مرة أخرى.",
+  "errorSlowRefresh": "الاتصال بطيء. حاول التحديث مرة أخرى.",
+  "errorTooManyAttempts": "محاولات كثيرة جداً. حاول لاحقاً.",
+  "familyAccountPrivacySubtitle": "سياسة الخصوصية وشروط الاستخدام",
+  "familyAccountPrivacyTitle": "الخصوصية والشروط",
+  "familyAdd": "إضافة فرد للعائلة",
+  "familyAddIntro": "أنت تختار رمز الدخول وتسلّمه للفرد مع رقم هاتفه.",
+  "familyAddTitle": "إضافة فرد من العائلة",
+  "familyAddedOn": "أُضيف في {date}",
+  "@familyAddedOn": {
+    "placeholders": {
+      "date": {
+        "type": "Object"
+      }
+    }
+  },
+  "familyCardConnection": "تعذر تحميل العائلة بسبب الاتصال.",
+  "familyCardEmptyHolder": "أضف أفراد عائلتك للاستفادة من العضوية المشتركة.",
+  "familyCardSessionEnded": "تعذر تحميل العائلة لأن الجلسة انتهت.",
+  "familyCardSettings": "إعدادات",
+  "familyCardUnderFamily": "ضمن عائلة {holderName}",
+  "@familyCardUnderFamily": {
+    "placeholders": {
+      "holderName": {
+        "type": "Object"
+      }
+    }
+  },
+  "familyCardUnderFamilyFallback": "ضمن عائلة صاحب البطاقة",
+  "familyCreate": "إنشاء الحساب",
+  "familyCreatedNote": "سلّم الفرد الرقم والرمز، ويدخل من شاشة الدخول عبر «دخول فرد العائلة». لن يظهر الرمز مرة أخرى بعد إغلاق هذه الشاشة.",
+  "familyCreatedPhone": "رقم الدخول",
+  "familyCreatedPin": "رمز الدخول",
+  "familyCreatedTitle": "تم إنشاء حساب {name}",
+  "@familyCreatedTitle": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "familyCreating": "جارٍ إنشاء الحساب…",
+  "familyCreatingNote": "لا تغلق الصفحة حتى يكتمل الإنشاء.",
+  "familyDeleteAccountRow": "حذف الحساب والبيانات",
+  "familyDone": "تم",
+  "familyEmptyBody": "أنشئ حساباً لكل فرد من عائلتك ليستفيد من عضويتك.",
+  "familyError": "انتهت جلسة الدخول.",
+  "familyErrorActionFailed": "تعذر إكمال عملية العائلة.",
+  "familyErrorBusy": "عملية أخرى قيد التنفيذ. انتظر لحظة.",
+  "familyErrorMemberGone": "هذا الفرد غير موجود أو أُزيل سابقاً.",
+  "familyErrorMembershipExpired": "انتهت عضويتك. جدّد العضوية لإضافة أفراد.",
+  "familyErrorPhoneInvalid": "رقم الهاتف غير صحيح.",
+  "familyErrorPhoneRegistered": "رقم الهاتف مسجل مسبقاً في JOVX.",
+  "familyErrorRequestFailed": "تعذر إكمال الطلب. حاول مرة أخرى.",
+  "familyErrorSeatsFull": "اكتملت جميع مقاعد العائلة.",
+  "familyErrorTooManyAttempts": "محاولات كثيرة. حاول لاحقاً.",
+  "familyErrorUnreachable": "تعذر الاتصال بالسيرفر.",
+  "familyErrorWeakPin": "اختر رمزاً أقوى وتجنّب الأرقام المتكررة أو المتسلسلة.",
+  "familyFillAll": "أكمل الاسم والهاتف ورمز الدخول المكوّن من 6 أرقام.",
+  "familyFreeSeat": "مقعد متاح في خطتك",
+  "familyHidePin": "إخفاء الرمز",
+  "familyHolderMembershipEnded": "انتهت عضوية صاحب البطاقة، يجب التجديد",
+  "familyHolderOnlyBody": "هذه الميزة متاحة لصاحب البطاقة وحده. تستطيع تصفّح الشركاء والمتجر والعروض كما تشاء.",
+  "familyHolderOnlyClose": "حسناً",
+  "familyHolderOnlyTitle": "لصاحب البطاقة فقط",
+  "familyLoadCardFailed": "تعذر تحميل أفراد العائلة.",
+  "familyLoadFailed": "تعذر تحميل بيانات العائلة.",
+  "familyMemberActive": "مفعل",
+  "familyMemberDefaultName": "فرد العائلة",
+  "familyMembersNote": "كل فرد يدخل بحسابه الخاص ويشتري برمزه الخاص على بطاقتك. التوفير والنقاط تعود للمحفظة الأساسية.",
+  "familyMembersTitle": "أفراد العائلة",
+  "familyMoney": "{amount} ل.س",
+  "@familyMoney": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "familyName": "الاسم",
+  "familyNameRequired": "اكتب اسم الفرد.",
+  "familyNoSeats": "خطتك الحالية لا تتضمن مقاعد للعائلة.",
+  "familyPhone": "رقم الهاتف",
+  "familyPhoneHelp": "يُقبل مع \u2066+963\u2069 أو مع الصفر أو بدونهما.",
+  "familyPhoneRequired": "اكتب رقم هاتف الفرد.",
+  "familyPin": "رمز الدخول (6 أرقام)",
+  "familyPinChanged": "تم تغيير رمز الدخول.",
+  "familyPinInvalid": "رمز الدخول يجب أن يكون 6 أرقام.",
+  "familyPoints": "رصيد النقاط",
+  "familyPointsGoToHolder": "نقاطك تذهب لصاحب البطاقة",
+  "familyPointsRowSubtitle": "نقاطك من مشترياتك",
+  "familyPointsUnit": "نقاط",
+  "familyRefresh": "تحديث",
+  "familyRemove": "إزالة",
+  "familyRemoveAction": "إزالة الفرد",
+  "familyRemoveBody": "سيُغلق حسابه ويُحرَّر رقم هاتفه ومقعده، ولن يتمكن من الدخول أو الشراء ببطاقتك بعد الآن.",
+  "familyRemoveTitle": "إزالة {name} من العائلة؟",
+  "@familyRemoveTitle": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "familyRemoved": "تمت إزالة الفرد.",
+  "familyResetNote": "يُسجَّل خروج الفرد من أجهزته، ويدخل بعدها بالرمز الجديد.",
+  "familyResetPin": "تغيير الرمز",
+  "familyResetTitle": "رمز دخول جديد",
+  "familySave": "حفظ",
+  "familySaving": "جارٍ الحفظ…",
+  "familySavings": "توفير العائلة",
+  "familySeatsFull": "اكتملت كل مقاعد العائلة في خطتك.",
+  "familySeatsLeft": "{used} من {slots} مقاعد",
+  "@familySeatsLeft": {
+    "placeholders": {
+      "used": {
+        "type": "Object"
+      },
+      "slots": {
+        "type": "Object"
+      }
+    }
+  },
+  "familySeatsLeftSummary": "{used} من {slots} مقاعد · بقي {slots2}",
+  "@familySeatsLeftSummary": {
+    "placeholders": {
+      "used": {
+        "type": "Object"
+      },
+      "slots": {
+        "type": "Object"
+      },
+      "slots2": {
+        "type": "Object"
+      }
+    }
+  },
+  "familySeatsUsed": "{used} من {slots} مقاعد مستخدمة",
+  "@familySeatsUsed": {
+    "placeholders": {
+      "used": {
+        "type": "Object"
+      },
+      "slots": {
+        "type": "Object"
+      }
+    }
+  },
+  "familyShowPin": "إظهار الرمز",
+  "familyTitle": "العائلة",
+  "familyWalletTitleHolder": "محفظة العائلة",
+  "getCardButton": "احصل على البطاقة",
+  "getCardFamilyBody": "هذه الميزة لصاحب البطاقة وحده. تواصل معنا على واتساب لتعرف كيف تحصل على بطاقتك الخاصة.",
+  "getCardFamilyMessage": "مرحباً، أنا فرد ضمن عائلة في JOVX وأريد بطاقتي الخاصة، كيف أحصل عليها؟",
+  "getCardUnavailable": "تعذر فتح واتساب الآن. حاول مرة ثانية بعد قليل.",
+  "getCardVisitorBody": "«{feature}» لأصحاب بطاقة JOVX. تواصل معنا على واتساب لتعرف كيف تحصل على بطاقتك.",
+  "@getCardVisitorBody": {
+    "placeholders": {
+      "feature": {
+        "type": "Object"
+      }
+    }
+  },
+  "getCardVisitorMessage": "مرحباً، كيف أحصل على بطاقة JOVX؟",
+  "guestGateActivateCard": "فعّل بطاقتك",
+  "guestGateCardInviteBody": "بطاقة العضوية تمنحك خصومات عند الشركاء وتجمع لك النقاط وتحسب توفيرك. فعّل بطاقتك الآن أو سجّل الدخول إن كنت عضواً.",
+  "guestGateCardInviteTitle": "بطاقة JOVX بانتظارك",
+  "guestGateCardSheetSignedOut": "سجّل دخولك لعرض رمز بطاقتك",
+  "guestGateHeartTooltip": "المفضلة للأعضاء",
+  "guestGateProfileBody": "تقدر تستكشف الشركاء والعروض والمتجر. سجّل الدخول لتظهر بطاقتك وتوفيرك ونقاطك وخدمة العملاء.",
+  "guestGateProfilePrivacySubtitle": "سياسة الخصوصية وشروط الاستخدام",
+  "guestGateProfilePrivacyTitle": "الخصوصية والشروط",
+  "guestGateProfileSignIn": "سجّل الدخول",
+  "guestGateProfileSupportSubtitle": "المحادثات متاحة بعد تسجيل الدخول",
+  "guestGateProfileTitle": "أنت تستخدم التطبيق كزائر",
+  "guestGateSheetBody": "العضوية تفتح لك البطاقة والنقاط والتوفير والمفضلة والتقييمات. فعّل بطاقتك أو سجّل الدخول للاستفادة منها.",
+  "guestGateSheetTitle": "هذه الميزة للأعضاء",
+  "guestGateSignIn": "سجّل الدخول",
+  "homeCardValueRecovered": "استرددت قيمة بطاقتك كاملة",
+  "homeEveryUseCounts": "كل استفادة من عضويتك تصنع فرقاً",
+  "homeFamilyRecoveredValue": "استردّت عائلتك قيمة البطاقة كاملة",
+  "homeFamilySavedQuestion": "كم وفّرت عائلتك؟",
+  "homeFamilySavings": "توفير عائلتي",
+  "homeFamilyTotalSavings": "إجمالي توفير عائلتي",
+  "homeFeaturedPartners": "شركاء مميزون",
+  "homeMembershipDays": "أيام العضوية",
+  "homeMyPointsBalance": "رصيد نقاطي",
+  "homeMySavings": "توفيري",
+  "homeNoDiscounts": "لا توجد خصومات متاحة حالياً.",
+  "homeNotActivated": "غير مفعلة",
+  "homeOffersUpdateFailed": "تعذر تحديث العروض · إعادة المحاولة",
+  "homeOrderFrom": "من {partner}",
+  "@homeOrderFrom": {
+    "placeholders": {
+      "partner": {
+        "type": "Object"
+      }
+    }
+  },
+  "homeOrderStatus": "طلبك {status}",
+  "@homeOrderStatus": {
+    "placeholders": {
+      "status": {
+        "type": "Object"
+      }
+    }
+  },
+  "homeRecoverCardValue": "لتستردّ قيمة بطاقتك",
+  "homeRecoverFamilyValue": "لتستردّ عائلتك قيمة البطاقة",
+  "homeSavedThisMonth": "وفّرت {monthSavings} ل.س هذا الشهر",
+  "@homeSavedThisMonth": {
+    "placeholders": {
+      "monthSavings": {
+        "type": "Object"
+      }
+    }
+  },
+  "homeSavingsLastAvailable": "آخر بيانات توفير متاحة",
+  "homeSavingsOfTarget": "{target} من {price} ل.س",
+  "@homeSavingsOfTarget": {
+    "placeholders": {
+      "target": {
+        "type": "Object"
+      },
+      "price": {
+        "type": "Object"
+      }
+    }
+  },
+  "homeSavingsRemaining": "باقي {remaining} ل.س {value}",
+  "@homeSavingsRemaining": {
+    "placeholders": {
+      "remaining": {
+        "type": "Object"
+      },
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "homeSavingsStaleKept": "تعذر جلب بيانات أحدث. ما زالت آخر بيانات موثوقة ظاهرة.",
+  "homeSavingsStartsWithPurchase": "توفيرك يبدأ مع أول عملية شراء",
+  "homeSavingsUpdateFailed": "تعذر تحديث التوفير",
+  "homeSavingsUpdating": "جار تحديث التوفير",
+  "homeStripPosition": "الموضع {current} من {stops}",
+  "@homeStripPosition": {
+    "placeholders": {
+      "current": {
+        "type": "Object"
+      },
+      "stops": {
+        "type": "Object"
+      }
+    }
+  },
+  "homeTopDiscounts": "أكبر الخصومات",
+  "homeTrackOrder": "متابعة الطلب",
+  "homeViewSavingsDetails": "عرض تفاصيل التوفير",
+  "legalPrivacyBody": "سياسة الخصوصية\n\nتشرح هذه السياسة كيف تتعامل JOVX مع بيانات مستخدمي الخدمة ولماذا نحتاجها لتشغيل العضوية والخصومات والمتجر والتوصيل والإشعارات والدعم.\n\nالبيانات التي نعالجها\n\nقد تشمل: الاسم، رقم الهاتف، رقم العضوية ومعرّف البطاقة، الصورة الشخصية الاختيارية، سجل استخدام الخصومات، النقاط والتوفير، طلبات المتجر وعناوين التسليم التي يضيفها المستخدم، بيانات أفراد العائلة المصرح لهم، رسائل الدعم، معرّف الجهاز الخاص بالإشعارات، وسجلات أمنية وتقنية لازمة لحماية الخدمة ومنع إساءة الاستخدام.\n\nالموقع\n\nيُستخدم الموقع التقريبي أو الدقيق عند طلب المستخدم ميزات مثل الشركاء القريبين، الخريطة، اختيار موقع التسليم أو تسجيل موقع الشريك. في وضع مندوب التوصيل، وعندما يكون المندوب متصلًا ولديه رحلة توصيل نشطة فقط، قد يستمر تحديث الموقع الدقيق عند الانتقال إلى تطبيق آخر عبر خدمة موقع أمامية مع إشعار Android دائم. يتوقف التتبع عند انتهاء الرحلة أو التحول إلى غير متصل. إصدار JOVX الحالي لا يطلب إذن Android الدائم للموقع في الخلفية.\n\nعند ضغط العضو على بطاقة «موقعي» في شاشة حسابي وموافقته، تحفظ JOVX موقعه الحالي (الإحداثيات ودقتها ووقت تحديدها) لتقديم أنسب العروض ولإعداد التقارير والإحصائيات. يُحفظ آخر موقع فقط دون سجل لتحركاته، وتطّلع الإدارة على أعداد الأعضاء حسب المنطقة دون أسمائهم أو مواقعهم الدقيقة. يمكن للعضو تحديث موقعه المحفوظ أو حذفه في أي وقت من شاشة حسابي، ويُحذف أيضًا عند إكمال حذف الحساب.\n\nلعرض اسم المحافظة والحي يستخدم التطبيق خدمة تحديد العناوين في هاتفك (مثل خدمات Google)، فتُرسل إليها إحداثيات موقعك، ويُحفظ موقعك واسم منطقتك على هاتفك لعرضهما لك.\n\nالكاميرا والصور\n\nتُستخدم الكاميرا لمسح رموز البطاقة أو المعاملات. لا تُرفع صورة شخصية إلا إذا اختار المستخدم حفظها لحسابه.\n\nالإشعارات\n\nقد يسجل التطبيق رمز إشعارات خاصًا بالجهاز لإرسال إشعارات الخدمة مثل حالة الطلب، الجوائز، التنبيهات الأمنية أو الرسائل المهمة. لا نستخدم رمز الإشعارات لبيع البيانات أو مشاركتها لأغراض إعلانية خارج وظائف JOVX.\n\nكيف نستخدم البيانات\n\nلتفعيل العضوية والتحقق من أهلية الخصومات، احتساب التوفير والنقاط، تنفيذ الطلبات والتوصيل، عرض الخدمات القريبة، مزامنة الحساب بين الأجهزة، إرسال الإشعارات اللازمة، مكافحة الاحتيال وتقديم الدعم.\n\nالمشاركة\n\nلا نبيع بيانات المستخدمين. قد تُعالج البيانات عبر مزودي البنية التقنية اللازمين لتشغيل الخدمة، مثل الاستضافة وقاعدة البيانات وخدمة الإشعارات والخرائط أو الخدمات الشبكية التي يطلبها المستخدم، وبالقدر اللازم للوظيفة.\n\nالاحتفاظ\n\nنحتفظ بالبيانات ما دامت لازمة للحساب وتشغيل الخدمة. عند إكمال حذف الحساب تُحذف بيانات الحساب الشخصية وحساب الدخول. قد تبقى سجلات مالية أو أمنية أو تدقيقية محدودة بعد نزع الهوية عندما يكون الاحتفاظ بها لازمًا لتسوية المعاملات، مكافحة الاحتيال أو الالتزامات النظامية.\n\nحذف الحساب\n\nيمكن طلب حذف الحساب من داخل تطبيق JOVX أو من صفحة حذف الحساب حتى بعد إزالة التطبيق من الجهاز. يدعم مسار الحذف الحساب الأساسي وحساب فرد العائلة. بعد التحقق من الطلب ومعالجته يُغلق حساب الدخول وتُحذف البيانات الشخصية وفق ما هو موضح أعلاه.\n\nالتواصل\n\nللاستفسارات المتعلقة بالخصوصية استخدم مركز المساعدة والدعم داخل JOVX. ولطلبات حذف الحساب والبيانات استخدم صفحة الحذف الخارجية.\n\nآخر تحديث للنص المنشور: 28 نوفمبر 2026",
+  "legalPrivacyPolicy": "سياسة الخصوصية",
+  "legalTerms": "الشروط والأحكام",
+  "legalTermsBody": "الشروط والأحكام\n\nباستخدام JOVX أنت توافق على استخدام الخدمة بطريقة مشروعة وعدم مشاركة رموز المسح أو بيانات الدخول مع أشخاص غير مخولين.\n\nالعضوية والمزايا\n\nتخضع الخصومات والمزايا لتوفر الشريك وشروط العرض الفعلية وقت الاستخدام. الشريك مسؤول عن خدمته أو منتجه، بينما JOVX يدير أهلية العضوية وتسجيل التوفير والنقاط.\n\nالمتجر والتوصيل\n\nالأسعار والمخزون والحالة النهائية للطلب تعتمد على البيانات المؤكدة في النظام. قد تُستخدم بيانات العنوان والموقع لتنفيذ خيار التسليم عند اختياره. في وضع المندوب قد يُستخدم الموقع أثناء رحلة التوصيل النشطة كما هو موضح في سياسة الخصوصية.\n\nالحساب والأمان\n\nالمستخدم مسؤول عن حماية PIN الخاص به. قد تُوقف بعض العمليات مؤقتًا عند اكتشاف محاولات دخول غير طبيعية أو استخدام مخالف.\n\nالعائلة\n\nصاحب العضوية الأساسية مسؤول عن دعوة أفراد العائلة المصرح لهم. لكل فرد حسابه المستقل بعد التفعيل، وتبقى الجوائز الشهرية وميزات الاستبدال المخصصة للبطاقة الأساسية خاضعة لقواعد JOVX المعلنة.\n\nإنهاء الخدمة وحذف الحساب\n\nيمكن للمستخدم طلب حذف حسابه وبياناته من داخل التطبيق أو من صفحة الحذف الخارجية. قد نحتفظ بسجلات مالية أو أمنية محدودة بعد نزع الهوية للأسباب الموضحة في سياسة الخصوصية.\n\nآخر تحديث للنص المنشور: 24 أغسطس 2026",
+  "locationFailed": "تعذر تحديد الموقع. تحقق من GPS والاتصال ثم أعد المحاولة.",
+  "locationInvalidFix": "لم يصل موقع صالح. أعد المحاولة.",
+  "locationLowAccuracy": "دقة الموقع ضعيفة. فعّل الموقع الدقيق أو جرّب في مكان مفتوح.",
+  "locationPermissionBlocked": "إذن الموقع مرفوض. افتح إعدادات التطبيق واسمح بالموقع.",
+  "locationPermissionDenied": "لم تسمح باستخدام الموقع. اسمح به من الإعدادات أو حاول مجدداً.",
+  "locationServiceOff": "خدمة GPS متوقفة. فعّل الموقع ثم أعد المحاولة.",
+  "locationStaleFix": "الموقع المستلم قديم. أعد المحاولة لتحديثه.",
+  "locationTimeout": "لم تصل إشارة الموقع خلال المهلة. جرّب قرب نافذة أو في مكان مفتوح.",
+  "memberAccountFetchOffline": "تعذر الاتصال لجلب بيانات حسابك. تحقق من الإنترنت ثم حاول مجددًا.",
+  "memberAccountLoadFailed": "تعذر تحميل بيانات حسابك حاليًا. حاول مجددًا، وإذا استمرت المشكلة تواصل مع الدعم.",
+  "memberLocationConsentAccept": "أوافق",
+  "memberLocationConsentBody": "تحفظ JOVX موقعك الحالي لتقديم أنسب العروض ولإعداد التقارير والإحصائيات.",
+  "memberLocationConsentTitle": "مشاركة موقعك؟",
+  "memberLocationDelete": "حذف",
+  "memberLocationDeleteBody": "لن تحتفظ JOVX بموقعك بعد الحذف.",
+  "memberLocationDeleteConfirm": "حذف",
+  "memberLocationDeleteFailed": "تعذر حذف موقعك. حاول مرة أخرى.",
+  "memberLocationDeleteTitle": "حذف موقعي المحفوظ؟",
+  "memberLocationInvite": "اضغط لتحديد موقعك وحفظه",
+  "memberLocationLastUpdate": "آخر تحديث: {dateTime}",
+  "@memberLocationLastUpdate": {
+    "placeholders": {
+      "dateTime": {
+        "type": "Object"
+      }
+    }
+  },
+  "memberLocationLoadFailed": "تعذر التحقق من موقعك المحفوظ.",
+  "memberLocationNoneTitle": "لم تحفظ موقعك بعد",
+  "memberLocationSave": "حفظ موقعي",
+  "memberLocationSaveFailed": "تعذر حفظ موقعك. حاول مرة أخرى.",
+  "memberLocationSaved": "تم حفظ موقعك.",
+  "memberLocationSavedTitle": "موقعك المحفوظ",
+  "memberLocationTitle": "موقعي",
+  "memberLocationTooManyAttempts": "محاولات كثيرة جداً. حاول لاحقاً.",
+  "memberLocationUpdate": "تحديث",
+  "memberLocationWaitAfterDelete": "انتظر دقيقتين بعد الحذف ثم أعد المحاولة.",
+  "memberSessionCheckFailed": "تعذر التحقق من جلسة العضو. حاول مجددًا، وإذا استمرت المشكلة سجّل الخروج ثم الدخول.",
+  "memberSessionExpired": "انتهت جلسة العضو. سجّل الدخول من جديد.",
+  "membershipStateActive": "فعالة",
+  "membershipStateExpired": "منتهية",
+  "membershipStateExpiringSoon": "تنتهي قريباً",
+  "membershipStateInactive": "غير فعالة",
+  "membershipStateSuspended": "موقوفة",
+  "monthApril": "أبريل",
+  "monthAugust": "أغسطس",
+  "monthDecember": "ديسمبر",
+  "monthFebruary": "فبراير",
+  "monthJanuary": "يناير",
+  "monthJuly": "يوليو",
+  "monthJune": "يونيو",
+  "monthMarch": "مارس",
+  "monthMay": "مايو",
+  "monthNovember": "نوفمبر",
+  "monthOctober": "أكتوبر",
+  "monthSeptember": "سبتمبر",
+  "navHome": "الرئيسية",
+  "navMyCard": "بطاقتي",
+  "navPartners": "الشركاء",
+  "navStore": "المتجر",
+  "nearbyPartnersEnable": "تفعيل",
+  "nearbyPartnersHint": "نستخدم موقعك هذه المرة فقط لترتيب الشركاء حسب المسافة.",
+  "nearbyPartnersLocating": "نحدد موقعك",
+  "nearbyPartnersPrompt": "اعرض الشركاء الأقرب إليك",
+  "nearbyPartnersSeeAll": "عرض الكل",
+  "nearbyPartnersTitle": "شركاء قريبون",
+  "notificationsDaysAgo": "منذ {inDays} يوم",
+  "@notificationsDaysAgo": {
+    "placeholders": {
+      "inDays": {
+        "type": "Object"
+      }
+    }
+  },
+  "notificationsEmpty": "لا توجد إشعارات بعد.",
+  "notificationsGone": "هذا الإشعار لم يعد متاحاً.",
+  "notificationsJustNow": "الآن",
+  "notificationsLoadFailed": "تعذر تحميل الإشعارات حالياً.",
+  "notificationsLoadMore": "عرض المزيد",
+  "notificationsMinutesAgo": "منذ {inMinutes} د",
+  "@notificationsMinutesAgo": {
+    "placeholders": {
+      "inMinutes": {
+        "type": "Object"
+      }
+    }
+  },
+  "notificationsOlder": "أقدم",
+  "notificationsPaid": "دفعت {amount} {pound}",
+  "@notificationsPaid": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      },
+      "pound": {
+        "type": "Object"
+      }
+    }
+  },
+  "notificationsPermissionBody": "حتى يصلك توفيرك ونقاطك بعد كل شراء.",
+  "notificationsPermissionEnable": "تفعيل الإشعارات",
+  "notificationsPermissionEnabled": "تم تفعيل الإشعارات.",
+  "notificationsPermissionLater": "ليس الآن",
+  "notificationsPermissionOpenSettings": "فتح إعدادات الهاتف",
+  "notificationsPermissionSettingsFailed": "تعذر فتح إعدادات الهاتف. افتحها يدوياً وفعّل الإشعارات لتطبيق JOVX.",
+  "notificationsPermissionSettingsHint": "لم يُمنح الإذن بعد. فعّل الإشعارات من إعدادات الهاتف ثم عد إلى التطبيق.",
+  "notificationsPermissionTitle": "فعّل الإشعارات",
+  "notificationsPoints": "{text} لصاحب البطاقة",
+  "@notificationsPoints": {
+    "placeholders": {
+      "text": {
+        "type": "Object"
+      }
+    }
+  },
+  "notificationsPointsPlus": "+{points} نقطة",
+  "@notificationsPointsPlus": {
+    "placeholders": {
+      "points": {
+        "type": "Object"
+      }
+    }
+  },
+  "notificationsQuietHoursInvalid": "اختر فترة هدوء لا تتجاوز 16 ساعة، وببداية تختلف عن النهاية.",
+  "notificationsReadAll": "قراءة الكل",
+  "notificationsRefreshTooltip": "تحديث",
+  "notificationsRelative": "منذ {inHours} س",
+  "@notificationsRelative": {
+    "placeholders": {
+      "inHours": {
+        "type": "Object"
+      }
+    }
+  },
+  "notificationsSaved": "وفّرت {amount} {pound}",
+  "@notificationsSaved": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      },
+      "pound": {
+        "type": "Object"
+      }
+    }
+  },
+  "notificationsThisWeek": "هذا الأسبوع",
+  "notificationsToday": "اليوم",
+  "notificationsYesterday": "أمس",
+  "orderStatusAccepted": "تم القبول",
+  "orderStatusArrived": "بانتظار الاستلام",
+  "orderStatusCancelled": "ملغي",
+  "orderStatusDelivered": "تم التسليم",
+  "orderStatusInProgress": "قيد المتابعة",
+  "orderStatusInTransit": "في الطريق",
+  "orderStatusPaid": "تم الدفع",
+  "orderStatusPendingAcceptance": "بانتظار القبول",
+  "orderStatusPendingPayment": "بانتظار الدفع",
+  "orderStatusPickedUp": "قيد التسليم",
+  "orderStatusPreparing": "قيد التجهيز",
+  "orderStatusProcessing": "قيد التنفيذ",
+  "orderStatusReady": "جاهز",
+  "partnerAuthActivateFirstTime": "تفعيل حساب شريك لأول مرة",
+  "partnerAuthActivated": "تم تفعيل الحساب. أدخل PIN الجديد لتسجيل الدخول.",
+  "partnerAuthAppBarTitle": "دخول الشريك",
+  "partnerAuthDefaultBranchName": "الفرع",
+  "partnerAuthFeatureNotMigrated": "هذه الشاشة لم تنتقل إلى الخادم الجديد بعد، ولا تعمل حالياً مع حساب الشريك الجديد.",
+  "partnerAuthIntroEyebrow": "دخول الشريك",
+  "partnerAuthIntroSubtitle": "أدخل رقم الهاتف ورمز الدخول الذي سلّمته لك الإدارة.",
+  "partnerAuthIntroTitle": "بوابة شريك JOVX",
+  "partnerAuthInvalidCredentials": "رقم الهاتف أو PIN غير صحيح.",
+  "partnerAuthInvalidPhone": "أدخل رقم هاتف سوري صحيح، مثل 09XXXXXXXX.",
+  "partnerAuthInvalidPin": "PIN يجب أن يكون 6 أرقام.",
+  "partnerAuthLocked": "تم قفل الدخول مؤقتاً. حاول بعد {minutes} دقيقة.",
+  "@partnerAuthLocked": {
+    "placeholders": {
+      "minutes": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerAuthLockedNoTime": "تم قفل الدخول مؤقتاً بسبب محاولات خاطئة. حاول لاحقاً.",
+  "partnerAuthNetwork": "تعذر الوصول إلى JOVX الآن. تحقق من الإنترنت وأعد المحاولة.",
+  "partnerAuthNotAPartner": "هذا الحساب ليس حساب شريك. استخدم شاشة الدخول المناسبة لحسابك.",
+  "partnerAuthPhoneLabel": "رقم الهاتف",
+  "partnerAuthRateLimited": "محاولات كثيرة جداً. حاول لاحقاً.",
+  "partnerAuthRateLimitedAfter": "محاولات كثيرة جداً. حاول بعد {minutes} دقيقة.",
+  "@partnerAuthRateLimitedAfter": {
+    "placeholders": {
+      "minutes": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerAuthSignIn": "دخول",
+  "partnerAuthSigningIn": "جاري الدخول...",
+  "partnerAuthUnknown": "تعذر تسجيل الدخول الآن. حاول مرة أخرى.",
+  "partnerCatalogAdd": "منتج جديد",
+  "partnerCatalogAddImage": "صورة",
+  "partnerCatalogAutoNote": "سعر العضو والنقاط يحسبهما JOVX من السعر حسب نسبتك المتفق عليها.",
+  "partnerCatalogCategory": "التصنيف",
+  "partnerCatalogCount": "المنتجات ({n})",
+  "@partnerCatalogCount": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerCatalogCurrentMemberPrice": "سعر العضو الحالي: {v} ل.س",
+  "@partnerCatalogCurrentMemberPrice": {
+    "placeholders": {
+      "v": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerCatalogCustomMemberPrice": "سعر عضو أقل (اختياري)",
+  "partnerCatalogCustomMemberPriceHelp": "اتركه فارغاً ليُحسب سعر العضو تلقائياً من خصمك.",
+  "partnerCatalogDelete": "حذف",
+  "partnerCatalogDeleteBody": "سيختفي «{name}» من متجرك فوراً. لا يمكن التراجع.",
+  "@partnerCatalogDeleteBody": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerCatalogDeleteTitle": "حذف المنتج",
+  "partnerCatalogDeleted": "حُذف المنتج.",
+  "partnerCatalogDescription": "الوصف (اختياري)",
+  "partnerCatalogEdit": "تعديل",
+  "partnerCatalogEditStock": "المخزون",
+  "partnerCatalogEditTitle": "تعديل المنتج",
+  "partnerCatalogEmpty": "لا توجد منتجات بعد.",
+  "partnerCatalogEmptyFilter": "لا توجد منتجات في هذا التصنيف.",
+  "partnerCatalogEmptyHint": "أضف أول منتج، وتراجعه الإدارة قبل ظهوره للأعضاء.",
+  "partnerCatalogErrorsAuthRequired": "انتهت الجلسة. سجّل الدخول من جديد.",
+  "partnerCatalogErrorsCategoryNotFound": "التصنيف غير متاح. اختر تصنيفاً آخر.",
+  "partnerCatalogErrorsForbidden": "لا تملك صلاحية تعديل المنتجات.",
+  "partnerCatalogErrorsImageNotFound": "لم يُعثر على الصورة.",
+  "partnerCatalogErrorsImageProcessingBusy": "الخادم مشغول بمعالجة الصور. حاول بعد قليل.",
+  "partnerCatalogErrorsImageStorageNotConfigured": "رفع الصور غير متاح حالياً.",
+  "partnerCatalogErrorsImageTooLarge": "الصورة أكبر من 2 ميغابايت.",
+  "partnerCatalogErrorsImageTypeNotAllowed": "نوع الصورة غير مسموح. استخدم JPEG أو PNG.",
+  "partnerCatalogErrorsImageUnreadable": "تعذر قراءة الصورة. اختر صورة أخرى.",
+  "partnerCatalogErrorsImageUploadInProgress": "هناك صورة تُرفع الآن. انتظر قليلاً.",
+  "partnerCatalogErrorsInvalidPrice": "السعر غير صحيح.",
+  "partnerCatalogErrorsInvalidProductName": "اسم المنتج غير صالح.",
+  "partnerCatalogErrorsInvalidRequest": "بعض البيانات غير صحيحة. راجع الحقول ثم أعد المحاولة.",
+  "partnerCatalogErrorsInvalidStock": "الكمية غير صحيحة.",
+  "partnerCatalogErrorsMemberPriceBelowMinimumDiscount": "سعر العضو أعلى من المسموح. يجب أن يمنح خصمك الأدنى على الأقل.",
+  "partnerCatalogErrorsNetworkError": "تعذر الوصول إلى JOVX الآن. تحقق من الإنترنت وأعد المحاولة.",
+  "partnerCatalogErrorsPointsBelowMinimum": "النقاط أقل من الحد الأدنى لهذا السعر.",
+  "partnerCatalogErrorsProductChangedReload": "تغيّر المنتج منذ فتحه. أغلق النموذج وافتحه من جديد.",
+  "partnerCatalogErrorsProductNotFound": "لم يُعثر على المنتج.",
+  "partnerCatalogErrorsRequestIdReused": "تعذر تسجيل المنتج. أعد فتح النموذج وحاول من جديد.",
+  "partnerCatalogErrorsStockNotTracked": "هذا المنتج لا يتتبع المخزون.",
+  "partnerCatalogErrorsStoreNotFound": "لم يُعثر على المتجر.",
+  "partnerCatalogErrorsTooManyImages": "بلغ المنتج الحد الأقصى من الصور.",
+  "partnerCatalogFilterNotShown": "غير ظاهرة",
+  "partnerCatalogFilterPending": "قيد المراجعة",
+  "partnerCatalogFilterShown": "ظاهرة",
+  "partnerCatalogHiddenByYou": "مخفي منك",
+  "partnerCatalogHide": "إخفاء عن الأعضاء",
+  "partnerCatalogImageAdded": "أُضيفت الصورة، وعاد المنتج للمراجعة.",
+  "partnerCatalogImageNotOnWeb": "إضافة الصور متاحة من تطبيق الهاتف.",
+  "partnerCatalogImagePickFailed": "تعذر اختيار الصورة.",
+  "partnerCatalogImageRemoved": "حُذفت الصورة، وعاد المنتج للمراجعة.",
+  "partnerCatalogImagesAfterSave": "احفظ المنتج أولاً، ثم أضف صوره.",
+  "partnerCatalogImagesHelp": "الأولى هي الغلاف. أي صورة جديدة تعيد المنتج للمراجعة.",
+  "partnerCatalogImagesTitle": "صور المنتج ({n}/{max})",
+  "@partnerCatalogImagesTitle": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      },
+      "max": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerCatalogLoadFailed": "تعذر تحميل المنتجات.",
+  "partnerCatalogMemberPrice": "للعضو {v}",
+  "@partnerCatalogMemberPrice": {
+    "placeholders": {
+      "v": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerCatalogName": "اسم المنتج",
+  "partnerCatalogNewTitle": "منتج جديد",
+  "partnerCatalogNoStore": "لا يوجد متجر مرتبط بحسابك بعد. تواصل مع الإدارة.",
+  "partnerCatalogNowHidden": "أُخفي المنتج عن الأعضاء.",
+  "partnerCatalogNowShown": "أصبح المنتج ظاهراً.",
+  "partnerCatalogOutOfStock": "نفد",
+  "partnerCatalogOutOfStockState": "نفد من المخزون",
+  "partnerCatalogPoints": "{v} نقطة",
+  "@partnerCatalogPoints": {
+    "placeholders": {
+      "v": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerCatalogPointsBelowMinimum": "لا يمكن أن تقل النقاط عن الحد الأدنى ({minimum}).",
+  "@partnerCatalogPointsBelowMinimum": {
+    "placeholders": {
+      "minimum": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerCatalogPointsEarned": "برتبة متجرك الحالية يكسب العضو {points} نقطة عن كل قطعة، وتُخصم من محفظتك عند البيع.",
+  "@partnerCatalogPointsEarned": {
+    "placeholders": {
+      "points": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerCatalogPointsHelp": "تُحسب تلقائياً (الحد الأدنى {minimum}). يمكنك رفعها فقط، لا خفضها.",
+  "@partnerCatalogPointsHelp": {
+    "placeholders": {
+      "minimum": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerCatalogPointsHelpWaiting": "تُحسب النقاط تلقائياً بعد إدخال السعر.",
+  "partnerCatalogPointsLabel": "نقاط العضو",
+  "partnerCatalogPointsRequired": "النقاط مطلوبة.",
+  "partnerCatalogPreviewHelp": "هكذا سيظهر منتجك في المتجر بعد موافقة الإدارة.",
+  "partnerCatalogPreviewHiddenNoStock": "الكمية صفر: المنتج لا يظهر للزبائن حتى تضيف كمية.",
+  "partnerCatalogPreviewHiddenUnpublished": "المنتج مخفي عن الزبائن (أوقفت إظهاره).",
+  "partnerCatalogPreviewMemberPriceHint": "سعر العضو الظاهر هنا يحسبه JOVX.",
+  "partnerCatalogPreviewNamePlaceholder": "اسم المنتج",
+  "partnerCatalogPreviewPending": "يظهر للزبائن بعد أن توافق الإدارة على المنتج.",
+  "partnerCatalogPreviewQuoteFailed": "تعذّر حساب سعر العضو للمعاينة الآن؛ يُحسب عند الحفظ.",
+  "partnerCatalogPreviewTitle": "معاينة للزبون",
+  "partnerCatalogPreviewVisible": "المنتج ظاهر للزبائن.",
+  "partnerCatalogPrice": "السعر (ل.س)",
+  "partnerCatalogPriceInvalid": "أدخل سعراً صحيحاً.",
+  "partnerCatalogQuantity": "الكمية",
+  "partnerCatalogReason": "سبب الإدارة: {text}",
+  "@partnerCatalogReason": {
+    "placeholders": {
+      "text": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerCatalogRequired": "هذا الحقل مطلوب.",
+  "partnerCatalogResubmitStockOnly": "حُفظ المخزون، لكن المنتج ما زال مرفوضاً. عدّله حسب سبب الرفض ثم أرسله.",
+  "partnerCatalogResubmitUnchanged": "لم تغيّر شيئاً. عدّل المنتج حسب سبب الرفض ثم أرسله.",
+  "partnerCatalogReviewApproved": "معتمد",
+  "partnerCatalogReviewHidden": "أخفته الإدارة",
+  "partnerCatalogReviewNote": "أي تعديل هنا يعيد المنتج للمراجعة ويخفيه عن الأعضاء حتى موافقة الإدارة.",
+  "partnerCatalogReviewPending": "قيد المراجعة",
+  "partnerCatalogReviewRejected": "مرفوض",
+  "partnerCatalogSave": "حفظ",
+  "partnerCatalogSaved": "حُفظ المنتج.",
+  "partnerCatalogSavedForReview": "حُفظ المنتج، ويظهر للأعضاء بعد موافقة الإدارة.",
+  "partnerCatalogSaving": "جارٍ الحفظ...",
+  "partnerCatalogShow": "إظهار للأعضاء",
+  "partnerCatalogShown": "ظاهر للأعضاء",
+  "partnerCatalogStock": "المخزون {n}",
+  "@partnerCatalogStock": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerCatalogStockHelp": "تعديل المخزون لا يعيد المنتج للمراجعة.",
+  "partnerCatalogStockInvalid": "من 0 إلى 1,000,000",
+  "partnerCatalogStockSaved": "حُفظ المخزون.",
+  "partnerCatalogStockTitle": "المخزون",
+  "partnerCatalogSubmit": "حفظ وإرسال للمراجعة",
+  "partnerCatalogTitle": "منتجاتي",
+  "partnerCatalogTrackStock": "تتبع المخزون",
+  "partnerCatalogTrackStockHelp": "ينقص عند البيع، ويظهر «نفد» عند الصفر.",
+  "partnerCatalogUnknownError": "تعذر إتمام العملية الآن. حاول مرة أخرى.",
+  "partnerCatalogUnlimitedStock": "مخزون غير محدود",
+  "partnerClosedNow": "مغلق الآن",
+  "partnerClosedToday": "مغلق اليوم",
+  "partnerContactPhoneAdd": "إضافة رقم",
+  "partnerContactPhoneClear": "حذف الرقم",
+  "partnerContactPhoneCleared": "تم حذف رقم التواصل. لن يظهر زر واتساب للزبائن.",
+  "partnerContactPhoneEdit": "تعديل",
+  "partnerContactPhoneExplanation": "هذا هو الرقم الذي يستخدمه الزبائن لمراسلتك على واتساب، وهو ليس رقم تسجيل الدخول.",
+  "partnerContactPhoneFieldHelper": "اكتب الرقم كما تعرفه، مثلاً 0944123456 أو مع رمز الدولة.",
+  "partnerContactPhoneFieldLabel": "رقم واتساب",
+  "partnerContactPhoneForbidden": "تغيير رقم التواصل متاح لمالك الحساب فقط.",
+  "partnerContactPhoneInvalidPhone": "رقم الهاتف غير صحيح. تحقق منه وحاول مرة أخرى.",
+  "partnerContactPhoneLoadFailed": "تعذر تحميل رقم التواصل.",
+  "partnerContactPhoneNetwork": "تحقق من اتصالك بالإنترنت ثم حاول مرة أخرى.",
+  "partnerContactPhoneNoneHint": "لن يظهر زر واتساب للزبائن حتى تضيف رقماً.",
+  "partnerContactPhoneNoneTitle": "لم تضف رقم تواصل بعد",
+  "partnerContactPhoneSave": "حفظ",
+  "partnerContactPhoneSaveFailed": "تعذر حفظ رقم التواصل. حاول مرة أخرى.",
+  "partnerContactPhoneSaved": "تم حفظ رقم التواصل.",
+  "partnerContactPhoneTitle": "رقم التواصل (واتساب)",
+  "partnerDayClosed": "مغلق",
+  "partnerDayOpen": "مفتوح",
+  "partnerEmployeesActive": "نشط",
+  "partnerEmployeesAdd": "إضافة موظف",
+  "partnerEmployeesAdministrationNote": "أوقفت إدارة JOVX هذا الموظف، ولا يعيد تفعيله إلا الإدارة.",
+  "partnerEmployeesAdministrationNoteWithReason": "أوقفت إدارة JOVX هذا الموظف، ولا يعيد تفعيله إلا الإدارة. السبب: {reason}",
+  "@partnerEmployeesAdministrationNoteWithReason": {
+    "placeholders": {
+      "reason": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerEmployeesChangePin": "تغيير الرمز السري",
+  "partnerEmployeesChangePinHelp": "سيخرج الموظف من حسابه، ثم يدخل بالرمز الجديد.",
+  "partnerEmployeesCreateUnknown": "لم يصل رد الخادم. راجع قائمة الموظفين قبل أن تعيد المحاولة، فقد يكون الموظف أُضيف.",
+  "partnerEmployeesCreated": "أُضيف الموظف.",
+  "partnerEmployeesEmpty": "لا يوجد موظفون بعد.",
+  "partnerEmployeesEmptySubtitle": "أضف موظفاً ليبيع من حسابه الخاص، دون أن تعطيه رمزك السري.",
+  "partnerEmployeesEntrySubtitle": "أضف موظفين وحدّد ما يستطيع كل منهم فعله",
+  "partnerEmployeesErrorsAuthRequired": "انتهت الجلسة. سجّل الدخول من جديد.",
+  "partnerEmployeesErrorsEmployeeNotFound": "لم يُعثر على الموظف.",
+  "partnerEmployeesErrorsEmployeeSuspendedByAdministration": "أوقفت الإدارة هذا الموظف، ولا يعيد تفعيله إلا الإدارة.",
+  "partnerEmployeesErrorsForbidden": "إدارة الموظفين متاحة لمالك الحساب فقط.",
+  "partnerEmployeesErrorsInvalidEmployeeStore": "المتجر غير مفعّل الآن.",
+  "partnerEmployeesErrorsInvalidPhoneNumber": "رقم الهاتف غير صالح.",
+  "partnerEmployeesErrorsInvalidRequest": "بعض البيانات غير صحيحة. راجع الحقول ثم أعد المحاولة.",
+  "partnerEmployeesErrorsNetworkError": "تعذر الوصول إلى JOVX الآن. تحقق من الإنترنت وأعد المحاولة.",
+  "partnerEmployeesErrorsPermissionNotDelegable": "لا يمكنك منح إحدى هذه الصلاحيات. حدّث الصفحة وأعد المحاولة.",
+  "partnerEmployeesErrorsPhoneAlreadyRegistered": "هذا الرقم مسجل في JOVX. استخدم رقماً آخر للموظف.",
+  "partnerEmployeesErrorsPinTooWeak": "الرمز السري سهل التخمين. اختر رمزاً آخر.",
+  "partnerEmployeesName": "اسم الموظف",
+  "partnerEmployeesNoActiveStore": "لا يمكن إضافة موظف قبل أن يكون متجرك مفعّلاً.",
+  "partnerEmployeesNoPermissions": "بلا صلاحيات",
+  "partnerEmployeesPermissionCount1": "صلاحية واحدة",
+  "partnerEmployeesPermissionCount10": "{count} صلاحيات",
+  "@partnerEmployeesPermissionCount10": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerEmployeesPermissionCount2": "صلاحيتان",
+  "partnerEmployeesPermissionCountOther": "{count} صلاحية",
+  "@partnerEmployeesPermissionCountOther": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerEmployeesPermissions": "الصلاحيات",
+  "partnerEmployeesPermissionsHelp": "يستطيع الموظف فعل ما تفعّله هنا فقط.",
+  "partnerEmployeesPermissionsSaved": "حُفظت الصلاحيات.",
+  "partnerEmployeesPhone": "رقم هاتف الموظف",
+  "partnerEmployeesPhoneHelp": "يسجّل الموظف الدخول بهذا الرقم.",
+  "partnerEmployeesPin": "الرمز السري (6 أرقام)",
+  "partnerEmployeesPinChanged": "تغيّر الرمز السري.",
+  "partnerEmployeesPinConfirm": "أعد كتابة الرمز السري",
+  "partnerEmployeesPinHelp": "أعطِ الرمز للموظف وحده.",
+  "partnerEmployeesPinMismatch": "الرمزان غير متطابقين.",
+  "partnerEmployeesPinSixDigits": "الرمز السري 6 أرقام.",
+  "partnerEmployeesReactivate": "إعادة تفعيل الموظف",
+  "partnerEmployeesReactivateBody": "سيستطيع تسجيل الدخول والعمل بصلاحياته الحالية.",
+  "partnerEmployeesReactivateConfirm": "تفعيل",
+  "partnerEmployeesReactivateDone": "أُعيد تفعيل الموظف.",
+  "partnerEmployeesRequired": "هذا الحقل مطلوب.",
+  "partnerEmployeesSavePermissions": "حفظ الصلاحيات",
+  "partnerEmployeesStop": "إيقاف الموظف",
+  "partnerEmployeesStopBody": "سيخرج من حسابه فوراً ولن يستطيع الدخول حتى تعيد تفعيله.",
+  "partnerEmployeesStopConfirm": "إيقاف",
+  "partnerEmployeesStopDone": "أُوقف الموظف.",
+  "partnerEmployeesStopped": "موقوف",
+  "partnerEmployeesStoppedByAdministration": "أوقفته الإدارة",
+  "partnerEmployeesStoreRequired": "اختر متجراً واحداً على الأقل.",
+  "partnerEmployeesStores": "المتجر",
+  "partnerEmployeesTitle": "الموظفون والصلاحيات",
+  "partnerEmployeesUnknownError": "تعذر الحفظ الآن. حاول مرة أخرى.",
+  "partnerHomeAccountTitle": "حسابي",
+  "partnerHomeCancelled": "ملغاة",
+  "partnerHomeContactPhoneEntry": "رقم التواصل",
+  "partnerHomeContactPhoneEntrySubtitle": "الرقم الذي يفتح عليه الأعضاء واتساب",
+  "partnerHomeCustomersUnit": "عميل",
+  "partnerHomeDailyTitle": "المبيعات حسب اليوم",
+  "partnerHomeDate": "التاريخ",
+  "partnerHomeDayFigures": "{day} · {amount} · عدد العمليات: {sales}",
+  "@partnerHomeDayFigures": {
+    "placeholders": {
+      "day": {
+        "type": "Object"
+      },
+      "amount": {
+        "type": "Object"
+      },
+      "sales": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerHomeDefaultStore": "المتجر",
+  "partnerHomeDiscount": "توفير الأعضاء",
+  "partnerHomeDiscountPercent": "خصم {value}%",
+  "@partnerHomeDiscountPercent": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerHomeForbidden": "لا تملك صلاحية عرض هذا القسم.",
+  "partnerHomeGross": "قبل الخصم",
+  "partnerHomeItems": "المنتجات",
+  "partnerHomeLoadFailed": "تعذر تحميل هذا القسم.",
+  "partnerHomeMember": "العضو",
+  "partnerHomeMemberNumber": "رقم العضوية",
+  "partnerHomeMembersSaved": "وفّرها الأعضاء",
+  "partnerHomeNet": "الصافي المقبوض",
+  "partnerHomeNetwork": "تعذر الوصول إلى JOVX الآن. تحقق من الإنترنت وأعد المحاولة.",
+  "partnerHomeNoLines": "لا توجد منتجات مسجلة لهذه العملية.",
+  "partnerHomeNoMatch": "لا توجد عمليات بهذا الفلتر.",
+  "partnerHomePieces": "{count} قطعة",
+  "@partnerHomePieces": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerHomePoints": "النقاط الممنوحة",
+  "partnerHomePointsGiven": "نقطة ممنوحة",
+  "partnerHomeRatingsEntry": "تقييمات متجري",
+  "partnerHomeRatingsEntrySubtitle": "ما كتبه الأعضاء ومتوسط التقييم",
+  "partnerHomeRecentEmpty": "لا توجد عمليات بعد.",
+  "partnerHomeRoleEmployee": "موظف",
+  "partnerHomeRoleOwner": "صاحب الحساب",
+  "partnerHomeSaleDetails": "تفاصيل العملية",
+  "partnerHomeSalesListTitle": "العمليات",
+  "partnerHomeSalesTitle": "المبيعات",
+  "partnerHomeSalesUnit": "عملية بيع",
+  "partnerHomeSectionSoon": "هذا القسم قيد النقل إلى الخادم الجديد وسيكون متاحاً قريباً.",
+  "partnerHomeSellSoon": "البيع بمسح بطاقة العضو سيكون متاحاً قريباً.",
+  "partnerHomeSeller": "البائع",
+  "partnerHomeSessionEnded": "انتهت الجلسة. سجّل الدخول من جديد.",
+  "partnerHomeSevenDays": "7 أيام",
+  "partnerHomeSignOut": "تسجيل الخروج",
+  "partnerHomeSignOutFailed": "تعذر إنهاء الجلسة. أعد المحاولة.",
+  "partnerHomeStatsEntrySubtitle": "تفاصيل مبيعاتك وعمليات البيع",
+  "partnerHomeStatsTitle": "لوحة الإحصائيات",
+  "partnerHomeStatus": "الحالة",
+  "partnerHomeStatusDone": "مكتملة",
+  "partnerHomeStore": "المتجر",
+  "partnerHomeTabHome": "الرئيسية",
+  "partnerHomeTabProducts": "المنتجات",
+  "partnerHomeTabSell": "بيع",
+  "partnerHomeTabStats": "الإحصائيات",
+  "partnerHomeTabStore": "متجري",
+  "partnerHomeTabWallet": "المحفظة",
+  "partnerHomeThirtyDays": "30 يوماً",
+  "partnerHomeToday": "اليوم",
+  "partnerHomeTopProductsTitle": "الأكثر مبيعاً",
+  "partnerHomeWalletLabel": "رصيد محفظة النقاط",
+  "partnerHomeWalletLow": "الرصيد منخفض: اشحن المحفظة لتستمر مبيعاتك بمنح النقاط.",
+  "partnerHomeYesterday": "أمس",
+  "partnerHoursNotPublished": "غير منشور",
+  "partnerHoursUnknown": "الدوام غير محدد",
+  "partnerLinks": "روابط الشريك",
+  "partnerLocationAndBranches": "الموقع والفروع",
+  "partnerOfferAvailableOn": "متاح في",
+  "partnerOfferAvailableUntil": "متاح حتى",
+  "partnerOfferBenefit": "ميزة",
+  "partnerOfferBenefitSubtitle": "ميزة لأعضاء JOVX",
+  "partnerOfferCovers": "ما يشمله الخصم",
+  "partnerOfferDuration": "المدة",
+  "partnerOfferFallbackValue": "عرض",
+  "partnerOfferInvoiceDiscountSubtitle": "خصم على الفاتورة لأعضاء JOVX",
+  "partnerOfferMaximumSaving": "الحد الأعلى للتوفير",
+  "partnerOfferMembershipDiscount": "خصم العضوية",
+  "partnerOfferMinimumBill": "الحد الأدنى للفاتورة",
+  "partnerOfferNoDetails": "لم تُضف تفاصيل ما يشمله الخصم واستثناءاته بعد.",
+  "partnerOfferNoDetailsConfirm": "لم تُضف تفاصيل ما يشمله الخصم واستثناءاته بعد. تأكد من الشريك قبل الشراء.",
+  "partnerOfferOncePerMember": "مرة لكل عضو",
+  "partnerOfferStartSaving": "قدّم عضويتك عند الدفع وابدأ أول توفيرك هنا.",
+  "partnerOfferStartsOn": "يبدأ في",
+  "partnerOfferTerms": "الشروط",
+  "partnerOfferUsage": "الاستخدام",
+  "partnerOfferUsesPerMember": "{uses} مرات لكل عضو",
+  "@partnerOfferUsesPerMember": {
+    "placeholders": {
+      "uses": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerOpenDirections": "فتح الاتجاهات",
+  "partnerOpenNow": "مفتوح الآن",
+  "partnerPriceCustomer": "السعر للزبون: {list}",
+  "@partnerPriceCustomer": {
+    "placeholders": {
+      "list": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerPriceEnterFull": "أدخل السعر كاملًا؛ مثال: 360 ألف = 360000.",
+  "partnerPriceMemberAndSaving": "سعر العضو: {member} • التوفير: {list}",
+  "@partnerPriceMemberAndSaving": {
+    "placeholders": {
+      "member": {
+        "type": "Object"
+      },
+      "list": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerProductsAvailableCount": "{products} {value} متاحة",
+  "@partnerProductsAvailableCount": {
+    "placeholders": {
+      "products": {
+        "type": "Object"
+      },
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerProductsCount": "منتج",
+  "partnerProductsCountMany": "منتجات",
+  "partnerProductsLoadFailedTitle": "تعذر تحميل منتجات الشريك",
+  "partnerProductsNoResultsBody": "غيّر البحث أو الترتيب وشوف باقي منتجات الشريك.",
+  "partnerProductsStoreOf": "متجر {partner}",
+  "@partnerProductsStoreOf": {
+    "placeholders": {
+      "partner": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerQuickLook": "لمحة سريعة",
+  "partnerRatingBadgeLabel": "التقييم {average} من 5، {count}",
+  "@partnerRatingBadgeLabel": {
+    "placeholders": {
+      "average": {
+        "type": "Object"
+      },
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerRatingEditRating": "تعديل تقييمك",
+  "partnerRatingEmptyOwnerSubtitle": "سيظهر هنا ما يكتبه الأعضاء عن متجرك.",
+  "partnerRatingEmptySubtitle": "كن أول من يقيّم هذا الشريك.",
+  "partnerRatingEmptyTitle": "لا توجد تقييمات بعد",
+  "partnerRatingErrorAuthRequired": "سجّل الدخول لتتمكن من التقييم.",
+  "partnerRatingErrorForbidden": "لا يمكن التقييم من هذا الحساب.",
+  "partnerRatingErrorGeneric": "تعذر حفظ تقييمك. حاول مرة أخرى.",
+  "partnerRatingErrorInvalidStars": "اختر من نجمة إلى خمس نجوم.",
+  "partnerRatingErrorNetwork": "تحقق من اتصالك بالإنترنت ثم حاول مرة أخرى.",
+  "partnerRatingErrorPartnerNotActive": "هذا الشريك غير متاح للتقييم حالياً.",
+  "partnerRatingErrorPartnerNotFound": "هذا الشريك غير موجود.",
+  "partnerRatingErrorRateLimited": "محاولات كثيرة جداً. حاول لاحقاً.",
+  "partnerRatingErrorRatingNotFound": "لم نجد تقييمك. حاول مرة أخرى.",
+  "partnerRatingErrorReasonRequired": "اختر سبباً لتقييمك.",
+  "partnerRatingErrorUnknownReason": "السبب المختار لم يعد متاحاً. اختر سبباً آخر.",
+  "partnerRatingFormTitleEdit": "تعديل تقييمك",
+  "partnerRatingFormTitleNew": "قيّم هذا الشريك",
+  "partnerRatingHiddenByAdministration": "تقييمك مخفي من قبل الإدارة ولا يظهر للآخرين.",
+  "partnerRatingLoadFailed": "تعذر تحميل التقييمات.",
+  "partnerRatingLoadMore": "عرض المزيد",
+  "partnerRatingLoadMoreFailed": "تعذر تحميل المزيد. حاول مرة أخرى.",
+  "partnerRatingNoReasonsAvailable": "لا توجد أسباب متاحة حالياً، لذلك لا يمكن إرسال تقييم من ثلاث نجوم أو أقل.",
+  "partnerRatingOwnEmptySubtitle": "ستظهر هنا تقييمات الأعضاء لمتجرك.",
+  "partnerRatingOwnEmptyTitle": "لا توجد تقييمات بعد",
+  "partnerRatingOwnForbidden": "ليست لديك صلاحية عرض التقييمات.",
+  "partnerRatingOwnLoadFailed": "تعذر تحميل تقييماتك.",
+  "partnerRatingOwnPartnerNotFound": "لم نجد حساب الشريك.",
+  "partnerRatingOwnSignedOut": "انتهت الجلسة. سجّل الدخول مرة أخرى.",
+  "partnerRatingOwnTitle": "تقييماتي",
+  "partnerRatingPickStars1": "نجمة واحدة",
+  "partnerRatingPickStars2": "نجمتان",
+  "partnerRatingPickStarsHint": "اختر عدد النجوم",
+  "partnerRatingPickStarsOther": "{stars} نجوم",
+  "@partnerRatingPickStarsOther": {
+    "placeholders": {
+      "stars": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerRatingRate": "قيّم هذا الشريك",
+  "partnerRatingRatingsCount1": "تقييم واحد",
+  "partnerRatingRatingsCount10": "{count} تقييمات",
+  "@partnerRatingRatingsCount10": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerRatingRatingsCount2": "تقييمان",
+  "partnerRatingRatingsCountOther": "{count} تقييماً",
+  "@partnerRatingRatingsCountOther": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerRatingReasonTitle": "ما سبب تقييمك؟",
+  "partnerRatingReasonTitleOptional": "سبب تقييمك (اختياري)",
+  "partnerRatingReasonsLoadFailed": "تعذر تحميل قائمة الأسباب.",
+  "partnerRatingSaveEdit": "حفظ التعديل",
+  "partnerRatingSaved": "تم حفظ تقييمك.",
+  "partnerRatingSectionTitle": "تقييمات الأعضاء",
+  "partnerRatingStarsOutOfFive": "{value} من 5 نجوم",
+  "@partnerRatingStarsOutOfFive": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerRatingSubmit": "إرسال التقييم",
+  "partnerRatingUnavailable": "تقييمات هذا الشريك غير متاحة حالياً.",
+  "partnerSalesAboveStock": "الكمية أكبر من المخزون المسجّل. تأكد أنها موجودة أمامك.",
+  "partnerSalesAddFreeLine": "أضف خدمة أو منتجاً غير مدرج",
+  "partnerSalesAddLine": "إضافة",
+  "partnerSalesApproxNet": "الصافي التقريبي",
+  "partnerSalesApproxNote": "تقريبي للعرض فقط. الخادم يحسب المبلغ والنقاط النهائية.",
+  "partnerSalesCancelBody": "يصل الطلب إلى العضو ولا تُلغى العملية إلا إذا وافق عليه.",
+  "partnerSalesCancelExpired": "انتهت مهلة طلب الإلغاء",
+  "partnerSalesCancelPending": "بانتظار موافقة العضو على الإلغاء",
+  "partnerSalesCancelReason": "السبب (اختياري)",
+  "partnerSalesCancelRejected": "رفض العضو طلب الإلغاء",
+  "partnerSalesCancelSend": "إرسال الطلب",
+  "partnerSalesCancelSent": "أُرسل طلب الإلغاء إلى العضو.",
+  "partnerSalesCancelTitle": "طلب إلغاء",
+  "partnerSalesCancelledBadge": "ملغاة",
+  "partnerSalesCartTitle": "من سلة العضو",
+  "partnerSalesCartTotal": "الإجمالي للعضو",
+  "partnerSalesCodeHint": "رمز QR أو رمز البطاقة",
+  "partnerSalesConfirm": "تأكيد",
+  "partnerSalesConfirmBody": "ستُخصم النقاط من محفظتك ويحصل العضو عليها. لا تُلغى العملية بعد التأكيد إلا بموافقة العضو.",
+  "partnerSalesConfirmSale": "تأكيد البيع",
+  "partnerSalesConfirmTitle": "تأكيد البيع",
+  "partnerSalesContinueButton": "متابعة",
+  "partnerSalesDone": "تم",
+  "partnerSalesErrorsAuthRequired": "انتهت الجلسة. سجّل الدخول من جديد.",
+  "partnerSalesErrorsCardNotActive": "بطاقة العضو غير نشطة.",
+  "partnerSalesErrorsDiscountBelowMinimum": "نسبة الخصم أقل من الحد الأدنى المسموح لشريكك.",
+  "partnerSalesErrorsFamilyAccountRemoved": "أُزيل حساب هذا الفرد من العائلة.",
+  "partnerSalesErrorsInsufficientWalletBalance": "رصيد محفظتك لا يكفي لنقاط هذه العملية. اشحن المحفظة أولاً.",
+  "partnerSalesErrorsInvalidAmount": "المبلغ غير صحيح.",
+  "partnerSalesErrorsInvalidSaleLines": "أضف منتجاً أو سطراً واحداً على الأقل، وبحد أقصى خمسين سطراً.",
+  "partnerSalesErrorsMemberScanInvalid": "الرمز غير صالح أو منتهٍ أو مستخدم. اطلب من العضو رمزاً جديداً.",
+  "partnerSalesErrorsMembershipExpired": "انتهت عضوية هذا العضو، فلا يمكنه الشراء.",
+  "partnerSalesErrorsNetworkError": "تعذر الوصول إلى JOVX الآن. تحقق من الإنترنت وأعد المحاولة.",
+  "partnerSalesErrorsOutOfStock": "الكمية المطلوبة أكبر من المخزون.",
+  "partnerSalesErrorsPointsBelowMinimum": "النقاط أقل من الحد الأدنى المطلوب لهذه العملية.",
+  "partnerSalesErrorsProductNotAvailable": "أحد المنتجات لم يعد متاحاً للبيع.",
+  "partnerSalesErrorsProductNotFound": "أحد المنتجات غير موجود في هذا المتجر.",
+  "partnerSalesErrorsRequestIdReused": "تعذر تسجيل العملية. ابدأ فاتورة جديدة.",
+  "partnerSalesErrorsScanAlreadyUsed": "استُخدم هذا المسح في فاتورة سابقة. امسح العضو من جديد.",
+  "partnerSalesErrorsScanExpired": "انتهت مهلة الفاتورة. امسح العضو من جديد.",
+  "partnerSalesErrorsScanNotFound": "لم نجد عملية المسح. امسح العضو من جديد.",
+  "partnerSalesExpired": "انتهت",
+  "partnerSalesExpiredNotice": "انتهت مهلة الفاتورة. ارجع وامسح العضو من جديد.",
+  "partnerSalesForbidden": "لا تملك صلاحية هذه العملية.",
+  "partnerSalesFreeName": "اسم الخدمة أو المنتج",
+  "partnerSalesFreeTitle": "خدمة أو منتج غير مدرج",
+  "partnerSalesGrossLabel": "المبلغ قبل الخصم (ل.س)",
+  "partnerSalesInvoiceTitle": "فاتورة جديدة",
+  "partnerSalesJustSold": "تمت العملية",
+  "partnerSalesMemberPrice": "{price} للعضو",
+  "@partnerSalesMemberPrice": {
+    "placeholders": {
+      "price": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerSalesNoActiveStore": "لا يوجد متجر نشط تعمل فيه. لا يمكن البيع الآن.",
+  "partnerSalesNoProducts": "لا توجد منتجات معتمدة وظاهرة في هذا المتجر. أضف منتجات من تبويب المنتجات.",
+  "partnerSalesNoScanRight": "حسابك لا يملك صلاحية المسح والبيع. اطلب من صاحب الحساب إضافتها.",
+  "partnerSalesOtherProducts": "باقي منتجات المتجر",
+  "partnerSalesOutOfStock": "نفد",
+  "partnerSalesPartnerInactive": "حساب الشريك غير نشط، فالبيع متوقف.",
+  "partnerSalesPercentHelp": "لا تقل عن الحد الأدنى {min}%، ويمكنك زيادتها.",
+  "@partnerSalesPercentHelp": {
+    "placeholders": {
+      "min": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerSalesPercentLabel": "نسبة الخصم %",
+  "partnerSalesPointsEach": "{points} نقطة",
+  "@partnerSalesPointsEach": {
+    "placeholders": {
+      "points": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerSalesPointsHelp": "اتركه فارغاً ليمنح الخادم الحد الأدنى. تُخصم النقاط من محفظتك.",
+  "partnerSalesPointsLabel": "نقاط أعلى (اختياري)",
+  "partnerSalesReceiptTitle": "إيصال البيع",
+  "partnerSalesRemoveLine": "حذف السطر",
+  "partnerSalesRequestCancel": "طلب إلغاء العملية",
+  "partnerSalesRequested": "طلب العضو: {n}",
+  "@partnerSalesRequested": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerSalesSaving": "جارٍ التسجيل...",
+  "partnerSalesScanButton": "مسح رمز العضو",
+  "partnerSalesScanPageHint": "امسح رمز QR من تطبيق العضو، أو باركود بطاقته المطبوعة.",
+  "partnerSalesScanPageTitle": "امسح رمز العضو",
+  "partnerSalesScanning": "جارٍ قراءة العضو...",
+  "partnerSalesStartIntro": "امسح رمز العضو أو بطاقته، ثم أنشئ الفاتورة. النقاط تُخصم من محفظة الشريك.",
+  "partnerSalesStartTitle": "بيع جديد",
+  "partnerSalesStock": "المخزون {n}",
+  "@partnerSalesStock": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerSalesStockWarningLine": "{name}: بيع {requested} والمتوفر في المخزون كان {available}. صارت الكمية صفراً ولم يعد المنتج ظاهراً للزبائن، فصحّح كميته من «منتجاتي».",
+  "@partnerSalesStockWarningLine": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "requested": {
+        "type": "Object"
+      },
+      "available": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerSalesStockWarningTitle": "تنبيه: الكمية المسجّلة في المخزون لا تكفي",
+  "partnerSalesStoreLabel": "متجر البيع",
+  "partnerSalesTimeLeft": "المهلة المتبقية",
+  "partnerSalesTypeCodeLabel": "أو اكتب الرمز",
+  "partnerSalesUnavailable": "غير متاح",
+  "partnerSalesUnknownError": "تعذر إتمام العملية الآن. حاول مرة أخرى.",
+  "partnerSearchClear": "مسح البحث",
+  "partnerSearchFailedMessage": "تحقق من الاتصال ثم أعد المحاولة.",
+  "partnerSearchFailedTitle": "تعذر البحث الآن",
+  "partnerSearchHint": "ابحث باسم الشريك أو التصنيف أو المنتج",
+  "partnerStoreAccountEntry": "متجري",
+  "partnerStoreAccountEntrySubtitle": "بيانات المتجر ومواعيد العمل",
+  "partnerStoreAddress": "الحي",
+  "partnerStoreCategory": "التصنيف",
+  "partnerStoreChooseCityFirst": "اختر المدينة أولاً",
+  "partnerStoreCity": "المدينة",
+  "partnerStoreClearLocation": "إزالة الموقع",
+  "partnerStoreClosed": "مغلق",
+  "partnerStoreCloses": "يغلق",
+  "partnerStoreContactPhone": "هاتف التواصل العام (اختياري)",
+  "partnerStoreContactPhoneHelp": "مستقل عن هاتف الدخول. اتركه فارغاً لإزالته.",
+  "partnerStoreDays1": "الإثنين",
+  "partnerStoreDays2": "الثلاثاء",
+  "partnerStoreDays3": "الأربعاء",
+  "partnerStoreDays4": "الخميس",
+  "partnerStoreDays5": "الجمعة",
+  "partnerStoreDays6": "السبت",
+  "partnerStoreDays7": "الأحد",
+  "partnerStoreDescription": "الوصف",
+  "partnerStoreDescriptionField": "وصف المتجر (اختياري)",
+  "partnerStoreDetailsTitle": "بيانات المتجر",
+  "partnerStoreEdit": "تعديل",
+  "partnerStoreEditTitle": "تعديل المتجر",
+  "partnerStoreEmpty": "لا يوجد متجر مرتبط بحسابك بعد. تواصل مع الإدارة.",
+  "partnerStoreErrorsAuthRequired": "انتهت الجلسة. سجّل الدخول من جديد.",
+  "partnerStoreErrorsForbidden": "تعديل المتجر متاح لمالك الحساب فقط.",
+  "partnerStoreErrorsImageProcessingBusy": "الخادم مشغول بمعالجة الصور. حاول بعد قليل.",
+  "partnerStoreErrorsImageStorageFailed": "تعذر حفظ الصورة. حاول مرة أخرى.",
+  "partnerStoreErrorsImageStorageNotConfigured": "رفع الصور غير متاح حالياً.",
+  "partnerStoreErrorsImageTooLarge": "الصورة أكبر من 2 ميغابايت.",
+  "partnerStoreErrorsImageTypeNotAllowed": "نوع الصورة غير مسموح. استخدم JPEG أو PNG.",
+  "partnerStoreErrorsImageUnreadable": "تعذر قراءة الصورة. اختر صورة أخرى.",
+  "partnerStoreErrorsImageUploadInProgress": "هناك صورة تُرفع الآن. انتظر قليلاً.",
+  "partnerStoreErrorsInvalidFacebookUrl": "رابط فيسبوك غير صالح. استخدم رابطاً كاملاً من facebook.com.",
+  "partnerStoreErrorsInvalidInstagramUrl": "رابط إنستغرام غير صالح. استخدم رابطاً كاملاً من instagram.com.",
+  "partnerStoreErrorsInvalidPhoneNumber": "رقم الهاتف غير صالح.",
+  "partnerStoreErrorsInvalidRequest": "بعض البيانات غير صحيحة. راجع الحقول ثم أعد المحاولة.",
+  "partnerStoreErrorsInvalidStoreHours": "مواعيد العمل غير صحيحة. راجع الأيام ثم أعد المحاولة.",
+  "partnerStoreErrorsInvalidWebsiteUrl": "رابط الموقع غير صالح. استخدم رابطاً كاملاً يبدأ بـ https://.",
+  "partnerStoreErrorsNetworkError": "تعذر الوصول إلى JOVX الآن. تحقق من الإنترنت وأعد المحاولة.",
+  "partnerStoreErrorsPartnerNotFound": "حساب الشريك غير موجود.",
+  "partnerStoreErrorsStoreNotFound": "لم يُعثر على المتجر.",
+  "partnerStoreFacebook": "فيسبوك",
+  "partnerStoreFacebookField": "رابط فيسبوك (اختياري)",
+  "partnerStoreHoursNote": "بتوقيت دمشق. إذا كان الإغلاق قبل الفتح فالمتجر يغلق بعد منتصف الليل (مثل 18:00 إلى 02:00).",
+  "partnerStoreHoursSaved": "حُفظت مواعيد العمل.",
+  "partnerStoreHoursTitle": "مواعيد العمل",
+  "partnerStoreHoursUnset": "لم تُحدد مواعيد العمل بعد.",
+  "partnerStoreHubCardHelp": "هكذا تظهر بطاقتك في صفحة الشركاء. اضغط عليها لترى صفحة متجرك.",
+  "partnerStoreHubCardTitle": "بطاقة متجرك للزبائن",
+  "partnerStoreHubCustomerView": "صفحة متجري",
+  "partnerStoreHubManage": "إدارة المتجر",
+  "partnerStoreHubNotPublic": "متجرك غير ظاهر للزبائن الآن في دليل الشركاء.",
+  "partnerStoreHubPreviewAsMember": "معاينة كما يراه العضو",
+  "partnerStoreInstagram": "إنستغرام",
+  "partnerStoreInstagramField": "رابط إنستغرام (اختياري)",
+  "partnerStoreLinkHelp": "الصق الرابط الكامل. اتركه فارغاً لإزالته.",
+  "partnerStoreLoadFailed": "تعذر تحميل بيانات المتجر.",
+  "partnerStoreLocating": "جارٍ تحديد الموقع...",
+  "partnerStoreLocation": "العنوان",
+  "partnerStoreLocationFailed": "تعذر تحديد الموقع. حاول مرة أخرى.",
+  "partnerStoreLocationHelp": "قف داخل متجرك ثم اضغط الزر ليظهر المتجر للأعضاء في مكانه الصحيح.",
+  "partnerStoreLocationTaken": "حُدد موقع المتجر. اضغط «حفظ» لتثبيته.",
+  "partnerStoreLogoChange": "تغيير",
+  "partnerStoreLogoConfirm": "حذف",
+  "partnerStoreLogoNone": "لا يوجد شعار بعد. يظهر شعارك للأعضاء بعد موافقة الإدارة.",
+  "partnerStoreLogoPendingNote": "شعارك الجديد عند الإدارة للمراجعة. الشعار المعتمد يبقى ظاهراً حتى الموافقة.",
+  "partnerStoreLogoPendingNoteFirst": "شعارك عند الإدارة للمراجعة ولن يظهر للأعضاء قبل الموافقة.",
+  "partnerStoreLogoPendingPill": "قيد المراجعة",
+  "partnerStoreLogoRejectedNote": "رفضت الإدارة الشعار. ارفع شعاراً آخر.",
+  "partnerStoreLogoRejectedPill": "رُفض",
+  "partnerStoreLogoRejectedReason": "سبب الرفض: {reason}",
+  "@partnerStoreLogoRejectedReason": {
+    "placeholders": {
+      "reason": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerStoreLogoRemove": "حذف",
+  "partnerStoreLogoRemoveApproved": "سيُحذف شعار المتجر ولن يراه الأعضاء.",
+  "partnerStoreLogoRemovePending": "سيُلغى الشعار المنتظر مراجعة الإدارة، ويبقى الشعار المعتمد ظاهراً.",
+  "partnerStoreLogoRemoveRejected": "ستُزال ملاحظة الرفض، ويبقى الشعار المعتمد ظاهراً إن وُجد.",
+  "partnerStoreLogoRemoveTitle": "حذف الشعار",
+  "partnerStoreLogoRemoved": "تم التنفيذ.",
+  "partnerStoreLogoSent": "أُرسل الشعار إلى الإدارة للمراجعة.",
+  "partnerStoreLogoTitle": "شعار المتجر",
+  "partnerStoreLogoUpload": "رفع شعار",
+  "partnerStoreMap": "الموقع على الخريطة",
+  "partnerStoreMapEdit": "تحديد الموقع",
+  "partnerStoreMapHelpSet": "يظهر متجرك على الخريطة ويستخدمه الزبائن للوصول إليك.",
+  "partnerStoreMapHelpUnset": "حدّد موقعك ليجدك الزبائن على الخريطة.",
+  "partnerStoreMapSet": "محدد",
+  "partnerStoreMapUnset": "غير محدد",
+  "partnerStoreName": "اسم المتجر",
+  "partnerStoreNone": "غير محدد",
+  "partnerStoreOpens": "يفتح",
+  "partnerStorePhone": "هاتف التواصل",
+  "partnerStoreRequired": "هذا الحقل مطلوب.",
+  "partnerStoreSameTimes": "وقت الإغلاق يجب أن يختلف عن وقت الفتح ({day}).",
+  "@partnerStoreSameTimes": {
+    "placeholders": {
+      "day": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerStoreSave": "حفظ",
+  "partnerStoreSaveHours": "حفظ المواعيد",
+  "partnerStoreSaved": "حُفظت بيانات المتجر.",
+  "partnerStoreSaving": "جارٍ الحفظ...",
+  "partnerStoreSectionBasics": "معلومات المتجر",
+  "partnerStoreSectionContact": "العنوان والتواصل",
+  "partnerStoreSectionHours": "ساعات العمل",
+  "partnerStoreSectionMap": "الموقع على الخريطة",
+  "partnerStoreStatusesActive": "نشط",
+  "partnerStoreStatusesPending": "بانتظار تفعيل الإدارة",
+  "partnerStoreStatusesSuspended": "موقوف",
+  "partnerStoreStorefrontFailed": "تعذّر عرض متجرك الآن. تحقق من الاتصال وحاول مرة أخرى.",
+  "partnerStoreStorefrontNoStore": "لا يوجد متجر مرتبط بحسابك بعد.",
+  "partnerStoreStreet": "الشارع والبناء (اختياري)",
+  "partnerStoreTitle": "متجري",
+  "partnerStoreUnknownError": "تعذر الحفظ الآن. حاول مرة أخرى.",
+  "partnerStoreUseMyLocation": "استخدم موقعي الحالي",
+  "partnerStoreWebsite": "الموقع الإلكتروني",
+  "partnerStoreWebsiteField": "رابط الموقع الإلكتروني (اختياري)",
+  "partnerSubtitleBeauty": "جمال وعناية",
+  "partnerSubtitleEducation": "تعليم وتدريب",
+  "partnerSubtitleEntertainment": "ترفيه وتجارب",
+  "partnerSubtitleFood": "مطاعم ومقاهٍ",
+  "partnerSubtitleHealth": "صحة وعناية",
+  "partnerSubtitlePhones": "هواتف وتقنية",
+  "partnerSubtitleServices": "خدمات",
+  "partnerSubtitleShopping": "تسوق وخدمات مختارة",
+  "partnerTabOverview": "نظرة عامة",
+  "partnerTierBronze": "شريك برونزي",
+  "partnerTierBronzeTab": "برونزي",
+  "partnerTierGold": "شريك ذهبي",
+  "partnerTierGoldTab": "ذهبي",
+  "partnerTierSilver": "شريك فضي",
+  "partnerTierSilverTab": "فضي",
+  "partnerWalletAmountInvalid": "أدخل عدداً صحيحاً موجباً.",
+  "partnerWalletAmountLabel": "عدد النقاط",
+  "partnerWalletBalanceLabel": "الرصيد المتاح",
+  "partnerWalletErrorsAuthRequired": "انتهت الجلسة. سجّل الدخول من جديد.",
+  "partnerWalletErrorsForbidden": "لا تملك صلاحية هذه العملية.",
+  "partnerWalletErrorsInsufficientBalance": "الرصيد المتاح لا يكفي لهذا الإرجاع.",
+  "partnerWalletErrorsNetworkError": "تعذر الوصول إلى JOVX الآن. تحقق من الإنترنت وأعد المحاولة.",
+  "partnerWalletErrorsPartnerNotActive": "حساب الشريك غير نشط، فلا يمكن إرسال طلبات.",
+  "partnerWalletErrorsRequestIdReused": "تعذر تسجيل الطلب. أعد فتح النموذج وحاول من جديد.",
+  "partnerWalletErrorsTopupOutOfLimits": "عدد النقاط خارج الحدود المسموح بها للشحن.",
+  "partnerWalletFrozen": "المحفظة مجمّدة لأن حساب الشريك غير نشط. يعود الرصيد كاملاً عند التفعيل.",
+  "partnerWalletHeld": "محجوز لطلبات إرجاع: {n}",
+  "@partnerWalletHeld": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerWalletKindsDirectTopup": "شحن مباشر من الإدارة",
+  "partnerWalletKindsOther": "حركة أخرى",
+  "partnerWalletKindsRefundHeld": "حجز نقاط لطلب إرجاع",
+  "partnerWalletKindsRefundReleased": "فك حجز نقاط",
+  "partnerWalletKindsSalePoints": "نقاط منحتها لعضو",
+  "partnerWalletKindsSalePointsReturned": "نقاط عادت بعد إلغاء بيع",
+  "partnerWalletKindsTopupApproved": "شحن بموافقة الإدارة",
+  "partnerWalletLedgerEmpty": "لا توجد حركات بعد.",
+  "partnerWalletLedgerTitle": "حركات الرصيد",
+  "partnerWalletLoadFailed": "تعذر تحميل المحفظة.",
+  "partnerWalletLow": "رصيدك أقل من {threshold} نقطة. اشحن المحفظة لتستمر في منح النقاط.",
+  "@partnerWalletLow": {
+    "placeholders": {
+      "threshold": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerWalletMethodLabel": "طريقة الدفع",
+  "partnerWalletMethodsCash": "نقداً",
+  "partnerWalletMethodsOther": "أخرى",
+  "partnerWalletMethodsShamCash": "شام كاش",
+  "partnerWalletMethodsTransfer": "حوالة",
+  "partnerWalletMoreThanBalance": "أكثر من الرصيد المتاح ({balance})",
+  "@partnerWalletMoreThanBalance": {
+    "placeholders": {
+      "balance": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerWalletNoteLabel": "ملاحظة (اختياري)",
+  "partnerWalletPayout": "يُصرف: {method}",
+  "@partnerWalletPayout": {
+    "placeholders": {
+      "method": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerWalletPointValue": "النقطة = 1 ل.س",
+  "partnerWalletPointsUnit": "نقطة",
+  "partnerWalletRange": "من {min} إلى {max} نقطة",
+  "@partnerWalletRange": {
+    "placeholders": {
+      "min": {
+        "type": "Object"
+      },
+      "max": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerWalletReason": "السبب: {text}",
+  "@partnerWalletReason": {
+    "placeholders": {
+      "text": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerWalletReferenceLabel": "رقم الحوالة أو المرجع (اختياري)",
+  "partnerWalletRefundHelp": "تُحجز النقاط فور إرسال الطلب حتى تقرر الإدارة.",
+  "partnerWalletRefundMethodLabel": "طريقة استلام المبلغ",
+  "partnerWalletRefundSent": "أُرسل طلب الإرجاع، وحُجزت النقاط حتى قرار الإدارة.",
+  "partnerWalletRefundTitle": "طلب إرجاع نقاط",
+  "partnerWalletRequestRefund": "طلب إرجاع",
+  "partnerWalletRequestTopup": "طلب شحن",
+  "partnerWalletRequestsEmpty": "لا توجد طلبات بعد.",
+  "partnerWalletRequestsTitle": "الطلبات",
+  "partnerWalletSend": "إرسال الطلب",
+  "partnerWalletSending": "جارٍ الإرسال...",
+  "partnerWalletStatusesApproved": "تمت الموافقة",
+  "partnerWalletStatusesPending": "بانتظار الإدارة",
+  "partnerWalletStatusesRejected": "مرفوض",
+  "partnerWalletTitle": "محفظة النقاط",
+  "partnerWalletTopupHelp": "أدخل عدد النقاط ثم أرسل الطلب. سيفتح واتساب برسالة جاهزة للإدارة، والدفع والاتفاق يتمان معها هناك، ثم تشحن الإدارة محفظتك.",
+  "partnerWalletTopupMessage": "مرحباً، أنا {partnerName} (شريك في JOVX). أرغب بشحن محفظتي بمقدار {points} نقطة.",
+  "@partnerWalletTopupMessage": {
+    "placeholders": {
+      "partnerName": {
+        "type": "Object"
+      },
+      "points": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnerWalletTopupNote": "طلب عبر واتساب",
+  "partnerWalletTopupSendWhatsapp": "إرسال الطلب ومتابعة عبر واتساب",
+  "partnerWalletTopupSent": "أُرسل طلب الشحن إلى الإدارة. أكمل الاتفاق والدفع معها على واتساب.",
+  "partnerWalletTopupSentNoWhatsapp": "أُرسل طلب الشحن إلى الإدارة. لم يُحدَّد رقم واتساب للشحن بعد، ستتواصل معك الإدارة.",
+  "partnerWalletTopupSentWhatsappFailed": "أُرسل طلب الشحن إلى الإدارة، لكن تعذر فتح واتساب. تواصل مع الإدارة وأخبرها بعدد النقاط.",
+  "partnerWalletTopupTitle": "طلب شحن المحفظة",
+  "partnerWalletUnknownError": "تعذر إتمام الطلب الآن. حاول مرة أخرى.",
+  "partnerWorkingHours": "ساعات العمل",
+  "partnerYourDiscountHere": "خصمك هنا",
+  "partnerYourMemberDiscount": "خصم الأعضاء عندك",
+  "partnersPageAddFavorite": "إضافة للمفضلة",
+  "partnersPageCoverAddFavorite": "إضافة إلى المفضلة",
+  "partnersPageDistanceAway": "يبعد {distance}",
+  "@partnersPageDistanceAway": {
+    "placeholders": {
+      "distance": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnersPageDistanceUnknown": "المسافة غير محددة",
+  "partnersPageEmptySubtitle": "جرّب تصنيفاً آخر أو غيّر كلمة البحث.",
+  "partnersPageEmptyTitle": "ما لقينا نتائج مطابقة",
+  "partnersPageFavoriteFailed": "تعذر تحديث المفضلة. حاول مرة ثانية.",
+  "partnersPageFavoritePartnerGone": "هذا الشريك لم يعد متاحًا.",
+  "partnersPageFavoritesEmptySubtitle": "اضغط القلب على أي شريك حتى تحفظه هون.",
+  "partnersPageFavoritesEmptyTitle": "المفضلة فاضية حالياً",
+  "partnersPageFavoritesOnly": "المفضلة فقط",
+  "partnersPageFeatured": "مميزون",
+  "partnersPageLoadFailedMessage": "تحقق من الاتصال ثم أعد المحاولة.",
+  "partnersPageLoadFailedTitle": "تعذر تحميل الشركاء",
+  "partnersPageLocating": "نحدد موقعك",
+  "partnersPageMap": "الخريطة",
+  "partnersPageMapEmpty": "عناوين الخريطة غير مضافة لهؤلاء الشركاء بعد.",
+  "partnersPageMapFailedTitle": "تعذر تحميل مواقع الشركاء",
+  "partnersPageMapLoading": "نحمّل مواقع الشركاء",
+  "partnersPageMapOpenPartner": "فتح الشريك",
+  "partnersPageMapTitle": "شركاء JOVX على الخريطة",
+  "partnersPageMapTruncated": "نعرض أول {shown} متجر فقط. ضيّق البحث لعرض البقية.",
+  "@partnersPageMapTruncated": {
+    "placeholders": {
+      "shown": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnersPageMapYourLocation": "موقعك",
+  "partnersPageMoreFailed": "تعذر تحميل المزيد من الشركاء",
+  "partnersPageNoProductsSubtitle": "لم يعرض هذا الشريك منتجات بعد. تفقّد صفحته لاحقاً.",
+  "partnersPageNoProductsTitle": "لا توجد منتجات متاحة حالياً",
+  "partnersPageOwnerNoProductsSubtitle": "تظهر هنا المنتجات التي وافقت عليها الإدارة. المنتجات الجديدة تظهر بعد الموافقة، والمنتج الذي نفدت كميته لا يظهر.",
+  "partnersPageOwnerNoProductsTitle": "لا توجد منتجات ظاهرة للأعضاء بعد",
+  "partnersPagePartnersCount0": "لا يوجد شركاء",
+  "partnersPagePartnersCount1": "شريك واحد",
+  "partnersPagePartnersCount10": "{count} شركاء",
+  "@partnersPagePartnersCount10": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnersPagePartnersCount2": "شريكان",
+  "partnersPagePartnersCountOther": "{count} شريكاً",
+  "@partnersPagePartnersCountOther": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "partnersPagePreviewOnly": "هذه معاينة لصفحتك كما يراها العضو، والأزرار لا تعمل فيها.",
+  "partnersPageRemoveFavorite": "إزالة من المفضلة",
+  "partnersPageShowOnMap": "الموقع",
+  "partnersPageSignInForFavorites": "سجّل دخولك حتى تعرض المفضلة.",
+  "partnersPageSortDiscount": "الأعلى خصم",
+  "partnersPageSortNearest": "الأقرب",
+  "partnersPageSortTitle": "ترتيب الشركاء",
+  "partnersPageTierSectionBronze": "الشركاء البرونزيون",
+  "partnersPageTierSectionCollapseHint": "اضغط لطي القسم",
+  "partnersPageTierSectionCollapsed": "مطوي",
+  "partnersPageTierSectionExpandHint": "اضغط لفتح القسم",
+  "partnersPageTierSectionExpanded": "مفتوح",
+  "partnersPageTierSectionGold": "الشركاء الذهبيون",
+  "partnersPageTierSectionOthers": "باقي الشركاء",
+  "partnersPageTierSectionSilver": "الشركاء الفضيون",
+  "pinRecoveryAccountUnavailable": "الحساب غير متاح حالياً.",
+  "pinRecoveryBackToData": "العودة لتعديل بيانات الاسترداد",
+  "pinRecoveryBackToSignIn": "العودة لتسجيل الدخول",
+  "pinRecoveryChangeFailed": "تعذر تغيير رمز PIN حاليًا. حاول مرة أخرى.",
+  "pinRecoveryChangeFailedNow": "تعذر تغيير رمز PIN حالياً.",
+  "pinRecoveryChoosePin": "اختر PIN جديد",
+  "pinRecoveryChoosePinBody": "استخدم 6 أرقام يصعب تخمينها. سيتم التحقق من بيانات الاسترداد عند تأكيد التغيير.",
+  "pinRecoveryCodeCreateFailed": "تعذر إنشاء رمز استرداد جديد.",
+  "pinRecoveryCodeFormat": "أدخل رمز الاسترداد بالصيغة RC-XXXX-XXXX-XXXX.",
+  "pinRecoveryCodeLabel": "رمز الاسترداد",
+  "pinRecoveryCodeMissing": "تمت العملية لكن لم يصل رمز الاسترداد من الخادم.",
+  "pinRecoveryConfirmPinLabel": "تأكيد PIN الجديد",
+  "pinRecoveryDataBody": "أدخل رقم العضوية أو الهاتف، ثم رمز الاسترداد المحفوظ لديك.",
+  "pinRecoveryDataStep": "بيانات الاسترداد",
+  "pinRecoveryDataTitle": "أدخل بيانات الاسترداد",
+  "pinRecoveryDoneTitle": "تم تعيين PIN الجديد",
+  "pinRecoveryEnterIdentifier": "أدخل رقم العضوية أو رقم الهاتف.",
+  "pinRecoveryEnterIdentifierAndCode": "أدخل رقم العضوية أو الهاتف ورمز الاسترداد.",
+  "pinRecoveryIdentifierHint": "JVX-000001 أو 09xxxxxxxx",
+  "pinRecoveryIdentifierLabel": "رقم الهاتف أو العضوية",
+  "pinRecoveryIntroBody": "استخدم رمز الاسترداد الذي حفظته سابقًا لتعيين PIN جديد.",
+  "pinRecoveryIntroTitle": "استعد حسابك بأمان",
+  "pinRecoveryInvalidData": "رقم العضوية أو الهاتف أو رمز الاسترداد غير صحيح.",
+  "pinRecoveryLostBody": "إذا فقدت PIN ورمز الاسترداد معًا، يلزم التحقق من هويتك يدويًا عبر إدارة JOVX قبل استعادة الحساب.",
+  "pinRecoveryLostContact": "فقدت رمز الاسترداد؟ تواصل مع إدارة JOVX",
+  "pinRecoveryLostTitle": "فقدت رمز الاسترداد؟",
+  "pinRecoveryNewPinLabel": "PIN الجديد",
+  "pinRecoveryNewPinLength": "رمز PIN الجديد يجب أن يتكون من 6 أرقام.",
+  "pinRecoveryNoChangeYet": "لن يتم تغيير رمز PIN في هذه الخطوة.",
+  "pinRecoveryOldCodeReplaced": "سيُستبدل رمز الاسترداد القديم فقط بعد نجاح العملية.",
+  "pinRecoveryPinMismatch": "تأكيد رمز PIN غير مطابق.",
+  "pinRecoveryPinMustBeSix": "رمز PIN الجديد يجب أن يكون 6 أرقام.",
+  "pinRecoveryPinTooWeak": "اختر رمز PIN أقوى وتجنب الأرقام المتكررة أو 123456.",
+  "pinRecoverySecurityFailed": "تعذر إكمال عملية أمان الحساب حالياً.",
+  "pinRecoverySetNewPinStep": "تعيين PIN جديد",
+  "pinRecoverySetPinButton": "تعيين PIN الجديد",
+  "pinRecoveryStepOne": "1 من 2",
+  "pinRecoveryStepTwo": "2 من 2",
+  "pinRecoveryTitle": "استرجاع رمز PIN",
+  "pinRecoveryWeakPin": "اختر رمز PIN أقوى وتجنب 123456 والأرقام المتكررة.",
+  "pointsAdded": "إضافة نقاط",
+  "pointsAmount": "{points} نقطة",
+  "@pointsAmount": {
+    "placeholders": {
+      "points": {
+        "type": "Object"
+      }
+    }
+  },
+  "pointsBalanceAdjusted": "تعديل رصيد النقاط",
+  "pointsBalanceValue": "قيمتها {balanceValueSyp} ل.س",
+  "@pointsBalanceValue": {
+    "placeholders": {
+      "balanceValueSyp": {
+        "type": "Object"
+      }
+    }
+  },
+  "pointsCampaignReward": "مكافأة حملة",
+  "pointsCampaignsPaused": "الحملات والمهام الترويجية متوقفة حاليًا.",
+  "pointsDeducted": "خصم نقاط",
+  "pointsDetails": "تفاصيل النقاط",
+  "pointsDetailsLoadFailed": "تعذر تحميل تفاصيل النقاط حالياً.",
+  "pointsEarningAll": "نقاط مشتريات المتجر والشركاء تعمل",
+  "pointsEarningExplanation": "النقاط على قيمة البضاعة بعد الخصم. التوصيل والدفع بالنقاط لا يكسبان نقاطًا. كسور المشتريات تتراكم ولا تضيع. رصيدك الحالي محفوظ.",
+  "pointsEarningPartners": "نقاط مشتريات الشركاء تعمل",
+  "pointsEarningPaused": "نقاط المشتريات متوقفة مؤقتًا",
+  "pointsEarningStore": "نقاط مشتريات المتجر تعمل",
+  "pointsEarningUnknown": "تعذر التحقق من حالة كسب النقاط",
+  "pointsEntriesLoadFailed": "تعذر تحميل الحركات. حاول مجددًا.",
+  "pointsEntriesLoading": "جارٍ تحميل الحركات…",
+  "pointsEntriesShown": "{length} حركة معروضة",
+  "@pointsEntriesShown": {
+    "placeholders": {
+      "length": {
+        "type": "Object"
+      }
+    }
+  },
+  "pointsEntryAdd": "إضافة",
+  "pointsEntryAmount": "{value} {points} نقطة",
+  "@pointsEntryAmount": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      },
+      "points": {
+        "type": "Object"
+      }
+    }
+  },
+  "pointsEntryDeduct": "خصم",
+  "pointsFromDailyLogin": "مكافأة دخول يومي",
+  "pointsFromPartnerPurchase": "شراء لدى شريك",
+  "pointsFromStorePurchase": "شراء من المتجر",
+  "pointsFrozen": "نقاطك محفوظة، لكن استخدامها مجمّد حتى إعادة تفعيل الحساب أو تجديد العضوية.",
+  "pointsHistoryTitle": "سجل النقاط والمكافآت",
+  "pointsLoadFailed": "تعذر تحميل النقاط والمكافآت.",
+  "pointsLogTitle": "سجل النقاط",
+  "pointsMembershipInactive": "عضويتك غير فعّالة. جدّدها لتستخدم نقاطك.",
+  "pointsMissionCompleted": "اكتملت المهمة وتمت إضافة المكافأة",
+  "pointsMissionProgress": "{progressValue} / {targetValue} · باقي {remaining}",
+  "@pointsMissionProgress": {
+    "placeholders": {
+      "progressValue": {
+        "type": "Object"
+      },
+      "targetValue": {
+        "type": "Object"
+      },
+      "remaining": {
+        "type": "Object"
+      }
+    }
+  },
+  "pointsMissionReward": "مكافأة مهمة",
+  "pointsMissionUntil": "حتى {day}/{month}",
+  "@pointsMissionUntil": {
+    "placeholders": {
+      "day": {
+        "type": "Object"
+      },
+      "month": {
+        "type": "Object"
+      }
+    }
+  },
+  "pointsNoActiveMembership": "لا توجد عضوية فعالة مرتبطة بهذا الحساب.",
+  "pointsNoEntriesInCategory": "لا توجد حركات ضمن هذا التصنيف.",
+  "pointsNoMissions": "لا توجد مهمات فعّالة الآن",
+  "pointsNoMissionsHint": "ستظهر المهمة الجديدة هنا تلقائياً عند إطلاقها.",
+  "pointsPurchaseValue": "قيمة الشراء: {grossSyp} ل.س",
+  "@pointsPurchaseValue": {
+    "placeholders": {
+      "grossSyp": {
+        "type": "Object"
+      }
+    }
+  },
+  "pointsReverseDailyLogin": "عكس مكافأة دخول يومي",
+  "pointsReversePartnerPurchase": "عكس نقاط شراء لدى شريك",
+  "pointsReverseScratch": "عكس مكافأة امسح واربح",
+  "pointsReverseStorePurchase": "عكس نقاط شراء من المتجر",
+  "pointsReverseWatch": "عكس نقاط إعلان",
+  "pointsRewardRedeemed": "استبدال مكافأة",
+  "pointsRewardReturned": "إعادة نقاط مكافأة ملغاة",
+  "pointsRewards": "المكافآت",
+  "pointsSourceDailyLogin": "الدخول اليومي",
+  "pointsSourceScratch": "امسح واربح",
+  "pointsSourceWatch": "شاهد واربح",
+  "pointsSourcesHint": "اعرف من وين جمعت رصيدك",
+  "pointsSourcesTitle": "مصادر نقاطك",
+  "pointsStoreBalanceLabel": "رصيد نقاطك",
+  "pointsStoreBrowseStore": "تصفح متجر النقاط",
+  "pointsStoreCancelReason": "سبب الإلغاء: {reason}",
+  "@pointsStoreCancelReason": {
+    "placeholders": {
+      "reason": {
+        "type": "Object"
+      }
+    }
+  },
+  "pointsStoreCancelledOn": "أُلغي في {date}",
+  "@pointsStoreCancelledOn": {
+    "placeholders": {
+      "date": {
+        "type": "Object"
+      }
+    }
+  },
+  "pointsStoreConfirmAction": "احجز الآن",
+  "pointsStoreConfirmBody": "ستُخصم {price} نقطة من رصيدك لحجز «{name}».\nتستلمه من: {place}",
+  "@pointsStoreConfirmBody": {
+    "placeholders": {
+      "price": {
+        "type": "Object"
+      },
+      "name": {
+        "type": "Object"
+      },
+      "place": {
+        "type": "Object"
+      }
+    }
+  },
+  "pointsStoreConfirmNoRefund": "إن لم تستلمه قبل آخر يوم، لا تعود النقاط.",
+  "pointsStoreConfirmTitle": "تأكيد الحجز",
+  "pointsStoreDeliveredOn": "سُلّم في {date}",
+  "@pointsStoreDeliveredOn": {
+    "placeholders": {
+      "date": {
+        "type": "Object"
+      }
+    }
+  },
+  "pointsStoreEmptyBody": "ستظهر هنا المكافآت عند توفرها.",
+  "pointsStoreEmptyTitle": "لا توجد مكافآت متاحة الآن",
+  "pointsStoreEnoughPoints": "نقاطك تكفي",
+  "pointsStoreEntrySubtitle": "احجز مكافآتك بنقاطك",
+  "pointsStoreExpiredOn": "انتهت المهلة في {date}",
+  "@pointsStoreExpiredOn": {
+    "placeholders": {
+      "date": {
+        "type": "Object"
+      }
+    }
+  },
+  "pointsStoreFamilyViewerNote": "الحجز لصاحب البطاقة فقط. يمكنك تصفح المكافآت.",
+  "pointsStoreLastDay": "آخر يوم للاستلام",
+  "pointsStoreLoadErrorAuthRequired": "انتهت جلسة الدخول.",
+  "pointsStoreLoadErrorNetworkError": "تعذر الاتصال بالسيرفر.",
+  "pointsStoreLoadErrorOther": "تحقق من الاتصال ثم أعد المحاولة.",
+  "pointsStoreLoadFailedTitle": "تعذر تحميل متجر النقاط",
+  "pointsStoreLoadMore": "عرض المزيد",
+  "pointsStoreMoreFailed": "تعذر تحميل المزيد · إعادة المحاولة",
+  "pointsStoreMyReservations": "حجوزاتي",
+  "pointsStoreMyReservationsSubtitle": "مكافآتك المحجوزة وآخر يوم للاستلام",
+  "pointsStoreOkay": "حسناً",
+  "pointsStorePickupMonths1": "مهلة الاستلام: شهر واحد",
+  "pointsStorePickupMonths10": "مهلة الاستلام: {m} أشهر",
+  "@pointsStorePickupMonths10": {
+    "placeholders": {
+      "m": {
+        "type": "Object"
+      }
+    }
+  },
+  "pointsStorePickupMonths2": "مهلة الاستلام: شهران",
+  "pointsStorePickupMonthsOther": "مهلة الاستلام: {m} شهرًا",
+  "@pointsStorePickupMonthsOther": {
+    "placeholders": {
+      "m": {
+        "type": "Object"
+      }
+    }
+  },
+  "pointsStorePickupNote": "يستلم الحجز صاحب البطاقة فقط، بكود التطبيق المتجدد أو بالبطاقة المطبوعة.",
+  "pointsStorePickupPlace": "مكان الاستلام",
+  "pointsStorePoints": "{n} نقطة",
+  "@pointsStorePoints": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      }
+    }
+  },
+  "pointsStorePointsPageHeadline": "حوّل نقاطك إلى مكافآت",
+  "pointsStorePointsPageTitle": "النقاط",
+  "pointsStorePointsPaid": "النقاط المدفوعة",
+  "pointsStoreRemaining": "باقي {n}",
+  "@pointsStoreRemaining": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      }
+    }
+  },
+  "pointsStoreReservationsEmptyBody": "احجز مكافأة من متجر النقاط وستظهر هنا.",
+  "pointsStoreReservationsEmptyTitle": "لا توجد حجوزات بعد",
+  "pointsStoreReservationsLoadFailedTitle": "تعذر تحميل حجوزاتك",
+  "pointsStoreReserve": "احجز",
+  "pointsStoreReserveErrorAuthRequired": "انتهت جلسة الدخول.",
+  "pointsStoreReserveErrorCardNotActive": "بطاقتك موقوفة. لا يمكن الحجز الآن.",
+  "pointsStoreReserveErrorInsufficientPoints": "رصيد نقاطك لا يكفي لهذه المكافأة.",
+  "pointsStoreReserveErrorMembershipExpired": "انتهت عضويتك. جدّد العضوية لتتمكن من الحجز.",
+  "pointsStoreReserveErrorNetworkError": "تعذر الاتصال بالسيرفر. تأكد من حجزك في «حجوزاتي».",
+  "pointsStoreReserveErrorNetworkTimeout": "الاتصال بطيء. تأكد من حجزك في «حجوزاتي».",
+  "pointsStoreReserveErrorOther": "تعذر إكمال الحجز. حاول مرة أخرى.",
+  "pointsStoreReserveErrorRateLimited": "محاولات كثيرة. حاول لاحقاً.",
+  "pointsStoreReserveErrorRequestIdReused": "تعذر إكمال الحجز. حاول مرة أخرى.",
+  "pointsStoreReserveErrorRewardFamilyNotAllowed": "الحجز لصاحب البطاقة فقط.",
+  "pointsStoreReserveErrorRewardOutOfStock": "نفدت كمية هذه المكافأة.",
+  "pointsStoreReserveErrorRewardProductNotFound": "هذه المكافأة لم تعد متاحة.",
+  "pointsStoreReservedBody": "حجزت «{name}».",
+  "@pointsStoreReservedBody": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "pointsStoreReservedOn": "حُجز في {date}",
+  "@pointsStoreReservedOn": {
+    "placeholders": {
+      "date": {
+        "type": "Object"
+      }
+    }
+  },
+  "pointsStoreReservedTitle": "تم الحجز",
+  "pointsStoreReserving": "جارٍ الحجز…",
+  "pointsStoreStatusCancelled": "ملغى",
+  "pointsStoreStatusDelivered": "تم التسليم",
+  "pointsStoreStatusExpired": "انتهت المهلة",
+  "pointsStoreStatusReady": "جاهز للاستلام",
+  "pointsStoreStatusUnknown": "حالة غير معروفة",
+  "pointsStoreTitle": "متجر النقاط",
+  "pointsStoreVisitorViewerNote": "الحجز لأصحاب بطاقة JOVX. يمكنك تصفح المكافآت.",
+  "pointsSystemSettlement": "تسوية اعتماد نظام النقاط",
+  "pointsUndatedEntries": "حركات بدون تاريخ",
+  "pointsWeeklyHistory": "سجل حركات النقاط الأسبوعي",
+  "pointsWeeksNote": "أسابيع من السبت إلى الجمعة · توقيت سوريا",
+  "privacyHubDeleteHint": "إنشاء طلب حذف ومتابعته أو إلغاؤه قبل بدء المعالجة.",
+  "privacyHubPolicyHint": "كيف تستخدم JOVX بيانات الحساب والعضوية.",
+  "privacyHubTermsHint": "شروط استخدام العضوية والخصومات والمتجر.",
+  "privacyHubTitle": "الخصوصية والحساب",
+  "productAbout": "عن المنتج",
+  "productGetIt": "احصل عليه",
+  "productLaunchFailed": "تعذر فتح الرابط على هذا الجهاز.",
+  "productOutOfStock": "غير متوفر حالياً",
+  "productPageTitle": "تفاصيل المنتج",
+  "productPictureOf": "صورة {position} من {total}",
+  "@productPictureOf": {
+    "placeholders": {
+      "position": {
+        "type": "Object"
+      },
+      "total": {
+        "type": "Object"
+      }
+    }
+  },
+  "productPlaceFailedMessage": "تحقق من الاتصال ثم أعد المحاولة.",
+  "productPlaceFailedTitle": "تعذر تحميل عنوان المتجر",
+  "productPlaceLoading": "نحمّل عنوان المتجر",
+  "productPlaceNoAddress": "عنوان المتجر غير مضاف بعد.",
+  "productShowStore": "عرض المتجر",
+  "productStoreOpenFailed": "تعذر فتح صفحة المتجر. تحقق من الاتصال ثم أعد المحاولة.",
+  "productWhereToGetIt": "أين تحصل عليه",
+  "productYouEarn": "وتكسب {points} نقطة",
+  "@productYouEarn": {
+    "placeholders": {
+      "points": {
+        "type": "Object"
+      }
+    }
+  },
+  "productYouSave": "توفّر {amount}",
+  "@productYouSave": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "profileAccount": "الحساب",
+  "profileAccountHint": "بياناتك، الأمان والخصوصية",
+  "profileBackHome": "العودة إلى الرئيسية",
+  "profileBenefitsInOnePlace": "كل مزايا عضويتك بمكان واحد",
+  "profileDiagnosticCode": "رمز التشخيص: {code}",
+  "@profileDiagnosticCode": {
+    "placeholders": {
+      "code": {
+        "type": "Object"
+      }
+    }
+  },
+  "profileFamily": "العائلة",
+  "profileFamilyHint": "إدارة الأفراد وتفاصيل التوفير العائلي",
+  "profileHelp": "المساعدة",
+  "profileHelpHint": "الدعم وخيارات المساعدة",
+  "profileLoadFailedBody": "لم تكتمل بيانات حسابك بعد. حاول تحميلها مجددًا.",
+  "profileLoadFailedTitle": "تعذر تحميل الحساب",
+  "profileMembershipState": "عضوية {membershipState}",
+  "@profileMembershipState": {
+    "placeholders": {
+      "membershipState": {
+        "type": "Object"
+      }
+    }
+  },
+  "profileMembershipValue": "قيمة العضوية",
+  "profilePointsAndRewards": "النقاط والمكافآت",
+  "profilePointsAndRewardsHint": "رصيدك وسجل النقاط والمكافآت",
+  "profileSavingsAndHistory": "توفيري وسجل العمليات",
+  "profileSavingsAndHistoryHint": "شاهد سجل التوفير والعمليات",
+  "profileSecurityHint": "رمز PIN، الاسترداد، الخصوصية وحذف الحساب",
+  "profileYourPoints": "نقاطك",
+  "profileYourSavings": "توفيرك",
+  "pushGeneralChannelDescription": "العروض والتحديثات العامة من JOVX",
+  "pushGeneralChannelName": "إشعارات JOVX",
+  "pushImportantChannelDescription": "الطلبات والجوائز والتنبيهات المهمة من JOVX",
+  "pushImportantChannelName": "إشعارات JOVX المهمة",
+  "relativeDaysAgo": "منذ {inDays} يوم",
+  "@relativeDaysAgo": {
+    "placeholders": {
+      "inDays": {
+        "type": "Object"
+      }
+    }
+  },
+  "relativeHoursAgo": "منذ {inHours} س",
+  "@relativeHoursAgo": {
+    "placeholders": {
+      "inHours": {
+        "type": "Object"
+      }
+    }
+  },
+  "relativeMinutesAgo": "منذ {inMinutes} د",
+  "@relativeMinutesAgo": {
+    "placeholders": {
+      "inMinutes": {
+        "type": "Object"
+      }
+    }
+  },
+  "relativeNow": "الآن",
+  "renewalApproved": "تم اعتماد التجديد",
+  "renewalApprovedEnd": "الانتهاء المعتمد: {date}",
+  "@renewalApprovedEnd": {
+    "placeholders": {
+      "date": {
+        "type": "Object"
+      }
+    }
+  },
+  "renewalConfirmBody": "{months} مقابل {price}.\nيبدأ التجديد بعد اعتماد الإدارة والتحصيل، مع حفظ الأيام المتبقية.",
+  "@renewalConfirmBody": {
+    "placeholders": {
+      "months": {
+        "type": "Object"
+      },
+      "price": {
+        "type": "Object"
+      }
+    }
+  },
+  "renewalConfirmSend": "إرسال الطلب",
+  "renewalConfirmTitle": "طلب تجديد العضوية؟",
+  "renewalContactOnWhatsApp": "تواصل عبر واتساب",
+  "renewalCurrentEnd": "الانتهاء الحالي: {date}",
+  "@renewalCurrentEnd": {
+    "placeholders": {
+      "date": {
+        "type": "Object"
+      }
+    }
+  },
+  "renewalErrorAuthRequired": "سجّل الدخول مجددًا لمتابعة التجديد.",
+  "renewalErrorForbidden": "التجديد متاح لصاحب العضوية الأساسية فقط.",
+  "renewalErrorMemberNotFound": "لا يمكن تجديد العضوية بحالتها الحالية. تواصل مع الإدارة.",
+  "renewalErrorOther": "تعذر تأكيد النتيجة. حدّث الصفحة قبل إعادة المحاولة؛ الطلب المكرر لا يضيف مدة جديدة.",
+  "renewalErrorPlanUnavailable": "خطة التجديد غير متاحة حاليًا.",
+  "renewalErrorRenewalQuoteChanged": "تغيّرت بيانات العضوية أو السعر. حدّث الصفحة وراجع التفاصيل مجددًا.",
+  "renewalKeepsDays": "تُحفظ أيامك المتبقية ورقم عضويتك. إذا انتهت العضوية تبدأ المدة من اعتماد التجديد.",
+  "renewalLoadFailed": "تعذر تحميل تفاصيل التجديد. حاول التحديث.",
+  "renewalMessage": "مرحباً، أرغب بتجديد عضويتي في JOVX.\nالاسم: {name}\nرقم العضوية: {memberNumber}\nرقم الهاتف: {phone}\nتاريخ انتهاء العضوية: {expiresAt}",
+  "@renewalMessage": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "memberNumber": {
+        "type": "Object"
+      },
+      "phone": {
+        "type": "Object"
+      },
+      "expiresAt": {
+        "type": "Object"
+      }
+    }
+  },
+  "renewalMonths1": "شهر إضافي",
+  "renewalMonths10": "{count} أشهر إضافية",
+  "@renewalMonths10": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "renewalMonths2": "شهران إضافيان",
+  "renewalMonthsOther": "{count} شهراً إضافياً",
+  "@renewalMonthsOther": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "renewalNoAutomaticCharge": "إرسال الطلب لا يمدد العضوية ولا يخصم مبلغًا تلقائيًا.",
+  "renewalPending": "طلبك بانتظار التحصيل واعتماد الإدارة",
+  "renewalPreviewEnd": "الانتهاء المتوقع عند الاعتماد اليوم: {date}",
+  "@renewalPreviewEnd": {
+    "placeholders": {
+      "date": {
+        "type": "Object"
+      }
+    }
+  },
+  "renewalPrice": "قيمة التجديد: {amount}",
+  "@renewalPrice": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "renewalRefresh": "تحديث",
+  "renewalRejected": "لم يُعتمد طلب التجديد",
+  "renewalRequest": "طلب تجديد العضوية",
+  "renewalRequestAgain": "طلب تجديد جديد",
+  "renewalSending": "جارٍ الإرسال…",
+  "renewalSupport": "التواصل مع خدمة العملاء",
+  "renewalTitle": "تجديد العضوية",
+  "renewalUnavailable": "التجديد غير متاح لهذه العضوية حاليًا. تواصل مع خدمة العملاء.",
+  "renewalWhatsAppUnavailable": "تعذر فتح واتساب. تواصل مع موظف التجديد على الرقم {phone}",
+  "@renewalWhatsAppUnavailable": {
+    "placeholders": {
+      "phone": {
+        "type": "Object"
+      }
+    }
+  },
+  "rewardDefaultTitle": "هدية JOVX",
+  "savingsBeforeDiscount": "قبل الخصم",
+  "savingsCancelledSaving": "التوفير الملغى",
+  "savingsConfirmed": "توفير مؤكد",
+  "savingsDeliveryFee": "رسوم التوصيل",
+  "savingsDetailsTitle": "تفاصيل التوفير",
+  "savingsDiscountValue": "قيمة الخصم",
+  "savingsFamilyTotal": "إجمالي توفير العائلة",
+  "savingsHistoryApply": "عرض النتائج",
+  "savingsHistoryClear": "مسح البحث",
+  "savingsHistoryClearAll": "مسح الفلاتر",
+  "savingsHistoryCustomRange": "حتى {to}",
+  "@savingsHistoryCustomRange": {
+    "placeholders": {
+      "to": {
+        "type": "Object"
+      }
+    }
+  },
+  "savingsHistoryEmpty": "لا توجد عمليات بعد.",
+  "savingsHistoryFilter": "فلترة السجل",
+  "savingsHistoryFrom": "من",
+  "savingsHistoryFromDate": "من {from}",
+  "@savingsHistoryFromDate": {
+    "placeholders": {
+      "from": {
+        "type": "Object"
+      }
+    }
+  },
+  "savingsHistoryLoadFailed": "تعذر تحميل السجل. اسحب للتحديث أو أعد المحاولة.",
+  "savingsHistoryLoadMore": "عرض المزيد",
+  "savingsHistoryNoMatch": "لا توجد عمليات تطابق البحث والفلاتر.",
+  "savingsHistoryPeriod": "الفترة",
+  "savingsHistoryPeriodLabelAll": "كل الفترات",
+  "savingsHistoryPeriodLabelCustom": "فترة محددة",
+  "savingsHistoryPeriodLabelLast3Months": "آخر 3 أشهر",
+  "savingsHistoryPeriodLabelThisMonth": "هذا الشهر",
+  "savingsHistoryPeriodLabelThisYear": "هذه السنة",
+  "savingsHistoryPickDay": "اختر يوماً",
+  "savingsHistoryRemoveFilter": "إزالة الفلتر",
+  "savingsHistoryResults0": "لا عمليات",
+  "savingsHistoryResults1": "عملية واحدة",
+  "savingsHistoryResults10": "{count} عمليات",
+  "@savingsHistoryResults10": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "savingsHistoryResults2": "عمليتان",
+  "savingsHistoryResultsOther": "{count} عملية",
+  "@savingsHistoryResultsOther": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "savingsHistorySearchHint": "ابحث باسم المتجر أو المنتج",
+  "savingsHistorySort": "الترتيب",
+  "savingsHistorySortLabelAmountDesc": "الأكبر فاتورة",
+  "savingsHistorySortLabelNewest": "الأحدث",
+  "savingsHistorySortLabelSavingsDesc": "الأكبر توفيراً",
+  "savingsHistoryTitle": "سجل التوفير",
+  "savingsHistoryTo": "إلى",
+  "savingsHistoryUpdateFailed": "تعذر تحديث سجل التوفير حالياً.",
+  "savingsInvoice": "الفاتورة",
+  "savingsInvoiceValue": "قيمة الفاتورة",
+  "savingsLoadAllFailed": "تعذر تحميل التوفير والعمليات.",
+  "savingsLoadFailed": "تعذر تحميل التوفير.",
+  "savingsLogLoadFailed": "تعذر تحميل سجل التوفير حالياً.",
+  "savingsMemberPrice": "سعر العضو للمنتجات",
+  "savingsMineOnly": "توفيري أنا",
+  "savingsMyTotal": "إجمالي توفيري",
+  "savingsNetAfterDiscount": "الصافي بعد الخصم",
+  "savingsNoMembership": "لا توجد عضوية مرتبطة بهذا الحساب.",
+  "savingsOperationDate": "تاريخ العملية",
+  "savingsOperationNumber": "رقم العملية: {id}",
+  "@savingsOperationNumber": {
+    "placeholders": {
+      "id": {
+        "type": "Object"
+      }
+    }
+  },
+  "savingsOperations": "عمليات موفرة",
+  "savingsOrderReference": "طلب {reference}",
+  "@savingsOrderReference": {
+    "placeholders": {
+      "reference": {
+        "type": "Object"
+      }
+    }
+  },
+  "savingsOrderReferenceLine": "مرجع الطلب: {reference}",
+  "@savingsOrderReferenceLine": {
+    "placeholders": {
+      "reference": {
+        "type": "Object"
+      }
+    }
+  },
+  "savingsOrderTotal": "إجمالي الطلب",
+  "savingsPartner": "شريك",
+  "savingsReversalDate": "تاريخ العكس",
+  "savingsReversed": "معكوسة",
+  "savingsReversedOperation": "عملية معكوسة",
+  "savingsSaving": "التوفير",
+  "savingsSource": "المصدر",
+  "savingsSourceStore": "متجر JOVX",
+  "savingsValueBeforeDiscount": "القيمة قبل الخصم",
+  "savingsYouSaved": "وفّرت",
+  "securityBusy": "الخدمة مشغولة. أعد المحاولة بعد قليل.",
+  "securityChangePinIntro": "أدخل رمز PIN الحالي ثم اختر رمزاً جديداً من 6 أرقام.",
+  "securityChangePinSubtitle": "غيّر رمز الدخول إلى حسابك.",
+  "securityChangePinTitle": "تغيير رمز PIN",
+  "securityConfirmPin": "تأكيد رمز PIN الجديد",
+  "securityCurrentPin": "رمز PIN الحالي",
+  "securityCurrentPinIncorrect": "رمز PIN الحالي غير صحيح.",
+  "securityDoneNote": "لحماية حسابك تم تسجيل الخروج من كل الأجهزة. سجّل الدخول برمز PIN الجديد.",
+  "securityDoneTitle": "تم تغيير رمز PIN",
+  "securityForgotIntro": "أدخل رمز الاسترداد المرفق مع بطاقتك ثم اختر رمز PIN جديداً.",
+  "securityForgotPin": "نسيت رمز PIN؟",
+  "securityForgotTitle": "نسيت رمز PIN",
+  "securityInvalidPin": "رمز PIN الجديد غير مقبول. اختر 6 أرقام مختلفة.",
+  "securityInvalidRecovery": "رمز الاسترداد غير صحيح.",
+  "securityLocked": "محاولات كثيرة. الحساب موقوف مؤقتاً، حاول لاحقاً.",
+  "securityNetwork": "تعذر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة.",
+  "securityNewPin": "رمز PIN الجديد",
+  "securityOk": "متابعة",
+  "securityPinMismatch": "تأكيد رمز PIN غير مطابق.",
+  "securityPinSameAsCurrent": "الرمز الجديد مطابق للرمز الحالي. اختر رمزاً مختلفاً.",
+  "securityPinSixDigits": "رمز PIN يجب أن يتكون من 6 أرقام.",
+  "securityRateLimited": "محاولات كثيرة جداً. حاول لاحقاً.",
+  "securityRecoveryCode": "رمز الاسترداد",
+  "securityRequired": "هذا الحقل مطلوب.",
+  "securityResetAction": "تعيين الرمز الجديد",
+  "securityResetDoneNote": "رمز الاسترداد المرفق مع بطاقتك ما زال صالحاً. احتفظ به في مكان آمن.",
+  "securitySafetyNote": "لا تشارك رمز PIN أو رمز الاسترداد مع أي شخص. فريق JOVX لن يطلب منك هذه الرموز عبر الرسائل أو المكالمات.",
+  "securitySave": "تغيير الرمز",
+  "securityUnknown": "تعذر تغيير رمز PIN حالياً. حاول مرة أخرى.",
+  "sessionSignInExpired": "انتهت جلسة الدخول. سجّل الدخول من جديد.",
+  "shellAccountTooltip": "حسابي",
+  "shellNotificationsGuestNotice": "الإشعارات متاحة بعد تسجيل الدخول كعضو.",
+  "shellNotificationsTitle": "الإشعارات",
+  "shellNotificationsTooltip": "الإشعارات",
+  "shellWatchEarnComingSoon": "شاهد واربح قريباً. خلّيك قريب لتكون أول الرابحين",
+  "shellWatchEarnLabel": "شاهد واربح",
+  "signOutBody": "ستعود إلى شاشة تسجيل الدخول.",
+  "signOutConfirm": "تسجيل الخروج",
+  "signOutTitle": "هل أنت متأكد من تسجيل الخروج؟",
+  "socialFacebook": "فيسبوك",
+  "socialInstagram": "إنستغرام",
+  "socialWebsite": "الموقع الإلكتروني",
+  "storeClearAll": "مسح الكل",
+  "storeClearSearchAndFilters": "مسح البحث والفلاتر",
+  "storeEmptyBody": "ستظهر المنتجات والتصنيفات هنا فور جاهزيتها، والخدمات الحالية تبقى متاحة.",
+  "storeEmptyNote": "الخدمات المتاحة مستمرة",
+  "storeEmptyTitle": "نعمل على تجهيز تجربة التسوق",
+  "storeFavoriteAdded": "أضيف للمفضلة",
+  "storeFavoriteFailed": "تعذر تحديث المفضلة. حاول مرة ثانية.",
+  "storeFavoriteProductGone": "هذا المنتج لم يعد متاحًا.",
+  "storeFavoriteRemoved": "أزيل من المفضلة",
+  "storeFavoritesEmptyBody": "اضغط على القلب في أي منتج ليظهر هنا.",
+  "storeFavoritesEmptyTitle": "لا توجد منتجات في مفضلتك",
+  "storeFilterTitle": "رتّبها على كيفك",
+  "storeLoadFailedBody": "تحقق من الاتصال ثم أعد المحاولة.",
+  "storeLoadFailedTitle": "تعذر تحميل منتجات الشركاء",
+  "storeLoginAction": "تسجيل الدخول",
+  "storeLoginRequiredBody": "هذه الوظيفة متاحة لحساب عضو JOVX.",
+  "storeLoginRequiredTitle": "تسجيل الدخول مطلوب",
+  "storeMoreFailed": "تعذر تحميل المزيد · إعادة المحاولة",
+  "storeMyFavorites": "مفضلتي",
+  "storeNoResultsBody": "غيّر البحث أو التصنيف وحاول مرة ثانية.",
+  "storeNoResultsTitle": "لا توجد نتائج",
+  "storeOrderBiggestDiscount": "الأعلى خصماً",
+  "storeOrderHighestPoints": "الأعلى نقاطاً",
+  "storeOrderTitle": "الترتيب",
+  "storePartnerProducts": "منتجات الشركاء",
+  "storePointsStoreBody": "مكافآت تستبدلها بنقاطك",
+  "storePointsStoreTitle": "متجر النقاط",
+  "storeSearchClear": "مسح البحث",
+  "storeSearchFavorites": "المفضلة",
+  "storeSearchFilter": "فلترة وترتيب",
+  "storeSearchHint": "ابحث عن احتياجاتك...",
+  "storeSearchResults": "نتائج البحث",
+  "storeShowAllProducts": "عرض كل المنتجات",
+  "storeShowResults": "عرض النتائج",
+  "supportActionFailed": "تعذر إكمال العملية. حاول مرة أخرى.",
+  "supportCloseTicket": "إغلاق المحادثة",
+  "supportCloseTicketBody": "بعد الإغلاق لن تتمكن من إرسال رسائل جديدة داخل هذه المحادثة.",
+  "supportCloseTicketTitle": "إغلاق المحادثة؟",
+  "supportClosedComposer": "هذه المحادثة مغلقة. إذا احتجت متابعة جديدة افتح محادثة أخرى.",
+  "supportDescribeProblem": "اشرح المشكلة",
+  "supportEmptyBody": "عندما تحتاج مساعدة افتح محادثة جديدة وسيصل طلبك إلى فريق JOVX.",
+  "supportEmptyTitle": "لا توجد محادثات بعد",
+  "supportIntro": "راسل فريق JOVX من داخل التطبيق. ردود الإدارة ستظهر هنا داخل نفس المحادثة.",
+  "supportLoadFailed": "تعذر تحميل خدمة العملاء.",
+  "supportMessageArrivedSlow": "وصلت الرسالة للسيرفر رغم بطء الاتصال.",
+  "supportMessageHint": "اكتب رسالتك...",
+  "supportMessageInvalid": "الرسالة غير صالحة.",
+  "supportMessageSendFailed": "تعذر إرسال الرسالة.",
+  "supportNewTicket": "محادثة جديدة",
+  "supportNoMessages": "لا توجد رسائل في هذه المحادثة.",
+  "supportSlowWillVerify": "الاتصال بطيء. سنتحقق أولاً إن كانت العملية وصلت قبل إعادة الإرسال.",
+  "supportStatusClosed": "مغلقة",
+  "supportStatusInProgress": "قيد المتابعة",
+  "supportStatusWaitingMember": "بانتظار ردك",
+  "supportStatusWaitingSupport": "بانتظار الدعم",
+  "supportSubjectHint": "مثال: مشكلة في استخدام الخصم",
+  "supportSubjectInvalid": "عنوان المحادثة غير صالح.",
+  "supportSubjectLabel": "العنوان",
+  "supportTeamName": "فريق JOVX",
+  "supportTeamReplied": "فريق JOVX رد عليك — بانتظار ردك",
+  "supportTicketArrivedSlow": "وصلت المحادثة للسيرفر رغم بطء الاتصال.",
+  "supportTicketClosedNotice": "هذه المحادثة مغلقة. افتح محادثة جديدة إذا كنت تحتاج متابعة.",
+  "supportTicketCreateFailed": "تعذر إنشاء المحادثة.",
+  "supportTicketGone": "هذه المحادثة لم تعد موجودة.",
+  "supportTicketInProgress": "المحادثة قيد المتابعة",
+  "supportTicketLoadFailed": "تعذر تحميل المحادثة.",
+  "supportTicketWasClosed": "تم إغلاق هذه المحادثة",
+  "supportTooManyMessages": "أرسلت رسائل كثيرة. حاول بعد قليل.",
+  "supportTooManyOpen": "لديك 3 محادثات مفتوحة. أغلق إحداها لفتح محادثة جديدة.",
+  "supportUnreachable": "تعذر الاتصال بالسيرفر. تحقق من الإنترنت وحاول مجدداً.",
+  "supportWaitingTeam": "تم إرسال رسالتك — بانتظار رد فريق JOVX",
+  "supportWriteMessage": "اكتب رسالتك.",
+  "timeAm": "ص",
+  "timePm": "م",
+  "weekdayFriday": "الجمعة",
+  "weekdayMonday": "الاثنين",
+  "weekdaySaturday": "السبت",
+  "weekdaySunday": "الأحد",
+  "weekdayThursday": "الخميس",
+  "weekdayTuesday": "الثلاثاء",
+  "weekdayWednesday": "الأربعاء",
+  "whatsappButton": "واتساب",
+  "whatsappGuestGreeting": "مرحباً، أتواصل معكم عبر تطبيق JOVX",
+  "whatsappMemberGreeting": "مرحباً، أنا عضو في JOVX",
+  "whatsappProductInquiry": "مرحباً، أستفسر عن المنتج: {productName} — من تطبيق JOVX",
+  "@whatsappProductInquiry": {
+    "placeholders": {
+      "productName": {
+        "type": "Object"
+      }
+    }
+  }
+}

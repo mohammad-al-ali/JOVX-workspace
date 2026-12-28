@@ -1,0 +1,8 @@
+# Texts live in lib/l10n/app_<language>.arb; Arabic is the reference file.
+# A new language is a new .arb file beside it, then a new build.
+arb-dir: lib/l10n
+template-arb-file: app_ar.arb
+output-dir: lib/l10n/generated
+output-localization-file: app_localizations.dart
+nullable-getter: false
+preferred-supported-locales: [ar]

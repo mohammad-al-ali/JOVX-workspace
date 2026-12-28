@@ -129,7 +129,7 @@ class _PointsStoreScreenState extends State<PointsStoreScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         key: const Key('points-store-reserved'),
-        title: const Text(JovxPointsStoreStrings.reservedTitle),
+        title: Text(JovxPointsStoreStrings.reservedTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -151,18 +151,18 @@ class _PointsStoreScreenState extends State<PointsStoreScreen> {
               text: '${JovxPointsStoreStrings.pickupPlace}: ${reservation.pickupPlace}',
             ),
             const SizedBox(height: JovxSpacing.sm),
-            const PointsStoreNote(text: JovxPointsStoreStrings.pickupNote),
+            PointsStoreNote(text: JovxPointsStoreStrings.pickupNote),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text(JovxPointsStoreStrings.okay),
+            child: Text(JovxPointsStoreStrings.okay),
           ),
           FilledButton(
             key: const Key('points-store-reserved-open'),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text(JovxPointsStoreStrings.myReservations),
+            child: Text(JovxPointsStoreStrings.myReservations),
           ),
         ],
       ),
@@ -240,7 +240,7 @@ class _PointsStoreScreenState extends State<PointsStoreScreen> {
               onRetry: () => store.load(),
             )
           else if (store.products.isEmpty)
-            const JovxEmptyState(
+            JovxEmptyState(
               key: Key('points-store-empty'),
               icon: Icons.card_giftcard_rounded,
               title: JovxPointsStoreStrings.emptyTitle,
@@ -267,13 +267,13 @@ class _PointsStoreScreenState extends State<PointsStoreScreen> {
               TextButton(
                 key: const Key('points-store-more-retry'),
                 onPressed: store.loadMore,
-                child: const Text(JovxPointsStoreStrings.moreFailed),
+                child: Text(JovxPointsStoreStrings.moreFailed),
               )
             else if (store.hasMore)
               TextButton(
                 key: const Key('points-store-more'),
                 onPressed: store.loadMore,
-                child: const Text(JovxPointsStoreStrings.loadMore),
+                child: Text(JovxPointsStoreStrings.loadMore),
               ),
           ],
         ],
@@ -298,10 +298,10 @@ class _PointsStoreScreenState extends State<PointsStoreScreen> {
           ),
         if (audience == PointsStoreAudience.family) ...[
           const SizedBox(height: JovxSpacing.sm),
-          const PointsStoreNote(key: Key('points-store-viewer-note'), text: JovxPointsStoreStrings.familyViewerNote),
+          PointsStoreNote(key: Key('points-store-viewer-note'), text: JovxPointsStoreStrings.familyViewerNote),
         ],
         if (audience == PointsStoreAudience.visitor)
-          const PointsStoreNote(key: Key('points-store-viewer-note'), text: JovxPointsStoreStrings.visitorViewerNote),
+          PointsStoreNote(key: Key('points-store-viewer-note'), text: JovxPointsStoreStrings.visitorViewerNote),
       ],
     );
   }
@@ -327,7 +327,7 @@ class _PointsStoreScreenState extends State<PointsStoreScreen> {
                   style: const TextStyle(color: JovxColors.mint, fontSize: 12),
                 ),
                 if (audience == PointsStoreAudience.family)
-                  const Text(
+                  Text(
                     JovxFamilyStrings.pointsGoToHolder,
                     key: Key('points-store-holder-note'),
                     style: TextStyle(color: JovxColors.mint, fontSize: 11),

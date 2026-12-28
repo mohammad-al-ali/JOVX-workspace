@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_l10n.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/design/jovx_colors.dart';
@@ -111,7 +112,7 @@ class PartnerSaleRow extends StatelessWidget {
                 ),
               ),
               if (sale.cancelled)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 4),
                   child: JovxStatusPill(label: JovxPartnerHomeStrings.cancelled, kind: JovxStatusKind.danger, fontSize: 11),
                 ),
@@ -131,7 +132,7 @@ void _showDetails(BuildContext context, PartnerSaleItem sale) {
     isScrollControlled: true,
     backgroundColor: Colors.white,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-    builder: (_) => Directionality(textDirection: TextDirection.rtl, child: _SaleDetails(sale: sale)),
+    builder: (_) => Directionality(textDirection: jovxTextDirection, child: _SaleDetails(sale: sale)),
   );
 }
 
@@ -211,7 +212,7 @@ class _SaleDetails extends StatelessWidget {
             FilledButton(
               onPressed: () => Navigator.pop(context),
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: JovxColors.evergreen),
-              child: const Text(JovxPartnerHomeStrings.close),
+              child: Text(JovxPartnerHomeStrings.close),
             ),
           ],
         ),

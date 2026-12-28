@@ -8,6 +8,7 @@ import '../../../core/network/api_providers.dart';
 import '../../../core/network/jovx_api.dart';
 import '../../../core/storage/session_store.dart';
 import '../domain/support_models.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 /// Member support conversations on the Spring API (`/member/support/tickets`).
 class SupportRepository {
@@ -221,25 +222,25 @@ String supportErrorText(JovxApiException error) {
     case 'AUTH_REQUIRED':
     case 'INVALID_SESSION':
     case 'SESSION_REFRESH_FAILED':
-      return 'انتهت جلسة الدخول. سجّل الدخول من جديد.';
+      return jovxL10n.sessionSignInExpired;
     case 'SUPPORT_SUBJECT_INVALID':
-      return 'عنوان المحادثة غير صالح.';
+      return jovxL10n.supportSubjectInvalid;
     case 'SUPPORT_MESSAGE_INVALID':
-      return 'الرسالة غير صالحة.';
+      return jovxL10n.supportMessageInvalid;
     case 'SUPPORT_TICKET_NOT_FOUND':
-      return 'هذه المحادثة لم تعد موجودة.';
+      return jovxL10n.supportTicketGone;
     case 'SUPPORT_TICKET_LIMIT_REACHED':
-      return 'لديك 3 محادثات مفتوحة. أغلق إحداها لفتح محادثة جديدة.';
+      return jovxL10n.supportTooManyOpen;
     case 'SUPPORT_MESSAGE_LIMIT_REACHED':
     case 'RATE_LIMITED':
-      return 'أرسلت رسائل كثيرة. حاول بعد قليل.';
+      return jovxL10n.supportTooManyMessages;
     case 'SUPPORT_TICKET_CLOSED':
-      return 'هذه المحادثة مغلقة. افتح محادثة جديدة إذا كنت تحتاج متابعة.';
+      return jovxL10n.supportTicketClosedNotice;
     case 'NETWORK_TIMEOUT':
-      return 'الاتصال بطيء. سنتحقق أولاً إن كانت العملية وصلت قبل إعادة الإرسال.';
+      return jovxL10n.supportSlowWillVerify;
     case 'NETWORK_ERROR':
-      return 'تعذر الاتصال بالسيرفر. تحقق من الإنترنت وحاول مجدداً.';
+      return jovxL10n.supportUnreachable;
     default:
-      return 'تعذر إكمال العملية. حاول مرة أخرى.';
+      return jovxL10n.supportActionFailed;
   }
 }

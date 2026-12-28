@@ -21,7 +21,7 @@ class CardClaimScanView extends StatelessWidget {
       notice: problem == null ? null : JovxCardClaimStrings.problem(problem),
       footer: FilledButton.tonal(
         onPressed: controller.enterCodeManually,
-        child: const Text(JovxCardClaimStrings.typeCode),
+        child: Text(JovxCardClaimStrings.typeCode),
       ),
     );
   }

@@ -9,6 +9,7 @@ import 'change_pin_screen.dart';
 import 'legal_document_screen.dart';
 import 'account_deletion_screen.dart';
 import '../../../core/design/jovx_spacing.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 class AccountSecurityScreen extends StatelessWidget {
   final String identifier;
@@ -40,7 +41,7 @@ class AccountSecurityScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: JovxColors.softWhite,
-      appBar: const JovxMemberBar(title: 'الأمان والخصوصية'),
+      appBar: JovxMemberBar(title: jovxL10n.accountSecurityPrivacy),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 30),
         children: [
@@ -48,8 +49,8 @@ class AccountSecurityScreen extends StatelessWidget {
             child: ListTile(
               key: const Key('security-change-pin'),
               leading: const Icon(Icons.lock_reset),
-              title: const Text(JovxSecurityStrings.changePinTitle),
-              subtitle: const Text(JovxSecurityStrings.changePinSubtitle),
+              title: Text(JovxSecurityStrings.changePinTitle),
+              subtitle: Text(JovxSecurityStrings.changePinSubtitle),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => pushSensitiveAccountPage<void>(
                 context,
@@ -69,14 +70,14 @@ class AccountSecurityScreen extends StatelessWidget {
               children: [
                 ListTile(
                   leading: const Icon(Icons.policy_outlined),
-                  title: const Text('سياسة الخصوصية'),
+                  title: Text(jovxL10n.legalPrivacyPolicy),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _openLegal(context, 'privacy'),
                 ),
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.gavel_outlined),
-                  title: const Text('الشروط والأحكام'),
+                  title: Text(jovxL10n.legalTerms),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _openLegal(context, 'terms'),
                 ),
@@ -87,7 +88,7 @@ class AccountSecurityScreen extends StatelessWidget {
                     color: Theme.of(context).colorScheme.error,
                   ),
                   title: Text(
-                    'حذف الحساب والبيانات',
+                    jovxL10n.accountDeleteDataTitle,
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.error,
                       fontWeight: FontWeight.w600,
@@ -104,7 +105,7 @@ class AccountSecurityScreen extends StatelessWidget {
           ),
           ],
           const SizedBox(height: 18),
-          const Card(
+          Card(
             child: Padding(
               padding: EdgeInsets.all(JovxSpacing.md),
               child: Row(

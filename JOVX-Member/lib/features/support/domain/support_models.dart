@@ -1,3 +1,5 @@
+import '../../../core/localization/jovx_l10n.dart';
+
 class SupportTicketSummary {
   final String id;
   final String subject;
@@ -20,7 +22,7 @@ class SupportTicketSummary {
   factory SupportTicketSummary.fromJson(Map<String, dynamic> json) {
     return SupportTicketSummary(
       id: (json['id'] ?? '').toString(),
-      subject: (json['subject'] ?? 'خدمة العملاء').toString(),
+      subject: (json['subject'] ?? jovxL10n.commonCustomerService).toString(),
       status: (json['status'] ?? '').toString(),
       createdAt: supportDate(json['created_at']),
       lastMessageAt: supportDate(json['last_message_at']),
@@ -53,7 +55,7 @@ class SupportTicket {
   factory SupportTicket.fromJson(Map<String, dynamic> json) {
     return SupportTicket(
       id: (json['id'] ?? '').toString(),
-      subject: (json['subject'] ?? 'خدمة العملاء').toString(),
+      subject: (json['subject'] ?? jovxL10n.commonCustomerService).toString(),
       status: (json['status'] ?? '').toString(),
       createdAt: supportDate(json['created_at']),
       updatedAt: supportDate(json['updated_at']),

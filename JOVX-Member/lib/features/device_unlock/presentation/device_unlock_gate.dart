@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_l10n.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/localization/jovx_device_unlock_strings.dart';
@@ -75,7 +76,7 @@ class _DeviceUnlockGateState extends State<DeviceUnlockGate> {
           if (controller.state == DeviceUnlockState.open) return widget.child;
           final asking = controller.state == DeviceUnlockState.asking;
           return Directionality(
-            textDirection: TextDirection.rtl,
+            textDirection: jovxTextDirection,
             child: Scaffold(
               key: const Key('device-unlock'),
               body: SafeArea(
@@ -87,24 +88,24 @@ class _DeviceUnlockGateState extends State<DeviceUnlockGate> {
                       children: [
                         const Icon(Icons.lock_outline, size: 64),
                         const SizedBox(height: 16),
-                        const Text(
+                        Text(
                           JovxDeviceUnlockStrings.title,
                           style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
                         ),
                         const SizedBox(height: 8),
-                        const Text(JovxDeviceUnlockStrings.note, textAlign: TextAlign.center),
+                        Text(JovxDeviceUnlockStrings.note, textAlign: TextAlign.center),
                         const SizedBox(height: 24),
                         FilledButton.icon(
                           key: const Key('device-unlock-retry'),
                           onPressed: asking ? null : () => controller.ask(JovxDeviceUnlockStrings.reason),
                           icon: const Icon(Icons.fingerprint),
-                          label: const Text(JovxDeviceUnlockStrings.retry),
+                          label: Text(JovxDeviceUnlockStrings.retry),
                         ),
                         const SizedBox(height: 8),
                         TextButton(
                           key: const Key('device-unlock-use-pin'),
                           onPressed: asking ? null : widget.onUsePin,
-                          child: const Text(JovxDeviceUnlockStrings.usePin),
+                          child: Text(JovxDeviceUnlockStrings.usePin),
                         ),
                       ],
                     ),

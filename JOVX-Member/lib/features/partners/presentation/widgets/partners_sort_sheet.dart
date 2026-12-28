@@ -29,7 +29,7 @@ Future<DirectorySort?> showPartnersSortSheet(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
+        Text(
           JovxPartnersPageStrings.sortTitle,
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
         ),

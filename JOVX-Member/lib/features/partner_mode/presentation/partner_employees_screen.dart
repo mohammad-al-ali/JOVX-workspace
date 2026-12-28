@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_l10n.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/design/jovx_colors.dart';
@@ -29,7 +30,7 @@ class PartnerEmployeesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Directionality(
-    textDirection: TextDirection.rtl,
+    textDirection: jovxTextDirection,
     child: ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
@@ -38,7 +39,7 @@ class PartnerEmployeesScreen extends StatelessWidget {
         final canAdd = value != null && value.stores.isNotEmpty;
         return Scaffold(
           backgroundColor: JovxColors.softWhite,
-          appBar: const JovxMemberBar(title: JovxPartnerEmployeesStrings.title, showBack: true),
+          appBar: JovxMemberBar(title: JovxPartnerEmployeesStrings.title, showBack: true),
           body: RefreshIndicator(
             onRefresh: controller.load,
             child: ListView(
@@ -62,7 +63,7 @@ class PartnerEmployeesScreen extends StatelessWidget {
                       ),
                     ),
                   if (value.employees.isEmpty)
-                    const JovxEmptyState(
+                    JovxEmptyState(
                       icon: Icons.group_outlined,
                       title: JovxPartnerEmployeesStrings.empty,
                       subtitle: JovxPartnerEmployeesStrings.emptySubtitle,
@@ -86,7 +87,7 @@ class PartnerEmployeesScreen extends StatelessWidget {
                     key: const Key('employee-add'),
                     onPressed: canAdd ? () => _open(context, PartnerEmployeeFormScreen(controller: controller, team: value)) : null,
                     icon: const Icon(Icons.person_add_alt_1_rounded),
-                    label: const Text(JovxPartnerEmployeesStrings.add),
+                    label: Text(JovxPartnerEmployeesStrings.add),
                     style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                   ),
                 ),

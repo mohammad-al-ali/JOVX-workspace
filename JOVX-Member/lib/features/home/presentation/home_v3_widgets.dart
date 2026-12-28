@@ -6,6 +6,7 @@ import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_typography.dart';
 import '../../../core/utils/jovx_currency.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 class HomeV3ValueHero extends StatelessWidget {
   final int totalSavings;
@@ -41,15 +42,15 @@ class HomeV3ValueHero extends StatelessWidget {
     final safeDays = daysRemaining < 0 ? 0 : daysRemaining;
     final value = loading || unavailable
         ? '—'
-        : '${JovxCurrency.formatSyp(totalSavings)} ل.س';
+        : jovxL10n.commonAmountSyp(JovxCurrency.formatSyp(totalSavings));
     final status = loading
-        ? 'جار تحديث التوفير'
+        ? jovxL10n.homeSavingsUpdating
         : unavailable
-        ? 'تعذر تحديث التوفير'
+        ? jovxL10n.homeSavingsUpdateFailed
         : stale
-        ? 'آخر بيانات توفير متاحة'
+        ? jovxL10n.homeSavingsLastAvailable
         : !hasActivity
-        ? 'توفيرك يبدأ مع أول عملية شراء'
+        ? jovxL10n.homeSavingsStartsWithPurchase
         : null;
 
     return JovxBrandPanel(
@@ -61,7 +62,7 @@ class HomeV3ValueHero extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'كم وفّرت عائلتك؟',
+                  jovxL10n.homeFamilySavedQuestion,
                   style: JovxTypography.title.copyWith(
                     color: const Color(0xFFE8C66B),
                     fontSize: 20,
@@ -73,7 +74,7 @@ class HomeV3ValueHero extends StatelessWidget {
           const SizedBox(height: 8),
           Semantics(
             button: onSavingsTap != null,
-            label: 'عرض تفاصيل التوفير',
+            label: jovxL10n.homeViewSavingsDetails,
             child: InkWell(
               onTap: onSavingsTap,
               borderRadius: BorderRadius.circular(14),
@@ -108,8 +109,8 @@ class HomeV3ValueHero extends StatelessWidget {
           Text(
             status ??
                 (monthSavings > 0
-                    ? 'وفّرت ${JovxCurrency.formatSyp(monthSavings)} ل.س هذا الشهر'
-                    : 'كل استفادة من عضويتك تصنع فرقاً'),
+                    ? jovxL10n.homeSavedThisMonth(JovxCurrency.formatSyp(monthSavings))
+                    : jovxL10n.homeEveryUseCounts),
             style: JovxTypography.caption.copyWith(
               color: const Color(0xFFE6ECE8),
             ),
@@ -120,18 +121,18 @@ class HomeV3ValueHero extends StatelessWidget {
           LayoutBuilder(
             builder: (context, constraints) {
               final points = _MembershipMetric(
-                label: 'النقاط',
+                label: jovxL10n.commonPoints,
                 value: JovxCurrency.formatNumber(
                   pointsBalance < 0 ? 0 : pointsBalance,
                 ),
-                unit: 'نقطة',
+                unit: jovxL10n.commonPointUnit,
                 icon: Icons.stars_rounded,
                 onTap: onPointsTap,
               );
               final membership = _MembershipMetric(
-                label: 'أيام العضوية',
-                value: safeDays > 0 ? '$safeDays' : 'غير مفعلة',
-                unit: safeDays > 0 ? 'يوم متبقٍ' : '',
+                label: jovxL10n.homeMembershipDays,
+                value: safeDays > 0 ? '$safeDays' : jovxL10n.homeNotActivated,
+                unit: safeDays > 0 ? jovxL10n.commonDayLeft : '',
                 small: true,
                 icon: Icons.calendar_month_rounded,
                 onTap: onMembershipTap,
@@ -327,7 +328,7 @@ class HomeSeeAllLink extends StatelessWidget {
       foregroundColor: JovxColors.brandForest,
       visualDensity: VisualDensity.compact,
     ),
-    child: const Row(
+    child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(JovxNearbyPartnersStrings.seeAll),
@@ -377,7 +378,7 @@ class HomeV3OrderStrip extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'طلبك $status',
+                    jovxL10n.homeOrderStatus(status),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: JovxTypography.label.copyWith(
@@ -385,7 +386,7 @@ class HomeV3OrderStrip extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    'من $partner',
+                    jovxL10n.homeOrderFrom(partner),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: JovxTypography.caption,
@@ -395,7 +396,7 @@ class HomeV3OrderStrip extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             Text(
-              'متابعة الطلب',
+              jovxL10n.homeTrackOrder,
               style: JovxTypography.label.copyWith(
                 color: JovxColors.evergreen,
                 fontWeight: FontWeight.w700,

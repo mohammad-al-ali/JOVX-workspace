@@ -1,36 +1,38 @@
+import 'jovx_l10n.dart';
+
 /// Texts of the member's answer to a cancellation request (Arabic, RTL).
 abstract final class JovxCancellationStrings {
-  static const title = 'طلب إلغاء عملية';
-  static const explanation =
-      'طلب البائع إلغاء هذه العملية. إذا وافقت تُلغى وتُسحب نقاطها وتوفيرها، وإذا رفضت أو لم ترد تبقى كما هي.';
-  static const reason = 'السبب';
-  static const seller = 'البائع';
-  static const buyer = 'المشتري';
-  static const date = 'تاريخ العملية';
-  static const paid = 'المبلغ المدفوع';
-  static const saving = 'توفيرك من العملية';
-  static const points = 'نقاط العملية';
-  static String hoursLeft(int hours) => 'أمامك $hours ساعة تقريباً للرد';
-  static const lessThanHour = 'أمامك أقل من ساعة للرد';
+  static String get title => jovxL10n.cancellationTitle;
+  static String get explanation =>
+      jovxL10n.cancellationExplanation;
+  static String get reason => jovxL10n.cancellationReason;
+  static String get seller => jovxL10n.cancellationSeller;
+  static String get buyer => jovxL10n.cancellationBuyer;
+  static String get date => jovxL10n.cancellationDate;
+  static String get paid => jovxL10n.cancellationPaid;
+  static String get saving => jovxL10n.cancellationSaving;
+  static String get points => jovxL10n.cancellationPoints;
+  static String hoursLeft(int hours) => jovxL10n.cancellationHoursLeft(hours);
+  static String get lessThanHour => jovxL10n.cancellationLessThanHour;
 
-  static const accept = 'موافق على الإلغاء';
-  static const reject = 'رفض';
-  static const acceptTitle = 'إلغاء العملية؟';
-  static const acceptBody = 'ستُلغى العملية وتُسحب نقاطها وتوفيرها منك. لا يمكن التراجع.';
-  static const rejectTitle = 'رفض طلب الإلغاء؟';
-  static const rejectBody = 'ستبقى العملية كما هي. لا يمكن التراجع.';
-  static const accepted = 'تم إلغاء العملية.';
-  static const rejected = 'رفضت طلب الإلغاء، والعملية باقية.';
-  static const retry = 'إعادة المحاولة';
-  static const currency = 'ل.س';
+  static String get accept => jovxL10n.cancellationAccept;
+  static String get reject => jovxL10n.cancellationReject;
+  static String get acceptTitle => jovxL10n.cancellationAcceptTitle;
+  static String get acceptBody => jovxL10n.cancellationAcceptBody;
+  static String get rejectTitle => jovxL10n.cancellationRejectTitle;
+  static String get rejectBody => jovxL10n.cancellationRejectBody;
+  static String get accepted => jovxL10n.cancellationAccepted;
+  static String get rejected => jovxL10n.cancellationRejected;
+  static String get retry => jovxL10n.commonRetry;
+  static String get currency => jovxL10n.commonCurrencySyp;
 
-  static const errors = <String, String>{
-    'CANCEL_REQUEST_NOT_FOUND': 'هذا الطلب لم يعد موجوداً.',
-    'CANCEL_REQUEST_CLOSED': 'تم الرد على هذا الطلب من قبل.',
-    'CANCEL_REQUEST_EXPIRED': 'انتهت مهلة الرد على هذا الطلب، والعملية باقية.',
-    'INSUFFICIENT_MEMBER_POINTS': 'لا يمكن الإلغاء لأن نقاط هذه العملية استُخدمت.',
-    'AUTH_REQUIRED': 'انتهت الجلسة. سجّل الدخول من جديد.',
-    'NETWORK_ERROR': 'تعذر الوصول إلى JOVX الآن. تحقق من الإنترنت وأعد المحاولة.',
+  static Map<String, String> get errors => <String, String>{
+    'CANCEL_REQUEST_NOT_FOUND': jovxL10n.cancellationErrorsCancelRequestNotFound,
+    'CANCEL_REQUEST_CLOSED': jovxL10n.cancellationErrorsCancelRequestClosed,
+    'CANCEL_REQUEST_EXPIRED': jovxL10n.cancellationErrorsCancelRequestExpired,
+    'INSUFFICIENT_MEMBER_POINTS': jovxL10n.cancellationErrorsInsufficientMemberPoints,
+    'AUTH_REQUIRED': jovxL10n.cancellationErrorsAuthRequired,
+    'NETWORK_ERROR': jovxL10n.cancellationErrorsNetworkError,
   };
-  static const unknownError = 'تعذر تنفيذ الطلب الآن. حاول مرة أخرى.';
+  static String get unknownError => jovxL10n.cancellationUnknownError;
 }

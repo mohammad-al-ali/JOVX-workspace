@@ -156,7 +156,7 @@ class _MapLoading extends StatelessWidget {
   const _MapLoading();
 
   @override
-  Widget build(BuildContext context) => const Center(
+  Widget build(BuildContext context) => Center(
     key: Key('partners-map-loading'),
     child: Column(
       mainAxisSize: MainAxisSize.min,
@@ -173,7 +173,7 @@ class _MapEmpty extends StatelessWidget {
   const _MapEmpty();
 
   @override
-  Widget build(BuildContext context) => const Center(
+  Widget build(BuildContext context) => Center(
     key: Key('partners-map-empty'),
     child: Padding(
       padding: EdgeInsets.all(24),
@@ -406,7 +406,7 @@ class _StoreCard extends StatelessWidget {
               FilledButton(
                 key: const Key('partners-map-open'),
                 onPressed: onOpen,
-                child: const Text(JovxPartnersPageStrings.mapOpenPartner),
+                child: Text(JovxPartnersPageStrings.mapOpenPartner),
               ),
             ],
           ],

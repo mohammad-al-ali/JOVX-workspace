@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_l10n.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -254,7 +255,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               style: TextButton.styleFrom(foregroundColor: JovxColors.evergreen),
               child: markingAll
                   ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Text(JovxNotificationsStrings.readAll, style: TextStyle(fontWeight: FontWeight.w600)),
+                  : Text(JovxNotificationsStrings.readAll, style: TextStyle(fontWeight: FontWeight.w600)),
             ),
           IconButton(
             key: const Key('notifications-refresh'),
@@ -348,11 +349,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         await showDialog<void>(
           context: context,
           builder: (ctx) => Directionality(
-            textDirection: TextDirection.rtl,
+            textDirection: jovxTextDirection,
             child: AlertDialog(
               title: Text(item.title),
               content: SingleChildScrollView(child: Text(item.body)),
-              actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text(JovxNotificationsStrings.close))],
+              actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(JovxNotificationsStrings.close))],
             ),
           ),
         );

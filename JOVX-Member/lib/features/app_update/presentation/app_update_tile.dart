@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_l10n.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/design/jovx_colors.dart';
@@ -5,7 +6,7 @@ import '../../../core/localization/jovx_locale.dart';
 import 'app_update_screen.dart';
 import 'installed_version.dart';
 
-const _strings = JovxEntryStrings(JovxAppLanguage.ar);
+JovxEntryStrings get _strings => JovxEntryStrings(JovxLanguageCodec.fromCode(jovxL10n.localeName));
 
 /// The account screen's row that opens the update page and shows the installed
 /// version. The screen places it inside one of its cards.

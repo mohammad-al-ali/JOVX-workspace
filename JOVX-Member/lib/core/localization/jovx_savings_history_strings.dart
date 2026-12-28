@@ -1,53 +1,54 @@
 import '../../features/savings/domain/savings_history.dart';
+import 'jovx_l10n.dart';
 
 /// Texts of the savings history: search, filter sheet and results line.
 abstract final class JovxSavingsHistoryStrings {
-  static const title = 'سجل التوفير';
-  static const searchHint = 'ابحث باسم المتجر أو المنتج';
-  static const clear = 'مسح البحث';
-  static const filter = 'فلترة السجل';
-  static const removeFilter = 'إزالة الفلتر';
-  static const period = 'الفترة';
-  static const sort = 'الترتيب';
-  static const from = 'من';
-  static const to = 'إلى';
-  static const pickDay = 'اختر يوماً';
-  static const clearAll = 'مسح الفلاتر';
-  static const apply = 'عرض النتائج';
-  static const loadFailed = 'تعذر تحميل السجل. اسحب للتحديث أو أعد المحاولة.';
-  static const retry = 'إعادة المحاولة';
-  static const empty = 'لا توجد عمليات بعد.';
-  static const noMatch = 'لا توجد عمليات تطابق البحث والفلاتر.';
-  static const loadMore = 'عرض المزيد';
+  static String get title => jovxL10n.savingsHistoryTitle;
+  static String get searchHint => jovxL10n.savingsHistorySearchHint;
+  static String get clear => jovxL10n.savingsHistoryClear;
+  static String get filter => jovxL10n.savingsHistoryFilter;
+  static String get removeFilter => jovxL10n.savingsHistoryRemoveFilter;
+  static String get period => jovxL10n.savingsHistoryPeriod;
+  static String get sort => jovxL10n.savingsHistorySort;
+  static String get from => jovxL10n.savingsHistoryFrom;
+  static String get to => jovxL10n.savingsHistoryTo;
+  static String get pickDay => jovxL10n.savingsHistoryPickDay;
+  static String get clearAll => jovxL10n.savingsHistoryClearAll;
+  static String get apply => jovxL10n.savingsHistoryApply;
+  static String get loadFailed => jovxL10n.savingsHistoryLoadFailed;
+  static String get retry => jovxL10n.commonRetry;
+  static String get empty => jovxL10n.savingsHistoryEmpty;
+  static String get noMatch => jovxL10n.savingsHistoryNoMatch;
+  static String get loadMore => jovxL10n.savingsHistoryLoadMore;
 
   static String periodLabel(SavingsPeriod period) => switch (period) {
-    SavingsPeriod.all => 'كل الفترات',
-    SavingsPeriod.thisMonth => 'هذا الشهر',
-    SavingsPeriod.last3Months => 'آخر 3 أشهر',
-    SavingsPeriod.thisYear => 'هذه السنة',
-    SavingsPeriod.custom => 'فترة محددة',
+    SavingsPeriod.all => jovxL10n.savingsHistoryPeriodLabelAll,
+    SavingsPeriod.thisMonth => jovxL10n.savingsHistoryPeriodLabelThisMonth,
+    SavingsPeriod.last3Months => jovxL10n.savingsHistoryPeriodLabelLast3Months,
+    SavingsPeriod.thisYear => jovxL10n.savingsHistoryPeriodLabelThisYear,
+    SavingsPeriod.custom => jovxL10n.savingsHistoryPeriodLabelCustom,
   };
 
   static String sortLabel(SavingsSort sort) => switch (sort) {
-    SavingsSort.newest => 'الأحدث',
-    SavingsSort.savingsDesc => 'الأكبر توفيراً',
-    SavingsSort.amountDesc => 'الأكبر فاتورة',
+    SavingsSort.newest => jovxL10n.savingsHistorySortLabelNewest,
+    SavingsSort.savingsDesc => jovxL10n.savingsHistorySortLabelSavingsDesc,
+    SavingsSort.amountDesc => jovxL10n.savingsHistorySortLabelAmountDesc,
   };
 
   static String day(SavingsDay day) => '${day.day}/${day.month}/${day.year}';
 
   static String customRange(SavingsDay? from, SavingsDay? to) {
     if (from != null && to != null) return '${day(from)} – ${day(to)}';
-    if (from != null) return 'من ${day(from)}';
-    if (to != null) return 'حتى ${day(to)}';
+    if (from != null) return jovxL10n.savingsHistoryFromDate(day(from));
+    if (to != null) return jovxL10n.savingsHistoryCustomRange(day(to));
     return periodLabel(SavingsPeriod.custom);
   }
 
   static String results(int count) => switch (count) {
-    0 => 'لا عمليات',
-    1 => 'عملية واحدة',
-    2 => 'عمليتان',
-    <= 10 => '$count عمليات',
-    _ => '$count عملية',
+    0 => jovxL10n.savingsHistoryResults0,
+    1 => jovxL10n.savingsHistoryResults1,
+    2 => jovxL10n.savingsHistoryResults2,
+    <= 10 => jovxL10n.savingsHistoryResults10(count),
+    _ => jovxL10n.savingsHistoryResultsOther(count),
   };
 }

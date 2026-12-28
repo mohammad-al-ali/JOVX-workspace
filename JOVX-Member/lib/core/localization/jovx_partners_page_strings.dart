@@ -1,97 +1,99 @@
+import 'jovx_l10n.dart';
+
 /// Texts of the partners page: chips, filters, sort, results line and cards
 /// (Arabic, RTL). The search box texts are in `JovxPartnerSearchStrings`.
 abstract final class JovxPartnersPageStrings {
   // Chips.
-  static const all = 'الكل';
-  static const featured = 'مميزون';
+  static String get all => jovxL10n.commonAll;
+  static String get featured => jovxL10n.partnersPageFeatured;
 
   // Headings between the tiers in the list.
-  static const tierSectionGold = 'الشركاء الذهبيون';
-  static const tierSectionSilver = 'الشركاء الفضيون';
-  static const tierSectionBronze = 'الشركاء البرونزيون';
-  static const tierSectionOthers = 'باقي الشركاء';
-  static const tierSectionExpanded = 'مفتوح';
-  static const tierSectionCollapsed = 'مطوي';
-  static const tierSectionCollapseHint = 'اضغط لطي القسم';
-  static const tierSectionExpandHint = 'اضغط لفتح القسم';
+  static String get tierSectionGold => jovxL10n.partnersPageTierSectionGold;
+  static String get tierSectionSilver => jovxL10n.partnersPageTierSectionSilver;
+  static String get tierSectionBronze => jovxL10n.partnersPageTierSectionBronze;
+  static String get tierSectionOthers => jovxL10n.partnersPageTierSectionOthers;
+  static String get tierSectionExpanded => jovxL10n.partnersPageTierSectionExpanded;
+  static String get tierSectionCollapsed => jovxL10n.partnersPageTierSectionCollapsed;
+  static String get tierSectionCollapseHint => jovxL10n.partnersPageTierSectionCollapseHint;
+  static String get tierSectionExpandHint => jovxL10n.partnersPageTierSectionExpandHint;
 
   // The heart beside the search box.
-  static const favoritesOnly = 'المفضلة فقط';
+  static String get favoritesOnly => jovxL10n.partnersPageFavoritesOnly;
 
   // Sort.
-  static const sortTitle = 'ترتيب الشركاء';
-  static const sortAll = 'الكل';
-  static const sortNearest = 'الأقرب';
-  static const sortDiscount = 'الأعلى خصم';
-  static const locating = 'نحدد موقعك';
+  static String get sortTitle => jovxL10n.partnersPageSortTitle;
+  static String get sortAll => jovxL10n.commonAll;
+  static String get sortNearest => jovxL10n.partnersPageSortNearest;
+  static String get sortDiscount => jovxL10n.partnersPageSortDiscount;
+  static String get locating => jovxL10n.partnersPageLocating;
 
   // Results line.
-  static const map = 'الخريطة';
-  static const mapTitle = 'شركاء JOVX على الخريطة';
-  static const mapEmpty = 'عناوين الخريطة غير مضافة لهؤلاء الشركاء بعد.';
-  static const mapLoading = 'نحمّل مواقع الشركاء';
-  static const mapFailedTitle = 'تعذر تحميل مواقع الشركاء';
-  static const mapOpenPartner = 'فتح الشريك';
-  static const mapYourLocation = 'موقعك';
+  static String get map => jovxL10n.partnersPageMap;
+  static String get mapTitle => jovxL10n.partnersPageMapTitle;
+  static String get mapEmpty => jovxL10n.partnersPageMapEmpty;
+  static String get mapLoading => jovxL10n.partnersPageMapLoading;
+  static String get mapFailedTitle => jovxL10n.partnersPageMapFailedTitle;
+  static String get mapOpenPartner => jovxL10n.partnersPageMapOpenPartner;
+  static String get mapYourLocation => jovxL10n.partnersPageMapYourLocation;
   static const mapAttribution = '© OpenStreetMap contributors';
   static String mapTruncated(int shown) =>
-      'نعرض أول $shown متجر فقط. ضيّق البحث لعرض البقية.';
+      jovxL10n.partnersPageMapTruncated(shown);
 
   /// The button of a partner's and a product's page that opens the map.
-  static const showOnMap = 'الموقع';
+  static String get showOnMap => jovxL10n.partnersPageShowOnMap;
 
   static String partnersCount(int count) => switch (count) {
-    0 => 'لا يوجد شركاء',
-    1 => 'شريك واحد',
-    2 => 'شريكان',
-    <= 10 => '$count شركاء',
-    _ => '$count شريكاً',
+    0 => jovxL10n.partnersPagePartnersCount0,
+    1 => jovxL10n.partnersPagePartnersCount1,
+    2 => jovxL10n.partnersPagePartnersCount2,
+    <= 10 => jovxL10n.partnersPagePartnersCount10(count),
+    _ => jovxL10n.partnersPagePartnersCountOther(count),
   };
 
   // Cards.
-  static const distanceUnknown = 'المسافة غير محددة';
+  static String get distanceUnknown => jovxL10n.partnersPageDistanceUnknown;
 
   /// The capsule on a card that knows the distance: «يبعد 1.2 كم». [distance]
   /// is the text of `partnerDistanceText` («850 م», «1.2 كم»).
-  static String distanceAway(String distance) => 'يبعد $distance';
-  static const addFavorite = 'إضافة للمفضلة';
-  static const removeFavorite = 'إزالة من المفضلة';
+  static String distanceAway(String distance) => jovxL10n.partnersPageDistanceAway(distance);
+  static String get addFavorite => jovxL10n.partnersPageAddFavorite;
+  static String get removeFavorite => jovxL10n.partnersPageRemoveFavorite;
 
   /// Tooltip of the heart on a partner page's cover.
-  static const coverAddFavorite = 'إضافة إلى المفضلة';
-  static const signInForFavorites = 'سجّل دخولك حتى تعرض المفضلة.';
-  static const favoriteFailed = 'تعذر تحديث المفضلة. حاول مرة ثانية.';
-  static const favoritePartnerGone = 'هذا الشريك لم يعد متاحًا.';
+  static String get coverAddFavorite => jovxL10n.partnersPageCoverAddFavorite;
+  static String get signInForFavorites => jovxL10n.partnersPageSignInForFavorites;
+  static String get favoriteFailed => jovxL10n.partnersPageFavoriteFailed;
+  static String get favoritePartnerGone => jovxL10n.partnersPageFavoritePartnerGone;
 
   // States.
-  static const loadFailedTitle = 'تعذر تحميل الشركاء';
-  static const loadFailedMessage = 'تحقق من الاتصال ثم أعد المحاولة.';
-  static const moreFailed = 'تعذر تحميل المزيد من الشركاء';
-  static const retry = 'إعادة المحاولة';
-  static const emptyTitle = 'ما لقينا نتائج مطابقة';
-  static const emptySubtitle = 'جرّب تصنيفاً آخر أو غيّر كلمة البحث.';
-  static const favoritesEmptyTitle = 'المفضلة فاضية حالياً';
-  static const favoritesEmptySubtitle = 'اضغط القلب على أي شريك حتى تحفظه هون.';
+  static String get loadFailedTitle => jovxL10n.partnersPageLoadFailedTitle;
+  static String get loadFailedMessage => jovxL10n.partnersPageLoadFailedMessage;
+  static String get moreFailed => jovxL10n.partnersPageMoreFailed;
+  static String get retry => jovxL10n.commonRetry;
+  static String get emptyTitle => jovxL10n.partnersPageEmptyTitle;
+  static String get emptySubtitle => jovxL10n.partnersPageEmptySubtitle;
+  static String get favoritesEmptyTitle => jovxL10n.partnersPageFavoritesEmptyTitle;
+  static String get favoritesEmptySubtitle => jovxL10n.partnersPageFavoritesEmptySubtitle;
 
   /// A member's page shown to a partner as a preview: the buttons do nothing.
-  static const previewOnly = 'هذه معاينة لصفحتك كما يراها العضو، والأزرار لا تعمل فيها.';
+  static String get previewOnly => jovxL10n.partnersPagePreviewOnly;
 
   /// A member on a partner's «المتجر» tab, when no product is shown yet.
-  static const noProductsTitle = 'لا توجد منتجات متاحة حالياً';
-  static const noProductsSubtitle = 'لم يعرض هذا الشريك منتجات بعد. تفقّد صفحته لاحقاً.';
+  static String get noProductsTitle => jovxL10n.partnersPageNoProductsTitle;
+  static String get noProductsSubtitle => jovxL10n.partnersPageNoProductsSubtitle;
 
   /// The partner on its own page, when no product is shown to members yet.
-  static const ownerNoProductsTitle = 'لا توجد منتجات ظاهرة للأعضاء بعد';
-  static const ownerNoProductsSubtitle =
-      'تظهر هنا المنتجات التي وافقت عليها الإدارة. المنتجات الجديدة تظهر بعد الموافقة، والمنتج الذي نفدت كميته لا يظهر.';
+  static String get ownerNoProductsTitle => jovxL10n.partnersPageOwnerNoProductsTitle;
+  static String get ownerNoProductsSubtitle =>
+      jovxL10n.partnersPageOwnerNoProductsSubtitle;
 }
 
 /// Texts of Home's nearby partners card (Arabic, RTL).
 abstract final class JovxNearbyPartnersStrings {
-  static const title = 'شركاء قريبون';
-  static const seeAll = 'عرض الكل';
-  static const prompt = 'اعرض الشركاء الأقرب إليك';
-  static const hint = 'نستخدم موقعك هذه المرة فقط لترتيب الشركاء حسب المسافة.';
-  static const enable = 'تفعيل';
-  static const locating = 'نحدد موقعك';
+  static String get title => jovxL10n.nearbyPartnersTitle;
+  static String get seeAll => jovxL10n.nearbyPartnersSeeAll;
+  static String get prompt => jovxL10n.nearbyPartnersPrompt;
+  static String get hint => jovxL10n.nearbyPartnersHint;
+  static String get enable => jovxL10n.nearbyPartnersEnable;
+  static String get locating => jovxL10n.nearbyPartnersLocating;
 }

@@ -8,6 +8,7 @@ import '../../../../core/design/jovx_typography.dart';
 import '../../../../core/localization/jovx_partner_tier_strings.dart';
 import '../../../../core/localization/jovx_partners_page_strings.dart';
 import '../../domain/partner_directory.dart';
+import '../../../../core/localization/jovx_l10n.dart';
 
 /// One tier's run of partners in the list (null tier: regular partners).
 typedef PartnerTierGroup<T> = ({PartnerTier? tier, List<T> rows});
@@ -118,7 +119,7 @@ class PartnersTierHeading extends StatelessWidget {
       header: true,
       button: true,
       expanded: expanded,
-      label: [name, if (title != null) ?tierNameFor(tier), ?detail].join('، '),
+      label: [name, if (title != null) ?tierNameFor(tier), ?detail].join(jovxL10n.commonListSeparator),
       value: expanded
           ? JovxPartnersPageStrings.tierSectionExpanded
           : JovxPartnersPageStrings.tierSectionCollapsed,

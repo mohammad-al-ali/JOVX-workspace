@@ -7,6 +7,7 @@ import '../../../core/localization/jovx_guest_gate_strings.dart';
 import '../../../core/network/jovx_api.dart';
 import '../data/card_repository.dart';
 import 'card_screen.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 const _forest = Color(0xFF07543B);
 const _ink = Color(0xFF063E2D);
@@ -27,7 +28,7 @@ Future<void> showCardQrSheet(
     borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
   ),
   builder: (sheet) => Directionality(
-    textDirection: TextDirection.rtl,
+    textDirection: jovxTextDirection,
     child: CardQrSheet(
       controller: controller,
       repository: repository,
@@ -159,7 +160,7 @@ class _CardQrSheetState extends State<CardQrSheet> {
           const SizedBox(height: 14),
           Text(
             signedIn
-                ? 'اعرض الرمز عند الشريك'
+                ? jovxL10n.cardShowCodeToPartner
                 : JovxGuestGateStrings.cardSheetSignedOut,
             textAlign: TextAlign.center,
             style: const TextStyle(
@@ -194,7 +195,7 @@ class _CardQrSheetState extends State<CardQrSheet> {
                                     ),
                                     TextButton(
                                       onPressed: () => unawaited(_load()),
-                                      child: const Text('إعادة المحاولة'),
+                                      child: Text(jovxL10n.commonRetry),
                                     ),
                                   ],
                                 ),
@@ -204,7 +205,7 @@ class _CardQrSheetState extends State<CardQrSheet> {
             ),
             const SizedBox(height: 10),
             Text(
-              code == null ? '' : 'آمن • يتجدد خلال ${code.remainingSeconds()} ث',
+              code == null ? '' : jovxL10n.cardCodeRenewsIn(code.remainingSeconds()),
               textAlign: TextAlign.center,
               style: const TextStyle(color: _forest, fontSize: 13),
             ),
@@ -219,7 +220,7 @@ class _CardQrSheetState extends State<CardQrSheet> {
                 minimumSize: const Size.fromHeight(46),
               ),
               icon: const Icon(Icons.badge_outlined, size: 19),
-              label: const Text('تفاصيل البطاقة'),
+              label: Text(jovxL10n.cardDetails),
             ),
           ],
         ],

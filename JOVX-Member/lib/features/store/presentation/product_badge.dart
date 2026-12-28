@@ -23,7 +23,7 @@ class ProductBadge extends StatelessWidget {
   });
 
   /// The badge of a product that is sold out for now.
-  const ProductBadge.outOfStock({super.key})
+  ProductBadge.outOfStock({super.key})
     : label = JovxProductStrings.outOfStock,
       background = JovxColors.errorSoft,
       foreground = JovxColors.error,

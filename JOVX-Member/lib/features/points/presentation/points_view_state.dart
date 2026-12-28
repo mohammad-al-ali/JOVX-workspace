@@ -1,4 +1,5 @@
 import '../domain/points_models.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 /// One interpretation of the live response for the hero and details.
 class PointsViewState {
@@ -12,10 +13,10 @@ class PointsViewState {
   bool get partnerEarning => known && data.economy.enabled && data.economy.partnerPurchaseEnabled;
 
   String get earningLabel {
-    if (!known) return 'تعذر التحقق من حالة كسب النقاط';
-    if (storeEarning && partnerEarning) return 'نقاط مشتريات المتجر والشركاء تعمل';
-    if (storeEarning) return 'نقاط مشتريات المتجر تعمل';
-    if (partnerEarning) return 'نقاط مشتريات الشركاء تعمل';
-    return 'نقاط المشتريات متوقفة مؤقتًا';
+    if (!known) return jovxL10n.pointsEarningUnknown;
+    if (storeEarning && partnerEarning) return jovxL10n.pointsEarningAll;
+    if (storeEarning) return jovxL10n.pointsEarningStore;
+    if (partnerEarning) return jovxL10n.pointsEarningPartners;
+    return jovxL10n.pointsEarningPaused;
   }
 }

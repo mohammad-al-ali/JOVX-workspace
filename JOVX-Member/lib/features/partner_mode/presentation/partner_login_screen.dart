@@ -116,7 +116,7 @@ class _PartnerLoginScreenState extends State<PartnerLoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text(JovxPartnerAuthStrings.appBarTitle)),
+      appBar: AppBar(title: Text(JovxPartnerAuthStrings.appBarTitle)),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -126,7 +126,7 @@ class _PartnerLoginScreenState extends State<PartnerLoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const PartnerScreenIntro(
+                  PartnerScreenIntro(
                     eyebrow: JovxPartnerAuthStrings.introEyebrow,
                     title: JovxPartnerAuthStrings.introTitle,
                     subtitle: JovxPartnerAuthStrings.introSubtitle,
@@ -137,7 +137,7 @@ class _PartnerLoginScreenState extends State<PartnerLoginScreen> {
                     controller: phone,
                     keyboardType: TextInputType.phone,
                     textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: JovxPartnerAuthStrings.phoneLabel,
                       border: OutlineInputBorder(),
                     ),

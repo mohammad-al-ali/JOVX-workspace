@@ -27,6 +27,7 @@ import '../../../core/widgets/jovx_member_bar.dart';
 import '../data/card_repository.dart';
 import 'card_guest_invitation.dart';
 import '../../../core/design/jovx_spacing.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 class CardScreen extends StatefulWidget {
   final JovxController controller;
@@ -149,7 +150,7 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
     } catch (_) {
       if (!_isCurrent(epoch, owner)) return;
       credential = null;
-      error = 'تعذر إنشاء رمز البطاقة الآن.';
+      error = jovxL10n.cardCodeCreateFailed;
     } finally {
       if (_isCurrent(epoch, owner)) setState(() => busy = false);
     }
@@ -255,7 +256,7 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
     if (value.trim().isEmpty || value == '—') return;
     await Clipboard.setData(ClipboardData(text: value));
     if (!mounted) return;
-    showJovxSnack(context, 'تم نسخ رقم العضوية.');
+    showJovxSnack(context, jovxL10n.cardMemberNumberCopied);
   }
 
   @override
@@ -276,7 +277,7 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
                     const JovxSkeletonBar(height: 330, radius: 24)
                   else
                     _InlineError(
-                      message: 'تعذر تحميل بيانات البطاقة. أعد المحاولة.',
+                      message: jovxL10n.cardDataLoadFailed,
                       onRetry: load,
                     ),
                 ],
@@ -362,11 +363,11 @@ class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
                               ? Icons.lock_outline_rounded
                               : Icons.support_agent_rounded,
                         ),
-                        label: const Text('الدعم وخدمة العملاء'),
+                        label: Text(jovxL10n.cardSupport),
                       ),
                       if (holderEnded) ...[
                         const SizedBox(height: 10),
-                        const _InlineNote(
+                        _InlineNote(
                           key: Key('card-holder-ended'),
                           message: JovxFamilyStrings.holderMembershipEnded,
                         ),
@@ -450,7 +451,7 @@ class _MembershipCardHero extends StatelessWidget {
           return Column(
             children: [
               Row(
-                textDirection: TextDirection.rtl,
+                textDirection: jovxTextDirection,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SizedBox(
@@ -458,7 +459,7 @@ class _MembershipCardHero extends StatelessWidget {
                     child: Column(
                       children: [
                         Text(
-                          'اعرض الرمز عند الشريك',
+                          jovxL10n.cardShowCodeToPartner,
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: jovxBrandCream.withValues(alpha: .78),
@@ -488,7 +489,7 @@ class _MembershipCardHero extends StatelessWidget {
                             Flexible(
                               child: Text(
                                 validQr
-                                    ? 'آمن • $qrRemainingSeconds ث'
+                                    ? jovxL10n.cardCodeSecureSeconds(qrRemainingSeconds)
                                     : stateLabel,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -510,10 +511,10 @@ class _MembershipCardHero extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         SizedBox(height: compact ? 4 : 8),
-                        const JovxBrandLabel('الاسم'),
+                        JovxBrandLabel(jovxL10n.commonName),
                         const SizedBox(height: 3),
                         Text(
-                          memberName.trim().isEmpty ? 'عضو JOVX' : memberName,
+                          memberName.trim().isEmpty ? jovxL10n.commonMemberFallback : memberName,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -538,7 +539,7 @@ class _MembershipCardHero extends StatelessWidget {
                           ),
                         ],
                         const SizedBox(height: 11),
-                        const JovxBrandLabel('رقم العضوية'),
+                        JovxBrandLabel(jovxL10n.cardMemberNumber),
                         const SizedBox(height: 3),
                         InkWell(
                           onTap: onCopyMemberNumber,
@@ -607,18 +608,18 @@ class _MembershipCardHero extends StatelessWidget {
                 stats: [
                   JovxBrandStat(
                     icon: Icons.verified_outlined,
-                    label: 'الحالة',
+                    label: jovxL10n.commonStatus,
                     value: stateLabel,
                   ),
                   JovxBrandStat(
                     icon: Icons.calendar_month_outlined,
-                    label: 'تاريخ الانتهاء',
+                    label: jovxL10n.cardExpiryDate,
                     value: _cardLongDate(expiresAt),
                   ),
                   JovxBrandStat(
                     icon: Icons.hourglass_bottom_rounded,
-                    label: 'الأيام المتبقية',
-                    value: '${daysRemaining < 0 ? 0 : daysRemaining} يوم',
+                    label: jovxL10n.cardDaysRemaining,
+                    value: jovxL10n.cardDaysCount(daysRemaining < 0 ? 0 : daysRemaining),
                   ),
                 ],
               ),
@@ -673,7 +674,7 @@ class _QrPanel extends StatelessWidget {
                 )
               : valid
               ? MemberQrCode(data: data, size: size - 20)
-              : const Column(
+              : Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
@@ -683,7 +684,7 @@ class _QrPanel extends StatelessWidget {
                     ),
                     SizedBox(height: 5),
                     Text(
-                      'تحديث الرمز',
+                      jovxL10n.cardRefreshCode,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: JovxColors.evergreen,
@@ -738,7 +739,7 @@ class FamilyOverviewCard extends StatelessWidget {
                 color: JovxColors.evergreen,
               ),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
                   JovxFamilyStrings.membersTitle,
                   maxLines: 1,
@@ -750,7 +751,7 @@ class FamilyOverviewCard extends StatelessWidget {
                 key: const Key('card-family-settings'),
                 onPressed: onManage,
                 icon: const Icon(Icons.settings_outlined, size: 18),
-                label: const Text(JovxFamilyStrings.cardSettings),
+                label: Text(JovxFamilyStrings.cardSettings),
               ),
             ],
           ),
@@ -835,7 +836,7 @@ class _FamilyPersonTile extends StatelessWidget {
               color: JovxColors.mintSoft,
               borderRadius: BorderRadius.circular(JovxRadii.pill),
             ),
-            child: const Text(
+            child: Text(
               JovxFamilyStrings.memberActive,
               maxLines: 1,
               style: TextStyle(
@@ -893,12 +894,12 @@ class _UsageSummaryCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(Icons.bar_chart_rounded, color: JovxColors.evergreen),
               SizedBox(width: 8),
               Text(
-                'ملخص استخدام البطاقة',
+                jovxL10n.cardUsageSummary,
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
               ),
             ],
@@ -909,7 +910,7 @@ class _UsageSummaryCard extends StatelessWidget {
               Expanded(
                 child: _SummaryMetric(
                   icon: Icons.account_balance_wallet_outlined,
-                  label: 'إجمالي التوفير',
+                  label: jovxL10n.cardTotalSavings,
                   value: '${JovxCurrency.formatSyp(totalSavings)} SYP',
                   tint: JovxColors.mintSoft,
                 ),
@@ -918,7 +919,7 @@ class _UsageSummaryCard extends StatelessWidget {
               Expanded(
                 child: _SummaryMetric(
                   icon: Icons.receipt_long_outlined,
-                  label: 'إجمالي العمليات',
+                  label: jovxL10n.cardTotalOperations,
                   value: totalOperations == null
                       ? '—'
                       : JovxCurrency.formatNumber(totalOperations!),
@@ -929,7 +930,7 @@ class _UsageSummaryCard extends StatelessWidget {
               Expanded(
                 child: _SummaryMetric(
                   icon: Icons.star_rounded,
-                  label: 'إجمالي النقاط',
+                  label: jovxL10n.cardTotalPoints,
                   value: JovxCurrency.formatNumber(points),
                   tint: JovxColors.warmSoft,
                   accent: JovxColors.warmAccent,
@@ -1013,7 +1014,7 @@ class _SecurityNote extends StatelessWidget {
         color: JovxColors.mintSoft,
         borderRadius: BorderRadius.circular(JovxRadii.lg),
       ),
-      child: const Row(
+      child: Row(
         children: [
           Icon(Icons.shield_outlined, color: JovxColors.evergreen, size: 24),
           SizedBox(width: 11),
@@ -1022,7 +1023,7 @@ class _SecurityNote extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'استخدم بطاقتك بأمان',
+                  jovxL10n.cardSafetyTitle,
                   style: TextStyle(
                     color: JovxColors.evergreen,
                     fontWeight: FontWeight.w700,
@@ -1030,7 +1031,7 @@ class _SecurityNote extends StatelessWidget {
                 ),
                 SizedBox(height: 2),
                 Text(
-                  'رمز المسح مؤقت، وبطاقتك شخصية وغير قابلة للتحويل.',
+                  jovxL10n.cardSafetyBody,
                   style: TextStyle(color: JovxColors.gray, fontSize: 12),
                 ),
               ],
@@ -1066,7 +1067,7 @@ class _InlineError extends StatelessWidget {
               style: const TextStyle(color: JovxColors.error, fontSize: 12),
             ),
           ),
-          TextButton(onPressed: onRetry, child: const Text('إعادة المحاولة')),
+          TextButton(onPressed: onRetry, child: Text(jovxL10n.commonRetry)),
         ],
       ),
     );
@@ -1113,7 +1114,7 @@ class MemberQrCode extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'رمز QR لبطاقة JOVX',
+      label: jovxL10n.cardQrSemantics,
       image: true,
       child: SizedBox.square(
         dimension: size,
@@ -1140,26 +1141,26 @@ class MemberQrCode extends StatelessWidget {
 
 String _cardLongDate(DateTime? value) {
   if (value == null) return '—';
-  const months = <String>[
-    'يناير',
-    'فبراير',
-    'مارس',
-    'أبريل',
-    'مايو',
-    'يونيو',
-    'يوليو',
-    'أغسطس',
-    'سبتمبر',
-    'أكتوبر',
-    'نوفمبر',
-    'ديسمبر',
+  final months = <String>[
+    jovxL10n.monthJanuary,
+    jovxL10n.monthFebruary,
+    jovxL10n.monthMarch,
+    jovxL10n.monthApril,
+    jovxL10n.monthMay,
+    jovxL10n.monthJune,
+    jovxL10n.monthJuly,
+    jovxL10n.monthAugust,
+    jovxL10n.monthSeptember,
+    jovxL10n.monthOctober,
+    jovxL10n.monthNovember,
+    jovxL10n.monthDecember,
   ];
   return '${value.day} ${months[value.month - 1]} ${value.year}';
 }
 
 String _firstName(String value) {
   final clean = value.trim();
-  if (clean.isEmpty) return 'عضو';
+  if (clean.isEmpty) return jovxL10n.cardMemberFirstNameFallback;
   return clean.split(RegExp(r'\s+')).first;
 }
 
@@ -1170,17 +1171,17 @@ String memberCardError(String code, {bool family = false}) {
   }
   return switch (code) {
     'AUTH_REQUIRED' ||
-    'INVALID_SESSION' => 'انتهت جلسة العضو. سجّل الدخول من جديد.',
-    'MEMBERSHIP_NOT_ACTIVE' => 'العضوية غير فعالة.',
-    'MEMBERSHIP_NOT_STARTED' => 'العضوية لم تبدأ بعد.',
-    'MEMBERSHIP_EXPIRED' => 'انتهت صلاحية العضوية.',
-    'CARD_NOT_ACTIVE' => 'لا توجد بطاقة رقمية فعالة لهذا الحساب.',
-    'OFFLINE_CODE_EXPIRED' => 'اتصل بالإنترنت لتجديد رمز بطاقتك.',
+    'INVALID_SESSION' => jovxL10n.memberSessionExpired,
+    'MEMBERSHIP_NOT_ACTIVE' => jovxL10n.cardMembershipInactive,
+    'MEMBERSHIP_NOT_STARTED' => jovxL10n.cardMembershipNotStarted,
+    'MEMBERSHIP_EXPIRED' => jovxL10n.cardMembershipExpired,
+    'CARD_NOT_ACTIVE' => jovxL10n.cardNotActive,
+    'OFFLINE_CODE_EXPIRED' => jovxL10n.cardOfflineCodeExpired,
     'SCAN_TOKEN_RATE_LIMIT' =>
-      'تم تحديث الرمز مرات كثيرة. انتظر قليلًا ثم حاول مجددًا.',
-    'NETWORK_TIMEOUT' => 'الاتصال بطيء. حاول مرة أخرى.',
-    'NETWORK_ERROR' => 'تعذر الاتصال بالسيرفر.',
-    _ => 'تعذر إنشاء رمز البطاقة الآن.',
+      jovxL10n.cardCodeRateLimited,
+    'NETWORK_TIMEOUT' => jovxL10n.errorSlowConnection,
+    'NETWORK_ERROR' => jovxL10n.errorServerUnreachableShort,
+    _ => jovxL10n.cardCodeCreateFailed,
   };
 }
 

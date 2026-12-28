@@ -13,7 +13,7 @@ import 'partner_home_failure.dart';
 import 'partner_sale_list.dart';
 import 'partner_stats_controller.dart';
 
-const partnerPeriodLabels = {
+Map<int, String> get partnerPeriodLabels => {
   1: JovxPartnerHomeStrings.today,
   7: JovxPartnerHomeStrings.sevenDays,
   30: JovxPartnerHomeStrings.thirtyDays,

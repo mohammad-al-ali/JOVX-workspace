@@ -37,7 +37,7 @@ class NotificationsEmpty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
+    return Padding(
       padding: EdgeInsets.fromLTRB(32, 120, 32, 32),
       child: Column(
         children: [
@@ -76,7 +76,7 @@ class NotificationsError extends StatelessWidget {
           FilledButton.tonal(
             key: const Key('notifications-retry'),
             onPressed: onRetry,
-            child: const Text(JovxNotificationsStrings.retry),
+            child: Text(JovxNotificationsStrings.retry),
           ),
         ],
       ),
@@ -101,7 +101,7 @@ class NotificationsLoadMore extends StatelessWidget {
             : TextButton(
                 key: const Key('notifications-load-more'),
                 onPressed: onPressed,
-                child: const Text(JovxNotificationsStrings.loadMore),
+                child: Text(JovxNotificationsStrings.loadMore),
               ),
       ),
     );
@@ -124,7 +124,7 @@ class NotificationsErrorLine extends StatelessWidget {
           Expanded(
             child: Text(message, style: const TextStyle(color: JovxColors.error, fontSize: 13, height: 1.4)),
           ),
-          TextButton(onPressed: onRetry, child: const Text(JovxNotificationsStrings.retry)),
+          TextButton(onPressed: onRetry, child: Text(JovxNotificationsStrings.retry)),
         ],
       ),
     );

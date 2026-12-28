@@ -1,31 +1,33 @@
+import 'jovx_l10n.dart';
+
 /// Texts of the "my location" row and page on the account screen (Arabic, RTL).
 abstract final class JovxMemberLocationStrings {
-  static const title = 'موقعي';
-  static const invite = 'اضغط لتحديد موقعك وحفظه';
-  static String lastUpdate(String dateTime) => 'آخر تحديث: $dateTime';
+  static String get title => jovxL10n.memberLocationTitle;
+  static String get invite => jovxL10n.memberLocationInvite;
+  static String lastUpdate(String dateTime) => jovxL10n.memberLocationLastUpdate(dateTime);
 
-  static const consentTitle = 'مشاركة موقعك؟';
-  static const consentBody = 'تحفظ JOVX موقعك الحالي لتقديم أنسب العروض ولإعداد التقارير والإحصائيات.';
-  static const consentAccept = 'أوافق';
-  static const back = 'رجوع';
+  static String get consentTitle => jovxL10n.memberLocationConsentTitle;
+  static String get consentBody => jovxL10n.memberLocationConsentBody;
+  static String get consentAccept => jovxL10n.memberLocationConsentAccept;
+  static String get back => jovxL10n.commonBack;
 
-  static const saved = 'تم حفظ موقعك.';
+  static String get saved => jovxL10n.memberLocationSaved;
 
-  static const save = 'حفظ موقعي';
-  static const noneTitle = 'لم تحفظ موقعك بعد';
-  static const savedTitle = 'موقعك المحفوظ';
+  static String get save => jovxL10n.memberLocationSave;
+  static String get noneTitle => jovxL10n.memberLocationNoneTitle;
+  static String get savedTitle => jovxL10n.memberLocationSavedTitle;
   static const mapCredit = '© OpenStreetMap contributors';
-  static const update = 'تحديث';
-  static const delete = 'حذف';
-  static const deleteTitle = 'حذف موقعي المحفوظ؟';
-  static const deleteBody = 'لن تحتفظ JOVX بموقعك بعد الحذف.';
-  static const deleteConfirm = 'حذف';
+  static String get update => jovxL10n.memberLocationUpdate;
+  static String get delete => jovxL10n.memberLocationDelete;
+  static String get deleteTitle => jovxL10n.memberLocationDeleteTitle;
+  static String get deleteBody => jovxL10n.memberLocationDeleteBody;
+  static String get deleteConfirm => jovxL10n.memberLocationDeleteConfirm;
 
-  static const loadFailed = 'تعذر التحقق من موقعك المحفوظ.';
-  static const retry = 'إعادة المحاولة';
+  static String get loadFailed => jovxL10n.memberLocationLoadFailed;
+  static String get retry => jovxL10n.commonRetry;
 
-  static const saveFailed = 'تعذر حفظ موقعك. حاول مرة أخرى.';
-  static const deleteFailed = 'تعذر حذف موقعك. حاول مرة أخرى.';
-  static const tooManyAttempts = 'محاولات كثيرة جداً. حاول لاحقاً.';
-  static const waitAfterDelete = 'انتظر دقيقتين بعد الحذف ثم أعد المحاولة.';
+  static String get saveFailed => jovxL10n.memberLocationSaveFailed;
+  static String get deleteFailed => jovxL10n.memberLocationDeleteFailed;
+  static String get tooManyAttempts => jovxL10n.memberLocationTooManyAttempts;
+  static String get waitAfterDelete => jovxL10n.memberLocationWaitAfterDelete;
 }

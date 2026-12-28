@@ -107,17 +107,17 @@ class PartnerWalletScreen extends StatelessWidget {
                               ),
                             ),
                           if (w.frozen)
-                            const _Notice(JovxPartnerWalletStrings.frozen, key: Key('wallet-frozen'))
+                            _Notice(JovxPartnerWalletStrings.frozen, key: Key('wallet-frozen'))
                           else if (w.low)
                             _Notice(
                               JovxPartnerWalletStrings.low(JovxCurrency.format(w.lowBalanceThreshold)),
                               key: const Key('wallet-low'),
                             ),
-                          const _Title(JovxPartnerWalletStrings.requestsTitle),
+                          _Title(JovxPartnerWalletStrings.requestsTitle),
                           const SizedBox(height: 10),
                           _Requests(requests: w.requests),
                           const SizedBox(height: 22),
-                          const _Title(JovxPartnerWalletStrings.ledgerTitle),
+                          _Title(JovxPartnerWalletStrings.ledgerTitle),
                           const SizedBox(height: 10),
                           _Ledger(entries: w.ledger),
                         ],
@@ -144,7 +144,7 @@ class _Head extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        const JovxBrandLabel(JovxPartnerWalletStrings.balanceLabel),
+        JovxBrandLabel(JovxPartnerWalletStrings.balanceLabel),
         const SizedBox(height: 6),
         if (w != null)
           JovxBrandAmount(
@@ -179,7 +179,7 @@ class _Head extends StatelessWidget {
                     key: const Key('wallet-topup'),
                     onPressed: () => onOpen(PartnerWalletRequestKind.topup),
                     icon: const Icon(Icons.add_card_rounded, size: 20),
-                    label: const Text(JovxPartnerWalletStrings.requestTopup),
+                    label: Text(JovxPartnerWalletStrings.requestTopup),
                     style: FilledButton.styleFrom(
                       backgroundColor: JovxColors.brandGold,
                       foregroundColor: JovxColors.evergreen,
@@ -194,7 +194,7 @@ class _Head extends StatelessWidget {
                     key: const Key('wallet-refund'),
                     onPressed: w.balance > 0 ? () => onOpen(PartnerWalletRequestKind.refund) : null,
                     icon: const Icon(Icons.payments_outlined, size: 20),
-                    label: const Text(JovxPartnerWalletStrings.requestRefund),
+                    label: Text(JovxPartnerWalletStrings.requestRefund),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: JovxColors.brandCream,
                       disabledForegroundColor: JovxColors.brandCream.withValues(alpha: .4),
@@ -268,7 +268,7 @@ class _Requests extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (requests.isEmpty) {
-      return const JovxEmptyState(icon: Icons.inbox_outlined, title: JovxPartnerWalletStrings.requestsEmpty);
+      return JovxEmptyState(icon: Icons.inbox_outlined, title: JovxPartnerWalletStrings.requestsEmpty);
     }
     return _Card(
       children: [
@@ -328,7 +328,7 @@ class _Ledger extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (entries.isEmpty) {
-      return const JovxEmptyState(icon: Icons.receipt_long_outlined, title: JovxPartnerWalletStrings.ledgerEmpty);
+      return JovxEmptyState(icon: Icons.receipt_long_outlined, title: JovxPartnerWalletStrings.ledgerEmpty);
     }
     return _Card(
       children: [

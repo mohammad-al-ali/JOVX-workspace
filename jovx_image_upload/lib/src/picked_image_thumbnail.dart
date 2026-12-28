@@ -30,7 +30,7 @@ class PickedImageThumbnail extends StatelessWidget {
               ),
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text(ImageUploadStrings.close),
+                child: Text(ImageUploadStrings.close),
               ),
             ],
           ),

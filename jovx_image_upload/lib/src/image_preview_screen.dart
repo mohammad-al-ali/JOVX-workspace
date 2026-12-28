@@ -105,9 +105,9 @@ class _ImagePreviewScreenState extends State<ImagePreviewScreen> {
     final ratio = spec.circular ? 1.0 : spec.crop?.aspectRatio ?? spec.displayRatio;
     final problem = _problem;
     return Directionality(
-      textDirection: TextDirection.rtl,
+      textDirection: Directionality.of(context),
       child: Scaffold(
-        appBar: AppBar(title: const Text(ImageUploadStrings.previewTitle)),
+        appBar: AppBar(title: Text(ImageUploadStrings.previewTitle)),
         body: SafeArea(
           child: ListView(
             key: const Key('image-preview'),
@@ -149,18 +149,18 @@ class _ImagePreviewScreenState extends State<ImagePreviewScreen> {
                     key: const Key('image-preview-recrop'),
                     onPressed: () => Navigator.pop(context, ImagePreviewChoice.recrop),
                     icon: const Icon(Icons.crop_rounded),
-                    label: const Text(ImageUploadStrings.recrop),
+                    label: Text(ImageUploadStrings.recrop),
                   ),
                 TextButton.icon(
                   key: const Key('image-preview-another'),
                   onPressed: () => Navigator.pop(context, ImagePreviewChoice.pickAnother),
                   icon: const Icon(Icons.photo_library_outlined),
-                  label: const Text(ImageUploadStrings.pickAnother),
+                  label: Text(ImageUploadStrings.pickAnother),
                 ),
                 TextButton(
                   key: const Key('image-preview-cancel'),
                   onPressed: () => Navigator.pop(context),
-                  child: const Text(ImageUploadStrings.cancel),
+                  child: Text(ImageUploadStrings.cancel),
                 ),
               ],
             ),

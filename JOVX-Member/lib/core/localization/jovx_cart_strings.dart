@@ -1,34 +1,35 @@
+import 'jovx_l10n.dart';
+
 /// Texts of the member's cart (Arabic, RTL).
 abstract final class JovxCartStrings {
-  static const title = 'سلتي';
-  static const add = 'أضف للسلة';
-  static const adding = 'جارٍ الإضافة...';
-  static String added(int quantity) => 'أُضيف إلى سلتك (الكمية $quantity)';
-  static const view = 'عرض السلة';
+  static String get title => jovxL10n.cartTitle;
+  static String get add => jovxL10n.cartAdd;
+  static String get adding => jovxL10n.cartAdding;
+  static String added(int quantity) => jovxL10n.cartAdded(quantity);
+  static String get view => jovxL10n.cartView;
 
-  static const noticeTitle = 'كيف تعمل السلة؟';
-  static const noticeBody =
-      'السلة قائمة بما تنوي شراءه، وليست حجزاً. يراها البائع عندما يمسح رمزك في متجره. '
-      'وتُمسح منتجات المتجر تلقائياً بعد يوم من آخر إضافة، أو بعد الشراء منه.';
-  static const noticeOk = 'فهمت';
+  static String get noticeTitle => jovxL10n.cartNoticeTitle;
+  static String get noticeBody =>
+      jovxL10n.cartNoticeBody;
+  static String get noticeOk => jovxL10n.cartNoticeOk;
 
-  static const intro = 'أظهر رمزك للبائع في المتجر ليرى ما في سلتك. السلة ليست حجزاً.';
-  static const empty = 'سلتك فارغة. أضف منتجات من صفحة المنتج.';
-  static const retry = 'إعادة المحاولة';
-  static const unavailable = 'غير متاح';
-  static const outOfStock = 'نفدت الكمية، اسأل البائع';
-  static const remove = 'حذف من السلة';
-  static const increase = 'زيادة الكمية';
-  static const decrease = 'إنقاص الكمية';
-  static String hoursLeft(int hours) => 'تبقى في السلة $hours ساعة تقريباً';
-  static const lessThanHour = 'تُمسح من السلة خلال أقل من ساعة';
+  static String get intro => jovxL10n.cartIntro;
+  static String get empty => jovxL10n.cartEmpty;
+  static String get retry => jovxL10n.commonRetry;
+  static String get unavailable => jovxL10n.cartUnavailable;
+  static String get outOfStock => jovxL10n.cartOutOfStock;
+  static String get remove => jovxL10n.cartRemove;
+  static String get increase => jovxL10n.cartIncrease;
+  static String get decrease => jovxL10n.cartDecrease;
+  static String hoursLeft(int hours) => jovxL10n.cartHoursLeft(hours);
+  static String get lessThanHour => jovxL10n.cartLessThanHour;
 
-  static const errors = <String, String>{
-    'PRODUCT_NOT_AVAILABLE': 'هذا المنتج غير متاح الآن.',
-    'PRODUCT_NOT_FOUND': 'هذا المنتج لم يعد موجوداً.',
-    'CART_FULL': 'وصلت سلة هذا المتجر إلى الحد الأقصى.',
-    'AUTH_REQUIRED': 'انتهت الجلسة. سجّل الدخول من جديد.',
-    'NETWORK_ERROR': 'تعذر الوصول إلى JOVX الآن. تحقق من الإنترنت وأعد المحاولة.',
+  static Map<String, String> get errors => <String, String>{
+    'PRODUCT_NOT_AVAILABLE': jovxL10n.cartErrorsProductNotAvailable,
+    'PRODUCT_NOT_FOUND': jovxL10n.cartErrorsProductNotFound,
+    'CART_FULL': jovxL10n.cartErrorsCartFull,
+    'AUTH_REQUIRED': jovxL10n.cartErrorsAuthRequired,
+    'NETWORK_ERROR': jovxL10n.cartErrorsNetworkError,
   };
-  static const unknownError = 'تعذر تحديث السلة الآن. حاول مرة أخرى.';
+  static String get unknownError => jovxL10n.cartUnknownError;
 }

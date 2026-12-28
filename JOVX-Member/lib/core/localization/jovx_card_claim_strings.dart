@@ -1,59 +1,60 @@
 import '../../features/card/domain/card_claim_repository.dart';
+import 'jovx_l10n.dart';
 
 /// Words on the card activation screen (first PIN with the physical card).
 abstract final class JovxCardClaimStrings {
-  static const title = 'تفعيل بطاقة JOVX';
+  static String get title => jovxL10n.cardClaimTitle;
 
   // Scan step.
-  static const cameraPermissionHint =
-      'يمكنك مسح البطاقة بعد منح JOVX إذن الكاميرا من إعدادات الهاتف، أو كتابة رمز البطاقة يدوياً.';
-  static const scanHint = 'ضع باركود البطاقة داخل الإطار';
-  static const typeCode = 'كتابة الرمز يدوياً';
-  static const rescan = 'إعادة المسح';
+  static String get cameraPermissionHint =>
+      jovxL10n.cardClaimCameraPermissionHint;
+  static String get scanHint => jovxL10n.cardClaimScanHint;
+  static String get typeCode => jovxL10n.cardClaimTypeCode;
+  static String get rescan => jovxL10n.cardClaimRescan;
 
   // Form step.
-  static const formHeading = 'فعّل بطاقتك';
-  static const formIntro = 'اكتب رقم الهاتف الذي سجّله البائع عند البيع، ثم اختر رمزاً سرياً من 6 أرقام.';
-  static const cardCodeLabel = 'رمز البطاقة';
-  static const phoneLabel = 'رقم الهاتف';
-  static const pinLabel = 'الرمز السري (6 أرقام)';
-  static const pinConfirmLabel = 'تأكيد الرمز السري';
-  static const submit = 'تفعيل البطاقة';
-  static const submitting = 'جارٍ التفعيل...';
+  static String get formHeading => jovxL10n.cardClaimFormHeading;
+  static String get formIntro => jovxL10n.cardClaimFormIntro;
+  static String get cardCodeLabel => jovxL10n.cardClaimCardCodeLabel;
+  static String get phoneLabel => jovxL10n.cardClaimPhoneLabel;
+  static String get pinLabel => jovxL10n.cardClaimPinLabel;
+  static String get pinConfirmLabel => jovxL10n.cardClaimPinConfirmLabel;
+  static String get submit => jovxL10n.cardClaimSubmit;
+  static String get submitting => jovxL10n.cardClaimSubmitting;
 
   // Recovery step (an older membership only).
-  static const recoveryHeading = 'احفظ رمز الاسترجاع';
-  static const recoveryIntro = 'يظهر هذا الرمز الآن فقط. تحتاجه إذا نسيت الرمز السري. لا ترسله لأي شخص.';
-  static const recoveryCopy = 'نسخ الرمز';
-  static const recoveryCopied = 'تم نسخ رمز الاسترجاع.';
-  static const recoverySaved = 'حفظت رمز الاسترجاع في مكان آمن.';
-  static const recoveryContinue = 'متابعة';
-  static const recoveryLeaveBlocked = 'احفظ رمز الاسترجاع وأكّد الحفظ قبل مغادرة هذه الخطوة.';
-  static const recoveryUnconfirmed = 'أكّد أنك حفظت رمز الاسترجاع قبل المتابعة.';
+  static String get recoveryHeading => jovxL10n.cardClaimRecoveryHeading;
+  static String get recoveryIntro => jovxL10n.cardClaimRecoveryIntro;
+  static String get recoveryCopy => jovxL10n.cardClaimRecoveryCopy;
+  static String get recoveryCopied => jovxL10n.cardClaimRecoveryCopied;
+  static String get recoverySaved => jovxL10n.cardClaimRecoverySaved;
+  static String get recoveryContinue => jovxL10n.cardClaimRecoveryContinue;
+  static String get recoveryLeaveBlocked => jovxL10n.cardClaimRecoveryLeaveBlocked;
+  static String get recoveryUnconfirmed => jovxL10n.cardClaimRecoveryUnconfirmed;
 
   // Done step.
-  static const doneHeading = 'تم تفعيل البطاقة';
-  static const doneBody = 'بطاقتك مفعّلة الآن. سجّل الدخول برقم هاتفك والرمز السري الذي اخترته.';
-  static const doneButton = 'العودة إلى تسجيل الدخول';
+  static String get doneHeading => jovxL10n.cardClaimDoneHeading;
+  static String get doneBody => jovxL10n.cardClaimDoneBody;
+  static String get doneButton => jovxL10n.cardClaimDoneButton;
 
   /// The message for [problem]. [retryAfter] is the wait the server asked for.
   static String problem(CardClaimProblem problem, {Duration? retryAfter}) => switch (problem) {
-        CardClaimProblem.unreadableCard => 'رمز البطاقة غير مقروء. أعد مسح البطاقة أو اكتب الرمز كما هو مطبوع.',
-        CardClaimProblem.phoneMissing => 'أدخل رقم الهاتف.',
-        CardClaimProblem.pinFormat => 'الرمز السري يجب أن يكون 6 أرقام.',
-        CardClaimProblem.pinMismatch => 'تأكيد الرمز السري غير مطابق.',
+        CardClaimProblem.unreadableCard => jovxL10n.cardClaimProblemUnreadableCard,
+        CardClaimProblem.phoneMissing => jovxL10n.cardClaimProblemPhoneMissing,
+        CardClaimProblem.pinFormat => jovxL10n.cardClaimProblemPinFormat,
+        CardClaimProblem.pinMismatch => jovxL10n.cardClaimProblemPinMismatch,
         // One message for an unknown card and a wrong phone: it never says which.
-        CardClaimProblem.rejected => 'تعذر تفعيل البطاقة. تحقق من رمز البطاقة ورقم الهاتف وحاول مرة أخرى.',
-        CardClaimProblem.invalidRequest => 'البيانات المدخلة غير صالحة. راجعها وحاول مرة أخرى.',
-        CardClaimProblem.weakPin => 'اختر رمزاً سرياً أصعب في التخمين، ولا تستخدم أرقاماً متكررة أو متسلسلة.',
-        CardClaimProblem.suspended => 'هذه البطاقة موقوفة حالياً. تواصل مع إدارة JOVX.',
-        CardClaimProblem.alreadyClaimed => 'هذه البطاقة مفعّلة مسبقاً. سجّل الدخول برقم هاتفك والرمز السري.',
-        CardClaimProblem.tooLarge => 'البيانات المرسلة كبيرة جداً. تحقق من رمز البطاقة وحاول مرة أخرى.',
+        CardClaimProblem.rejected => jovxL10n.cardClaimProblemRejected,
+        CardClaimProblem.invalidRequest => jovxL10n.cardClaimProblemInvalidRequest,
+        CardClaimProblem.weakPin => jovxL10n.cardClaimProblemWeakPin,
+        CardClaimProblem.suspended => jovxL10n.cardClaimProblemSuspended,
+        CardClaimProblem.alreadyClaimed => jovxL10n.cardClaimProblemAlreadyClaimed,
+        CardClaimProblem.tooLarge => jovxL10n.cardClaimProblemTooLarge,
         CardClaimProblem.rateLimited => retryAfter == null
-            ? 'محاولات كثيرة. حاول بعد قليل.'
-            : 'محاولات كثيرة. حاول بعد ${_minutes(retryAfter)} دقيقة.',
-        CardClaimProblem.network => 'تعذر الاتصال بالخادم. تحقق من الإنترنت وحاول مجدداً.',
-        CardClaimProblem.unknown => 'تعذر إكمال التفعيل. حاول مرة ثانية.',
+            ? jovxL10n.cardClaimProblemRateLimited
+            : jovxL10n.cardClaimProblemRateLimitedAfter(_minutes(retryAfter)),
+        CardClaimProblem.network => jovxL10n.cardClaimProblemNetwork,
+        CardClaimProblem.unknown => jovxL10n.cardClaimProblemUnknown,
       };
 
   static int _minutes(Duration wait) => (wait.inSeconds / 60).ceil().clamp(1, 1440);

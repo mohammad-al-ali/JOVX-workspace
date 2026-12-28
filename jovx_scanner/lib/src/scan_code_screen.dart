@@ -10,7 +10,7 @@ Future<String?> scanCode(
   BuildContext context, {
   required String title,
   required String hint,
-  String subHint = JovxScanStrings.readsByItself,
+  String? subHint,
   List<BarcodeFormat> formats = const [],
   JovxScanFrame frame = JovxScanFrame.card,
   bool Function(String code)? accept,
@@ -33,15 +33,16 @@ class JovxScanScreen extends StatefulWidget {
     super.key,
     required this.title,
     required this.hint,
-    this.subHint = JovxScanStrings.readsByItself,
+    String? subHint,
     this.formats = const [],
     this.frame = JovxScanFrame.card,
     this.accept,
-  });
+  }) : _subHint = subHint;
 
   final String title;
   final String hint;
-  final String subHint;
+  final String? _subHint;
+  String get subHint => _subHint ?? JovxScanStrings.readsByItself;
   final List<BarcodeFormat> formats;
   final JovxScanFrame frame;
 
@@ -64,7 +65,7 @@ class _JovxScanScreenState extends State<JovxScanScreen> {
 
   @override
   Widget build(BuildContext context) => Directionality(
-    textDirection: TextDirection.rtl,
+    textDirection: Directionality.of(context),
     child: Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(

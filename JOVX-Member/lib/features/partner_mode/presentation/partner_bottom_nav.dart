@@ -23,7 +23,7 @@ class PartnerBottomNav extends StatelessWidget {
   final ValueChanged<int> onSelected;
   final VoidCallback onSell;
 
-  static const _items = <_Item>[
+  static List<_Item> get _items => <_Item>[
     _Item(JovxPartnerHomeStrings.tabHome, Icons.home_outlined, Icons.home_rounded),
     _Item(JovxPartnerHomeStrings.tabProducts, Icons.inventory_2_outlined, Icons.inventory_2_rounded),
     _Item(JovxPartnerHomeStrings.tabWallet, Icons.account_balance_wallet_outlined, Icons.account_balance_wallet_rounded),

@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_l10n.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -35,6 +36,8 @@ import 'partner_stats_controller.dart';
 import 'partner_stats_screen.dart';
 import 'partner_store_hub.dart';
 import 'partner_account_pages.dart';
+import '../../../core/localization/jovx_language_tile.dart';
+import '../../../core/design/jovx_colors.dart';
 import 'partner_contact_phone_controller.dart';
 import '../data/api_partner_contact_phone_repository.dart';
 import '../data/api_partner_employees_repository.dart';
@@ -88,7 +91,7 @@ class _PartnerShellState extends State<PartnerShell> {
         .push(
           MaterialPageRoute<void>(
             builder: (_) => Directionality(
-              textDirection: TextDirection.rtl,
+              textDirection: jovxTextDirection,
               child: PartnerMyStoreScreen(controller: controller),
             ),
           ),
@@ -152,7 +155,7 @@ class _PartnerShellState extends State<PartnerShell> {
 
   Widget _storefront() {
     final app = widget.appController;
-    if (app == null) return const Center(child: Text(JovxPartnerStoreStrings.storefrontFailed));
+    if (app == null) return Center(child: Text(JovxPartnerStoreStrings.storefrontFailed));
     return PartnerStoreHub(appController: app, controller: _hubStores);
   }
 
@@ -189,7 +192,7 @@ class _PartnerShellState extends State<PartnerShell> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => Directionality(
-          textDirection: TextDirection.rtl,
+          textDirection: jovxTextDirection,
           child: PartnerStatsScreen(controller: _stats, showBack: true),
         ),
       ),
@@ -200,8 +203,14 @@ class _PartnerShellState extends State<PartnerShell> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => Directionality(
-          textDirection: TextDirection.rtl,
+          textDirection: jovxTextDirection,
           child: PartnerAccountScreen(
+            languageTile: widget.appController == null
+                ? null
+                : JovxLanguageTile(
+                    controller: widget.appController!,
+                    leading: const Icon(Icons.language, color: JovxColors.emerald),
+                  ),
             controller: _home,
             onSignOut: _signOut,
             signingOut: _signingOut,
@@ -227,7 +236,7 @@ class _PartnerShellState extends State<PartnerShell> {
         .push(
           MaterialPageRoute<void>(
             builder: (_) => Directionality(
-              textDirection: TextDirection.rtl,
+              textDirection: jovxTextDirection,
               child: PartnerSellScreen(
                 repository: widget.sales ?? ApiPartnerSalesRepository(),
               ),

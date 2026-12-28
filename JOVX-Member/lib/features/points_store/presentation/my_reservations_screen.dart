@@ -50,7 +50,7 @@ class _MyReservationsScreenState extends State<MyReservationsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const JovxMemberBar(title: JovxPointsStoreStrings.myReservations),
+      appBar: JovxMemberBar(title: JovxPointsStoreStrings.myReservations),
       body: ListenableBuilder(listenable: _list, builder: (context, _) => _body()),
     );
   }
@@ -86,14 +86,14 @@ class _MyReservationsScreenState extends State<MyReservationsScreen> {
               onRetry: () => list.load(),
             )
           else if (list.reservations.isEmpty)
-            const JovxEmptyState(
+            JovxEmptyState(
               key: Key('reservations-empty'),
               icon: Icons.inventory_2_outlined,
               title: JovxPointsStoreStrings.reservationsEmptyTitle,
               subtitle: JovxPointsStoreStrings.reservationsEmptyBody,
             )
           else ...[
-            const PointsStoreNote(key: Key('reservations-pickup-note'), text: JovxPointsStoreStrings.pickupNote),
+            PointsStoreNote(key: Key('reservations-pickup-note'), text: JovxPointsStoreStrings.pickupNote),
             const SizedBox(height: JovxSpacing.sm),
             for (final reservation in list.reservations)
               Padding(
@@ -109,13 +109,13 @@ class _MyReservationsScreenState extends State<MyReservationsScreen> {
               TextButton(
                 key: const Key('reservations-more-retry'),
                 onPressed: list.loadMore,
-                child: const Text(JovxPointsStoreStrings.moreFailed),
+                child: Text(JovxPointsStoreStrings.moreFailed),
               )
             else if (list.hasMore)
               TextButton(
                 key: const Key('reservations-more'),
                 onPressed: list.loadMore,
-                child: const Text(JovxPointsStoreStrings.loadMore),
+                child: Text(JovxPointsStoreStrings.loadMore),
               ),
           ],
         ],

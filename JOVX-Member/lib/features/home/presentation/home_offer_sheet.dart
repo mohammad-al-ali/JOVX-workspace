@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_l10n.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/design/jovx_button_styles.dart';
@@ -42,7 +43,7 @@ Future<void> showHomeOfferSheet(
     borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
   ),
   builder: (_) => Directionality(
-    textDirection: TextDirection.rtl,
+    textDirection: jovxTextDirection,
     child: HomeOfferSheet(
       offer: offer,
       onGetIt: onGetIt,
@@ -111,7 +112,7 @@ class HomeOfferSheet extends StatelessWidget {
                               ltr: true,
                             ),
                           if (offer.outOfStock)
-                            const ProductBadge.outOfStock(
+                            ProductBadge.outOfStock(
                               key: Key('offer-sheet-out-of-stock'),
                             ),
                         ],
@@ -152,7 +153,7 @@ class HomeOfferSheet extends StatelessWidget {
             key: getItKey,
             onPressed: () => onGetIt!(context),
             style: JovxButtonStyles.primary,
-            child: const Text(
+            child: Text(
               JovxProductStrings.getIt,
               textAlign: TextAlign.center,
             ),

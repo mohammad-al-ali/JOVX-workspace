@@ -1,46 +1,48 @@
+import 'jovx_l10n.dart';
+
 /// Texts of membership renewal (owner decisions 2026-12-13), Arabic (RTL).
 abstract final class JovxRenewalStrings {
-  static const title = 'تجديد العضوية';
-  static const refresh = 'تحديث';
-  static const retry = 'إعادة المحاولة';
-  static const loadFailed = 'تعذر تحميل تفاصيل التجديد. حاول التحديث.';
-  static const confirmTitle = 'طلب تجديد العضوية؟';
-  static const confirmSend = 'إرسال الطلب';
-  static const back = 'رجوع';
-  static const keepsDays = 'تُحفظ أيامك المتبقية ورقم عضويتك. إذا انتهت العضوية تبدأ المدة من اعتماد التجديد.';
-  static const noAutomaticCharge = 'إرسال الطلب لا يمدد العضوية ولا يخصم مبلغًا تلقائيًا.';
-  static const pending = 'طلبك بانتظار التحصيل واعتماد الإدارة';
-  static const approved = 'تم اعتماد التجديد';
-  static const rejected = 'لم يُعتمد طلب التجديد';
-  static const request = 'طلب تجديد العضوية';
-  static const requestAgain = 'طلب تجديد جديد';
-  static const sending = 'جارٍ الإرسال…';
-  static const unavailable = 'التجديد غير متاح لهذه العضوية حاليًا. تواصل مع خدمة العملاء.';
-  static const support = 'التواصل مع خدمة العملاء';
-  static const contactOnWhatsApp = 'تواصل عبر واتساب';
+  static String get title => jovxL10n.renewalTitle;
+  static String get refresh => jovxL10n.renewalRefresh;
+  static String get retry => jovxL10n.commonRetry;
+  static String get loadFailed => jovxL10n.renewalLoadFailed;
+  static String get confirmTitle => jovxL10n.renewalConfirmTitle;
+  static String get confirmSend => jovxL10n.renewalConfirmSend;
+  static String get back => jovxL10n.commonBack;
+  static String get keepsDays => jovxL10n.renewalKeepsDays;
+  static String get noAutomaticCharge => jovxL10n.renewalNoAutomaticCharge;
+  static String get pending => jovxL10n.renewalPending;
+  static String get approved => jovxL10n.renewalApproved;
+  static String get rejected => jovxL10n.renewalRejected;
+  static String get request => jovxL10n.renewalRequest;
+  static String get requestAgain => jovxL10n.renewalRequestAgain;
+  static String get sending => jovxL10n.renewalSending;
+  static String get unavailable => jovxL10n.renewalUnavailable;
+  static String get support => jovxL10n.renewalSupport;
+  static String get contactOnWhatsApp => jovxL10n.renewalContactOnWhatsApp;
 
   static String months(int count) => switch (count) {
-        1 => 'شهر إضافي',
-        2 => 'شهران إضافيان',
-        <= 10 => '$count أشهر إضافية',
-        _ => '$count شهراً إضافياً',
+        1 => jovxL10n.renewalMonths1,
+        2 => jovxL10n.renewalMonths2,
+        <= 10 => jovxL10n.renewalMonths10(count),
+        _ => jovxL10n.renewalMonthsOther(count),
       };
-  static String price(String amount) => 'قيمة التجديد: $amount';
-  static String currentEnd(String date) => 'الانتهاء الحالي: $date';
-  static String previewEnd(String date) => 'الانتهاء المتوقع عند الاعتماد اليوم: $date';
-  static String approvedEnd(String date) => 'الانتهاء المعتمد: $date';
+  static String price(String amount) => jovxL10n.renewalPrice(amount);
+  static String currentEnd(String date) => jovxL10n.renewalCurrentEnd(date);
+  static String previewEnd(String date) => jovxL10n.renewalPreviewEnd(date);
+  static String approvedEnd(String date) => jovxL10n.renewalApprovedEnd(date);
   static String confirmBody(String months, String price) =>
-      '$months مقابل $price.\nيبدأ التجديد بعد اعتماد الإدارة والتحصيل، مع حفظ الأيام المتبقية.';
+      jovxL10n.renewalConfirmBody(months, price);
   static String whatsAppUnavailable(String phone) =>
-      'تعذر فتح واتساب. تواصل مع موظف التجديد على الرقم $phone';
+      jovxL10n.renewalWhatsAppUnavailable(phone);
 
   static String error(String code) => switch (code) {
-        'FORBIDDEN' => 'التجديد متاح لصاحب العضوية الأساسية فقط.',
-        'MEMBER_NOT_FOUND' => 'لا يمكن تجديد العضوية بحالتها الحالية. تواصل مع الإدارة.',
-        'RENEWAL_QUOTE_CHANGED' => 'تغيّرت بيانات العضوية أو السعر. حدّث الصفحة وراجع التفاصيل مجددًا.',
-        'PLAN_UNAVAILABLE' => 'خطة التجديد غير متاحة حاليًا.',
-        'AUTH_REQUIRED' || 'INVALID_SESSION' => 'سجّل الدخول مجددًا لمتابعة التجديد.',
-        _ => 'تعذر تأكيد النتيجة. حدّث الصفحة قبل إعادة المحاولة؛ الطلب المكرر لا يضيف مدة جديدة.',
+        'FORBIDDEN' => jovxL10n.renewalErrorForbidden,
+        'MEMBER_NOT_FOUND' => jovxL10n.renewalErrorMemberNotFound,
+        'RENEWAL_QUOTE_CHANGED' => jovxL10n.renewalErrorRenewalQuoteChanged,
+        'PLAN_UNAVAILABLE' => jovxL10n.renewalErrorPlanUnavailable,
+        'AUTH_REQUIRED' || 'INVALID_SESSION' => jovxL10n.renewalErrorAuthRequired,
+        _ => jovxL10n.renewalErrorOther,
       };
 
   /// The ready message the member sends to the staff member who renews.
@@ -50,9 +52,5 @@ abstract final class JovxRenewalStrings {
     required String phone,
     required String expiresAt,
   }) =>
-      'مرحباً، أرغب بتجديد عضويتي في JOVX.\n'
-      'الاسم: $name\n'
-      'رقم العضوية: $memberNumber\n'
-      'رقم الهاتف: $phone\n'
-      'تاريخ انتهاء العضوية: $expiresAt';
+      jovxL10n.renewalMessage(name, memberNumber, phone, expiresAt);
 }

@@ -35,25 +35,28 @@ class JovxScannerView extends StatefulWidget {
     super.key,
     required this.onCode,
     required this.hint,
-    this.subHint = JovxScanStrings.readsByItself,
+    String? subHint,
     this.formats = const [],
     this.frame = JovxScanFrame.card,
-    this.unavailableHint = JovxScanStrings.permissionHint,
+    String? unavailableHint,
     this.notice,
     this.footer,
-  });
+  }) : _subHint = subHint,
+       _unavailableHint = unavailableHint;
 
   /// Called with each code read. True when it is taken: the phone then buzzes.
   final bool Function(String code) onCode;
   final String hint;
-  final String subHint;
+  final String? _subHint;
+  String get subHint => _subHint ?? JovxScanStrings.readsByItself;
 
   /// The kinds to read; empty reads every kind.
   final List<BarcodeFormat> formats;
   final JovxScanFrame frame;
 
   /// What to do when the camera cannot be opened.
-  final String unavailableHint;
+  final String? _unavailableHint;
+  String get unavailableHint => _unavailableHint ?? JovxScanStrings.permissionHint;
 
   /// A problem with the last code, shown above the hint.
   final String? notice;

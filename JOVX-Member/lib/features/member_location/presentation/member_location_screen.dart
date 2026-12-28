@@ -83,7 +83,7 @@ class _MemberLocationScreenState extends State<MemberLocationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const JovxMemberBar(title: JovxMemberLocationStrings.title),
+      appBar: JovxMemberBar(title: JovxMemberLocationStrings.title),
       body: ListenableBuilder(
         listenable: controller,
         builder: (context, _) {
@@ -175,7 +175,7 @@ class _MemberLocationScreenState extends State<MemberLocationScreen> {
             style: OutlinedButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
             onPressed: controller.busy ? null : _delete,
             icon: const Icon(Icons.delete_outline),
-            label: const Text(JovxMemberLocationStrings.delete),
+            label: Text(JovxMemberLocationStrings.delete),
           ),
         ),
       ],

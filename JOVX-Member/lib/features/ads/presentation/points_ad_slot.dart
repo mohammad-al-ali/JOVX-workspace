@@ -106,7 +106,7 @@ class _PointsAdSlotState extends State<PointsAdSlot> {
                 : FilledButton(
                     key: PointsAdSlot.buttonKey,
                     onPressed: _getCard,
-                    child: const Text(JovxGetCardStrings.button),
+                    child: Text(JovxGetCardStrings.button),
                   ),
           ),
       ],

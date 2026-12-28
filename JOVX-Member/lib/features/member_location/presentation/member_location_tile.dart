@@ -43,7 +43,7 @@ class _MemberLocationTileState extends State<MemberLocationTile> {
       builder: (context, _) => ListTile(
         key: const Key('member-location-row'),
         leading: widget.leading,
-        title: const Text(JovxMemberLocationStrings.title),
+        title: Text(JovxMemberLocationStrings.title),
         subtitle: Text(memberLocationSummary(controller)),
         trailing: const Icon(Icons.chevron_right, color: JovxColors.emerald),
         onTap: () => Navigator.push(

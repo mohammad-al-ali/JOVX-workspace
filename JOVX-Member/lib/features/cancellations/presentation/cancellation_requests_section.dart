@@ -52,7 +52,7 @@ class CancellationRequestsSection extends StatelessWidget {
               Card(
                 child: ListTile(
                   title: Text(error, style: const TextStyle(color: JovxColors.error)),
-                  trailing: TextButton(onPressed: controller.load, child: const Text(_S.retry)),
+                  trailing: TextButton(onPressed: controller.load, child: Text(_S.retry)),
                 ),
               ),
             for (final item in controller.items)
@@ -129,7 +129,7 @@ class _RequestCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: JovxSpacing.xs),
-            const Text(_S.explanation),
+            Text(_S.explanation),
             const Divider(),
             Text(item.storeName, style: const TextStyle(fontWeight: FontWeight.w700)),
             for (final line in item.lines) _row('${line.name} × ${line.quantity}', _money(line.net)),
@@ -153,14 +153,14 @@ class _RequestCard extends StatelessWidget {
               key: Key('cancellation-accept-${item.id}'),
               style: JovxButtonStyles.destructive,
               onPressed: busy ? null : onAccept,
-              child: const Text(_S.accept),
+              child: Text(_S.accept),
             ),
             const SizedBox(height: JovxSpacing.xs),
             OutlinedButton(
               key: Key('cancellation-reject-${item.id}'),
               style: JovxButtonStyles.secondary,
               onPressed: busy ? null : onReject,
-              child: const Text(_S.reject),
+              child: Text(_S.reject),
             ),
           ],
         ),

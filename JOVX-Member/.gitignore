@@ -16,3 +16,6 @@ local.properties
 
 # Kotlin compiler session files
 android/.kotlin/
+
+# Generated from lib/l10n/*.arb by flutter pub get.
+lib/l10n/generated/

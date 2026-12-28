@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_l10n.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:jovx_image_upload/jovx_image_upload.dart';
@@ -61,9 +62,9 @@ class PartnerStoreLogoCard extends StatelessWidget {
                 ),
               ),
               if (logo.status == PartnerLogoStatus.pending)
-                const JovxStatusPill(label: JovxPartnerStoreStrings.logoPendingPill, kind: JovxStatusKind.gold, fontSize: 11),
+                JovxStatusPill(label: JovxPartnerStoreStrings.logoPendingPill, kind: JovxStatusKind.gold, fontSize: 11),
               if (logo.status == PartnerLogoStatus.rejected)
-                const JovxStatusPill(label: JovxPartnerStoreStrings.logoRejectedPill, kind: JovxStatusKind.danger, fontSize: 11),
+                JovxStatusPill(label: JovxPartnerStoreStrings.logoRejectedPill, kind: JovxStatusKind.danger, fontSize: 11),
             ],
           ),
           const SizedBox(height: 12),
@@ -120,7 +121,7 @@ class PartnerStoreLogoCard extends StatelessWidget {
                   key: const Key('store-logo-remove'),
                   onPressed: onRemove,
                   style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46), foregroundColor: JovxColors.error),
-                  child: const Text(JovxPartnerStoreStrings.logoRemove),
+                  child: Text(JovxPartnerStoreStrings.logoRemove),
                 ),
               ],
             ],
@@ -174,16 +175,16 @@ Future<void> removeStoreLogo(BuildContext context, PartnerStoreController contro
   final ok = await showDialog<bool>(
     context: context,
     builder: (c) => Directionality(
-      textDirection: TextDirection.rtl,
+      textDirection: jovxTextDirection,
       child: AlertDialog(
-        title: const Text(JovxPartnerStoreStrings.logoRemoveTitle),
+        title: Text(JovxPartnerStoreStrings.logoRemoveTitle),
         content: Text(body),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text(JovxPartnerStoreStrings.cancel)),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(JovxPartnerStoreStrings.cancel)),
           TextButton(
             key: const Key('store-logo-confirm'),
             onPressed: () => Navigator.pop(c, true),
-            child: const Text(JovxPartnerStoreStrings.logoConfirm),
+            child: Text(JovxPartnerStoreStrings.logoConfirm),
           ),
         ],
       ),

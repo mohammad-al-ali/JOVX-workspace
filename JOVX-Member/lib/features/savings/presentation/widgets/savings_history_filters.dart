@@ -330,13 +330,13 @@ class _FilterSheetState extends State<_FilterSheet> {
                   onPressed: () => setState(
                     () => draft = SavingsHistoryQuery(text: draft.text),
                   ),
-                  child: const Text(_S.clearAll),
+                  child: Text(_S.clearAll),
                 ),
                 const Spacer(),
                 FilledButton(
                   key: const Key('savings-filter-apply'),
                   onPressed: () => Navigator.pop(context, draft),
-                  child: const Text(_S.apply),
+                  child: Text(_S.apply),
                 ),
               ],
             ),

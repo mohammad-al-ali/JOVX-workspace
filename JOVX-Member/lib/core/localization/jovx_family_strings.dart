@@ -1,145 +1,147 @@
+import 'jovx_l10n.dart';
+
 /// Texts of the family screens and the family part of the card screen (Arabic, RTL).
 abstract final class JovxFamilyStrings {
-  static const title = 'العائلة';
+  static String get title => jovxL10n.familyTitle;
 
   // The account page of a family account (its own details are on the family page).
-  static const accountPrivacyTitle = 'الخصوصية والشروط';
-  static const accountPrivacySubtitle = 'سياسة الخصوصية وشروط الاستخدام';
-  static const refresh = 'تحديث';
-  static const back = 'رجوع';
-  static const retry = 'إعادة المحاولة';
-  static const cancel = 'إلغاء';
-  static const loadFailed = 'تعذر تحميل بيانات العائلة.';
-  static const loadCardFailed = 'تعذر تحميل أفراد العائلة.';
-  static const cardSessionEnded = 'تعذر تحميل العائلة لأن الجلسة انتهت.';
-  static const cardConnection = 'تعذر تحميل العائلة بسبب الاتصال.';
+  static String get accountPrivacyTitle => jovxL10n.familyAccountPrivacyTitle;
+  static String get accountPrivacySubtitle => jovxL10n.familyAccountPrivacySubtitle;
+  static String get refresh => jovxL10n.familyRefresh;
+  static String get back => jovxL10n.commonBack;
+  static String get retry => jovxL10n.commonRetry;
+  static String get cancel => jovxL10n.commonCancel;
+  static String get loadFailed => jovxL10n.familyLoadFailed;
+  static String get loadCardFailed => jovxL10n.familyLoadCardFailed;
+  static String get cardSessionEnded => jovxL10n.familyCardSessionEnded;
+  static String get cardConnection => jovxL10n.familyCardConnection;
 
-  static const walletTitleHolder = 'محفظة العائلة';
-  static const familySavings = 'توفير العائلة';
-  static const familyPoints = 'رصيد النقاط';
+  static String get walletTitleHolder => jovxL10n.familyWalletTitleHolder;
+  static String get familySavings => jovxL10n.familySavings;
+  static String get familyPoints => jovxL10n.familyPoints;
 
-  static String seatsUsed(int used, int slots) => '$used من $slots مقاعد مستخدمة';
+  static String seatsUsed(int used, int slots) => jovxL10n.familySeatsUsed(used, slots);
 
   /// The seats line above the holder's list: how many are taken and how many are left.
   static String seatsLeft(int used, int slots) =>
-      used >= slots ? '$used من $slots مقاعد' : '$used من $slots مقاعد · بقي ${slots - used}';
-  static String money(String amount) => '$amount ل.س';
+      used >= slots ? jovxL10n.familySeatsLeft(used, slots) : jovxL10n.familySeatsLeftSummary(used, slots, slots - used);
+  static String money(String amount) => jovxL10n.familyMoney(amount);
 
-  static const membersTitle = 'أفراد العائلة';
-  static const membersNote =
-      'كل فرد يدخل بحسابه الخاص ويشتري برمزه الخاص على بطاقتك. التوفير والنقاط تعود للمحفظة الأساسية.';
-  static const emptyBody = 'أنشئ حساباً لكل فرد من عائلتك ليستفيد من عضويتك.';
-  static const add = 'إضافة فرد للعائلة';
-  static const freeSeat = 'مقعد متاح في خطتك';
-  static const seatsFull = 'اكتملت كل مقاعد العائلة في خطتك.';
-  static const noSeats = 'خطتك الحالية لا تتضمن مقاعد للعائلة.';
+  static String get membersTitle => jovxL10n.familyMembersTitle;
+  static String get membersNote =>
+      jovxL10n.familyMembersNote;
+  static String get emptyBody => jovxL10n.familyEmptyBody;
+  static String get add => jovxL10n.familyAdd;
+  static String get freeSeat => jovxL10n.familyFreeSeat;
+  static String get seatsFull => jovxL10n.familySeatsFull;
+  static String get noSeats => jovxL10n.familyNoSeats;
   /// The link of the card tab's family card: opens the family page.
-  static const cardSettings = 'إعدادات';
+  static String get cardSettings => jovxL10n.familyCardSettings;
 
   /// The badge of a member on the card tab: every listed account can sign in.
-  static const memberActive = 'مفعل';
+  static String get memberActive => jovxL10n.familyMemberActive;
 
   /// The unit next to a member's points under his name.
-  static const pointsUnit = 'نقاط';
-  static const cardEmptyHolder = 'أضف أفراد عائلتك للاستفادة من العضوية المشتركة.';
-  static const memberDefaultName = 'فرد العائلة';
-  static String addedOn(String date) => 'أُضيف في $date';
-  static const resetPin = 'تغيير الرمز';
-  static const remove = 'إزالة';
-  static const pinChanged = 'تم تغيير رمز الدخول.';
+  static String get pointsUnit => jovxL10n.familyPointsUnit;
+  static String get cardEmptyHolder => jovxL10n.familyCardEmptyHolder;
+  static String get memberDefaultName => jovxL10n.familyMemberDefaultName;
+  static String addedOn(String date) => jovxL10n.familyAddedOn(date);
+  static String get resetPin => jovxL10n.familyResetPin;
+  static String get remove => jovxL10n.familyRemove;
+  static String get pinChanged => jovxL10n.familyPinChanged;
 
-  static const removeAction = 'إزالة الفرد';
-  static String removeTitle(String name) => 'إزالة $name من العائلة؟';
-  static const removeBody =
-      'سيُغلق حسابه ويُحرَّر رقم هاتفه ومقعده، ولن يتمكن من الدخول أو الشراء ببطاقتك بعد الآن.';
-  static const removed = 'تمت إزالة الفرد.';
+  static String get removeAction => jovxL10n.familyRemoveAction;
+  static String removeTitle(String name) => jovxL10n.familyRemoveTitle(name);
+  static String get removeBody =>
+      jovxL10n.familyRemoveBody;
+  static String get removed => jovxL10n.familyRemoved;
 
-  static const addTitle = 'إضافة فرد من العائلة';
-  static const addIntro = 'أنت تختار رمز الدخول وتسلّمه للفرد مع رقم هاتفه.';
-  static const name = 'الاسم';
-  static const phone = 'رقم الهاتف';
+  static String get addTitle => jovxL10n.familyAddTitle;
+  static String get addIntro => jovxL10n.familyAddIntro;
+  static String get name => jovxL10n.familyName;
+  static String get phone => jovxL10n.familyPhone;
   static const phoneExample = '0987 654 321';
 
   /// The `+963` is isolated left to right so the plus stays in front of it.
-  static const phoneHelp = 'يُقبل مع \u2066+963\u2069 أو مع الصفر أو بدونهما.';
-  static const pin = 'رمز الدخول (6 أرقام)';
-  static const showPin = 'إظهار الرمز';
-  static const hidePin = 'إخفاء الرمز';
-  static const create = 'إنشاء الحساب';
-  static const creating = 'جارٍ إنشاء الحساب…';
-  static const creatingNote = 'لا تغلق الصفحة حتى يكتمل الإنشاء.';
-  static const resetTitle = 'رمز دخول جديد';
-  static const resetNote = 'يُسجَّل خروج الفرد من أجهزته، ويدخل بعدها بالرمز الجديد.';
-  static const save = 'حفظ';
-  static const saving = 'جارٍ الحفظ…';
-  static const fillAll = 'أكمل الاسم والهاتف ورمز الدخول المكوّن من 6 أرقام.';
-  static const nameRequired = 'اكتب اسم الفرد.';
-  static const phoneRequired = 'اكتب رقم هاتف الفرد.';
-  static const pinInvalid = 'رمز الدخول يجب أن يكون 6 أرقام.';
+  static String get phoneHelp => jovxL10n.familyPhoneHelp;
+  static String get pin => jovxL10n.familyPin;
+  static String get showPin => jovxL10n.familyShowPin;
+  static String get hidePin => jovxL10n.familyHidePin;
+  static String get create => jovxL10n.familyCreate;
+  static String get creating => jovxL10n.familyCreating;
+  static String get creatingNote => jovxL10n.familyCreatingNote;
+  static String get resetTitle => jovxL10n.familyResetTitle;
+  static String get resetNote => jovxL10n.familyResetNote;
+  static String get save => jovxL10n.familySave;
+  static String get saving => jovxL10n.familySaving;
+  static String get fillAll => jovxL10n.familyFillAll;
+  static String get nameRequired => jovxL10n.familyNameRequired;
+  static String get phoneRequired => jovxL10n.familyPhoneRequired;
+  static String get pinInvalid => jovxL10n.familyPinInvalid;
 
-  static String createdTitle(String name) => 'تم إنشاء حساب $name';
-  static const createdPhone = 'رقم الدخول';
-  static const createdPin = 'رمز الدخول';
-  static const createdNote =
-      'سلّم الفرد الرقم والرمز، ويدخل من شاشة الدخول عبر «دخول فرد العائلة». لن يظهر الرمز مرة أخرى بعد إغلاق هذه الشاشة.';
-  static const done = 'تم';
+  static String createdTitle(String name) => jovxL10n.familyCreatedTitle(name);
+  static String get createdPhone => jovxL10n.familyCreatedPhone;
+  static String get createdPin => jovxL10n.familyCreatedPin;
+  static String get createdNote =>
+      jovxL10n.familyCreatedNote;
+  static String get done => jovxL10n.familyDone;
 
   // What a family member (not the card holder) may not do: the shared sheet
   // «لصاحب البطاقة فقط», his profile, points, card tab and Home.
-  static const holderOnlyTitle = 'لصاحب البطاقة فقط';
-  static const holderOnlyBody =
-      'هذه الميزة متاحة لصاحب البطاقة وحده. تستطيع تصفّح الشركاء والمتجر والعروض كما تشاء.';
-  static const holderOnlyClose = 'حسناً';
+  static String get holderOnlyTitle => jovxL10n.familyHolderOnlyTitle;
+  static String get holderOnlyBody =>
+      jovxL10n.familyHolderOnlyBody;
+  static String get holderOnlyClose => jovxL10n.familyHolderOnlyClose;
 
   /// The one sentence beside the family member's own points on every screen
   /// (Home, «حسابي», the points page, the points store).
-  static const pointsGoToHolder = 'نقاطك تذهب لصاحب البطاقة';
+  static String get pointsGoToHolder => jovxL10n.familyPointsGoToHolder;
 
   /// The «النقاط والمكافآت» row of «حسابي» for the family member.
-  static const pointsRowSubtitle = 'نقاطك من مشترياتك';
+  static String get pointsRowSubtitle => jovxL10n.familyPointsRowSubtitle;
 
   /// The profile row that deletes the account (the holder's, locked here).
-  static const deleteAccountRow = 'حذف الحساب والبيانات';
+  static String get deleteAccountRow => jovxL10n.familyDeleteAccountRow;
 
   /// Under the family member's name on his card.
-  static String cardUnderFamily(String holderName) => 'ضمن عائلة $holderName';
-  static const cardUnderFamilyFallback = 'ضمن عائلة صاحب البطاقة';
+  static String cardUnderFamily(String holderName) => jovxL10n.familyCardUnderFamily(holderName);
+  static String get cardUnderFamilyFallback => jovxL10n.familyCardUnderFamilyFallback;
 
   /// The family member's card tab when the holder's term has ended.
-  static const holderMembershipEnded = 'انتهت عضوية صاحب البطاقة، يجب التجديد';
+  static String get holderMembershipEnded => jovxL10n.familyHolderMembershipEnded;
 
   /// The Arabic text for a server failure code.
   static String error(String code) {
     switch (code) {
       case 'AUTH_REQUIRED':
       case 'INVALID_SESSION':
-        return 'انتهت جلسة الدخول.';
+        return jovxL10n.familyError;
       case 'FAMILY_SLOTS_FULL':
-        return 'اكتملت جميع مقاعد العائلة.';
+        return jovxL10n.familyErrorSeatsFull;
       case 'MEMBERSHIP_EXPIRED':
-        return 'انتهت عضويتك. جدّد العضوية لإضافة أفراد.';
+        return jovxL10n.familyErrorMembershipExpired;
       case 'PHONE_ALREADY_REGISTERED':
-        return 'رقم الهاتف مسجل مسبقاً في JOVX.';
+        return jovxL10n.familyErrorPhoneRegistered;
       case 'INVALID_PHONE_NUMBER':
-        return 'رقم الهاتف غير صحيح.';
+        return jovxL10n.familyErrorPhoneInvalid;
       case 'INVALID_REQUEST':
         return fillAll;
       case 'PIN_TOO_WEAK':
-        return 'اختر رمزاً أقوى وتجنّب الأرقام المتكررة أو المتسلسلة.';
+        return jovxL10n.familyErrorWeakPin;
       case 'REQUEST_ID_REUSED':
-        return 'تعذر إكمال الطلب. حاول مرة أخرى.';
+        return jovxL10n.familyErrorRequestFailed;
       case 'BUSY':
-        return 'عملية أخرى قيد التنفيذ. انتظر لحظة.';
+        return jovxL10n.familyErrorBusy;
       case 'RATE_LIMITED':
-        return 'محاولات كثيرة. حاول لاحقاً.';
+        return jovxL10n.familyErrorTooManyAttempts;
       case 'FAMILY_ACCOUNT_NOT_FOUND':
-        return 'هذا الفرد غير موجود أو أُزيل سابقاً.';
+        return jovxL10n.familyErrorMemberGone;
       case 'NETWORK_TIMEOUT':
-        return 'الاتصال بطيء. حاول مرة أخرى.';
+        return jovxL10n.errorSlowConnection;
       case 'NETWORK_ERROR':
-        return 'تعذر الاتصال بالسيرفر.';
+        return jovxL10n.familyErrorUnreachable;
       default:
-        return 'تعذر إكمال عملية العائلة.';
+        return jovxL10n.familyErrorActionFailed;
     }
   }
 }

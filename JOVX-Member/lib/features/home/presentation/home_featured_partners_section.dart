@@ -9,6 +9,7 @@ import '../../partners/presentation/partner_favourites_controller.dart';
 import 'home_featured_partners_controller.dart';
 import 'home_snap_strip.dart';
 import 'home_v3_widgets.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 /// "Featured partners" on Home: the partners the server picks (up to three
 /// gold partners, taking turns each day), in its order, as a strip swiped card
@@ -63,7 +64,7 @@ class HomeFeaturedPartnersSection extends StatelessWidget {
         children: [
           const SizedBox(height: 22),
           HomeV3SectionTitle(
-            title: 'شركاء مميزون',
+            title: jovxL10n.homeFeaturedPartners,
             icon: Icons.workspace_premium_outlined,
             trailing: HomeSeeAllLink(
               key: const Key('home-featured-all'),

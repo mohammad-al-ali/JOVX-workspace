@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_l10n.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/design/jovx_colors.dart';
@@ -26,7 +27,7 @@ Future<int?> showPartnerWalletRequestSheet(
   backgroundColor: Colors.white,
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
   builder: (_) => Directionality(
-    textDirection: TextDirection.rtl,
+    textDirection: jovxTextDirection,
     child: PartnerWalletRequestSheet(controller: controller, wallet: wallet, kind: kind),
   ),
 );
@@ -206,7 +207,7 @@ class _PartnerWalletRequestSheetState extends State<PartnerWalletRequestSheet> {
               ),
             TextButton(
               onPressed: _busy ? null : () => Navigator.pop(context),
-              child: const Text(JovxPartnerWalletStrings.cancel),
+              child: Text(JovxPartnerWalletStrings.cancel),
             ),
           ],
         ),

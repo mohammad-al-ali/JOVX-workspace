@@ -32,18 +32,19 @@ class PartnersLoadingCard extends StatelessWidget {
 }
 
 class PartnersErrorCard extends StatelessWidget {
-  final String title;
+  final String? _title;
+  String get title => _title ?? JovxPartnersPageStrings.loadFailedTitle;
   final String message;
   final bool loading;
   final VoidCallback onRetry;
 
   const PartnersErrorCard({
     super.key,
-    this.title = JovxPartnersPageStrings.loadFailedTitle,
+    String? title,
     required this.message,
     required this.loading,
     required this.onRetry,
-  });
+  }) : _title = title;
 
   @override
   Widget build(BuildContext context) {

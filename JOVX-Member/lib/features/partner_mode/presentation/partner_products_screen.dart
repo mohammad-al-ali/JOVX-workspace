@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_l10n.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/design/jovx_colors.dart';
@@ -92,7 +93,7 @@ class _PartnerProductsScreenState extends State<PartnerProductsScreen> {
     final message = await Navigator.of(context).push<String>(
       MaterialPageRoute(
         builder: (_) => Directionality(
-          textDirection: TextDirection.rtl,
+          textDirection: jovxTextDirection,
           child: PartnerProductFormScreen(
             controller: controller,
             product: product,
@@ -108,7 +109,7 @@ class _PartnerProductsScreenState extends State<PartnerProductsScreen> {
     final value = await showDialog<int>(
       context: context,
       builder: (_) => Directionality(
-        textDirection: TextDirection.rtl,
+        textDirection: jovxTextDirection,
         child: _StockDialog(initial: p.stock ?? 0),
       ),
     );
@@ -123,20 +124,20 @@ class _PartnerProductsScreenState extends State<PartnerProductsScreen> {
     final yes = await showDialog<bool>(
       context: context,
       builder: (c) => Directionality(
-        textDirection: TextDirection.rtl,
+        textDirection: jovxTextDirection,
         child: AlertDialog(
-          title: const Text(JovxPartnerCatalogStrings.deleteTitle),
+          title: Text(JovxPartnerCatalogStrings.deleteTitle),
           content: Text(JovxPartnerCatalogStrings.deleteBody(p.name)),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(c, false),
-              child: const Text(JovxPartnerCatalogStrings.cancel),
+              child: Text(JovxPartnerCatalogStrings.cancel),
             ),
             FilledButton(
               key: const Key('delete-confirm'),
               style: FilledButton.styleFrom(backgroundColor: JovxColors.error),
               onPressed: () => Navigator.pop(c, true),
-              child: const Text(JovxPartnerCatalogStrings.delete),
+              child: Text(JovxPartnerCatalogStrings.delete),
             ),
           ],
         ),
@@ -182,7 +183,7 @@ class _PartnerProductsScreenState extends State<PartnerProductsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const JovxBrandLabel(JovxPartnerCatalogStrings.title),
+                    JovxBrandLabel(JovxPartnerCatalogStrings.title),
                     const SizedBox(height: 6),
                     if (data != null)
                       JovxBrandAmount(
@@ -199,7 +200,7 @@ class _PartnerProductsScreenState extends State<PartnerProductsScreen> {
                         key: const Key('product-add'),
                         onPressed: _form,
                         icon: const Icon(Icons.add_rounded, size: 20),
-                        label: const Text(JovxPartnerCatalogStrings.add),
+                        label: Text(JovxPartnerCatalogStrings.add),
                         style: FilledButton.styleFrom(
                           backgroundColor: JovxColors.brandGold,
                           foregroundColor: JovxColors.evergreen,
@@ -241,18 +242,18 @@ class _PartnerProductsScreenState extends State<PartnerProductsScreen> {
                               ),
                             ),
                           if (store == null)
-                            const JovxEmptyState(
+                            JovxEmptyState(
                               icon: Icons.storefront_outlined,
                               title: JovxPartnerCatalogStrings.noStore,
                             )
                           else if (data.products.isEmpty)
-                            const JovxEmptyState(
+                            JovxEmptyState(
                               icon: Icons.inventory_2_outlined,
                               title: JovxPartnerCatalogStrings.empty,
                               subtitle: JovxPartnerCatalogStrings.emptyHint,
                             )
                           else if (visible.isEmpty)
-                            const JovxEmptyState(
+                            JovxEmptyState(
                               key: Key('products-filter-empty'),
                               icon: Icons.filter_list_off_rounded,
                               title: JovxPartnerCatalogStrings.emptyFilter,
@@ -481,7 +482,7 @@ class _ProductCard extends StatelessWidget {
                         key: ValueKey('product-edit-${p.id}'),
                         onPressed: onEdit,
                         icon: const Icon(Icons.edit_outlined, size: 18),
-                        label: const Text(JovxPartnerCatalogStrings.edit),
+                        label: Text(JovxPartnerCatalogStrings.edit),
                       ),
                       if (p.stockTracked)
                         TextButton.icon(
@@ -525,7 +526,7 @@ class _ProductCard extends StatelessWidget {
                 PopupMenuButton<String>(
                   key: ValueKey('product-menu-${p.id}'),
                   onSelected: (_) => onDelete(),
-                  itemBuilder: (_) => const [
+                  itemBuilder: (_) => [
                     PopupMenuItem(
                       value: 'delete',
                       child: Text(JovxPartnerCatalogStrings.delete),
@@ -561,7 +562,7 @@ class _StockDialogState extends State<_StockDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text(JovxPartnerCatalogStrings.stockTitle),
+    title: Text(JovxPartnerCatalogStrings.stockTitle),
     content: TextField(
       key: const Key('stock-field'),
       controller: _field,
@@ -569,7 +570,7 @@ class _StockDialogState extends State<_StockDialog> {
       keyboardType: TextInputType.number,
       inputFormatters: [const JovxDigitsInputFormatter()],
       textDirection: TextDirection.ltr,
-      decoration: const InputDecoration(
+      decoration: InputDecoration(
         helperText: JovxPartnerCatalogStrings.stockHelp,
         helperMaxLines: 2,
       ),
@@ -577,7 +578,7 @@ class _StockDialogState extends State<_StockDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text(JovxPartnerCatalogStrings.cancel),
+        child: Text(JovxPartnerCatalogStrings.cancel),
       ),
       FilledButton(
         key: const Key('stock-save'),
@@ -585,7 +586,7 @@ class _StockDialogState extends State<_StockDialog> {
           final n = int.tryParse(_field.text.trim());
           if (n != null && n <= 1000000) Navigator.pop(context, n);
         },
-        child: const Text(JovxPartnerCatalogStrings.save),
+        child: Text(JovxPartnerCatalogStrings.save),
       ),
     ],
   );

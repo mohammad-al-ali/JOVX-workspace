@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_l10n.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:jovx_scanner/jovx_scanner.dart';
@@ -66,7 +67,7 @@ class _PartnerSellScreenState extends State<PartnerSellScreen> {
     final receipt = await navigator.push<PartnerSaleItem>(
       MaterialPageRoute(
         builder: (_) => Directionality(
-          textDirection: TextDirection.rtl,
+          textDirection: jovxTextDirection,
           child: PartnerInvoiceScreen(
             repository: widget.repository,
             scan: scan,
@@ -82,7 +83,7 @@ class _PartnerSellScreenState extends State<PartnerSellScreen> {
     await navigator.pushReplacement(
       MaterialPageRoute(
         builder: (_) => Directionality(
-          textDirection: TextDirection.rtl,
+          textDirection: jovxTextDirection,
           child: PartnerReceiptScreen(repository: widget.repository, sale: receipt, justSold: true),
         ),
       ),
@@ -92,7 +93,7 @@ class _PartnerSellScreenState extends State<PartnerSellScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: JovxColors.softWhite,
-    appBar: const JovxMemberBar(title: JovxPartnerSalesStrings.startTitle),
+    appBar: JovxMemberBar(title: JovxPartnerSalesStrings.startTitle),
     body: ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {
@@ -114,9 +115,9 @@ class _PartnerSellScreenState extends State<PartnerSellScreen> {
 
   List<Widget> _content(PartnerSellContext c) {
     final active = c.activeStores;
-    if (!c.partnerActive) return const [_Notice(JovxPartnerSalesStrings.partnerInactive)];
-    if (active.isEmpty) return const [_Notice(JovxPartnerSalesStrings.noActiveStore)];
-    if (!c.canScan) return const [_Notice(JovxPartnerSalesStrings.noScanRight)];
+    if (!c.partnerActive) return [_Notice(JovxPartnerSalesStrings.partnerInactive)];
+    if (active.isEmpty) return [_Notice(JovxPartnerSalesStrings.noActiveStore)];
+    if (!c.canScan) return [_Notice(JovxPartnerSalesStrings.noScanRight)];
     final busy = _controller.scanning;
     return [
       Text(JovxPartnerSalesStrings.startIntro, style: JovxTypography.body.copyWith(color: JovxColors.gray)),
@@ -126,7 +127,7 @@ class _PartnerSellScreenState extends State<PartnerSellScreen> {
           key: const Key('sell-store'),
           initialValue: _controller.storeId,
           isExpanded: true,
-          decoration: const InputDecoration(labelText: JovxPartnerSalesStrings.storeLabel),
+          decoration: InputDecoration(labelText: JovxPartnerSalesStrings.storeLabel),
           items: [for (final s in active) DropdownMenuItem(value: s.id, child: Text(s.name, overflow: TextOverflow.ellipsis))],
           onChanged: busy ? null : (v) => v == null ? null : _controller.selectStore(v),
         )
@@ -141,11 +142,11 @@ class _PartnerSellScreenState extends State<PartnerSellScreen> {
           key: const Key('sell-scan'),
           onPressed: busy ? null : _scanWithCamera,
           icon: const Icon(Icons.qr_code_scanner_rounded, size: 28),
-          label: const Text(JovxPartnerSalesStrings.scanButton, style: TextStyle(fontSize: 17)),
+          label: Text(JovxPartnerSalesStrings.scanButton, style: TextStyle(fontSize: 17)),
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(64), backgroundColor: JovxColors.evergreen),
         ),
         const SizedBox(height: 18),
-        const Text(JovxPartnerSalesStrings.typeCodeLabel, textAlign: TextAlign.center),
+        Text(JovxPartnerSalesStrings.typeCodeLabel, textAlign: TextAlign.center),
         const SizedBox(height: 8),
       ],
       TextField(

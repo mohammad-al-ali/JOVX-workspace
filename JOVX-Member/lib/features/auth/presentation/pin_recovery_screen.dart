@@ -10,6 +10,7 @@ import '../data/auth_repository.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_spacing.dart';
 import '../../../core/utils/jovx_digits_input.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 class PinRecoveryScreen extends StatefulWidget {
   final String initialIdentifier;
@@ -108,7 +109,7 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
     final recovery = _normalizedRecoveryCode(recoveryCode.text);
 
     if (id.isEmpty) {
-      setState(() => error = 'أدخل رقم العضوية أو رقم الهاتف.');
+      setState(() => error = jovxL10n.pinRecoveryEnterIdentifier);
       identifierFocus.requestFocus();
       return;
     }
@@ -116,7 +117,7 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
     if (!RegExp(r'^RC-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$')
         .hasMatch(recovery)) {
       setState(() {
-        error = 'أدخل رمز الاسترداد بالصيغة RC-XXXX-XXXX-XXXX.';
+        error = jovxL10n.pinRecoveryCodeFormat;
       });
       recoveryFocus.requestFocus();
       return;
@@ -147,26 +148,26 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
     if (id.isEmpty || recovery.isEmpty) {
       setState(() {
         step = 0;
-        error = 'أدخل رقم العضوية أو الهاتف ورمز الاسترداد.';
+        error = jovxL10n.pinRecoveryEnterIdentifierAndCode;
       });
       return;
     }
 
     if (!RegExp(r'^\d{6}$').hasMatch(pin)) {
-      setState(() => error = 'رمز PIN الجديد يجب أن يكون 6 أرقام.');
+      setState(() => error = jovxL10n.pinRecoveryPinMustBeSix);
       newPinFocus.requestFocus();
       return;
     }
 
     if (pin != confirm) {
-      setState(() => error = 'تأكيد رمز PIN غير مطابق.');
+      setState(() => error = jovxL10n.pinRecoveryPinMismatch);
       confirmPinFocus.requestFocus();
       return;
     }
 
     if (_weakPin(pin)) {
       setState(() {
-        error = 'اختر رمز PIN أقوى وتجنب الأرقام المتكررة أو 123456.';
+        error = jovxL10n.pinRecoveryPinTooWeak;
       });
       newPinFocus.requestFocus();
       return;
@@ -195,7 +196,7 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
       }
       error = pinRecoveryErrorText(e);
     } catch (_) {
-      error = 'تعذر تغيير رمز PIN حالياً.';
+      error = jovxL10n.pinRecoveryChangeFailedNow;
     } finally {
       busy = false;
       if (mounted) setState(() {});
@@ -226,7 +227,7 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
         resizeToAvoidBottomInset: true,
         backgroundColor: JovxColors.softWhite,
         appBar: AppBar(
-          title: const Text('استرجاع رمز PIN'),
+          title: Text(jovxL10n.pinRecoveryTitle),
           backgroundColor: JovxColors.softWhite,
           surfaceTintColor: Colors.transparent,
         ),
@@ -288,12 +289,12 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
             ),
           ),
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'استعد حسابك بأمان',
+                  jovxL10n.pinRecoveryIntroTitle,
                   style: TextStyle(
                     color: JovxColors.ink,
                     fontSize: 17,
@@ -302,7 +303,7 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
                 ),
                 SizedBox(height: 4),
                 Text(
-                  'استخدم رمز الاسترداد الذي حفظته سابقًا لتعيين PIN جديد.',
+                  jovxL10n.pinRecoveryIntroBody,
                   style: TextStyle(
                     color: JovxColors.gray,
                     height: 1.45,
@@ -333,7 +334,7 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  isPinStep ? 'تعيين PIN جديد' : 'بيانات الاسترداد',
+                  isPinStep ? jovxL10n.pinRecoverySetNewPinStep : jovxL10n.pinRecoveryDataStep,
                   style: const TextStyle(
                     color: JovxColors.ink,
                     fontWeight: FontWeight.w700,
@@ -341,7 +342,7 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
                 ),
               ),
               Text(
-                isPinStep ? '2 من 2' : '1 من 2',
+                isPinStep ? jovxL10n.pinRecoveryStepTwo : jovxL10n.pinRecoveryStepOne,
                 style: const TextStyle(
                   color: JovxColors.gray,
                   fontSize: 12,
@@ -404,8 +405,8 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'أدخل بيانات الاسترداد',
+          Text(
+            jovxL10n.pinRecoveryDataTitle,
             style: TextStyle(
               color: JovxColors.ink,
               fontSize: 21,
@@ -413,8 +414,8 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'أدخل رقم العضوية أو الهاتف، ثم رمز الاسترداد المحفوظ لديك.',
+          Text(
+            jovxL10n.pinRecoveryDataBody,
             style: TextStyle(
               color: JovxColors.gray,
               height: 1.4,
@@ -429,8 +430,8 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
             textInputAction: TextInputAction.next,
             onSubmitted: (_) => recoveryFocus.requestFocus(),
             decoration: _inputDecoration(
-              label: 'رقم الهاتف أو العضوية',
-              hint: 'JVX-000001 أو 09xxxxxxxx',
+              label: jovxL10n.pinRecoveryIdentifierLabel,
+              hint: jovxL10n.pinRecoveryIdentifierHint,
               icon: Icons.person_outline_rounded,
             ),
           ),
@@ -446,7 +447,7 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => _continueToPin(),
             decoration: _inputDecoration(
-              label: 'رمز الاسترداد',
+              label: jovxL10n.pinRecoveryCodeLabel,
               hint: 'RC-XXXX-XXXX-XXXX',
               icon: Icons.key_rounded,
             ),
@@ -460,7 +461,7 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
             key: actionKey,
             onPressed: busy ? null : _continueToPin,
             icon: const Icon(Icons.arrow_back_rounded),
-            label: const Text('متابعة'),
+            label: Text(jovxL10n.commonContinue),
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(56),
               backgroundColor: JovxColors.evergreen,
@@ -471,8 +472,8 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
             ),
           ),
           const SizedBox(height: 9),
-          const Text(
-            'لن يتم تغيير رمز PIN في هذه الخطوة.',
+          Text(
+            jovxL10n.pinRecoveryNoChangeYet,
             textAlign: TextAlign.center,
             style: TextStyle(
               color: JovxColors.gray,
@@ -492,8 +493,8 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'اختر PIN جديد',
+          Text(
+            jovxL10n.pinRecoveryChoosePin,
             style: TextStyle(
               color: JovxColors.ink,
               fontSize: 21,
@@ -501,8 +502,8 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'استخدم 6 أرقام يصعب تخمينها. سيتم التحقق من بيانات الاسترداد عند تأكيد التغيير.',
+          Text(
+            jovxL10n.pinRecoveryChoosePinBody,
             style: TextStyle(
               color: JovxColors.gray,
               height: 1.4,
@@ -515,7 +516,7 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
               color: JovxColors.mintSoft,
               borderRadius: BorderRadius.circular(14),
             ),
-            child: const Row(
+            child: Row(
               children: [
                 Icon(
                   Icons.shield_outlined,
@@ -525,7 +526,7 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'سيُستبدل رمز الاسترداد القديم فقط بعد نجاح العملية.',
+                    jovxL10n.pinRecoveryOldCodeReplaced,
                     style: TextStyle(
                       color: JovxColors.evergreen,
                       fontSize: 12,
@@ -552,11 +553,11 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
             maxLength: 6,
             onSubmitted: (_) => confirmPinFocus.requestFocus(),
             decoration: _inputDecoration(
-              label: 'PIN الجديد',
+              label: jovxL10n.pinRecoveryNewPinLabel,
               icon: Icons.lock_outline_rounded,
               counterText: '',
               suffix: IconButton(
-                tooltip: obscureNewPin ? 'إظهار PIN' : 'إخفاء PIN',
+                tooltip: obscureNewPin ? jovxL10n.commonShowPin : jovxL10n.commonHidePin,
                 onPressed: () {
                   setState(() => obscureNewPin = !obscureNewPin);
                 },
@@ -584,11 +585,11 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
             maxLength: 6,
             onSubmitted: (_) => submit(),
             decoration: _inputDecoration(
-              label: 'تأكيد PIN الجديد',
+              label: jovxL10n.pinRecoveryConfirmPinLabel,
               icon: Icons.verified_user_outlined,
               counterText: '',
               suffix: IconButton(
-                tooltip: obscureConfirmPin ? 'إظهار PIN' : 'إخفاء PIN',
+                tooltip: obscureConfirmPin ? jovxL10n.commonShowPin : jovxL10n.commonHidePin,
                 onPressed: () {
                   setState(() => obscureConfirmPin = !obscureConfirmPin);
                 },
@@ -617,7 +618,7 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
                     ),
                   )
                 : const Icon(Icons.lock_reset_rounded),
-            label: Text(busy ? 'جارٍ التحقق...' : 'تعيين PIN الجديد'),
+            label: Text(busy ? jovxL10n.commonChecking : jovxL10n.pinRecoverySetPinButton),
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(56),
               backgroundColor: JovxColors.evergreen,
@@ -630,7 +631,7 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
           const SizedBox(height: 4),
           TextButton(
             onPressed: busy ? null : _backToRecoveryData,
-            child: const Text('العودة لتعديل بيانات الاسترداد'),
+            child: Text(jovxL10n.pinRecoveryBackToData),
           ),
         ],
       ),
@@ -720,21 +721,21 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
           context: context,
           builder: (dialogContext) => AlertDialog(
             icon: const Icon(Icons.support_agent_rounded),
-            title: const Text('فقدت رمز الاسترداد؟'),
-            content: const Text(
-              'إذا فقدت PIN ورمز الاسترداد معًا، يلزم التحقق من هويتك يدويًا عبر إدارة JOVX قبل استعادة الحساب.',
+            title: Text(jovxL10n.pinRecoveryLostTitle),
+            content: Text(
+              jovxL10n.pinRecoveryLostBody,
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('حسنًا'),
+                child: Text(jovxL10n.commonOk),
               ),
             ],
           ),
         );
       },
       icon: const Icon(Icons.help_outline_rounded, size: 19),
-      label: const Text('فقدت رمز الاسترداد؟ تواصل مع إدارة JOVX'),
+      label: Text(jovxL10n.pinRecoveryLostContact),
       style: TextButton.styleFrom(foregroundColor: JovxColors.emerald),
     );
   }
@@ -759,8 +760,8 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        const Text(
-          'تم تعيين PIN الجديد',
+        Text(
+          jovxL10n.pinRecoveryDoneTitle,
           textAlign: TextAlign.center,
           style: TextStyle(
             color: JovxColors.ink,
@@ -769,7 +770,7 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
           ),
         ),
         const SizedBox(height: 7),
-        const Text(
+        Text(
           JovxSecurityStrings.resetDoneNote,
           textAlign: TextAlign.center,
           style: TextStyle(
@@ -781,7 +782,7 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
         FilledButton.icon(
           onPressed: finish,
           icon: const Icon(Icons.login_rounded),
-          label: const Text('العودة لتسجيل الدخول'),
+          label: Text(jovxL10n.pinRecoveryBackToSignIn),
           style: FilledButton.styleFrom(
             minimumSize: const Size.fromHeight(56),
             backgroundColor: JovxColors.evergreen,

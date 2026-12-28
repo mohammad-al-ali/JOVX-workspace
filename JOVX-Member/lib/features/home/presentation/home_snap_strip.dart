@@ -4,6 +4,7 @@ import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 
 import 'home_redesign_widgets.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 /// Equal-width cards swiped sideways, by finger or mouse. Every swipe comes to
 /// rest on the leading edge of a card, [itemsPerSwipe] cards after the last
@@ -109,7 +110,7 @@ class _HomeSnapStripState extends State<HomeSnapStrip> {
         Padding(
           padding: const EdgeInsets.only(top: 10),
           child: Semantics(
-            label: 'الموضع ${_current + 1} من $_stops',
+            label: jovxL10n.homeStripPosition(_current + 1, _stops),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [

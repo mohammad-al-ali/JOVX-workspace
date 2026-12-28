@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_l10n.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/app/jovx_controller.dart';
@@ -109,7 +110,7 @@ class _PartnerStoreHubState extends State<PartnerStoreHub> {
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => Directionality(
-          textDirection: TextDirection.rtl,
+          textDirection: jovxTextDirection,
           child: PartnerStoreFormScreen(controller: _stores, store: store, locate: widget.locate),
         ),
       ),
@@ -136,7 +137,7 @@ class _PartnerStoreHubState extends State<PartnerStoreHub> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: JovxColors.softWhite,
-    appBar: const JovxMemberBar(title: JovxPartnerHomeStrings.tabStore, showBack: false),
+    appBar: JovxMemberBar(title: JovxPartnerHomeStrings.tabStore, showBack: false),
     body: ListenableBuilder(
       listenable: _stores,
       builder: (context, _) => Column(
@@ -152,7 +153,7 @@ class _PartnerStoreHubState extends State<PartnerStoreHub> {
                 key: const Key('hub-preview-member'),
                 onPressed: _previewAsMember,
                 icon: const Icon(Icons.person_outline_rounded, size: 18),
-                label: const Text(JovxPartnerStoreStrings.hubPreviewAsMember),
+                label: Text(JovxPartnerStoreStrings.hubPreviewAsMember),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: JovxColors.evergreen,
                   minimumSize: const Size.fromHeight(44),
@@ -196,7 +197,7 @@ class _PartnerStoreHubState extends State<PartnerStoreHub> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => Directionality(
-          textDirection: TextDirection.rtl,
+          textDirection: jovxTextDirection,
           child: PartnerDetailsScreen(
             key: const Key('partner-member-preview'),
             controller: widget.appController,
@@ -236,7 +237,7 @@ class _PartnerStoreHubState extends State<PartnerStoreHub> {
                 ),
               ),
             if (stores.isEmpty)
-              const JovxEmptyState(icon: Icons.storefront_outlined, title: JovxPartnerStoreStrings.empty)
+              JovxEmptyState(icon: Icons.storefront_outlined, title: JovxPartnerStoreStrings.empty)
             else ...[
               _card(),
               const SizedBox(height: 16),

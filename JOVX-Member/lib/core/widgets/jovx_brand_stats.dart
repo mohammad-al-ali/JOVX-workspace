@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../design/jovx_colors.dart';
 import '../design/jovx_typography.dart';
+import '../localization/jovx_l10n.dart';
 
 /// Thin aliases of the brand tokens in [JovxColors], kept so the feature files
 /// that import them do not have to change. New code uses [JovxColors].
@@ -31,14 +32,15 @@ class JovxBrandLabel extends StatelessWidget {
 /// The large cream amount of a green panel, with its small unit after it.
 class JovxBrandAmount extends StatelessWidget {
   final String value;
-  final String unit;
+  final String? _unit;
+  String get unit => _unit ?? jovxL10n.commonCurrencySyp;
   final double size;
   const JovxBrandAmount({
     super.key,
     required this.value,
-    this.unit = 'ل.س',
+    String? unit,
     this.size = 40,
-  });
+  }) : _unit = unit;
 
   @override
   Widget build(BuildContext context) => FittedBox(

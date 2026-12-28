@@ -187,7 +187,7 @@ class _PartnerStoreFormScreenState extends State<PartnerStoreFormScreen> {
     final o = _options;
     return Scaffold(
       backgroundColor: JovxColors.softWhite,
-      appBar: const JovxMemberBar(title: JovxPartnerStoreStrings.editTitle),
+      appBar: JovxMemberBar(title: JovxPartnerStoreStrings.editTitle),
       body: o == null
           ? (_optionsFailed
                 ? Padding(
@@ -308,7 +308,7 @@ class _PartnerStoreFormScreenState extends State<PartnerStoreFormScreen> {
                                       _lng = null;
                                       _locationNote = null;
                                     }),
-                              child: const Text(JovxPartnerStoreStrings.clearLocation),
+                              child: Text(JovxPartnerStoreStrings.clearLocation),
                             ),
                         ],
                       ),

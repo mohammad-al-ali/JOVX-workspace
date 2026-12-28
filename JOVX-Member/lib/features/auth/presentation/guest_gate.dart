@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_l10n.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/app/jovx_controller.dart';
@@ -36,7 +37,7 @@ Future<void> openGuestCardActivation(
   final activated = await navigator.push<bool>(
     MaterialPageRoute(
       builder: (context) => Directionality(
-        textDirection: TextDirection.rtl,
+        textDirection: jovxTextDirection,
         child: activationBuilder?.call(context) ?? CardActivationScreen(),
       ),
     ),

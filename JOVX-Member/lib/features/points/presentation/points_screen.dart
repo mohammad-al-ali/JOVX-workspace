@@ -24,6 +24,7 @@ import '../../../core/design/jovx_spacing.dart';
 import '../../../core/localization/jovx_points_store_strings.dart';
 import '../../points_store/presentation/my_reservations_screen.dart';
 import '../../points_store/presentation/points_store_screen.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 class PointsScreen extends StatefulWidget {
   final JovxController? controller;
@@ -145,7 +146,7 @@ class _PointsScreenState extends State<PointsScreen>
       error = pointsErrorText(e);
     } catch (_) {
       if (!mounted || generation != _loadGeneration) return;
-      error = 'تعذر تحميل النقاط والمكافآت.';
+      error = jovxL10n.pointsLoadFailed;
     } finally {
       if (generation == _loadGeneration) _requestRunning = false;
       if (mounted && generation == _loadGeneration) {
@@ -175,7 +176,7 @@ class _PointsScreenState extends State<PointsScreen>
         });
       }
       return Scaffold(
-        appBar: const JovxMemberBar(title: 'سجل النقاط والمكافآت'),
+        appBar: JovxMemberBar(title: jovxL10n.pointsHistoryTitle),
         body: Center(
           child: error.isNotEmpty
               ? Column(
@@ -184,7 +185,7 @@ class _PointsScreenState extends State<PointsScreen>
                     Text(error),
                     TextButton(
                       onPressed: () => load(refresh: true),
-                      child: const Text('إعادة المحاولة'),
+                      child: Text(jovxL10n.commonRetry),
                     ),
                   ],
                 )
@@ -202,18 +203,18 @@ class _PointsScreenState extends State<PointsScreen>
           if (!_familyView) ...[
             IconButton(
               key: const Key('points-history-action'),
-              tooltip: 'سجل حركات النقاط الأسبوعي',
+              tooltip: jovxL10n.pointsWeeklyHistory,
               onPressed: data == null ? null : () => _openFullHistory(data),
               icon: const Icon(Icons.history_rounded),
             ),
             IconButton(
-              tooltip: 'تفاصيل النقاط',
+              tooltip: jovxL10n.pointsDetails,
               onPressed: data == null ? null : () => _openPointsDetails(data),
               icon: const Icon(Icons.info_outline_rounded),
             ),
           ],
           IconButton(
-            tooltip: 'تحديث',
+            tooltip: jovxL10n.commonRefresh,
             onPressed: refreshing ? null : () => load(refresh: true),
             icon: const Icon(Icons.refresh),
           ),
@@ -301,11 +302,11 @@ class _PointsScreenState extends State<PointsScreen>
       title: _familyView
           ? JovxPointsStoreStrings.pointsPageTitle
           : JovxPointsStoreStrings.pointsPageHeadline,
-      label: 'رصيد نقاطي',
+      label: jovxL10n.homeMyPointsBalance,
       balance: _number(data.balance),
       note: _familyView ? JovxFamilyStrings.pointsGoToHolder : null,
       valueLine: !_familyView && data.balanceValueSyp > 0
-          ? 'قيمتها ${_isolate(_money(data.balanceValueSyp))} ل.س'
+          ? jovxL10n.pointsBalanceValue(_isolate(_money(data.balanceValueSyp)))
           : null,
     );
   }
@@ -352,9 +353,8 @@ class _PointsScreenState extends State<PointsScreen>
   }
 
   Widget _redemptionState(PointsSnapshot data) {
-    return const Text(
-      'النقاط على قيمة البضاعة بعد الخصم. التوصيل والدفع بالنقاط لا يكسبان نقاطًا. '
-      'كسور المشتريات تتراكم ولا تضيع. رصيدك الحالي محفوظ.',
+    return Text(
+      jovxL10n.pointsEarningExplanation,
       style: TextStyle(color: JovxColors.gray, height: 1.5),
     );
   }
@@ -378,8 +378,8 @@ class _PointsScreenState extends State<PointsScreen>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _sectionHeader(
-          'مصادر نقاطك',
-          'اعرف من وين جمعت رصيدك',
+          jovxL10n.pointsSourcesTitle,
+          jovxL10n.pointsSourcesHint,
           Icons.donut_small_outlined,
         ),
         const SizedBox(height: 10),
@@ -387,7 +387,7 @@ class _PointsScreenState extends State<PointsScreen>
           children: [
             Expanded(
               child: _sourceMetric(
-                label: 'الشركاء',
+                label: jovxL10n.navPartners,
                 points: partnerPoints,
                 icon: Icons.handshake_outlined,
               ),
@@ -395,7 +395,7 @@ class _PointsScreenState extends State<PointsScreen>
             const SizedBox(width: 8),
             Expanded(
               child: _sourceMetric(
-                label: 'المتجر',
+                label: jovxL10n.navStore,
                 points: storePoints,
                 icon: Icons.storefront_outlined,
               ),
@@ -407,7 +407,7 @@ class _PointsScreenState extends State<PointsScreen>
           children: [
             Expanded(
               child: _sourceMetric(
-                label: 'الدخول اليومي',
+                label: jovxL10n.pointsSourceDailyLogin,
                 points: dailyPoints,
                 icon: Icons.calendar_today_outlined,
               ),
@@ -415,7 +415,7 @@ class _PointsScreenState extends State<PointsScreen>
             const SizedBox(width: 8),
             Expanded(
               child: _sourceMetric(
-                label: 'امسح واربح',
+                label: jovxL10n.pointsSourceScratch,
                 points: scratchPoints,
                 icon: Icons.auto_awesome,
               ),
@@ -424,7 +424,7 @@ class _PointsScreenState extends State<PointsScreen>
         ),
         const SizedBox(height: 8),
         _sourceMetric(
-          label: 'شاهد واربح',
+          label: jovxL10n.pointsSourceWatch,
           points: adPoints,
           icon: Icons.ondemand_video_outlined,
         ),
@@ -475,8 +475,8 @@ class _PointsScreenState extends State<PointsScreen>
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${_number(points)} نقطة',
-                  textDirection: TextDirection.rtl,
+                  jovxL10n.pointsAmount(_number(points)),
+                  textDirection: jovxTextDirection,
                   style: const TextStyle(
                     color: JovxColors.evergreen,
                     fontWeight: FontWeight.w700,
@@ -507,14 +507,14 @@ class _PointsScreenState extends State<PointsScreen>
             Row(
               children: [
                 IconButton(
-                  tooltip: 'إغلاق',
+                  tooltip: jovxL10n.commonClose,
                   onPressed: () => Navigator.pop(sheetContext),
                   icon: const Icon(Icons.close_rounded),
                 ),
                 const SizedBox(width: 4),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'تفاصيل النقاط',
+                    jovxL10n.pointsDetails,
                     style: TextStyle(
                       color: JovxColors.evergreen,
                       fontSize: 22,
@@ -531,8 +531,8 @@ class _PointsScreenState extends State<PointsScreen>
             const SizedBox(height: 18),
             _sourceSummary(data),
             const SizedBox(height: 22),
-            const Text(
-              'الحملات والمهام الترويجية متوقفة حاليًا.',
+            Text(
+              jovxL10n.pointsCampaignsPaused,
               style: TextStyle(color: JovxColors.gray),
             ),
           ],
@@ -560,7 +560,7 @@ class _PointsScreenState extends State<PointsScreen>
     return groups.entries.map((group) {
       final start = group.key;
       final label = start == null
-          ? 'حركات بدون تاريخ'
+          ? jovxL10n.pointsUndatedEntries
           : '${date(start)} — ${date(start.add(const Duration(days: 6)))}';
       return Card(
         margin: const EdgeInsets.only(bottom: 10),
@@ -572,7 +572,7 @@ class _PointsScreenState extends State<PointsScreen>
             label,
             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
           ),
-          subtitle: Text('${group.value.length} حركة معروضة'),
+          subtitle: Text(jovxL10n.pointsEntriesShown(group.value.length)),
           childrenPadding: const EdgeInsets.symmetric(horizontal: 8),
           children: group.value.map(_entryCard).toList(),
         ),
@@ -642,7 +642,7 @@ class _PointsScreenState extends State<PointsScreen>
             request != generation ||
             accountGeneration != _accountGeneration)
           return;
-        update(() => historyError = 'تعذر تحميل الحركات. حاول مجددًا.');
+        update(() => historyError = jovxL10n.pointsEntriesLoadFailed);
       } finally {
         if (sheet.mounted &&
             request == generation &&
@@ -680,17 +680,17 @@ class _PointsScreenState extends State<PointsScreen>
                     child: Row(
                       children: [
                         IconButton(
-                          tooltip: 'إغلاق',
+                          tooltip: jovxL10n.commonClose,
                           onPressed: () => Navigator.pop(sheetContext),
                           icon: const Icon(Icons.close),
                         ),
                         const SizedBox(width: 4),
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'سجل النقاط',
+                                jovxL10n.pointsLogTitle,
                                 style: TextStyle(
                                   color: JovxColors.evergreen,
                                   fontSize: 22,
@@ -698,7 +698,7 @@ class _PointsScreenState extends State<PointsScreen>
                                 ),
                               ),
                               Text(
-                                'أسابيع من السبت إلى الجمعة · توقيت سوريا',
+                                jovxL10n.pointsWeeksNote,
                                 style: TextStyle(
                                   color: JovxColors.gray,
                                   fontSize: 12,
@@ -717,25 +717,25 @@ class _PointsScreenState extends State<PointsScreen>
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       children: [
                         _historyFilterChip(
-                          label: 'الكل',
+                          label: jovxL10n.commonAll,
                           value: 'all',
                           selected: selected,
                           onSelected: selectFilter,
                         ),
                         _historyFilterChip(
-                          label: 'المتجر',
+                          label: jovxL10n.navStore,
                           value: 'store',
                           selected: selected,
                           onSelected: selectFilter,
                         ),
                         _historyFilterChip(
-                          label: 'الشركاء',
+                          label: jovxL10n.navPartners,
                           value: 'partners',
                           selected: selected,
                           onSelected: selectFilter,
                         ),
                         _historyFilterChip(
-                          label: 'المكافآت',
+                          label: jovxL10n.pointsRewards,
                           value: 'rewards',
                           selected: selected,
                           onSelected: selectFilter,
@@ -749,10 +749,10 @@ class _PointsScreenState extends State<PointsScreen>
                         ? Center(
                             child: Text(
                               busy
-                                  ? 'جارٍ تحميل الحركات…'
+                                  ? jovxL10n.pointsEntriesLoading
                                   : historyError.isNotEmpty
                                   ? historyError
-                                  : 'لا توجد حركات ضمن هذا التصنيف.',
+                                  : jovxL10n.pointsNoEntriesInCategory,
                               style: const TextStyle(color: JovxColors.gray),
                             ),
                           )
@@ -776,10 +776,10 @@ class _PointsScreenState extends State<PointsScreen>
                               : () => fetchPage(setSheetState, context),
                           child: Text(
                             busy
-                                ? 'جارٍ التحميل…'
+                                ? jovxL10n.commonLoading
                                 : historyError.isNotEmpty
-                                ? 'إعادة المحاولة'
-                                : 'تحميل المزيد',
+                                ? jovxL10n.commonRetry
+                                : jovxL10n.commonLoadMore,
                           ),
                         ),
                       ),
@@ -901,8 +901,8 @@ class _PointsScreenState extends State<PointsScreen>
               ),
             if (entry.grossSyp > 0)
               Text(
-                'قيمة الشراء: ${_isolate(_money(entry.grossSyp))} ل.س',
-                textDirection: TextDirection.rtl,
+                jovxL10n.pointsPurchaseValue(_isolate(_money(entry.grossSyp))),
+                textDirection: jovxTextDirection,
               ),
             if (entry.createdAt != null)
               Text(
@@ -915,7 +915,7 @@ class _PointsScreenState extends State<PointsScreen>
         trailing: Text(
           '$sign${_number(entry.points)}',
           semanticsLabel:
-              '${credit ? 'إضافة' : 'خصم'} ${_number(entry.points)} نقطة',
+              jovxL10n.pointsEntryAmount(credit ? jovxL10n.pointsEntryAdd : jovxL10n.pointsEntryDeduct, _number(entry.points)),
           textDirection: TextDirection.ltr,
           style: TextStyle(
             color: color,
@@ -1016,8 +1016,8 @@ class _PointsScreenState extends State<PointsScreen>
               Expanded(
                 child: Text(
                   mission.completed
-                      ? 'اكتملت المهمة وتمت إضافة المكافأة'
-                      : '${_number(mission.progressValue)} / ${_number(mission.targetValue)} · باقي ${_number(remaining)}',
+                      ? jovxL10n.pointsMissionCompleted
+                      : jovxL10n.pointsMissionProgress(_number(mission.progressValue), _number(mission.targetValue), _number(remaining)),
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
@@ -1029,7 +1029,7 @@ class _PointsScreenState extends State<PointsScreen>
               ),
               if (mission.endsAt != null)
                 Text(
-                  'حتى ${mission.endsAt!.day}/${mission.endsAt!.month}',
+                  jovxL10n.pointsMissionUntil(mission.endsAt!.day, mission.endsAt!.month),
                   style: const TextStyle(
                     fontSize: 11,
                     color: JovxColors.gray,
@@ -1044,7 +1044,7 @@ class _PointsScreenState extends State<PointsScreen>
 
   // ignore: unused_element
   Widget _emptyMissions() {
-    return const Card(
+    return Card(
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
@@ -1056,7 +1056,7 @@ class _PointsScreenState extends State<PointsScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'لا توجد مهمات فعّالة الآن',
+                    jovxL10n.pointsNoMissions,
                     style: TextStyle(
                       color: JovxColors.evergreen,
                       fontWeight: FontWeight.w700,
@@ -1064,7 +1064,7 @@ class _PointsScreenState extends State<PointsScreen>
                   ),
                   SizedBox(height: 2),
                   Text(
-                    'ستظهر المهمة الجديدة هنا تلقائياً عند إطلاقها.',
+                    jovxL10n.pointsNoMissionsHint,
                     style: TextStyle(color: JovxColors.gray, fontSize: 12),
                   ),
                 ],
@@ -1089,7 +1089,7 @@ class _PointsScreenState extends State<PointsScreen>
             OutlinedButton.icon(
               onPressed: load,
               icon: const Icon(Icons.refresh),
-              label: const Text('إعادة المحاولة'),
+              label: Text(jovxL10n.commonRetry),
             ),
           ],
         ),
@@ -1109,8 +1109,8 @@ class StoreDeferredBadge extends StatelessWidget {
         color: JovxColors.warmSoft,
         borderRadius: BorderRadius.circular(JovxRadii.pill),
       ),
-      child: const Text(
-        'قريباً',
+      child: Text(
+        jovxL10n.commonSoon,
         style: TextStyle(
           color: JovxColors.warning,
           fontSize: 11,
@@ -1125,31 +1125,31 @@ String _sourceText(PointsEntry entry) {
   switch (entry.sourceType) {
     case 'PARTNER_PRODUCT_PURCHASE':
     case 'PARTNER_PURCHASE':
-      return entry.isCredit ? 'شراء لدى شريك' : 'عكس نقاط شراء لدى شريك';
+      return entry.isCredit ? jovxL10n.pointsFromPartnerPurchase : jovxL10n.pointsReversePartnerPurchase;
     case 'STORE_PURCHASE':
     case 'STORE_ORDER':
-      return entry.isCredit ? 'شراء من المتجر' : 'عكس نقاط شراء من المتجر';
+      return entry.isCredit ? jovxL10n.pointsFromStorePurchase : jovxL10n.pointsReverseStorePurchase;
     case 'DAILY_LOGIN':
-      return entry.isCredit ? 'مكافأة دخول يومي' : 'عكس مكافأة دخول يومي';
+      return entry.isCredit ? jovxL10n.pointsFromDailyLogin : jovxL10n.pointsReverseDailyLogin;
     case 'DAILY_SCRATCH':
-      return entry.isCredit ? 'امسح واربح' : 'عكس مكافأة امسح واربح';
+      return entry.isCredit ? jovxL10n.pointsSourceScratch : jovxL10n.pointsReverseScratch;
     case 'AD_REWARDED':
-      return entry.isCredit ? 'شاهد واربح' : 'عكس نقاط إعلان';
+      return entry.isCredit ? jovxL10n.pointsSourceWatch : jovxL10n.pointsReverseWatch;
     case 'STORE_REDEEM':
     case 'STORE_REWARD_REDEMPTION':
-      return 'استبدال مكافأة';
+      return jovxL10n.pointsRewardRedeemed;
     case 'STORE_REDEEM_REFUND':
-      return 'إعادة نقاط مكافأة ملغاة';
+      return jovxL10n.pointsRewardReturned;
     case 'ECONOMY_V2_ROUNDING':
-      return 'تسوية اعتماد نظام النقاط';
+      return jovxL10n.pointsSystemSettlement;
     case 'ADMIN_ADJUSTMENT':
-      return 'تعديل رصيد النقاط';
+      return jovxL10n.pointsBalanceAdjusted;
     case 'BONUS_CAMPAIGN':
-      return 'مكافأة حملة';
+      return jovxL10n.pointsCampaignReward;
     case 'MISSION_REWARD':
-      return 'مكافأة مهمة';
+      return jovxL10n.pointsMissionReward;
     default:
-      return entry.isCredit ? 'إضافة نقاط' : 'خصم نقاط';
+      return entry.isCredit ? jovxL10n.pointsAdded : jovxL10n.pointsDeducted;
   }
 }
 

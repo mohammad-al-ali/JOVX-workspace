@@ -312,11 +312,11 @@ class _StoreFilterSheetState extends State<_StoreFilterSheet> {
           children: [
             Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: JovxColors.lightGray, borderRadius: BorderRadius.circular(99)))),
             const SizedBox(height: 18),
-            const Text(JovxStoreStrings.filterTitle, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: JovxColors.ink)),
+            Text(JovxStoreStrings.filterTitle, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: JovxColors.ink)),
             const SizedBox(height: 18),
-            const Text(JovxStoreStrings.orderTitle, style: TextStyle(fontWeight: FontWeight.w700)),
+            Text(JovxStoreStrings.orderTitle, style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
-            for (final (order, label) in const [
+            for (final (order, label) in [
               (StoreOrder.recommended, JovxStoreStrings.orderAll),
               (StoreOrder.highestPoints, JovxStoreStrings.orderHighestPoints),
               (StoreOrder.biggestDiscount, JovxStoreStrings.orderBiggestDiscount),
@@ -333,7 +333,7 @@ class _StoreFilterSheetState extends State<_StoreFilterSheet> {
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () => setState(() => value = const StoreFilterState()),
-                    child: const Text(JovxStoreStrings.clearAll),
+                    child: Text(JovxStoreStrings.clearAll),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -341,7 +341,7 @@ class _StoreFilterSheetState extends State<_StoreFilterSheet> {
                   flex: 2,
                   child: FilledButton(
                     onPressed: () => Navigator.pop(context, value),
-                    child: const Text(JovxStoreStrings.showResults),
+                    child: Text(JovxStoreStrings.showResults),
                   ),
                 ),
               ],

@@ -7,6 +7,7 @@ import '../../../core/localization/jovx_partner_store_strings.dart';
 import '../../../core/widgets/jovx_status_pill.dart';
 import '../domain/partner_store_repository.dart';
 import 'partner_store_logo.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 /// The store's settings as separate cards: information, address and contact, map position and
 /// working hours. Each card has its own edit button; the first three open the same details form.
@@ -29,7 +30,7 @@ class PartnerStoreSections extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = store;
-    final where = [s.cityName, s.addressName, s.addressDetails].where((e) => e.isNotEmpty).join('، ');
+    final where = [s.cityName, s.addressName, s.addressDetails].where((e) => e.isNotEmpty).join(jovxL10n.commonListSeparator);
     final located = s.latitude != null && s.longitude != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -142,7 +143,7 @@ class _Card extends StatelessWidget {
               key: editKey,
               onPressed: onEdit,
               icon: const Icon(Icons.edit_outlined, size: 18),
-              label: const Text(JovxPartnerStoreStrings.edit),
+              label: Text(JovxPartnerStoreStrings.edit),
               style: TextButton.styleFrom(foregroundColor: JovxColors.emerald),
             ),
           ],

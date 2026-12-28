@@ -173,7 +173,7 @@ class _FamilyAddSheetState extends State<FamilyAddSheet> {
           children: [
             TextButton(
               onPressed: _busy ? null : () => Navigator.pop(context),
-              child: const Text(JovxFamilyStrings.cancel),
+              child: Text(JovxFamilyStrings.cancel),
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -224,7 +224,7 @@ class _FamilyAddSheetState extends State<FamilyAddSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(JovxFamilyStrings.createdPhone, style: label),
+              Text(JovxFamilyStrings.createdPhone, style: label),
               Text(
                 JovxMemberPresentation.phone(account.phone),
                 key: const Key('family-created-phone'),
@@ -232,7 +232,7 @@ class _FamilyAddSheetState extends State<FamilyAddSheet> {
                 style: const TextStyle(color: JovxColors.evergreen, fontSize: 19, fontWeight: FontWeight.w700),
               ),
               const Divider(height: 20, color: JovxColors.mint),
-              const Text(JovxFamilyStrings.createdPin, style: label),
+              Text(JovxFamilyStrings.createdPin, style: label),
               Text(
                 _pin.text.trim(),
                 key: const Key('family-created-pin'),
@@ -256,7 +256,7 @@ class _FamilyAddSheetState extends State<FamilyAddSheet> {
         FilledButton(
           key: const Key('family-created-done'),
           onPressed: () => Navigator.pop(context),
-          child: const Text(JovxFamilyStrings.done),
+          child: Text(JovxFamilyStrings.done),
         ),
       ],
     );
@@ -313,7 +313,7 @@ class _FamilyPinDialogState extends State<FamilyPinDialog> {
     return PopScope(
       canPop: !_busy,
       child: AlertDialog(
-        title: const Text(JovxFamilyStrings.resetTitle),
+        title: Text(JovxFamilyStrings.resetTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -337,7 +337,7 @@ class _FamilyPinDialogState extends State<FamilyPinDialog> {
         actions: [
           TextButton(
             onPressed: _busy ? null : () => Navigator.pop(context),
-            child: const Text(JovxFamilyStrings.cancel),
+            child: Text(JovxFamilyStrings.cancel),
           ),
           FilledButton(
             onPressed: _busy ? null : _submit,

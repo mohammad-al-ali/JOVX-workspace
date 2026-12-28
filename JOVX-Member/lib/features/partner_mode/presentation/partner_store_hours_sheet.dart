@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_l10n.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/design/jovx_colors.dart';
@@ -18,7 +19,7 @@ Future<bool?> showPartnerStoreHoursSheet(
   backgroundColor: Colors.white,
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
   builder: (_) => Directionality(
-    textDirection: TextDirection.rtl,
+    textDirection: jovxTextDirection,
     child: PartnerStoreHoursSheet(controller: controller, store: store),
   ),
 );
@@ -184,7 +185,7 @@ class _PartnerStoreHoursSheetState extends State<PartnerStoreHoursSheet> {
           ),
           TextButton(
             onPressed: _busy ? null : () => Navigator.pop(context),
-            child: const Text(JovxPartnerStoreStrings.cancel),
+            child: Text(JovxPartnerStoreStrings.cancel),
           ),
         ],
       ),

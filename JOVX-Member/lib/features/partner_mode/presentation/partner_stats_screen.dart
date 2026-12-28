@@ -185,7 +185,7 @@ class _StatusChips extends StatelessWidget {
   Widget build(BuildContext context) => Wrap(
     spacing: 8,
     children: [
-      for (final (value, label) in const [
+      for (final (value, label) in [
         (null, JovxPartnerHomeStrings.filterAll),
         (PartnerSaleStatus.completed, JovxPartnerHomeStrings.statusDone),
         (PartnerSaleStatus.cancelled, JovxPartnerHomeStrings.cancelled),

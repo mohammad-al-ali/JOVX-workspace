@@ -114,7 +114,7 @@ class _SalesSliver extends StatelessWidget {
       return SliverToBoxAdapter(
         child: section.failed
             ? JovxErrorState(message: partnerFailureText(section.failure!), onRetry: controller.loadSales)
-            : const JovxEmptyState(icon: Icons.receipt_long_outlined, title: JovxPartnerHomeStrings.recentEmpty),
+            : JovxEmptyState(icon: Icons.receipt_long_outlined, title: JovxPartnerHomeStrings.recentEmpty),
       );
     }
     return DecoratedSliver(

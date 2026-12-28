@@ -1,97 +1,99 @@
+import 'jovx_l10n.dart';
+
 /// Texts of the partner's point of sale: start, scan, invoice, receipt (Arabic, RTL).
 abstract final class JovxPartnerSalesStrings {
   // Start
-  static const startTitle = 'بيع جديد';
-  static const startIntro = 'امسح رمز العضو أو بطاقته، ثم أنشئ الفاتورة. النقاط تُخصم من محفظة الشريك.';
-  static const storeLabel = 'متجر البيع';
-  static const scanButton = 'مسح رمز العضو';
-  static const typeCodeLabel = 'أو اكتب الرمز';
-  static const codeHint = 'رمز QR أو رمز البطاقة';
-  static const continueButton = 'متابعة';
-  static const scanning = 'جارٍ قراءة العضو...';
-  static const scanPageTitle = 'امسح رمز العضو';
-  static const scanPageHint = 'امسح رمز QR من تطبيق العضو، أو باركود بطاقته المطبوعة.';
-  static const partnerInactive = 'حساب الشريك غير نشط، فالبيع متوقف.';
-  static const noActiveStore = 'لا يوجد متجر نشط تعمل فيه. لا يمكن البيع الآن.';
-  static const noScanRight = 'حسابك لا يملك صلاحية المسح والبيع. اطلب من صاحب الحساب إضافتها.';
+  static String get startTitle => jovxL10n.partnerSalesStartTitle;
+  static String get startIntro => jovxL10n.partnerSalesStartIntro;
+  static String get storeLabel => jovxL10n.partnerSalesStoreLabel;
+  static String get scanButton => jovxL10n.partnerSalesScanButton;
+  static String get typeCodeLabel => jovxL10n.partnerSalesTypeCodeLabel;
+  static String get codeHint => jovxL10n.partnerSalesCodeHint;
+  static String get continueButton => jovxL10n.partnerSalesContinueButton;
+  static String get scanning => jovxL10n.partnerSalesScanning;
+  static String get scanPageTitle => jovxL10n.partnerSalesScanPageTitle;
+  static String get scanPageHint => jovxL10n.partnerSalesScanPageHint;
+  static String get partnerInactive => jovxL10n.partnerSalesPartnerInactive;
+  static String get noActiveStore => jovxL10n.partnerSalesNoActiveStore;
+  static String get noScanRight => jovxL10n.partnerSalesNoScanRight;
 
   // Invoice
-  static const invoiceTitle = 'فاتورة جديدة';
-  static const cartTitle = 'من سلة العضو';
-  static const otherProducts = 'باقي منتجات المتجر';
-  static String requested(int n) => 'طلب العضو: $n';
-  static const unavailable = 'غير متاح';
-  static const aboveStock = 'الكمية أكبر من المخزون المسجّل. تأكد أنها موجودة أمامك.';
-  static const freeTitle = 'خدمة أو منتج غير مدرج';
-  static const addFreeLine = 'أضف خدمة أو منتجاً غير مدرج';
-  static const freeName = 'اسم الخدمة أو المنتج';
-  static const addLine = 'إضافة';
-  static const removeLine = 'حذف السطر';
-  static const timeLeft = 'المهلة المتبقية';
-  static const expired = 'انتهت';
-  static const expiredNotice = 'انتهت مهلة الفاتورة. ارجع وامسح العضو من جديد.';
-  static const noProducts = 'لا توجد منتجات معتمدة وظاهرة في هذا المتجر. أضف منتجات من تبويب المنتجات.';
-  static const outOfStock = 'نفد';
-  static String stock(int n) => 'المخزون $n';
-  static String memberPrice(String price) => '$price للعضو';
-  static String pointsEach(String points) => '$points نقطة';
-  static const grossLabel = 'المبلغ قبل الخصم (ل.س)';
-  static const percentLabel = 'نسبة الخصم %';
-  static String percentHelp(String min) => 'لا تقل عن الحد الأدنى $min%، ويمكنك زيادتها.';
-  static const pointsLabel = 'نقاط أعلى (اختياري)';
-  static const pointsHelp = 'اتركه فارغاً ليمنح الخادم الحد الأدنى. تُخصم النقاط من محفظتك.';
-  static const approxNet = 'الصافي التقريبي';
-  static const approxNote = 'تقريبي للعرض فقط. الخادم يحسب المبلغ والنقاط النهائية.';
-  static const cartTotal = 'الإجمالي للعضو';
-  static const confirmSale = 'تأكيد البيع';
-  static const saving = 'جارٍ التسجيل...';
-  static const confirmTitle = 'تأكيد البيع';
-  static const confirmBody = 'ستُخصم النقاط من محفظتك ويحصل العضو عليها. لا تُلغى العملية بعد التأكيد إلا بموافقة العضو.';
-  static const back = 'رجوع';
-  static const confirm = 'تأكيد';
+  static String get invoiceTitle => jovxL10n.partnerSalesInvoiceTitle;
+  static String get cartTitle => jovxL10n.partnerSalesCartTitle;
+  static String get otherProducts => jovxL10n.partnerSalesOtherProducts;
+  static String requested(int n) => jovxL10n.partnerSalesRequested(n);
+  static String get unavailable => jovxL10n.partnerSalesUnavailable;
+  static String get aboveStock => jovxL10n.partnerSalesAboveStock;
+  static String get freeTitle => jovxL10n.partnerSalesFreeTitle;
+  static String get addFreeLine => jovxL10n.partnerSalesAddFreeLine;
+  static String get freeName => jovxL10n.partnerSalesFreeName;
+  static String get addLine => jovxL10n.partnerSalesAddLine;
+  static String get removeLine => jovxL10n.partnerSalesRemoveLine;
+  static String get timeLeft => jovxL10n.partnerSalesTimeLeft;
+  static String get expired => jovxL10n.partnerSalesExpired;
+  static String get expiredNotice => jovxL10n.partnerSalesExpiredNotice;
+  static String get noProducts => jovxL10n.partnerSalesNoProducts;
+  static String get outOfStock => jovxL10n.partnerSalesOutOfStock;
+  static String stock(int n) => jovxL10n.partnerSalesStock(n);
+  static String memberPrice(String price) => jovxL10n.partnerSalesMemberPrice(price);
+  static String pointsEach(String points) => jovxL10n.partnerSalesPointsEach(points);
+  static String get grossLabel => jovxL10n.partnerSalesGrossLabel;
+  static String get percentLabel => jovxL10n.partnerSalesPercentLabel;
+  static String percentHelp(String min) => jovxL10n.partnerSalesPercentHelp(min);
+  static String get pointsLabel => jovxL10n.partnerSalesPointsLabel;
+  static String get pointsHelp => jovxL10n.partnerSalesPointsHelp;
+  static String get approxNet => jovxL10n.partnerSalesApproxNet;
+  static String get approxNote => jovxL10n.partnerSalesApproxNote;
+  static String get cartTotal => jovxL10n.partnerSalesCartTotal;
+  static String get confirmSale => jovxL10n.partnerSalesConfirmSale;
+  static String get saving => jovxL10n.partnerSalesSaving;
+  static String get confirmTitle => jovxL10n.partnerSalesConfirmTitle;
+  static String get confirmBody => jovxL10n.partnerSalesConfirmBody;
+  static String get back => jovxL10n.commonBack;
+  static String get confirm => jovxL10n.partnerSalesConfirm;
 
   // Receipt
-  static const receiptTitle = 'إيصال البيع';
-  static const justSold = 'تمت العملية';
-  static const done = 'تم';
-  static const requestCancel = 'طلب إلغاء العملية';
-  static const cancelTitle = 'طلب إلغاء';
-  static const cancelBody = 'يصل الطلب إلى العضو ولا تُلغى العملية إلا إذا وافق عليه.';
-  static const cancelReason = 'السبب (اختياري)';
-  static const cancelSend = 'إرسال الطلب';
-  static const cancelSent = 'أُرسل طلب الإلغاء إلى العضو.';
-  static const cancelPending = 'بانتظار موافقة العضو على الإلغاء';
-  static const cancelRejected = 'رفض العضو طلب الإلغاء';
-  static const cancelExpired = 'انتهت مهلة طلب الإلغاء';
-  static const cancelledBadge = 'ملغاة';
-  static const retry = 'إعادة المحاولة';
+  static String get receiptTitle => jovxL10n.partnerSalesReceiptTitle;
+  static String get justSold => jovxL10n.partnerSalesJustSold;
+  static String get done => jovxL10n.partnerSalesDone;
+  static String get requestCancel => jovxL10n.partnerSalesRequestCancel;
+  static String get cancelTitle => jovxL10n.partnerSalesCancelTitle;
+  static String get cancelBody => jovxL10n.partnerSalesCancelBody;
+  static String get cancelReason => jovxL10n.partnerSalesCancelReason;
+  static String get cancelSend => jovxL10n.partnerSalesCancelSend;
+  static String get cancelSent => jovxL10n.partnerSalesCancelSent;
+  static String get cancelPending => jovxL10n.partnerSalesCancelPending;
+  static String get cancelRejected => jovxL10n.partnerSalesCancelRejected;
+  static String get cancelExpired => jovxL10n.partnerSalesCancelExpired;
+  static String get cancelledBadge => jovxL10n.partnerSalesCancelledBadge;
+  static String get retry => jovxL10n.commonRetry;
 
   // Server answers (error codes)
-  static const errors = <String, String>{
-    'MEMBER_SCAN_INVALID': 'الرمز غير صالح أو منتهٍ أو مستخدم. اطلب من العضو رمزاً جديداً.',
-    'MEMBERSHIP_EXPIRED': 'انتهت عضوية هذا العضو، فلا يمكنه الشراء.',
-    'CARD_NOT_ACTIVE': 'بطاقة العضو غير نشطة.',
-    'SCAN_NOT_FOUND': 'لم نجد عملية المسح. امسح العضو من جديد.',
-    'SCAN_ALREADY_USED': 'استُخدم هذا المسح في فاتورة سابقة. امسح العضو من جديد.',
-    'SCAN_EXPIRED': 'انتهت مهلة الفاتورة. امسح العضو من جديد.',
-    'FAMILY_ACCOUNT_REMOVED': 'أُزيل حساب هذا الفرد من العائلة.',
-    'INSUFFICIENT_WALLET_BALANCE': 'رصيد محفظتك لا يكفي لنقاط هذه العملية. اشحن المحفظة أولاً.',
-    'OUT_OF_STOCK': 'الكمية المطلوبة أكبر من المخزون.',
-    'PRODUCT_NOT_AVAILABLE': 'أحد المنتجات لم يعد متاحاً للبيع.',
-    'PRODUCT_NOT_FOUND': 'أحد المنتجات غير موجود في هذا المتجر.',
-    'INVALID_SALE_LINES': 'أضف منتجاً أو سطراً واحداً على الأقل، وبحد أقصى خمسين سطراً.',
-    'INVALID_AMOUNT': 'المبلغ غير صحيح.',
-    'DISCOUNT_BELOW_MINIMUM': 'نسبة الخصم أقل من الحد الأدنى المسموح لشريكك.',
-    'POINTS_BELOW_MINIMUM': 'النقاط أقل من الحد الأدنى المطلوب لهذه العملية.',
-    'REQUEST_ID_REUSED': 'تعذر تسجيل العملية. ابدأ فاتورة جديدة.',
-    'AUTH_REQUIRED': 'انتهت الجلسة. سجّل الدخول من جديد.',
-    'NETWORK_ERROR': 'تعذر الوصول إلى JOVX الآن. تحقق من الإنترنت وأعد المحاولة.',
+  static Map<String, String> get errors => <String, String>{
+    'MEMBER_SCAN_INVALID': jovxL10n.partnerSalesErrorsMemberScanInvalid,
+    'MEMBERSHIP_EXPIRED': jovxL10n.partnerSalesErrorsMembershipExpired,
+    'CARD_NOT_ACTIVE': jovxL10n.partnerSalesErrorsCardNotActive,
+    'SCAN_NOT_FOUND': jovxL10n.partnerSalesErrorsScanNotFound,
+    'SCAN_ALREADY_USED': jovxL10n.partnerSalesErrorsScanAlreadyUsed,
+    'SCAN_EXPIRED': jovxL10n.partnerSalesErrorsScanExpired,
+    'FAMILY_ACCOUNT_REMOVED': jovxL10n.partnerSalesErrorsFamilyAccountRemoved,
+    'INSUFFICIENT_WALLET_BALANCE': jovxL10n.partnerSalesErrorsInsufficientWalletBalance,
+    'OUT_OF_STOCK': jovxL10n.partnerSalesErrorsOutOfStock,
+    'PRODUCT_NOT_AVAILABLE': jovxL10n.partnerSalesErrorsProductNotAvailable,
+    'PRODUCT_NOT_FOUND': jovxL10n.partnerSalesErrorsProductNotFound,
+    'INVALID_SALE_LINES': jovxL10n.partnerSalesErrorsInvalidSaleLines,
+    'INVALID_AMOUNT': jovxL10n.partnerSalesErrorsInvalidAmount,
+    'DISCOUNT_BELOW_MINIMUM': jovxL10n.partnerSalesErrorsDiscountBelowMinimum,
+    'POINTS_BELOW_MINIMUM': jovxL10n.partnerSalesErrorsPointsBelowMinimum,
+    'REQUEST_ID_REUSED': jovxL10n.partnerSalesErrorsRequestIdReused,
+    'AUTH_REQUIRED': jovxL10n.partnerSalesErrorsAuthRequired,
+    'NETWORK_ERROR': jovxL10n.partnerSalesErrorsNetworkError,
   };
-  static const forbidden = 'لا تملك صلاحية هذه العملية.';
-  static const unknownError = 'تعذر إتمام العملية الآن. حاول مرة أخرى.';
+  static String get forbidden => jovxL10n.partnerSalesForbidden;
+  static String get unknownError => jovxL10n.partnerSalesUnknownError;
 
   // A product sold beyond the counted stock.
-  static const stockWarningTitle = 'تنبيه: الكمية المسجّلة في المخزون لا تكفي';
+  static String get stockWarningTitle => jovxL10n.partnerSalesStockWarningTitle;
   static String stockWarningLine(String name, int requested, int available) =>
-      '$name: بيع $requested والمتوفر في المخزون كان $available. صارت الكمية صفراً ولم يعد المنتج ظاهراً للزبائن، فصحّح كميته من «منتجاتي».';
+      jovxL10n.partnerSalesStockWarningLine(name, requested, available);
 }

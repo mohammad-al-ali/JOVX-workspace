@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/design/jovx_colors.dart';
@@ -18,7 +19,7 @@ class LoginScreen extends StatelessWidget {
 
   Widget _arabicOnlyRoute(Widget child) {
     return Directionality(
-      textDirection: TextDirection.rtl,
+      textDirection: jovxTextDirection,
       child: child,
     );
   }
@@ -154,35 +155,12 @@ class LoginScreen extends StatelessWidget {
   }
 
   List<InlineSpan> _headlineSpans(JovxAppLanguage language) {
-    if (language == JovxAppLanguage.ar) {
-      return const [
-        TextSpan(text: 'بطاقتك…\nبداية كل '),
-        TextSpan(
-          text: 'توفير',
-          style: TextStyle(
-            color: JovxColors.warmAccent,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ];
-    }
-    if (language == JovxAppLanguage.ku) {
-      return const [
-        TextSpan(text: 'Kartê te…\ndestpêka her '),
-        TextSpan(
-          text: 'tasarrufê',
-          style: TextStyle(
-            color: JovxColors.warmAccent,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ];
-    }
-    return const [
-      TextSpan(text: 'Your card…\nstarts every '),
+    final text = JovxEntryStrings(language);
+    return [
+      TextSpan(text: text.headlineStart),
       TextSpan(
-        text: 'saving',
-        style: TextStyle(
+        text: text.headlineHighlight,
+        style: const TextStyle(
           color: JovxColors.warmAccent,
           fontWeight: FontWeight.w700,
         ),
@@ -275,7 +253,7 @@ class _OtherLoginMethodsScreen extends StatelessWidget {
 
   Widget _arabicOnlyRoute(Widget child) {
     return Directionality(
-      textDirection: TextDirection.rtl,
+      textDirection: jovxTextDirection,
       child: child,
     );
   }
@@ -566,7 +544,7 @@ class _MemberPhoneLoginScreenState extends State<_MemberPhoneLoginScreen> {
 
   Widget _arabicOnlyRoute(Widget child) {
     return Directionality(
-      textDirection: TextDirection.rtl,
+      textDirection: jovxTextDirection,
       child: child,
     );
   }

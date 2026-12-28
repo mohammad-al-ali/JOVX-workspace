@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_l10n.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/design/jovx_colors.dart';
@@ -76,12 +77,12 @@ class _PartnerEmployeeFormScreenState extends State<PartnerEmployeeFormScreen> {
 
   @override
   Widget build(BuildContext context) => Directionality(
-    textDirection: TextDirection.rtl,
+    textDirection: jovxTextDirection,
     child: PopScope(
       canPop: !_busy,
       child: Scaffold(
         backgroundColor: JovxColors.softWhite,
-        appBar: const JovxMemberBar(title: JovxPartnerEmployeesStrings.add, showBack: true),
+        appBar: JovxMemberBar(title: JovxPartnerEmployeesStrings.add, showBack: true),
         body: Form(
           key: _form,
           child: SingleChildScrollView(
@@ -95,7 +96,7 @@ class _PartnerEmployeeFormScreenState extends State<PartnerEmployeeFormScreen> {
                   enabled: !_busy,
                   maxLength: 200,
                   textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: JovxPartnerEmployeesStrings.name,
                     border: OutlineInputBorder(),
                     counterText: '',
@@ -111,7 +112,7 @@ class _PartnerEmployeeFormScreenState extends State<PartnerEmployeeFormScreen> {
                   textDirection: TextDirection.ltr,
                   textInputAction: TextInputAction.next,
                   inputFormatters: [jovxPhoneInput],
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: JovxPartnerEmployeesStrings.phone,
                     helperText: JovxPartnerEmployeesStrings.phoneHelp,
                     border: OutlineInputBorder(),
@@ -157,7 +158,7 @@ class _PartnerEmployeeFormScreenState extends State<PartnerEmployeeFormScreen> {
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                 child: _busy
                     ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text(JovxPartnerEmployeesStrings.add),
+                    : Text(JovxPartnerEmployeesStrings.add),
               ),
             ],
           ),

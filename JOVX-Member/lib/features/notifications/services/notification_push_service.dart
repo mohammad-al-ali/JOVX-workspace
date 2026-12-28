@@ -26,26 +26,27 @@ import '../data/notifications_repository.dart';
 import '../domain/notification_payload.dart';
 import '../domain/notification_models.dart';
 import 'member_push_registrar.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 const bool jovxFirebaseEnabled = bool.fromEnvironment(
   'JOVX_FIREBASE_ENABLED',
   defaultValue: true,
 );
 
-const AndroidNotificationChannel _jovxImportantChannel = AndroidNotificationChannel(
+AndroidNotificationChannel get _jovxImportantChannel => AndroidNotificationChannel(
   'jovx_important',
-  'إشعارات JOVX المهمة',
-  description: 'الطلبات والجوائز والتنبيهات المهمة من JOVX',
+  jovxL10n.pushImportantChannelName,
+  description: jovxL10n.pushImportantChannelDescription,
   importance: Importance.max,
   playSound: true,
   enableVibration: true,
   showBadge: true,
 );
 
-const AndroidNotificationChannel _jovxGeneralChannel = AndroidNotificationChannel(
+AndroidNotificationChannel get _jovxGeneralChannel => AndroidNotificationChannel(
   'jovx_general',
-  'إشعارات JOVX',
-  description: 'العروض والتحديثات العامة من JOVX',
+  jovxL10n.pushGeneralChannelName,
+  description: jovxL10n.pushGeneralChannelDescription,
   importance: Importance.high,
   playSound: true,
   enableVibration: true,
@@ -396,7 +397,7 @@ class JovxNotificationPushService {
             overlay,
             body.isEmpty ? title : '$title\n$body',
             action: SnackBarAction(
-              label: 'فتح',
+              label: jovxL10n.commonOpen,
               onPressed: () => unawaited(_handleOpened(message, controller, navigatorKey)),
             ),
           );
@@ -935,7 +936,7 @@ Future<bool> openNotificationPayload(
         context,
         () => SupportChatScreen(
           ticketId: value,
-          fallbackSubject: 'خدمة العملاء',
+          fallbackSubject: jovxL10n.commonCustomerService,
         ),
       ));
     } else {

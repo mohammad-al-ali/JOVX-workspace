@@ -25,7 +25,7 @@ class ScanCameraUnavailable extends StatelessWidget {
             size: 42,
           ),
           const SizedBox(height: 14),
-          const Text(
+          Text(
             JovxScanStrings.cameraUnavailable,
             textAlign: TextAlign.center,
             style: TextStyle(

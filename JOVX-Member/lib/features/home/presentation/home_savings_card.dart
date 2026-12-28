@@ -8,6 +8,7 @@ import '../../../core/localization/jovx_family_strings.dart';
 import '../../../core/utils/jovx_currency.dart';
 import '../../../core/widgets/jovx_brand_panel.dart';
 import 'home_redesign_widgets.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 /// Which savings total the Home card is showing.
 enum HomeSavingsScope { personal, family }
@@ -175,23 +176,21 @@ class _HomeSavingsCardState extends State<HomeSavingsCard>
   }
 
   String _hint(double progress) {
-    if (widget.loading) return 'جار تحديث التوفير';
-    if (widget.unavailable) return 'تعذر تحديث التوفير';
-    if (!widget.hasActivity) return 'توفيرك يبدأ مع أول عملية شراء';
+    if (widget.loading) return jovxL10n.homeSavingsUpdating;
+    if (widget.unavailable) return jovxL10n.homeSavingsUpdateFailed;
+    if (!widget.hasActivity) return jovxL10n.homeSavingsStartsWithPurchase;
     final personal = _scope == HomeSavingsScope.personal;
     if (progress >= 1) {
       return personal
-          ? 'استرددت قيمة بطاقتك كاملة'
-          : 'استردّت عائلتك قيمة البطاقة كاملة';
+          ? jovxL10n.homeCardValueRecovered
+          : jovxL10n.homeFamilyRecoveredValue;
     }
-    if (widget.stale && !_showTotals) return 'آخر بيانات توفير متاحة';
+    if (widget.stale && !_showTotals) return jovxL10n.homeSavingsLastAvailable;
     if (_showTotals) {
-      return '${JovxCurrency.formatSyp(_target)} من '
-          '${JovxCurrency.formatSyp(_price)} ل.س';
+      return jovxL10n.homeSavingsOfTarget(JovxCurrency.formatSyp(_target), JovxCurrency.formatSyp(_price));
     }
     final remaining = math.max(0, _price - _target);
-    return 'باقي ${JovxCurrency.formatSyp(remaining)} ل.س '
-        '${personal ? 'لتستردّ قيمة بطاقتك' : 'لتستردّ عائلتك قيمة البطاقة'}';
+    return jovxL10n.homeSavingsRemaining(JovxCurrency.formatSyp(remaining), personal ? jovxL10n.homeRecoverCardValue : jovxL10n.homeRecoverFamilyValue);
   }
 
   @override
@@ -248,7 +247,7 @@ class _HomeSavingsCardState extends State<HomeSavingsCard>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            personal ? 'إجمالي توفيري' : 'إجمالي توفير عائلتي',
+                            personal ? jovxL10n.savingsMyTotal : jovxL10n.homeFamilyTotalSavings,
                             style: JovxTypography.label.copyWith(
                               color: homeCardCream.withValues(alpha: .78),
                               fontSize: 14,
@@ -283,7 +282,7 @@ class _HomeSavingsCardState extends State<HomeSavingsCard>
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
-                                  'ل.س',
+                                  jovxL10n.commonCurrencySyp,
                                   style: JovxTypography.label.copyWith(
                                     color: homeCardCream.withValues(alpha: .85),
                                     fontSize: 15,
@@ -426,7 +425,7 @@ class _HomeSavingsCardState extends State<HomeSavingsCard>
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
-                                    'رصيد نقاطي',
+                                    jovxL10n.homeMyPointsBalance,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: JovxTypography.label.copyWith(
@@ -483,7 +482,7 @@ class _HomeSavingsCardState extends State<HomeSavingsCard>
                                         ),
                                         const SizedBox(width: 4),
                                         Text(
-                                          'نقطة',
+                                          jovxL10n.commonPointUnit,
                                           style: JovxTypography.caption
                                               .copyWith(
                                                 color: _onGold,
@@ -584,8 +583,8 @@ class _ScopeSwitch extends StatelessWidget {
             ),
             Row(
               children: [
-                _segment('توفيري', HomeSavingsScope.personal),
-                _segment('توفير عائلتي', HomeSavingsScope.family),
+                _segment(jovxL10n.homeMySavings, HomeSavingsScope.personal),
+                _segment(jovxL10n.homeFamilySavings, HomeSavingsScope.family),
               ],
             ),
           ],

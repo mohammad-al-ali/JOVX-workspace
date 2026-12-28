@@ -1,3 +1,5 @@
+import '../../../core/localization/jovx_l10n.dart';
+
 class DailyReward {
   final String name;
   final String type;
@@ -16,7 +18,7 @@ class DailyReward {
   });
 
   factory DailyReward.fromJson(Map<String, dynamic> json) => DailyReward(
-    name: (json['name'] ?? 'هدية JOVX').toString(),
+    name: (json['name'] ?? jovxL10n.rewardDefaultTitle).toString(),
     type: (json['type'] ?? 'gift').toString(),
     points: (json['points'] as num?)?.toInt() ?? 0,
     rarity: (json['rarity'] ?? 'common').toString(),
