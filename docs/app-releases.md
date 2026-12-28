@@ -100,5 +100,5 @@ While a new file is being uploaded the address can fail for a few seconds.
 ## Notes
 
 - Everything merged to `main` that touches an app reaches users when `AUTO_PUBLISH` is `true`.
-- App tests run in the workflow but do not block a release until the failures in `known-test-failures.md` are fixed.
+- App tests run in the workflow but do not block a release.
 - Re-run a failed release from the Actions tab (`workflow_dispatch`, choose the app); it gets a new build number.

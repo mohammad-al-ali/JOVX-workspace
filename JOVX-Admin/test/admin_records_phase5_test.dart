@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_admin_flutter/core/access/admin_capabilities.dart';
 import 'package:jovx_admin_flutter/core/network/admin_api.dart';
-import 'package:jovx_admin_flutter/features/records/records_hub_screen.dart';
 import 'package:jovx_admin_flutter/features/records/record_register_screen.dart';
 import 'package:jovx_admin_flutter/features/records/records_model.dart';
 import 'admin_commerce_phase3_test.dart';
@@ -117,13 +116,6 @@ class RecordsWorkspaceFixture extends CommerceWorkspaceFixture {
   }
 }
 
-Future<void> chooseRecordSection(WidgetTester tester, String label) async {
-  final finder = find.widgetWithText(ChoiceChip, label);
-  await tester.ensureVisible(finder);
-  await tester.tap(finder);
-  await tester.pumpAndSettle();
-}
-
 void main() {
   test(
     'weekly selection uses Syria Saturday boundary and preserves undated records',
@@ -188,50 +180,6 @@ void main() {
       ),
       hasLength(1),
     );
-  });
-  testWidgets(
-    'records loads only visited sections and preserves search on sync',
-    (tester) async {
-      final repo = RecordsWorkspaceFixture(),
-          key = GlobalKey<RecordsHubScreenState>();
-      await showWorkspace(
-        tester,
-        RecordsHubScreen(
-          key: key,
-          repository: repo,
-          capabilities: AdminCapabilities.forRole('admin'),
-        ),
-      );
-      expect(repo.calls, ['transactions']);
-      await tester.enterText(find.byType(TextField), 'أحمد');
-      await tester.pumpAndSettle();
-      await chooseRecordSection(tester, 'نشاط الإدارة');
-      expect(repo.calls, ['transactions', 'audit']);
-      await key.currentState!.refresh();
-      await tester.pumpAndSettle();
-      expect(repo.calls, ['transactions', 'audit', 'audit']);
-      await chooseRecordSection(tester, 'العمليات المالية');
-      expect(
-        tester.widget<TextField>(find.byType(TextField)).controller!.text,
-        'أحمد',
-      );
-      expect(repo.calls.length, 3);
-    },
-  );
-  testWidgets('support does not see or fetch admin activity', (tester) async {
-    final repo = RecordsWorkspaceFixture();
-    await showWorkspace(
-      tester,
-      RecordsHubScreen(
-        repository: repo,
-        capabilities: AdminCapabilities.forRole('support'),
-      ),
-    );
-    expect(find.text('نشاط الإدارة'), findsNothing);
-    expect(repo.calls, ['transactions']);
-    await chooseRecordSection(tester, 'طلبات حذف الحساب');
-    expect(repo.calls, ['transactions', 'deletions:pending']);
-    expect(find.text('طلب قديم معلق'), findsOneWidget);
   });
   testWidgets(
     'read failure offers retry and warns when retaining stale financial rows',

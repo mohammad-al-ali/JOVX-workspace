@@ -23,7 +23,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: JOVX-backend
@@ -34,7 +34,28 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      # Database-gated tests skip themselves here: they need the isolated local PostgreSQL
-      # (JOVX_POSTGRES_TEST_ADMIN_PASSWORD_FILE). Run them locally before merging storage changes.
+      # The database-gated tests want a server of their own on 127.0.0.1:15432 whose data directory ends in this
+      # path (their guard against running on a real database), and the file holding its password.
+      - name: Start PostgreSQL for the database tests
+        run: |
+          password_file="$RUNNER_TEMP/postgres-test-password"
+          openssl rand -hex 24 > "$password_file"
+          docker run -d --name jovx-test-db -p 127.0.0.1:15432:5432 \
+            -e POSTGRES_PASSWORD="$(cat "$password_file")" \
+            -e PGDATA=/var/lib/postgresql/outputs/jovx/.local/postgres-native/data \
+            postgres:18
+          for attempt in $(seq 60); do
+            docker exec jovx-test-db pg_isready -h 127.0.0.1 -U postgres && break
+            sleep 1
+          done
+          docker exec jovx-test-db pg_isready -h 127.0.0.1 -U postgres
+          echo "JOVX_POSTGRES_TEST_ADMIN_PASSWORD_FILE=$password_file" >> "$GITHUB_ENV"
       - name: Build and test
         run: mvn -B -ntp verify
+      # A skipped test here means the database tests did not run, and a green check would say nothing about them.
+      - name: No test was skipped
+        run: |
+          if grep -l "<skipped" target/surefire-reports/TEST-*.xml; then
+            echo "::error::Some tests were skipped (the files above)."
+            exit 1
+          fi

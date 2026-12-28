@@ -1,7 +1,10 @@
+// The secure storage test platform is reached through the plugin's interface package.
+// ignore_for_file: depend_on_referenced_packages
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
+import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_flutter_clean/features/store/data/retired_store_data.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -70,12 +73,28 @@ void main() {
     });
   });
 
-  test('the cleanup never reads all of secure storage', () {
-    // On Android one entry that cannot be decrypted makes readAll erase every
-    // entry, sign-ins included (flutter_secure_storage resetOnError).
-    final source = File(
-      'lib/features/store/data/retired_store_data.dart',
-    ).readAsStringSync();
-    expect(source, isNot(contains('.readAll(')));
+  test('the sign-in survives a device where reading everything erases it', () async {
+    SharedPreferences.setMockInitialValues({});
+    final device = _ErasingOnReadAll({
+      'jovx.store.address.v1': '{}',
+      'jovx.session.member': 'kept',
+    });
+    FlutterSecureStoragePlatform.instance = device;
+
+    await clearRetiredStoreData(memberIdentity: 'member-1');
+
+    expect(device.data, {'jovx.session.member': 'kept'});
   });
+}
+
+/// On Android one entry that cannot be decrypted makes a read of everything
+/// erase every entry, sign-ins included (flutter_secure_storage resetOnError).
+class _ErasingOnReadAll extends TestFlutterSecureStoragePlatform {
+  _ErasingOnReadAll(super.data);
+
+  @override
+  Future<Map<String, String>> readAll({required Map<String, String> options}) async {
+    data.clear();
+    return {};
+  }
 }

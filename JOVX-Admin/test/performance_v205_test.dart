@@ -39,7 +39,8 @@ void main() {
     expect(find.text('product-999'), findsNothing);
     await t.enterText(find.byType(TextField), 'product-999');
     await t.pumpAndSettle();
-    expect(find.text('product-999'), findsOneWidget);
+    // The row itself: the search field holds the same text.
+    expect(find.byWidgetPredicate((w) => w is Text && w.data == 'product-999'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 }
