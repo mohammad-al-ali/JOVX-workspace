@@ -13,6 +13,19 @@ import 'points_store_fakes.dart';
 final _firstSend = DateTime.utc(2026, 12, 20, 9, 59);
 
 void main() {
+  test('only the card holder is an audience that reserves', () {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    for (final (controller, audience) in [
+      (HolderController(), PointsStoreAudience.holder),
+      (FamilyController(), PointsStoreAudience.family),
+      (GuestController(), PointsStoreAudience.visitor),
+    ]) {
+      addTearDown(controller.dispose);
+      expect(PointsStoreAudience.of(controller), audience);
+      expect(audience.canReserve, audience == PointsStoreAudience.holder);
+    }
+  });
+
   group('PointsStoreController', () {
     late FakePointsStoreRepository repo;
     late int balanceReads;

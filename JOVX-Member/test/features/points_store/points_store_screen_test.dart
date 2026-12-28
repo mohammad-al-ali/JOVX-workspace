@@ -3,15 +3,24 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_flutter_clean/core/localization/jovx_family_strings.dart';
+import 'package:jovx_flutter_clean/core/localization/jovx_get_card_strings.dart';
+import 'package:jovx_flutter_clean/core/localization/jovx_guest_gate_strings.dart';
 import 'package:jovx_flutter_clean/core/localization/jovx_points_store_strings.dart';
+import 'package:jovx_flutter_clean/core/localization/jovx_product_strings.dart';
 import 'package:jovx_flutter_clean/core/network/jovx_api.dart';
 import 'package:jovx_flutter_clean/core/widgets/jovx_error_state.dart';
+import 'package:jovx_flutter_clean/features/get_card/domain/get_card_contact.dart';
 import 'package:jovx_flutter_clean/features/points_store/presentation/my_reservations_screen.dart';
 import 'package:jovx_flutter_clean/features/points_store/presentation/points_store_card.dart';
 import 'package:jovx_flutter_clean/features/points_store/presentation/points_store_screen.dart';
 import 'package:jovx_flutter_clean/features/points_store/presentation/points_store_widgets.dart';
 
 import 'points_store_fakes.dart';
+
+class _StaffContact implements CardContactRepository {
+  @override
+  Future<String?> whatsappPhone() async => '+963944123456';
+}
 
 void main() {
   late FakePointsStoreRepository repo;
@@ -21,14 +30,25 @@ void main() {
       ..catalogue = [product(1, price: 500, place: 'فرع دمشق', months: 3), product(2, price: 90, months: 1)];
   });
 
-  Future<void> mount(WidgetTester tester, GuestController controller) async {
+  /// Returns the links the screen asked to open outside the app.
+  Future<List<Uri>> mount(WidgetTester tester, GuestController controller) async {
+    final opened = <Uri>[];
     tester.view.physicalSize = const Size(390, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(controller.dispose);
-    await tester.pumpWidget(app(PointsStoreScreen(controller: controller, repository: repo)));
+    await tester.pumpWidget(app(PointsStoreScreen(
+      controller: controller,
+      repository: repo,
+      cardContact: _StaffContact(),
+      openWhatsApp: (link) async {
+        opened.add(link);
+        return true;
+      },
+    )));
     await tester.pumpAndSettle();
+    return opened;
   }
 
   testWidgets('the holder sees the balance on top, then the products with a reserve button each', (tester) async {
@@ -92,6 +112,50 @@ void main() {
     expect(find.text(JovxPointsStoreStrings.visitorViewerNote), findsOneWidget);
     expect(find.byKey(const Key('points-store-open-reservations')), findsNothing);
     expect(repo.reserveCalls, isEmpty);
+  });
+
+  for (final (name, controller, family, title, body) in <(String, GuestController Function(), bool, String, String)>[
+    (
+      'a family member',
+      FamilyController.new,
+      true,
+      JovxFamilyStrings.holderOnlyTitle,
+      JovxGetCardStrings.familyBody,
+    ),
+    (
+      'a visitor',
+      GuestController.new,
+      false,
+      JovxGuestGateStrings.sheetTitle,
+      JovxGetCardStrings.visitorBody('مكافأة 1'),
+    ),
+  ]) {
+    testWidgets('$name who taps a product gets «احصل عليه», which opens WhatsApp', (tester) async {
+      final opened = await mount(tester, controller());
+      expect(find.text(JovxProductStrings.getIt), findsNothing);
+
+      await tester.tap(find.text('مكافأة 1'));
+      await tester.pumpAndSettle();
+      expect(find.text(title), findsOneWidget);
+      expect(find.text(body), findsOneWidget);
+      expect(find.text(JovxProductStrings.getIt), findsOneWidget);
+      expect(opened, isEmpty);
+
+      await tester.tap(find.byKey(const Key('get-card-whatsapp')));
+      await tester.pumpAndSettle();
+      expect(opened.single, GetCardWhatsApp.link('+963944123456', family: family));
+      expect(repo.reserveCalls, isEmpty);
+    });
+  }
+
+  testWidgets('the holder who taps a product gets no «احصل عليه»', (tester) async {
+    final opened = await mount(tester, HolderController());
+    await tester.tap(find.text('مكافأة 1'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('get-card-whatsapp')), findsNothing);
+    expect(find.text(JovxProductStrings.getIt), findsNothing);
+    expect(find.text(JovxPointsStoreStrings.confirmTitle), findsNothing);
+    expect(opened, isEmpty);
   });
 
   testWidgets('loading shows skeletons, then an empty message when the server lists nothing', (tester) async {
