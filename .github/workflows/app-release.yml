@@ -63,7 +63,7 @@ jobs:
           echo "member=$member" >> "$GITHUB_OUTPUT"
           echo "admin=$admin" >> "$GITHUB_OUTPUT"
 
-  # Informational until the known failures in docs/known-test-failures.md are fixed.
+  # Informational: a failing test shows on the run but does not block the release.
   test:
     needs: changes
     runs-on: ubuntu-latest

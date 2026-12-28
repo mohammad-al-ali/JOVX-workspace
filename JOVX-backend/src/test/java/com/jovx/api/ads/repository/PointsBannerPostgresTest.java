@@ -14,20 +14,14 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import org.springframework.jdbc.datasource.DataSourceUtils;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.jdbc.datasource.init.ScriptUtils;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The points banner SQL (V45, V47 and {@link PointsBannerRepository}) on the isolated local PostgreSQL used by
- * PartnerJourneyTest: a fresh database migrated from V1, dropped afterwards. While V47 is still a .pending file (the
- * owner applies it), it is run here from that file after the real migrations. Skipped without
- * JOVX_POSTGRES_TEST_ADMIN_PASSWORD_FILE (CI, cloud).
+ * PartnerJourneyTest: a fresh database migrated from V1, dropped afterwards. Skipped without
+ * JOVX_POSTGRES_TEST_ADMIN_PASSWORD_FILE.
  */
 @EnabledIfEnvironmentVariable(named = "JOVX_POSTGRES_TEST_ADMIN_PASSWORD_FILE", matches = ".+")
 class PointsBannerPostgresTest {
@@ -54,9 +48,6 @@ class PointsBannerPostgresTest {
     created = true;
     source = new DriverManagerDataSource("jdbc:postgresql://127.0.0.1:15432/" + DATABASE + OPTIONS, "postgres", password);
     Flyway.configure().dataSource(source).cleanDisabled(true).locations("classpath:db/postgresql").load().migrate();
-    var pending = new ClassPathResource("db/postgresql/V47__points_banner_audience.sql.pending");
-    if (pending.exists()) new TransactionTemplate(new DataSourceTransactionManager(source)).executeWithoutResult(
-        s -> ScriptUtils.executeSqlScript(DataSourceUtils.getConnection(source), pending));
     var jdbc = new JdbcTemplate(source);
     jdbc.update(
         "INSERT INTO users(id,phone_e164,status,name,pin_hash,role_id) VALUES (?,?,'ACTIVE','Admin','$2a$10$hash',1)",

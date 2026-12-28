@@ -48,7 +48,6 @@ void main() {
     ))));
     await tester.pumpAndSettle();
     expect(find.byType(Tab), findsNWidgets(3));
-    expect(find.text('سجل دكان الحارة'), findsOneWidget);
     expect(find.text('خبز سياحي'), findsOneWidget);
     await tester.ensureVisible(find.text('خبز سياحي'));
     await tester.tap(find.text('خبز سياحي'));

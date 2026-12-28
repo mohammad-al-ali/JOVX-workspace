@@ -24,4 +24,4 @@ both apps, the generated client, the docs and `.claude/` together. Local session
 ## Rules that still apply
 
 Branch per change, never commit to `main`, one feature per change, update `docs/migration-map.md` in the same change
-(see `CLAUDE.md`). Pre-existing failing tests are recorded in `docs/known-test-failures.md`.
+(see `CLAUDE.md`). Every test is expected to pass; test behaviour, not the text of source files.

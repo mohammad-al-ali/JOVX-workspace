@@ -43,7 +43,7 @@ class PartnerJourneyTest {
     static final String EMPLOYEE_PIN=OK_PIN_2;
     static final Instant START=Instant.now().truncatedTo(ChronoUnit.SECONDS);
     static final TestClock TIME=new TestClock();
-    static DriverManagerDataSource source;
+    static com.zaxxer.hikari.HikariDataSource source;
     static JdbcTemplate server;
     static boolean created;
     static Path publicKey,privateKey;
@@ -70,12 +70,11 @@ class PartnerJourneyTest {
             if(!directory.endsWith("/outputs/jovx/.local/postgres-native/data"))throw new IllegalStateException("Wrong PostgreSQL instance");
             if(!DATABASE.matches("jovx_partner_test_[a-f0-9]{32}"))throw new IllegalStateException("Unsafe test schema");
             server.execute("CREATE DATABASE "+DATABASE+" TEMPLATE template0 ENCODING 'UTF8' LC_COLLATE 'C' LC_CTYPE 'C'"); created=true;
-            source=new DriverManagerDataSource("jdbc:postgresql://127.0.0.1:15432/"+DATABASE+OPTIONS,"postgres",password);
+            // Pooled as in production: a new connection per statement made this journey outlast the build timeout on Windows.
+            source=new com.zaxxer.hikari.HikariDataSource();source.setMaximumPoolSize(24);source.setUsername("postgres");source.setPassword(password);
+            source.setJdbcUrl("jdbc:postgresql://127.0.0.1:15432/"+DATABASE+OPTIONS);
             Flyway.configure().dataSource(source).cleanDisabled(true).locations("classpath:db/postgresql").load().migrate();
             var jdbc=new JdbcTemplate(source);
-            // V46 (store logo and links) is delivered as .pending until the owner applies it: apply it here when Flyway has not.
-            if(jdbc.queryForObject("SELECT count(*) FROM information_schema.columns WHERE table_name='partner_stores' AND column_name='logo_review_status'",Integer.class)==0)
-                try(var in=PartnerJourneyTest.class.getResourceAsStream("/db/postgresql/V46__store_logo_social.sql")){jdbc.execute(new String(java.util.Objects.requireNonNull(in).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8));}
             jdbc.update("INSERT INTO cities(id,name) VALUES (?,?),(?,?)",CITY.toString(),"مدينة اختبار",OTHER_CITY.toString(),"مدينة ثانية");
             jdbc.update("INSERT INTO addresses(id,city_id,name) VALUES (?,?,?)",ADDRESS.toString(),CITY.toString(),"حي اختبار");
             jdbc.update("INSERT INTO categories(id,name) VALUES (?,?)",CATEGORY.toString(),"مطاعم اختبار");
@@ -117,7 +116,8 @@ class PartnerJourneyTest {
         jdbc.update("INSERT INTO role_permissions SELECT 6,id,level FROM permissions WHERE level='PARTNER' AND delegable_to_employee=TRUE");
     }
     @AfterAll static void cleanup(){
-        if(created && server!=null && DATABASE.matches("jovx_partner_test_[a-f0-9]{32}")){server.execute("DROP DATABASE "+DATABASE);created=false;}
+        if(source!=null)source.close();
+        if(created && server!=null && DATABASE.matches("jovx_partner_test_[a-f0-9]{32}")){server.execute("DROP DATABASE "+DATABASE+" WITH (FORCE)");created=false;}
         for(Path path:new Path[]{publicKey,privateKey})if(path!=null)try{Files.deleteIfExists(path);}catch(Exception ignored){}
     }
     record Person(UUID id,String phone){}
@@ -1723,13 +1723,14 @@ class PartnerJourneyTest {
         String base="/api/v1/public/products?storeId="+store;
 
         var all=call("GET",base+"&sort=PRICE_ASC",null,null);
-        assertEquals(200,all.status(),all.json().toString());assertEquals(3,all.json().path("total").asLong(),"pending products stay hidden");
-        assertEquals(List.of("عصير برتقال","إفطار برغر","كنافة نابلسية"),names(all));
+        assertEquals(200,all.status(),all.json().toString());
+        assertEquals(2,all.json().path("total").asLong(),"pending and sold-out products stay hidden");
+        assertEquals(List.of("إفطار برغر","كنافة نابلسية"),names(all));
         var first=all.json().path("items").get(0);
-        assertEquals(4500,first.path("memberPriceAmount").asLong(),"10% automatic member price");
+        assertEquals(9000,first.path("memberPriceAmount").asLong(),"10% automatic member price");
         assertEquals(store,first.path("storeId").asString());assertFalse(first.path("cityName").asString().isBlank());
-        assertEquals(List.of("كنافة نابلسية","إفطار برغر","عصير برتقال"),names(call("GET",base+"&sort=PRICE_DESC",null,null)));
-        assertEquals(List.of("إفطار برغر","كنافة نابلسية","عصير برتقال"),names(call("GET",base+"&sort=POINTS_DESC",null,null)));
+        assertEquals(List.of("كنافة نابلسية","إفطار برغر"),names(call("GET",base+"&sort=PRICE_DESC",null,null)));
+        assertEquals(List.of("إفطار برغر","كنافة نابلسية"),names(call("GET",base+"&sort=POINTS_DESC",null,null)));
         assertEquals("كنافة نابلسية",names(call("GET",base+"&sort=SAVING_DESC",null,null)).getFirst(),"3,000 saved");
 
         assertEquals(List.of("إفطار برغر"),names(call("GET",base+"&q="+enc("افطار"),null,null)),"hamza-insensitive");
@@ -1738,10 +1739,10 @@ class PartnerJourneyTest {
         assertEquals(List.of("إفطار برغر"),names(call("GET",base+"&minPrice=5000&maxPrice=20000",null,null)));
         assertEquals(0,call("GET",base+"&categoryId=7f0b1c1e-0002-4a00-8000-000000000002",null,null).json().path("total").asLong());
         String storeName=call("GET","/api/v1/partner/workspace",null,owner.access()).json().path("stores").get(0).path("name").asString();
-        assertEquals(3,call("GET",base+"&q="+enc(storeName),null,null).json().path("total").asLong(),"the store name matches its products");
+        assertEquals(2,call("GET",base+"&q="+enc(storeName),null,null).json().path("total").asLong(),"the store name matches its products");
 
         var page=call("GET",base+"&sort=PRICE_ASC&limit=1&offset=1",null,null);
-        assertEquals(3,page.json().path("total").asLong());assertEquals(List.of("إفطار برغر"),names(page));
+        assertEquals(2,page.json().path("total").asLong());assertEquals(List.of("كنافة نابلسية"),names(page));
         for(String bad:List.of("&sort=CHEAPEST","&limit=51","&limit=0","&offset=-1","&minPrice=10&maxPrice=5","&minPrice=-1")){
             var refused=call("GET",base+bad,null,null);
             assertEquals(400,refused.status(),bad);assertEquals("INVALID_QUERY",refused.text("code"),bad);
@@ -2024,8 +2025,8 @@ class PartnerJourneyTest {
         assertEquals(dropped+2,CACHE.invalidations,"a refused, rolled-back edit drops nothing");
         assertEquals(204,call("DELETE","/api/v1/partner/products/"+lateId,null,owner.access()).status());
         assertEquals(dropped+3,CACHE.invalidations,"so does deleting it");
-        assertEquals(List.of("نافد 99","خصم قوي 95","خصم تلقائي"),names(sorted),"an order only: the sold-out product stays");
-        var best=sorted.json().path("items").get(1);
+        assertEquals(List.of("خصم قوي 95","خصم تلقائي"),names(sorted),"the sold-out and the pending 99% are not listed");
+        var best=sorted.json().path("items").get(0);
         assertEquals(95,best.path("discountPercent").asInt());assertEquals("7f0b1c1e-0001-4a00-8000-000000000001",best.path("categoryId").asString());
 
         for(String query:List.of("","?cityId="+CITY,"?cityId="+OTHER_CITY,"?cityId="+UUID.randomUUID())){
@@ -2523,6 +2524,38 @@ class PartnerJourneyTest {
         return rows.isEmpty()?0:rows.getFirst();
     }
 
+    @Test void aMembersCartReservesNothingIsShownToTheSellerAndIsClearedByTheSale() throws Exception {
+        String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
+        var m=claimedMember(root,plan(root,"سلة "+UUID.randomUUID(),6,true));
+        String product=approvedProduct(root,owner,10000,200,5);
+        assertEquals(201,walletPost("/api/v1/admin/wallets/"+partnerId+"/topups",root,10000,UUID.randomUUID(),"CASH").status());
+        String member=login(m.phone(),OK_PIN).access();
+        String item="/api/v1/member/cart/items/"+product;
+
+        var added=call("PUT",item,Map.of("quantity",1),member);
+        assertEquals(200,added.status(),added.json().toString());
+        assertEquals(200,call("PUT",item,Map.of("quantity",2),member).status());
+        var cart=call("GET","/api/v1/member/cart",null,member);
+        assertEquals(1,cart.json().path("stores").size());
+        var lines=cart.json().path("stores").get(0).path("items");
+        assertEquals(1,lines.size(),"adding the same product again sets its quantity");
+        assertEquals(2,lines.get(0).path("quantity").asInt());assertEquals(9000,lines.get(0).path("memberPrice").asLong());
+        assertEquals(5,jdbc.queryForObject("SELECT stock FROM products WHERE id=?",Integer.class,product),"nothing is reserved");
+
+        assertEquals(200,call("DELETE",item,null,member).status());
+        assertEquals(0,call("GET","/api/v1/member/cart",null,member).json().path("stores").size());
+        assertEquals(200,call("PUT",item,Map.of("quantity",2),member).status());
+
+        String token=call("POST","/api/v1/member/scan-token",null,member).text("token");
+        var scan=scanMember(owner.access(),owner,token);
+        assertEquals(201,scan.status(),scan.json().toString());
+        assertEquals(1,scan.json().path("cart").size(),"the seller sees what the buyer asked for");
+        assertEquals(2,scan.json().path("cart").get(0).path("quantity").asInt());
+
+        var sale=sellProducts(owner.access(),UUID.randomUUID(),scan.text("scanId"),product,2);
+        assertEquals(201,sale.status(),sale.json().toString());
+        assertEquals(0,call("GET","/api/v1/member/cart",null,member).json().path("stores").size(),"sold, so no longer asked for");
+    }
     @Test void productInvoiceDebitsTheWalletCreditsTheMemberAndTakesStockOnce() throws Exception {
         String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
         var m=claimedMember(root,plan(root,"نقطة بيع "+UUID.randomUUID(),6,true));
@@ -4338,11 +4371,14 @@ class PartnerJourneyTest {
         assertTrue(card,"the gold partner is on the Home section");
         assertTrue(rows("SELECT COUNT(*) FROM partner_events WHERE partner_id=? AND action='CONTACT_PHONE_CHANGED'",partnerId)>=4,"every change is audited");
     }
+    /** Every journey adds stores to the same database, so the one looked for may be on any page. */
     JsonNode listedItem(String storeId) throws Exception {
         String name=jdbc.queryForObject("SELECT name FROM partner_stores WHERE id=?",String.class,storeId);
-        for(var item:call("GET","/api/v1/public/stores?limit=50&sort=NAME&q="+enc(name),null,null).json().path("items"))
-            if(item.path("id").asString().equals(storeId))return item;
-        return fail("the list shows "+storeId);
+        for(int offset=0;;offset+=50){
+            var items=call("GET","/api/v1/public/stores?limit=50&offset="+offset+"&sort=NAME&q="+enc(name),null,null).json().path("items");
+            for(var item:items)if(item.path("id").asString().equals(storeId))return item;
+            if(items.isEmpty())return fail("the list shows "+storeId);
+        }
     }
     @Test void searchingAProductNameFindsItsStoresOrderedByTierWithArabicNormalization() throws Exception {
         clearTiers();
@@ -4592,9 +4628,8 @@ class PartnerJourneyTest {
         assertEquals(1,publicRatings(partnerId,"?offset=1&limit=1").json().path("items").size());
         assertEquals(400,publicRatings(partnerId,"?limit=51").status());
 
-        String storeId=owner.created().text("storeId");JsonNode card=null;
-        for(var item:call("GET","/api/v1/public/stores?limit=50",null,null).json().path("items"))if(storeId.equals(item.path("id").asString()))card=item;
-        assertNotNull(card);assertEquals(partnerId,card.path("partnerId").asString());
+        var card=listedItem(owner.created().text("storeId"));
+        assertEquals(partnerId,card.path("partnerId").asString());
         assertEquals("4.5",card.path("ratingAverage").asString());assertEquals(2,card.path("ratingCount").asInt());
 
         var mine=call("GET","/api/v1/partner/ratings",null,owner.access());

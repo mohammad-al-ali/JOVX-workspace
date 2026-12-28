@@ -4,7 +4,6 @@ import com.jovx.api.ads.model.PointsBannerModels.Audience;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.jovx.api.ads.model.AdModels.*;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -50,10 +49,6 @@ class AdsPostgresTest {
     created = true;
     source = new DriverManagerDataSource("jdbc:postgresql://127.0.0.1:15432/" + DATABASE + OPTIONS, "postgres", password);
     Flyway.configure().dataSource(source).cleanDisabled(true).locations("classpath:db/postgresql").load().migrate();
-    // V49 stays .pending until the owner renames it; apply it here while it does.
-    try (var pending = AdsPostgresTest.class.getResourceAsStream("/db/postgresql/V49__points_ad_placement.sql.pending")) {
-      if (pending != null) new JdbcTemplate(source).execute(new String(pending.readAllBytes(), StandardCharsets.UTF_8));
-    }
     new JdbcTemplate(source).update(
         "INSERT INTO users(id,phone_e164,status,name,pin_hash,role_id) VALUES (?,?,'ACTIVE','Admin','$2a$10$hash',1)",
         ACTOR.toString(), "+12025550999");
