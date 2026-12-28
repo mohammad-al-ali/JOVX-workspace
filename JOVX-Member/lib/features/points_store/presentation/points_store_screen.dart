@@ -8,6 +8,7 @@ import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_spacing.dart';
 import '../../../core/localization/jovx_family_strings.dart';
 import '../../../core/localization/jovx_points_store_strings.dart';
+import '../../../core/localization/jovx_product_strings.dart';
 import '../../../core/utils/jovx_currency.dart';
 import '../../../core/widgets/jovx_dialogs.dart';
 import '../../../core/widgets/jovx_empty_state.dart';
@@ -18,7 +19,7 @@ import '../../../core/widgets/jovx_snack.dart';
 import '../data/api_points_store_repository.dart';
 import '../domain/points_store_repository.dart';
 import '../../get_card/domain/get_card_contact.dart';
-import '../../get_card/presentation/get_card_sheet.dart' show OpenWhatsApp;
+import '../../get_card/presentation/get_card_sheet.dart';
 import '../../ads/domain/sponsored_ads.dart';
 import '../../ads/presentation/points_ad_slot.dart';
 import 'my_reservations_screen.dart';
@@ -28,7 +29,8 @@ import 'points_store_widgets.dart';
 
 /// The points store («متجر النقاط»): the balance on top, then the products
 /// administration offers. A card holder reserves; a family member and a visitor
-/// see the products with the reserve action unavailable. The server decides
+/// see the products with the reserve action unavailable, and a tap on one offers
+/// «احصل عليه» (WhatsApp to the staff about getting a card). The server decides
 /// everything else and every refusal is shown as it gives it.
 const _cardGap = 12.0;
 
@@ -51,7 +53,8 @@ class PointsStoreScreen extends StatefulWidget {
   /// The list state; made (and owned) by the screen when null.
   final PointsStoreController? store;
 
-  /// Data sources of the banner under the balance card; the real ones when null.
+  /// Data sources of the banner under the balance card and of «احصل عليه»; the
+  /// real ones when null.
   final SponsoredAdsRepository? adsRepository;
   final CardContactRepository? cardContact;
   final OpenWhatsApp? openWhatsApp;
@@ -95,6 +98,16 @@ class _PointsStoreScreenState extends State<PointsStoreScreen> {
     if (widget.controller.loggedIn) widget.controller.refreshPointsBalance();
     await _store.load(refresh: true);
   }
+
+  /// «احصل عليه» for who cannot reserve: only a card holder has points to spend.
+  Future<void> _offerCard(PointsStoreProduct product) => showGetCardSheet(
+    context,
+    family: _audience == PointsStoreAudience.family,
+    feature: product.name,
+    buttonLabel: JovxProductStrings.getIt,
+    repository: widget.cardContact,
+    openWhatsApp: widget.openWhatsApp,
+  );
 
   Future<void> _reserve(PointsStoreProduct product) async {
     if (_confirming || _store.reservingId != null) return;
@@ -256,6 +269,7 @@ class _PointsStoreScreenState extends State<PointsStoreScreen> {
                   canReserve: audience.canReserve,
                   reservingId: store.reservingId,
                   onReserve: _reserve,
+                  onOpen: audience.canReserve ? null : _offerCard,
                 ),
               ),
             if (store.loadingMore)
