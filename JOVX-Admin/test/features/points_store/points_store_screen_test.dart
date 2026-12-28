@@ -137,6 +137,9 @@ void main() {
       await tester.enterText(find.byKey(const Key('reward-editor-price')), '١٠٠');
       await tester.enterText(find.byKey(const Key('reward-editor-stock')), '٤');
       await tester.enterText(find.byKey(const Key('reward-editor-place')), 'الفرع');
+      await tester.pump();
+      // A filled field drops its error without another save attempt.
+      expect(find.text('هذا الحقل مطلوب.'), findsNothing);
       await tester.tap(find.byKey(const Key('reward-editor-pick-image')));
       await tester.pumpAndSettle();
       // Nothing is taken before the preview is confirmed.

@@ -7,7 +7,7 @@ import '../../../core/utils/admin_numbers.dart';
 import '../../../widgets/admin_widgets.dart';
 import '../domain/points_store.dart';
 import 'points_store_strings.dart';
-import 'product_tile.dart';
+import 'product_card.dart';
 import 'products_controller.dart';
 
 /// Pickup period a new product starts with (owner decision 2026-12-19).
@@ -179,6 +179,8 @@ class _ProductEditorScreenState extends State<ProductEditorScreen> {
       ),
       body: Form(
         key: formKey,
+        // An error left by a save attempt goes as soon as the field is fixed.
+        autovalidateMode: AutovalidateMode.onUserInteractionIfError,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [

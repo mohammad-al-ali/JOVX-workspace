@@ -3,18 +3,13 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/admin_tokens.dart';
 import '../../../core/utils/admin_utils.dart';
 import '../../../widgets/admin_widgets.dart';
-import '../../cards/card_scanner_screen.dart';
+import '../../cards/card_scan.dart';
 import '../domain/points_store.dart';
 import 'handover_controller.dart';
 import 'points_store_strings.dart';
 
 /// Opens the camera and returns what it read; tests pass their own.
 typedef PointsStoreCodeReader = Future<String?> Function(BuildContext context);
-
-Future<String?> _readWithCamera(BuildContext context) =>
-    Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => const CardScannerScreen()),
-    );
 
 /// «التسليم»: scan the card holder's code, then confirm each reservation he
 /// collects. This screen lives only inside the points store tab.
@@ -25,7 +20,7 @@ class HandoverSection extends StatefulWidget {
   const HandoverSection({
     super.key,
     required this.repository,
-    this.readCode = _readWithCamera,
+    this.readCode = scanCardCode,
   });
 
   @override
@@ -74,27 +69,48 @@ class _HandoverSectionState extends State<HandoverSection> {
     label: Text(label),
   );
 
+  /// Before a scan: what to do, and the one button that does it.
   Widget _idle() => ListView(
-    padding: const EdgeInsets.all(16),
+    padding: const EdgeInsets.all(AdminSpace.md),
     children: [
-      const Text(
-        PointsStoreStrings.scanTitle,
-        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-      ),
-      const SizedBox(height: 8),
-      const Text(PointsStoreStrings.scanHint),
-      const SizedBox(height: 16),
-      if (controller.failure != null)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Text(
-            PointsStoreStrings.failure(controller.failure!),
-            key: const Key('reward-handover-error'),
-            style: const TextStyle(color: AdminPalette.danger),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(AdminSpace.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const CircleAvatar(
+                radius: 30,
+                backgroundColor: AdminPalette.greenSoft,
+                child: Icon(
+                  Icons.qr_code_scanner,
+                  size: 30,
+                  color: AdminPalette.forest,
+                ),
+              ),
+              const SizedBox(height: AdminSpace.sm),
+              const Text(
+                PointsStoreStrings.scanHint,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: AdminSpace.md),
+              if (controller.failure != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    PointsStoreStrings.failure(controller.failure!),
+                    key: const Key('reward-handover-error'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: AdminPalette.danger),
+                  ),
+                ),
+              if (controller.scanning)
+                const LinearProgressIndicator(minHeight: 2),
+              _scanButton(PointsStoreStrings.scanButton),
+            ],
           ),
         ),
-      if (controller.scanning) const LinearProgressIndicator(minHeight: 2),
-      _scanButton(PointsStoreStrings.scanButton),
+      ),
     ],
   );
 

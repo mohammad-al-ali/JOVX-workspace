@@ -12,6 +12,11 @@ import '../../admin_commerce_phase3_test.dart';
 void main() {
   const entry = Key('open-product-review');
 
+  Future<void> openReviews(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('partner-tools-reviews')));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('the partners page offers the product review to a catalog administrator', (tester) async {
     await showWorkspace(
       tester,
@@ -21,12 +26,14 @@ void main() {
         onOpenDestination: (_) async {},
       ),
     );
+    await openReviews(tester);
     expect(find.byKey(entry), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('the partners page hides it without that capability', (tester) async {
     await showWorkspace(tester, PartnersScreen(repository: CommerceWorkspaceFixture()));
+    await openReviews(tester);
     expect(find.byKey(const Key('open-logo-review')), findsOneWidget);
     expect(find.byKey(entry), findsNothing);
   });

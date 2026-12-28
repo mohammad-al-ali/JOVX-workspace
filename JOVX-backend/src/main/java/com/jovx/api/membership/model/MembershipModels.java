@@ -24,6 +24,9 @@ public final class MembershipModels {
 
   public enum MembershipState { ACTIVE, EXPIRED }
 
+  /** Which members the staff list keeps; none means all of them. */
+  public enum MemberFilter { ACTIVE, EXPIRED, CARD_SUSPENDED }
+
   public record Plan(
       UUID id, String name, long priceAmount, String currency, int durationMonths, int familySlots, boolean active) {}
 

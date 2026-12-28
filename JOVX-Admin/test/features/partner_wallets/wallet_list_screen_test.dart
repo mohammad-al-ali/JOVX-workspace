@@ -72,9 +72,14 @@ void main() {
       expect(wallets.summaryReads, 1);
     });
 
-    testWidgets('says so when no account is stopped', (tester) async {
+    testWidgets('opens on the wallets there are, not on an empty filter', (
+      tester,
+    ) async {
       wallets.rows = [walletRow()];
       await showWalletScreen(tester, wallets, const WalletListScreen());
+      expect(find.text('متجر الأمل'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('wallet-filter-stopped')));
+      await tester.pumpAndSettle();
       expect(find.text('لا توجد محافظ لحسابات متوقفة.'), findsOneWidget);
       await tester.tap(find.byKey(const Key('wallet-filter-low')));
       await tester.pumpAndSettle();
@@ -110,7 +115,11 @@ void main() {
   });
 
   group('the partner tools', () {
-    Future<void> openTile(WidgetTester tester, String key) async {
+    Future<void> openTile(
+      WidgetTester tester,
+      String key, {
+      String group = 'partner-tools-wallets',
+    }) async {
       await showWalletScreen(
         tester,
         wallets,
@@ -123,6 +132,8 @@ void main() {
           ),
         ),
       );
+      await tester.tap(find.byKey(Key(group)));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(Key(key)));
       await tester.pumpAndSettle();
     }

@@ -107,10 +107,17 @@ class MemberDirectoryException implements Exception {
   String toString() => 'MemberDirectoryException(${reason.name})';
 }
 
+/// Which members the list keeps; the server applies it to all of them.
+enum MemberFilter { all, active, expired, cardSuspended }
+
 abstract interface class MemberDirectoryRepository {
   /// Members matching [query] (name, phone or member number); the most
-  /// recent ones when it is blank. The server caps the list.
-  Future<List<MemberRow>> search(String query);
+  /// recent ones when it is blank, narrowed by [filter]. The server caps the
+  /// list.
+  Future<List<MemberRow>> search(
+    String query, {
+    MemberFilter filter = MemberFilter.all,
+  });
 
   Future<MemberFile> file(String memberId);
 

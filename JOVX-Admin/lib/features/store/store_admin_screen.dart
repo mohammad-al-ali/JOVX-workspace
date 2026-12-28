@@ -408,7 +408,7 @@ class _ProductsTab extends StatelessWidget {
                 AdminStatusChip(s(p['status'])),
               ],
             ),
-            trailing: const Icon(Icons.chevron_left),
+            trailing: const Icon(Icons.chevron_right),
           ),
         );
       },
@@ -493,7 +493,7 @@ class _StoreOrderQueueState extends State<StoreOrderQueue> {
         if (mounted) {
           showAdminSnack(
             context,
-            'تعذر تحديث القائمة؛ أعد المزامنة لمعرفة حالة الطلب.',
+            'تعذر تحديث القائمة؛ اسحب للأسفل لمعرفة حالة الطلب.',
             error: true,
           );
         }
@@ -648,7 +648,7 @@ class _StoreOrderQueueState extends State<StoreOrderQueue> {
                       ),
                       Text(
                         sub['partner_routing_checked'] != true
-                            ? 'تعذر التحقق من جاهزية إشعارات الشريك؛ أعد المزامنة.'
+                            ? 'تعذر التحقق من جاهزية إشعارات الشريك؛ حدّث الصفحة.'
                             : sub['partner_account_ready'] != true
                             ? 'لا يوجد حساب شريك فعّال لاستلام الطلب. راجع حسابات الشريك.'
                             : sub['partner_device_ready'] != true

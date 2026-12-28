@@ -1,27 +1,22 @@
 import '../domain/points_store.dart';
 import 'points_store_controller_base.dart';
 
-/// Reservations read from the operations log. With a fixed [status] it is the
-/// list waiting for pickup; with null, the log filtered by [filter].
+/// Reservations: those waiting for pickup by default, and through [filter] the
+/// whole operations log.
 class ReservationsController extends PointsStoreController
     with PagedLoading<RewardReservation> {
   final PointsStoreRepository repository;
 
-  /// Always this status when set (the «الحجوزات» list).
-  final ReservationStatus? fixedStatus;
+  ReservationsController(this.repository);
 
-  ReservationsController(this.repository, {this.fixedStatus});
-
-  /// The log's status filter; null shows every status.
-  ReservationStatus? filter;
+  /// The status shown; null shows every status.
+  ReservationStatus? filter = ReservationStatus.ready;
   String search = '';
   bool busy = false;
 
-  ReservationStatus? get status => fixedStatus ?? filter;
-
   @override
   Future<PointsStorePage<RewardReservation>> fetchPage(int offset) =>
-      repository.reservations(status: status, search: search, offset: offset);
+      repository.reservations(status: filter, search: search, offset: offset);
 
   Future<void> setFilter(ReservationStatus? value) {
     filter = value;
@@ -41,12 +36,12 @@ class ReservationsController extends PointsStoreController
     try {
       return await guard(() async {
         final updated = await repository.cancel(id, reason.trim());
-        // A list of ready ones drops it; the log shows its new state.
+        // A list of one status drops it; «all» shows its new state.
         items = List.unmodifiable([
           for (final r in items)
-            if (r.id != id) r else if (fixedStatus == null) updated,
+            if (r.id != id) r else if (filter == null) updated,
         ]);
-        if (fixedStatus != null && total > 0) total -= 1;
+        if (filter != null && total > 0) total -= 1;
       });
     } finally {
       busy = false;

@@ -9,7 +9,7 @@ import '../../support/fake_member_directory.dart';
 
 void main() {
   group('MembersListController', () {
-    test('loads the rows and the chips choose among them', () async {
+    test('loads the rows and asks the server again for a filter', () async {
       final repo = FakeMemberDirectory(
         rows: [
           memberRow(),
@@ -23,16 +23,20 @@ void main() {
       expect(repo.searches, ['']);
       expect(c.loading, isFalse);
       expect(c.failure, isNull);
-      expect(c.visible, hasLength(4));
+      expect(c.rows, hasLength(4));
 
-      c.show(MemberFilter.active);
-      expect(c.visible.map((r) => r.id), ['member-1', 'stopped', 'no-card']);
-      c.show(MemberFilter.expired);
-      expect(c.visible.single.id, 'expired');
-      c.show(MemberFilter.cardSuspended);
-      expect(c.visible.single.id, 'stopped');
-      // The chips never ask the server again.
-      expect(repo.searches, hasLength(1));
+      await c.show(MemberFilter.active, query: '');
+      expect(c.rows.map((r) => r.id), ['member-1', 'stopped', 'no-card']);
+      await c.show(MemberFilter.expired, query: '');
+      expect(c.rows.single.id, 'expired');
+      await c.show(MemberFilter.cardSuspended, query: ' أحمد ');
+      expect(c.rows.single.id, 'stopped');
+      // Each filter is its own request, with the text in the box.
+      expect(repo.searches, ['', '', '', 'أحمد']);
+      expect(repo.filters, MemberFilter.values);
+      // The filter in use is not asked for twice.
+      await c.show(MemberFilter.cardSuspended, query: 'أحمد');
+      expect(repo.searches, hasLength(4));
       c.dispose();
     });
 
@@ -43,10 +47,10 @@ void main() {
       final c = MembersListController(repo);
       final old = c.load('old');
       await c.load('أحمد');
-      expect(c.visible.single.name, 'أحمد محمد');
+      expect(c.rows.single.name, 'أحمد محمد');
       repo.delayed!.complete(const []);
       await old;
-      expect(c.visible.single.name, 'أحمد محمد');
+      expect(c.rows.single.name, 'أحمد محمد');
       expect(c.loading, isFalse);
       c.dispose();
     });

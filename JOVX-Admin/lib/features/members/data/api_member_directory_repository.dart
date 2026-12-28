@@ -12,9 +12,20 @@ final class ApiMemberDirectoryRepository implements MemberDirectoryRepository {
   MembershipAdminControllerClient get _members => api.membershipAdminController;
 
   @override
-  Future<List<MemberRow>> search(String query) => _call(() async {
+  Future<List<MemberRow>> search(
+    String query, {
+    MemberFilter filter = MemberFilter.all,
+  }) => _call(() async {
     final typed = query.trim();
-    final found = await _members.members(q: typed.isEmpty ? null : typed);
+    final found = await _members.members(
+      q: typed.isEmpty ? null : typed,
+      filter: switch (filter) {
+        MemberFilter.all => null,
+        MemberFilter.active => MembersFilter.active,
+        MemberFilter.expired => MembersFilter.expired,
+        MemberFilter.cardSuspended => MembersFilter.cardSuspended,
+      },
+    );
     return [
       for (final row in found)
         if ((row.id ?? '').isNotEmpty)

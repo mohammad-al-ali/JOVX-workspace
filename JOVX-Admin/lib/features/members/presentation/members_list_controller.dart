@@ -2,11 +2,8 @@ import 'package:flutter/foundation.dart';
 
 import '../domain/member_directory.dart';
 
-/// The chips above the list. They only choose which of the loaded rows are
-/// shown; the server knows nothing about them.
-enum MemberFilter { all, active, expired, cardSuspended }
-
 /// The staff list of members: one search at a time, the newest answer wins.
+/// The server applies both the search text and the filter.
 class MembersListController extends ChangeNotifier {
   MembersListController(this.repository);
 
@@ -19,40 +16,23 @@ class MembersListController extends ChangeNotifier {
   /// Why the last load failed; null when it did not.
   MemberDirectoryFailure? failure;
 
-  String? _loadedQuery;
+  (String, MemberFilter)? _loaded;
   int _revision = 0;
   bool _disposed = false;
 
-  /// The loaded rows the chosen chip keeps.
-  List<MemberRow> get visible => switch (filter) {
-    MemberFilter.all => rows,
-    MemberFilter.active => [
-      for (final row in rows)
-        if (row.state == MembershipState.active) row,
-    ],
-    MemberFilter.expired => [
-      for (final row in rows)
-        if (row.state == MembershipState.expired) row,
-    ],
-    MemberFilter.cardSuspended => [
-      for (final row in rows)
-        if (row.cardStatus == MemberCardStatus.suspended) row,
-    ],
-  };
-
   Future<void> load(String query) async {
     final request = ++_revision;
-    final typed = query.trim();
+    final asked = (query.trim(), filter);
     loading = true;
     failure = null;
-    // Rows of another search are never shown as the answer to this one.
-    if (_loadedQuery != typed) rows = const [];
+    // Rows of another search or filter are never shown as the answer to this one.
+    if (_loaded != asked) rows = const [];
     _notify();
     try {
-      final found = await repository.search(typed);
+      final found = await repository.search(asked.$1, filter: asked.$2);
       if (request != _revision) return;
       rows = found;
-      _loadedQuery = typed;
+      _loaded = asked;
     } on MemberDirectoryException catch (error) {
       if (request == _revision) failure = error.reason;
     } catch (_) {
@@ -72,14 +52,15 @@ class MembersListController extends ChangeNotifier {
     loading = true;
     failure = null;
     rows = const [];
-    _loadedQuery = null;
+    _loaded = null;
     _notify();
   }
 
-  void show(MemberFilter next) {
+  /// Asks the server again for [query] under another filter.
+  Future<void> show(MemberFilter next, {required String query}) async {
     if (next == filter) return;
     filter = next;
-    _notify();
+    await load(query);
   }
 
   void _notify() {

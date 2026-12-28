@@ -201,8 +201,13 @@ final class PointsStoreException implements Exception {
 }
 
 abstract interface class PointsStoreRepository {
-  /// Newest first; hidden and sold-out products included.
-  Future<PointsStorePage<RewardProduct>> products({int offset = 0});
+  /// Newest first; hidden and sold-out products included. The server applies
+  /// the name [search] and the [visibility] filter.
+  Future<PointsStorePage<RewardProduct>> products({
+    String search = '',
+    RewardVisibility? visibility,
+    int offset = 0,
+  });
 
   /// A new product. Retrying with the same [requestId] returns the product
   /// already created.

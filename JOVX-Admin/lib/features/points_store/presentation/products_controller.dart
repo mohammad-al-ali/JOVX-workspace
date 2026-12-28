@@ -15,7 +15,22 @@ class ProductsController extends PointsStoreController
 
   @override
   Future<PointsStorePage<RewardProduct>> fetchPage(int offset) =>
-      repository.products(offset: offset);
+      repository.products(search: search, visibility: visibility, offset: offset);
+
+  String search = '';
+
+  /// Only published or only hidden ones; null shows both.
+  RewardVisibility? visibility;
+
+  Future<void> setSearch(String value) {
+    search = value.trim();
+    return load(reset: true);
+  }
+
+  Future<void> setVisibility(RewardVisibility? value) {
+    visibility = value;
+    return load(reset: true);
+  }
 
   Future<PointsStoreFailure?> setPublished(RewardProduct product, bool value) {
     if (busy) return Future.value(PointsStoreFailure.ignored);

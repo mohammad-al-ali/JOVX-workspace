@@ -21,9 +21,20 @@ final class ApiPointsStoreRepository implements PointsStoreRepository {
   RewardPickupControllerClient get _pickup => api.rewardPickupController;
 
   @override
-  Future<PointsStorePage<RewardProduct>> products({int offset = 0}) =>
+  Future<PointsStorePage<RewardProduct>> products({
+    String search = '',
+    RewardVisibility? visibility,
+    int offset = 0,
+  }) =>
       _call(() async {
+        final text = search.trim();
         final page = await _admin.adminRewardProducts(
+          visibility: switch (visibility) {
+            RewardVisibility.published => AdminRewardProductsVisibility.published,
+            RewardVisibility.hidden => AdminRewardProductsVisibility.hidden,
+            null => null,
+          },
+          search: text.isEmpty ? null : text,
           offset: offset,
           limit: pointsStorePageSize,
         );

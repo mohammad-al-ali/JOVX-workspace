@@ -168,8 +168,10 @@ class _WalletTopupScreenState extends State<WalletTopupScreen> {
               maxLength: 200,
               decoration: const InputDecoration(
                 labelText: PartnerWalletStrings.referenceField,
+                counterText: '',
               ),
             ),
+            const SizedBox(height: AdminSpace.md),
             TextField(
               key: const Key('wallet-topup-note'),
               controller: note,
@@ -179,8 +181,10 @@ class _WalletTopupScreenState extends State<WalletTopupScreen> {
               maxLines: 4,
               decoration: const InputDecoration(
                 labelText: PartnerWalletStrings.noteField,
+                counterText: '',
               ),
             ),
+            const SizedBox(height: AdminSpace.md),
             if (refused != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: AdminSpace.sm),

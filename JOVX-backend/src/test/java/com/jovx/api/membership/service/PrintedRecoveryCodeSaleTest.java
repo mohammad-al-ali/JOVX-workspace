@@ -75,6 +75,21 @@ class PrintedRecoveryCodeSaleTest {
   }
 
   @Test
+  void aSaleWithoutCodeOrPaymentIsRecordedAsCashWithNoStoredCode() {
+    when(repository.paymentByRequest(request)).thenReturn(Optional.empty());
+    when(repository.plan(plan.id())).thenReturn(Optional.of(plan));
+    when(repository.cardByCodeForUpdate(CARD)).thenReturn(Optional.of(card(CardStatus.IN_STOCK, null)));
+    when(repository.nextMemberNumberValue()).thenReturn("7");
+    when(accounts.createUnclaimed("Member", PHONE, null)).thenReturn(member);
+
+    var sold = admin.sell(actor, session,
+        new SellMembershipRequest(request, "Member", PHONE, CARD, "  ", plan.id(), null));
+
+    assertEquals(PaymentMethod.CASH, sold.payment().method());
+    verify(accounts, never()).printedRecoveryCode(anyString());
+  }
+
+  @Test
   void whatCannotBeACodeSellsNothing() {
     when(accounts.printedRecoveryCode("12345")).thenThrow(new MemberAccounts.InvalidRecoveryCode());
     assertEquals("INVALID_RECOVERY_CODE", refusal(() -> admin.sell(actor, session, sale("12345"))));

@@ -50,7 +50,7 @@ class AccountSecurityScreen extends StatelessWidget {
               leading: const Icon(Icons.lock_reset),
               title: const Text(JovxSecurityStrings.changePinTitle),
               subtitle: const Text(JovxSecurityStrings.changePinSubtitle),
-              trailing: const Icon(Icons.chevron_left),
+              trailing: const Icon(Icons.chevron_right),
               onTap: () => pushSensitiveAccountPage<void>(
                 context,
                 ChangePinScreen(
@@ -70,14 +70,14 @@ class AccountSecurityScreen extends StatelessWidget {
                 ListTile(
                   leading: const Icon(Icons.policy_outlined),
                   title: const Text('سياسة الخصوصية'),
-                  trailing: const Icon(Icons.chevron_left),
+                  trailing: const Icon(Icons.chevron_right),
                   onTap: () => _openLegal(context, 'privacy'),
                 ),
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.gavel_outlined),
                   title: const Text('الشروط والأحكام'),
-                  trailing: const Icon(Icons.chevron_left),
+                  trailing: const Icon(Icons.chevron_right),
                   onTap: () => _openLegal(context, 'terms'),
                 ),
                 const Divider(height: 1),
@@ -93,7 +93,7 @@ class AccountSecurityScreen extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  trailing: const Icon(Icons.chevron_left),
+                  trailing: const Icon(Icons.chevron_right),
                   onTap: () => pushSensitiveAccountPage<void>(
                     context,
                     const AccountDeletionScreen(),

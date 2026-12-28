@@ -229,7 +229,7 @@ class _SupportScreenState extends State<SupportScreen> {
             ],
           ),
         ),
-        trailing: const Icon(Icons.chevron_left),
+        trailing: const Icon(Icons.chevron_right),
         onTap: () async {
           await Navigator.push<void>(
             context,

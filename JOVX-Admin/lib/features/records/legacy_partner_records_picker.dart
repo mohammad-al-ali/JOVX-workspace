@@ -89,7 +89,7 @@ class _LegacyPartnerRecordsPickerState extends State<LegacyPartnerRecordsPicker>
               child: ListTile(
                 leading: const CircleAvatar(child: Icon(Icons.storefront_outlined)),
                 title: Text(s(partner['name']), style: const TextStyle(fontWeight: FontWeight.w900)),
-                trailing: const Icon(Icons.chevron_left),
+                trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(

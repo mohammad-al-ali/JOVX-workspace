@@ -39,6 +39,9 @@ abstract class SalesControllerClient {
 
   final Dio _transport;
 
+  /// The sales the reader may see, newest first
+  ///
+  /// days (1, 7 or 30, Asia/Damascus days ending today) and status (COMPLETED or CANCELLED) narrow the list; without them every sale is listed. Another days is INVALID_PERIOD, another status INVALID_QUERY.
   Future<List<SaleView>> history({
     Map<String, Object?> extra = const {
       "openapi.servers": [
@@ -54,6 +57,8 @@ abstract class SalesControllerClient {
     CancelToken? cancelToken,
     Options? options,
     String? storeId,
+    int? days,
+    String? status,
     int? offset,
     int? limit,
   }) async {
@@ -69,6 +74,8 @@ abstract class SalesControllerClient {
       options: _options,
       queryParameters: <String, Object?>{
         if (storeId != null) "storeId": storeId,
+        if (days != null) "days": days,
+        if (status != null) "status": status,
         if (offset != null) "offset": offset,
         if (limit != null) "limit": limit,
       },

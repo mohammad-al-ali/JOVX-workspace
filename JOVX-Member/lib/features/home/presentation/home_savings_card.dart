@@ -496,7 +496,7 @@ class _HomeSavingsCardState extends State<HomeSavingsCard>
                                 ),
                                 const SizedBox(width: 4),
                                 const Icon(
-                                  Icons.chevron_left,
+                                  Icons.chevron_right,
                                   color: _onGold,
                                   size: 20,
                                 ),

@@ -153,8 +153,8 @@ class RewardsPostgresTest {
     assertEquals(2, page.total());
     assertEquals(List.of(recent.id(), old.id()), page.items().stream().map(Product::id).toList());
     assertEquals(1, repository.publicPage(1, 20).items().size());
-    assertEquals(4, repository.productPage(null, 0, 20).total());
-    assertEquals(1, repository.productPage(Visibility.HIDDEN, 0, 20).total());
+    assertEquals(4, repository.productPage(null, null, 0, 20).total());
+    assertEquals(1, repository.productPage(Visibility.HIDDEN, null, 0, 20).total());
   }
 
   @Test

@@ -5,14 +5,10 @@ abstract final class JovxCardClaimStrings {
   static const title = 'تفعيل بطاقة JOVX';
 
   // Scan step.
-  static const cameraUnavailable = 'تعذر فتح الكاميرا';
   static const cameraPermissionHint =
       'يمكنك مسح البطاقة بعد منح JOVX إذن الكاميرا من إعدادات الهاتف، أو كتابة رمز البطاقة يدوياً.';
   static const scanHint = 'ضع باركود البطاقة داخل الإطار';
-  static const scanSubHint = 'سيُقرأ الرمز تلقائياً بعد المسح';
   static const typeCode = 'كتابة الرمز يدوياً';
-  static const toggleFlash = 'تشغيل أو إيقاف الفلاش';
-  static const switchCamera = 'تبديل الكاميرا';
   static const rescan = 'إعادة المسح';
 
   // Form step.

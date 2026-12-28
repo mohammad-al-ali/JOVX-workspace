@@ -1,7 +1,7 @@
 import '../access/admin_capabilities.dart';
 import '../access/admin_feature_visibility.dart';
 
-enum AdminRootSection { dashboard, operations, members, commerce, more }
+enum AdminRootSection { dashboard, operations, members, commerce, pointsStore, more }
 
 enum AdminDestinationId {
   dashboard,
@@ -19,7 +19,6 @@ enum AdminDestinationId {
   supportWaitingMember,
   supportClosed,
   members,
-  cards,
   membershipRenewals,
   partners,
   storeProducts,
@@ -117,7 +116,7 @@ class AdminRouteIntent {
         _ => AdminDestinationId.supportAll,
       },
       'member_list' => AdminDestinationId.members,
-      'card_inventory' => AdminDestinationId.cards,
+      'card_inventory' => AdminDestinationId.members,
       'partner_list' => AdminDestinationId.partners,
       'store' || 'catalog' => _storeDestination(tab, tabIndex),
       _ => AdminDestinationId.dashboard,
@@ -170,7 +169,7 @@ class AdminRouteIntent {
     'support_waiting_member': AdminDestinationId.supportWaitingMember,
     'support_closed': AdminDestinationId.supportClosed,
     'members': AdminDestinationId.members,
-    'cards': AdminDestinationId.cards,
+    'cards': AdminDestinationId.members,
     'membership_renewals': AdminDestinationId.membershipRenewals,
     'partners': AdminDestinationId.partners,
     'store_products': AdminDestinationId.storeProducts,
@@ -212,7 +211,6 @@ class AdminDestinationRegistry {
       AdminDestinationId.supportClosed => AdminRootSection.more,
       AdminDestinationId.membersHub ||
       AdminDestinationId.members ||
-      AdminDestinationId.cards ||
       AdminDestinationId.membershipRenewals => AdminRootSection.members,
       AdminDestinationId.commerceHub ||
       AdminDestinationId.partners ||
@@ -299,7 +297,6 @@ class AdminDestinationRegistry {
       AdminDestinationId.supportWaitingMember ||
       AdminDestinationId.supportClosed => AdminCapability.supportOperations,
       AdminDestinationId.members => AdminCapability.membersRead,
-      AdminDestinationId.cards => AdminCapability.cardsRead,
       AdminDestinationId.membershipRenewals => AdminCapability.membershipReview,
       AdminDestinationId.partners => AdminCapability.partners,
       AdminDestinationId.storeProducts ||
@@ -333,7 +330,6 @@ class AdminDestinationRegistry {
       AdminDestinationId.supportWaitingMember => 'بانتظار العضو',
       AdminDestinationId.supportClosed => 'رسائل الدعم المغلقة',
       AdminDestinationId.members => 'الأعضاء',
-      AdminDestinationId.cards => 'البطاقات',
       AdminDestinationId.membershipRenewals => 'طلبات التجديد',
       AdminDestinationId.partners => 'الشركاء',
       AdminDestinationId.storeProducts => 'كتالوج المتجر',

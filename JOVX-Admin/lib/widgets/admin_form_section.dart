@@ -129,7 +129,7 @@ class AdminLinkRow extends StatelessWidget {
       leading: Icon(icon, color: color),
       title: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w800)),
       subtitle: note == null ? null : Text(note!),
-      trailing: const Icon(Icons.chevron_left, color: AdminPalette.muted),
+      trailing: const Icon(Icons.chevron_right, color: AdminPalette.muted),
     );
   }
 }

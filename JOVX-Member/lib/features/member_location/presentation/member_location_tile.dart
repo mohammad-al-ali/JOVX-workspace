@@ -45,7 +45,7 @@ class _MemberLocationTileState extends State<MemberLocationTile> {
         leading: widget.leading,
         title: const Text(JovxMemberLocationStrings.title),
         subtitle: Text(memberLocationSummary(controller)),
-        trailing: const Icon(Icons.chevron_left, color: JovxColors.emerald),
+        trailing: const Icon(Icons.chevron_right, color: JovxColors.emerald),
         onTap: () => Navigator.push(
           context,
           MaterialPageRoute<void>(builder: (_) => MemberLocationScreen(controller: controller)),

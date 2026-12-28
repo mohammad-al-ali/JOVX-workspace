@@ -3,18 +3,21 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/admin_tokens.dart';
-import '../../cards/card_scanner_screen.dart';
+import '../../cards/card_scan.dart';
 import '../domain/membership_sale.dart';
 import '../membership_sale_providers.dart';
 import 'membership_sale_controller.dart';
 import 'membership_sale_result_view.dart';
 import 'membership_sale_strings.dart';
 
-/// Sells a membership with a printed card: the seller types the member, the
-/// card code and the recovery code printed with the card. Pops `true` after a
-/// recorded sale.
+/// Sells a membership with a printed card: the seller types the member, scans
+/// the card and may type the recovery code printed with it. Pops `true` after
+/// a recorded sale.
 class MembershipSaleScreen extends ConsumerStatefulWidget {
-  const MembershipSaleScreen({super.key});
+  const MembershipSaleScreen({super.key, this.scanCard = scanCardCode});
+
+  /// Opens the camera and returns what it read; tests pass their own.
+  final Future<String?> Function(BuildContext context) scanCard;
 
   @override
   ConsumerState<MembershipSaleScreen> createState() =>
@@ -33,15 +36,19 @@ class _MembershipSaleScreenState extends ConsumerState<MembershipSaleScreen> {
   final _phone = TextEditingController();
   final _cardCode = TextEditingController();
   final _recoveryCode = TextEditingController();
-  final _reference = TextEditingController();
   String? _planId;
-  SalePaymentMethod _method = SalePaymentMethod.cash;
+  bool _scanning = false;
+  bool _sentRecoveryCode = false;
+
+  /// The chosen plan; the first one until another is picked.
+  String? get _selectedPlanId =>
+      _planId ?? (controller.plans.isEmpty ? null : controller.plans.first.id);
 
   @override
   void dispose() {
     // Nothing typed outlives the form, the recovery code least of all.
     _recoveryCode.clear();
-    for (final field in [_name, _phone, _cardCode, _recoveryCode, _reference]) {
+    for (final field in [_name, _phone, _cardCode, _recoveryCode]) {
       field.dispose();
     }
     controller.dispose();
@@ -49,9 +56,11 @@ class _MembershipSaleScreenState extends ConsumerState<MembershipSaleScreen> {
   }
 
   Future<void> _scan() async {
-    final value = await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => const CardScannerScreen()),
-    );
+    if (_scanning || controller.busy) return;
+    _scanning = true;
+    FocusScope.of(context).unfocus();
+    final value = await widget.scanCard(context);
+    _scanning = false;
     if (mounted && value != null && value.trim().isNotEmpty) {
       _cardCode.text = value.trim();
     }
@@ -60,15 +69,14 @@ class _MembershipSaleScreenState extends ConsumerState<MembershipSaleScreen> {
   Future<void> _submit() async {
     if (controller.busy || !(_form.currentState?.validate() ?? false)) return;
     FocusScope.of(context).unfocus();
+    _sentRecoveryCode = _recoveryCode.text.trim().isNotEmpty;
     final sold = await controller.submit(
       MembershipSale(
         name: _name.text,
         phone: _phone.text,
         cardCode: _cardCode.text,
         recoveryCode: _recoveryCode.text,
-        planId: _planId!,
-        paymentMethod: _method,
-        paymentReference: _reference.text,
+        planId: _selectedPlanId!,
       ),
     );
     if (sold) _recoveryCode.clear();
@@ -87,6 +95,7 @@ class _MembershipSaleScreenState extends ConsumerState<MembershipSaleScreen> {
         if (sold != null) {
           return MembershipSaleResultView(
             sold: sold,
+            sentRecoveryCode: _sentRecoveryCode,
             onDone: () => Navigator.of(context).pop(true),
           );
         }
@@ -100,6 +109,8 @@ class _MembershipSaleScreenState extends ConsumerState<MembershipSaleScreen> {
     final failure = controller.failure;
     return Form(
       key: _form,
+      // An error left by a save attempt goes as soon as the field is fixed.
+      autovalidateMode: AutovalidateMode.onUserInteractionIfError,
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -119,21 +130,25 @@ class _MembershipSaleScreenState extends ConsumerState<MembershipSaleScreen> {
             enabled: !busy,
             keyboardType: TextInputType.phone,
             textDirection: TextDirection.ltr,
-            textInputAction: TextInputAction.next,
+            textInputAction: TextInputAction.done,
             inputFormatters: [LengthLimitingTextInputFormatter(64)],
-            decoration: InputDecoration(labelText: _strings.phone),
+            decoration: InputDecoration(
+              labelText: _strings.phone,
+              helperText: _strings.phoneHelp,
+            ),
             validator: _required,
           ),
           const SizedBox(height: 12),
+          // Never typed: touching the field opens the camera.
           TextFormField(
             key: const Key('sale-card-code'),
             controller: _cardCode,
             enabled: !busy,
+            readOnly: true,
+            showCursor: false,
+            enableInteractiveSelection: false,
             textDirection: TextDirection.ltr,
-            autocorrect: false,
-            enableSuggestions: false,
-            textInputAction: TextInputAction.next,
-            inputFormatters: [LengthLimitingTextInputFormatter(200)],
+            onTap: _scan,
             decoration: InputDecoration(
               labelText: _strings.cardCode,
               suffixIcon: IconButton(
@@ -143,8 +158,11 @@ class _MembershipSaleScreenState extends ConsumerState<MembershipSaleScreen> {
                 icon: const Icon(Icons.qr_code_scanner),
               ),
             ),
-            validator: _required,
+            validator: (value) =>
+                _required(value) == null ? null : _strings.scanRequired,
           ),
+          const SizedBox(height: 12),
+          _planField(busy),
           const SizedBox(height: 12),
           TextFormField(
             key: const Key('sale-recovery-code'),
@@ -165,40 +183,9 @@ class _MembershipSaleScreenState extends ConsumerState<MembershipSaleScreen> {
               helperMaxLines: 3,
             ),
             validator: (value) =>
-                _required(value) ??
-                (looksLikeRecoveryCode(value!)
-                    ? null
-                    : _strings.recoveryCodeShape),
-          ),
-          const SizedBox(height: 12),
-          _planField(busy),
-          const SizedBox(height: 16),
-          Text(
-            _strings.paymentMethod,
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final method in SalePaymentMethod.values)
-                ChoiceChip(
-                  key: ValueKey('sale-method-${method.name}'),
-                  label: Text(_strings.method(method)),
-                  selected: _method == method,
-                  onSelected: busy
-                      ? null
-                      : (_) => setState(() => _method = method),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            key: const Key('sale-reference'),
-            controller: _reference,
-            enabled: !busy,
-            inputFormatters: [LengthLimitingTextInputFormatter(200)],
-            decoration: InputDecoration(labelText: _strings.paymentReference),
+                _required(value) != null || looksLikeRecoveryCode(value!)
+                ? null
+                : _strings.recoveryCodeShape,
           ),
           if (failure != null) ...[
             const SizedBox(height: 16),
@@ -254,7 +241,7 @@ class _MembershipSaleScreenState extends ConsumerState<MembershipSaleScreen> {
     }
     return DropdownButtonFormField<String>(
       key: const Key('sale-plan'),
-      initialValue: _planId,
+      initialValue: _selectedPlanId,
       isExpanded: true,
       decoration: InputDecoration(labelText: _strings.plan),
       items: [
@@ -268,7 +255,6 @@ class _MembershipSaleScreenState extends ConsumerState<MembershipSaleScreen> {
           ),
       ],
       onChanged: busy ? null : (value) => setState(() => _planId = value),
-      validator: (value) => value == null ? _strings.pickPlan : null,
     );
   }
 }

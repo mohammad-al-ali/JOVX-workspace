@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/admin_repository.dart';
 import '../../widgets/admin_load_problem.dart';
+import '../../widgets/admin_search_row.dart';
 import '../../widgets/admin_widgets.dart';
 import '../partner_file/presentation/partner_file_screen.dart';
 import '../partner_registration/domain/partner_registration.dart';
@@ -16,8 +17,9 @@ import '../partners_list/domain/partners_list.dart';
 import '../partners_list/partners_list_providers.dart';
 import '../partners_list/presentation/partners_list_controller.dart';
 import '../partners_list/presentation/partners_list_strings.dart';
+import 'partner_filter_sheet.dart';
 import 'partner_list_card.dart';
-import 'partner_tools_grid.dart';
+import 'partner_tools_sheet.dart';
 import 'partners_screen_strings.dart';
 
 const _registrationStrings = PartnerRegistrationStrings();
@@ -111,13 +113,23 @@ class PartnersScreenState extends State<PartnersScreen> {
     });
   }
 
-  void clearFilters() {
+  void _clearSearch() {
     search.clear();
     _searchTimer?.cancel();
-    list.query = '';
-    list.status = null;
-    unawaited(list.load(resetPage: true));
+    unawaited(list.search(''));
   }
+
+  Future<void> _chooseFilter() async {
+    final chosen = await showPartnerFilterSheet(context, list.status);
+    if (chosen != null && mounted) await list.filterByStatus(chosen.value);
+  }
+
+  void _openTools() => showPartnerTools(
+    context,
+    repository: widget.repository,
+    canReviewProducts: widget.canReviewProducts,
+    onAdd: create,
+  );
 
   Future<void> _activate(ListedPartner partner) async {
     final failure = await list.activate(partner.id);
@@ -164,42 +176,21 @@ class PartnersScreenState extends State<PartnersScreen> {
     if (changed == true && mounted) unawaited(load());
   }
 
-  Widget _statusChoice(PartnerStatus? value, String label) => ChoiceChip(
-    label: Text(label),
-    selected: list.status == value,
-    onSelected: (_) => unawaited(list.filterByStatus(value)),
-  );
-
-  Widget _search() => TextField(
+  Widget _search() => AdminSearchRow(
     controller: search,
-    textInputAction: TextInputAction.search,
+    hintText: PartnersScreenStrings.search,
+    clearTooltip: PartnersScreenStrings.clearSearch,
+    filterTooltip: PartnersScreenStrings.filterTooltip,
     onChanged: _debouncedSearch,
-    onSubmitted: (text) {
+    onSubmitted: () {
       _searchTimer?.cancel();
-      unawaited(list.search(text));
+      unawaited(list.search(search.text));
     },
-    decoration: const InputDecoration(
-      labelText: PartnersScreenStrings.search,
-      hintText: PartnersScreenStrings.searchHint,
-      prefixIcon: Icon(Icons.search),
-    ),
-  );
-
-  /// The list's own heading, with its main action beside it.
-  Widget _listHeader() => Row(
-    children: [
-      Expanded(
-        child: Text(
-          PartnersScreenStrings.listTitle,
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-      ),
-      FilledButton.icon(
-        onPressed: list.loading || list.failure != null ? null : create,
-        icon: const Icon(Icons.add_business),
-        label: const Text(PartnersScreenStrings.add),
-      ),
-    ],
+    onClear: _clearSearch,
+    filterCount: list.status == null ? 0 : 1,
+    onFilter: _chooseFilter,
+    toolsTooltip: PartnersScreenStrings.toolsTooltip,
+    onTools: _openTools,
   );
 
   Widget _pagination() {
@@ -212,7 +203,7 @@ class PartnersScreenState extends State<PartnersScreen> {
           IconButton.filledTonal(
             tooltip: PartnersScreenStrings.previousPage,
             onPressed: list.page > 1 && !list.loading ? list.previousPage : null,
-            icon: const Icon(Icons.chevron_right),
+            icon: const Icon(Icons.chevron_left),
           ),
           Expanded(
             child: Text(
@@ -224,7 +215,7 @@ class PartnersScreenState extends State<PartnersScreen> {
           IconButton.filledTonal(
             tooltip: PartnersScreenStrings.nextPage,
             onPressed: list.hasMore && !list.loading ? list.nextPage : null,
-            icon: const Icon(Icons.chevron_left),
+            icon: const Icon(Icons.chevron_right),
           ),
         ],
       ),
@@ -240,34 +231,14 @@ class PartnersScreenState extends State<PartnersScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
         children: [
-          PartnerToolsGrid(
-            repository: widget.repository,
-            canReviewProducts: widget.canReviewProducts,
-          ),
-          const SizedBox(height: 16),
-          _listHeader(),
-          const SizedBox(height: 8),
           _search(),
-          const SizedBox(height: 8),
-          AdminFilterStrip(
-            children: [
-              _statusChoice(null, PartnersScreenStrings.all),
-              for (final status in const [
-                PartnerStatus.pending,
-                PartnerStatus.active,
-                PartnerStatus.suspended,
-                PartnerStatus.terminated,
-              ])
-                _statusChoice(status, _listStrings.status(status)),
-            ],
-          ),
-          if (filtered)
+          // The filter in use, named and removable.
+          if (list.status != null)
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
-                onPressed: clearFilters,
-                icon: const Icon(Icons.filter_alt_off_outlined),
-                label: const Text(PartnersScreenStrings.clearFilters),
+              child: InputChip(
+                label: Text(_listStrings.status(list.status!)),
+                onDeleted: () => unawaited(list.filterByStatus(null)),
               ),
             ),
           if (list.failure != null)

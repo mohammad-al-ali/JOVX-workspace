@@ -6,16 +6,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/utils/admin_utils.dart';
 import '../../data/admin_repository.dart';
 import '../../widgets/admin_load_problem.dart';
+import '../../widgets/admin_search_row.dart';
 import '../../widgets/admin_widgets.dart';
 import '../records/source_records_screen.dart';
 import 'domain/member_directory.dart';
 import 'member_directory_providers.dart';
 import 'presentation/member_file_screen.dart';
+import 'presentation/member_filter_sheet.dart';
 import 'presentation/member_strings.dart';
 import 'presentation/members_list_controller.dart';
 
 /// The staff list of members on `GET /admin/members`: search on the server,
-/// the chips choose among the loaded rows.
+/// and filter on the server.
 class MembersScreen extends StatefulWidget {
   const MembersScreen({
     super.key,
@@ -82,6 +84,21 @@ class MembersScreenState extends State<MembersScreen> {
     debounce = Timer(const Duration(milliseconds: 350), load);
   }
 
+  void clearSearch() {
+    search.clear();
+    load();
+  }
+
+  Future<void> showFilter(MemberFilter filter) async {
+    debounce?.cancel();
+    await controller.show(filter, query: search.text);
+  }
+
+  Future<void> chooseFilter() async {
+    final chosen = await showMemberFilterSheet(context, controller.filter);
+    if (chosen != null && mounted) await showFilter(chosen);
+  }
+
   Future<void> open(MemberRow row) async {
     final legacy = widget.repository;
     await Navigator.push(
@@ -107,51 +124,37 @@ class MembersScreenState extends State<MembersScreen> {
   @override
   Widget build(BuildContext context) {
     final c = controller;
-    final rows = c.visible;
+    final rows = c.rows;
     final failure = c.failure;
     final error = failure == null ? '' : MemberStrings.listFailure(failure);
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-          child: TextField(
+          child: AdminSearchRow(
             controller: search,
-            textInputAction: TextInputAction.search,
-            onSubmitted: (_) => load(),
+            hintText: MemberStrings.searchLabel,
+            clearTooltip: MemberStrings.clearSearch,
+            filterTooltip: MemberStrings.filterTooltip,
             onChanged: searchChanged,
-            decoration: InputDecoration(
-              labelText: MemberStrings.searchLabel,
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: search.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: MemberStrings.clearSearch,
-                      onPressed: () {
-                        search.clear();
-                        load();
-                      },
-                      icon: const Icon(Icons.close),
-                    ),
+            onSubmitted: load,
+            onClear: clearSearch,
+            filterCount: c.filter == MemberFilter.all ? 0 : 1,
+            onFilter: chooseFilter,
+          ),
+        ),
+        // The filter in use, named and removable.
+        if (c.filter != MemberFilter.all)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: InputChip(
+                label: Text(MemberStrings.filter(c.filter)),
+                onDeleted: () => showFilter(MemberFilter.all),
+              ),
             ),
           ),
-        ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: [
-              for (final filter in MemberFilter.values)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 6),
-                  child: ChoiceChip(
-                    label: Text(MemberStrings.filter(filter)),
-                    selected: c.filter == filter,
-                    onSelected: (_) => c.show(filter),
-                  ),
-                ),
-            ],
-          ),
-        ),
         if (c.loading) const LinearProgressIndicator(minHeight: 2),
         if (error.isNotEmpty && c.rows.isNotEmpty)
           Padding(
@@ -256,7 +259,7 @@ class _MemberRowCard extends StatelessWidget {
           if (!row.claimed) const Text(MemberStrings.notClaimed),
         ],
       ),
-      trailing: const Icon(Icons.chevron_left),
+      trailing: const Icon(Icons.chevron_right),
     ),
   );
 }

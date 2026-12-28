@@ -11,6 +11,7 @@ on:
       - 'JOVX-Admin/**'
       - 'jovx_api_client/**'
       - 'jovx_image_upload/**'
+      - 'jovx_scanner/**'
       - '.github/workflows/app-release.yml'
   workflow_dispatch:
     inputs:
@@ -56,7 +57,7 @@ jobs:
             member=true; admin=true   # first push or rewritten history: no base to compare with
           else
             files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
-            shared=$(echo "$files" | grep -E "^(jovx_api_client/|jovx_image_upload/|\.github/workflows/app-release\.yml$)" || true)
+            shared=$(echo "$files" | grep -E "^(jovx_api_client/|jovx_image_upload/|jovx_scanner/|\.github/workflows/app-release\.yml$)" || true)
             if [ -n "$shared" ] || echo "$files" | grep -q "^JOVX-Member/"; then member=true; fi
             if [ -n "$shared" ] || echo "$files" | grep -q "^JOVX-Admin/"; then admin=true; fi
           fi

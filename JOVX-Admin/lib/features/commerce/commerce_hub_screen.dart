@@ -5,14 +5,8 @@ import '../../core/focus/admin_focus.dart';
 import '../../core/access/admin_capabilities.dart';
 import '../../core/access/admin_feature_visibility.dart';
 import '../../core/navigation/admin_destination.dart';
-import '../../core/theme/admin_tokens.dart';
 import '../../data/admin_repository.dart';
 import '../../widgets/admin_section_chips.dart';
-import '../partner_tiers/presentation/partner_tiers_screen.dart';
-import '../points_store/presentation/points_store_screen.dart';
-import '../points_store/presentation/points_store_strings.dart';
-import '../store_categories/presentation/store_categories_screen.dart';
-import '../store_categories/presentation/store_categories_strings.dart';
 import '../partners/partners_screen.dart';
 import '../store/store_admin_screen.dart';
 import '../grocery/grocery_admin_screen.dart';
@@ -29,29 +23,23 @@ class CommerceHubScreen extends StatefulWidget {
     required this.repository,
     required this.capabilities,
     required this.onOpenDestination,
-    this.onAuthoritiesRead,
   });
   final AdminRepository repository;
   final AdminCapabilities capabilities;
   final AdminDestinationOpener onOpenDestination;
 
-  /// Told when the points store tab read the staff authorities again.
-  final ValueChanged<Set<String>>? onAuthoritiesRead;
   @override
   State<CommerceHubScreen> createState() => CommerceHubScreenState();
 }
 
 class CommerceHubScreenState extends State<CommerceHubScreen> {
   final partnersKey = GlobalKey<PartnersScreenState>();
-  final pointsStoreKey = GlobalKey<PointsStoreScreenState>();
   final generalStoreKey = GlobalKey<StoreAdminScreenState>();
   final groceryKey = GlobalKey<GroceryAdminScreenState>();
   final pointsKey = GlobalKey<PointsControlScreenState>();
   final videoKey = GlobalKey<AdsAdminScreenState>();
   final dailyKey = GlobalKey<DailyRewardsAdminScreenState>();
   final drawsKey = GlobalKey<RewardsAdminScreenState>();
-  final tiersKey = GlobalKey<PartnerTiersScreenState>();
-  final categoriesKey = GlobalKey<StoreCategoriesScreenState>();
   final sponsoredKey = GlobalKey<SponsoredAdsAdminScreenState>();
   static const _points = 6,
       _sponsoredAds = 7,
@@ -65,28 +53,15 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
 
   /// Screens that also stay alive: coming back shows what was there at once,
   /// while a new read runs quietly.
-  static const _keepsContent = [0, 1, 4, 5, _sponsoredAds];
+  static const _keepsContent = [0, _sponsoredAds];
   static const _kept = [..._keepsDrafts, ..._keepsContent];
   final _built = <int>{};
   int selected = 0;
   bool focusApplied = false;
-  /// The tab stays reachable while the authorities are unknown, to offer the retry.
-  bool get _hasPointsStore =>
-      widget.capabilities.pointsStoreAuthoritiesUnknown ||
-      widget.capabilities.allowsAny(const {
-        AdminCapability.pointsStoreManage,
-        AdminCapability.pointsStoreHandover,
-      });
   Future<void> refresh() async {
     switch (selected) {
       case 0:
         await partnersKey.currentState?.load();
-      case 1:
-        await pointsStoreKey.currentState?.refresh();
-      case 4:
-        await tiersKey.currentState?.refresh();
-      case 5:
-        await categoriesKey.currentState?.refresh();
       case _sponsoredAds:
         await sponsoredKey.currentState?.refresh();
       case 3:
@@ -104,6 +79,16 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
     }
   }
 
+  /// Shows the partners and opens the add form (the shell's «+» menu).
+  Future<void> addPartner() async {
+    // The first build picks the section the account starts on; it comes first.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    _select(0);
+    await WidgetsBinding.instance.endOfFrame;
+    await partnersKey.currentState?.create();
+  }
+
   void _select(int section) {
     if (section == selected) return;
     final again = _keepsContent.contains(section) && _built.contains(section);
@@ -117,8 +102,6 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
       final focus = AdminFocusScope.of(context);
       selected = focus == AdminFocus.grocery
           ? 2
-          : focus == AdminFocus.pointsStore
-          ? 1
           : focus == AdminFocus.commerce
           ? 3
           : 0;
@@ -130,21 +113,14 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
           focus == AdminFocus.grocery &&
           widget.capabilities.allows(AdminCapability.groceryManagement))
         2: 'دكان الحارة',
-      if (focus == AdminFocus.pointsStore && _hasPointsStore)
-        1: PointsStoreStrings.tab,
       if (AdminFeatureVisibility.generalStore &&
           focus == AdminFocus.commerce &&
           widget.capabilities.allows(AdminCapability.storeCatalog))
         3: 'المتجر العام',
       if (widget.capabilities.allows(AdminCapability.partners)) 0: 'الشركاء',
-      if (widget.capabilities.allows(AdminCapability.partners))
-        4: 'رتب الشركاء',
-      if (widget.capabilities.allows(AdminCapability.partners))
-        5: StoreCategoriesStrings.tab,
       if (AdminFeatureVisibility.generalStore &&
           widget.capabilities.allows(AdminCapability.storeCatalog))
         3: 'المتجر العام',
-      if (_hasPointsStore) 1: PointsStoreStrings.tab,
       if (AdminFeatureVisibility.grocery &&
           widget.capabilities.allows(AdminCapability.groceryManagement))
         2: 'دكان الحارة',
@@ -171,17 +147,7 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(16, 8, 16, 6),
-          child: Text(
-            CommerceHubStrings.title,
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
-              color: AdminPalette.forest,
-            ),
-          ),
-        ),
+        const SizedBox(height: 8),
         AdminSectionChips<int>(
           sections: sections,
           selected: selected,
@@ -212,17 +178,6 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
       key: partnersKey,
       repository: widget.repository,
       canReviewProducts: widget.capabilities.allows(AdminCapability.storeCatalog),
-    ),
-    4 => PartnerTiersScreen(key: tiersKey),
-    5 => StoreCategoriesScreen(key: categoriesKey),
-    1 => PointsStoreScreen(
-      key: pointsStoreKey,
-      canManage: widget.capabilities.allows(AdminCapability.pointsStoreManage),
-      canHandover: widget.capabilities.allows(
-        AdminCapability.pointsStoreHandover,
-      ),
-      authoritiesUnknown: widget.capabilities.pointsStoreAuthoritiesUnknown,
-      onAuthoritiesRead: widget.onAuthoritiesRead,
     ),
     3 => StoreAdminScreen(
       key: generalStoreKey,

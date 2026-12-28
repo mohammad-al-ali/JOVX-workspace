@@ -34,7 +34,7 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
             leading: widget.leading,
             title: Text(_strings.updatePageTitle),
             subtitle: installed == null ? null : Text(_strings.updateInstalledVersion(installed)),
-            trailing: const Icon(Icons.chevron_left, color: JovxColors.emerald),
+            trailing: const Icon(Icons.chevron_right, color: JovxColors.emerald),
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute<void>(builder: (_) => AppUpdateScreen(version: widget.version)),

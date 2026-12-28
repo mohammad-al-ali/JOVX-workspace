@@ -567,7 +567,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         title: const Text('توفيري وسجل العمليات'),
                         subtitle: Text('شاهد سجل التوفير والعمليات'),
                         trailing: const Icon(
-                          Icons.chevron_left,
+                          Icons.chevron_right,
                           color: JovxColors.emerald,
                         ),
                         onTap: () => Navigator.push(
@@ -588,7 +588,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               : 'رصيدك وسجل النقاط والمكافآت',
                         ),
                         trailing: const Icon(
-                          Icons.chevron_left,
+                          Icons.chevron_right,
                           color: JovxColors.emerald,
                         ),
                         onTap: () => Navigator.push(
@@ -614,7 +614,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             'إدارة الأفراد وتفاصيل التوفير العائلي',
                           ),
                           trailing: const Icon(
-                            Icons.chevron_left,
+                            Icons.chevron_right,
                             color: JovxColors.emerald,
                           ),
                           onTap: () => Navigator.push(
@@ -656,7 +656,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             JovxSecurityStrings.changePinSubtitle,
                           ),
                           trailing: const Icon(
-                            Icons.chevron_left,
+                            Icons.chevron_right,
                             color: JovxColors.emerald,
                           ),
                           onTap: () => _openSecurity(m, pinOnly: true),
@@ -681,7 +681,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                           title: const Text('بياناتي الشخصية'),
                           trailing: const Icon(
-                            Icons.chevron_left,
+                            Icons.chevron_right,
                             color: JovxColors.emerald,
                           ),
                           onTap: () => Navigator.push(
@@ -700,7 +700,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             'رمز PIN، الاسترداد، الخصوصية وحذف الحساب',
                           ),
                           trailing: const Icon(
-                            Icons.chevron_left,
+                            Icons.chevron_right,
                             color: JovxColors.emerald,
                           ),
                           onTap: () => _openSecurity(m),
@@ -734,7 +734,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           leading: const _ProfileIcon(Icons.support_agent),
                           title: const Text('خدمة العملاء'),
                           trailing: const Icon(
-                            Icons.chevron_left,
+                            Icons.chevron_right,
                             color: JovxColors.emerald,
                           ),
                           onTap: () => Navigator.push(

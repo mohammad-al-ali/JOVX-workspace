@@ -5,6 +5,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.*;
 import javax.sql.DataSource;
 import org.springframework.context.annotation.Profile;
@@ -178,9 +179,10 @@ public final class SalesRepository {
 
   // ---- reading ----
 
-  public List<Sale> sales(Scope scope, Instant since, int offset, int limit) {
+  public List<Sale> sales(Scope scope, Instant since, SaleStatus status, int offset, int limit) {
     var args = new ArrayList<Object>();
     String where = where(scope, since, args, "");
+    if (status != null) { where += " AND status=?"; args.add(status.name()); }
     args.add(Math.max(0, offset));
     args.add(Math.max(1, Math.min(limit, 100)));
     return jdbc.query("SELECT " + SALE_COLUMNS + " FROM sales WHERE " + where
@@ -195,6 +197,15 @@ public final class SalesRepository {
             + " AND " + COMPLETED,
         (r, i) -> new Totals(r.getLong(1), r.getLong(2), r.getLong(3), r.getLong(4), r.getLong(5), r.getLong(6)),
         args.toArray());
+  }
+
+  /** Completed sales and their net per Damascus day (created_at holds UTC). Days without a sale are absent. */
+  public List<DailySales> daily(Scope scope, Instant since) {
+    var args = new ArrayList<Object>();
+    String where = where(scope, since, args, "");
+    return jdbc.query("SELECT CAST((created_at AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Damascus' AS date),COUNT(*),"
+            + "COALESCE(SUM(net_amount),0) FROM sales WHERE " + where + " AND " + COMPLETED + " GROUP BY 1",
+        (r, i) -> new DailySales(r.getObject(1, LocalDate.class), r.getLong(2), r.getLong(3)), args.toArray());
   }
 
   public List<TopProduct> topProducts(Scope scope, Instant since, int limit) {

@@ -57,7 +57,7 @@ final class MemberProvisioning implements MemberAccounts {
             throw new PhoneAlreadyRegistered();
         }
         // Useless until the claim: only an ACTIVE member resets a PIN with it.
-        recoveryCodes.register(id, recoveryCode.hash());
+        if (recoveryCode != null) recoveryCodes.register(id, recoveryCode.hash());
         return id;
     }
 

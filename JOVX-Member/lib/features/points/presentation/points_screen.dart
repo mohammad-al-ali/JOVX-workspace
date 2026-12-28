@@ -271,7 +271,7 @@ class _PointsScreenState extends State<PointsScreen>
             leading: Icon(icon, color: JovxColors.evergreen),
             title: Text(title),
             subtitle: Text(subtitle),
-            trailing: const Icon(Icons.chevron_left, color: JovxColors.emerald),
+            trailing: const Icon(Icons.chevron_right, color: JovxColors.emerald),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page())),
           ),
         );

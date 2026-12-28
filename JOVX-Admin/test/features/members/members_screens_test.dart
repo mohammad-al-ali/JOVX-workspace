@@ -25,6 +25,14 @@ class _LegacyRecords extends Fake implements AdminRepository {
   }
 }
 
+/// Picks a filter from the sheet behind the button beside the search box.
+Future<void> filterBy(WidgetTester tester, MemberFilter filter) async {
+  await tester.tap(find.byKey(const Key('search-filter')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(Key('member-filter-${filter.name}')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   late FakeMemberDirectory members;
   late FakeRenewalRequests renewals;
@@ -80,21 +88,27 @@ void main() {
       // A blank search is the newest members only, and the list says so.
       expect(find.textContaining('تُعرض أحدث العضويات فقط'), findsOneWidget);
 
-      // The chips choose among the loaded rows; the server is not asked again.
-      await tester.tap(find.widgetWithText(ChoiceChip, 'منتهية'));
+      // Each filter is applied by the server.
+      await filterBy(tester, MemberFilter.expired);
       await tester.pumpAndSettle();
       expect(find.text('سارة علي'), findsOneWidget);
       expect(find.text('أحمد محمد'), findsNothing);
-      await tester.tap(find.widgetWithText(ChoiceChip, 'البطاقة موقوفة'));
+      await filterBy(tester, MemberFilter.cardSuspended);
       await tester.pumpAndSettle();
       expect(find.text('ليلى حسن'), findsOneWidget);
       expect(find.text('سارة علي'), findsNothing);
-      await tester.tap(find.widgetWithText(ChoiceChip, 'فعالة'));
+      await filterBy(tester, MemberFilter.active);
       await tester.pumpAndSettle();
       expect(find.text('أحمد محمد'), findsOneWidget);
       expect(find.text('ليلى حسن'), findsOneWidget);
       expect(find.text('سارة علي'), findsNothing);
-      expect(members.searches, hasLength(1));
+      expect(members.searches, hasLength(4));
+      expect(members.filters, [
+        MemberFilter.all,
+        MemberFilter.expired,
+        MemberFilter.cardSuspended,
+        MemberFilter.active,
+      ]);
       // What the server does not offer is not offered.
       expect(find.text('أخرى'), findsNothing);
       expect(find.text('تحميل المزيد'), findsNothing);

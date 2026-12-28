@@ -45,9 +45,10 @@ public class RewardAdministrationController {
       JwtAuthenticationToken actor,
       @Parameter(schema = @Schema(allowableValues = {"PUBLISHED", "HIDDEN"}))
       @RequestParam(required = false) String visibility,
+      @Parameter(description = "Part of the product name, any letter case") @RequestParam(required = false) String search,
       @Parameter(description = "0 to 10000 (default 0)") @RequestParam(required = false) Integer offset,
       @Parameter(description = "1 to 100 (default 20)") @RequestParam(required = false) Integer limit) {
-    return rewards.products(id(actor), sid(actor), visibility, offset, limit);
+    return rewards.products(id(actor), sid(actor), visibility, search, offset, limit);
   }
 
   @GetMapping("/api/v1/admin/rewards/products/{productId}")

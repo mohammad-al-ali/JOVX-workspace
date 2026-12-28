@@ -238,13 +238,15 @@ void showAdminSnack(
 class AdminBrandPanel extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
+  final BorderRadius borderRadius;
   const AdminBrandPanel({super.key, required this.child,
-    this.padding = const EdgeInsets.all(22)});
+    this.padding = const EdgeInsets.all(22),
+    this.borderRadius = const BorderRadius.all(Radius.circular(AdminRadius.hero))});
 
   @override
   Widget build(BuildContext context) => Material(
     color: AdminPalette.forest,
-    borderRadius: BorderRadius.circular(AdminRadius.hero),
+    borderRadius: borderRadius,
     clipBehavior: Clip.antiAlias,
     child: Ink(
       decoration: const BoxDecoration(

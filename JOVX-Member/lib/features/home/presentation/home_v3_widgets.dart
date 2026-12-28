@@ -331,7 +331,7 @@ class HomeSeeAllLink extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(JovxNearbyPartnersStrings.seeAll),
-        Icon(Icons.chevron_left, size: 18),
+        Icon(Icons.chevron_right, size: 18),
       ],
     ),
   );
@@ -401,7 +401,7 @@ class HomeV3OrderStrip extends StatelessWidget {
                 fontWeight: FontWeight.w700,
               ),
             ),
-            const Icon(Icons.chevron_left_rounded, color: JovxColors.evergreen),
+            const Icon(Icons.chevron_right_rounded, color: JovxColors.evergreen),
           ],
         ),
       ),

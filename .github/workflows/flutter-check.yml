@@ -10,6 +10,7 @@ on:
       - 'JOVX-Admin/**'
       - 'jovx_api_client/**'
       - 'jovx_image_upload/**'
+      - 'jovx_scanner/**'
       - '.github/workflows/flutter-check.yml'
   push:
     branches-ignore: [main]
@@ -18,6 +19,7 @@ on:
       - 'JOVX-Admin/**'
       - 'jovx_api_client/**'
       - 'jovx_image_upload/**'
+      - 'jovx_scanner/**'
       - '.github/workflows/flutter-check.yml'
 
 concurrency:
@@ -41,6 +43,8 @@ jobs:
             dir: JOVX-Admin
           - app: image_upload
             dir: jovx_image_upload
+          - app: scanner
+            dir: jovx_scanner
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2

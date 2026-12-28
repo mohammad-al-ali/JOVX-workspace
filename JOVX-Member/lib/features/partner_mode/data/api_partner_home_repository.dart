@@ -56,6 +56,11 @@ final class ApiPartnerHomeRepository implements PartnerHomeRepository {
         discount: s.discountAmount ?? 0,
         net: s.netAmount ?? 0,
         points: s.points ?? 0,
+        daily: [
+          for (final d in s.daily ?? const <spring.DailySalesView>[])
+            if (DateTime.tryParse(d.date ?? '') case final day?)
+              PartnerDailySales(day: day, sales: d.sales ?? 0, net: d.netAmount ?? 0),
+        ],
         topProducts: [
           for (final p in s.topProducts ?? const <spring.TopProductView>[])
             PartnerTopProduct(name: (p.name ?? '').trim(), quantity: p.quantity ?? 0, net: p.net ?? 0),
@@ -67,21 +72,23 @@ final class ApiPartnerHomeRepository implements PartnerHomeRepository {
   }
 
   @override
-  Future<List<PartnerSaleItem>> recentSales({int limit = 5}) async {
+  Future<List<PartnerSaleItem>> sales({
+    required int offset,
+    required int limit,
+    int? days,
+    PartnerSaleStatus? status,
+  }) async {
     try {
-      final sales = await _api.salesController.history(offset: 0, limit: limit.clamp(1, 100));
-      return [for (final sale in sales) itemFromSaleView(sale)];
-    } catch (error) {
-      final failure = legacyApiException(error);
-      if (failure.status == 403) return const <PartnerSaleItem>[];
-      throw failure;
-    }
-  }
-
-  @override
-  Future<List<PartnerSaleItem>> sales({required int offset, required int limit}) async {
-    try {
-      final sales = await _api.salesController.history(offset: offset, limit: limit.clamp(1, 100));
+      final sales = await _api.salesController.history(
+        offset: offset,
+        limit: limit.clamp(1, 100),
+        days: days,
+        status: switch (status) {
+          PartnerSaleStatus.completed => 'COMPLETED',
+          PartnerSaleStatus.cancelled => 'CANCELLED',
+          null => null,
+        },
+      );
       return [for (final sale in sales) itemFromSaleView(sale)];
     } catch (error) {
       throw legacyApiException(error);

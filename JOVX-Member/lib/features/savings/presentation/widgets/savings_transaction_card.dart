@@ -140,7 +140,7 @@ Widget _transactionCard(BuildContext context, SavingsTransaction row) {
               ),
             ),
             const SizedBox(width: 4),
-            const Icon(Icons.chevron_left, color: JovxColors.emerald),
+            const Icon(Icons.chevron_right, color: JovxColors.emerald),
           ],
         ),
       ),

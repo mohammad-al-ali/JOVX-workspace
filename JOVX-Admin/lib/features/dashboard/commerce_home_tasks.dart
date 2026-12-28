@@ -225,7 +225,7 @@ class CommerceHomeTasksState extends State<CommerceHomeTasks> {
     return Card(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       ListTile(title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
         subtitle: Text(error != null ? 'تعذر التحديث؛ أعد المحاولة لمعرفة المهام الحالية.' : !hasData ? 'جارٍ تحميل المهام…' : summary),
-        trailing: const Icon(Icons.chevron_left),
+        trailing: const Icon(Icons.chevron_right),
         onTap: opening ? null : () => open(destination, video: video)),
       if (loading) const LinearProgressIndicator(minHeight: 2),
       if (error != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -238,7 +238,7 @@ class CommerceHomeTasksState extends State<CommerceHomeTasks> {
   Widget actionCard(String title, String description, AdminDestinationId destination, AdminCapability capability) {
     if (!widget.capabilities.allows(capability)) return const SizedBox.shrink();
     return Card(child: ListTile(title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-      subtitle: Text(description), trailing: const Icon(Icons.chevron_left),
+      subtitle: Text(description), trailing: const Icon(Icons.chevron_right),
       onTap: opening ? null : () => open(destination)));
   }
 
@@ -271,7 +271,6 @@ class CommerceHomeTasksState extends State<CommerceHomeTasks> {
           'طلبات تجديد العضوية', '${controller.countRows(CommerceTaskSource.renewals)} طلب تجديد ضمن البيانات المحمّلة — افتح القائمة لاستكمال المراجعة', AdminDestinationId.membershipRenewals,
           details: memberPreviews(CommerceTaskSource.renewals, AdminDestinationId.membershipRenewals)),
         if (widget.focus.isFullAdministrator || widget.focus == AdminFocus.membershipSupport) ...[
-          actionCard(HomeTaskStrings.cards, 'فتح مخزون البطاقات وإدارة حالتها وربطها', AdminDestinationId.cards, AdminCapability.cardsRead),
           actionCard('الأعضاء وأفراد العائلة', HomeTaskStrings.membersAndFamilies, AdminDestinationId.members, AdminCapability.membersRead),
         ],
         if (sources.contains(CommerceTaskSource.review)) section(CommerceTaskSource.review,

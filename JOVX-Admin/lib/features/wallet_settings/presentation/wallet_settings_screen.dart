@@ -118,6 +118,8 @@ class _WalletSettingsScreenState extends ConsumerState<WalletSettingsScreen> {
     const gap = SizedBox(height: AdminSpace.sm);
     return Form(
       key: formKey,
+      // An error left by a save attempt goes as soon as the field is fixed.
+      autovalidateMode: AutovalidateMode.onUserInteractionIfError,
       child: ListView(
         padding: const EdgeInsets.all(AdminSpace.md),
         children: [

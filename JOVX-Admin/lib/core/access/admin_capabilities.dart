@@ -102,6 +102,13 @@ class AdminCapabilities {
         AdminCapability.partners,
         AdminCapability.storeCatalog,
         AdminCapability.groceryManagement,
+      });
+
+  /// The points store tab. It stays while the authorities are unknown, to
+  /// offer reading them again.
+  bool get hasPointsStore =>
+      pointsStoreAuthoritiesUnknown ||
+      allowsAny(const {
         AdminCapability.pointsStoreManage,
         AdminCapability.pointsStoreHandover,
       });

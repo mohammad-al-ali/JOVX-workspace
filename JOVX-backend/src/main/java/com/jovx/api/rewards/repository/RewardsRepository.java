@@ -104,10 +104,18 @@ public class RewardsRepository {
   }
 
   /** Newest first, hidden ones included; visibility is an optional filter. */
-  public ProductPage productPage(Visibility visibility, int offset, int limit) {
-    var where = visibility == null ? "" : " WHERE p.visibility=?";
+  /** [search] keeps the products whose name holds it, whatever the letter case; blank keeps all. */
+  public ProductPage productPage(Visibility visibility, String search, int offset, int limit) {
+    var where = new StringBuilder(" WHERE 1=1");
     var args = new ArrayList<Object>();
-    if (visibility != null) args.add(visibility.name());
+    if (visibility != null) {
+      where.append(" AND p.visibility=?");
+      args.add(visibility.name());
+    }
+    if (search != null && !search.isBlank()) {
+      where.append(" AND p.name ILIKE ? ESCAPE '\\'");
+      args.add("%" + search.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
+    }
     Integer total = jdbc.queryForObject("SELECT count(*) FROM reward_products p" + where, Integer.class, args.toArray());
     args.add(limit);
     args.add(offset);

@@ -192,7 +192,7 @@ class _WalletRow extends StatelessWidget {
             ),
           ],
         ),
-        trailing: const Icon(Icons.chevron_left),
+        trailing: const Icon(Icons.chevron_right),
       ),
     );
   }

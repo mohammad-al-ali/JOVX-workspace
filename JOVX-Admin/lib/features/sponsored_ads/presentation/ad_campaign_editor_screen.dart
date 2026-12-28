@@ -245,7 +245,10 @@ class _AdCampaignEditorScreenState extends State<AdCampaignEditorScreen> {
                         ? 'الاختيار المحفوظ'
                         : (c.target == AdTarget.partner ? 'اختر الشريك' : 'اختر المنتج'),
                   ),
-                  trailing: const Text('تغيير'),
+                  // «تغيير» only once there is something to change.
+                  trailing: c.targetId.isEmpty && c.targetName.isEmpty
+                      ? const Icon(Icons.chevron_right_rounded)
+                      : const Text('تغيير'),
                   onTap: _pickTarget,
                 ),
               const _Label('المدة'),
@@ -278,6 +281,8 @@ class _AdCampaignEditorScreenState extends State<AdCampaignEditorScreen> {
                 decoration: const InputDecoration(
                   labelText: 'الأولوية',
                   helperText: 'من 1 إلى 100، الأعلى يظهر أولاً',
+                  // A character count says nothing about a number from 1 to 100.
+                  counterText: '',
                 ),
                 onChanged: (v) => c.update(() => c.priority = int.tryParse(v) ?? 0),
               ),

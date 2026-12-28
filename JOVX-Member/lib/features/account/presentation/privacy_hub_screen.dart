@@ -32,7 +32,7 @@ class PrivacyHubScreen extends StatelessWidget {
                   subtitle: const Text(
                     'كيف تستخدم JOVX بيانات الحساب والعضوية.',
                   ),
-                  trailing: const Icon(Icons.chevron_left),
+                  trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.push(context, MaterialPageRoute(
                     builder: (_) => const LegalDocumentScreen(privacy: true))),
                 ),
@@ -43,7 +43,7 @@ class PrivacyHubScreen extends StatelessWidget {
                   subtitle: const Text(
                     'شروط استخدام العضوية والخصومات والمتجر.',
                   ),
-                  trailing: const Icon(Icons.chevron_left),
+                  trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.push(context, MaterialPageRoute(
                     builder: (_) => const LegalDocumentScreen(privacy: false))),
                 ),
@@ -68,7 +68,7 @@ class PrivacyHubScreen extends StatelessWidget {
                 subtitle: const Text(
                   'إنشاء طلب حذف ومتابعته أو إلغاؤه قبل بدء المعالجة.',
                 ),
-                trailing: const Icon(Icons.chevron_left),
+                trailing: const Icon(Icons.chevron_right),
                 onTap: () => pushSensitiveAccountPage<void>(
                   context,
                   const AccountDeletionScreen(),

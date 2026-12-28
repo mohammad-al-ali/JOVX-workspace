@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:jovx_scanner/jovx_scanner.dart';
 import '../../data/admin_repository.dart';
 import 'daily_delivery_format.dart';
 
@@ -147,11 +147,14 @@ class _AdminPrizeReceiptScreenState extends State<AdminPrizeReceiptScreen> {
           onPressed: busy
               ? null
               : () async {
-                  final value = await Navigator.push<String>(
+                  final value = await scanCode(
                     context,
-                    MaterialPageRoute(
-                      builder: (_) => const DailyPrizeScanner(),
-                    ),
+                    title: 'مسح رمز الجائزة',
+                    hint: 'امسح QR من «استلام جائزتي»',
+                    subHint: 'باركود البطاقة وحده لا يحدد الجائزة.',
+                    formats: const [BarcodeFormat.qrCode],
+                    frame: JovxScanFrame.code,
+                    accept: RegExp(r'^JDR1:[a-f0-9]{48}$').hasMatch,
                   );
                   if (value != null && mounted) inspect(value);
                 },
@@ -221,66 +224,6 @@ class _AdminPrizeReceiptScreenState extends State<AdminPrizeReceiptScreen> {
             onPressed: () => load(next: true),
             child: const Text('عرض المزيد'),
           ),
-      ],
-    ),
-  );
-}
-
-class DailyPrizeScanner extends StatefulWidget {
-  const DailyPrizeScanner({super.key});
-  @override
-  State<DailyPrizeScanner> createState() => _DailyPrizeScannerState();
-}
-
-class _DailyPrizeScannerState extends State<DailyPrizeScanner> {
-  final camera = MobileScannerController(
-    formats: const [BarcodeFormat.qrCode],
-    detectionTimeoutMs: 120,
-    autoZoom: true,
-    cameraResolution: const Size(1280, 720),
-  );
-  bool done = false;
-  @override
-  void dispose() {
-    camera.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('مسح رمز الجائزة'),
-      actions: [
-        IconButton(
-          onPressed: camera.toggleTorch,
-          icon: const Icon(Icons.flashlight_on),
-        ),
-      ],
-    ),
-    body: Column(
-      children: [
-        const Padding(
-          padding: EdgeInsets.all(16),
-          child: Text(
-            'امسح QR من «استلام جائزتي»؛ باركود البطاقة وحده لا يحدد الجائزة.',
-          ),
-        ),
-        Expanded(
-          child: MobileScanner(
-            controller: camera,
-            onDetect: (capture) {
-              if (done) return;
-              for (final code in capture.barcodes) {
-                final value = code.rawValue ?? '';
-                if (RegExp(r'^JDR1:[a-f0-9]{48}$').hasMatch(value)) {
-                  done = true;
-                  Navigator.pop(context, value);
-                  return;
-                }
-              }
-            },
-          ),
-        ),
       ],
     ),
   );

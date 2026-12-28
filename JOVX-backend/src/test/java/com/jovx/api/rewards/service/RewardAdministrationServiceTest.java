@@ -158,9 +158,9 @@ class RewardAdministrationServiceTest extends RewardsFixture {
   void theAdminListIncludesHiddenAndEmptyProductsAndFiltersByVisibility() {
     product("a", 1, 0, Visibility.PUBLISHED);
     product("b", 1, 5, Visibility.HIDDEN);
-    assertEquals(2, service.products(actor, session, null, null, null).total());
-    assertEquals(1, service.products(actor, session, "HIDDEN", null, null).total());
-    fails(Kind.INVALID, "INVALID_QUERY", () -> service.products(actor, session, null, 0, 0));
+    assertEquals(2, service.products(actor, session, null, null, null, null).total());
+    assertEquals(1, service.products(actor, session, "HIDDEN", null, null, null).total());
+    fails(Kind.INVALID, "INVALID_QUERY", () -> service.products(actor, session, null, null, 0, 0));
   }
 
   @Test
@@ -348,7 +348,7 @@ class RewardAdministrationServiceTest extends RewardsFixture {
 
   @Test
   void noDomainExceptionLeaksFromAnAuthorizedCallWithValidInput() {
-    assertDoesNotThrow(() -> service.products(actor, session, null, null, null));
+    assertDoesNotThrow(() -> service.products(actor, session, null, null, null, null));
     assertDoesNotThrow(() -> service.reservations(actor, session, null, null, null, null, null, null, null, null));
     assertThrows(DomainException.class, () -> service.product(actor, session, UUID.randomUUID()));
   }

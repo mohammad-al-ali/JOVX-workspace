@@ -62,10 +62,15 @@ public class SalesController {
 
   @GetMapping("/api/v1/partner/sales")
   @PreAuthorize("hasRole('PARTNER') or hasAuthority('sale.read.own') or hasAuthority('sale.read.branch')")
+  @Operation(summary = "The sales the reader may see, newest first",
+      description = "days (1, 7 or 30, Asia/Damascus days ending today) and status (COMPLETED or CANCELLED) narrow"
+          + " the list; without them every sale is listed. Another days is INVALID_PERIOD, another status"
+          + " INVALID_QUERY.")
   public List<SaleView> history(
       JwtAuthenticationToken a, @RequestParam(required = false) UUID storeId,
+      @RequestParam(required = false) Integer days, @RequestParam(required = false) String status,
       @RequestParam(defaultValue = "0") int offset, @RequestParam(defaultValue = "30") int limit) {
-    return reads.history(id(a), sid(a), role(a), storeId, offset, limit);
+    return reads.history(id(a), sid(a), role(a), storeId, days, status, offset, limit);
   }
 
   @GetMapping("/api/v1/partner/sales/summary")

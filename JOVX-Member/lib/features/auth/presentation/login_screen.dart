@@ -461,7 +461,7 @@ class _LoginMethodTile extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Icon(
-                Icons.arrow_back_ios_new_rounded,
+                Icons.arrow_forward_ios_rounded,
                 size: 16,
                 color: emphasized
                     ? Colors.white.withValues(alpha: .65)

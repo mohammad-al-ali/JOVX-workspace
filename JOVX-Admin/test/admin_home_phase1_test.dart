@@ -7,12 +7,14 @@ import 'package:jovx_admin_flutter/core/access/admin_feature_visibility.dart';
 import 'package:jovx_admin_flutter/core/network/admin_api.dart';
 import 'package:jovx_admin_flutter/core/theme/admin_theme.dart';
 import 'package:jovx_admin_flutter/data/admin_repository.dart';
+import 'package:jovx_admin_flutter/features/admin_notifications/presentation/admin_notification_bell.dart';
 import 'package:jovx_admin_flutter/features/dashboard/dashboard_screen.dart';
 import 'package:jovx_admin_flutter/features/dashboard/home_work_controller.dart';
 import 'package:jovx_admin_flutter/features/partner_logo_review/domain/partner_logo_review.dart';
 import 'package:jovx_admin_flutter/features/partner_logo_review/partner_logo_review_providers.dart';
 import 'package:jovx_admin_flutter/features/product_review/product_review_providers.dart';
 import 'package:jovx_admin_flutter/features/renewal_requests/presentation/renewal_request_providers.dart';
+import 'package:jovx_admin_flutter/features/shell/admin_account_screen.dart';
 import 'package:jovx_admin_flutter/features/shell/admin_shell.dart';
 import 'package:jovx_admin_flutter/features/support/domain/support.dart';
 import 'package:jovx_admin_flutter/features/support/support_providers.dart';
@@ -436,15 +438,28 @@ void main() {
         find.image(const AssetImage('assets/branding/app_icon.png')),
         findsOneWidget,
       );
-      expect(tester.getCenter(find.byTooltip('مزامنة')).dx, lessThan(160));
-      expect(tester.getCenter(find.byTooltip('حسابي')).dx, lessThan(160));
-      await tester.tap(find.byTooltip('مزامنة'));
+      // As in the member app: the account at the right corner, the bell at
+      // the left.
+      expect(tester.getCenter(find.byTooltip('حسابي')).dx, greaterThan(160));
+      expect(
+        tester.getCenter(find.byType(AdminNotificationBell)).dx,
+        lessThan(160),
+      );
+      // No sync button: pulling Home down reads it again.
+      expect(find.byTooltip('مزامنة'), findsNothing);
+      await tester.fling(
+        find.text('يحتاج قرارك'),
+        const Offset(0, 400),
+        1000,
+      );
       await tester.pumpAndSettle();
       expect(queueReads(), 2);
       expect(repo.groceries, 0);
       await tester.tap(find.byTooltip('حسابي'));
       await tester.pumpAndSettle();
-      expect(find.text('test-admin'), findsOneWidget);
+      // The account page, without the account's id.
+      expect(find.text(AdminAccountStrings.title), findsOneWidget);
+      expect(find.text('test-admin'), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:jovx_scanner/jovx_scanner.dart';
 
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
@@ -11,7 +12,6 @@ import '../../../core/widgets/jovx_skeleton.dart';
 import '../domain/partner_home_repository.dart';
 import '../domain/partner_sales_repository.dart';
 import 'partner_invoice_screen.dart';
-import 'partner_member_code_scanner.dart';
 import 'partner_receipt_screen.dart';
 import 'partner_sell_controller.dart';
 
@@ -43,10 +43,17 @@ class _PartnerSellScreenState extends State<PartnerSellScreen> {
   }
 
   Future<void> _scanWithCamera() async {
-    final code = await Navigator.of(context).push<String>(
-      MaterialPageRoute(
-        builder: (_) => const Directionality(textDirection: TextDirection.rtl, child: PartnerMemberCodeScanner()),
-      ),
+    final code = await scanCode(
+      context,
+      title: JovxPartnerSalesStrings.scanPageTitle,
+      hint: JovxPartnerSalesStrings.scanPageHint,
+      // The app's QR or the printed card's barcode.
+      formats: const [
+        BarcodeFormat.qrCode,
+        BarcodeFormat.pdf417,
+        BarcodeFormat.code128,
+        BarcodeFormat.dataMatrix,
+      ],
     );
     if (code != null && mounted) await _open(code);
   }

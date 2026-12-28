@@ -2,6 +2,7 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'daily_sales_view.dart';
 import 'top_product_view.dart';
 
 part 'sales_summary.freezed.dart';
@@ -81,6 +82,10 @@ class const SalesSummary({
   @JsonKey(disallowNullValue: true, includeIfNull: false)
   final List<TopProductView>? topProducts,
 
+  /// One entry per day of the period, oldest first, zeros included (older servers omit it)
+  @JsonKey(disallowNullValue: true, includeIfNull: false)
+  final List<DailySalesView>? daily,
+
   @JsonKey(
     readValue: SalesSummary._extras,
     fromJson: SalesSummary._readExtras,
@@ -98,6 +103,7 @@ class const SalesSummary({
     "netAmount",
     "points",
     "topProducts",
+    "daily",
   };
 
   factory SalesSummary.fromJson(Map<String, Object?> json) =>
@@ -126,7 +132,7 @@ class const SalesSummary({
   static int? _read_points(Object? value) =>
       value == null ? null : value as int;
   static Object? _write_points(int? value) => value;
-  static Object? _extras(Map map, String _) => {
+  static Object? _extras(Map<Object?, Object?> map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,
   };

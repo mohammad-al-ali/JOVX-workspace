@@ -64,7 +64,7 @@ class ProfileGuestBody extends StatelessWidget {
                 subtitle: const Text(
                   JovxGuestGateStrings.profilePrivacySubtitle,
                 ),
-                trailing: const Icon(Icons.chevron_left),
+                trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(

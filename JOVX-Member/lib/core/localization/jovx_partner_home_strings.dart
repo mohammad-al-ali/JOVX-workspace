@@ -12,33 +12,40 @@ abstract final class JovxPartnerHomeStrings {
 
   // Wallet card
   static const walletLabel = 'رصيد محفظة النقاط';
-  static const pointsUnit = 'نقطة';
   static const walletLow = 'الرصيد منخفض: اشحن المحفظة لتستمر مبيعاتك بمنح النقاط.';
-  static const walletUnavailable = 'لا تملك صلاحية عرض المحفظة.';
 
-  // Sales summary
-  static const summaryTitle = 'ملخص المبيعات';
+  // Sales
+  static const salesTitle = 'المبيعات';
   static const today = 'اليوم';
   static const sevenDays = '7 أيام';
   static const thirtyDays = '30 يوماً';
-  static const salesCount = 'عدد المبيعات';
-  static const customers = 'العملاء';
   static const net = 'الصافي المقبوض';
   static const points = 'النقاط الممنوحة';
   static const discount = 'توفير الأعضاء';
   static const gross = 'قبل الخصم';
   static const currencyUnit = 'ل.س';
 
-  // Top products
+  // Dashboard
+  static String netOf(String period) => '$net · $period';
+  static String beforeDiscount(String amount) => '$gross $amount';
+  static const salesUnit = 'عملية بيع';
+  static const customersUnit = 'عميل';
+  static const pointsGiven = 'نقطة ممنوحة';
+  static const membersSaved = 'وفّرها الأعضاء';
+  static const dailyTitle = 'المبيعات حسب اليوم';
+  static String dayFigures(String day, String amount, String sales) => '$day · $amount · عدد العمليات: $sales';
   static const topProductsTitle = 'الأكثر مبيعاً';
-  static const topProductsEmpty = 'لا مبيعات منتجات في هذه الفترة.';
+  static const salesListTitle = 'العمليات';
+  static const filterAll = 'الكل';
+  static const yesterday = 'أمس';
+  static const noMatch = 'لا توجد عمليات بهذا الفلتر.';
+
+  // Sale lines
   static String pieces(String count) => '$count قطعة';
 
   // Recent sales
-  static const recentTitle = 'آخر العمليات';
   static const recentEmpty = 'لا توجد عمليات بعد.';
   static const cancelled = 'ملغاة';
-  static String earnedPoints(String points) => '+$points نقطة';
 
   // Statistics page
   static const statsTitle = 'لوحة الإحصائيات';
@@ -47,8 +54,6 @@ abstract final class JovxPartnerHomeStrings {
   static const ratingsEntry = 'تقييمات متجري';
   static const ratingsEntrySubtitle = 'ما كتبه الأعضاء ومتوسط التقييم';
   static const statsEntrySubtitle = 'تفاصيل مبيعاتك وعمليات البيع';
-  static const salesListTitle = 'تفاصيل المبيعات';
-  static const loadMore = 'عرض المزيد';
   static const saleDetails = 'تفاصيل العملية';
   static const member = 'العضو';
   static const memberNumber = 'رقم العضوية';

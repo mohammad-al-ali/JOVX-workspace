@@ -7582,6 +7582,8 @@
     "/api/v1/partner/sales" : {
       "get" : {
         "tags" : [ "sales-controller" ],
+        "summary" : "The sales the reader may see, newest first",
+        "description" : "days (1, 7 or 30, Asia/Damascus days ending today) and status (COMPLETED or CANCELLED) narrow the list; without them every sale is listed. Another days is INVALID_PERIOD, another status INVALID_QUERY.",
         "operationId" : "history",
         "parameters" : [ {
           "name" : "storeId",
@@ -7590,6 +7592,21 @@
           "schema" : {
             "type" : "string",
             "format" : "uuid"
+          }
+        }, {
+          "name" : "days",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
           }
         }, {
           "name" : "offset",
@@ -11464,6 +11481,14 @@
             "enum" : [ "PUBLISHED", "HIDDEN" ]
           }
         }, {
+          "name" : "search",
+          "in" : "query",
+          "description" : "Part of the product name, any letter case",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "name" : "offset",
           "in" : "query",
           "description" : "0 to 10000 (default 0)",
@@ -13283,6 +13308,8 @@
     "/api/v1/admin/members" : {
       "get" : {
         "tags" : [ "membership-admin-controller" ],
+        "summary" : "List or search members",
+        "description" : "q matches a name, phone or member number; without it the newest members are listed. filter looks at every member, not only the newest, and returns the newest matches.",
         "operationId" : "members",
         "parameters" : [ {
           "name" : "q",
@@ -13290,6 +13317,14 @@
           "required" : false,
           "schema" : {
             "type" : "string"
+          }
+        }, {
+          "name" : "filter",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ACTIVE", "EXPIRED", "CARD_SUSPENDED" ]
           }
         } ],
         "responses" : {
@@ -13361,7 +13396,7 @@
       "post" : {
         "tags" : [ "membership-admin-controller" ],
         "summary" : "Sell a membership with a printed card",
-        "description" : "The seller types the recovery code printed with the card; the member later resets a forgotten PIN with it. Only a hash is stored, so it cannot be read back. A retry with the same requestId returns the first sale. 400 INVALID_CARD_CODE, INVALID_RECOVERY_CODE or INVALID_REQUEST; 404 PLAN_NOT_FOUND; 409 CARD_NOT_AVAILABLE, PHONE_ALREADY_REGISTERED, PLAN_INACTIVE or REQUEST_ID_REUSED (the same requestId with other details, the recovery code included).",
+        "description" : "The seller may type the recovery code printed with the card; the member later resets a forgotten PIN with it. Only a hash is stored, so it cannot be read back. Without it the member is given a code at activation. Without payment the sale is recorded as cash. A retry with the same requestId returns the first sale. 400 INVALID_CARD_CODE, INVALID_RECOVERY_CODE or INVALID_REQUEST; 404 PLAN_NOT_FOUND; 409 CARD_NOT_AVAILABLE, PHONE_ALREADY_REGISTERED, PLAN_INACTIVE or REQUEST_ID_REUSED (the same requestId with other details, the recovery code included).",
         "operationId" : "sell_1",
         "requestBody" : {
           "content" : {
@@ -25968,7 +26003,7 @@
           },
           "recoveryCode" : {
             "type" : "string",
-            "description" : "The recovery code printed with the card, as RC-XXXX-XXXX-XXXX; case, spaces, dashes and the RC prefix are optional. The member resets a forgotten PIN with it.",
+            "description" : "The recovery code printed with the card, as RC-XXXX-XXXX-XXXX; case, spaces, dashes and the RC prefix are optional. The member resets a forgotten PIN with it. May be left out: the member is then given a code when activating the account.",
             "maxLength" : 64,
             "minLength" : 0
           },
@@ -25977,10 +26012,11 @@
             "format" : "uuid"
           },
           "payment" : {
-            "$ref" : "#/components/schemas/PaymentRequest"
+            "$ref" : "#/components/schemas/PaymentRequest",
+            "description" : "May be left out: the sale is then recorded as paid in cash."
           }
         },
-        "required" : [ "cardCode", "name", "payment", "phone", "planId", "recoveryCode", "requestId" ]
+        "required" : [ "cardCode", "name", "phone", "planId", "requestId" ]
       },
       "MembershipTermResult" : {
         "type" : "object",
@@ -27217,6 +27253,23 @@
           }
         }
       },
+      "DailySalesView" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "sales" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "netAmount" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "SalesSummary" : {
         "type" : "object",
         "properties" : {
@@ -27256,6 +27309,13 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/TopProductView"
+            }
+          },
+          "daily" : {
+            "type" : "array",
+            "description" : "One entry per day of the period, oldest first, zeros included (older servers omit it)",
+            "items" : {
+              "$ref" : "#/components/schemas/DailySalesView"
             }
           }
         }

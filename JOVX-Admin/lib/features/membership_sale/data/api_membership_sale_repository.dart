@@ -33,23 +33,15 @@ final class ApiMembershipSaleRepository implements MembershipSaleRepository {
   @override
   Future<SoldMembership> sell(String requestId, MembershipSale sale) async {
     try {
-      final reference = sale.paymentReference.trim();
+      final recoveryCode = sale.recoveryCode.trim();
       final result = await api.membershipAdminController.sell1(
         body: SellMembershipRequest(
           requestId: requestId,
           name: sale.name.trim(),
           phone: sale.phone.trim(),
           cardCode: sale.cardCode.trim(),
-          recoveryCode: sale.recoveryCode.trim(),
+          recoveryCode: recoveryCode.isEmpty ? null : recoveryCode,
           planId: sale.planId,
-          payment: PaymentRequest(
-            method: switch (sale.paymentMethod) {
-              SalePaymentMethod.cash => PaymentRequestMethod.cash,
-              SalePaymentMethod.transfer => PaymentRequestMethod.transfer,
-              SalePaymentMethod.other => PaymentRequestMethod.other,
-            },
-            reference: reference.isEmpty ? null : reference,
-          ),
         ),
       );
       return SoldMembership(

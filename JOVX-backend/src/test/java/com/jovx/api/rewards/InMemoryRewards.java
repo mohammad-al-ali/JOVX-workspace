@@ -69,11 +69,13 @@ public final class InMemoryRewards {
       products.put(p.id(), copy(p, p.imageKey(), p.stock() + 1, p.visibility(), i.getArgument(1)));
       return null;
     }).when(repository).returnPiece(any(), any());
-    when(repository.productPage(any(), anyInt(), anyInt())).thenAnswer(i -> {
+    when(repository.productPage(any(), any(), anyInt(), anyInt())).thenAnswer(i -> {
       Visibility v = i.getArgument(0);
+      String search = i.getArgument(1);
       var all = products.values().stream().filter(p -> v == null || p.visibility() == v)
+          .filter(p -> search == null || p.name().toLowerCase().contains(search.strip().toLowerCase()))
           .sorted(Comparator.comparing(Product::createdAt).reversed().thenComparing(Product::id)).toList();
-      return new ProductPage(all.stream().skip(i.<Integer>getArgument(1)).limit(i.<Integer>getArgument(2)).toList(),
+      return new ProductPage(all.stream().skip(i.<Integer>getArgument(2)).limit(i.<Integer>getArgument(3)).toList(),
           all.size());
     });
     when(repository.publicPage(anyInt(), anyInt())).thenAnswer(i -> {

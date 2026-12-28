@@ -1,11 +1,12 @@
 import '../domain/member_directory.dart';
-import 'members_list_controller.dart';
 
 /// Texts of the members list and the member file (Arabic, RTL).
 abstract final class MemberStrings {
   // The list.
   static const searchLabel = 'الاسم، الهاتف أو رقم العضوية';
   static const clearSearch = 'مسح البحث';
+  static const filterTooltip = 'تصفية';
+  static const filterTitle = 'تصفية الأعضاء';
   static const retry = 'إعادة المحاولة';
   static const empty = 'لا توجد عضويات مطابقة للبحث والتصفية';
   static const recentOnly =

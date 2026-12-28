@@ -18,17 +18,22 @@ abstract final class PointsStoreStrings {
   static const sectionProducts = 'المنتجات';
   static const sectionReservations = 'الحجوزات';
   static const sectionHandover = 'التسليم';
-  static const sectionLog = 'سجل العمليات';
 
   // Products.
   static const addProduct = 'منتج جديد';
   static const editProduct = 'تعديل المنتج';
   static const productsEmpty = 'لا توجد منتجات بعد.';
+  static const productsNoMatch = 'لا توجد منتجات مطابقة.';
+  static const searchProducts = 'ابحث عن منتج';
+  static const clearSearch = 'مسح البحث';
+  static const filterTooltip = 'تصفية';
+  static const filterProducts = 'تصفية المنتجات';
+  static const filterReservations = 'تصفية الحجوزات';
+  static const filterWaiting = 'بانتظار الاستلام';
+  static const filterLog = 'كل العمليات (السجل)';
   static const published = 'منشور';
   static const hidden = 'مخفي';
   static const soldOut = 'نفد المخزون';
-  static const noImage = 'بلا صورة';
-  static const visibleToMembers = 'ظاهر للأعضاء';
   static const publishSwitch = 'منشور للأعضاء';
   static const name = 'اسم المنتج';
   static const description = 'الوصف (اختياري)';
@@ -61,7 +66,7 @@ abstract final class PointsStoreStrings {
   // Reservations and log.
   static const reservationsEmpty = 'لا توجد حجوزات بانتظار التسليم.';
   static const logEmpty = 'لا توجد عمليات مطابقة.';
-  static const search = 'بحث بالاسم أو رقم الهاتف';
+  static const search = 'اسم العضو أو هاتفه';
   static const filterAll = 'الكل';
   static const statusReady = 'جاهز للتسليم';
   static const statusDelivered = 'تم التسليم';
@@ -102,7 +107,6 @@ abstract final class PointsStoreStrings {
   }
 
   // Hand-over.
-  static const scanTitle = 'تسليم الحجوزات';
   static const scanHint =
       'امسح رمز العضو من التطبيق أو باركود بطاقته المطبوعة، ثم أكّد تسليم '
       'كل حجز تسلّمه.';

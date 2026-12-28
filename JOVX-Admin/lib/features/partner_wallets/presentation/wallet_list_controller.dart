@@ -24,6 +24,9 @@ class WalletListController extends ChangeNotifier {
 
   bool _disposed = false;
 
+  /// The reader chose a filter; until then the first load picks one.
+  bool _chosen = false;
+
   /// The loaded rows [filter] keeps.
   List<PartnerWalletSummary> rowsOf(WalletListFilter filter) =>
       switch (filter) {
@@ -41,6 +44,7 @@ class WalletListController extends ChangeNotifier {
   List<PartnerWalletSummary> get visible => rowsOf(filter);
 
   void show(WalletListFilter next) {
+    _chosen = true;
     if (filter == next) return;
     filter = next;
     _notify();
@@ -52,6 +56,7 @@ class WalletListController extends ChangeNotifier {
     _notify();
     try {
       rows = await repository.summaries();
+      if (!_chosen) filter = _firstWorthReading();
       failure = null;
       loaded = true;
     } on PartnerWalletException catch (error) {
@@ -63,6 +68,13 @@ class WalletListController extends ChangeNotifier {
       _notify();
     }
   }
+
+  /// Stopped accounts first, then low balances; never an empty list while there
+  /// are wallets to show.
+  WalletListFilter _firstWorthReading() => WalletListFilter.values.firstWhere(
+    (candidate) => rowsOf(candidate).isNotEmpty,
+    orElse: () => WalletListFilter.all,
+  );
 
   void _notify() {
     if (!_disposed) notifyListeners();

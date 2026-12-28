@@ -4,21 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jovx_admin_flutter/data/admin_repository.dart';
 import 'package:jovx_admin_flutter/core/access/admin_capabilities.dart';
 import 'package:jovx_admin_flutter/core/navigation/admin_destination.dart';
-import 'package:jovx_admin_flutter/core/state/admin_overview_controller.dart';
-import 'package:jovx_admin_flutter/features/members/member_management_hub.dart';
 import 'package:jovx_admin_flutter/features/members/renewal_review_screen.dart';
 import 'package:jovx_admin_flutter/features/members/member_management_v2_model.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jovx_admin_flutter/features/renewal_requests/domain/renewal_request.dart';
-import 'package:jovx_admin_flutter/features/renewal_requests/presentation/renewal_request_providers.dart';
-import 'package:jovx_admin_flutter/features/members/member_directory_providers.dart';
-import 'support/fake_member_directory.dart';
 import 'support/fake_renewal_requests.dart';
-
-class FakeRenewalAdmin extends Fake implements AdminRepository {}
 
 FakeRenewalRequests requestsFixture() => FakeRenewalRequests(pending: [renewalRow()])
   ..approved = [renewalRow(id: 'history', status: RenewalRequestStatus.approved, memberName: 'History Member',
@@ -45,41 +36,6 @@ void main() {
     expect(model(null).items.firstWhere((x) => x.destination == AdminDestinationId.membershipRenewals).count, isNull);
     expect(AdminDestinationRegistry.canOpen(AdminDestinationId.membershipRenewals, AdminCapabilities.forRole('support')), isFalse);
     expect(AdminRouteIntent.fromPayload({'destination_id': 'membership_renewals'}).destination, AdminDestinationId.membershipRenewals);
-  });
-  testWidgets('renewal request is visible on Members hub and opens directly', (tester) async {
-    tester.view.physicalSize = const Size(430, 1100);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final overview = AdminOverviewController(repository: FakeRenewalAdmin(), initial: {
-      'stats': {'members': 57, 'active_members': 7},
-      'operation_counts': {'membership_renewal_pending': 1},
-    });
-    final boundaryKey = GlobalKey();
-    await tester.pumpWidget(ProviderScope(overrides: [renewalRequestRepositoryProvider.overrideWithValue(requestsFixture()),
-        memberDirectoryRepositoryProvider.overrideWithValue(FakeMemberDirectory(rows: const []))],
-      child: MaterialApp(
-      theme: ThemeData(fontFamily: 'JovxQaArabic', colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0F3D32))),
-      builder: (context, child) => RepaintBoundary(key: boundaryKey, child: child!),
-      home: Directionality(textDirection: TextDirection.rtl, child: Scaffold(body: MemberManagementHub(
-        overview: overview, capabilities: AdminCapabilities.forRole('admin'),
-        onOpenDestination: (_) async {},
-      ))),
-    )));
-    await tester.pumpAndSettle();
-    expect(find.text('طلبات التجديد'), findsOneWidget);
-    await tester.ensureVisible(find.text('طلبات التجديد'));
-    await tester.tap(find.text('طلبات التجديد'));
-    await tester.pumpAndSettle();
-    expect(find.text('عضو اختبار'), findsOneWidget);
-    await tester.runAsync(() async {
-      final boundary = boundaryKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-      final picture = await boundary.toImage(pixelRatio: 1);
-      final bytes = await picture.toByteData(format: ui.ImageByteFormat.png);
-      final file = File('build/qa/admin-renewal-hub.png'); await file.parent.create(recursive: true);
-      await file.writeAsBytes(bytes!.buffer.asUint8List()); picture.dispose();
-    });
-    await tester.pumpWidget(const SizedBox()); overview.dispose();
   });
   testWidgets('admin cannot approve renewal until collection is confirmed', (tester) async {
     tester.view.physicalSize = const Size(430, 940); tester.view.devicePixelRatio = 1;

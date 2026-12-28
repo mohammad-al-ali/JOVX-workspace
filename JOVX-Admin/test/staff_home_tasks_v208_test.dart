@@ -72,7 +72,7 @@ void main() {
     expect(c.countRows(CommerceTaskSource.renewals), 1);
     await c.afterVisit(AdminDestinationId.membershipRenewals);
     expect(renewals.lists, 2);
-    await c.afterVisit(AdminDestinationId.cards);
+    await c.afterVisit(AdminDestinationId.members);
     expect(renewals.lists, 2);
     expect(repo.calls, isEmpty);
   });

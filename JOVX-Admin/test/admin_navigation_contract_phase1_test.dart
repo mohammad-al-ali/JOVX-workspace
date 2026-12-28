@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_admin_flutter/core/access/admin_capabilities.dart';
 import 'package:jovx_admin_flutter/core/navigation/admin_destination.dart';
 import 'package:jovx_admin_flutter/data/admin_repository.dart';
+import 'package:jovx_admin_flutter/features/shell/admin_bottom_bar.dart';
 import 'package:jovx_admin_flutter/features/shell/admin_shell.dart';
 
 void main() {
@@ -89,7 +90,7 @@ void main() {
         'delivery': AdminDestinationId.dashboard,
         'support': AdminDestinationId.supportAll,
         'members': AdminDestinationId.members,
-        'cards': AdminDestinationId.cards,
+        'cards': AdminDestinationId.members,
         'partners': AdminDestinationId.partners,
         'store': AdminDestinationId.storeProducts,
         'catalog': AdminDestinationId.storeProducts,
@@ -242,8 +243,9 @@ void main() {
     await tester.pump();
 
     final labels = tester
-        .widgetList<NavigationDestination>(find.byType(NavigationDestination))
-        .map((destination) => destination.label)
+        .widget<AdminBottomBar>(find.byType(AdminBottomBar))
+        .tabs
+        .map((tab) => tab.label)
         .toList();
     expect(labels, ['الرئيسية', 'الأعضاء', 'السجلات']);
     expect(labels, isNot(contains('الشركاء والمتجر')));
@@ -269,8 +271,9 @@ void main() {
     await tester.pump();
 
     final labels = tester
-        .widgetList<NavigationDestination>(find.byType(NavigationDestination))
-        .map((destination) => destination.label)
+        .widget<AdminBottomBar>(find.byType(AdminBottomBar))
+        .tabs
+        .map((tab) => tab.label)
         .toList();
     expect(labels, ['الرئيسية', 'الأعضاء', 'الشركاء والمتجر', 'السجلات']);
     await tester.pumpWidget(const SizedBox());

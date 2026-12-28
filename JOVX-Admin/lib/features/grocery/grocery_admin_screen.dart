@@ -1258,7 +1258,7 @@ class _ProductsTab extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  const Icon(Icons.chevron_left_rounded),
+                  const Icon(Icons.chevron_right_rounded),
                 ],
               ),
             ),

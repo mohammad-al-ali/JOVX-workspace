@@ -9,6 +9,7 @@ Loyalty / membership / partner-store platform. One monorepo (so cloud and local 
 | `JOVX-Admin/` | Staff/admin mobile app | Flutter |
 | `jovx_api_client/` | Dart client **generated** from the backend's OpenAPI contract + shared auth/refresh/error runtime | Dart (path dependency of both apps) |
 | `jovx_image_upload/` | The one "pick, crop, preview, confirm" flow for every picture either app uploads | Flutter package (path dependency of both apps) |
+| `jovx_scanner/` | The one camera screen that reads a code (card barcode or QR) in both apps | Flutter package (path dependency of both apps) |
 
 Launch Claude Code from the repository root so shared rules, agents and docs load (locally and in cloud sessions: see `docs/cloud.md`).
 Project-specific rules are in each project's own `CLAUDE.md`.

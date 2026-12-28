@@ -2,6 +2,7 @@ package com.jovx.api.membership.controller;
 
 import com.jovx.api.membership.dto.MembershipDtos.*;
 import com.jovx.api.membership.model.MembershipModels.CardStatus;
+import com.jovx.api.membership.model.MembershipModels.MemberFilter;
 import com.jovx.api.membership.service.MembershipAdminService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
@@ -53,15 +54,20 @@ public class MembershipAdminController {
   }
 
   @GetMapping("/api/v1/admin/members")
-  public List<MemberSummary> members(JwtAuthenticationToken a, @RequestParam(required = false) String q) {
-    return service.search(id(a), sid(a), q);
+  @Operation(summary = "List or search members",
+      description = "q matches a name, phone or member number; without it the newest members are listed."
+          + " filter looks at every member, not only the newest, and returns the newest matches.")
+  public List<MemberSummary> members(JwtAuthenticationToken a, @RequestParam(required = false) String q,
+      @RequestParam(required = false) MemberFilter filter) {
+    return service.search(id(a), sid(a), q, filter);
   }
 
   @PostMapping("/api/v1/admin/members")
   @Operation(summary = "Sell a membership with a printed card",
-      description = "The seller types the recovery code printed with the card; the member later resets a forgotten"
-          + " PIN with it. Only a hash is stored, so it cannot be read back. A retry with the same requestId"
-          + " returns the first sale. 400 INVALID_CARD_CODE, INVALID_RECOVERY_CODE or INVALID_REQUEST;"
+      description = "The seller may type the recovery code printed with the card; the member later resets a"
+          + " forgotten PIN with it. Only a hash is stored, so it cannot be read back. Without it the member is"
+          + " given a code at activation. Without payment the sale is recorded as cash. A retry with the same"
+          + " requestId returns the first sale. 400 INVALID_CARD_CODE, INVALID_RECOVERY_CODE or INVALID_REQUEST;"
           + " 404 PLAN_NOT_FOUND; 409 CARD_NOT_AVAILABLE, PHONE_ALREADY_REGISTERED, PLAN_INACTIVE or"
           + " REQUEST_ID_REUSED (the same requestId with other details, the recovery code included).")
   public MembershipTermResult sell(JwtAuthenticationToken a, @Valid @RequestBody SellMembershipRequest body) {

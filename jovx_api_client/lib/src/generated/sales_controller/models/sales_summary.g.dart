@@ -19,6 +19,7 @@ SalesSummary _$SalesSummaryFromJson(Map<String, dynamic> json) {
       'netAmount',
       'points',
       'topProducts',
+      'daily',
     ],
   );
   return SalesSummary(
@@ -32,6 +33,9 @@ SalesSummary _$SalesSummaryFromJson(Map<String, dynamic> json) {
     points: SalesSummary._read_points(json['points']),
     topProducts: (json['topProducts'] as List<dynamic>?)
         ?.map((e) => TopProductView.fromJson(e as Map<String, dynamic>))
+        .toList(),
+    daily: (json['daily'] as List<dynamic>?)
+        ?.map((e) => DailySalesView.fromJson(e as Map<String, dynamic>))
         .toList(),
     additionalProperties:
         SalesSummary._extras(json, 'additionalProperties') == null
@@ -55,4 +59,5 @@ Map<String, dynamic> _$SalesSummaryToJson(SalesSummary instance) =>
       'netAmount': ?SalesSummary._write_netAmount(instance.netAmount),
       'points': ?SalesSummary._write_points(instance.points),
       'topProducts': ?instance.topProducts?.map((e) => e.toJson()).toList(),
+      'daily': ?instance.daily?.map((e) => e.toJson()).toList(),
     };

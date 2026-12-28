@@ -101,7 +101,7 @@ class PartnerListCard extends StatelessWidget {
                       : Text(_list.activate),
                 )
               else
-                const Icon(Icons.chevron_left, color: AdminPalette.muted),
+                const Icon(Icons.chevron_right, color: AdminPalette.muted),
             ],
           ),
         ),

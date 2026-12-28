@@ -154,7 +154,7 @@ class _NoticeRow extends StatelessWidget {
             ),
           ],
           const SizedBox(width: 4),
-          Icon(Icons.chevron_left, color: scheme.onSurfaceVariant),
+          Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
         ],
       ),
       onTap: onTap,

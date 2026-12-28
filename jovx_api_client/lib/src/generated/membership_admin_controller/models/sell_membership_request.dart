@@ -24,15 +24,16 @@ class const SellMembershipRequest({
   @JsonKey(required: true, disallowNullValue: true)
   required final String cardCode,
 
-  /// The recovery code printed with the card, as RC-XXXX-XXXX-XXXX; case, spaces, dashes and the RC prefix are optional. The member resets a forgotten PIN with it.
-  @JsonKey(required: true, disallowNullValue: true)
-  required final String recoveryCode,
+  /// The recovery code printed with the card, as RC-XXXX-XXXX-XXXX; case, spaces, dashes and the RC prefix are optional. The member resets a forgotten PIN with it. May be left out: the member is then given a code when activating the account.
+  @JsonKey(disallowNullValue: true, includeIfNull: false)
+  final String? recoveryCode,
 
   @JsonKey(required: true, disallowNullValue: true)
   required final String planId,
 
-  @JsonKey(required: true, disallowNullValue: true)
-  required final PaymentRequest payment,
+  /// May be left out: the sale is then recorded as paid in cash.
+  @JsonKey(disallowNullValue: true, includeIfNull: false)
+  final PaymentRequest? payment,
 
   @JsonKey(
     readValue: SellMembershipRequest._extras,
@@ -54,7 +55,7 @@ class const SellMembershipRequest({
   factory SellMembershipRequest.fromJson(Map<String, Object?> json) =>
       _$SellMembershipRequestFromJson(json);
 
-  static Object? _extras(Map map, String _) => {
+  static Object? _extras(Map<Object?, Object?> map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,
   };

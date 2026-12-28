@@ -12,7 +12,7 @@ import 'package:jovx_admin_flutter/data/admin_repository.dart';
 import 'package:jovx_admin_flutter/features/app_update/app_update_providers.dart';
 import 'package:jovx_admin_flutter/features/app_update/presentation/app_update_screen.dart';
 import 'package:jovx_admin_flutter/features/app_update/presentation/app_update_strings.dart';
-import 'package:jovx_admin_flutter/features/shell/admin_account_sheet.dart';
+import 'package:jovx_admin_flutter/features/shell/admin_account_screen.dart';
 import 'package:jovx_admin_flutter/features/shell/admin_shell.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -64,7 +64,7 @@ void main() {
     await tester.tap(find.byKey(const Key('app-update-row')));
     await tester.pumpAndSettle();
 
-    expect(find.byType(AdminAccountSheet), findsNothing);
+    expect(find.byType(AdminAccountScreen), findsNothing, reason: 'the page is covered');
     expect(find.byType(AppUpdateScreen), findsOneWidget);
     expect(find.text(_strings.updatePageTitle), findsOneWidget);
     expect(find.text(_strings.updateUpToDate), findsOneWidget);

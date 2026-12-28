@@ -58,10 +58,20 @@ class ReservationTile extends StatelessWidget {
     ];
     return Card(
       key: Key('reward-reservation-${r.id}'),
-      margin: const EdgeInsets.symmetric(vertical: 4),
+      margin: const EdgeInsets.only(bottom: 10),
       child: Padding(
         padding: const EdgeInsets.all(12),
-        child: Column(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const CircleAvatar(
+              radius: 22,
+              backgroundColor: AdminPalette.greenSoft,
+              child: Icon(Icons.redeem_outlined, color: AdminPalette.forest),
+            ),
+            const SizedBox(width: AdminSpace.sm),
+            Expanded(
+              child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -93,6 +103,9 @@ class ReservationTile extends StatelessWidget {
                   ),
                 ),
               ),
+          ],
+              ),
+            ),
           ],
         ),
       ),
