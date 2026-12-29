@@ -1166,7 +1166,7 @@ class PartnerJourneyTest {
     @Test void theMemberFilterIsAppliedByTheServerToListAndSearch() throws Exception {
         String root=superAccess(),planId=plan(root,"تصفية "+UUID.randomUUID(),6,true);
         var active=claimedMember(root,planId);var expired=claimedMember(root,planId);var suspended=claimedMember(root,planId);
-        jdbc.update("UPDATE members SET expires_at=now()-interval '1 day' WHERE account_id=?",expired.id());
+        jdbc.update("UPDATE members SET starts_at=now()-interval '2 days',expires_at=now()-interval '1 day' WHERE account_id=?",expired.id());
         assertEquals(204,call("POST","/api/v1/admin/members/"+suspended.id()+"/card/suspension",null,root).status());
 
         assertTrue(listed("filter=EXPIRED",root).contains(expired.id()));

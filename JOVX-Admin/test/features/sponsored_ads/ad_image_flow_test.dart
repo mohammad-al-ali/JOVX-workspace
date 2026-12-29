@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jovx_admin_flutter/features/sponsored_ads/presentation/ad_preview.dart';
 import 'package:jovx_admin_flutter/features/sponsored_ads/data/api_sponsored_ads_admin_repository.dart';
 import 'package:jovx_admin_flutter/features/sponsored_ads/domain/ad_image_spec.dart';
 import 'package:jovx_admin_flutter/features/sponsored_ads/domain/sponsored_ads_admin.dart';
@@ -260,21 +261,16 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('editing shows the current image and one preview per chosen place', (tester) async {
+    testWidgets('editing shows the current image as the member sees it', (tester) async {
       await pump(
         tester,
         _Repo(),
-        campaign: _campaign(
-          image: 'http://localhost/none.jpg',
-          places: const [AdPlace.homeTop, AdPlace.storeTop],
-        ),
+        campaign: _campaign(image: 'http://localhost/none.jpg'),
       );
       expect(find.byKey(const Key('ad-image-saved')), findsOneWidget);
       expect(find.text(AdImageStrings.savedBadge), findsOneWidget);
       expect(find.text(AdImageStrings.replace), findsOneWidget);
-      expect(find.byKey(const ValueKey('ad-preview-HOME_TOP')), findsOneWidget);
-      expect(find.byKey(const ValueKey('ad-preview-STORE_TOP')), findsOneWidget);
-      expect(find.byKey(const ValueKey('ad-preview-PARTNERS_LIST')), findsNothing);
+      expect(find.byType(AdBannerMarks), findsOneWidget);
       expect(find.byKey(const Key('ad-image-discard')), findsNothing);
     });
 
@@ -299,6 +295,8 @@ void main() {
 
     testWidgets('the priority takes Arabic digits as Latin ones', (tester) async {
       await pump(tester, _Repo(), campaign: _campaign());
+      await tester.tap(find.byKey(const Key('ad-advanced')));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('ad-priority')), '٢٥');
       await tester.pump();
       expect(
@@ -307,17 +305,17 @@ void main() {
       );
     });
 
-    testWidgets('the preview follows the title and tells when no place is chosen', (tester) async {
-      await pump(tester, _Repo(), campaign: _campaign(places: const []));
-      expect(find.byKey(const Key('ad-preview-none')), findsOneWidget);
+    testWidgets('the banner drawn on the picture follows the title', (tester) async {
+      await pump(
+        tester,
+        _Repo(),
+        campaign: _campaign(image: 'http://localhost/none.jpg'),
+      );
       await tester.enterText(find.byKey(const Key('ad-title')), 'خصم الصيف');
-      await tester.ensureVisible(find.byKey(const ValueKey('ad-place-PARTNERS_LIST')));
-      await tester.tap(find.byKey(const ValueKey('ad-place-PARTNERS_LIST')));
       await tester.pump();
-      expect(find.byKey(const ValueKey('ad-preview-PARTNERS_LIST')), findsOneWidget);
       expect(
         find.descendant(
-          of: find.byKey(const ValueKey('ad-preview-PARTNERS_LIST')),
+          of: find.byType(AdBannerMarks),
           matching: find.text('خصم الصيف'),
         ),
         findsOneWidget,

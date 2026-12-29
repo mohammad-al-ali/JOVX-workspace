@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_admin_flutter/features/sponsored_ads/data/api_sponsored_ads_admin_repository.dart';
 import 'package:jovx_admin_flutter/features/sponsored_ads/domain/sponsored_ads_admin.dart';
 import 'package:jovx_admin_flutter/features/sponsored_ads/presentation/sponsored_ads_admin_controller.dart';
+import 'package:jovx_admin_flutter/features/sponsored_ads/presentation/ad_campaign_editor_screen.dart';
 import 'package:jovx_admin_flutter/features/sponsored_ads/presentation/sponsored_ads_admin_screen.dart';
 import 'package:jovx_api_client/jovx_api_client.dart';
 import 'package:jovx_image_upload/testing.dart';
@@ -310,18 +311,57 @@ void main() {
       return repo;
     }
 
+    /// A new campaign is opened from the shell's «+»: the editor on its own.
+    Future<_Repo> openNew(WidgetTester tester, String picture) async {
+      final repo = _Repo([]);
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => Navigator.of(context).push<bool>(
+                    MaterialPageRoute(
+                      builder: (_) => AdCampaignEditorScreen(
+                        repository: repo,
+                        clock: () => _now,
+                        pickImage: () async => picture,
+                        cropImage: (_, source) async => source,
+                      ),
+                    ),
+                  ),
+                  child: const Text('new'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('new'));
+      await tester.pumpAndSettle();
+      return repo;
+    }
+
     testWidgets('chooses who sees the points place, and only that place', (tester) async {
       final repo = await pump(tester);
-      expect(find.text('من يرى إعلان النقاط؟'), findsOneWidget);
-      expect(find.byKey(const ValueKey('ads-audience-ALL')), findsOneWidget);
+      expect(find.byKey(const Key('ads-audience')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('ads-audience')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('ads-audience-FAMILY')));
       await tester.pumpAndSettle();
       expect(repo.switched, [(AdPlace.pointsTop, true)]);
       expect(repo.audiences, [AdAudience.family]);
-      final chip = tester.widget<ChoiceChip>(
-        find.byKey(const ValueKey('ads-audience-FAMILY')),
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('ads-audience')),
+          matching: find.text(AdAudience.family.label),
+        ),
+        findsOneWidget,
       );
-      expect(chip.selected, isTrue);
     });
 
     testWidgets('shows the place switches, the campaign and its counts', (tester) async {
@@ -343,9 +383,7 @@ void main() {
 
     testWidgets('a new campaign needs a picture, then is created and uploaded', (tester) async {
       final picture = createTestPicture('ad.jpg').path;
-      final repo = await pump(tester, pick: () async => picture);
-      await tester.tap(find.byKey(const Key('ads-admin-new')));
-      await tester.pumpAndSettle();
+      final repo = await openNew(tester, picture);
       await tester.enterText(find.byKey(const Key('ad-title')), 'خصم الصيف');
       await tester.tap(find.byKey(const ValueKey('ad-place-HOME_TOP')));
       await tester.tap(find.byKey(const ValueKey('ad-target-type-NONE')));
@@ -368,14 +406,12 @@ void main() {
       expect(repo.created.single.places, {AdPlace.homeTop});
       expect(repo.created.single.target, AdTarget.none);
       expect(repo.uploaded, [('new', picture)]);
-      expect(find.byKey(const Key('ads-admin-list')), findsOneWidget);
+      expect(find.byType(AdCampaignEditorScreen), findsNothing);
     });
 
     testWidgets('a partner ad cannot be saved without its partner', (tester) async {
       final picture = createTestPicture('ad.jpg').path;
-      await pump(tester, pick: () async => picture);
-      await tester.tap(find.byKey(const Key('ads-admin-new')));
-      await tester.pumpAndSettle();
+      await openNew(tester, picture);
       await tester.tap(find.byKey(const Key('ad-image')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('image-preview-confirm')));

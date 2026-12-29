@@ -67,7 +67,7 @@ Future<_FakeSales> _pump(WidgetTester tester, [_FakeSales? fake]) async {
       child: MaterialApp(
         home: Directionality(
           textDirection: TextDirection.rtl,
-          child: MembershipSaleScreen(),
+          child: MembershipSaleScreen(scanCard: _scan),
         ),
       ),
     ),

@@ -35,6 +35,16 @@ class PagingRepository extends visual.FakePointsRepository {
     return PointsSnapshot.fromJson(data);
   }
 }
+/// Picks a source in the sheet behind the filter button. The answer of the
+/// choice may still be on its way when this returns.
+Future<void> _choose(WidgetTester tester, String value) async {
+  await tester.tap(find.byKey(const Key('points-filter')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(ValueKey('points-filter-$value')));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+}
+
 void main() {
   Future<void> open(WidgetTester tester, PagingRepository repository) async {
     tester.view.physicalSize = const Size(430, 1100);
@@ -66,20 +76,16 @@ void main() {
   testWidgets('changing filters ignores late page responses and closed sheet responses', (tester) async {
     final repository = PagingRepository(); await open(tester, repository);
     final pending = Completer<PointsSnapshot>(); repository.historyPending = pending;
-    await tester.tap(find.widgetWithText(ChoiceChip, 'المتجر')); await tester.pump();
+    await _choose(tester, 'store');
     repository.historyPending = null;
-    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'المكافآت'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, 'المكافآت')); await tester.pumpAndSettle();
+    await _choose(tester, 'rewards'); await tester.pumpAndSettle();
     pending.complete(PointsSnapshot.fromJson(pageData())); await tester.pumpAndSettle();
     final sheet = find.byType(BottomSheet);
     expect(repository.requests, ['store', 'rewards']);
     expect(find.descendant(of: sheet, matching: find.text('آخر حركة')), findsOneWidget);
     expect(find.descendant(of: sheet, matching: find.text('متجر 0')), findsNothing);
     final closePending = Completer<PointsSnapshot>(); repository.historyPending = closePending;
-    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'الشركاء'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, 'الشركاء')); await tester.pump();
+    await _choose(tester, 'partners');
     await tester.tap(find.byTooltip('إغلاق')); await tester.pumpAndSettle();
     closePending.complete(PointsSnapshot.fromJson(pageData())); await tester.pumpAndSettle();
     expect(repository.requests, ['store', 'rewards', 'partners']);

@@ -50,6 +50,10 @@ class FakePointsRepository extends PointsRepository {
   }
 }
 
+/// Pulls the page down: it reads the points again.
+Future<void> _pull(WidgetTester tester) =>
+    tester.state<RefreshIndicatorState>(find.byType(RefreshIndicator)).show();
+
 void main() {
   setUpAll(() async {
     final font = File('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf');
@@ -148,7 +152,7 @@ void main() {
     await tester.tap(find.byTooltip('إغلاق'));
     await tester.pumpAndSettle();
     repository.value = PointsSnapshot.fromJson(fixture(balance: 200));
-    await tester.tap(find.byTooltip('تحديث'));
+    unawaited(_pull(tester));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('تفاصيل النقاط'));
     await tester.pumpAndSettle();
@@ -156,7 +160,7 @@ void main() {
     await tester.tap(find.byTooltip('إغلاق'));
     await tester.pumpAndSettle();
     repository.failure = JovxApiException('NETWORK_ERROR');
-    await tester.tap(find.byTooltip('تحديث'));
+    unawaited(_pull(tester));
     await tester.pumpAndSettle();
     expect(find.text('تعذر الاتصال بالسيرفر. تحقق من الإنترنت.'), findsOneWidget);
   });
@@ -175,8 +179,10 @@ void main() {
     await tester.tap(find.byTooltip('إغلاق'));
     await tester.pumpAndSettle();
     repository.pending = Completer<PointsSnapshot>();
-    await tester.tap(find.byTooltip('تحديث'));
+    unawaited(_pull(tester));
     await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(repository.reads, 3);
     await tester.pumpWidget(const SizedBox());
     repository.pending!.complete(repository.value);
     await tester.pumpAndSettle();

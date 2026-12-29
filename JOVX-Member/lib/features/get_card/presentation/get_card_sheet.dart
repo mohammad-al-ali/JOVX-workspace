@@ -22,7 +22,7 @@ Future<void> showGetCardSheet(
   BuildContext context, {
   required bool family,
   required String feature,
-  String buttonLabel = JovxGetCardStrings.button,
+  String? buttonLabel,
   CardContactRepository? repository,
   OpenWhatsApp? openWhatsApp,
 }) {
@@ -39,7 +39,7 @@ Future<void> showGetCardSheet(
     actions: [
       JovxGateAction(
         key: const Key('get-card-whatsapp'),
-        label: buttonLabel,
+        label: buttonLabel ?? JovxGetCardStrings.button,
         whatsapp: true,
         onPressed: (sheetContext) async {
           Navigator.of(sheetContext).pop();

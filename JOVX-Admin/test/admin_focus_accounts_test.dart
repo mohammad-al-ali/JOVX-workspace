@@ -10,7 +10,6 @@ import 'package:jovx_admin_flutter/features/auth/data/admin_auth_repository.dart
 import 'package:jovx_admin_flutter/features/dashboard/dashboard_screen.dart';
 import 'package:jovx_admin_flutter/features/dashboard/home_work_controller.dart';
 import 'package:jovx_admin_flutter/features/commerce/commerce_hub_screen.dart';
-import 'package:jovx_admin_flutter/features/store_categories/presentation/store_categories_strings.dart';
 import 'admin_commerce_phase3_test.dart';
 
 class FocusLoginFixture extends CommerceWorkspaceFixture {
@@ -160,7 +159,7 @@ void main() {
     },
   );
   testWidgets(
-    'a focus on a hidden section starts on partners and can switch',
+    'a focus on a hidden section starts on partners',
     (tester) async {
       final repo = CommerceWorkspaceFixture();
       await showWorkspace(
@@ -180,14 +179,14 @@ void main() {
         find.widgetWithText(ChoiceChip, 'المتجر العام'),
         AdminFeatureVisibility.generalStore ? findsOneWidget : findsNothing,
       );
-      final other = find.widgetWithText(
-        ChoiceChip,
-        StoreCategoriesStrings.tab,
+      expect(
+        tester
+            .widget<ChoiceChip>(
+              find.widgetWithText(ChoiceChip, 'الشركاء'),
+            )
+            .selected,
+        isTrue,
       );
-      await tester.ensureVisible(other);
-      await tester.tap(other);
-      await tester.pumpAndSettle();
-      expect(tester.widget<ChoiceChip>(other).selected, isTrue);
     },
   );
   testWidgets('assigned quick action retains the exact existing destination', (

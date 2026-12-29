@@ -73,6 +73,6 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.byType(AppUpdateScreen), findsNothing);
-    expect(find.byType(AdminShell), findsOneWidget);
+    expect(find.byType(AdminAccountScreen), findsOneWidget);
   });
 }

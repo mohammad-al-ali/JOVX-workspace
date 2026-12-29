@@ -73,7 +73,8 @@ void main() {
     await c.afterVisit(AdminDestinationId.membershipRenewals);
     expect(renewals.lists, 2);
     await c.afterVisit(AdminDestinationId.members);
-    expect(renewals.lists, 2);
+    // Renewals are reviewed from the members screen too.
+    expect(renewals.lists, 3);
     expect(repo.calls, isEmpty);
   });
 }

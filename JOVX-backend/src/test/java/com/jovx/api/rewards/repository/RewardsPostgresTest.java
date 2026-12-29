@@ -158,6 +158,20 @@ class RewardsPostgresTest {
   }
 
   @Test
+  void theProductListIsSearchedByPartOfTheName() {
+    for (String name : List.of("Speaker Pro", "سماعة لاسلكية", "Cup 50% off"))
+      repository.insertProduct(new Product(UUID.randomUUID(), UUID.randomUUID(), name, "وصف", null, 500, 1,
+          "فرع الميدان", 3, Visibility.PUBLISHED, STAFF, NOW, NOW));
+
+    assertEquals(1, repository.productPage(null, "speak", 0, 20).total(), "any letter case");
+    assertEquals("سماعة لاسلكية", repository.productPage(null, " لاسلك ", 0, 20).items().get(0).name());
+    assertEquals(1, repository.productPage(null, "50%", 0, 20).total(), "% is a letter, not a wildcard");
+    assertEquals(0, repository.productPage(null, "_", 0, 20).total());
+    assertEquals(3, repository.productPage(null, "  ", 0, 20).total(), "a blank search keeps all");
+    assertEquals(0, repository.productPage(Visibility.HIDDEN, "speak", 0, 20).total());
+  }
+
+  @Test
   void aReservationRoundTripsAndItsStateChecksHold() {
     var p = product(3, Visibility.PUBLISHED, NOW);
     var r = reservation(MEMBER, p, NOW);
