@@ -8,8 +8,11 @@ import java.util.*;
 public final class SalesModels {
   private SalesModels() {}
 
-  /** Decision 16: after the scan the seller has 5 minutes to finish the invoice. */
-  public static final Duration SCAN_WINDOW = Duration.ofMinutes(5);
+  /**
+   * No time limit on finishing an invoice (owner decision 2026-12-29, was 5 minutes). The scan still pays for one
+   * sale only, and a day later it is refused, so a forgotten one cannot be charged long after the member left.
+   */
+  public static final Duration SCAN_WINDOW = Duration.ofHours(24);
   /** Decision 41: "today" and every report follow Damascus time; storage stays UTC. */
   public static final ZoneId DAMASCUS = ZoneId.of("Asia/Damascus");
   public static final long MAX_AMOUNT = 1_000_000_000_000L;

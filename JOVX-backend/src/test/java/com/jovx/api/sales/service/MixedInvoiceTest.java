@@ -1,5 +1,6 @@
 package com.jovx.api.sales.service;
 
+import static com.jovx.api.sales.model.SalesModels.SCAN_WINDOW;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -119,5 +120,32 @@ class MixedInvoiceTest {
     assertEquals("POINTS_BELOW_MINIMUM", lowPoints.code());
     verify(repository, never()).insertSale(any(), any());
     verifyNoInteractions(carts);
+  }
+
+  /** Owner decision 2026-12-29: the seller has no five-minute limit; only a scan left for a whole day is refused. */
+  @Test
+  void anInvoiceCanBeFinishedHoursAfterTheScan() {
+    scannedAgo(Duration.ofHours(23));
+
+    sales.sell(seller, session, "PARTNER", invoice(null, new FreeLineRequest("تركيب", 50_000L, null, null)));
+
+    verify(repository).insertSale(any(), any());
+  }
+
+  @Test
+  void aScanLeftForADayIsRefused() {
+    scannedAgo(Duration.ofHours(24));
+
+    var late = assertThrows(DomainException.class, () -> sales.sell(seller, session, "PARTNER",
+        invoice(null, new FreeLineRequest("تركيب", 50_000L, null, null))));
+
+    assertEquals("SCAN_EXPIRED", late.code());
+    verify(repository, never()).insertSale(any(), any());
+  }
+
+  private void scannedAgo(Duration age) {
+    var at = NOW.minus(age);
+    when(repository.lockScan(scan.id())).thenReturn(Optional.of(new Scan(scan.id(), partnerId, storeId, holder, cardId,
+        ScanMethod.CARD, seller, at, at.plus(SCAN_WINDOW), null, null)));
   }
 }

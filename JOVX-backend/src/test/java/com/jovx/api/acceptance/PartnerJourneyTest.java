@@ -2599,7 +2599,7 @@ class PartnerJourneyTest {
         assertEquals(201,scan.status(),scan.json().toString());
         assertEquals("عضو اختبار",scan.json().path("member").path("name").asString());
         assertTrue(scan.json().path("member").path("memberNumber").asString().startsWith("JVX-"));
-        assertEquals(TIME.instant().plus(Duration.ofMinutes(5)),instantOf(scan,"expiresAt"));
+        assertEquals(TIME.instant().plus(Duration.ofHours(24)),instantOf(scan,"expiresAt"));
         var reused=scanMember(owner.access(),owner,token);
         assertEquals(400,reused.status());assertEquals("MEMBER_SCAN_INVALID",reused.text("code"),"a QR works once");
 
@@ -2741,8 +2741,8 @@ class PartnerJourneyTest {
 
         String late=scanMember(owner.access(),owner,m.code()).text("scanId");
         TIME.advance(Duration.ofMinutes(5));
-        var expired=sellFree(owner.access(),UUID.randomUUID(),late,1000,null,null);
-        assertEquals(409,expired.status());assertEquals("SCAN_EXPIRED",expired.text("code"));
+        // Refused for its price, not its age: the seller has no time limit (owner decision 2026-12-29).
+        assertEquals("DISCOUNT_BELOW_MINIMUM",sellFree(owner.access(),UUID.randomUUID(),late,1000,5,null).text("code"));
 
         var summary=call("GET","/api/v1/partner/sales/summary?days=7",null,owner.access());
         assertEquals(200,summary.status());assertEquals(2,summary.json().path("sales").asLong());
