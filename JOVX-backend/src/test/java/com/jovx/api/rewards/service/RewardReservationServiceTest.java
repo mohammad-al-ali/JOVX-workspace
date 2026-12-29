@@ -1,5 +1,6 @@
 package com.jovx.api.rewards.service;
 
+import static com.jovx.api.common.i18n.TestTexts.containing;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -49,7 +50,7 @@ class RewardReservationServiceTest extends RewardsFixture {
     assertEquals(2, stored(p).stock());
     verify(actors).requireRole(member, session, "MEMBER");
     verify(points).debit(eq(member), eq(500L), eq("REWARD_RESERVED"), eq(view.id()), eq(START));
-    verify(notifier).notify(eq(member), eq(Notifier.REWARD_RESERVED), any(), contains("فرع دمشق - الميدان"),
+    verify(notifier).notify(eq(member), eq(Notifier.REWARD_RESERVED), any(), containing("فرع دمشق - الميدان"),
         eq(java.util.Map.of("reservationId", view.id().toString())), eq(START));
   }
 

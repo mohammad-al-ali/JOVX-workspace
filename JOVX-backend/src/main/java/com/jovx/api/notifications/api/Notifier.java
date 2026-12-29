@@ -1,5 +1,6 @@
 package com.jovx.api.notifications.api;
 
+import com.jovx.api.common.i18n.LocalizedText;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -63,6 +64,9 @@ public interface Notifier {
   /** Administration (member.manage): a member asked to renew the membership. data: requestId. */
   String ADMIN_RENEWAL_REQUESTED = "ADMIN_RENEWAL_REQUESTED";
 
-  /** False when nothing was raised: the kind is switched off or the account is deleted. */
-  boolean notify(UUID account, String kind, String title, String body, Map<String, String> data, Instant now);
+  /**
+   * Title and body are written in the account's language. False when nothing was raised: the kind is switched
+   * off or the account is deleted.
+   */
+  boolean notify(UUID account, String kind, LocalizedText title, LocalizedText body, Map<String, String> data, Instant now);
 }

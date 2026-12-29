@@ -1,5 +1,6 @@
 package com.jovx.api.support.service;
 
+import com.jovx.api.common.i18n.LocalizedText;
 import static com.jovx.api.support.service.SupportRules.*;
 
 import com.jovx.api.common.DomainException.Kind;
@@ -33,8 +34,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class SupportAdministrationService {
   static final String PERMISSION = "support.manage";
   /** The notification says only that there is an answer: ticket text stays out of pushes and inboxes. */
-  static final String REPLY_TITLE = "خدمة العملاء";
-  static final String REPLY_BODY = "وصلك رد جديد من خدمة العملاء.";
 
   private final SupportRepository repository;
   private final AdministrationAccess access;
@@ -97,7 +96,8 @@ public class SupportAdministrationService {
       var message = Message.written(id, request.requestId(), false, SenderType.SUPPORT, actor, body, now);
       repository.insert(message);
       repository.update(answered);
-      notifier.notify(ticket.member(), Notifier.SUPPORT_REPLY, REPLY_TITLE, REPLY_BODY,
+      notifier.notify(ticket.member(), Notifier.SUPPORT_REPLY, LocalizedText.of("notification.support-reply.title"),
+          LocalizedText.of("notification.support-reply.body"),
           Map.of("ticketId", id.toString()), now);
       return posted(answered, message);
     });

@@ -18,6 +18,7 @@ Riverpod + go_router + freezed, repositories behind interfaces, calls only throu
 - When touching a feature: split the screen (widgets + controller), put data access behind a repository interface, add tests. Don't refactor unrelated features.
 - No new `JovxEndpoints` entries and no new Supabase calls. Migrate the feature instead (`../docs/migration-map.md`).
 - No `http`/JSON parsing inside widgets. No hardcoded Arabic strings in widgets; use the localization layer.
+- New texts are keys in `lib/l10n/app_ar.arb` read through `jovxL10n` (see `../docs/localization.md`).
 - Do not read or edit: `_archive/`, `backend-update/`, `backend_snapshots/`, `backend_migrations/`, `supabase/`, `backend_tests/` (legacy porting reference only).
 - Release/gate scripts in the root (`*.ps1`, `*.bat`) are Windows helpers; don't delete without asking.
 

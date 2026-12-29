@@ -1,5 +1,6 @@
 package com.jovx.api.ratings.service;
 
+import static com.jovx.api.common.i18n.TestTexts.reading;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -76,8 +77,8 @@ class MemberRatingServiceTest {
     order.verify(limits).reserve("partner-rating:" + member, 20, Duration.ofHours(1));
     order.verify(repository).insert(argThat(r -> r.stars() == 2 && r.visible() && r.account().equals(member)
         && service_.equals(r.reasonId()) && r.createdAt().equals(NOW)));
-    order.verify(notifier).notify(eq(owner), eq(Notifier.PARTNER_RATED), eq("تقييم جديد"),
-        eq("قيّم أحد الأعضاء متجرك بـ 2 من 5 نجوم."), argThat(d -> d.get("stars").equals("2")
+    order.verify(notifier).notify(eq(owner), eq(Notifier.PARTNER_RATED), reading("تقييم جديد"),
+        reading("قيّم أحد الأعضاء متجرك بـ 2 من 5 نجوم."), argThat(d -> d.get("stars").equals("2")
             && d.get("partnerId").equals(partner.toString())), eq(NOW));
     assertEquals(2, view.stars());
     assertEquals("سوء الخدمة", view.reasonLabel());
@@ -179,7 +180,7 @@ class MemberRatingServiceTest {
     when(repository.lockOwn(partner, member)).thenReturn(Optional.empty(), Optional.of(other));
     service.rate(member, session, "MEMBER", partner, new RateRequest(2, service_));
     verify(repository).update(other.edited(2, service_, NOW));
-    verify(notifier).notify(eq(owner), eq(Notifier.PARTNER_RATED), eq("تعديل تقييم"), anyString(), any(), eq(NOW));
+    verify(notifier).notify(eq(owner), eq(Notifier.PARTNER_RATED), reading("تعديل تقييم"), any(), any(), eq(NOW));
   }
 
   @Test
@@ -191,7 +192,7 @@ class MemberRatingServiceTest {
 
     verify(repository).update(stored.edited(3, service_, NOW));
     verify(repository, never()).insert(any());
-    verify(notifier).notify(eq(owner), eq(Notifier.PARTNER_RATED), eq("تعديل تقييم"), anyString(), any(), eq(NOW));
+    verify(notifier).notify(eq(owner), eq(Notifier.PARTNER_RATED), reading("تعديل تقييم"), any(), any(), eq(NOW));
     assertEquals(EARLIER, view.createdAt());
     assertEquals(NOW, view.updatedAt());
   }

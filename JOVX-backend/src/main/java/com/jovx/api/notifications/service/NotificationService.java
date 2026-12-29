@@ -2,6 +2,7 @@ package com.jovx.api.notifications.service;
 
 import static com.jovx.api.notifications.model.NotificationModels.*;
 
+import com.jovx.api.common.i18n.LocalizedText;
 import com.jovx.api.common.DomainException;
 import com.jovx.api.common.DomainException.Kind;
 import com.jovx.api.notifications.api.NotificationErasure;
@@ -51,14 +52,15 @@ public class NotificationService implements Notifier, NotificationErasure, Suppo
 
   // ---- Notifier (caller's transaction) ----
 
-  public boolean notify(UUID account, String kind, String title, String body, Map<String, String> data, Instant now) {
+  public boolean notify(UUID account, String kind, LocalizedText title, LocalizedText body, Map<String, String> data, Instant now) {
     if (!TransactionSynchronizationManager.isActualTransactionActive())
       throw new IllegalStateException("Notifier must join the caller's transaction");
     var setting = repository.setting(kind).orElseThrow(() -> new IllegalArgumentException("Unknown notification kind"));
     // A deleted account receives nothing, even from work that was already running.
     if (!setting.enabled() || erased.erased(account)) return false;
-    repository.insert(new Notification(UUID.randomUUID(), account, kind, Rules.clip(title, MAX_TITLE),
-        Rules.clip(body, MAX_BODY), data == null ? Map.of() : Map.copyOf(data), now, null));
+    Locale language = repository.language(account).orElse(LocalizedText.DEFAULT_LANGUAGE);
+    repository.insert(new Notification(UUID.randomUUID(), account, kind, Rules.clip(title.in(language), MAX_TITLE),
+        Rules.clip(body.in(language), MAX_BODY), data == null ? Map.of() : Map.copyOf(data), now, null));
     return true;
   }
 
@@ -144,6 +146,14 @@ public class NotificationService implements Notifier, NotificationErasure, Suppo
       requireReceiver(actor, sid, role);
       repository.saveToken(actor, r.token().strip(), r.platform(), optional(r.appVersion()), optional(r.locale()),
           clock.instant());
+    });
+  }
+
+  /** The language the account's next notifications are written in; the ones already raised keep theirs. */
+  public void saveLanguage(UUID actor, UUID sid, String role, String language) {
+    tx.executeWithoutResult(s -> {
+      requireReceiver(actor, sid, role);
+      repository.saveLanguage(actor, language, clock.instant());
     });
   }
 

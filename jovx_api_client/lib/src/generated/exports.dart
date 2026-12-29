@@ -185,6 +185,7 @@ export 'notification_controller/models/event_counts.dart';
 export 'notification_controller/models/event_request.dart';
 export 'notification_controller/models/event_request_event_type.dart';
 export 'notification_controller/models/inbox_view.dart';
+export 'notification_controller/models/language_request.dart';
 export 'notification_controller/models/message_request.dart';
 export 'notification_controller/models/message_result.dart';
 export 'notification_controller/models/notification_settings_request.dart';

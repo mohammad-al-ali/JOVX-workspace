@@ -27,6 +27,7 @@ import 'features/partner_mode/data/partner_repository.dart';
 import 'features/partner_mode/services/partner_push_registration.dart';
 import 'features/device_unlock/domain/device_unlock.dart';
 import 'features/device_unlock/presentation/device_unlock_gate.dart';
+import 'features/notifications/services/account_language_sync.dart';
 import 'features/notifications/services/notification_push_service.dart';
 import 'features/onboarding/presentation/onboarding_screen.dart';
 import 'features/store/data/retired_store_data.dart';
@@ -64,6 +65,8 @@ void main() {
       await PartnerPushRegistration.instance.requestPermissionAndRegister(PartnerRepository());
     },
   );
+  final languageSync = AccountLanguageSync.forApp(controller);
+  AppLifecycleListener(onResume: languageSync.retry);
 
   // First-frame rule: mount Flutter immediately. Platform chrome, local state
   // restoration, and Firebase then continue independently in the background.

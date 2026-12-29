@@ -1,5 +1,6 @@
 package com.jovx.api.accountdeletion;
 
+import com.jovx.api.common.i18n.LocalizedText;
 import com.jovx.api.membership.repository.RenewalRequestRepository;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -155,11 +156,11 @@ class ErasurePortsTest {
         new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.fixed(NOW, ZoneOffset.UTC), erased);
 
     when(erased.erased(member)).thenReturn(true);
-    service.notify(member, Notifier.MEMBER_MESSAGE, "title", "body", Map.of(), NOW);
+    service.notify(member, Notifier.MEMBER_MESSAGE, LocalizedText.literal("title"), LocalizedText.literal("body"), Map.of(), NOW);
     verify(repository, never()).insert(any());
 
     when(erased.erased(member)).thenReturn(false);
-    service.notify(member, Notifier.MEMBER_MESSAGE, "title", "body", Map.of(), NOW);
+    service.notify(member, Notifier.MEMBER_MESSAGE, LocalizedText.literal("title"), LocalizedText.literal("body"), Map.of(), NOW);
     verify(repository).insert(any());
   }
 

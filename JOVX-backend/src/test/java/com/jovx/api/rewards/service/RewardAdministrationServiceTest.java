@@ -1,5 +1,6 @@
 package com.jovx.api.rewards.service;
 
+import static com.jovx.api.common.i18n.TestTexts.containing;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -220,7 +221,7 @@ class RewardAdministrationServiceTest extends RewardsFixture {
     assertEquals(3, stored(p).stock());
     verify(points).credit(member, 500, "REWARD_CANCELLED", r.id(), START);
     assertEquals(new InMemoryRewards.Audit(p.id(), r.id(), actor, "RESERVATION_CANCELLED", null), db.audits.getFirst());
-    verify(notifier).notify(eq(member), eq(Notifier.REWARD_CANCELLED), any(), contains("السبب: طلب العضو"),
+    verify(notifier).notify(eq(member), eq(Notifier.REWARD_CANCELLED), any(), containing("السبب: طلب العضو"),
         eq(Map.of("reservationId", r.id().toString())), eq(START));
   }
 
@@ -235,7 +236,7 @@ class RewardAdministrationServiceTest extends RewardsFixture {
 
     assertEquals("طلب العضو", views.member(stored(r.id())).cancelReason());
     assertNull(views.member(stored(other.id())).cancelReason());
-    verify(notifier).notify(eq(member), eq(Notifier.REWARD_CANCELLED), any(), contains("«سماعة»"), any(), any());
+    verify(notifier).notify(eq(member), eq(Notifier.REWARD_CANCELLED), any(), containing("«سماعة»"), any(), any());
   }
 
   @Test

@@ -93,7 +93,7 @@ class NotificationsRepository {
     required String token,
     required String platform,
     String appVersion = '',
-    String locale = 'ar',
+    String? locale,
   }) =>
       _call(
         (client) => client.notificationController.registerDevice(
@@ -105,9 +105,14 @@ class NotificationsRepository {
               _ => spring.DeviceRequestPlatform.android,
             },
             appVersion: appVersion.isEmpty ? null : appVersion,
-            locale: locale,
+            locale: locale ?? jovxL10n.localeName,
           ),
         ),
+      );
+
+  /// The language the server writes this account's notifications in from now on.
+  Future<void> saveLanguage(String code) => _call(
+        (client) => client.notificationController.saveLanguage(body: spring.LanguageRequest(language: code)),
       );
 
   Future<void> unregisterDevice({required String token}) async {

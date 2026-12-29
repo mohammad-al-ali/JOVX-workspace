@@ -1166,7 +1166,7 @@ class PartnerJourneyTest {
     @Test void theMemberFilterIsAppliedByTheServerToListAndSearch() throws Exception {
         String root=superAccess(),planId=plan(root,"تصفية "+UUID.randomUUID(),6,true);
         var active=claimedMember(root,planId);var expired=claimedMember(root,planId);var suspended=claimedMember(root,planId);
-        jdbc.update("UPDATE members SET expires_at=now()-interval '1 day' WHERE account_id=?",expired.id());
+        jdbc.update("UPDATE members SET starts_at=now()-interval '2 days', expires_at=now()-interval '1 day' WHERE account_id=?",expired.id());
         assertEquals(204,call("POST","/api/v1/admin/members/"+suspended.id()+"/card/suspension",null,root).status());
 
         assertTrue(listed("filter=EXPIRED",root).contains(expired.id()));
@@ -4286,7 +4286,9 @@ class PartnerJourneyTest {
         String id=shown.created().text("storeId"),phoned=made.text("storeId");
 
         for(String store:List.of(id,phoned)){
-            String name=jdbc.queryForObject("SELECT name FROM partner_stores WHERE id=?",String.class,store);
+            // Every test partner registers under the same name, so the search would answer only its first page of them.
+            String name="متجر القائمة "+System.nanoTime();
+            jdbc.update("UPDATE partner_stores SET name=? WHERE id=?",name,store);
             JsonNode listed=null;
             for(var item:call("GET","/api/v1/public/stores?limit=50&sort=NAME&q="+enc(name),null,null).json().path("items"))
                 if(item.path("id").asString().equals(store))listed=item;

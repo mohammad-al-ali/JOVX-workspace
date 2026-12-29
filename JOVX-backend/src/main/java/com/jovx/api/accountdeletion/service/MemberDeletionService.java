@@ -1,5 +1,6 @@
 package com.jovx.api.accountdeletion.service;
 
+import com.jovx.api.common.i18n.LocalizedText;
 import com.jovx.api.accountdeletion.dto.AccountDeletionDtos.*;
 import com.jovx.api.accountdeletion.model.AccountDeletionModels;
 import com.jovx.api.accountdeletion.model.AccountDeletionModels.*;
@@ -58,7 +59,8 @@ public class MemberDeletionService {
           body.source() == null ? Source.APP : body.source(), clock.instant().truncatedTo(ChronoUnit.MICROS));
       repository.insert(request);
       admins.toHolders(DeletionAdministrationService.PERMISSION, null, Notifier.ADMIN_DELETION_REQUESTED,
-          "طلب حذف حساب جديد", "رقم الطلب " + request.requestRef(),
+          LocalizedText.of("notification.admin.deletion-requested.title"),
+          LocalizedText.of("notification.admin.deletion-requested.body", request.requestRef()),
           Map.of("requestId", request.id().toString()), request.requestedAt());
       return DeletionRequestView.of(request);
     });

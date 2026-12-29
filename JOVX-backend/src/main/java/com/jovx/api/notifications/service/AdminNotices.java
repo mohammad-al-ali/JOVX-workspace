@@ -1,5 +1,6 @@
 package com.jovx.api.notifications.service;
 
+import com.jovx.api.common.i18n.LocalizedText;
 import com.jovx.api.notifications.api.AdminNotifier;
 import com.jovx.api.notifications.api.Notifier;
 import com.jovx.api.security.api.AdminAudience;
@@ -31,7 +32,7 @@ class AdminNotices implements AdminNotifier {
   }
 
   @Override
-  public void toHolders(String permission, UUID except, String kind, String title, String body,
+  public void toHolders(String permission, UUID except, String kind, LocalizedText title, LocalizedText body,
       Map<String, String> data, Instant now) {
     Runnable raise = () -> raise(permission, except, kind, title, body, data, now);
     if (!TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -43,7 +44,7 @@ class AdminNotices implements AdminNotifier {
     });
   }
 
-  private void raise(String permission, UUID except, String kind, String title, String body,
+  private void raise(String permission, UUID except, String kind, LocalizedText title, LocalizedText body,
       Map<String, String> data, Instant now) {
     java.util.List<UUID> holders;
     try {

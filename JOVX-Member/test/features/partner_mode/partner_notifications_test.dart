@@ -83,7 +83,7 @@ class _FakeNotifications extends NotificationsRepository {
     required String token,
     required String platform,
     String appVersion = '',
-    String locale = 'ar',
+    String? locale,
   }) async => registered.add((token, platform, appVersion));
 
   @override

@@ -242,6 +242,20 @@ public final class NotificationRepository {
     jdbc.update("DELETE FROM device_tokens WHERE account_id=?", account.toString());
     jdbc.update("DELETE FROM notification_mutes WHERE account_id=?", account.toString());
     jdbc.update("DELETE FROM notification_push_settings WHERE account_id=?", account.toString());
+    jdbc.update("DELETE FROM account_languages WHERE account_id=?", account.toString());
+  }
+
+  // ---- language ----
+
+  public Optional<Locale> language(UUID account) {
+    return jdbc.queryForList("SELECT language FROM account_languages WHERE account_id=?", String.class,
+        account.toString()).stream().findFirst().map(Locale::forLanguageTag);
+  }
+
+  public void saveLanguage(UUID account, String language, Instant now) {
+    jdbc.update("INSERT INTO account_languages(account_id,language,updated_at) VALUES (?,?,?)"
+        + " ON CONFLICT (account_id) DO UPDATE SET language=EXCLUDED.language,updated_at=EXCLUDED.updated_at",
+        account.toString(), language, ts(now));
   }
 
   // ---- devices ----

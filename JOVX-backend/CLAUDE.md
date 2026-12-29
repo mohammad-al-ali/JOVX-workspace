@@ -16,6 +16,7 @@ Java 21, Spring Boot, Spring Modulith, Spring Security + JWT, PostgreSQL, Flyway
 - Money/points as integers; timestamps UTC; mutating endpoints that mobile clients may retry must be idempotent.
 - Secrets only through environment variables (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, ...). Never commit them.
 - Porting from Supabase: read the legacy function/SQL in the app's `backend-update/` or `backend_migrations/2026*`, reproduce the *rules*, not the code shape.
+- Words written for a person (notifications) are keys of `messages.properties`, passed as `LocalizedText` so each recipient reads their language (`../docs/localization.md`).
 
 ## Commands
 

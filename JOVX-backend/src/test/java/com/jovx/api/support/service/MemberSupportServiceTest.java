@@ -1,5 +1,6 @@
 package com.jovx.api.support.service;
 
+import static com.jovx.api.common.i18n.TestTexts.reading;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -74,7 +75,7 @@ class MemberSupportServiceTest {
   @Test
   void openingATicketTellsSupportTheSubjectOnlyAndAReplayTellsNobody() {
     var posted = service.create(member, session, creation());
-    verify(admins).toHolders(eq("support.manage"), isNull(), eq(Notifier.ADMIN_SUPPORT_MESSAGE), any(), eq("Card"),
+    verify(admins).toHolders(eq("support.manage"), isNull(), eq(Notifier.ADMIN_SUPPORT_MESSAGE), any(), reading("Card"),
         eq(Map.of("ticketId", posted.ticket().id().toString())), eq(NOW));
 
     reset(admins);

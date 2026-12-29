@@ -29,6 +29,8 @@ public final class NotificationDtos {
     }
   }
 
+  public record LanguageRequest(@NotNull @Pattern(regexp = "ar|en|ku") String language) {}
+
   public record DeviceRemoval(@NotBlank @Size(max = 512) String token) {
     @Override
     public String toString() {

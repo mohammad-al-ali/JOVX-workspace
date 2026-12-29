@@ -2,6 +2,7 @@ package com.jovx.api.notifications.service;
 
 import static com.jovx.api.notifications.model.NotificationModels.*;
 
+import com.jovx.api.common.i18n.LocalizedText;
 import com.jovx.api.common.DomainException;
 import com.jovx.api.common.DomainException.Kind;
 import com.jovx.api.notifications.api.MemberAudience;
@@ -67,7 +68,7 @@ public class AdminMessageService {
       // Only those it was raised for: none while SUPER_ADMIN keeps the kind switched off.
       int recipients = 0;
       for (var account : accounts)
-        if (notifier.notify(account, kind, title, body, Map.of("messageId", id.toString()), now)) recipients++;
+        if (notifier.notify(account, kind, LocalizedText.literal(title), LocalizedText.literal(body), Map.of("messageId", id.toString()), now)) recipients++;
       repository.insertMessage(id, r.requestId(), r.audience(), r.partnerId(), title, body, recipients, actor, now);
       return new MessageResult(recipients);
     });

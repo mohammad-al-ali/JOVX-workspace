@@ -1,5 +1,6 @@
 package com.jovx.api.wallets.service;
 
+import com.jovx.api.common.i18n.LocalizedText;
 import com.jovx.api.notifications.api.Notifier;
 import com.jovx.api.partners.api.PartnerLookup;
 import com.jovx.api.wallets.model.WalletModels.*;
@@ -22,24 +23,21 @@ class WalletEvents {
   }
 
   void decided(WalletRequest q, boolean approved, String reason, Instant now) {
-    String what = q.kind() == RequestKind.TOPUP ? "طلب الشحن" : "طلب الإرجاع";
-    String body = approved
-        ? (q.kind() == RequestKind.TOPUP
-            ? "أُضيفت " + number(q.amount()) + " نقطة إلى محفظتك."
-            : "اعتُمد إرجاع " + number(q.amount()) + " نقطة من محفظتك.")
-        : (q.kind() == RequestKind.TOPUP ? "لم يُشحن شيء." : "عادت النقاط المحجوزة إلى رصيدك.")
-            + (reason == null ? "" : " السبب: " + reason);
-    notifyOwner(q.partnerId(), Notifier.WALLET_REQUEST_RESULT, what + (approved ? " مقبول" : " مرفوض"), body,
+    String key = (q.kind() == RequestKind.TOPUP ? "notification.wallet.topup" : "notification.wallet.refund")
+        + (approved ? ".approved" : ".rejected");
+    var body = approved ? LocalizedText.of(key + ".body", number(q.amount()))
+        : reason == null ? LocalizedText.of(key + ".body") : LocalizedText.of(key + ".body.with-reason", reason);
+    notifyOwner(q.partnerId(), Notifier.WALLET_REQUEST_RESULT, LocalizedText.of(key + ".title"), body,
         Map.of("requestId", q.id().toString()), now);
   }
 
   void lowBalance(UUID partnerId, long balance, long threshold, Instant now) {
-    notifyOwner(partnerId, Notifier.LOW_BALANCE, "رصيد المحفظة منخفض",
-        "رصيدك " + number(balance) + " نقطة، أقل من " + number(threshold) + ". اشحن المحفظة لتستمر في البيع.",
+    notifyOwner(partnerId, Notifier.LOW_BALANCE, LocalizedText.of("notification.wallet.low-balance.title"),
+        LocalizedText.of("notification.wallet.low-balance.body", number(balance), number(threshold)),
         Map.of(), now);
   }
 
-  private void notifyOwner(UUID partnerId, String kind, String title, String body, Map<String, String> data, Instant now) {
+  private void notifyOwner(UUID partnerId, String kind, LocalizedText title, LocalizedText body, Map<String, String> data, Instant now) {
     partners.ownerAccount(partnerId).ifPresent(owner -> notifier.notify(owner, kind, title, body, data, now));
   }
 

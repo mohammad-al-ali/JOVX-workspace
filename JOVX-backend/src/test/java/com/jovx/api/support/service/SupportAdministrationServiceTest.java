@@ -1,5 +1,6 @@
 package com.jovx.api.support.service;
 
+import static com.jovx.api.common.i18n.TestTexts.reading;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -88,8 +89,8 @@ class SupportAdministrationServiceTest {
     order.verify(repository).lockTicket(open.id());
     order.verify(repository).insert(any(Message.class));
     order.verify(repository).update(open.answered(SenderType.SUPPORT, NOW));
-    order.verify(notifier).notify(member, "SUPPORT_REPLY", "خدمة العملاء", "وصلك رد جديد من خدمة العملاء.",
-        Map.of("ticketId", open.id().toString()), NOW);
+    order.verify(notifier).notify(eq(member), eq("SUPPORT_REPLY"), reading("خدمة العملاء"), reading("وصلك رد جديد من خدمة العملاء."),
+        eq(Map.of("ticketId", open.id().toString())), eq(NOW));
     order.verify(transactions).commit(any());
     assertEquals(Status.WAITING_MEMBER, posted.ticket().status());
     assertEquals(SenderType.SUPPORT, posted.message().senderType());

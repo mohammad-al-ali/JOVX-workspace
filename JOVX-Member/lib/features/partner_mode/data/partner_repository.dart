@@ -37,7 +37,7 @@ class PartnerRepository {
     required String token,
     required String platform,
     required String appVersion,
-    String locale = 'ar',
+    String? locale,
   }) => _notifications.registerDevice(token: token, platform: platform, appVersion: appVersion, locale: locale);
 
   Future<void> unregisterPushDevice({required String token}) => _notifications.unregisterDevice(token: token);

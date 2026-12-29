@@ -1,5 +1,6 @@
 package com.jovx.api.rewards.service;
 
+import static com.jovx.api.common.i18n.TestTexts.containing;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -118,7 +119,7 @@ class RewardPickupServiceTest extends RewardsFixture {
     assertEquals(scan, kept.deliveryScanId());
     assertEquals(new InMemoryRewards.Audit(product.id(), r.id(), actor, "RESERVATION_DELIVERED", "QR"),
         db.audits.getFirst());
-    verify(notifier).notify(eq(member), eq(Notifier.REWARD_DELIVERED), any(), contains("سماعة"),
+    verify(notifier).notify(eq(member), eq(Notifier.REWARD_DELIVERED), any(), containing("سماعة"),
         eq(Map.of("reservationId", r.id().toString())), eq(START.plusSeconds(60)));
   }
 

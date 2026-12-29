@@ -52,6 +52,7 @@ class NotificationSettingsHttpTest {
   static final String WEEKLY = "/api/v1/notifications/weekly";
   static final String SETTINGS = "/api/v1/notifications/settings";
   static final String DEVICE = "/api/v1/devices/token";
+  static final String LANGUAGE = "/api/v1/notifications/language";
   static final List<String> WITHOUT_INBOX = List.of("PARTNER_EMPLOYEE", "ADMIN_EMPLOYEE");
   @LocalServerPort int port;
   @MockitoBean AuthSessionService sessions;
@@ -106,6 +107,19 @@ class NotificationSettingsHttpTest {
     r.add("jovx.wallets.low-balance-alerts-enabled", () -> "false");
     r.add("jovx.membership.expiry-reminders-enabled", () -> "false");
     r.add("jovx.storage.cleanup-enabled", () -> "false");
+  }
+
+  @Test
+  void everyReceiverSetsTheLanguageOfItsNotificationsAndNothingElseIsAccepted() throws Exception {
+    for (String role : List.of("MEMBER", "FAMILY_MEMBER", "PARTNER", "ADMIN", "SUPER_ADMIN"))
+      assertStatus(204, send("PUT", LANGUAGE, "{\"language\":\"ku\"}", token(role)));
+    verify(repository, times(5)).saveLanguage(eq(actor), eq("ku"), any());
+    for (String bad : List.of("{}", "{\"language\":null}", "{\"language\":\"fr\"}", "{\"language\":\"EN\"}"))
+      assertStatus(400, send("PUT", LANGUAGE, bad, token("MEMBER")));
+    for (String role : WITHOUT_INBOX)
+      assertStatus(403, send("PUT", LANGUAGE, "{\"language\":\"en\"}", token(role)));
+    assertStatus(401, send("PUT", LANGUAGE, "{\"language\":\"en\"}", null));
+    verifyNoMoreInteractions(ignoreStubs(repository));
   }
 
   @BeforeEach

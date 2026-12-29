@@ -1,5 +1,6 @@
 package com.jovx.api.ratings.service;
 
+import com.jovx.api.common.i18n.LocalizedText;
 import static com.jovx.api.ratings.service.RatingRules.*;
 
 import com.jovx.api.common.DomainException;
@@ -36,8 +37,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class MemberRatingService {
   static final Set<String> RATERS = Set.of("MEMBER", "FAMILY_MEMBER");
   /** The notification names no rater: the partner reads names in its ratings list. */
-  static final String NEW_TITLE = "تقييم جديد";
-  static final String CHANGED_TITLE = "تعديل تقييم";
   /** Against a flood of notifications from flipping stars: real writes per account, all partners together. */
   static final int MAX_CHANGES = 20;
   static final java.time.Duration CHANGE_WINDOW = java.time.Duration.ofHours(1);
@@ -126,15 +125,14 @@ public class MemberRatingService {
 
   private void notifyOwner(Rating rating, Change change, Instant now) {
     partners.ownerAccount(rating.partnerId()).ifPresent(owner -> notifier.notify(owner, Notifier.PARTNER_RATED,
-        change == Change.NEW ? NEW_TITLE : CHANGED_TITLE, body(rating.stars(), change),
+        LocalizedText.of(change == Change.NEW ? "notification.rating.new.title" : "notification.rating.changed.title"),
+        body(rating.stars(), change),
         Map.of("partnerId", rating.partnerId().toString(), "ratingId", rating.id().toString(),
             "stars", Integer.toString(rating.stars())), now));
   }
 
-  static String body(int stars, Change change) {
-    return change == Change.NEW
-        ? "قيّم أحد الأعضاء متجرك بـ " + stars + " من 5 نجوم."
-        : "عدّل أحد الأعضاء تقييمه لمتجرك إلى " + stars + " من 5 نجوم.";
+  static LocalizedText body(int stars, Change change) {
+    return LocalizedText.of(change == Change.NEW ? "notification.rating.new.body" : "notification.rating.changed.body", stars);
   }
 
   /** The role comes from the token and is re-checked against the stored account, whose row stays locked. */

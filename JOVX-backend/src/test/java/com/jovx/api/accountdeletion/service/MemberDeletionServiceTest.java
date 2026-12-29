@@ -1,5 +1,6 @@
 package com.jovx.api.accountdeletion.service;
 
+import static com.jovx.api.common.i18n.TestTexts.reading;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -64,7 +65,7 @@ class MemberDeletionServiceTest {
     when(repository.nextRefNumber()).thenReturn(7L);
     var view = service.request(member, session, new CreateDeletionRequest("048291", null));
     verify(admins).toHolders(eq("account.deletion.manage"), isNull(), eq(Notifier.ADMIN_DELETION_REQUESTED), any(),
-        eq("رقم الطلب DEL-000007"), eq(Map.of("requestId", view.id().toString())), any());
+        reading("رقم الطلب DEL-000007"), eq(Map.of("requestId", view.id().toString())), any());
 
     reset(admins);
     when(repository.open(member)).thenReturn(Optional.of(pending()));

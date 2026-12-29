@@ -1,5 +1,6 @@
 package com.jovx.api.membership.service;
 
+import static com.jovx.api.common.i18n.TestTexts.arabic;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -111,7 +112,7 @@ class FamilyAdminServiceTest {
     order.verify(favourites).eraseAccount(sara);
     order.verify(partnerFavourites).eraseAccount(sara);
     order.verify(repository).event(holder, staff, "FAMILY_ACCOUNT_REMOVED", "the phone's owner does not know the holder", NOW);
-    order.verify(notifier).notify(eq(holder), eq(Notifier.FAMILY_ACCOUNT_REMOVED), anyString(), anyString(),
+    order.verify(notifier).notify(eq(holder), eq(Notifier.FAMILY_ACCOUNT_REMOVED), any(), any(),
         eq(Map.of()), eq(NOW));
   }
 
@@ -121,8 +122,8 @@ class FamilyAdminServiceTest {
 
     service.remove(staff, session, holder, sara, "private note");
 
-    verify(notifier).notify(any(), anyString(), argThat(t -> !t.contains("private note") && !t.contains("Sara")),
-        argThat(b -> !b.contains("private note") && !b.contains("Sara") && !b.contains("+12025550101")), any(), any());
+    verify(notifier).notify(any(), any(), argThat(t -> !arabic(t).contains("private note") && !arabic(t).contains("Sara")),
+        argThat(b -> !arabic(b).contains("private note") && !arabic(b).contains("Sara") && !arabic(b).contains("+12025550101")), any(), any());
     assertFalse(new RemoveFamilyAccountRequest("private note").toString().contains("private note"));
   }
 

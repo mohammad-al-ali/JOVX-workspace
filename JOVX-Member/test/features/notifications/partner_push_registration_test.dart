@@ -15,7 +15,7 @@ class _Repository extends PartnerRepository {
     required String token,
     required String platform,
     required String appVersion,
-    String locale = 'ar',
+    String? locale,
   }) async {
     sent.add(token);
     final wait = hold;

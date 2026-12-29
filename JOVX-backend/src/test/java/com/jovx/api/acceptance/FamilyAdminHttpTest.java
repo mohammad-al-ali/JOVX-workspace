@@ -236,7 +236,7 @@ class FamilyAdminHttpTest {
     verify(favourites).eraseAccount(sara);
     verify(partnerFavourites).eraseAccount(sara);
     verify(memberships).event(eq(holder), eq(staff), eq("FAMILY_ACCOUNT_REMOVED"), eq("not the family's phone"), any());
-    verify(notifications).notify(eq(holder), eq("FAMILY_ACCOUNT_REMOVED"), anyString(), anyString(), eq(Map.of()), any());
+    verify(notifications).notify(eq(holder), eq("FAMILY_ACCOUNT_REMOVED"), any(), any(), eq(Map.of()), any());
 
     // "" is an empty body sent as application/json, which is what an HTTP client without a reason does.
     for (String body : Arrays.asList(null, "", "{}", "{\"reason\":null}", "{\"reason\":\"  \"}")) {

@@ -15,8 +15,8 @@ import 'package:jovx_flutter_clean/features/membership/renewal_repository.dart';
 import 'package:jovx_flutter_clean/features/membership/renewal_screen.dart';
 import 'package:jovx_flutter_clean/features/membership/renewal_whatsapp.dart';
 
-const _request = JovxRenewalStrings.request;
-const _send = JovxRenewalStrings.confirmSend;
+final _request = JovxRenewalStrings.request;
+final _send = JovxRenewalStrings.confirmSend;
 
 MemberSnapshot _member() => MemberSnapshot(
       name: 'سارة أحمد',

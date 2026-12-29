@@ -296,7 +296,7 @@ class OfflineCodeServiceTest {
   @Test
   void theAccountHearsAboutANewPhoneButNotAboutTheSameOneSigningInAgain() {
     enrol();
-    verify(notifier).notify(eq(holder), eq(Notifier.OFFLINE_DEVICE_ENROLLED), anyString(), anyString(), any(), eq(START));
+    verify(notifier).notify(eq(holder), eq(Notifier.OFFLINE_DEVICE_ENROLLED), any(), any(), any(), eq(START));
     service.enrol(holder, UUID.randomUUID(), "MEMBER", new EnrolDeviceRequest(phone));
     verify(notifier, times(1)).notify(any(), any(), any(), any(), any(), any());
     service.enrol(holder, UUID.randomUUID(), "MEMBER", new EnrolDeviceRequest(UUID.randomUUID()));
@@ -309,7 +309,7 @@ class OfflineCodeServiceTest {
     var holders = enrol();
     var device = service.enrol(sara, saraSession, "FAMILY_MEMBER", new EnrolDeviceRequest(UUID.randomUUID()));
     verify(actors).requireRole(sara, saraSession, "FAMILY_MEMBER");
-    verify(notifier).notify(eq(sara), eq(Notifier.OFFLINE_DEVICE_ENROLLED), anyString(), anyString(), any(), any());
+    verify(notifier).notify(eq(sara), eq(Notifier.OFFLINE_DEVICE_ENROLLED), any(), any(), any(), any());
     assertEquals(2, devices.rows.size(), "one phone per account, not per card");
 
     var scanned = scan(code(device, clock.now)).orElseThrow();

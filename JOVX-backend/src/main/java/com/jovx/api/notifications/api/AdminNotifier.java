@@ -1,5 +1,6 @@
 package com.jovx.api.notifications.api;
 
+import com.jovx.api.common.i18n.LocalizedText;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -14,6 +15,6 @@ import java.util.UUID;
  */
 public interface AdminNotifier {
   /** @param except an account that must not hear about its own action, or null */
-  void toHolders(String permission, UUID except, String kind, String title, String body, Map<String, String> data,
+  void toHolders(String permission, UUID except, String kind, LocalizedText title, LocalizedText body, Map<String, String> data,
       Instant now);
 }

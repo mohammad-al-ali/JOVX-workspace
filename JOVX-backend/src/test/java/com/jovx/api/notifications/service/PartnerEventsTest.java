@@ -1,5 +1,7 @@
 package com.jovx.api.notifications.service;
 
+import static com.jovx.api.common.i18n.TestTexts.containing;
+import static com.jovx.api.common.i18n.TestTexts.reading;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -22,11 +24,11 @@ class PartnerEventsTest {
   @Test
   void anApprovalAndARefusalWithItsReasonAreRaisedForTheOwnerOnly() {
     events.logoReviewed(new StoreLogoReviewed(owner, store, "متجر", true, null));
-    verify(notifier).notify(eq(owner), eq(Notifier.STORE_LOGO_REVIEWED), eq("قُبل شعار متجرك"), contains("متجر"),
+    verify(notifier).notify(eq(owner), eq(Notifier.STORE_LOGO_REVIEWED), reading("قُبل شعار متجرك"), containing("متجر"),
         eq(Map.of("storeId", store.toString())), eq(NOW));
     events.logoReviewed(new StoreLogoReviewed(owner, store, "متجر", false, "الصورة غير واضحة"));
-    verify(notifier).notify(eq(owner), eq(Notifier.STORE_LOGO_REVIEWED), eq("رُفض شعار متجرك"),
-        contains("الصورة غير واضحة"), eq(Map.of("storeId", store.toString())), eq(NOW));
+    verify(notifier).notify(eq(owner), eq(Notifier.STORE_LOGO_REVIEWED), reading("رُفض شعار متجرك"),
+        containing("الصورة غير واضحة"), eq(Map.of("storeId", store.toString())), eq(NOW));
     verifyNoMoreInteractions(notifier);
   }
 }

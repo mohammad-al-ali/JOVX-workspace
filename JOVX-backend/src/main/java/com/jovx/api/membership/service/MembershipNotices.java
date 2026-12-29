@@ -1,5 +1,6 @@
 package com.jovx.api.membership.service;
 
+import com.jovx.api.common.i18n.LocalizedText;
 import com.jovx.api.notifications.api.Notifier;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -26,35 +27,31 @@ class MembershipNotices {
   }
 
   void sold(UUID member, String plan, Instant expires, Instant now) {
-    notifier.notify(member, Notifier.MEMBERSHIP_RENEWED, "أهلًا بك في JOVX",
-        "عضويتك «" + plan + "» فعّالة حتى " + day(expires) + ".", Map.of(), now);
+    notifier.notify(member, Notifier.MEMBERSHIP_RENEWED, LocalizedText.of("notification.membership.sold.title"),
+        LocalizedText.of("notification.membership.sold.body", plan, day(expires)), Map.of(), now);
   }
 
   void renewed(UUID member, String plan, Instant expires, Instant now) {
-    notifier.notify(member, Notifier.MEMBERSHIP_RENEWED, "جُدّدت عضويتك",
-        "عضويتك «" + plan + "» فعّالة الآن حتى " + day(expires) + ".", Map.of(), now);
+    notifier.notify(member, Notifier.MEMBERSHIP_RENEWED, LocalizedText.of("notification.membership.renewed.title"),
+        LocalizedText.of("notification.membership.renewed.body", plan, day(expires)), Map.of(), now);
   }
 
   /** Says nothing about the phone: the server knows nothing about it. */
   void offlineDeviceEnrolled(UUID account, Instant now) {
-    notifier.notify(account, Notifier.OFFLINE_DEVICE_ENROLLED, "فُعّل رمز بطاقتك على هاتف جديد",
-        "صار هذا الهاتف يعرض رمز بطاقتك دون اتصال. إن لم تكن أنت من فعل ذلك فسجّل الدخول من هاتفك من جديد ليتوقف"
-            + " ذلك الهاتف فورًا، ثم تواصل مع JOVX لتغيير رقمك السري.",
-        Map.of(), now);
+    notifier.notify(account, Notifier.OFFLINE_DEVICE_ENROLLED, LocalizedText.of("notification.offline-device.title"),
+        LocalizedText.of("notification.offline-device.body"), Map.of(), now);
   }
 
   /** Neither the removed person nor the staff reason is named: the first is erased, the second is internal. */
   void familyAccountRemovedByStaff(UUID holder, Instant now) {
-    notifier.notify(holder, Notifier.FAMILY_ACCOUNT_REMOVED, "أُزيل حساب عائلي من عضويتك",
-        "أزالت إدارة JOVX حسابًا عائليًا من عضويتك، وأصبحت خانته متاحة من جديد.", Map.of(), now);
+    notifier.notify(holder, Notifier.FAMILY_ACCOUNT_REMOVED, LocalizedText.of("notification.family-removed.title"),
+        LocalizedText.of("notification.family-removed.body"), Map.of(), now);
   }
 
   /** False when nothing was raised (the kind is switched off). */
   boolean expiring(UUID member, Instant expires, boolean today, Instant now) {
+    String key = today ? "notification.membership.expiring-today" : "notification.membership.expiring-soon";
     return notifier.notify(member, Notifier.MEMBERSHIP_EXPIRING,
-        today ? "تنتهي عضويتك اليوم" : "تنتهي عضويتك بعد 7 أيام",
-        (today ? "تنتهي عضويتك اليوم " : "تنتهي عضويتك في ") + day(expires)
-            + ". جدّدها لدى JOVX لتبقى الخصومات والنقاط.",
-        Map.of(), now);
+        LocalizedText.of(key + ".title"), LocalizedText.of(key + ".body", day(expires)), Map.of(), now);
   }
 }

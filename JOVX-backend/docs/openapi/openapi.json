@@ -1551,6 +1551,79 @@
         }
       }
     },
+    "/api/v1/notifications/language" : {
+      "put" : {
+        "tags" : [ "notification-controller" ],
+        "summary" : "Set the language the account's notifications are written in",
+        "description" : "ar, en or ku. Applies to notifications raised from now on; an account that never set it gets Arabic. 400 INVALID_REQUEST for anything else.",
+        "operationId" : "saveLanguage",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LanguageRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/member/products/{productId}/favourite" : {
       "put" : {
         "tags" : [ "catalog-controller" ],
@@ -22824,6 +22897,16 @@
             "type" : "boolean"
           }
         }
+      },
+      "LanguageRequest" : {
+        "type" : "object",
+        "properties" : {
+          "language" : {
+            "type" : "string",
+            "pattern" : "ar|en|ku"
+          }
+        },
+        "required" : [ "language" ]
       },
       "RateRequest" : {
         "type" : "object",

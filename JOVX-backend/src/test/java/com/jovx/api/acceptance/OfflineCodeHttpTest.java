@@ -217,7 +217,7 @@ class OfflineCodeHttpTest {
     // The service re-checks the stored account and session inside its transaction.
     verify(sessions).requireRole(actor, session, "MEMBER");
     verify(limiter).reserve("offline-device:" + actor + ":" + session, 10, Duration.ofHours(24));
-    verify(notifications).notify(eq(actor), eq("OFFLINE_DEVICE_ENROLLED"), anyString(), anyString(), any(), any());
+    verify(notifications).notify(eq(actor), eq("OFFLINE_DEVICE_ENROLLED"), any(), any(), any(), any());
 
     var row = stored();
     assertEquals(actor, row.account());
@@ -250,7 +250,7 @@ class OfflineCodeHttpTest {
     assertEquals(actor, row.account());
     assertEquals(holder, row.holder());
     assertEquals(cardId, row.cardId());
-    verify(notifications).notify(eq(actor), eq("OFFLINE_DEVICE_ENROLLED"), anyString(), anyString(), any(), any());
+    verify(notifications).notify(eq(actor), eq("OFFLINE_DEVICE_ENROLLED"), any(), any(), any(), any());
     assertEquals(200, send("POST", CONTACT, contactBody(row.deviceId()), access).statusCode());
 
     // Removed by the holder: nothing is enrolled or renewed for it any more.

@@ -1,5 +1,8 @@
 package com.jovx.api.sales.service;
 
+import static com.jovx.api.common.i18n.TestTexts.arabic;
+import static com.jovx.api.common.i18n.TestTexts.containing;
+import static com.jovx.api.common.i18n.TestTexts.reading;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -8,6 +11,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
+import com.jovx.api.common.i18n.LocalizedText;
 import com.jovx.api.catalog.api.ProductSales;
 import com.jovx.api.common.DomainException;
 import com.jovx.api.membership.api.Households;
@@ -104,8 +108,8 @@ class FamilyBuyerTest {
         UUID.randomUUID(), SaleKind.FREE, "SYP", 100_000, 10_000, 90_000, java.math.BigDecimal.TEN, 0, seller, NOW,
         SaleStatus.COMPLETED, null, null, null);
     events.saleCompleted(noPoints);
-    verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), anyString(),
-        argThat(body -> !body.contains("نقطة") && body.endsWith(".")), argThat(d -> "0".equals(d.get("points"))), any());
+    verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), any(),
+        argThat(body -> !arabic(body).contains("نقطة") && arabic(body).endsWith(".")), argThat(d -> "0".equals(d.get("points"))), any());
   }
 
   @Test
@@ -155,11 +159,11 @@ class FamilyBuyerTest {
     verify(credits).credit(eq(holder), eq(stored.getValue().points()), eq("SALE"), any(), eq(NOW));
     verify(credits, never()).credit(eq(sara), anyLong(), any(), any(), any());
 
-    var body = ArgumentCaptor.forClass(String.class);
-    verify(notifier).notify(eq(sara), eq(Notifier.SALE_RECEIPT), anyString(), body.capture(), any(), any());
-    assertTrue(body.getValue().contains("نقطة إلى رصيد صاحب البطاقة"), "the points went to the holder: " + body.getValue());
+    var body = ArgumentCaptor.forClass(LocalizedText.class);
+    verify(notifier).notify(eq(sara), eq(Notifier.SALE_RECEIPT), any(), body.capture(), any(), any());
+    assertTrue(arabic(body.getValue()).contains("نقطة إلى رصيد صاحب البطاقة"), "the points went to the holder: " + body.getValue());
     // The holder gets only the points notice of 2026-12-17, never the buyer's receipt.
-    verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), anyString(), argThat(t -> t.startsWith("أضيفت")), any(), any());
+    verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), any(), argThat(t -> arabic(t).startsWith("أضيفت")), any(), any());
     verify(notifier, times(2)).notify(any(), any(), any(), any(), any(), any());
   }
 
@@ -181,10 +185,10 @@ class FamilyBuyerTest {
   @Test
   void theHoldersOwnPurchaseKeepsItsReceiptWithThePoints() {
     events.saleCompleted(sale(null));
-    var body = ArgumentCaptor.forClass(String.class);
-    verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), anyString(), body.capture(), any(), any());
-    assertTrue(body.getValue().contains("50 نقطة إلى رصيدك"), body.getValue());
-    verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), anyString(), anyString(),
+    var body = ArgumentCaptor.forClass(LocalizedText.class);
+    verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), any(), body.capture(), any(), any());
+    assertTrue(arabic(body.getValue()).contains("50 نقطة إلى رصيدك"), arabic(body.getValue()));
+    verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), any(), any(),
         argThat(d -> "SELF".equals(d.get("pointsFor")) && "50".equals(d.get("points"))), any());
     verifyNoMoreInteractions(notifier);
   }
@@ -194,15 +198,15 @@ class FamilyBuyerTest {
     when(directory.summaries(List.of(sara))).thenReturn(Map.of(sara,
         new com.jovx.api.security.api.AccountDirectory.AccountSummary(sara, "سارة", "+12025550101", "ACTIVE", NOW)));
     events.saleCompleted(sale(sara));
-    var body = ArgumentCaptor.forClass(String.class);
+    var body = ArgumentCaptor.forClass(LocalizedText.class);
     // Owner decision 2026-12-19: the buyer's receipt names the points and says whose balance they joined.
-    verify(notifier).notify(eq(sara), eq(Notifier.SALE_RECEIPT), anyString(),
-        argThat(b -> b.contains("50 نقطة إلى رصيد صاحب البطاقة")),
+    verify(notifier).notify(eq(sara), eq(Notifier.SALE_RECEIPT), any(),
+        containing("50 نقطة إلى رصيد صاحب البطاقة"),
         argThat(d -> "HOLDER".equals(d.get("pointsFor")) && "50".equals(d.get("points"))
             && d.containsKey("paid") && d.containsKey("saved")), any());
-    verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), anyString(), body.capture(),
+    verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), any(), body.capture(),
         argThat(d -> "SELF".equals(d.get("pointsFor")) && "50".equals(d.get("points")) && !d.containsKey("paid")), any());
-    assertEquals("أضيفت 50 نقطة إلى رصيدك من شراء سارة.", body.getValue());
+    assertEquals("أضيفت 50 نقطة إلى رصيدك من شراء سارة.", arabic(body.getValue()));
     verifyNoMoreInteractions(notifier);
   }
 
@@ -218,8 +222,8 @@ class FamilyBuyerTest {
     when(directory.summaries(List.of(sara))).thenReturn(Map.of(sara,
         new com.jovx.api.security.api.AccountDirectory.AccountSummary(sara, "حساب محذوف", null, "DELETED", NOW)));
     events.saleCompleted(sale(sara));
-    verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), anyString(),
-        eq("أضيفت 50 نقطة إلى رصيدك من شراء أحد أفراد العائلة."), any(), any());
+    verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), any(),
+        reading("أضيفت 50 نقطة إلى رصيدك من شراء أحد أفراد العائلة."), any(), any());
   }
 
   @Test
@@ -228,8 +232,8 @@ class FamilyBuyerTest {
     var request = new Cancellation(UUID.randomUUID(), bought.id(), seller, NOW, NOW.plusSeconds(3600),
         CancellationStatus.PENDING, null, null);
     events.cancellationRequested(bought, request, true);
-    verify(notifier).notify(eq(holder), eq(Notifier.SALE_CANCEL_REQUESTED), anyString(), anyString(), any(), any());
-    verify(notifier).notify(eq(sara), eq(Notifier.SALE_CANCEL_REQUESTED), anyString(), anyString(), any(), any());
+    verify(notifier).notify(eq(holder), eq(Notifier.SALE_CANCEL_REQUESTED), any(), any(), any(), any());
+    verify(notifier).notify(eq(sara), eq(Notifier.SALE_CANCEL_REQUESTED), any(), any(), any(), any());
 
     clearInvocations(notifier);
     events.cancellationRequested(bought, request, false);

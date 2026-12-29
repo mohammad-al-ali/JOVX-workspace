@@ -28,6 +28,7 @@ import 'models/device_removal.dart' show DeviceRemoval;
 import 'models/device_request.dart' show DeviceRequest;
 import 'models/event_request.dart' show EventRequest;
 import 'models/inbox_view.dart' show InboxView;
+import 'models/language_request.dart' show LanguageRequest;
 import 'models/message_request.dart' show MessageRequest;
 import 'models/message_result.dart' show MessageResult;
 import 'models/notification_settings_request.dart'
@@ -237,6 +238,64 @@ abstract class NotificationControllerClient {
         .toList();
   }
 
+  Future<void> _saveLanguageWithOptions({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required LanguageRequest body,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "PUT",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry
+            in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+    );
+    await _transport.request<dynamic>(
+      "/api/v1/notifications/language",
+      options: _options,
+      data: convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+  }
+
+  /// Set the language the account's notifications are written in
+  ///
+  /// ar, en or ku. Applies to notifications raised from now on; an account that never set it gets Arabic. 400 INVALID_REQUEST for anything else.
+  @PUT('/api/v1/notifications/language')
+  @Headers({'Content-Type': 'application/json'})
+  Future<void> saveLanguage({
+    @Extras()
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    @CancelRequest() CancelToken? cancelToken,
+    Options? options,
+    @Body() required LanguageRequest body,
+  });
   Future<void> _registerDeviceWithOptions({
     Map<String, Object?> extra = const {
       "openapi.servers": [
@@ -980,6 +1039,38 @@ class _NotificationControllerClientWithOptions
             body: body,
           )
         : _savePushSettingsWithOptions(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            body: body,
+          );
+  }
+
+  @override
+  Future<void> saveLanguage({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required LanguageRequest body,
+  }) {
+    return options == null
+        ? super.saveLanguage(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            body: body,
+          )
+        : _saveLanguageWithOptions(
             extra: extra,
             cancelToken: cancelToken,
             options: options,

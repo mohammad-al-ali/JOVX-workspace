@@ -43,6 +43,16 @@ public class NotificationController {
     notifications.forgetDevice(id(a), sid(a), role(a), body.token());
   }
 
+  @PutMapping("/api/v1/notifications/language")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @PreAuthorize(RECEIVER)
+  @Operation(summary = "Set the language the account's notifications are written in",
+      description = "ar, en or ku. Applies to notifications raised from now on; an account that never set it gets"
+          + " Arabic. 400 INVALID_REQUEST for anything else.")
+  public void saveLanguage(JwtAuthenticationToken a, @Valid @RequestBody LanguageRequest body) {
+    notifications.saveLanguage(id(a), sid(a), role(a), body.language());
+  }
+
   @GetMapping("/api/v1/notifications")
   @PreAuthorize(RECEIVER)
   public InboxView inbox(
