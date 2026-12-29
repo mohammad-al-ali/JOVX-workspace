@@ -312,6 +312,25 @@ class NotificationDispatcherTest {
   }
 
   @Test
+  void tokensOfAnotherProjectAreForgottenOnlyOnceTheKeyIsKnownToWork() {
+    when(repository.tokens(any())).thenReturn(List.of("new", "old"));
+    when(sender.send(eq("old"), any(), any(), any())).thenReturn(PushResult.WRONG_PROJECT);
+    var reached = pending(Notifier.LOW_BALANCE, 0);
+    due(reached);
+    dispatcher.dispatchDue();
+    verify(repository).finish(reached.notificationId(), OutboxStatus.SENT, 1, null, NIGHT);
+    verify(repository).forgetToken("old");
+
+    // Every phone refused: the server's own key may be wrong, so none is forgotten.
+    when(sender.send(any(), any(), any(), any())).thenReturn(PushResult.WRONG_PROJECT);
+    var refused = pending(Notifier.LOW_BALANCE, 0);
+    due(refused);
+    dispatcher.dispatchDue();
+    verify(repository).finish(refused.notificationId(), OutboxStatus.FAILED, 1, "WRONG_FIREBASE_PROJECT", NIGHT);
+    verify(repository, times(1)).forgetToken(any());
+  }
+
+  @Test
   @SuppressWarnings("unchecked")
   void thePushCarriesWhereToGoBesideTheKindAndId() {
     var reply = pending(Notifier.SUPPORT_REPLY, 0);

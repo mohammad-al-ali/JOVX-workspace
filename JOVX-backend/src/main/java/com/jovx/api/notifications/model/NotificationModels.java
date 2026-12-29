@@ -191,8 +191,8 @@ public final class NotificationModels {
 
   public record EventSetting(String kind, Audience audience, boolean enabled) {}
 
-  /** Outcome of one push to one device. */
-  public enum PushResult { SENT, INVALID_TOKEN, RETRY, FAILED }
+  /** Outcome of one push to one device. WRONG_PROJECT: the token was issued by another Firebase project. */
+  public enum PushResult { SENT, INVALID_TOKEN, WRONG_PROJECT, RETRY, FAILED }
 
   /** Pure delivery and event rules. */
   public static final class Rules {

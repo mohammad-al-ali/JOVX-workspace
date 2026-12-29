@@ -17,15 +17,19 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Firebase Cloud Messaging HTTP v1 with a service account, without extra libraries: a signed JWT
  * (RS256) is exchanged for a one-hour OAuth access token, cached until shortly before it expires.
- * The service account JSON is read once from configuration and never logged.
+ * The service account JSON is read once from configuration and never logged. A refusal is logged with
+ * Firebase's own error code, never with the device token or the message.
  */
 public final class FcmPushSender implements PushSender {
+  private static final Logger log = LoggerFactory.getLogger(FcmPushSender.class);
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final String SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
   private final String projectId;
@@ -52,6 +56,7 @@ public final class FcmPushSender implements PushSender {
       String project = j.path("project_id").asString();
       String email = j.path("client_email").asString();
       if (project.isBlank() || email.isBlank()) throw new IllegalArgumentException("incomplete");
+      log.info("Push is on for the Firebase project {}", project);
       return new FcmPushSender(project, email, tokenUri, key, clock);
     } catch (Exception e) {
       // Never echo the secret or the parser message, which may quote it.
@@ -80,18 +85,40 @@ public final class FcmPushSender implements PushSender {
           .build();
       var response = http.send(request, HttpResponse.BodyHandlers.ofString());
       int status = response.statusCode();
-      if (status == 200) return PushResult.SENT;
-      if (status == 404 || (status == 400 && response.body().contains("registration token"))) return PushResult.INVALID_TOKEN;
+      var result = resultOf(status, response.body());
       if (status == 401) accessTokenExpires = Instant.EPOCH;
-      if (status == 401 || status == 429 || status >= 500) return PushResult.RETRY;
-      return PushResult.FAILED;
+      if (result != PushResult.SENT)
+        log.warn("Firebase project {} refused a push: {} {} ({})", projectId, status, errorCode(response.body()), result);
+      return result;
     } catch (java.io.IOException e) {
+      log.warn("Firebase could not be reached: {}", e.getMessage());
       return PushResult.RETRY;
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       return PushResult.RETRY;
     } catch (RuntimeException e) {
+      log.warn("A push could not be prepared: {}", e.getClass().getSimpleName());
       return PushResult.RETRY;
+    }
+  }
+
+  /** What one answer of Firebase means for the token it was sent to. */
+  static PushResult resultOf(int status, String body) {
+    if (status == 200) return PushResult.SENT;
+    if (status == 404 || (status == 400 && body.contains("registration token"))) return PushResult.INVALID_TOKEN;
+    if (status == 401 || status == 429 || status >= 500) return PushResult.RETRY;
+    return "SENDER_ID_MISMATCH".equals(errorCode(body)) ? PushResult.WRONG_PROJECT : PushResult.FAILED;
+  }
+
+  /** The FCM error code, or the general status when there is none; UNKNOWN for an answer that is not Firebase's. */
+  static String errorCode(String body) {
+    try {
+      JsonNode error = JSON.readTree(body).path("error");
+      for (JsonNode detail : error.path("details"))
+        if (detail.path("errorCode").isString()) return detail.path("errorCode").asString();
+      return error.path("status").asString("UNKNOWN");
+    } catch (RuntimeException e) {
+      return "UNKNOWN";
     }
   }
 
@@ -117,7 +144,7 @@ public final class FcmPushSender implements PushSender {
     var response = http.send(HttpRequest.newBuilder(URI.create(tokenUri)).timeout(Duration.ofSeconds(15))
         .header("Content-Type", "application/x-www-form-urlencoded")
         .POST(HttpRequest.BodyPublishers.ofString(form)).build(), HttpResponse.BodyHandlers.ofString());
-    if (response.statusCode() != 200) throw new java.io.IOException("Firebase token request refused");
+    if (response.statusCode() != 200) throw new java.io.IOException("token request refused with status " + response.statusCode());
     JsonNode j = JSON.readTree(response.body());
     accessToken = j.path("access_token").asString();
     accessTokenExpires = now.plusSeconds(Math.max(60, j.path("expires_in").asLong(3600) - 120));
