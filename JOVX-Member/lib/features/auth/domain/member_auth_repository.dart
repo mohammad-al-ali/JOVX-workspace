@@ -3,6 +3,9 @@ enum LoginFailureReason {
   /// Unknown identifier or wrong PIN; the server does not say which.
   invalidCredentials,
 
+  /// The scanned card is suspended; the PIN was not checked. The phone still signs in.
+  cardSuspended,
+
   /// Too many wrong PINs for this account.
   locked,
 
@@ -54,6 +57,10 @@ abstract interface class MemberAuthRepository {
   /// partner's or a partner employee's as the partner session; the answer says which.
   /// Any other (staff) account is ended on the server at once. Throws [LoginFailure].
   Future<SignedInAccount> login({required String identifier, required String pin});
+
+  /// Signs the holder of a scanned printed card in with the PIN and stores the
+  /// session as the member session. Throws [LoginFailure].
+  Future<SignedInAccount> cardLogin({required String cardCode, required String pin});
 
   /// Signs a family account in with its phone number and six-digit PIN and stores
   /// its session as the member session. Throws [LoginFailure].

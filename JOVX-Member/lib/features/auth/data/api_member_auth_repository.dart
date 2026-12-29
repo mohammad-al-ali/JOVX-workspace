@@ -8,7 +8,7 @@ import '../../../core/storage/member_session_identity.dart';
 import '../../../core/storage/session_store.dart';
 import '../domain/member_auth_repository.dart';
 
-/// [MemberAuthRepository] on the Spring API (`/api/v1/auth/*`).
+/// [MemberAuthRepository] on the Spring API (`/api/v1/auth/*` and `/api/v1/member/card-login`).
 final class ApiMemberAuthRepository implements MemberAuthRepository {
   ApiMemberAuthRepository({JovxApi? api, SessionStore? sessions})
       : _injectedApi = api,
@@ -28,8 +28,7 @@ final class ApiMemberAuthRepository implements MemberAuthRepository {
     // A staff session is ended at once and never stored, and the refusal does not say
     // what kind of account it was.
     return _signIn(
-      identifier,
-      pin,
+      () => _api.authController.login(body: Login(username: identifier, password: pin)),
       accepted: const {'MEMBER', familyMemberRole, 'PARTNER', 'PARTNER_EMPLOYEE'},
       refused: (_) => LoginFailureReason.notAMember,
     );
@@ -37,14 +36,24 @@ final class ApiMemberAuthRepository implements MemberAuthRepository {
 
   @override
   Future<void> familyLogin({required String phone, required String pin}) async {
-    await _signIn(phone, pin, accepted: const {familyMemberRole}, refused: (_) => LoginFailureReason.notAFamilyAccount);
+    await _signIn(
+      () => _api.authController.login(body: Login(username: phone, password: pin)),
+      accepted: const {familyMemberRole},
+      refused: (_) => LoginFailureReason.notAFamilyAccount,
+    );
   }
+
+  @override
+  Future<SignedInAccount> cardLogin({required String cardCode, required String pin}) => _signIn(
+        () => _api.memberCardSignInController.cardLogin(body: CardLoginRequest(cardCode: cardCode, pin: pin)),
+        accepted: const {'MEMBER'},
+        refused: (_) => LoginFailureReason.notAMember,
+      );
 
   /// Signs in and stores the session only when the account has one of the [accepted] roles;
   /// any other session is ended on the server at once and reported as [refused].
   Future<SignedInAccount> _signIn(
-    String identifier,
-    String pin, {
+    Future<LoginResult> Function() request, {
     required Set<String> accepted,
     required LoginFailureReason Function(String? role) refused,
   }) async {
@@ -52,7 +61,7 @@ final class ApiMemberAuthRepository implements MemberAuthRepository {
     final previous = await _sessions.readMember();
     final LoginResult result;
     try {
-      result = await _api.authController.login(body: Login(username: identifier, password: pin));
+      result = await request();
     } on DioException catch (error) {
       throw _failure(ApiFailure.from(error));
     }
@@ -126,6 +135,7 @@ final class ApiMemberAuthRepository implements MemberAuthRepository {
       'INVALID_CREDENTIALS' => const LoginFailure(LoginFailureReason.invalidCredentials),
       // The identifier or PIN is not even well formed.
       'INVALID_REQUEST' || 'INVALID_PHONE_NUMBER' => const LoginFailure(LoginFailureReason.invalidCredentials),
+      'CARD_SUSPENDED' => const LoginFailure(LoginFailureReason.cardSuspended),
       'ACCOUNT_LOCKED' => LoginFailure(LoginFailureReason.locked, retryAfter: failure.retryAfter),
       'RATE_LIMITED' => LoginFailure(LoginFailureReason.rateLimited, retryAfter: failure.retryAfter),
       _ => switch (failure.status) {

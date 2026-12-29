@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_spacing.dart';
 import '../../../core/localization/jovx_card_claim_strings.dart';
 import '../../../core/widgets/jovx_snack.dart';
+import '../domain/card_claim_repository.dart';
 import 'card_claim_controller.dart';
 
 /// Shown once, only for a membership sold before cards carried a printed code.
@@ -91,33 +93,68 @@ class _CardClaimRecoveryViewState extends State<CardClaimRecoveryView> {
   }
 }
 
-/// The claim is done. The member is not signed in: the button goes back to the
-/// sign-in screen.
-class CardClaimDoneView extends StatelessWidget {
-  const CardClaimDoneView({super.key, required this.onBackToSignIn});
-
-  final VoidCallback onBackToSignIn;
+/// The server is being asked about the card.
+class CardCheckingView extends StatelessWidget {
+  const CardCheckingView({super.key});
 
   @override
-  Widget build(BuildContext context) => ListView(
-        padding: const EdgeInsets.all(JovxSpacing.ml),
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(JovxSpacing.ml),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          const SizedBox(height: JovxSpacing.lg),
-          const Icon(Icons.check_circle_outline, size: 72, color: Colors.green),
-          const SizedBox(height: 14),
-          Text(
-            JovxCardClaimStrings.doneHeading,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            JovxCardClaimStrings.doneBody,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.black54, height: 1.4),
-          ),
-          const SizedBox(height: 24),
-          FilledButton(onPressed: onBackToSignIn, child: Text(JovxCardClaimStrings.doneButton)),
+          const CircularProgressIndicator(),
+          const SizedBox(height: 18),
+          Text(JovxCardClaimStrings.checking, textAlign: TextAlign.center),
         ],
-      );
+      ),
+    ),
+  );
+}
+
+/// The card cannot go on: suspended, not a member's card, or no answer. There is
+/// always a way out: again, or the phone number.
+class CardStoppedView extends StatelessWidget {
+  const CardStoppedView({super.key, required this.controller, required this.onUsePhone});
+
+  final CardClaimController controller;
+  final VoidCallback onUsePhone;
+
+  @override
+  Widget build(BuildContext context) {
+    final problem = controller.problem ?? CardClaimProblem.unknown;
+    final suspended = problem == CardClaimProblem.suspended;
+    final phone = Text(JovxCardClaimStrings.usePhone);
+    return ListView(
+      padding: const EdgeInsets.all(JovxSpacing.ml),
+      children: [
+        const SizedBox(height: JovxSpacing.lg),
+        Icon(
+          suspended ? Icons.block : Icons.info_outline,
+          size: 64,
+          color: suspended ? JovxColors.error : JovxColors.gray,
+        ),
+        const SizedBox(height: 14),
+        Text(
+          suspended
+              ? JovxCardClaimStrings.suspendedUsePhone
+              : JovxCardClaimStrings.problem(problem, retryAfter: controller.retryAfter),
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.5),
+        ),
+        const SizedBox(height: 24),
+        if (suspended)
+          FilledButton(onPressed: onUsePhone, child: phone)
+        else ...[
+          FilledButton(
+            onPressed: controller.canRetry ? controller.retry : controller.again,
+            child: Text(controller.canRetry ? JovxCardClaimStrings.retry : JovxCardClaimStrings.rescan),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton(onPressed: onUsePhone, child: phone),
+        ],
+      ],
+    );
+  }
 }

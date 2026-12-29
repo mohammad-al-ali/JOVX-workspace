@@ -255,6 +255,31 @@ void main() {
     expect((await failure()).reason, LoginFailureReason.network);
   });
 
+  group('card sign-in', () {
+    test('sends the card and the PIN and stores the member session', () async {
+      serve((_) => _session('MEMBER'));
+      expect(await repository.cardLogin(cardCode: 'QUJD+/==', pin: '048291'), SignedInAccount.member);
+      expect(server.calls, ['POST /api/v1/member/card-login']);
+      expect(server.bodies.single, {'cardCode': 'QUJD+/==', 'pin': '048291'});
+      expect(sessions.stored?.accessToken, 'access-1');
+    });
+
+    test('a suspended card and a wrong PIN are told apart, and nothing is stored', () async {
+      for (final (status, code, reason) in [
+        (409, 'CARD_SUSPENDED', LoginFailureReason.cardSuspended),
+        (401, 'INVALID_CREDENTIALS', LoginFailureReason.invalidCredentials),
+        (423, 'ACCOUNT_LOCKED', LoginFailureReason.locked),
+      ]) {
+        serve((_) => _json(status, {'code': code, 'status': status}));
+        await expectLater(
+          repository.cardLogin(cardCode: 'QUJD', pin: '048291'),
+          throwsA(isA<LoginFailure>().having((f) => f.reason, 'reason', reason)),
+        );
+      }
+      expect(sessions.stored, isNull);
+    });
+  });
+
   test('a sign-out during login discards and revokes the new session', () async {
     serve((o) => o.path.endsWith('/logout') ? _json(204, {}) : _session('MEMBER'));
     sessions.duringWrite = () => sessions.generation++;

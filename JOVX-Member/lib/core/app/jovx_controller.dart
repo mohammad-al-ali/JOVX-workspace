@@ -606,6 +606,13 @@ class JovxController extends ChangeNotifier {
   Future<bool> login(String id, String pin) =>
       _signIn(() => auth.login(identifier: id, pin: pin), family: false);
 
+  /// Signs the holder of a scanned printed card in with the PIN.
+  Future<bool> cardLogin(String cardCode, String pin) => _signIn(
+    () => auth.cardLogin(cardCode: cardCode, pin: pin),
+    family: false,
+    card: true,
+  );
+
   /// Ends the partner session (the account's own sign-out already ended it on the
   /// server) and returns to sign-in.
   Future<void> logoutPartner() => logout();
@@ -628,7 +635,11 @@ class JovxController extends ChangeNotifier {
     if (_signedOutPending) unawaited(_forgetSignedOutPending());
   }
 
-  Future<bool> _signIn(Future<SignedInAccount> Function() signIn, {required bool family}) async {
+  Future<bool> _signIn(
+    Future<SignedInAccount> Function() signIn, {
+    required bool family,
+    bool card = false,
+  }) async {
     busy = true;
     error = '';
     notifyListeners();
@@ -665,7 +676,7 @@ class JovxController extends ChangeNotifier {
       if (_signedOutPending) await _forgetSignedOutPending();
       return true;
     } on LoginFailure catch (failure) {
-      error = _loginFailureMessage(failure, family: family);
+      error = _loginFailureMessage(failure, family: family, card: card);
       return false;
     } catch (_) {
       error = JovxEntryStrings(appLanguage).loginError;
@@ -676,13 +687,17 @@ class JovxController extends ChangeNotifier {
     }
   }
 
-  String _loginFailureMessage(LoginFailure failure, {required bool family}) {
+  String _loginFailureMessage(LoginFailure failure, {required bool family, required bool card}) {
     final text = JovxEntryStrings(appLanguage);
     final wait = failure.retryAfter;
     final minutes = wait == null ? null : (wait.inSeconds / 60).ceil();
     return switch (failure.reason) {
-      LoginFailureReason.invalidCredentials =>
-        family ? text.familyLoginInvalidCredentials : text.loginInvalidCredentials,
+      LoginFailureReason.invalidCredentials => card
+          ? text.cardLoginInvalidPin
+          : family
+          ? text.familyLoginInvalidCredentials
+          : text.loginInvalidCredentials,
+      LoginFailureReason.cardSuspended => text.cardLoginSuspended,
       LoginFailureReason.locked => text.loginLocked(minutes),
       LoginFailureReason.rateLimited => text.loginRateLimited(minutes),
       LoginFailureReason.notAMember => text.loginNotAMember,

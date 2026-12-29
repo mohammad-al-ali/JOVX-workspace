@@ -11,7 +11,9 @@ bool _isPublic(String path) =>
     path.startsWith('/api/v1/auth/') ||
     path.startsWith('/api/v1/public/') ||
     path == '/api/v1/app-updates' ||
-    path == '/api/v1/member/claim';
+    path == '/api/v1/member/claim' ||
+    path == '/api/v1/member/card-state' ||
+    path == '/api/v1/member/card-login';
 
 /// Builds the single [Dio] both apps use for every API call.
 ///

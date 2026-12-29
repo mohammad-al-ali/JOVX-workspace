@@ -5,7 +5,7 @@ import 'package:jovx_flutter_clean/core/localization/jovx_guest_gate_strings.dar
 import 'package:jovx_flutter_clean/core/widgets/jovx_gate_sheet.dart';
 import 'package:jovx_flutter_clean/features/auth/presentation/guest_gate.dart';
 import 'package:jovx_flutter_clean/features/auth/presentation/login_screen.dart';
-import 'package:jovx_flutter_clean/features/card/presentation/card_activation_screen.dart';
+import 'package:jovx_flutter_clean/features/card/presentation/card_sign_in_screen.dart';
 import 'package:jovx_flutter_clean/features/card/presentation/card_guest_invitation.dart';
 import 'package:jovx_flutter_clean/features/profile/presentation/profile_guest_body.dart';
 
@@ -114,7 +114,7 @@ void main() {
       expect(find.text('host-page'), findsOneWidget);
     });
 
-    testWidgets('activate your card opens the activation screen on top', (
+    testWidgets('activate your card opens the card screen on top', (
       t,
     ) async {
       final c = JovxController()..continueAsGuest();
@@ -123,11 +123,11 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('guest-gate-activate')));
       await _go(t);
-      expect(find.byType(CardActivationScreen), findsOneWidget);
+      expect(find.byType(CardSignInScreen), findsOneWidget);
       expect(c.guest, isTrue);
     });
 
-    testWidgets('a finished activation opens the sign-in screen on top, the '
+    testWidgets('asking for the phone sign-in opens the sign-in screen on top, the '
         'visitor is still a guest', (t) async {
       final c = JovxController()..continueAsGuest();
       await t.pumpWidget(
@@ -158,7 +158,7 @@ void main() {
       expect(c.guest, isTrue);
     });
 
-    testWidgets('backing out of the activation leaves him on his page', (
+    testWidgets('backing out of the card screen leaves him on his page', (
       t,
     ) async {
       final c = JovxController()..continueAsGuest();
@@ -236,8 +236,8 @@ void main() {
       );
       await t.tap(find.byKey(const Key('guest-gate-activate')));
       await _go(t);
-      expect(find.byType(CardActivationScreen), findsOneWidget);
-      Navigator.of(t.element(find.byType(CardActivationScreen))).pop();
+      expect(find.byType(CardSignInScreen), findsOneWidget);
+      Navigator.of(t.element(find.byType(CardSignInScreen))).pop();
       await _go(t);
       await t.tap(find.byKey(const Key('guest-gate-sign-in')));
       await t.pumpAndSettle();
@@ -270,14 +270,14 @@ void main() {
       });
     }
 
-    testWidgets('the activate button opens the activation screen', (t) async {
+    testWidgets('the activate button opens the card screen', (t) async {
       final c = JovxController()..continueAsGuest();
       await t.pumpWidget(
         _host(c, body: (_) => ProfileGuestBody(controller: c)),
       );
       await t.tap(find.byKey(const Key('guest-profile-activate')));
       await _go(t);
-      expect(find.byType(CardActivationScreen), findsOneWidget);
+      expect(find.byType(CardSignInScreen), findsOneWidget);
     });
 
     testWidgets('the support row opens the shared gate sheet, no old dialog', (

@@ -140,6 +140,8 @@ class JovxEntryStrings {
   String get loginError => _t.entryLoginError;
 
   String get loginInvalidCredentials => _t.entryLoginInvalidCredentials;
+  String get cardLoginInvalidPin => _t.entryCardLoginInvalidPin;
+  String get cardLoginSuspended => _t.cardClaimProblemSuspended;
   String loginLocked(int? minutes) => minutes == null
       ? _t.entryLoginLocked
       : _t.entryLoginLockedMinutes(minutes);

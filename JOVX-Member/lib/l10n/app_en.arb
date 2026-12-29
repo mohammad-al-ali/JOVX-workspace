@@ -11,6 +11,7 @@
   "entryAssistantNasef": "Nasef",
   "entryAssistantNasefBlurb": "Direct and quick, focused on your strongest opportunity.",
   "entryChooseAssistantFirst": "Choose Nasef or Abu Watan first.",
+  "entryCardLoginInvalidPin": "The PIN is incorrect. Try again.",
   "entryChooseLoginType": "Choose the sign-in type that fits you.",
   "entryCourier": "JOVX courier sign in",
   "entryCourierHint": "Access delivery and tracking tasks.",

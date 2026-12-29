@@ -5,7 +5,7 @@ import '../../../core/app/jovx_controller.dart';
 import '../../../core/localization/jovx_guest_gate_strings.dart';
 import '../../../core/localization/jovx_locale.dart';
 import '../../../core/widgets/jovx_gate_sheet.dart';
-import '../../card/presentation/card_activation_screen.dart';
+import '../../card/presentation/card_sign_in_screen.dart';
 import 'login_screen.dart';
 
 /// Opens the sign-in screen on top of the current page. The visitor stays a
@@ -24,25 +24,24 @@ Future<void> openGuestSignIn(
   ),
 );
 
-/// Opens the card activation screen on top of the current page. Backing out
-/// ends on the page the visitor was on. A finished activation does not sign him
-/// in (owner decision 2026-12-17): its «back to sign-in» button closes it and
-/// the sign-in screen opens on top of the same page.
+/// Opens the card screen on top of the current page. Backing out ends on the page
+/// the visitor was on; a sign-in returns to the first route. When he asks for the
+/// phone sign-in instead, the sign-in screen opens on top of the same page.
 Future<void> openGuestCardActivation(
   NavigatorState navigator,
   JovxController controller, {
-  /// Replaces the activation screen (tests, and callers with their own).
+  /// Replaces the card screen (tests, and callers with their own).
   WidgetBuilder? activationBuilder,
 }) async {
-  final activated = await navigator.push<bool>(
+  final usePhone = await navigator.push<bool>(
     MaterialPageRoute(
       builder: (context) => Directionality(
         textDirection: jovxTextDirection,
-        child: activationBuilder?.call(context) ?? CardActivationScreen(),
+        child: activationBuilder?.call(context) ?? CardSignInScreen(app: controller),
       ),
     ),
   );
-  if (activated == true && navigator.mounted) {
+  if (usePhone == true && navigator.mounted) {
     await openGuestSignIn(navigator, controller);
   }
 }
