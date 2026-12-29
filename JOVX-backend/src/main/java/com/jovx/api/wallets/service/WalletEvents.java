@@ -1,5 +1,6 @@
 package com.jovx.api.wallets.service;
 
+import com.jovx.api.common.i18n.Texts;
 import com.jovx.api.notifications.api.Notifier;
 import com.jovx.api.partners.api.PartnerLookup;
 import com.jovx.api.wallets.model.WalletModels.*;
@@ -22,20 +23,17 @@ class WalletEvents {
   }
 
   void decided(WalletRequest q, boolean approved, String reason, Instant now) {
-    String what = q.kind() == RequestKind.TOPUP ? "طلب الشحن" : "طلب الإرجاع";
-    String body = approved
-        ? (q.kind() == RequestKind.TOPUP
-            ? "أُضيفت " + number(q.amount()) + " نقطة إلى محفظتك."
-            : "اعتُمد إرجاع " + number(q.amount()) + " نقطة من محفظتك.")
-        : (q.kind() == RequestKind.TOPUP ? "لم يُشحن شيء." : "عادت النقاط المحجوزة إلى رصيدك.")
-            + (reason == null ? "" : " السبب: " + reason);
-    notifyOwner(q.partnerId(), Notifier.WALLET_REQUEST_RESULT, what + (approved ? " مقبول" : " مرفوض"), body,
+    String key = (q.kind() == RequestKind.TOPUP ? "notification.wallet.topup" : "notification.wallet.refund")
+        + (approved ? ".approved" : ".rejected");
+    String body = approved ? Texts.of(key + ".body", number(q.amount()))
+        : reason == null ? Texts.of(key + ".body") : Texts.of(key + ".body.with-reason", reason);
+    notifyOwner(q.partnerId(), Notifier.WALLET_REQUEST_RESULT, Texts.of(key + ".title"), body,
         Map.of("requestId", q.id().toString()), now);
   }
 
   void lowBalance(UUID partnerId, long balance, long threshold, Instant now) {
-    notifyOwner(partnerId, Notifier.LOW_BALANCE, "رصيد المحفظة منخفض",
-        "رصيدك " + number(balance) + " نقطة، أقل من " + number(threshold) + ". اشحن المحفظة لتستمر في البيع.",
+    notifyOwner(partnerId, Notifier.LOW_BALANCE, Texts.of("notification.wallet.low-balance.title"),
+        Texts.of("notification.wallet.low-balance.body", number(balance), number(threshold)),
         Map.of(), now);
   }
 

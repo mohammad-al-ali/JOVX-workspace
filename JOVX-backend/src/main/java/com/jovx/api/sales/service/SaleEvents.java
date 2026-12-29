@@ -1,5 +1,6 @@
 package com.jovx.api.sales.service;
 
+import com.jovx.api.common.i18n.Texts;
 import com.jovx.api.notifications.api.Notifier;
 import com.jovx.api.partners.api.PartnerLookup;
 import com.jovx.api.security.api.AccountDirectory;
@@ -26,11 +27,13 @@ class SaleEvents {
    * amounts also travel as data (paid, saved, points, pointsFor), so the app shows them without parsing text.
    */
   void saleCompleted(Sale sale) {
-    String paid = "دفعت " + money(sale.netAmount()) + " ووفّرت " + money(sale.discountAmount());
-    notifier.notify(sale.boughtBy(), Notifier.SALE_RECEIPT, "شراء من " + store(sale),
+    String paid = money(sale.netAmount());
+    String saved = money(sale.discountAmount());
+    notifier.notify(sale.boughtBy(), Notifier.SALE_RECEIPT, Texts.of("notification.sale.receipt.title", store(sale)),
         // A sale that earned no points says nothing about points (owner decision 2026-12-19).
-        sale.points() <= 0 ? paid + "." : paid + "، وأُضيفت " + number(sale.points()) + " نقطة إلى "
-            + (sale.buyer() == null ? "رصيدك." : "رصيد صاحب البطاقة."),
+        sale.points() <= 0 ? Texts.of("notification.sale.receipt.body.no-points", paid, saved)
+            : Texts.of(sale.buyer() == null ? "notification.sale.receipt.body.own-points"
+                : "notification.sale.receipt.body.holder-points", paid, saved, number(sale.points())),
         Map.of("saleId", sale.id().toString(), "paid", Long.toString(sale.netAmount()),
             "saved", Long.toString(sale.discountAmount()), "points", Long.toString(sale.points()),
             "pointsFor", sale.buyer() == null ? "SELF" : "HOLDER"), sale.createdAt());
@@ -39,8 +42,9 @@ class SaleEvents {
     if (sale.buyer() != null && sale.points() > 0) {
       var who = accounts.summaries(java.util.List.of(sale.buyer())).get(sale.buyer());
       String name = who == null || "DELETED".equals(who.status()) ? "" : who.name();
-      notifier.notify(sale.memberAccount(), Notifier.SALE_RECEIPT, "نقاط جديدة من شراء العائلة",
-          "أضيفت " + number(sale.points()) + " نقطة إلى رصيدك من شراء " + (name.isBlank() ? "أحد أفراد العائلة" : name) + ".",
+      notifier.notify(sale.memberAccount(), Notifier.SALE_RECEIPT, Texts.of("notification.sale.family-points.title"),
+          Texts.of("notification.sale.family-points.body", number(sale.points()),
+              name.isBlank() ? Texts.of("notification.sale.family-points.unnamed-buyer") : name),
           Map.of("saleId", sale.id().toString(), "points", Long.toString(sale.points()), "pointsFor", "SELF"),
           sale.createdAt());
     }
@@ -52,22 +56,22 @@ class SaleEvents {
    */
   void cancellationRequested(Sale sale, Cancellation request, boolean buyerStillInHousehold) {
     var data = Map.of("saleId", sale.id().toString(), "cancellationId", request.id().toString());
-    String title = store(sale) + " يطلب إلغاء فاتورة";
+    String title = Texts.of("notification.sale.cancel-requested.title", store(sale));
     notifier.notify(sale.memberAccount(), Notifier.SALE_CANCEL_REQUESTED, title,
-        "فاتورة " + money(sale.netAmount()) + ". عند موافقتك تُسحب " + number(sale.points())
-            + " نقطة من رصيدك. أمامك 24 ساعة للرد.", data, request.requestedAt());
+        Texts.of("notification.sale.cancel-requested.body.holder", money(sale.netAmount()), number(sale.points())),
+        data, request.requestedAt());
     if (sale.buyer() != null && buyerStillInHousehold)
       notifier.notify(sale.buyer(), Notifier.SALE_CANCEL_REQUESTED, title,
-          "فاتورة " + money(sale.netAmount()) + ". أمامك 24 ساعة للرد.", data, request.requestedAt());
+          Texts.of("notification.sale.cancel-requested.body.buyer", money(sale.netAmount())), data, request.requestedAt());
   }
 
   /** Decision 31: the owning partner, not the employee who sold. */
   void cancellationDecided(Sale sale, Cancellation request, boolean accepted, java.time.Instant now) {
     partners.ownerAccount(sale.partnerId()).ifPresent(owner -> notifier.notify(owner, Notifier.SALE_CANCEL_RESULT,
-        accepted ? "أُلغيت فاتورة" : "رفض العضو إلغاء فاتورة",
+        Texts.of(accepted ? "notification.sale.cancel-accepted.title" : "notification.sale.cancel-refused.title"),
         accepted
-            ? "وافق العضو على إلغاء فاتورة " + money(sale.netAmount()) + " وعادت " + number(sale.points()) + " نقطة إلى محفظتك."
-            : "بقيت فاتورة " + money(sale.netAmount()) + " كما هي.",
+            ? Texts.of("notification.sale.cancel-accepted.body", money(sale.netAmount()), number(sale.points()))
+            : Texts.of("notification.sale.cancel-refused.body", money(sale.netAmount())),
         Map.of("saleId", sale.id().toString(), "cancellationId", request.id().toString()), now));
   }
 
@@ -76,7 +80,7 @@ class SaleEvents {
   }
 
   static String money(long amount) {
-    return number(amount) + " ل.س";
+    return Texts.of("currency.syp", number(amount));
   }
 
   static String number(long value) {

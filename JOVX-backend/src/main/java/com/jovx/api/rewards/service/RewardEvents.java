@@ -1,5 +1,6 @@
 package com.jovx.api.rewards.service;
 
+import com.jovx.api.common.i18n.Texts;
 import com.jovx.api.notifications.api.Notifier;
 import com.jovx.api.rewards.model.RewardModels.Reservation;
 import java.time.Instant;
@@ -22,31 +23,32 @@ class RewardEvents {
   }
 
   void reserved(Reservation r, Instant now) {
-    notifier.notify(r.memberAccount(), Notifier.REWARD_RESERVED, "تم حجز مكافأتك",
-        "حجزت «" + r.productName() + "» مقابل " + r.pointsPaid() + " نقطة. استلمها من " + r.pickupPlace()
-            + " حتى نهاية يوم " + r.lastDay() + ".", data(r), now);
-  }
-
-  void reminder(Reservation r, Instant now) {
-    notifier.notify(r.memberAccount(), Notifier.REWARD_REMINDER, "تذكير باستلام مكافأتك",
-        "آخر يوم لاستلام «" + r.productName() + "» هو " + r.lastDay() + ". استلمها من " + r.pickupPlace() + ".",
+    notifier.notify(r.memberAccount(), Notifier.REWARD_RESERVED, Texts.of("notification.reward.reserved.title"),
+        Texts.of("notification.reward.reserved.body", r.productName(), r.pointsPaid(), r.pickupPlace(), r.lastDay()),
         data(r), now);
   }
 
+  void reminder(Reservation r, Instant now) {
+    notifier.notify(r.memberAccount(), Notifier.REWARD_REMINDER, Texts.of("notification.reward.reminder.title"),
+        Texts.of("notification.reward.reminder.body", r.productName(), r.lastDay(), r.pickupPlace()), data(r), now);
+  }
+
   void expired(Reservation r, Instant now) {
-    notifier.notify(r.memberAccount(), Notifier.REWARD_EXPIRED, "انتهت مهلة استلام مكافأتك",
-        "انتهت مهلة استلام «" + r.productName() + "» ولا تُعاد النقاط المدفوعة.", data(r), now);
+    notifier.notify(r.memberAccount(), Notifier.REWARD_EXPIRED, Texts.of("notification.reward.expired.title"),
+        Texts.of("notification.reward.expired.body", r.productName()), data(r), now);
   }
 
   void delivered(Reservation r, Instant now) {
-    notifier.notify(r.memberAccount(), Notifier.REWARD_DELIVERED, "تم تسليم مكافأتك",
-        "تم تسليمك «" + r.productName() + "». نتمنى لك الاستفادة منها.", data(r), now);
+    notifier.notify(r.memberAccount(), Notifier.REWARD_DELIVERED, Texts.of("notification.reward.delivered.title"),
+        Texts.of("notification.reward.delivered.body", r.productName()), data(r), now);
   }
 
   void cancelled(Reservation r, Instant now) {
-    notifier.notify(r.memberAccount(), Notifier.REWARD_CANCELLED, "أُلغي حجزك",
-        "ألغت الإدارة حجز «" + r.productName() + "» وأُعيدت " + r.pointsPaid() + " نقطة إلى رصيدك."
-            + (r.cancelReason() == null ? "" : " السبب: " + r.cancelReason()), data(r), now);
+    String body = r.cancelReason() == null
+        ? Texts.of("notification.reward.cancelled.body", r.productName(), r.pointsPaid())
+        : Texts.of("notification.reward.cancelled.body.with-reason", r.productName(), r.pointsPaid(), r.cancelReason());
+    notifier.notify(r.memberAccount(), Notifier.REWARD_CANCELLED, Texts.of("notification.reward.cancelled.title"), body,
+        data(r), now);
   }
 
   private static Map<String, String> data(Reservation r) {

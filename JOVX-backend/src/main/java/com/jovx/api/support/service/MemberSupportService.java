@@ -1,5 +1,6 @@
 package com.jovx.api.support.service;
 
+import com.jovx.api.common.i18n.Texts;
 import static com.jovx.api.support.service.SupportRules.*;
 
 import com.jovx.api.common.DomainException.Kind;
@@ -69,7 +70,7 @@ public class MemberSupportService {
   /** Those who handle support hear that a member wrote; the notice carries the subject, never the message. */
   private void tellSupport(Ticket ticket, Instant now) {
     admins.toHolders(SupportAdministrationService.PERMISSION, null, Notifier.ADMIN_SUPPORT_MESSAGE,
-        "رسالة دعم جديدة", ticket.subject(), Map.of("ticketId", ticket.id().toString()), now);
+        Texts.of("notification.admin.support-message.title"), ticket.subject(), Map.of("ticketId", ticket.id().toString()), now);
   }
 
   /** Opens a ticket with its first message. A retry returns the ticket the first delivery opened. */

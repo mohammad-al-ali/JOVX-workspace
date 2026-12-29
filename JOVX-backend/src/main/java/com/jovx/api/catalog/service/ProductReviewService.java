@@ -1,5 +1,6 @@
 package com.jovx.api.catalog.service;
 
+import com.jovx.api.common.i18n.Texts;
 import static com.jovx.api.catalog.service.CatalogService.fail;
 
 import com.jovx.api.catalog.dto.CatalogDtos.*;
@@ -89,12 +90,13 @@ public class ProductReviewService {
       var store = partners.store(product.storeId()).orElse(null);
       var partner = partners.byId(product.partnerId()).orElseThrow();
       String title = switch (status) {
-        case APPROVED -> "قُبل منتجك";
-        case REJECTED -> "رُفض منتجك";
-        default -> "أُخفي منتجك";
+        case APPROVED -> Texts.of("notification.product.approved.title");
+        case REJECTED -> Texts.of("notification.product.rejected.title");
+        default -> Texts.of("notification.product.hidden.title");
       };
-      String body = "«" + product.name() + "»" + (status == ReviewStatus.APPROVED
-          ? " ظاهر الآن للأعضاء." : ". السبب: " + clean);
+      String body = status == ReviewStatus.APPROVED
+          ? Texts.of("notification.product.approved.body", product.name())
+          : Texts.of("notification.product.refused.body", product.name(), clean);
       partners.ownerAccount(product.partnerId()).ifPresent(owner -> notifier.notify(owner, Notifier.PRODUCT_REVIEWED,
           title, body, java.util.Map.of("productId", productId.toString()), now));
       return catalog.view(repository.product(productId).orElseThrow(), store, partner);

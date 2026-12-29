@@ -1,5 +1,6 @@
 package com.jovx.api.notifications.service;
 
+import com.jovx.api.common.i18n.Texts;
 import com.jovx.api.notifications.api.AdminNotifier;
 import com.jovx.api.notifications.api.Notifier;
 import com.jovx.api.partners.api.PartnerAwaitingActivation;
@@ -26,16 +27,17 @@ class PartnerEvents {
   /** The partner owner hears that administration approved or refused the new logo of a store (with the reason). */
   @EventListener
   void logoReviewed(StoreLogoReviewed event) {
-    String title = event.approved() ? "قُبل شعار متجرك" : "رُفض شعار متجرك";
-    String body = event.approved() ? "شعار «" + event.storeName() + "» ظاهر الآن للأعضاء."
-        : "شعار «" + event.storeName() + "». السبب: " + event.reason();
+    String title = Texts.of(event.approved() ? "notification.store-logo.approved.title" : "notification.store-logo.rejected.title");
+    String body = event.approved() ? Texts.of("notification.store-logo.approved.body", event.storeName())
+        : Texts.of("notification.store-logo.rejected.body", event.storeName(), event.reason());
     notifier.notify(event.ownerAccount(), Notifier.STORE_LOGO_REVIEWED, title, body,
         Map.of("storeId", event.storeId().toString()), clock.instant());
   }
 
   @EventListener
   void awaiting(PartnerAwaitingActivation event) {
-    admins.toHolders(PERMISSION, event.createdBy(), Notifier.ADMIN_PARTNER_PENDING, "شريك جديد بانتظار التفعيل",
+    admins.toHolders(PERMISSION, event.createdBy(), Notifier.ADMIN_PARTNER_PENDING,
+        Texts.of("notification.admin.partner-pending.title"),
         event.name(), Map.of("partnerId", event.partnerId().toString()), clock.instant());
   }
 }
