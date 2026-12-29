@@ -89,6 +89,8 @@ class _GroceryWhatsAppCardState extends State<GroceryWhatsAppCard> {
         content: SingleChildScrollView(
           child: Form(
             key: form,
+            // An error left by a save attempt goes as soon as the field is fixed.
+            autovalidateMode: AutovalidateMode.onUserInteractionIfError,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -303,6 +305,8 @@ Future<void> editGroceryWhatsAppPhone(
       title: const Text('رقم واتساب الأرشفة'),
       content: Form(
         key: form,
+        // An error left by a save attempt goes as soon as the field is fixed.
+        autovalidateMode: AutovalidateMode.onUserInteractionIfError,
         child: TextFormField(
           controller: controller,
           keyboardType: TextInputType.phone,

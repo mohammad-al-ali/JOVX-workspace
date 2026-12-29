@@ -16,11 +16,13 @@ typedef OpenWhatsApp = Future<bool> Function(Uri link);
 /// family member (owner decisions 2026-12-19): the gate sheet with one button,
 /// «احصل على البطاقة», which opens WhatsApp to the staff with the question
 /// typed. [family] picks the title, the sentence and the message; [feature] is
-/// the name of what was tapped, said to a visitor.
+/// the name of what was tapped, said to a visitor. A points store product opens
+/// the same sheet with its own [buttonLabel], «احصل عليه».
 Future<void> showGetCardSheet(
   BuildContext context, {
   required bool family,
   required String feature,
+  String? buttonLabel,
   CardContactRepository? repository,
   OpenWhatsApp? openWhatsApp,
 }) {
@@ -37,7 +39,7 @@ Future<void> showGetCardSheet(
     actions: [
       JovxGateAction(
         key: const Key('get-card-whatsapp'),
-        label: JovxGetCardStrings.button,
+        label: buttonLabel ?? JovxGetCardStrings.button,
         whatsapp: true,
         onPressed: (sheetContext) async {
           Navigator.of(sheetContext).pop();

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jovx_flutter_clean/core/app/jovx_controller.dart';
 import 'package:jovx_flutter_clean/core/localization/jovx_partner_auth_strings.dart';
 import 'package:jovx_flutter_clean/core/storage/session_store.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/data/partner_repository.dart';
@@ -86,6 +87,38 @@ void main() {
 
     expect(auth.calls, ['0911111111/048291']);
     expect(find.byType(PartnerShell), findsOneWidget);
+  });
+
+  testWidgets('opened from the app, a sign-in closes it and opens the partner area at the app root', (tester) async {
+    final app = JovxController();
+    addTearDown(app.dispose);
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => Navigator.push<void>(
+            context,
+            MaterialPageRoute(builder: (_) => PartnerLoginScreen(repository: repository, appController: app)),
+          ),
+          child: const Text('root'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('root'));
+    await tester.pumpAndSettle();
+    await submit(tester);
+
+    expect(app.partnerLoggedIn, isTrue);
+    expect(find.byType(PartnerLoginScreen), findsNothing);
+    expect(find.text('root'), findsOneWidget);
+  });
+
+  testWidgets('a forgotten PIN says who sets a new one', (tester) async {
+    await open(tester);
+    await tester.tap(find.byKey(const Key('partner-forgot-pin')));
+    await tester.pumpAndSettle();
+    expect(find.text(JovxPartnerAuthStrings.forgotPinBody), findsOneWidget);
   });
 
   testWidgets('input that cannot be a phone or a six-digit PIN is refused before any request', (tester) async {

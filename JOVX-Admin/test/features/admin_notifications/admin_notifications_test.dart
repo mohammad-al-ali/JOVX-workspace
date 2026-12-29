@@ -422,21 +422,6 @@ void main() {
       expect(messages.historyCalls, 2);
     });
 
-    testWidgets('the refresh button reloads the tab that is open', (tester) async {
-      final fake = _Fake();
-      final messages = _FakeMessages();
-      await openScreen(tester, fake: fake, messages: messages, canSend: true);
-      await tester.tap(find.byTooltip('تحديث'));
-      await tester.pumpAndSettle();
-      expect((fake.inboxCalls, messages.historyCalls), (2, 1));
-
-      await tester.tap(find.text('المرسَل'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('تحديث'));
-      await tester.pumpAndSettle();
-      expect((fake.inboxCalls, messages.historyCalls), (2, 2));
-    });
-
     testWidgets('a push arriving while the inbox is open loads the new notice', (tester) async {
       final fake = _Fake()..inboxValue = AdminInbox.empty;
       final incoming = ValueNotifier<int>(0);
@@ -564,7 +549,7 @@ void main() {
       final fake = _Fake();
       await tester.pumpWidget(_host(KindSwitchesScreen(repository: fake)));
       await tester.pumpAndSettle();
-      expect(find.text('رسالة دعم جديدة من عضو'), findsOneWidget);
+      expect(find.text('رسالة دعم جديدة'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('switch-ADMIN_SUPPORT_MESSAGE')));
       await tester.pumpAndSettle();
       final tile = tester.widget<SwitchListTile>(find.byKey(const ValueKey('switch-ADMIN_SUPPORT_MESSAGE')));

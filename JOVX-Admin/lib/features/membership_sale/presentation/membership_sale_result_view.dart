@@ -10,10 +10,14 @@ class MembershipSaleResultView extends StatelessWidget {
     super.key,
     required this.sold,
     required this.onDone,
+    this.sentRecoveryCode = true,
   });
 
   final SoldMembership sold;
   final VoidCallback onDone;
+
+  /// Whether the printed recovery code was typed at this sale.
+  final bool sentRecoveryCode;
 
   static const _strings = MembershipSaleStrings();
 
@@ -43,7 +47,7 @@ class MembershipSaleResultView extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Text(
-          _strings.soldNote,
+          _strings.soldNote(sentRecoveryCode: sentRecoveryCode),
           style: const TextStyle(color: AdminPalette.muted),
         ),
         const SizedBox(height: 24),

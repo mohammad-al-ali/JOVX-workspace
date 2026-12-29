@@ -49,7 +49,7 @@ abstract class MemberPointsBannerControllerClient {
 
   /// The promo banner of the points page and the points store
   ///
-  /// One banner for both pages, written by administration: title (up to 60 characters), one line of text (up to 140) and an optional image (imageUrl null when it has none; the picture is public and cacheable, its address changes whenever the picture changes). visible is false, with title, text and imageUrl null, when administration has not written it or has switched it off: the app then hides the place. There is no link; family members get the app's own fixed WhatsApp button.
+  /// One banner for both pages, written by administration: title (up to 60 characters), one line of text (up to 140) and an optional image (imageUrl null when it has none; the picture is public and cacheable, its address changes whenever the picture changes). visible is false, with title, text and imageUrl null, when administration has not written it, has switched it off, or shows it only to the other kind of account (card holders or family members): the app then hides the place. There is no link; family members get the app's own fixed WhatsApp button.
   @GET('/api/v1/member/points-banner')
   Future<MemberPointsBanner> memberPointsBanner({
     @Extras()

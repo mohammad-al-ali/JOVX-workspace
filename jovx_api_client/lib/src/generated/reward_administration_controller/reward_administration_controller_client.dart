@@ -359,6 +359,9 @@ abstract class RewardAdministrationControllerClient {
     Options? options,
     models.AdminRewardProductsVisibility? visibility,
 
+    /// Part of the product name, any letter case
+    String? search,
+
     /// 0 to 10000 (default 0)
     int? offset,
 
@@ -377,6 +380,7 @@ abstract class RewardAdministrationControllerClient {
       options: _options,
       queryParameters: <String, Object?>{
         if (visibility != null) "visibility": visibility.toJson(),
+        if (search != null) "search": search,
         if (offset != null) "offset": offset,
         if (limit != null) "limit": limit,
       },

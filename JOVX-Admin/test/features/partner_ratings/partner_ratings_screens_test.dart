@@ -219,11 +219,13 @@ void main() {
       expect(find.text(_strings.statusVisible), findsOneWidget);
     });
 
-    testWidgets('the filter chips narrow the list', (tester) async {
+    testWidgets('the filter narrows the list', (tester) async {
       repository.ratings = [fakeRating(1), fakeRating(2, hidden: true)];
       await mount(tester, const PartnerRatingsModerationScreen());
 
-      await tester.tap(find.widgetWithText(ChoiceChip, _strings.filterHidden));
+      await tester.tap(find.byKey(const Key('search-filter')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('rating-filter-hidden')));
       await tester.pumpAndSettle();
       expect(find.text(_strings.memberLine('Member 2')), findsOneWidget);
       expect(find.text(_strings.memberLine('Member 1')), findsNothing);
@@ -234,7 +236,9 @@ void main() {
       expect(find.text(_strings.emptyRatings), findsOneWidget);
 
       repository.listFailure = const PartnerRatingsFailure(PartnerRatingsFailureKind.network);
-      await tester.tap(find.widgetWithText(ChoiceChip, _strings.filterVisible));
+      await tester.tap(find.byKey(const Key('search-filter')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('rating-filter-visible')));
       await tester.pumpAndSettle();
       expect(find.text(_strings.failure(PartnerRatingsFailureKind.network)), findsOneWidget);
       expect(find.text(_strings.emptyRatings), findsNothing);

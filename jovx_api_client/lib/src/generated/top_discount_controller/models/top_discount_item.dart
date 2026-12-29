@@ -106,7 +106,7 @@ class const TopDiscountItem({
   static int? _read_points(Object? value) =>
       value == null ? null : value as int;
   static Object? _write_points(int? value) => value;
-  static Object? _extras(Map map, String _) => {
+  static Object? _extras(Map<Object?, Object?> map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,
   };

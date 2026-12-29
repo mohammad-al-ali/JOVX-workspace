@@ -1,3 +1,5 @@
+import '../localization/jovx_l10n.dart';
+
 /// JOVX money formatting. Amounts are whole Syrian pounds exactly as the API
 /// stores and returns them: no scaling is applied in either direction.
 class JovxCurrency {
@@ -59,8 +61,8 @@ class JovxCurrency {
     final abs = amount.abs();
     if (abs < 1000) return format(amount);
     if (abs < 1000000)
-      return '${_trim((amount / 1000).toStringAsFixed(decimals))} ألف';
-    return '${_trim((amount / 1000000).toStringAsFixed(decimals))} مليون';
+      return jovxL10n.currencyCompactThousand(_trim((amount / 1000).toStringAsFixed(decimals)));
+    return jovxL10n.currencyCompactMillion(_trim((amount / 1000000).toStringAsFixed(decimals)));
   }
 
   static String _group(int value) {

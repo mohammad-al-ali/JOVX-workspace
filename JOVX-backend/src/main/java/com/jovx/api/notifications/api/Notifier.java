@@ -62,6 +62,10 @@ public interface Notifier {
   String ADMIN_DELETION_REQUESTED = "ADMIN_DELETION_REQUESTED";
   /** Administration (member.manage): a member asked to renew the membership. data: requestId. */
   String ADMIN_RENEWAL_REQUESTED = "ADMIN_RENEWAL_REQUESTED";
+  /** Administration (wallet.manage): a partner asked for a wallet top-up. data: requestId. */
+  String ADMIN_TOPUP_REQUESTED = "ADMIN_TOPUP_REQUESTED";
+  /** Administration (wallet.manage): a partner asked to return wallet points. data: requestId. */
+  String ADMIN_REFUND_REQUESTED = "ADMIN_REFUND_REQUESTED";
 
   /** False when nothing was raised: the kind is switched off or the account is deleted. */
   boolean notify(UUID account, String kind, String title, String body, Map<String, String> data, Instant now);

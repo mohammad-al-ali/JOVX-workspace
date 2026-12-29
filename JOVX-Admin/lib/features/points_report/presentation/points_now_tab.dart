@@ -124,6 +124,7 @@ class _PointsNowTabState extends State<PointsNowTab> {
         if ((kind == null || holder.kind == kind) && holder.points.of(bucket) > 0) holder,
     ];
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(AdminSpace.md),
       children: [
         _total(),

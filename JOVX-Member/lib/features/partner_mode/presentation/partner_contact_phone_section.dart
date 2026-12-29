@@ -75,7 +75,7 @@ class _PartnerContactPhoneSectionState extends State<PartnerContactPhoneSection>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Row(
+              Row(
                 children: [
                   Icon(Icons.chat_outlined, size: 20, color: JovxColors.evergreen),
                   SizedBox(width: 6),
@@ -88,7 +88,7 @@ class _PartnerContactPhoneSectionState extends State<PartnerContactPhoneSection>
                 ],
               ),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 JovxPartnerContactPhoneStrings.explanation,
                 style: TextStyle(fontSize: 13, color: JovxColors.gray),
               ),
@@ -117,7 +117,7 @@ class _PartnerContactPhoneSectionState extends State<PartnerContactPhoneSection>
               key: const Key('partner-contact-phone-retry'),
               onPressed: controller.load,
               icon: const Icon(Icons.refresh),
-              label: const Text(JovxPartnerContactPhoneStrings.retry),
+              label: Text(JovxPartnerContactPhoneStrings.retry),
             ),
           ),
         ];
@@ -144,7 +144,7 @@ class _PartnerContactPhoneSectionState extends State<PartnerContactPhoneSection>
           textAlign: TextAlign.start,
           style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
         )
-      else ...const [
+      else ...[
         Text(
           JovxPartnerContactPhoneStrings.noneTitle,
           key: Key('partner-contact-phone-none'),
@@ -210,14 +210,14 @@ class _PartnerContactPhoneSectionState extends State<PartnerContactPhoneSection>
               onPressed: saving ? null : _save,
               child: saving
                   ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Text(JovxPartnerContactPhoneStrings.save),
+                  : Text(JovxPartnerContactPhoneStrings.save),
             ),
           ),
           const SizedBox(width: 8),
           TextButton(
             key: const Key('partner-contact-phone-cancel'),
             onPressed: saving ? null : _stopEditing,
-            child: const Text(JovxPartnerContactPhoneStrings.cancel),
+            child: Text(JovxPartnerContactPhoneStrings.cancel),
           ),
         ],
       ),
@@ -229,7 +229,7 @@ class _PartnerContactPhoneSectionState extends State<PartnerContactPhoneSection>
             onPressed: saving ? null : _clear,
             style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
             icon: const Icon(Icons.delete_outline),
-            label: const Text(JovxPartnerContactPhoneStrings.clear),
+            label: Text(JovxPartnerContactPhoneStrings.clear),
           ),
         ),
     ];

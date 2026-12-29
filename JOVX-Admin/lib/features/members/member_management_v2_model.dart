@@ -67,7 +67,6 @@ class MemberManagementV2Model {
     };
 
     final canMembers = capabilities.allows(AdminCapability.membersRead);
-    final canCards = capabilities.allows(AdminCapability.cardsRead);
     final canReview = capabilities.allows(AdminCapability.membershipReview);
     final totalMembers = canMembers ? i(stats['members']) : 0;
     final activeMembers = canMembers ? i(stats['active_members']) : 0;
@@ -88,13 +87,6 @@ class MemberManagementV2Model {
           count: totalMembers,
           attention: false,
           sortOrder: 2,
-        ),
-      if (canCards)
-        const MemberHubItem(
-          destination: AdminDestinationId.cards,
-          count: null,
-          attention: false,
-          sortOrder: 3,
         ),
     ]
       ..sort((left, right) {

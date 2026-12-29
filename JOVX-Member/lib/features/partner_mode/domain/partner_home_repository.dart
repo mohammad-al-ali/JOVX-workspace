@@ -8,14 +8,28 @@ abstract interface class PartnerHomeRepository {
   /// employee without that right).
   Future<PartnerWalletBalance?> wallet();
 
-  /// Sales, customers, points and best sellers for [days] (1, 7 or 30), Damascus time.
+  /// The figures, daily bars and best sellers of [days] (1, 7 or 30), Damascus time.
   Future<PartnerSalesSummary> summary({required int days});
 
-  /// The latest sales, newest first. Empty when the account may not read sales.
-  Future<List<PartnerSaleItem>> recentSales({int limit = 5});
+  /// One page of sales with their lines, newest first; [days] and [status] narrow the list.
+  Future<List<PartnerSaleItem>> sales({required int offset, required int limit, int? days, PartnerSaleStatus? status});
+}
 
-  /// One page of sales with their lines, newest first (the statistics page).
-  Future<List<PartnerSaleItem>> sales({required int offset, required int limit});
+enum PartnerSaleStatus { completed, cancelled }
+
+/// The completed sales of one Damascus day.
+final class PartnerDailySales {
+  const PartnerDailySales({required this.day, required this.sales, required this.net});
+  final DateTime day;
+  final int sales;
+  final int net;
+}
+
+final class PartnerTopProduct {
+  const PartnerTopProduct({required this.name, required this.quantity, required this.net});
+  final String name;
+  final int quantity;
+  final int net;
 }
 
 final class PartnerHomeHeader {
@@ -42,7 +56,8 @@ final class PartnerSalesSummary {
     required this.discount,
     required this.net,
     required this.points,
-    required this.topProducts,
+    this.daily = const <PartnerDailySales>[],
+    this.topProducts = const <PartnerTopProduct>[],
   });
   final int days;
   final int sales;
@@ -51,14 +66,10 @@ final class PartnerSalesSummary {
   final int discount;
   final int net;
   final int points;
-  final List<PartnerTopProduct> topProducts;
-}
 
-final class PartnerTopProduct {
-  const PartnerTopProduct({required this.name, required this.quantity, required this.net});
-  final String name;
-  final int quantity;
-  final int net;
+  /// Oldest first, one per day of the period; empty when the server does not send it.
+  final List<PartnerDailySales> daily;
+  final List<PartnerTopProduct> topProducts;
 }
 
 /// A sold line that asked for more than the stock the partner had counted. The sale went through

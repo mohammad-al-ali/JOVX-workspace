@@ -99,6 +99,8 @@ class _GrocerySetupDialogState extends State<GrocerySetupDialog> {
           child: SingleChildScrollView(
             child: Form(
               key: form,
+              // An error left by a save attempt goes as soon as the field is fixed.
+              autovalidateMode: AutovalidateMode.onUserInteractionIfError,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [

@@ -105,6 +105,8 @@ class _NoticeRow extends StatelessWidget {
     'ADMIN_PARTNER_PENDING' => Icons.storefront_outlined,
     'ADMIN_RENEWAL_REQUESTED' => Icons.autorenew_rounded,
     'ADMIN_SUPPORT_MESSAGE' => Icons.support_agent_outlined,
+    'ADMIN_TOPUP_REQUESTED' => Icons.account_balance_wallet_outlined,
+    'ADMIN_REFUND_REQUESTED' => Icons.assignment_return_outlined,
     'ADMIN_DELETION_REQUESTED' => Icons.person_remove_outlined,
     _ => Icons.notifications_none_rounded,
   };
@@ -121,28 +123,32 @@ class _NoticeRow extends StatelessWidget {
       ),
       title: Text(
         notice.title,
-        maxLines: 1,
+        maxLines: 2,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
           fontWeight: notice.read ? FontWeight.w500 : FontWeight.w800,
         ),
       ),
-      subtitle: Text(
-        notice.body.isEmpty ? _strings.kind(notice.kind) : notice.body,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text(
+            notice.body.isEmpty ? _strings.kind(notice.kind) : notice.body,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
           Text(
             _strings.relativeTime(notice.createdAt.toLocal(), now.toLocal()),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
           ),
+        ],
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
           if (!notice.read) ...[
-            const SizedBox(width: 8),
             Container(
               key: ValueKey('unread-dot-${notice.id}'),
               width: 8,
@@ -154,7 +160,7 @@ class _NoticeRow extends StatelessWidget {
             ),
           ],
           const SizedBox(width: 4),
-          Icon(Icons.chevron_left, color: scheme.onSurfaceVariant),
+          Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
         ],
       ),
       onTap: onTap,

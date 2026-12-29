@@ -2,6 +2,7 @@
 import 'package:geolocator/geolocator.dart';
 
 import '../../catalog/data/catalog_repository.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 enum PartnerSmartFilter {
   all,
@@ -40,8 +41,8 @@ PartnerOpenStatus partnerOpenStatus(
   final hours = partner.openingHours;
 
   if (hours.isEmpty) {
-    return const PartnerOpenStatus(
-      label: 'الدوام غير محدد',
+    return PartnerOpenStatus(
+      label: jovxL10n.partnerHoursUnknown,
       open: null,
     );
   }
@@ -62,17 +63,17 @@ PartnerOpenStatus partnerOpenStatus(
     final start = _minutes('${previous['open']}')!;
     final end = _minutes('${previous['close']}')!;
     if (end < start && minute < end) {
-      return const PartnerOpenStatus(label: 'مفتوح الآن', open: true);
+      return PartnerOpenStatus(label: jovxL10n.partnerOpenNow, open: true);
     }
   }
-  if (today is! Map) return const PartnerOpenStatus(label: 'الدوام غير محدد', open: null);
-  if (today['closed'] == true) return const PartnerOpenStatus(label: 'مغلق اليوم', open: false);
-  if (!valid(today)) return const PartnerOpenStatus(label: 'الدوام غير محدد', open: null);
+  if (today is! Map) return PartnerOpenStatus(label: jovxL10n.partnerHoursUnknown, open: null);
+  if (today['closed'] == true) return PartnerOpenStatus(label: jovxL10n.partnerClosedToday, open: false);
+  if (!valid(today)) return PartnerOpenStatus(label: jovxL10n.partnerHoursUnknown, open: null);
   final start = _minutes('${today['open']}')!;
   final end = _minutes('${today['close']}')!;
   final isOpen = (start == 0 && end == 1439) ||
       (end < start ? minute >= start : minute >= start && minute < end);
-  return PartnerOpenStatus(label: isOpen ? 'مفتوح الآن' : 'مغلق الآن', open: isOpen);
+  return PartnerOpenStatus(label: isOpen ? jovxL10n.partnerOpenNow : jovxL10n.partnerClosedNow, open: isOpen);
 }
 
 String normalizePartnerCategory(String value) {
@@ -131,7 +132,7 @@ List<PartnerSummary> partnerDiscoveryRows({
   final q = normalizePartnerSearch(query);
 
   var rows = source.where((partner) {
-    if (category != 'الكل' &&
+    if (category != jovxL10n.commonAll &&
         normalizePartnerCategory(partner.category) != normalizePartnerCategory(category)) {
       return false;
     }
@@ -228,10 +229,10 @@ Uri partnerDirectionsUri(String partnerName, PartnerBranch branch) {
 String partnerDistanceText(double km) {
   if (km < 1) {
     final meters = (km * 1000).round();
-    return '$meters م';
+    return jovxL10n.distanceMeters(meters);
   }
 
-  return '${km.toStringAsFixed(km < 10 ? 1 : 0)} كم';
+  return jovxL10n.distanceKilometers(km.toStringAsFixed(km < 10 ? 1 : 0));
 }
 
 String partnerProfileSubtitle(PartnerSummary partner) {
@@ -245,16 +246,16 @@ String partnerProfileSubtitle(PartnerSummary partner) {
   }
 
   return switch (partner.category.trim()) {
-    'الطعام' => 'مطاعم ومقاهٍ',
-    'الهواتف' => 'هواتف وتقنية',
-    'الصحة' => 'صحة وعناية',
-    'الجمال' => 'جمال وعناية',
-    'التعليم' => 'تعليم وتدريب',
-    'الترفيه' => 'ترفيه وتجارب',
-    'التسوق' => 'تسوق وخدمات مختارة',
-    'الخدمات' => 'خدمات',
+    'الطعام' => jovxL10n.partnerSubtitleFood,
+    'الهواتف' => jovxL10n.partnerSubtitlePhones,
+    'الصحة' => jovxL10n.partnerSubtitleHealth,
+    'الجمال' => jovxL10n.partnerSubtitleBeauty,
+    'التعليم' => jovxL10n.partnerSubtitleEducation,
+    'الترفيه' => jovxL10n.partnerSubtitleEntertainment,
+    'التسوق' => jovxL10n.partnerSubtitleShopping,
+    'الخدمات' => jovxL10n.partnerSubtitleServices,
     final value when value.isNotEmpty => value,
-    _ => 'شريك JOVX',
+    _ => jovxL10n.commonPartnerFallback,
   };
 }
 
@@ -276,12 +277,12 @@ String partnerOfferValueLabel(PartnerOffer offer) {
     return '${cash.group(1)}\$';
   }
 
-  return 'عرض';
+  return jovxL10n.partnerOfferFallbackValue;
 }
 
 String partnerOfferDisplayTitle(
   PartnerOffer offer, {
-  String fallback = 'على الفاتورة',
+  String? fallback,
 }) {
   return partnerCleanBenefitTitle(
     offer.name,
@@ -293,10 +294,11 @@ String partnerOfferDisplayTitle(
 String partnerCleanBenefitTitle(
   String raw, {
   required double discount,
-  String fallback = 'على الفاتورة',
+  String? fallback,
 }) {
   var text = _cleanText(raw);
-  if (text.isEmpty) return fallback;
+  final onEmpty = fallback ?? jovxL10n.partnerOfferOnInvoice;
+  if (text.isEmpty) return onEmpty;
 
   text = text.replaceFirst(
     RegExp(r'^خصم\s*', caseSensitive: false),
@@ -320,7 +322,7 @@ String partnerCleanBenefitTitle(
       .replaceFirst(RegExp(r'^[\-–—:،,.]+\s*'), '')
       .trim();
 
-  return text.isEmpty ? fallback : text;
+  return text.isEmpty ? onEmpty : text;
 }
 
 String _formatDiscount(double value) {

@@ -340,6 +340,7 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
                           icon: const Icon(Icons.close_rounded, size: 16),
                           style: IconButton.styleFrom(
                             backgroundColor: JovxColors.error,
+                            foregroundColor: Colors.white,
                             minimumSize: const Size.square(28),
                             padding: EdgeInsets.zero,
                           ),
@@ -361,7 +362,7 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
                       ),
                       child: _imageBusy
                           ? const Center(child: SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2)))
-                          : const Column(
+                          : Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Icon(Icons.add_photo_alternate_outlined, color: JovxColors.emerald),
@@ -414,7 +415,7 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
                     margin: const EdgeInsets.only(bottom: 14),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(color: JovxColors.warmSoft, borderRadius: BorderRadius.circular(JovxRadii.md)),
-                    child: const Text(JovxPartnerCatalogStrings.reviewNote, style: JovxTypography.body),
+                    child: Text(JovxPartnerCatalogStrings.reviewNote, style: JovxTypography.body),
                   ),
                 TextField(
                   key: const Key('product-name'),
@@ -495,8 +496,8 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
                   contentPadding: EdgeInsets.zero,
                   value: _tracked,
                   activeThumbColor: JovxColors.emerald,
-                  title: const Text(JovxPartnerCatalogStrings.trackStock),
-                  subtitle: const Text(JovxPartnerCatalogStrings.trackStockHelp),
+                  title: Text(JovxPartnerCatalogStrings.trackStock),
+                  subtitle: Text(JovxPartnerCatalogStrings.trackStockHelp),
                   onChanged: _busy ? null : (v) => setState(() => _tracked = v),
                 ),
                 if (_tracked) ...[

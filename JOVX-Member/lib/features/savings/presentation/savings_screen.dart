@@ -22,6 +22,7 @@ import 'savings_history_controller.dart';
 import 'widgets/savings_hero.dart';
 import 'widgets/savings_history_filters.dart';
 import 'widgets/savings_transaction_card.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 typedef _S = JovxSavingsHistoryStrings;
 
@@ -93,7 +94,7 @@ class _SavingsScreenState extends State<SavingsScreen> {
         if (snapshot == null) {
           error = controller.savingsError.isNotEmpty
               ? controller.savingsError
-              : 'تعذر تحميل التوفير.';
+              : jovxL10n.savingsLoadFailed;
         }
       } else {
         snapshot = await repository.load();
@@ -101,7 +102,7 @@ class _SavingsScreenState extends State<SavingsScreen> {
     } on JovxApiException catch (e) {
       error = savingsErrorText(e);
     } catch (_) {
-      error = 'تعذر تحميل التوفير.';
+      error = jovxL10n.savingsLoadFailed;
     } finally {
       loading = false;
       refreshing = false;
@@ -132,18 +133,11 @@ class _SavingsScreenState extends State<SavingsScreen> {
   @override
   Widget build(BuildContext context) {
     final data = snapshot;
-    // The page's own button, between the title and the bar's two icons.
-    final refreshButton = JovxBrandCircleButton(
-      tooltip: 'تحديث',
-      onPressed: refreshing ? null : _refreshAll,
-      child: const Icon(Icons.refresh),
-    );
     final daysRemaining =
         widget.controller?.member?.daysRemaining ?? data?.daysRemaining ?? 0;
     return Scaffold(
       body: JovxBarOverGreen(
-        title: 'تفاصيل التوفير',
-        actions: [refreshButton],
+        title: jovxL10n.savingsDetailsTitle,
         child: loading && data == null
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -255,7 +249,7 @@ class _SavingsScreenState extends State<SavingsScreen> {
               : TextButton(
                   key: const Key('savings-load-more'),
                   onPressed: history.loadMore,
-                  child: const Text(_S.loadMore),
+                  child: Text(_S.loadMore),
                 ),
         ),
     ];
@@ -283,7 +277,7 @@ class _SectionHeader extends StatelessWidget {
         ),
       ),
       const SizedBox(width: 9),
-      const Expanded(
+      Expanded(
         child: Text(
           _S.title,
           style: TextStyle(

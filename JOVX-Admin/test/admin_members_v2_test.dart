@@ -35,7 +35,6 @@ void main() {
         [
           AdminDestinationId.membershipRenewals,
           AdminDestinationId.members,
-          AdminDestinationId.cards,
         ],
       );
       expect(model.primaryItem, isNull);
@@ -54,7 +53,7 @@ void main() {
       expect(model.primaryItem, isNull);
       expect(
         model.items.map((item) => item.destination).toList(),
-        [AdminDestinationId.members, AdminDestinationId.cards],
+        [AdminDestinationId.members],
       );
       for (final item in model.items) {
         expect(AdminDestinationRegistry.canOpen(item.destination, capabilities), isTrue);

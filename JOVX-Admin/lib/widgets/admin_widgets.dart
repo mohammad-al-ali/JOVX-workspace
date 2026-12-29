@@ -62,33 +62,6 @@ class AdminStatusChip extends StatelessWidget {
   }
 }
 
-class AdminFilterStrip extends StatelessWidget {
-  final List<Widget> children;
-  final double spacing;
-
-  const AdminFilterStrip({
-    super.key,
-    required this.children,
-    this.spacing = 7,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var index = 0; index < children.length; index++) ...[
-            if (index > 0) SizedBox(width: spacing),
-            children[index],
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 class AdminSectionHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
@@ -238,13 +211,15 @@ void showAdminSnack(
 class AdminBrandPanel extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
+  final BorderRadius borderRadius;
   const AdminBrandPanel({super.key, required this.child,
-    this.padding = const EdgeInsets.all(22)});
+    this.padding = const EdgeInsets.all(22),
+    this.borderRadius = const BorderRadius.all(Radius.circular(AdminRadius.hero))});
 
   @override
   Widget build(BuildContext context) => Material(
     color: AdminPalette.forest,
-    borderRadius: BorderRadius.circular(AdminRadius.hero),
+    borderRadius: borderRadius,
     clipBehavior: Clip.antiAlias,
     child: Ink(
       decoration: const BoxDecoration(

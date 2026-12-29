@@ -11,7 +11,7 @@ import 'partner_home_controller.dart';
 
 /// The partner's account page: who is signed in, the owner's way into «متجري», and sign-out.
 class PartnerAccountScreen extends StatelessWidget {
-  const PartnerAccountScreen({super.key, required this.controller, required this.onSignOut, required this.signingOut, this.onOpenStore, this.onOpenStats, this.onOpenContactPhone, this.onOpenRatings, this.onOpenEmployees});
+  const PartnerAccountScreen({super.key, required this.controller, required this.onSignOut, required this.signingOut, this.onOpenStore, this.onOpenStats, this.onOpenContactPhone, this.onOpenRatings, this.onOpenEmployees, this.onChangePin, this.onOpenSupport, this.languageTile});
 
   final PartnerHomeController controller;
   final VoidCallback onSignOut;
@@ -28,10 +28,18 @@ class PartnerAccountScreen extends StatelessWidget {
   /// Employees and permissions; the owner only (the server refuses others).
   final VoidCallback? onOpenEmployees;
 
+  /// The owner's own PIN, and his conversations with administration; the owner only
+  /// (the server refuses others: an employee's PIN is the owner's to change).
+  final VoidCallback? onChangePin;
+  final VoidCallback? onOpenSupport;
+
+  /// The language row, when the app has a language to change.
+  final Widget? languageTile;
+
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: JovxColors.softWhite,
-    appBar: const JovxMemberBar(title: JovxPartnerHomeStrings.accountTitle),
+    appBar: JovxMemberBar(title: JovxPartnerHomeStrings.accountTitle),
     body: ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
@@ -89,9 +97,9 @@ class PartnerAccountScreen extends StatelessWidget {
                 child: ListTile(
                   key: const Key('partner-open-store'),
                   leading: const Icon(Icons.store_mall_directory_outlined, color: JovxColors.emerald),
-                  title: const Text(JovxPartnerStoreStrings.accountEntry),
-                  subtitle: const Text(JovxPartnerStoreStrings.accountEntrySubtitle),
-                  trailing: const Icon(Icons.chevron_left_rounded),
+                  title: Text(JovxPartnerStoreStrings.accountEntry),
+                  subtitle: Text(JovxPartnerStoreStrings.accountEntrySubtitle),
+                  trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: onOpenStore,
                 ),
               ),
@@ -108,9 +116,9 @@ class PartnerAccountScreen extends StatelessWidget {
                 child: ListTile(
                   key: const Key('partner-open-stats'),
                   leading: const Icon(Icons.bar_chart_rounded, color: JovxColors.emerald),
-                  title: const Text(JovxPartnerHomeStrings.statsTitle),
-                  subtitle: const Text(JovxPartnerHomeStrings.statsEntrySubtitle),
-                  trailing: const Icon(Icons.chevron_left_rounded),
+                  title: Text(JovxPartnerHomeStrings.statsTitle),
+                  subtitle: Text(JovxPartnerHomeStrings.statsEntrySubtitle),
+                  trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: onOpenStats,
                 ),
               ),
@@ -127,6 +135,26 @@ class PartnerAccountScreen extends StatelessWidget {
               const SizedBox(height: 12),
               _Entry(key: const Key('partner-open-ratings'), icon: Icons.star_outline_rounded, title: JovxPartnerHomeStrings.ratingsEntry, subtitle: JovxPartnerHomeStrings.ratingsEntrySubtitle, onTap: onOpenRatings),
             ],
+            if (onChangePin != null && (header?.owner ?? false)) ...[
+              const SizedBox(height: 12),
+              _Entry(key: const Key('partner-change-pin'), icon: Icons.lock_reset_rounded, title: JovxPartnerHomeStrings.pinEntry, subtitle: JovxPartnerHomeStrings.pinEntrySubtitle, onTap: onChangePin),
+            ],
+            if (onOpenSupport != null && (header?.owner ?? false)) ...[
+              const SizedBox(height: 12),
+              _Entry(key: const Key('partner-open-support'), icon: Icons.support_agent_rounded, title: JovxPartnerHomeStrings.supportEntry, subtitle: JovxPartnerHomeStrings.supportEntrySubtitle, onTap: onOpenSupport),
+            ],
+            if (languageTile != null) ...[
+              const SizedBox(height: 12),
+              Material(
+                color: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(JovxRadii.lg),
+                  side: const BorderSide(color: JovxColors.lightGray),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: languageTile,
+              ),
+            ],
             const SizedBox(height: 16),
             OutlinedButton.icon(
               key: const Key('partner-sign-out'),
@@ -134,7 +162,7 @@ class PartnerAccountScreen extends StatelessWidget {
               icon: signingOut
                   ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.logout_rounded),
-              label: const Text(JovxPartnerHomeStrings.signOut),
+              label: Text(JovxPartnerHomeStrings.signOut),
               style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), foregroundColor: JovxColors.error),
             ),
           ],
@@ -164,7 +192,7 @@ class _Entry extends StatelessWidget {
       leading: Icon(icon, color: JovxColors.emerald),
       title: Text(title),
       subtitle: Text(subtitle),
-      trailing: const Icon(Icons.chevron_left_rounded),
+      trailing: const Icon(Icons.chevron_right_rounded),
       onTap: onTap,
     ),
   );

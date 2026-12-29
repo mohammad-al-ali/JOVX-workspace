@@ -22,6 +22,8 @@ dependencies:
   flutter_local_notifications: ^22.3.0
   flutter_riverpod: ^3.5.0
   dio: ^5.11.1
+  jovx_scanner:
+    path: ../jovx_scanner
   jovx_image_upload:
     path: ../jovx_image_upload
   jovx_api_client:

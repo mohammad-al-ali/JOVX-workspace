@@ -39,17 +39,31 @@ class FakePartnerHome implements PartnerHomeRepository {
       discount: 100 * days,
       net: 900 * days,
       points: 20 * days,
+      daily: [
+        for (var i = days - 1; i >= 0; i--)
+          PartnerDailySales(day: DateTime(2026, 12, 20 - i), sales: i == 0 ? 3 : 0, net: i == 0 ? 900 : 0),
+      ],
       topProducts: const [PartnerTopProduct(name: 'قهوة', quantity: 4, net: 800)],
     );
   }
 
-  @override
-  Future<List<PartnerSaleItem>> recentSales({int limit = 5}) async => recent.skip(0).take(limit).toList();
+  /// The period and status of every page that was asked for.
+  final salesFilters = <(int?, PartnerSaleStatus?)>[];
 
+  /// The fake knows no dates: it filters by status only and records the period.
   @override
-  Future<List<PartnerSaleItem>> sales({required int offset, required int limit}) async {
+  Future<List<PartnerSaleItem>> sales({
+    required int offset,
+    required int limit,
+    int? days,
+    PartnerSaleStatus? status,
+  }) async {
     salesPageCalls++;
-    return recent.skip(offset).take(limit).toList();
+    salesFilters.add((days, status));
+    final matching = status == null
+        ? recent
+        : recent.where((s) => s.cancelled == (status == PartnerSaleStatus.cancelled)).toList();
+    return matching.skip(offset).take(limit).toList();
   }
 }
 

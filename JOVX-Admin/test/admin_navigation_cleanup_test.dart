@@ -216,7 +216,9 @@ void main() {
       tester,
       PartnersScreen(repository: RewardsWorkspaceFixture()),
     );
-    expect(find.text('إضافة شريك'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('search-tools')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('partner-add')), findsOneWidget);
     expect(find.text('هدايا الشركاء الشهرية'), findsNothing);
   });
 

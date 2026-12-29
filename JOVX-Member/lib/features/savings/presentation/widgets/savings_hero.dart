@@ -4,6 +4,7 @@ import '../../../../core/utils/jovx_currency.dart';
 import '../../../../core/widgets/jovx_brand_panel.dart';
 import '../../../../core/widgets/jovx_brand_stats.dart';
 import '../../domain/savings_models.dart';
+import '../../../../core/localization/jovx_l10n.dart';
 
 /// The green head of the savings page, in the Home card's style (owner
 /// decisions 2026-12-08 and 2026-12-13: edge to edge, the page's member bar
@@ -27,10 +28,10 @@ class SavingsHero extends StatelessWidget {
       children: [
         JovxBrandLabel(
           data.isFamily
-              ? 'توفيري أنا'
+              ? jovxL10n.savingsMineOnly
               : data.walletShared
-              ? 'إجمالي توفير العائلة'
-              : 'إجمالي توفيري',
+              ? jovxL10n.savingsFamilyTotal
+              : jovxL10n.savingsMyTotal,
         ),
         const SizedBox(height: 2),
         JovxBrandAmount(
@@ -45,12 +46,12 @@ class SavingsHero extends StatelessWidget {
             JovxBrandStat(
               icon: Icons.verified_outlined,
               value: JovxCurrency.formatNumber(data.summary.confirmedCount),
-              label: 'عمليات موفرة',
+              label: jovxL10n.savingsOperations,
             ),
             JovxBrandStat(
               icon: Icons.receipt_long_outlined,
               value: JovxCurrency.formatSyp(data.summary.grossTotalSyp),
-              label: 'قبل الخصم',
+              label: jovxL10n.savingsBeforeDiscount,
               ltrValue: true,
             ),
             JovxBrandStat(
@@ -58,7 +59,7 @@ class SavingsHero extends StatelessWidget {
               value: JovxCurrency.formatNumber(
                 daysRemaining < 0 ? 0 : daysRemaining,
               ),
-              label: 'يوم متبقٍ',
+              label: jovxL10n.commonDayLeft,
             ),
           ],
         ),

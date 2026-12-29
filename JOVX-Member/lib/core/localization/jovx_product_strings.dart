@@ -1,37 +1,39 @@
+import 'jovx_l10n.dart';
+
 /// Words of a partner's product: its details sheet and its page «احصل عليه»
 /// (Arabic, RTL).
 abstract final class JovxProductStrings {
   // The sheet's two buttons.
-  static const getIt = 'احصل عليه';
-  static const showStore = 'عرض المتجر';
+  static String get getIt => jovxL10n.productGetIt;
+  static String get showStore => jovxL10n.productShowStore;
 
   /// «توفّر 100 ل.س»; [amount] is the money text.
-  static String youSave(String amount) => 'توفّر $amount';
+  static String youSave(String amount) => jovxL10n.productYouSave(amount);
 
   /// «وتكسب 80 نقطة»; [points] is the formatted number.
-  static String youEarn(String points) => 'وتكسب $points نقطة';
+  static String youEarn(String points) => jovxL10n.productYouEarn(points);
 
   /// The snack when «عرض المتجر» opened nothing: the store was not found, or
   /// the network failed.
-  static const storeOpenFailed =
-      'تعذر فتح صفحة المتجر. تحقق من الاتصال ثم أعد المحاولة.';
+  static String get storeOpenFailed =>
+      jovxL10n.productStoreOpenFailed;
 
   // The product's page.
-  static const pageTitle = 'تفاصيل المنتج';
-  static const outOfStock = 'غير متوفر حالياً';
+  static String get pageTitle => jovxL10n.productPageTitle;
+  static String get outOfStock => jovxL10n.productOutOfStock;
 
   /// Reads «صورة 2 من 3» for a picture of the product.
   static String pictureOf(int position, int total) =>
-      'صورة $position من $total';
+      jovxL10n.productPictureOf(position, total);
 
   /// The title over the product's own words.
-  static const about = 'عن المنتج';
+  static String get about => jovxL10n.productAbout;
 
   // The place section.
-  static const whereToGetIt = 'أين تحصل عليه';
-  static const placeLoading = 'نحمّل عنوان المتجر';
-  static const placeNoAddress = 'عنوان المتجر غير مضاف بعد.';
-  static const placeFailedTitle = 'تعذر تحميل عنوان المتجر';
-  static const placeFailedMessage = 'تحقق من الاتصال ثم أعد المحاولة.';
-  static const launchFailed = 'تعذر فتح الرابط على هذا الجهاز.';
+  static String get whereToGetIt => jovxL10n.productWhereToGetIt;
+  static String get placeLoading => jovxL10n.productPlaceLoading;
+  static String get placeNoAddress => jovxL10n.productPlaceNoAddress;
+  static String get placeFailedTitle => jovxL10n.productPlaceFailedTitle;
+  static String get placeFailedMessage => jovxL10n.productPlaceFailedMessage;
+  static String get launchFailed => jovxL10n.productLaunchFailed;
 }

@@ -46,7 +46,7 @@ class _CardActivationScreenState extends State<CardActivationScreen> {
         },
         child: Scaffold(
           appBar: AppBar(
-            title: const FittedBox(
+            title: FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(JovxCardClaimStrings.title),
             ),

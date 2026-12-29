@@ -72,8 +72,9 @@ void main() {
     expect(c.countRows(CommerceTaskSource.renewals), 1);
     await c.afterVisit(AdminDestinationId.membershipRenewals);
     expect(renewals.lists, 2);
-    await c.afterVisit(AdminDestinationId.cards);
-    expect(renewals.lists, 2);
+    await c.afterVisit(AdminDestinationId.members);
+    // Renewals are reviewed from the members screen too.
+    expect(renewals.lists, 3);
     expect(repo.calls, isEmpty);
   });
 }

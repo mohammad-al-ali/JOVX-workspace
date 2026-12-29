@@ -106,10 +106,13 @@ public class MembershipAdminService {
   // ---- sale and renewal ----
 
   public MembershipTermResult sell(UUID actor, UUID sid, SellMembershipRequest r) {
-    // The code printed with the card. Hashing is slow, so it happens before any lock or connection is held.
+    // The code printed with the card, when the seller typed it; without it the claim issues one.
+    // Hashing is slow, so it happens before any lock or connection is held.
+    final boolean typed = r.recoveryCode() != null && !r.recoveryCode().isBlank();
     final PrintedRecoveryCode recovery;
-    try { recovery = accounts.printedRecoveryCode(r.recoveryCode()); }
+    try { recovery = typed ? accounts.printedRecoveryCode(r.recoveryCode()) : null; }
     catch (MemberAccounts.InvalidRecoveryCode ex) { throw fail(Kind.INVALID, "INVALID_RECOVERY_CODE"); }
+    final PaymentRequest paid = r.payment() == null ? new PaymentRequest(PaymentMethod.CASH, null) : r.payment();
     return tx.execute(s -> {
       access.require(actor, sid, PERMISSION);
       String code = Terms.cardCode(r.cardCode());
@@ -120,10 +123,10 @@ public class MembershipAdminService {
       if (replay.isPresent()) {
         var p = replay.get();
         boolean same = p.kind() == PaymentKind.SALE && p.planId().equals(r.planId())
-            && p.method() == r.payment().method()
+            && p.method() == paid.method()
             && repository.cardOf(p.member()).map(c -> c.code().equals(code)).orElse(false)
             && accounts.phoneMatches(p.member(), r.phone())
-            && accounts.recoveryCodeMatches(p.member(), r.recoveryCode());
+            && (!typed || accounts.recoveryCodeMatches(p.member(), r.recoveryCode()));
         if (!same) throw fail(Kind.CONFLICT, "REQUEST_ID_REUSED");
         return replayed(p, PaymentKind.SALE);
       }
@@ -141,7 +144,7 @@ public class MembershipAdminService {
       String number = Terms.memberNumber(Long.parseLong(repository.nextMemberNumberValue()));
       repository.insertMember(new Member(member, number, plan.id(), now, expires), actor, now);
       repository.assignCard(card.id(), member, now);
-      var payment = payment(r.requestId(), member, plan, PaymentKind.SALE, r.payment(), null, expires, actor, now);
+      var payment = payment(r.requestId(), member, plan, PaymentKind.SALE, paid, null, expires, actor, now);
       repository.insertPayment(payment);
       repository.event(member, actor, "MEMBERSHIP_SOLD", now);
       notices.sold(member, plan.name(), expires, now);
@@ -224,14 +227,17 @@ public class MembershipAdminService {
 
   // ---- reads ----
 
-  public List<MemberSummary> search(UUID actor, UUID sid, String query) {
+  public List<MemberSummary> search(UUID actor, UUID sid, String query, MemberFilter filter) {
     return tx.execute(s -> {
       access.require(actor, sid, PERMISSION);
+      Instant now = clock.instant();
       List<Member> found;
-      if (query == null || query.isBlank()) found = repository.recentMembers(50);
+      if (query == null || query.isBlank()) found = repository.recentMembers(filter, now, 50);
       else {
-        var byNumber = repository.membersByNumber(query.strip(), 50);
-        var byAccount = repository.members(directory.search("MEMBER", query, 50));
+        var byNumber = repository.membersByNumber(query.strip(), filter, now, 50);
+        // Name and phone matches are filtered after the account search, so a filtered search reads more of them.
+        var byAccount = repository.members(
+            directory.search("MEMBER", query, filter == null ? 50 : 100), filter, now);
         var merged = new LinkedHashMap<UUID, Member>();
         for (var m : byNumber) merged.put(m.accountId(), m);
         for (var m : byAccount) merged.putIfAbsent(m.accountId(), m);
@@ -241,7 +247,6 @@ public class MembershipAdminService {
       var people = directory.summaries(ids);
       var cards = repository.cardsOf(ids);
       var plans = planNames();
-      Instant now = clock.instant();
       return found.stream().map(m -> {
         var who = people.get(m.accountId());
         var card = cards.get(m.accountId());

@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_l10n.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -25,7 +26,7 @@ class NotificationsScreen extends StatefulWidget {
   final JovxController? controller;
 
   /// The partner's inbox: the partner's session and client, a back button, and a tapped
-  /// notification opens its text (a partner has no destination page to go to).
+  /// notification opens its text, or the conversation when administration answered him.
   final bool partner;
 
   /// Told the unread total whenever it is known, so a bell outside can show it.
@@ -254,17 +255,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               style: TextButton.styleFrom(foregroundColor: JovxColors.evergreen),
               child: markingAll
                   ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Text(JovxNotificationsStrings.readAll, style: TextStyle(fontWeight: FontWeight.w600)),
+                  : Text(JovxNotificationsStrings.readAll, style: TextStyle(fontWeight: FontWeight.w600)),
             ),
-          IconButton(
-            key: const Key('notifications-refresh'),
-            tooltip: JovxNotificationsStrings.refreshTooltip,
-            color: JovxColors.evergreen,
-            onPressed: refreshing || loading ? null : () => load(refresh: true),
-            icon: refreshing
-                ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.refresh_rounded),
-          ),
         ],
       ),
       body: loading && data == null
@@ -345,14 +337,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       if (widget.partner) {
         // The row stops spinning while the text is open.
         setState(() => busyId = '');
+        if (item.actionType == 'support') {
+          await Navigator.of(context).push<void>(
+            MaterialPageRoute(builder: (_) => partnerSupportPage(item.actionValue)),
+          );
+          return;
+        }
         await showDialog<void>(
           context: context,
           builder: (ctx) => Directionality(
-            textDirection: TextDirection.rtl,
+            textDirection: jovxTextDirection,
             child: AlertDialog(
               title: Text(item.title),
               content: SingleChildScrollView(child: Text(item.body)),
-              actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text(JovxNotificationsStrings.close))],
+              actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(JovxNotificationsStrings.close))],
             ),
           ),
         );

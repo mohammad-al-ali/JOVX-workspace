@@ -11,15 +11,7 @@ SellMembershipRequest _$SellMembershipRequestFromJson(
 ) {
   $checkKeys(
     json,
-    requiredKeys: const [
-      'requestId',
-      'name',
-      'phone',
-      'cardCode',
-      'recoveryCode',
-      'planId',
-      'payment',
-    ],
+    requiredKeys: const ['requestId', 'name', 'phone', 'cardCode', 'planId'],
     disallowNullValues: const [
       'requestId',
       'name',
@@ -35,9 +27,11 @@ SellMembershipRequest _$SellMembershipRequestFromJson(
     name: json['name'] as String,
     phone: json['phone'] as String,
     cardCode: json['cardCode'] as String,
-    recoveryCode: json['recoveryCode'] as String,
+    recoveryCode: json['recoveryCode'] as String?,
     planId: json['planId'] as String,
-    payment: PaymentRequest.fromJson(json['payment'] as Map<String, dynamic>),
+    payment: json['payment'] == null
+        ? null
+        : PaymentRequest.fromJson(json['payment'] as Map<String, dynamic>),
     additionalProperties:
         SellMembershipRequest._extras(json, 'additionalProperties') == null
         ? const {}
@@ -54,7 +48,7 @@ Map<String, dynamic> _$SellMembershipRequestToJson(
   'name': instance.name,
   'phone': instance.phone,
   'cardCode': instance.cardCode,
-  'recoveryCode': instance.recoveryCode,
+  'recoveryCode': ?instance.recoveryCode,
   'planId': instance.planId,
-  'payment': instance.payment.toJson(),
+  'payment': ?instance.payment?.toJson(),
 };

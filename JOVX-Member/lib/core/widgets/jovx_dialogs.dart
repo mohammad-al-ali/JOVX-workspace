@@ -4,6 +4,7 @@ import '../design/jovx_button_styles.dart';
 import '../design/jovx_colors.dart';
 import '../design/jovx_spacing.dart';
 import '../design/jovx_typography.dart';
+import '../localization/jovx_l10n.dart';
 
 const _contentWidth = 320.0;
 
@@ -19,8 +20,8 @@ Future<bool> showJovxConfirm(
   BuildContext context, {
   required String title,
   required String body,
-  String confirmText = 'تأكيد',
-  String cancelText = 'رجوع',
+  String? confirmText,
+  String? cancelText,
   IconData? icon,
   bool destructive = false,
 }) async {
@@ -50,14 +51,14 @@ Future<bool> showJovxConfirm(
           cancel: OutlinedButton(
             onPressed: () => Navigator.pop(dialogContext, false),
             style: JovxButtonStyles.secondary,
-            child: Text(cancelText, textAlign: TextAlign.center),
+            child: Text(cancelText ?? jovxL10n.commonBack, textAlign: TextAlign.center),
           ),
           confirm: FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             style: destructive
                 ? JovxButtonStyles.destructive
                 : JovxButtonStyles.primary,
-            child: Text(confirmText, textAlign: TextAlign.center),
+            child: Text(confirmText ?? jovxL10n.commonConfirm, textAlign: TextAlign.center),
           ),
         ),
       ],

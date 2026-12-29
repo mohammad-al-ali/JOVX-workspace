@@ -52,14 +52,14 @@ class _ForgotPinDialogState extends State<ForgotPinDialog> {
         builder: (context, _) {
           final busy = controller.busy;
           return AlertDialog(
-            title: const Text(JovxSecurityStrings.forgotTitle),
+            title: Text(JovxSecurityStrings.forgotTitle),
             content: Form(
               key: _form,
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text(JovxSecurityStrings.forgotIntro),
+                    Text(JovxSecurityStrings.forgotIntro),
                     const SizedBox(height: 14),
                     TextFormField(
                       key: const Key('forgot-recovery-code'),
@@ -74,7 +74,7 @@ class _ForgotPinDialogState extends State<ForgotPinDialog> {
                       textDirection: TextDirection.ltr,
                       textInputAction: TextInputAction.next,
                       inputFormatters: [LengthLimitingTextInputFormatter(64)],
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: JovxSecurityStrings.recoveryCode,
                         hintText: JovxSecurityStrings.recoveryCodeHint,
                         hintTextDirection: TextDirection.ltr,
@@ -112,7 +112,7 @@ class _ForgotPinDialogState extends State<ForgotPinDialog> {
             actions: [
               TextButton(
                 onPressed: busy ? null : () => Navigator.of(context).pop(false),
-                child: const Text(JovxSecurityStrings.cancel),
+                child: Text(JovxSecurityStrings.cancel),
               ),
               FilledButton(
                 key: const Key('forgot-submit'),
@@ -122,7 +122,7 @@ class _ForgotPinDialogState extends State<ForgotPinDialog> {
                         dimension: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text(JovxSecurityStrings.resetAction),
+                    : Text(JovxSecurityStrings.resetAction),
               ),
             ],
           );

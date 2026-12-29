@@ -22,8 +22,8 @@ enum AdFilter {
   };
 }
 
-/// The ads screen (design 1, owner choice 2026-12-04): the three place
-/// switches on top, then the campaigns with a filter.
+/// The ads screen: the place switches and the campaigns, searched by title
+/// and filtered by phase.
 class SponsoredAdsAdminController extends ChangeNotifier {
   final SponsoredAdsAdminRepository repository;
   final DateTime Function() clock;
@@ -38,6 +38,9 @@ class SponsoredAdsAdminController extends ChangeNotifier {
   final Map<String, AdStats> stats = {};
   final Set<AdPlace> switching = {};
   AdFilter filter = AdFilter.all;
+
+  /// Part of a campaign title; every campaign is already loaded.
+  String search = '';
   bool loading = false;
   bool failed = false;
   bool _disposed = false;
@@ -48,7 +51,9 @@ class SponsoredAdsAdminController extends ChangeNotifier {
     final now = clock();
     return [
       for (final campaign in _campaigns)
-        if (filter.matches(campaign.phaseAt(now))) campaign,
+        if (filter.matches(campaign.phaseAt(now)) &&
+            campaign.title.toLowerCase().contains(search.trim().toLowerCase()))
+          campaign,
     ];
   }
 
@@ -95,6 +100,11 @@ class SponsoredAdsAdminController extends ChangeNotifier {
         }
       }),
     );
+    _notify();
+  }
+
+  void setSearch(String value) {
+    search = value;
     _notify();
   }
 

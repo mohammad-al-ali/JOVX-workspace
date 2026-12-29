@@ -5,7 +5,6 @@ import 'wallet_list_controller.dart';
 /// Arabic texts of the partner wallet screens (admin is Arabic-only, no
 /// localization layer).
 abstract final class PartnerWalletStrings {
-  static const refresh = 'تحديث';
   static const back = 'رجوع';
   static const unnamedPartner = 'شريك بدون اسم';
 
@@ -120,6 +119,11 @@ abstract final class PartnerWalletStrings {
 
   // The wallets list.
   static const listTitle = 'أرصدة محافظ الشركاء';
+  static const search = 'ابحث عن شريك';
+  static const clearSearch = 'مسح البحث';
+  static const filterTooltip = 'تصفية';
+  static const filterTitle = 'تصفية المحافظ';
+  static const noMatch = 'لا يوجد شريك بهذا الاسم.';
   static const stoppedNote =
       'حساب الشريك المتوقف يحتفظ برصيده، ولا تُشحن محفظته حتى يُفعَّل من جديد.';
   static const lowNote = 'محافظ رصيدها أقل من حد تنبيه الرصيد المنخفض.';

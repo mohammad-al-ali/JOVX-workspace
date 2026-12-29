@@ -92,6 +92,8 @@ class _StoreEditFormState extends State<StoreEditForm> {
     const gap = SizedBox(height: AdminSpace.sm);
     return Form(
       key: widget.formKey,
+      // An error left by a save attempt goes as soon as the field is fixed.
+      autovalidateMode: AutovalidateMode.onUserInteractionIfError,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

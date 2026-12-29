@@ -23,6 +23,7 @@ import 'models/card_stock.dart' as models show CardStock;
 import 'models/cards_status.dart' as models show CardsStatus;
 import 'models/member_detail.dart' show MemberDetail;
 import 'models/member_summary.dart' as models show MemberSummary;
+import 'models/members_filter.dart' as models show MembersFilter;
 import 'models/membership_term_result.dart' show MembershipTermResult;
 import 'models/plan_request.dart' show PlanRequest;
 import 'models/plan_view.dart' show PlanView;
@@ -247,6 +248,10 @@ abstract class MembershipAdminControllerClient {
     Options? options,
     @Body() required PlanRequest body,
   });
+
+  /// List or search members
+  ///
+  /// q matches a name, phone or member number; without it the newest members are listed. filter looks at every member, not only the newest, and returns the newest matches.
   Future<List<models.MemberSummary>> members({
     Map<String, Object?> extra = const {
       "openapi.servers": [
@@ -262,6 +267,7 @@ abstract class MembershipAdminControllerClient {
     CancelToken? cancelToken,
     Options? options,
     String? q,
+    models.MembersFilter? filter,
   }) async {
     final _options = (options ?? Options()).copyWith(
       method: "GET",
@@ -273,7 +279,10 @@ abstract class MembershipAdminControllerClient {
     final response = await _transport.request<dynamic>(
       "/api/v1/admin/members",
       options: _options,
-      queryParameters: <String, Object?>{if (q != null) "q": q},
+      queryParameters: <String, Object?>{
+        if (q != null) "q": q,
+        if (filter != null) "filter": filter.toJson(),
+      },
       cancelToken: cancelToken,
     );
     return (response.data as List<Object?>)
@@ -322,7 +331,7 @@ abstract class MembershipAdminControllerClient {
 
   /// Sell a membership with a printed card
   ///
-  /// The seller types the recovery code printed with the card; the member later resets a forgotten PIN with it. Only a hash is stored, so it cannot be read back. A retry with the same requestId returns the first sale. 400 INVALID_CARD_CODE, INVALID_RECOVERY_CODE or INVALID_REQUEST; 404 PLAN_NOT_FOUND; 409 CARD_NOT_AVAILABLE, PHONE_ALREADY_REGISTERED, PLAN_INACTIVE or REQUEST_ID_REUSED (the same requestId with other details, the recovery code included).
+  /// The seller may type the recovery code printed with the card; the member later resets a forgotten PIN with it. Only a hash is stored, so it cannot be read back. Without it the member is given a code at activation. Without payment the sale is recorded as cash. A retry with the same requestId returns the first sale. 400 INVALID_CARD_CODE, INVALID_RECOVERY_CODE or INVALID_REQUEST; 404 PLAN_NOT_FOUND; 409 CARD_NOT_AVAILABLE, PHONE_ALREADY_REGISTERED, PLAN_INACTIVE or REQUEST_ID_REUSED (the same requestId with other details, the recovery code included).
   @POST('/api/v1/admin/members')
   @Headers({'Content-Type': 'application/json'})
   Future<MembershipTermResult> sell1({

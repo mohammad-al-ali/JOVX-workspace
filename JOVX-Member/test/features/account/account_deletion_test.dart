@@ -98,7 +98,7 @@ void main() {
       fail('expected a failure');
     } on JovxApiException catch (error) {
       expect(error.code, 'CURRENT_PIN_INCORRECT');
-      expect(accountErrorText(error), 'رمز PIN الحالي غير صحيح.');
+      expect(accountErrorText(error), 'الرمز السري الحالي غير صحيح.');
     }
   });
 }

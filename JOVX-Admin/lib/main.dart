@@ -94,6 +94,9 @@ class _AdminRootState extends ConsumerState<AdminRoot> {
     bootstrap();
   }
 
+  /// The session is really over: sign-in shows at once, not the «could not check» page.
+  bool sessionEnded = false;
+
   /// The Spring server could not refresh the session: back to sign-in.
   void _sessionExpired() {
     if (!mounted || login == null) return;
@@ -102,11 +105,13 @@ class _AdminRootState extends ConsumerState<AdminRoot> {
     setState(() {
       login = null;
       loading = false;
+      sessionEnded = true;
       error = 'انتهت جلسة الإدارة. سجّل الدخول من جديد.';
     });
   }
 
   Future<void> bootstrap() async {
+    sessionEnded = false;
     final epoch = ++authEpoch;
     if (mounted)
       setState(() {
@@ -205,7 +210,7 @@ class _AdminRootState extends ConsumerState<AdminRoot> {
         ),
       );
     }
-    if (login == null && error.isNotEmpty) {
+    if (login == null && error.isNotEmpty && !sessionEnded) {
       return Scaffold(
         body: SafeArea(
           child: Center(

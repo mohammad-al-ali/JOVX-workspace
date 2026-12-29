@@ -169,11 +169,27 @@ class FakePointsStore implements PointsStoreRepository {
   }
 
   @override
-  Future<PointsStorePage<RewardProduct>> products({int offset = 0}) async {
-    calls.add('products $offset');
+  Future<PointsStorePage<RewardProduct>> products({
+    String search = '',
+    RewardVisibility? visibility,
+    int offset = 0,
+  }) async {
+    final asked = [
+      if (search.isNotEmpty) search,
+      if (visibility != null) visibility.name,
+    ];
+    calls.add(['products', ...asked, '$offset'].join(' '));
     if (refuseListing != null) throw PointsStoreException(refuseListing!);
-    final rest = products_.skip(offset).take(2).toList();
-    return PointsStorePage(items: rest, total: products_.length);
+    final found = [
+      for (final p in products_)
+        if (p.name.contains(search) &&
+            (visibility == null || p.visibility == visibility))
+          p,
+    ];
+    return PointsStorePage(
+      items: found.skip(offset).take(2).toList(),
+      total: found.length,
+    );
   }
 
   @override

@@ -14,7 +14,7 @@ const double _adRadius = 16;
 /// The scratch, daily prizes and "my rewards" pages behind it were removed
 /// (owner, 2026-12-14) until they are rebuilt on Spring.
 class DailyRewardHomeCard extends StatelessWidget {
-  static const comingSoonMessage = JovxDailyRewardStrings.comingSoon;
+  static String get comingSoonMessage => JovxDailyRewardStrings.comingSoon;
 
   const DailyRewardHomeCard({super.key, this.onVisitorTap});
 

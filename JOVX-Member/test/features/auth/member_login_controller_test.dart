@@ -279,7 +279,7 @@ void main() {
     await controller.setAppLanguage(JovxAppLanguage.ar);
     auth.next = const LoginFailure(LoginFailureReason.invalidCredentials);
     await controller.login('JVX-000042', '000000');
-    expect(controller.error, 'رقم العضوية أو الهاتف أو PIN غير صحيح.');
+    expect(controller.error, 'رقم العضوية أو الهاتف أو الرمز السري غير صحيح.');
   });
 
   test('logout ends the server session before the tokens are deleted', () async {
@@ -545,14 +545,15 @@ void main() {
       expect(controller.appLanguage, JovxAppLanguage.ar);
     });
 
-    test('a language the member picked in the app is kept', () async {
+    test('a language picked before it was withdrawn falls back to Arabic, and stays saved', () async {
       final dispatcher = TestWidgetsFlutterBinding.instance.platformDispatcher;
       dispatcher.localeTestValue = const Locale('ar');
       addTearDown(dispatcher.clearLocaleTestValue);
       SharedPreferences.setMockInitialValues({'jovx_app_language': 'en'});
 
       await controller.boot();
-      expect(controller.appLanguage, JovxAppLanguage.en);
+      expect(controller.appLanguage, JovxAppLanguage.ar);
+      expect((await SharedPreferences.getInstance()).getString('jovx_app_language'), 'en');
     });
 
     test('a stored Spring session survives boot', () async {

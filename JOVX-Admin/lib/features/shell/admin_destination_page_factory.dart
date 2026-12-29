@@ -11,9 +11,10 @@ import '../sponsored_ads/presentation/sponsored_ads_admin_screen.dart';
 import '../audit/audit_screen.dart';
 import '../daily_rewards/daily_rewards_admin_screen.dart';
 import '../grocery/grocery_admin_screen.dart';
-import '../cards/cards_screen.dart';
 import '../members/members_screen.dart';
 import '../admin_notifications/presentation/admin_notifications_screen.dart';
+import '../partner_wallets/domain/partner_wallets.dart';
+import '../partner_wallets/presentation/wallet_requests_screen.dart';
 import '../partners/partners_screen.dart';
 import '../product_review/presentation/product_review_screen.dart';
 import '../points/points_control_screen.dart';
@@ -94,13 +95,6 @@ class AdminDestinationPageFactory {
             canReview: capabilities.allows(AdminCapability.membershipReview),
           ),
         );
-      case AdminDestinationId.cards:
-        return _framed(
-          AdminDestinationRegistry.titleOf(intent.destination),
-          CardsScreen(
-            canWrite: capabilities.allows(AdminCapability.cardsWrite),
-          ),
-        );
       case AdminDestinationId.membershipRenewals:
         return const RenewalReviewScreen();
       case AdminDestinationId.partners:
@@ -114,6 +108,10 @@ class AdminDestinationPageFactory {
                 : '',
           ),
         );
+      case AdminDestinationId.walletTopups:
+        return const WalletRequestsScreen(kind: WalletRequestKind.topup);
+      case AdminDestinationId.walletRefunds:
+        return const WalletRequestsScreen(kind: WalletRequestKind.refund);
       case AdminDestinationId.storeProducts:
         return _framed(
           'منتجات $storeTitle',
@@ -158,7 +156,11 @@ class AdminDestinationPageFactory {
         final rewardedOnly = intent.payload['rewarded_only'] == true;
         // Member app ads run on the Spring server; "watch and earn" videos
         // stay on the legacy screen until they migrate.
-        if (!rewardedOnly) return const SponsoredAdsAdminScreen();
+        // The screen has no bar of its own (the commerce hub gives it one there),
+        // so a page opened from a shortcut needs the title and the way back.
+        if (!rewardedOnly) {
+          return _framed(AdminDestinationRegistry.titleOf(intent.destination), const SponsoredAdsAdminScreen());
+        }
         return AdminRewardsFocus(
           child: AdsAdminScreen(repository: repository, role: role, rewardedOnly: true),
         );

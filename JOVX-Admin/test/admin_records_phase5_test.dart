@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jovx_admin_flutter/core/access/admin_capabilities.dart';
 import 'package:jovx_admin_flutter/core/network/admin_api.dart';
 import 'package:jovx_admin_flutter/features/records/record_register_screen.dart';
 import 'package:jovx_admin_flutter/features/records/records_model.dart';
@@ -251,12 +250,12 @@ void main() {
           kind: RecordKind.transactions,
         ),
       );
-      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.tap(find.byKey(const Key('search-filter')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('بلا تاريخ').last);
+      await tester.tap(find.byKey(const ValueKey('filter-1-undated')));
       await tester.pumpAndSettle();
       expect(key.currentState!.visible.single['id'], 'TX-date');
-      await tester.tap(find.text('مسح البحث والتصفية'));
+      tester.widget<InputChip>(find.byType(InputChip)).onDeleted!();
       await tester.pumpAndSettle();
       expect(key.currentState!.visible, hasLength(4));
       expect(repo.calls, ['transactions']);
@@ -281,7 +280,13 @@ void main() {
       await tester.tap(title);
       await tester.pumpAndSettle();
       expect(find.text('تفاصيل السجل'), findsOneWidget);
-      expect(find.text('TX-13'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('record-details')),
+          matching: find.text('TX-13'),
+        ),
+        findsOneWidget,
+      );
       await tester.scrollUntilVisible(
         find.text('إدخال مكرر'),
         180,

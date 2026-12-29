@@ -4,19 +4,17 @@ import '../domain/membership_sale.dart';
 final class MembershipSaleStrings {
   const MembershipSaleStrings();
 
-  String get entry => 'بيع عضوية ببطاقة مطبوعة';
   String get title => 'بيع عضوية';
   String get name => 'اسم العضو';
   String get phone => 'رقم الهاتف';
+  String get phoneHelp => 'رقم سوري، أو مع رمز الدولة.';
   String get cardCode => 'رمز البطاقة';
   String get scanCard => 'مسح البطاقة';
-  String get recoveryCode => 'رمز الاسترداد المطبوع مع البطاقة';
+  String get recoveryCode => 'رمز الاسترداد (اختياري)';
   String get recoveryCodeHint => 'RC-XXXX-XXXX-XXXX';
   String get recoveryCodeHelp =>
-      'اكتبه كما هو مطبوع. يستعمله العضو إذا نسي رمزه السري، فيبقى معه مع البطاقة.';
+      'المطبوع مع البطاقة. اكتبه كما هو ليستعمله العضو إذا نسي رمزه السري.';
   String get plan => 'الخطة';
-  String get paymentMethod => 'طريقة الدفع';
-  String get paymentReference => 'مرجع الدفع (اختياري)';
   String get submit => 'تسجيل البيع';
   String get retry => 'إعادة المحاولة';
   String get done => 'تم';
@@ -24,20 +22,15 @@ final class MembershipSaleStrings {
   String get required => 'هذا الحقل مطلوب.';
   String get recoveryCodeShape =>
       'الرمز 12 حرفًا أو رقمًا بالشكل RC-XXXX-XXXX-XXXX.';
-  String get pickPlan => 'اختر الخطة.';
+  String get scanRequired => 'امسح البطاقة.';
   String get noPlans => 'لا توجد خطة عضوية مفعّلة للبيع.';
 
   String get soldTitle => 'تم تسجيل البيع';
   String get memberNumber => 'رقم العضوية';
   String get expiresAt => 'تنتهي العضوية في';
-  String get soldNote =>
-      'سلّم العضو البطاقة ورمز الاسترداد المطبوع معها. يفعّل حسابه من تطبيق الأعضاء.';
-
-  String method(SalePaymentMethod method) => switch (method) {
-    SalePaymentMethod.cash => 'نقدًا',
-    SalePaymentMethod.transfer => 'حوالة',
-    SalePaymentMethod.other => 'أخرى',
-  };
+  String soldNote({required bool sentRecoveryCode}) => sentRecoveryCode
+      ? 'سلّم العضو البطاقة ورمز الاسترداد المطبوع معها. يفعّل حسابه من تطبيق الأعضاء.'
+      : 'سلّم العضو البطاقة. يفعّل حسابه من تطبيق الأعضاء، ويظهر له عندها رمز الاسترداد.';
 
   String planLabel(SalePlan plan) {
     final n = plan.durationMonths;
@@ -47,7 +40,8 @@ final class MembershipSaleStrings {
       >= 3 && <= 10 => '$n أشهر',
       _ => '$n شهرًا',
     };
-    return '${plan.name} · ${plan.priceAmount} ${plan.currency} · $months';
+    // The price is isolated: without it "SYP · 12" reads as one left-to-right run.
+    return '${plan.name} · \u2068${plan.priceAmount} ${plan.currency == 'SYP' ? 'ل.س' : plan.currency}\u2069 · $months';
   }
 
   String date(DateTime moment) {
@@ -65,7 +59,7 @@ final class MembershipSaleStrings {
 
   String failure(MembershipSaleFailure reason) => switch (reason) {
     MembershipSaleFailure.invalidCardCode =>
-      'رمز البطاقة غير صالح. امسح البطاقة من جديد أو اكتب الرمز كما هو مطبوع.',
+      'رمز البطاقة غير صالح. امسح البطاقة من جديد.',
     MembershipSaleFailure.invalidRecoveryCode =>
       'رمز الاسترداد غير صالح. اكتبه كما هو مطبوع مع البطاقة.',
     MembershipSaleFailure.invalidRequest =>

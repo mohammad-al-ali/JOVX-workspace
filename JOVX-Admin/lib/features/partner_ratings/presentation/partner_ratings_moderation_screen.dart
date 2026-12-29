@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../widgets/admin_filter_sheet.dart';
+import '../../../widgets/admin_search_row.dart';
 import '../../../widgets/admin_widgets.dart';
 import '../domain/partner_ratings.dart';
 import 'partner_rating_tile.dart';
@@ -75,11 +77,31 @@ class PartnerRatingsModerationScreen extends ConsumerWidget {
     final name = partnerName;
     final failure = state.loadFailure;
 
-    Widget filterChip(PartnerRatingStatus? value, String label) => ChoiceChip(
-          label: Text(label),
-          selected: state.filter == value,
-          onSelected: (_) => controller.setFilter(value),
-        );
+    String labelOf(PartnerRatingStatus? value) => switch (value) {
+          PartnerRatingStatus.visible => strings.filterVisible,
+          PartnerRatingStatus.hidden => strings.filterHidden,
+          _ => strings.filterAll,
+        };
+    Future<void> chooseFilter() async {
+      final chosen = await showAdminFilterSheet<PartnerRatingStatus?>(
+        context,
+        title: strings.filterTitle,
+        options: [
+          for (final value in const [
+            null,
+            PartnerRatingStatus.visible,
+            PartnerRatingStatus.hidden,
+          ])
+            (
+              value: value,
+              label: labelOf(value),
+              key: ValueKey('rating-filter-${value?.name ?? 'all'}'),
+            ),
+        ],
+        current: state.filter,
+      );
+      if (chosen != null) controller.setFilter(chosen.value);
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -91,11 +113,24 @@ class PartnerRatingsModerationScreen extends ConsumerWidget {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
           children: [
-            AdminFilterStrip(
+            Row(
               children: [
-                filterChip(null, strings.filterAll),
-                filterChip(PartnerRatingStatus.visible, strings.filterVisible),
-                filterChip(PartnerRatingStatus.hidden, strings.filterHidden),
+                Expanded(
+                  child: state.filter == null
+                      ? const SizedBox.shrink()
+                      : Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: InputChip(
+                            label: Text(labelOf(state.filter)),
+                            onDeleted: () => controller.setFilter(null),
+                          ),
+                        ),
+                ),
+                AdminFilterButton(
+                  tooltip: strings.filterTitle,
+                  onTap: chooseFilter,
+                  count: state.filter == null ? 0 : 1,
+                ),
               ],
             ),
             const SizedBox(height: 10),

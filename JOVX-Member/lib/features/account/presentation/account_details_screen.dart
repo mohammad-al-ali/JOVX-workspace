@@ -16,6 +16,7 @@ import '../../support/presentation/support_screen.dart';
 import '../data/account_repository.dart';
 import '../domain/account_models.dart';
 import '../../../core/design/jovx_spacing.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 class AccountDetailsScreen extends StatefulWidget {
   final JovxController controller;
@@ -80,7 +81,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
       error = accountErrorText(e);
     } catch (_) {
       if (!mounted || generation != _requestGeneration) return;
-      error = 'تعذر تحميل تفاصيل الحساب.';
+      error = jovxL10n.accountDetailsLoadFailed;
     } finally {
       if (mounted && generation == _requestGeneration) {
         loading = false;
@@ -96,14 +97,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
 
     return Scaffold(
       appBar: JovxMemberBar(
-        title: 'بياناتي الشخصية',
-        actions: [
-          IconButton(
-            tooltip: 'تحديث',
-            onPressed: refreshing ? null : () => load(refresh: true),
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
+        title: jovxL10n.accountPersonalData,
       ),
       body: loading
           ? const Padding(
@@ -141,24 +135,24 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                       child: Column(
                         children: [
                           _row(
-                            'الاسم والكنية',
-                            data.name.trim().isEmpty ? 'غير مسجّل' : data.name,
+                            jovxL10n.accountFullName,
+                            data.name.trim().isEmpty ? jovxL10n.commonNotRegistered : data.name,
                             icon: Icons.person_outline_rounded,
                           ),
                           const Divider(height: 1),
                           _row(
-                            'رقم الهاتف',
+                            jovxL10n.commonPhoneNumber,
                             data.phone.trim().isEmpty
-                                ? 'غير مسجّل'
+                                ? jovxL10n.commonNotRegistered
                                 : data.phone,
                             icon: Icons.phone_outlined,
                             ltrValue: data.phone.isNotEmpty,
                           ),
                           const Divider(height: 1),
                           _row(
-                            'تاريخ الميلاد',
+                            jovxL10n.accountBirthDate,
                             data.birthDate == null
-                                ? 'غير مسجّل'
+                                ? jovxL10n.commonNotRegistered
                                 : _date(data.birthDate),
                             icon: Icons.cake_outlined,
                             ltrValue: data.birthDate != null,
@@ -170,8 +164,8 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                     ),
                     const SizedBox(height: 14),
                     _sectionTitle(
-                      'العضوية',
-                      'الخطة والصلاحية',
+                      jovxL10n.accountMembership,
+                      jovxL10n.accountPlanAndValidity,
                       Icons.workspace_premium_outlined,
                     ),
                     const SizedBox(height: 9),
@@ -194,7 +188,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                             await widget.controller.refreshMember();
                           },
                           icon: const Icon(Icons.event_repeat),
-                          label: const Text('تجديد العضوية'),
+                          label: Text(jovxL10n.accountRenewMembership),
                         ),
                       ),
                     const SizedBox(height: 20),
@@ -208,8 +202,8 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
 
   String _membershipStatusFor(AccountDetails data) {
     final raw = data.membershipStatus.trim().toLowerCase();
-    if (raw == 'pending') return 'قيد المراجعة';
-    if (raw == 'cancelled' || raw == 'canceled') return 'ملغاة';
+    if (raw == 'pending') return jovxL10n.accountStatusInReview;
+    if (raw == 'cancelled' || raw == 'canceled') return jovxL10n.accountStatusCancelled;
     return JovxMemberPresentation.stateLabel(
       JovxMemberPresentation.state(
         status: data.membershipStatus,
@@ -224,7 +218,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
       child: Column(
         children: [
           _row(
-            'الخطة',
+            jovxL10n.accountPlan,
             data.planName.isNotEmpty
                 ? data.planName
                 : data.planCode.isEmpty
@@ -234,19 +228,19 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
           ),
           const Divider(height: 1),
           _row(
-            'حالة العضوية',
+            jovxL10n.accountMembershipStatus,
             _membershipStatusFor(data),
             icon: Icons.verified_user_outlined,
           ),
           const Divider(height: 1),
           _row(
-            'بداية العضوية',
+            jovxL10n.accountMembershipStart,
             _date(data.startsAt),
             icon: Icons.play_circle_outline,
           ),
           const Divider(height: 1),
           _row(
-            'انتهاء العضوية',
+            jovxL10n.accountMembershipEnd,
             _date(data.expiresAt),
             icon: Icons.event_outlined,
           ),
@@ -337,7 +331,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
           value,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          textDirection: ltrValue ? TextDirection.ltr : TextDirection.rtl,
+          textDirection: ltrValue ? TextDirection.ltr : jovxTextDirection,
           textAlign: TextAlign.end,
           style: const TextStyle(
             color: JovxColors.evergreen,
@@ -391,7 +385,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
         padding: const EdgeInsets.all(JovxSpacing.md),
         child: Column(
           children: [
-            const Row(
+            Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(Icons.lock_outline, color: JovxColors.emerald),
@@ -411,7 +405,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                 MaterialPageRoute(builder: (_) => const SupportScreen()),
               ),
               icon: const Icon(Icons.support_agent),
-              label: const Text('التواصل مع خدمة العملاء'),
+              label: Text(jovxL10n.accountContactSupport),
             ),
           ],
         ),
@@ -432,7 +426,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
             OutlinedButton.icon(
               onPressed: load,
               icon: const Icon(Icons.refresh),
-              label: const Text('إعادة المحاولة'),
+              label: Text(jovxL10n.commonRetry),
             ),
           ],
         ),

@@ -11,10 +11,11 @@ import 'points_store_strings.dart';
 import 'products_section.dart';
 import 'reservations_section.dart';
 
-enum PointsStoreSection { products, reservations, handover, log }
+enum PointsStoreSection { products, reservations, handover }
 
-/// The «متجر النقاط» tab of «الشركاء والمتجر»: products, reservations waiting
-/// for pickup, hand-over and the operations log. Each section shows only when
+/// The «متجر النقاط» tab of the bottom bar: products, reservations (the
+/// operations log among their filters) and the
+/// hand-over. Each section shows only when
 /// the staff member's capability allows it (the server enforces the same).
 class PointsStoreScreen extends ConsumerStatefulWidget {
   /// Products, reservations and the log (`rewards.manage`).
@@ -49,7 +50,6 @@ class PointsStoreScreen extends ConsumerStatefulWidget {
 class PointsStoreScreenState extends ConsumerState<PointsStoreScreen> {
   final productsKey = GlobalKey<ProductsSectionState>();
   final readyKey = GlobalKey<ReservationsSectionState>();
-  final logKey = GlobalKey<ReservationsSectionState>();
   late PointsStoreSection selected;
   final visited = <PointsStoreSection>{};
   bool retrying = false;
@@ -61,8 +61,6 @@ class PointsStoreScreenState extends ConsumerState<PointsStoreScreen> {
     ],
     if (widget.canHandover)
       (PointsStoreSection.handover, PointsStoreStrings.sectionHandover),
-    if (widget.canManage)
-      (PointsStoreSection.log, PointsStoreStrings.sectionLog),
   ];
 
   @override
@@ -78,8 +76,6 @@ class PointsStoreScreenState extends ConsumerState<PointsStoreScreen> {
         await productsKey.currentState?.refresh();
       case PointsStoreSection.reservations:
         await readyKey.currentState?.refresh();
-      case PointsStoreSection.log:
-        await logKey.currentState?.refresh();
       case PointsStoreSection.handover:
         break;
     }
@@ -143,15 +139,10 @@ class PointsStoreScreenState extends ConsumerState<PointsStoreScreen> {
       PointsStoreSection.reservations => ReservationsSection(
         key: readyKey,
         repository: repository,
-        waitingOnly: true,
       ),
       PointsStoreSection.handover => widget.readCode == null
           ? HandoverSection(repository: repository)
           : HandoverSection(repository: repository, readCode: widget.readCode!),
-      PointsStoreSection.log => ReservationsSection(
-        key: logKey,
-        repository: repository,
-      ),
     };
   }
 
@@ -168,11 +159,10 @@ class PointsStoreScreenState extends ConsumerState<PointsStoreScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: AdminSpace.xxs),
+        const SizedBox(height: AdminSpace.xs),
         AdminSectionChips<PointsStoreSection>(
           sections: {for (final (section, label) in list) section: label},
           selected: selected,
-          secondary: true,
           chipKey: (section) => Key('points-store-section-${section.name}'),
           onSelected: (section) => setState(() => selected = section),
         ),

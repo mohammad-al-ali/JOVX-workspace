@@ -163,7 +163,7 @@ class JovxProductCard extends StatelessWidget {
                       ),
                     ),
                   if (featured)
-                    const PositionedDirectional(
+                    PositionedDirectional(
                       bottom: 8,
                       start: 8,
                       child: _Badge(
@@ -190,7 +190,7 @@ class JovxProductCard extends StatelessWidget {
                       child: Container(
                         color: Colors.white.withValues(alpha: .72),
                         alignment: Alignment.center,
-                        child: const _Badge(
+                        child: _Badge(
                           color: JovxColors.mintSoft,
                           child: Text(
                             JovxCardStrings.outOfStock,

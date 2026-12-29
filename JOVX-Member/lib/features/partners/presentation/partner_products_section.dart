@@ -210,7 +210,7 @@ class _PartnerProductsSectionState extends State<PartnerProductsSection> {
                           key: const Key('partner-products-more-retry'),
                           onPressed: store.loadMore,
                           icon: const Icon(Icons.refresh),
-                          label: const Text(JovxStoreStrings.moreFailed),
+                          label: Text(JovxStoreStrings.moreFailed),
                         )
                       : const SizedBox.square(
                           key: Key('partner-products-more-loading'),

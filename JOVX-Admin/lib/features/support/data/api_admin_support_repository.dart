@@ -100,6 +100,7 @@ final class ApiAdminSupportRepository implements AdminSupportRepository {
       number: _text(view.memberNumber),
       name: _text(view.memberName),
       phone: _text(view.memberPhone),
+      partner: view.customerType.toJson() == 'PARTNER',
     ),
   );
 
@@ -115,6 +116,7 @@ final class ApiAdminSupportRepository implements AdminSupportRepository {
       number: _text(view.memberNumber),
       name: _text(view.memberName),
       phone: _text(view.memberPhone),
+      partner: view.customerType.toJson() == 'PARTNER',
     ),
   );
 

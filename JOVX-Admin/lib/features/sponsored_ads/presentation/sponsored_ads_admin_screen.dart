@@ -4,10 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/api_config.dart';
 import '../../../core/network/api_providers.dart';
 import '../../../core/theme/admin_tokens.dart';
+import '../../../widgets/admin_filter_sheet.dart';
 import '../../../widgets/admin_load_problem.dart';
+import '../../../widgets/admin_search_row.dart';
 import '../data/api_sponsored_ads_admin_repository.dart';
 import '../domain/sponsored_ads_admin.dart';
+import 'ad_campaign_card.dart';
 import 'ad_campaign_editor_screen.dart';
+import 'ad_list_strings.dart';
+import 'ad_places_card.dart';
 import 'sponsored_ad_texts.dart';
 import 'sponsored_ads_admin_controller.dart';
 
@@ -19,8 +24,8 @@ final sponsoredAdsAdminRepositoryProvider =
       ),
     );
 
-/// Ads of the member app on the Spring server (design 1, owner choice
-/// 2026-12-04): place switches on top, then the campaigns.
+/// Ads of the member app on the Spring server: search, phase filter and new
+/// campaign in one row, then the places, then the campaigns.
 class SponsoredAdsAdminScreen extends ConsumerStatefulWidget {
   /// The current moment, for the campaign phases. Tests pass a fixed one.
   final DateTime Function()? clock;
@@ -50,12 +55,14 @@ class SponsoredAdsAdminScreenState
     ref.read(sponsoredAdsAdminRepositoryProvider),
     clock: widget.clock,
   )..load();
+  final search = TextEditingController();
 
   /// Reads again; what is shown stays until the answer arrives.
   Future<void> refresh() => controller.load();
 
   @override
   void dispose() {
+    search.dispose();
     controller.dispose();
     super.dispose();
   }
@@ -91,14 +98,48 @@ class SponsoredAdsAdminScreenState
     }
   }
 
+  Future<void> _chooseAudience(AdPlaceSwitch place) async {
+    final chosen = await showAdminFilterSheet<AdAudience>(
+      context,
+      title: AdListStrings.whoSees,
+      options: [
+        for (final audience in AdAudience.values)
+          (
+            value: audience,
+            label: audience.label,
+            key: ValueKey('ads-audience-${audience.wire}'),
+          ),
+      ],
+      current: place.audience,
+    );
+    if (chosen == null || chosen.value == place.audience || !mounted) return;
+    await _toggle(place.place, place.enabled, audience: chosen.value);
+  }
+
+  Future<void> _chooseFilter() async {
+    final chosen = await showAdminFilterSheet<AdFilter>(
+      context,
+      title: AdListStrings.filterTitle,
+      options: [
+        for (final filter in AdFilter.values)
+          (
+            value: filter,
+            label: '${filter.label} (${controller.count(filter)})',
+            key: ValueKey('ads-filter-${filter.name}'),
+          ),
+      ],
+      current: controller.filter,
+    );
+    if (chosen != null && mounted) controller.show(chosen.value);
+  }
+
+  void _clearSearch() {
+    search.clear();
+    controller.setSearch('');
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    floatingActionButton: FloatingActionButton.extended(
-      key: const Key('ads-admin-new'),
-      onPressed: _open,
-      icon: const Icon(Icons.add),
-      label: const Text('حملة جديدة'),
-    ),
     body: ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
@@ -107,45 +148,59 @@ class SponsoredAdsAdminScreenState
         }
         if (controller.failed && controller.isEmpty) {
           return AdminLoadProblem(
-            message: 'تعذر تحميل الإعلانات. تحقق من الاتصال وحاول مجددًا.',
+            message: AdListStrings.loadFailed,
             onRetry: controller.load,
           );
         }
         final now = controller.clock();
         final campaigns = controller.campaigns;
+        final filtered = controller.filter != AdFilter.all;
         return RefreshIndicator(
           onRefresh: controller.load,
           child: ListView(
             key: const Key('ads-admin-list'),
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(AdminSpace.md),
             children: [
-              _PlaceSwitches(controller: controller, onToggle: _toggle),
-              for (final place in controller.places)
-                if (place.place == AdPlace.pointsTop)
-                  _PointsAudience(
-                    place: place,
-                    onChosen: controller.switching.contains(place.place)
-                        ? null
-                        : (audience) => _toggle(
-                            place.place,
-                            place.enabled,
-                            audience: audience,
-                          ),
+              AdminSearchRow(
+                controller: search,
+                hintText: AdListStrings.search,
+                clearTooltip: AdListStrings.clearSearch,
+                filterTooltip: AdListStrings.filterTooltip,
+                filterCount: filtered ? 1 : 0,
+                onChanged: controller.setSearch,
+                onClear: _clearSearch,
+                onFilter: _chooseFilter,
+              ),
+              if (filtered)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: InputChip(
+                    label: Text(controller.filter.label),
+                    onDeleted: () => controller.show(AdFilter.all),
                   ),
-              const SizedBox(height: 10),
-              _Filters(controller: controller),
-              const SizedBox(height: 8),
+                ),
+              const SizedBox(height: AdminSpace.sm),
+              AdPlacesCard(
+                places: controller.places,
+                switching: controller.switching,
+                onToggle: _toggle,
+                onAudience: _chooseAudience,
+              ),
+              const SizedBox(height: AdminSpace.sm),
               if (campaigns.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 32),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 32),
                   child: Text(
-                    'لا توجد حملات هنا.',
+                    controller.search.isEmpty
+                        ? AdListStrings.empty
+                        : AdListStrings.noMatch,
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: AdminPalette.muted),
+                    style: const TextStyle(color: AdminPalette.muted),
                   ),
                 ),
               for (final campaign in campaigns)
-                _CampaignRow(
+                AdCampaignCard(
                   campaign: campaign,
                   now: now,
                   stats: controller.stats[campaign.id],
@@ -155,193 +210,6 @@ class SponsoredAdsAdminScreenState
           ),
         );
       },
-    ),
-  );
-}
-
-class _PlaceSwitches extends StatelessWidget {
-  final SponsoredAdsAdminController controller;
-  final void Function(AdPlace, bool) onToggle;
-  const _PlaceSwitches({required this.controller, required this.onToggle});
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      for (final place in controller.places)
-        Expanded(
-          child: Card(
-            key: ValueKey('ads-place-${place.place.wire}'),
-            margin: const EdgeInsets.symmetric(horizontal: 3),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-              child: Column(
-                children: [
-                  Text(
-                    place.place.label,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  Switch(
-                    value: place.enabled,
-                    onChanged: controller.switching.contains(place.place)
-                        ? null
-                        : (value) => onToggle(place.place, value),
-                  ),
-                  Text(
-                    place.enabled ? '${place.campaignsInForce} تعمل' : 'مطفأ',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: AdminPalette.muted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-    ],
-  );
-}
-
-/// Who sees the ad of the points page and the points store; its switch above
-/// hides it from everyone.
-class _PointsAudience extends StatelessWidget {
-  final AdPlaceSwitch place;
-  final ValueChanged<AdAudience>? onChosen;
-  const _PointsAudience({required this.place, required this.onChosen});
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'من يرى إعلان النقاط؟',
-          style: TextStyle(fontWeight: FontWeight.w600),
-        ),
-        Wrap(
-          spacing: 6,
-          children: [
-            for (final audience in AdAudience.values)
-              ChoiceChip(
-                key: ValueKey('ads-audience-${audience.wire}'),
-                label: Text(audience.label),
-                selected: place.audience == audience,
-                showCheckmark: false,
-                selectedColor: AdminPalette.forest,
-                labelStyle: TextStyle(
-                  color: place.audience == audience
-                      ? AdminPalette.surface
-                      : AdminPalette.forest,
-                ),
-                // Stays enabled when chosen: a disabled chip would look faded.
-                onSelected: onChosen == null
-                    ? null
-                    : (_) {
-                        if (place.audience != audience) onChosen!(audience);
-                      },
-              ),
-          ],
-        ),
-      ],
-    ),
-  );
-}
-
-class _Filters extends StatelessWidget {
-  final SponsoredAdsAdminController controller;
-  const _Filters({required this.controller});
-
-  @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    child: Row(
-      children: [
-        for (final filter in AdFilter.values)
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: 6),
-            child: ChoiceChip(
-              key: ValueKey('ads-filter-${filter.name}'),
-              label: Text('${filter.label} (${controller.count(filter)})'),
-              selected: controller.filter == filter,
-              showCheckmark: false,
-              selectedColor: AdminPalette.forest,
-              labelStyle: TextStyle(
-                color: controller.filter == filter
-                    ? AdminPalette.surface
-                    : AdminPalette.forest,
-              ),
-              onSelected: (_) => controller.show(filter),
-            ),
-          ),
-      ],
-    ),
-  );
-}
-
-class _CampaignRow extends StatelessWidget {
-  final AdCampaign campaign;
-  final DateTime now;
-  final AdStats? stats;
-  final VoidCallback onTap;
-  const _CampaignRow({
-    required this.campaign,
-    required this.now,
-    required this.stats,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) => Card(
-    key: ValueKey('ad-campaign-${campaign.id}'),
-    margin: const EdgeInsets.only(bottom: 8),
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Row(
-          children: [
-            AdThumbnail(campaign.imageUrl),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          campaign.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                      AdPhasePill(campaign.phaseAt(now)),
-                    ],
-                  ),
-                  Text(
-                    '${adPlacesText(campaign.places)} · ${adWhenText(campaign, now)}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AdminPalette.muted,
-                    ),
-                  ),
-                  if (stats != null)
-                    Text(
-                      adStatsText(stats!),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AdminPalette.muted,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
     ),
   );
 }

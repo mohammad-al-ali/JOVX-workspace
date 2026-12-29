@@ -17,7 +17,7 @@ import 'package:retrofit/retrofit.dart'
         Path,
         Query;
 
-import '../member_support_controller/models/reply_request.dart'
+import '../partner_support_controller/models/reply_request.dart'
     show ReplyRequest;
 import 'models/admin_support_post_view.dart' show AdminSupportPostView;
 import 'models/admin_support_ticket_detail_view.dart'
@@ -261,9 +261,9 @@ abstract class AdminSupportControllerClient {
     @Path('id') required String id,
   });
 
-  /// List support tickets of all members, newest activity first
+  /// List support tickets of all members and partners, newest activity first
   ///
-  /// status filters by WAITING_SUPPORT, WAITING_MEMBER or CLOSED (otherwise 400 INVALID_REQUEST). limit is 1 to 100. unreadCount counts member messages no administrator has marked read.
+  /// status filters by WAITING_SUPPORT, WAITING_MEMBER or CLOSED (otherwise 400 INVALID_REQUEST). limit is 1 to 100. unreadCount counts member messages no administrator has marked read. customerType PARTNER: the member fields hold the partner's name and its owner's account and phone.
   Future<List<models.AdminSupportTicketSummaryView>> listMemberSupportTickets({
     Map<String, Object?> extra = const {
       "openapi.servers": [

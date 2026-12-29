@@ -10,6 +10,7 @@ import '../../../core/storage/session_store.dart';
 import '../../../core/utils/jovx_member_presentation.dart';
 import '../../member/data/member_repository.dart';
 import '../domain/account_models.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 /// The Spring profile as the account screen's details. Plan code, savings and
 /// points are not part of the profile and stay empty.
@@ -126,23 +127,23 @@ String accountErrorText(JovxApiException error) {
     case 'AUTH_REQUIRED':
     case 'INVALID_SESSION':
     case 'SESSION_REFRESH_FAILED':
-      return 'انتهت جلسة الدخول. سجّل الدخول من جديد.';
+      return jovxL10n.sessionSignInExpired;
     case 'NETWORK_TIMEOUT':
-      return 'الاتصال بطيء. حاول مرة أخرى.';
+      return jovxL10n.errorSlowConnection;
     case 'NETWORK_ERROR':
-      return 'تعذر الاتصال بالسيرفر. تحقق من الإنترنت.';
+      return jovxL10n.errorServerUnreachable;
     case 'BIRTH_DATE_INVALID':
-      return 'تاريخ الميلاد غير صالح.';
+      return jovxL10n.accountBirthDateInvalid;
     case 'CURRENT_PIN_INCORRECT':
-      return 'رمز PIN الحالي غير صحيح.';
+      return jovxL10n.errorCurrentPinWrong;
     case 'ACCOUNT_LOCKED':
     case 'RATE_LIMITED':
-      return 'محاولات كثيرة جداً. حاول لاحقاً.';
+      return jovxL10n.errorTooManyAttempts;
     case 'DELETION_REQUEST_NOT_FOUND':
-      return 'لا يوجد طلب حذف مفتوح.';
+      return jovxL10n.accountNoDeletionRequest;
     case 'DELETION_REQUEST_NOT_CANCELLABLE':
-      return 'بدأت معالجة الطلب ولم يعد قابلاً للإلغاء من التطبيق.';
+      return jovxL10n.accountDeletionAlreadyStarted;
     default:
-      return 'تعذر إكمال العملية حالياً.';
+      return jovxL10n.accountActionFailed;
   }
 }

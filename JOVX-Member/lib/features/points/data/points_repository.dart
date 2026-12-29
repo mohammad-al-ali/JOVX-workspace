@@ -11,6 +11,7 @@ import '../../../core/storage/home_swr_cache.dart';
 import '../../../core/storage/session_store.dart';
 import '../domain/points_models.dart';
 import 'points_spring_mapper.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 class PointsRepository {
   static final _snapshotCache = MemberSnapshotCache<PointsSnapshot>();
@@ -162,20 +163,20 @@ String pointsErrorText(JovxApiException error) {
     case 'AUTH_REQUIRED':
     case 'INVALID_SESSION':
     case 'SESSION_REFRESH_FAILED':
-      return 'انتهت جلسة الدخول. سجّل الدخول من جديد.';
+      return jovxL10n.sessionSignInExpired;
     case 'MEMBERSHIP_NOT_FOUND':
-      return 'لا توجد عضوية فعالة مرتبطة بهذا الحساب.';
+      return jovxL10n.pointsNoActiveMembership;
     case 'NETWORK_TIMEOUT':
-      return 'الاتصال بطيء. حاول التحديث مرة أخرى.';
+      return jovxL10n.errorSlowRefresh;
     case 'NETWORK_ERROR':
-      return 'تعذر الاتصال بالسيرفر. تحقق من الإنترنت.';
+      return jovxL10n.errorServerUnreachable;
     case 'MEMBER_POINTS_FROZEN':
-      return 'نقاطك محفوظة، لكن استخدامها مجمّد حتى إعادة تفعيل الحساب أو تجديد العضوية.';
+      return jovxL10n.pointsFrozen;
     case 'MEMBERSHIP_NOT_ACTIVE':
-      return 'عضويتك غير فعّالة. جدّدها لتستخدم نقاطك.';
+      return jovxL10n.pointsMembershipInactive;
     case 'POINTS_LOAD_FAILED':
-      return 'تعذر تحميل تفاصيل النقاط حالياً.';
+      return jovxL10n.pointsDetailsLoadFailed;
     default:
-      return 'تعذر تحميل النقاط والمكافآت.';
+      return jovxL10n.pointsLoadFailed;
   }
 }

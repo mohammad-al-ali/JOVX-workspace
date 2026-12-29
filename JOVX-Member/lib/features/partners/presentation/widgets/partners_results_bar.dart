@@ -59,7 +59,7 @@ class PartnersResultsBar extends StatelessWidget {
           key: const Key('partners-map'),
           onPressed: onMap,
           icon: const Icon(Icons.map_outlined, size: 18),
-          label: const Text(JovxPartnersPageStrings.map, style: style),
+          label: Text(JovxPartnersPageStrings.map, style: style),
         ),
       ],
     );

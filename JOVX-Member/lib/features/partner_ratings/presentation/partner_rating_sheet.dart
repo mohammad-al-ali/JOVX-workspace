@@ -118,7 +118,7 @@ class _PartnerRatingFormState extends State<PartnerRatingForm> {
                 style: const TextStyle(color: JovxColors.evergreen, fontSize: 18, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 JovxPartnerRatingStrings.pickStarsHint,
                 textAlign: TextAlign.center,
                 style: TextStyle(color: JovxColors.gray, fontSize: 12),
@@ -158,7 +158,7 @@ class _PartnerRatingFormState extends State<PartnerRatingForm> {
     if (controller.reasonsFailed && !controller.reasonsLoading) {
       body = Row(
         children: [
-          const Expanded(
+          Expanded(
             child: Text(
               JovxPartnerRatingStrings.reasonsLoadFailed,
               style: TextStyle(color: JovxColors.gray, fontSize: 13),
@@ -167,7 +167,7 @@ class _PartnerRatingFormState extends State<PartnerRatingForm> {
           TextButton(
             key: const Key('rating-reasons-retry'),
             onPressed: controller.loadReasons,
-            child: const Text(JovxPartnerRatingStrings.retry),
+            child: Text(JovxPartnerRatingStrings.retry),
           ),
         ],
       );
@@ -178,7 +178,7 @@ class _PartnerRatingFormState extends State<PartnerRatingForm> {
         child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))),
       );
     } else if (controller.reasons.isEmpty) {
-      body = const Text(
+      body = Text(
         JovxPartnerRatingStrings.noReasonsAvailable,
         key: Key('rating-reasons-none'),
         style: TextStyle(color: JovxColors.gray, fontSize: 13),

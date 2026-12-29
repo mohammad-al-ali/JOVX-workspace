@@ -122,6 +122,14 @@ void main() {
     expect(server.requests.single, 'GET /api/v1/admin/members');
   });
 
+  test('a filter is sent for the server to apply', () async {
+    await repository.search('', filter: MemberFilter.cardSuspended);
+    expect(
+      server.requests.single,
+      'GET /api/v1/admin/members?filter=CARD_SUSPENDED',
+    );
+  });
+
   test('a state the app does not know is kept as unknown', () async {
     server.respond = (_) => _json(200, [
       {'id': 'm-1', 'state': 'FROZEN', 'cardStatus': 'LOST'},
@@ -209,6 +217,20 @@ void main() {
       server.requests.single,
       'POST /api/v1/admin/members/$_memberId/card/suspension',
     );
+  });
+
+  test('resetPin puts the new PIN; a refusal is told apart', () async {
+    server.respond = (_) => ResponseBody.fromString('', 204);
+    await repository.resetPin(_memberId, '482915');
+    expect(server.requests.single, 'PUT /api/v1/admin/members/$_memberId/pin');
+
+    for (final (code, status, reason) in [
+      ('PIN_TOO_WEAK', 400, MemberDirectoryFailure.pinTooWeak),
+      ('MEMBER_NOT_CLAIMED', 409, MemberDirectoryFailure.memberNotClaimed),
+    ]) {
+      server.respond = (_) => _error(status, code);
+      expect(await failureOf(() => repository.resetPin(_memberId, '482915')), reason);
+    }
   });
 
   test('the server codes and transport failures are told apart', () async {

@@ -54,13 +54,6 @@ class _DeliveryStatsScreenState extends State<DeliveryStatsScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(_strings.statsTitle),
-          actions: [
-            IconButton(
-              onPressed: c.loading ? null : c.load,
-              icon: const Icon(Icons.refresh),
-              tooltip: _strings.retry,
-            ),
-          ],
         ),
         body: s == null
             ? Center(
@@ -80,20 +73,24 @@ class _DeliveryStatsScreenState extends State<DeliveryStatsScreen> {
                         ],
                       ),
               )
-            : ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  _section(_strings.deliverySection),
-                  _row(_strings.sent, s.sent),
-                  _row(_strings.pending, s.pending),
-                  _row(_strings.skipped, s.skipped),
-                  _row(_strings.failed, s.failed),
-                  const SizedBox(height: 16),
-                  _section(_strings.engagementSection),
-                  _row(_strings.opened, s.opened),
-                  _row(_strings.clicked, s.clicked),
-                  _row(_strings.destinationOpened, s.destinationOpened),
-                ],
+            : RefreshIndicator(
+                onRefresh: c.load,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    _section(_strings.deliverySection),
+                    _row(_strings.sent, s.sent),
+                    _row(_strings.pending, s.pending),
+                    _row(_strings.skipped, s.skipped),
+                    _row(_strings.failed, s.failed),
+                    const SizedBox(height: 16),
+                    _section(_strings.engagementSection),
+                    _row(_strings.opened, s.opened),
+                    _row(_strings.clicked, s.clicked),
+                    _row(_strings.destinationOpened, s.destinationOpened),
+                  ],
+                ),
               ),
       ),
     );

@@ -7,6 +7,7 @@ import 'package:jovx_admin_flutter/features/points_store/domain/points_store.dar
 import 'package:jovx_admin_flutter/features/points_store/presentation/handover_controller.dart';
 import 'package:jovx_admin_flutter/features/points_store/presentation/points_store_providers.dart';
 import 'package:jovx_admin_flutter/features/points_store/presentation/points_store_screen.dart';
+import 'package:jovx_admin_flutter/features/points_store/presentation/product_editor_screen.dart';
 import 'package:jovx_admin_flutter/features/points_store/presentation/products_controller.dart';
 import 'package:jovx_admin_flutter/features/points_store/presentation/reservations_controller.dart';
 
@@ -48,6 +49,31 @@ Future<void> pump(
       ),
     ),
   );
+  await tester.pumpAndSettle();
+}
+
+/// A new product is opened from the shell's «+»: the editor on its own.
+Future<void> openEditor(WidgetTester tester, FakePointsStore repository) async {
+  tester.view.physicalSize = const Size(420, 900);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: ProductEditorScreen(repository: repository),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// Picks a status from the sheet behind the sliders button.
+Future<void> statusFilter(WidgetTester tester, String name) async {
+  await tester.tap(find.byKey(const Key('search-filter')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(Key('reward-filter-$name')));
   await tester.pumpAndSettle();
 }
 
@@ -201,13 +227,11 @@ void main() {
     testWidgets('the log clears the old rows when its filter changes and fails', (tester) async {
       final repository = FakePointsStore(reservations: [sampleReservation('r1')]);
       await pump(tester, repository);
-      await section(tester, 'log');
+      await section(tester, 'reservations');
+      await statusFilter(tester, 'all');
       expect(find.byKey(const Key('reward-reservation-r1')), findsOneWidget);
       repository.refuseListing = PointsStoreFailure.network;
-      final chip = find.byKey(const Key('reward-filter-expired'));
-      await tester.ensureVisible(chip);
-      await tester.tap(chip);
-      await tester.pumpAndSettle();
+      await statusFilter(tester, 'expired');
       expect(find.byKey(const Key('reward-reservation-r1')), findsNothing);
       expect(find.byKey(const Key('points-store-retry')), findsOneWidget);
     });
@@ -282,9 +306,7 @@ void main() {
 
     testWidgets('out-of-range numbers are refused before anything is sent', (tester) async {
       final repository = FakePointsStore();
-      await pump(tester, repository);
-      await tester.tap(find.byKey(const Key('reward-product-add')));
-      await tester.pumpAndSettle();
+      await openEditor(tester, repository);
       await tester.enterText(find.byKey(const Key('reward-editor-name')), 'سماعة');
       await tester.enterText(find.byKey(const Key('reward-editor-price')), '0');
       await tester.enterText(find.byKey(const Key('reward-editor-stock')), '1000001');

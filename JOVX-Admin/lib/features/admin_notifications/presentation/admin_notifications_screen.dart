@@ -114,11 +114,6 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen>
   /// A push may be about a notice this inbox does not have yet.
   void _onPush() => _inbox.load();
 
-  void _refresh() => _tabs.index == 0 ? _inbox.load() : _messages?.loadHistory();
-
-  bool get _refreshing =>
-      _tabs.index == 0 ? _inbox.loading : (_messages?.loadingHistory ?? false);
-
   @override
   void dispose() {
     _incoming.removeListener(_onPush);
@@ -198,11 +193,6 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen>
                 onPressed: _inbox.readAll,
                 child: Text(_strings.markAllRead),
               ),
-            IconButton(
-              onPressed: _refreshing ? null : _refresh,
-              icon: const Icon(Icons.refresh),
-              tooltip: _strings.refresh,
-            ),
             if (menuItems.isNotEmpty)
               PopupMenuButton<_MenuAction>(
                 key: const ValueKey('notifications-menu'),

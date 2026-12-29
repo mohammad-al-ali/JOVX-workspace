@@ -69,7 +69,7 @@ void main() {
       expect(JovxNotificationsStrings.relative(now.subtract(const Duration(seconds: 20)), now), 'الآن');
       expect(JovxNotificationsStrings.relative(now.subtract(const Duration(minutes: 5)), now), 'منذ 5 د');
       expect(JovxNotificationsStrings.relative(now.subtract(const Duration(hours: 3)), now), 'منذ 3 س');
-      expect(JovxNotificationsStrings.relative(now.subtract(const Duration(days: 2)), now), 'منذ 2 يوم');
+      expect(JovxNotificationsStrings.relative(now.subtract(const Duration(days: 2)), now), 'منذ يومين');
     });
 
     test('an old one shows its date in the phone\'s own time', () {

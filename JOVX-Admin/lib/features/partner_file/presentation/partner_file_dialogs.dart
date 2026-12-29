@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../core/theme/admin_tokens.dart';
 import '../../../core/utils/admin_numbers.dart';
 import '../../../widgets/admin_widgets.dart';
+import '../../../widgets/new_pin_dialog.dart';
 import 'partner_file_strings.dart';
 
 /// Asks for the reason the server requires before stopping or ending
@@ -163,48 +164,16 @@ Future<void> showNewPartnerPin(
   BuildContext context, {
   required String phone,
   required String pin,
-}) => showDialog<void>(
-  context: context,
-  barrierDismissible: false,
-  builder: (dialog) => AlertDialog(
-    title: const Text(PartnerFileStrings.newPinTitle),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Text(PartnerFileStrings.newPinNote),
-        const SizedBox(height: AdminSpace.md),
-        SelectableText(
-          pin,
-          key: const Key('partner-new-pin'),
-          textAlign: TextAlign.center,
-          textDirection: TextDirection.ltr,
-          style: const TextStyle(
-            fontSize: 30,
-            fontWeight: FontWeight.w900,
-            letterSpacing: 6,
-            color: AdminPalette.forest,
-          ),
-        ),
-      ],
-    ),
-    actions: [
-      TextButton.icon(
-        onPressed: () async {
-          await Clipboard.setData(
-            ClipboardData(text: PartnerFileStrings.pinCopyText(phone, pin)),
-          );
-          if (dialog.mounted) showAdminSnack(dialog, PartnerFileStrings.copied);
-        },
-        icon: const Icon(Icons.copy),
-        label: const Text(PartnerFileStrings.copy),
-      ),
-      FilledButton(
-        onPressed: () => Navigator.pop(dialog),
-        child: const Text(PartnerFileStrings.done),
-      ),
-    ],
-  ),
+}) => showNewPin(
+  context,
+  pinKey: const Key('partner-new-pin'),
+  pin: pin,
+  title: PartnerFileStrings.newPinTitle,
+  note: PartnerFileStrings.newPinNote,
+  copyText: PartnerFileStrings.pinCopyText(phone, pin),
+  copyLabel: PartnerFileStrings.copy,
+  copiedNote: PartnerFileStrings.copied,
+  doneLabel: PartnerFileStrings.done,
 );
 
 /// Asks for a message to this partner. Returns its title and text, or null

@@ -349,12 +349,13 @@ void main() {
       expect(stateOf('p4'), JovxPartnerCatalogStrings.outOfStockState);
       expect(stateOf('p5'), JovxPartnerCatalogStrings.review['rejected']);
 
+      await tester.tap(find.byKey(const Key('products-filter')));
+      await tester.pumpAndSettle();
       expect(find.text('${JovxPartnerCatalogStrings.filterAll} (5)'), findsOneWidget);
       expect(find.text('${JovxPartnerCatalogStrings.filterShown} (1)'), findsOneWidget);
       expect(find.text('${JovxPartnerCatalogStrings.filterPending} (1)'), findsOneWidget);
       expect(find.text('${JovxPartnerCatalogStrings.filterNotShown} (3)'), findsOneWidget);
 
-      await tester.ensureVisible(find.byKey(const ValueKey('products-filter-notShown')));
       await tester.tap(find.byKey(const ValueKey('products-filter-notShown')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('product-p1')), findsNothing);
@@ -362,7 +363,8 @@ void main() {
       for (final id in ['p3', 'p4', 'p5']) {
         expect(find.byKey(ValueKey('product-$id')), findsOneWidget);
       }
-      await tester.ensureVisible(find.byKey(const ValueKey('products-filter-pending')));
+      await tester.tap(find.byKey(const Key('products-filter')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('products-filter-pending')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('product-p2')), findsOneWidget);
@@ -371,7 +373,8 @@ void main() {
 
     testWidgets('a filter with nothing in it says so', (tester) async {
       await open(tester, _FakeCatalog());
-      await tester.ensureVisible(find.byKey(const ValueKey('products-filter-pending')));
+      await tester.tap(find.byKey(const Key('products-filter')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('products-filter-pending')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('products-filter-empty')), findsOneWidget);

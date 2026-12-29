@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../core/app/jovx_controller.dart';
 import '../../../core/localization/jovx_guest_gate_strings.dart';
+import '../../../core/localization/jovx_language_tile.dart';
+import '../../../core/localization/jovx_locale.dart';
 import '../../../core/router/customer_home_navigation.dart';
 import '../../account/presentation/privacy_hub_screen.dart';
 import '../../auth/presentation/guest_gate.dart';
@@ -23,13 +25,13 @@ class ProfileGuestBody extends StatelessWidget {
           child: Icon(Icons.person_outline, size: 38),
         ),
         const SizedBox(height: 12),
-        const Text(
+        Text(
           JovxGuestGateStrings.profileTitle,
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           JovxGuestGateStrings.profileBody,
           textAlign: TextAlign.center,
         ),
@@ -38,7 +40,7 @@ class ProfileGuestBody extends StatelessWidget {
           key: const Key('guest-profile-sign-in'),
           onPressed: () => CustomerHomeNavigation.goLogin(context),
           icon: const Icon(Icons.login),
-          label: const Text(JovxGuestGateStrings.profileSignIn),
+          label: Text(JovxGuestGateStrings.profileSignIn),
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
         ),
         const SizedBox(height: 10),
@@ -49,7 +51,7 @@ class ProfileGuestBody extends StatelessWidget {
             controller,
           ),
           icon: const Icon(Icons.credit_card),
-          label: const Text(JovxGuestGateStrings.activateCard),
+          label: Text(JovxGuestGateStrings.activateCard),
           style: OutlinedButton.styleFrom(
             minimumSize: const Size.fromHeight(52),
           ),
@@ -58,13 +60,17 @@ class ProfileGuestBody extends StatelessWidget {
         Card(
           child: Column(
             children: [
+              if (jovxOffersLanguageChoice) ...[
+                JovxLanguageTile(controller: controller),
+                const Divider(height: 1),
+              ],
               ListTile(
                 leading: const Icon(Icons.shield_outlined),
-                title: const Text(JovxGuestGateStrings.profilePrivacyTitle),
-                subtitle: const Text(
+                title: Text(JovxGuestGateStrings.profilePrivacyTitle),
+                subtitle: Text(
                   JovxGuestGateStrings.profilePrivacySubtitle,
                 ),
-                trailing: const Icon(Icons.chevron_left),
+                trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -76,8 +82,8 @@ class ProfileGuestBody extends StatelessWidget {
               const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.support_agent),
-                title: const Text(JovxGuestGateStrings.profileSupportTitle),
-                subtitle: const Text(
+                title: Text(JovxGuestGateStrings.profileSupportTitle),
+                subtitle: Text(
                   JovxGuestGateStrings.profileSupportSubtitle,
                 ),
                 trailing: const Icon(Icons.login),

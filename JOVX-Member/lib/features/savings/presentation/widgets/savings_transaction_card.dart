@@ -4,8 +4,9 @@ import '../../../../core/design/jovx_colors.dart';
 import '../../../../core/design/jovx_radius.dart';
 import '../../../../core/utils/jovx_currency.dart';
 import '../../domain/savings_models.dart';
+import '../../../../core/localization/jovx_l10n.dart';
 
-const _currency = 'ل.س';
+String get _currency => jovxL10n.commonCurrencySyp;
 
 String _money(int value) => JovxCurrency.formatSyp(value);
 
@@ -86,10 +87,10 @@ Widget _transactionCard(BuildContext context, SavingsTransaction row) {
                       ),
                       _statusPill(
                         reversed
-                            ? 'معكوسة'
+                            ? jovxL10n.savingsReversed
                             : row.isStore
-                            ? 'المتجر'
-                            : 'شريك',
+                            ? jovxL10n.navStore
+                            : jovxL10n.savingsPartner,
                         sourceColor,
                       ),
                     ],
@@ -97,7 +98,7 @@ Widget _transactionCard(BuildContext context, SavingsTransaction row) {
                   if (row.isStore && row.reference.isNotEmpty) ...[
                     const SizedBox(height: 2),
                     Text(
-                      'طلب ${row.reference}',
+                      jovxL10n.savingsOrderReference(row.reference),
                       textDirection: TextDirection.ltr,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
@@ -114,7 +115,7 @@ Widget _transactionCard(BuildContext context, SavingsTransaction row) {
                       Expanded(
                         child: _amountBox(
                           context,
-                          row.isStore ? 'قبل الخصم' : 'الفاتورة',
+                          row.isStore ? jovxL10n.savingsBeforeDiscount : jovxL10n.savingsInvoice,
                           '${_money(row.grossSyp)} $_currency',
                         ),
                       ),
@@ -122,7 +123,7 @@ Widget _transactionCard(BuildContext context, SavingsTransaction row) {
                       Expanded(
                         child: _amountBox(
                           context,
-                          reversed ? 'التوفير الملغى' : 'وفّرت',
+                          reversed ? jovxL10n.savingsCancelledSaving : jovxL10n.savingsYouSaved,
                           '${_money(row.discountSyp)} $_currency',
                           emphasize: !reversed,
                         ),
@@ -140,7 +141,7 @@ Widget _transactionCard(BuildContext context, SavingsTransaction row) {
               ),
             ),
             const SizedBox(width: 4),
-            const Icon(Icons.chevron_left, color: JovxColors.emerald),
+            const Icon(Icons.chevron_right, color: JovxColors.emerald),
           ],
         ),
       ),
@@ -219,46 +220,46 @@ Future<void> showSavingsDetails(
                 ),
               ),
               if (row.isStore && row.reference.isNotEmpty)
-                Text('طلب ${row.reference}', textDirection: TextDirection.ltr)
+                Text(jovxL10n.savingsOrderReference(row.reference), textDirection: TextDirection.ltr)
               else if (_hasOwnBranchName(row))
                 Text(row.branchName),
               const SizedBox(height: 18),
               _detailRow(
-                row.isStore ? 'القيمة قبل الخصم' : 'قيمة الفاتورة',
+                row.isStore ? jovxL10n.savingsValueBeforeDiscount : jovxL10n.savingsInvoiceValue,
                 '${_money(row.grossSyp)} $_currency',
               ),
               _detailRow(
-                row.isStore ? 'التوفير' : 'قيمة الخصم',
+                row.isStore ? jovxL10n.savingsSaving : jovxL10n.savingsDiscountValue,
                 '${_money(row.discountSyp)} $_currency',
               ),
               _detailRow(
-                row.isStore ? 'سعر العضو للمنتجات' : 'الصافي بعد الخصم',
+                row.isStore ? jovxL10n.savingsMemberPrice : jovxL10n.savingsNetAfterDiscount,
                 '${_money(row.netSyp)} $_currency',
               ),
               if (row.isStore && row.deliverySyp > 0)
                 _detailRow(
-                  'رسوم التوصيل',
+                  jovxL10n.savingsDeliveryFee,
                   '${_money(row.deliverySyp)} $_currency',
                 ),
               if (row.isStore && row.paidTotalSyp > 0)
                 _detailRow(
-                  'إجمالي الطلب',
+                  jovxL10n.savingsOrderTotal,
                   '${_money(row.paidTotalSyp)} $_currency',
                 ),
-              _detailRow('المصدر', row.isStore ? 'متجر JOVX' : 'شريك JOVX'),
+              _detailRow(jovxL10n.savingsSource, row.isStore ? jovxL10n.savingsSourceStore : jovxL10n.commonPartnerFallback),
               _detailRow(
-                'الحالة',
-                row.isReversed ? 'عملية معكوسة' : 'توفير مؤكد',
+                jovxL10n.commonStatus,
+                row.isReversed ? jovxL10n.savingsReversedOperation : jovxL10n.savingsConfirmed,
               ),
               if (row.confirmedAt != null)
-                _detailRow('تاريخ العملية', _dateTime(row.confirmedAt!)),
+                _detailRow(jovxL10n.savingsOperationDate, _dateTime(row.confirmedAt!)),
               if (row.reversedAt != null)
-                _detailRow('تاريخ العكس', _dateTime(row.reversedAt!)),
+                _detailRow(jovxL10n.savingsReversalDate, _dateTime(row.reversedAt!)),
               const SizedBox(height: 8),
               Text(
                 row.isStore && row.reference.isNotEmpty
-                    ? 'مرجع الطلب: ${row.reference}'
-                    : 'رقم العملية: ${row.id}',
+                    ? jovxL10n.savingsOrderReferenceLine(row.reference)
+                    : jovxL10n.savingsOperationNumber(row.id),
                 textDirection: TextDirection.ltr,
                 style: Theme.of(context).textTheme.bodySmall,
               ),

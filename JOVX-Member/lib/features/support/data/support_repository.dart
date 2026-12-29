@@ -8,15 +8,24 @@ import '../../../core/network/api_providers.dart';
 import '../../../core/network/jovx_api.dart';
 import '../../../core/storage/session_store.dart';
 import '../domain/support_models.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
-/// Member support conversations on the Spring API (`/member/support/tickets`).
+/// Support conversations on the Spring API: the member's (`/member/support/tickets`) or, with
+/// [SupportRepository.partner], the partner owner's (`/partner/support/tickets`).
 class SupportRepository {
   final SessionStore sessions;
-  final spring.JovxApi? _memberApi;
+  final spring.JovxApi? _givenApi;
+  final bool _partner;
 
   SupportRepository({SessionStore? sessions, spring.JovxApi? memberApi})
       : sessions = sessions ?? SessionStore(),
-        _memberApi = memberApi;
+        _givenApi = memberApi,
+        _partner = false;
+
+  SupportRepository.partner({SessionStore? sessions, spring.JovxApi? partnerApi})
+      : sessions = sessions ?? SessionStore(),
+        _givenApi = partnerApi,
+        _partner = true;
 
   /// Request ids of writes whose outcome is not known yet, so that sending the
   /// same text again repeats the request instead of writing it twice.
@@ -27,7 +36,7 @@ class SupportRepository {
 
   Future<List<SupportTicketSummary>> list() async {
     final rows = await _call(
-      (client) => client.memberSupportController.listSupportTickets(limit: 100),
+      (client) => client.listSupportTickets(limit: 100),
     );
     return rows
         .map(
@@ -47,14 +56,14 @@ class SupportRepository {
   /// server, so the newest message shown here is reported as read.
   Future<SupportTicketDetails> ticket(String id) async {
     var detail = await _call(
-      (client) => client.memberSupportController.readSupportTicket(id: id, limit: 100),
+      (client) => client.readSupportTicket(id: id, limit: 100),
     );
     final ticket = _ticket(detail.ticket);
     var messages = detail.messages;
     for (var page = 1; detail.hasMore && messages.isNotEmpty && page < _maxMessagePages; page++) {
       final oldest = messages.first.id;
       detail = await _call(
-        (client) => client.memberSupportController.readSupportTicket(id: id, before: oldest, limit: 100),
+        (client) => client.readSupportTicket(id: id, before: oldest, limit: 100),
       );
       messages = [...detail.messages, ...messages];
     }
@@ -62,7 +71,7 @@ class SupportRepository {
       final newest = messages.last.id;
       try {
         await _call(
-          (client) => client.memberSupportController.markSupportTicketRead(id: id, upToMessageId: newest),
+          (client) => client.markSupportTicketRead(id: id, upToMessageId: newest),
         );
       } on JovxApiException {
         // The conversation is readable; it stays unread until the next visit.
@@ -77,7 +86,7 @@ class SupportRepository {
   }) =>
       _once('create\u0000$subject\u0000$body', (requestId) async {
         final post = await _call(
-          (client) => client.memberSupportController.createSupportTicket(
+          (client) => client.createSupportTicket(
             body: spring.CreateTicketRequest(requestId: requestId, subject: subject, body: body),
           ),
         );
@@ -100,7 +109,7 @@ class SupportRepository {
   }) =>
       _once('reply\u0000$ticketId\u0000$body', (requestId) async {
         final post = await _call(
-          (client) => client.memberSupportController.replyToSupportTicket(
+          (client) => client.replyToSupportTicket(
             id: ticketId,
             body: spring.ReplyRequest(requestId: requestId, body: body),
           ),
@@ -109,7 +118,7 @@ class SupportRepository {
       });
 
   Future<void> close(String ticketId) => _call(
-        (client) => client.memberSupportController.closeSupportTicket(id: ticketId),
+        (client) => client.closeSupportTicket(id: ticketId),
       );
 
   Future<SupportTicketSummary?> reconcileCreate({
@@ -158,7 +167,7 @@ class SupportRepository {
   }
 
   Future<T> _once<T>(String key, Future<T> Function(String requestId) write) async {
-    final owned = '${sessions.memberIdentity}\u0000$key';
+    final owned = '${_partner ? 'partner' : sessions.memberIdentity}\u0000$key';
     final requestId = _pendingRequestIds.putIfAbsent(owned, _newRequestId);
     try {
       final result = await write(requestId);
@@ -172,9 +181,12 @@ class SupportRepository {
     }
   }
 
-  Future<T> _call<T>(Future<T> Function(spring.JovxApi client) request) async {
-    if (await sessions.readMember() == null) throw JovxApiException('AUTH_REQUIRED');
-    final spring.JovxApi client = _memberApi ?? appContainer.read(jovxApiProvider);
+  Future<T> _call<T>(Future<T> Function(_SupportRoutes client) request) async {
+    final session = _partner ? await sessions.readPartner() : await sessions.readMember();
+    if (session == null) throw JovxApiException('AUTH_REQUIRED');
+    final spring.JovxApi api = _givenApi ?? appContainer.read(_partner ? partnerJovxApiProvider : jovxApiProvider);
+    final _SupportRoutes client =
+        _partner ? _PartnerRoutes(api.partnerSupportController) : _MemberRoutes(api.memberSupportController);
     try {
       return await request(client);
     } on DioException catch (error) {
@@ -221,25 +233,81 @@ String supportErrorText(JovxApiException error) {
     case 'AUTH_REQUIRED':
     case 'INVALID_SESSION':
     case 'SESSION_REFRESH_FAILED':
-      return 'انتهت جلسة الدخول. سجّل الدخول من جديد.';
+      return jovxL10n.sessionSignInExpired;
     case 'SUPPORT_SUBJECT_INVALID':
-      return 'عنوان المحادثة غير صالح.';
+      return jovxL10n.supportSubjectInvalid;
     case 'SUPPORT_MESSAGE_INVALID':
-      return 'الرسالة غير صالحة.';
+      return jovxL10n.supportMessageInvalid;
     case 'SUPPORT_TICKET_NOT_FOUND':
-      return 'هذه المحادثة لم تعد موجودة.';
+      return jovxL10n.supportTicketGone;
     case 'SUPPORT_TICKET_LIMIT_REACHED':
-      return 'لديك 3 محادثات مفتوحة. أغلق إحداها لفتح محادثة جديدة.';
+      return jovxL10n.supportTooManyOpen;
     case 'SUPPORT_MESSAGE_LIMIT_REACHED':
     case 'RATE_LIMITED':
-      return 'أرسلت رسائل كثيرة. حاول بعد قليل.';
+      return jovxL10n.supportTooManyMessages;
     case 'SUPPORT_TICKET_CLOSED':
-      return 'هذه المحادثة مغلقة. افتح محادثة جديدة إذا كنت تحتاج متابعة.';
+      return jovxL10n.supportTicketClosedNotice;
     case 'NETWORK_TIMEOUT':
-      return 'الاتصال بطيء. سنتحقق أولاً إن كانت العملية وصلت قبل إعادة الإرسال.';
+      return jovxL10n.supportSlowWillVerify;
     case 'NETWORK_ERROR':
-      return 'تعذر الاتصال بالسيرفر. تحقق من الإنترنت وحاول مجدداً.';
+      return jovxL10n.supportUnreachable;
     default:
-      return 'تعذر إكمال العملية. حاول مرة أخرى.';
+      return jovxL10n.supportActionFailed;
   }
+}
+
+/// The same six routes, under the member's path or the partner's.
+abstract interface class _SupportRoutes {
+  Future<List<spring.SupportTicketSummaryView>> listSupportTickets({required int limit});
+  Future<spring.SupportTicketDetailView> readSupportTicket({required String id, required int limit, String? before});
+  Future<void> markSupportTicketRead({required String id, required String upToMessageId});
+  Future<spring.SupportPostView> createSupportTicket({required spring.CreateTicketRequest body});
+  Future<spring.SupportPostView> replyToSupportTicket({required String id, required spring.ReplyRequest body});
+  Future<void> closeSupportTicket({required String id});
+}
+
+final class _MemberRoutes implements _SupportRoutes {
+  const _MemberRoutes(this._client);
+  final spring.MemberSupportControllerClient _client;
+
+  @override
+  Future<List<spring.SupportTicketSummaryView>> listSupportTickets({required int limit}) =>
+      _client.listSupportTickets(limit: limit);
+  @override
+  Future<spring.SupportTicketDetailView> readSupportTicket({required String id, required int limit, String? before}) =>
+      _client.readSupportTicket(id: id, limit: limit, before: before);
+  @override
+  Future<void> markSupportTicketRead({required String id, required String upToMessageId}) =>
+      _client.markSupportTicketRead(id: id, upToMessageId: upToMessageId);
+  @override
+  Future<spring.SupportPostView> createSupportTicket({required spring.CreateTicketRequest body}) =>
+      _client.createSupportTicket(body: body);
+  @override
+  Future<spring.SupportPostView> replyToSupportTicket({required String id, required spring.ReplyRequest body}) =>
+      _client.replyToSupportTicket(id: id, body: body);
+  @override
+  Future<void> closeSupportTicket({required String id}) => _client.closeSupportTicket(id: id);
+}
+
+final class _PartnerRoutes implements _SupportRoutes {
+  const _PartnerRoutes(this._client);
+  final spring.PartnerSupportControllerClient _client;
+
+  @override
+  Future<List<spring.SupportTicketSummaryView>> listSupportTickets({required int limit}) =>
+      _client.listPartnerSupportTickets(limit: limit);
+  @override
+  Future<spring.SupportTicketDetailView> readSupportTicket({required String id, required int limit, String? before}) =>
+      _client.readPartnerSupportTicket(id: id, limit: limit, before: before);
+  @override
+  Future<void> markSupportTicketRead({required String id, required String upToMessageId}) =>
+      _client.markPartnerSupportTicketRead(id: id, upToMessageId: upToMessageId);
+  @override
+  Future<spring.SupportPostView> createSupportTicket({required spring.CreateTicketRequest body}) =>
+      _client.createPartnerSupportTicket(body: body);
+  @override
+  Future<spring.SupportPostView> replyToSupportTicket({required String id, required spring.ReplyRequest body}) =>
+      _client.replyToPartnerSupportTicket(id: id, body: body);
+  @override
+  Future<void> closeSupportTicket({required String id}) => _client.closePartnerSupportTicket(id: id);
 }

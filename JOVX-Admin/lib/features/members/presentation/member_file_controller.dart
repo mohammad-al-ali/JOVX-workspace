@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../partner_registration/presentation/temporary_pin.dart';
 import '../domain/member_directory.dart';
 
 /// One opened member file: the member, the family (read when its section is
@@ -22,6 +23,9 @@ class MemberFileController extends ChangeNotifier {
 
   /// Why the last suspension was refused; null before one and after a success.
   MemberDirectoryFailure? suspensionFailure;
+
+  /// Why the last PIN reset was refused; null before one and after a success.
+  MemberDirectoryFailure? pinFailure;
 
   bool _familyOpened = false;
   bool _disposed = false;
@@ -90,6 +94,27 @@ class MemberFileController extends ChangeNotifier {
     }
     if (done) await load();
     return done;
+  }
+
+  /// Sets a new PIN and returns it, to be shown once; null when the server refused.
+  Future<String?> resetPin() async {
+    if (busy || loading) return null;
+    busy = true;
+    pinFailure = null;
+    _notify();
+    final pin = newTemporaryPin();
+    try {
+      await repository.resetPin(memberId, pin);
+      return pin;
+    } on MemberDirectoryException catch (error) {
+      pinFailure = error.reason;
+    } catch (_) {
+      pinFailure = MemberDirectoryFailure.unknown;
+    } finally {
+      busy = false;
+      _notify();
+    }
+    return null;
   }
 
   void _notify() {

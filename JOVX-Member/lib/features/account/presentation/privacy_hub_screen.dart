@@ -5,6 +5,7 @@ import '../../../core/design/jovx_colors.dart';
 
 import 'legal_document_screen.dart';
 import 'account_deletion_screen.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 class PrivacyHubScreen extends StatelessWidget {
   final bool allowAccountDeletion;
@@ -19,7 +20,7 @@ class PrivacyHubScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: JovxColors.softWhite,
-      appBar: const JovxMemberBar(title: 'الخصوصية والحساب'),
+      appBar: JovxMemberBar(title: jovxL10n.privacyHubTitle),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 30),
         children: [
@@ -28,22 +29,22 @@ class PrivacyHubScreen extends StatelessWidget {
               children: [
                 ListTile(
                   leading: const Icon(Icons.policy_outlined),
-                  title: const Text('سياسة الخصوصية'),
-                  subtitle: const Text(
-                    'كيف تستخدم JOVX بيانات الحساب والعضوية.',
+                  title: Text(jovxL10n.legalPrivacyPolicy),
+                  subtitle: Text(
+                    jovxL10n.privacyHubPolicyHint,
                   ),
-                  trailing: const Icon(Icons.chevron_left),
+                  trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.push(context, MaterialPageRoute(
                     builder: (_) => const LegalDocumentScreen(privacy: true))),
                 ),
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.gavel_outlined),
-                  title: const Text('الشروط والأحكام'),
-                  subtitle: const Text(
-                    'شروط استخدام العضوية والخصومات والمتجر.',
+                  title: Text(jovxL10n.legalTerms),
+                  subtitle: Text(
+                    jovxL10n.privacyHubTermsHint,
                   ),
-                  trailing: const Icon(Icons.chevron_left),
+                  trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.push(context, MaterialPageRoute(
                     builder: (_) => const LegalDocumentScreen(privacy: false))),
                 ),
@@ -59,16 +60,16 @@ class PrivacyHubScreen extends StatelessWidget {
                   color: Theme.of(context).colorScheme.error,
                 ),
                 title: Text(
-                  'حذف الحساب والبيانات',
+                  jovxL10n.accountDeleteDataTitle,
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.error,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                subtitle: const Text(
-                  'إنشاء طلب حذف ومتابعته أو إلغاؤه قبل بدء المعالجة.',
+                subtitle: Text(
+                  jovxL10n.privacyHubDeleteHint,
                 ),
-                trailing: const Icon(Icons.chevron_left),
+                trailing: const Icon(Icons.chevron_right),
                 onTap: () => pushSensitiveAccountPage<void>(
                   context,
                   const AccountDeletionScreen(),

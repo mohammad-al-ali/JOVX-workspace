@@ -1,7 +1,9 @@
+import 'jovx_l10n.dart';
+
 /// Texts of the partners page search (Arabic, RTL).
 abstract final class JovxPartnerSearchStrings {
-  static const hint = 'ابحث باسم الشريك أو التصنيف أو المنتج';
-  static const clear = 'مسح البحث';
-  static const failedTitle = 'تعذر البحث الآن';
-  static const failedMessage = 'تحقق من الاتصال ثم أعد المحاولة.';
+  static String get hint => jovxL10n.partnerSearchHint;
+  static String get clear => jovxL10n.partnerSearchClear;
+  static String get failedTitle => jovxL10n.partnerSearchFailedTitle;
+  static String get failedMessage => jovxL10n.partnerSearchFailedMessage;
 }

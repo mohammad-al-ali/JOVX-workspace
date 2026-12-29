@@ -113,8 +113,6 @@ class RecordsHubScreenState extends State<RecordsHubScreen> {
       g.links.where((l) => q.isEmpty || '${g.title} ${l.title} ${l.description}'.contains(q)).toList()))
       .where((g) => g.links.isNotEmpty).toList();
     return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
-      const Text('السجلات', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AdminPalette.forest)),
-      const SizedBox(height: 6),
       Text(RecordsHubStrings.intro, style: Theme.of(context).textTheme.bodySmall),
       const SizedBox(height: 14),
       TextField(controller: search, onChanged: (_) => setState(() {}), decoration: InputDecoration(
@@ -129,7 +127,7 @@ class RecordsHubScreenState extends State<RecordsHubScreen> {
         subtitle: Text(RecordsHubStrings.count(group.links.length), style: Theme.of(context).textTheme.bodySmall),
         children: [for(final link in group.links) ListTile(
           key: ValueKey('record-${link.id}'), title: Text(link.title), subtitle: Text(link.description, style: Theme.of(context).textTheme.bodySmall),
-          trailing: const Icon(Icons.chevron_left), onTap: () => Navigator.of(context).push(
+          trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => link.build())),
         )],
       )),

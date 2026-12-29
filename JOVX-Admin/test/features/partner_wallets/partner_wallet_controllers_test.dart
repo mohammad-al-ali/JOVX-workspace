@@ -194,20 +194,26 @@ void main() {
       ];
     });
 
-    test('opens on the stopped accounts and the chips pick the rows', () async {
+    test('opens on every wallet, stopped then low first; the filter picks', () async {
       final controller = WalletListController(wallets);
       await controller.load();
-      expect(controller.filter, WalletListFilter.stopped);
-      expect(controller.visible.single.partnerId, 'partner-2');
+      expect(controller.filter, WalletListFilter.all);
+      expect(controller.visible.map((r) => r.partnerId), [
+        'partner-2',
+        'partner-3',
+        'partner-1',
+      ]);
       controller.show(WalletListFilter.low);
       expect(controller.visible.map((r) => r.partnerId), [
         'partner-2',
         'partner-3',
       ]);
+      controller.show(WalletListFilter.stopped);
+      expect(controller.visible.single.partnerId, 'partner-2');
       controller.show(WalletListFilter.all);
-      expect(controller.visible, hasLength(3));
-      expect(controller.rowsOf(WalletListFilter.stopped), hasLength(1));
-      // The chips never ask the server again.
+      controller.setSearch('السلام');
+      expect(controller.visible.single.partnerId, 'partner-3');
+      // The filter and the search never ask the server again.
       expect(wallets.summaryReads, 1);
     });
 

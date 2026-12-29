@@ -75,6 +75,8 @@ void main() {
       tester,
       FakeProductReview([reviewProductRow('a', status: ProductReviewStatus.approved)]),
     );
+    await tester.tap(find.byKey(const Key('search-filter')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('product-filter-approved')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('product-approve-a')), findsNothing, reason: 'already accepted');
@@ -99,8 +101,7 @@ void main() {
       tester,
       FakeProductReview([reviewProductRow('a', status: ProductReviewStatus.rejected, reason: 'صورة')]),
     );
-    // The chips scroll sideways; the last ones start off screen on a narrow phone.
-    await tester.ensureVisible(find.byKey(const ValueKey('product-filter-rejected')));
+    await tester.tap(find.byKey(const Key('search-filter')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('product-filter-rejected')));
     await tester.pumpAndSettle();

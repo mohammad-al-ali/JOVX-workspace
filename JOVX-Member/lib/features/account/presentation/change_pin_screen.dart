@@ -80,7 +80,7 @@ class _ChangePinScreenState extends State<ChangePinScreen> {
       barrierDismissible: false,
       builder: (dialog) => AlertDialog(
         key: const Key('pin-changed'),
-        title: const Text(JovxSecurityStrings.doneTitle),
+        title: Text(JovxSecurityStrings.doneTitle),
         content: Text(
           afterReset
               ? '${JovxSecurityStrings.doneNote}\n\n${JovxSecurityStrings.resetDoneNote}'
@@ -89,7 +89,7 @@ class _ChangePinScreenState extends State<ChangePinScreen> {
         actions: [
           FilledButton(
             onPressed: () => Navigator.of(dialog).pop(),
-            child: const Text(JovxSecurityStrings.ok),
+            child: Text(JovxSecurityStrings.ok),
           ),
         ],
       ),
@@ -105,7 +105,7 @@ class _ChangePinScreenState extends State<ChangePinScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: JovxColors.softWhite,
-        appBar: const JovxMemberBar(title: JovxSecurityStrings.changePinTitle),
+        appBar: JovxMemberBar(title: JovxSecurityStrings.changePinTitle),
         body: ListenableBuilder(
           listenable: controller,
           builder: (context, _) {
@@ -115,7 +115,7 @@ class _ChangePinScreenState extends State<ChangePinScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 30),
                 children: [
-                  const Text(JovxSecurityStrings.changePinIntro),
+                  Text(JovxSecurityStrings.changePinIntro),
                   const SizedBox(height: 16),
                   PinField(
                     key: const Key('current-pin'),
@@ -131,7 +131,7 @@ class _ChangePinScreenState extends State<ChangePinScreen> {
                       child: TextButton(
                         key: const Key('forgot-pin'),
                         onPressed: busy ? null : _forgot,
-                        child: const Text(JovxSecurityStrings.forgotPin),
+                        child: Text(JovxSecurityStrings.forgotPin),
                       ),
                     ),
                   PinField(
@@ -166,7 +166,7 @@ class _ChangePinScreenState extends State<ChangePinScreen> {
                             dimension: 20,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Text(JovxSecurityStrings.save),
+                        : Text(JovxSecurityStrings.save),
                   ),
                 ],
               ),

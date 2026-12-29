@@ -8,6 +8,7 @@ import 'home_discount_card.dart';
 import 'home_discounts_controller.dart';
 import 'home_snap_strip.dart';
 import 'home_v3_widgets.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 /// "Biggest discounts" on Home: the server's list as a strip with two cards in
 /// view, swiped two cards at a time so each swipe shows two new products, with
@@ -39,7 +40,7 @@ class HomeDiscountsSection extends StatelessWidget {
         children: [
           const SizedBox(height: 22),
           HomeV3SectionTitle(
-            title: 'أكبر الخصومات',
+            title: jovxL10n.homeTopDiscounts,
             icon: Icons.local_offer_outlined,
             trailing: offers.isEmpty || onSeeAll == null
                 ? null
@@ -55,12 +56,12 @@ class HomeDiscountsSection extends StatelessWidget {
             TextButton.icon(
               onPressed: controller.load,
               icon: const Icon(Icons.refresh),
-              label: const Text('تعذر تحديث العروض · إعادة المحاولة'),
+              label: Text(jovxL10n.homeOffersUpdateFailed),
             ),
           if (offers.isEmpty && controller.loaded && !controller.failed)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(bottom: 8),
-              child: Text('لا توجد خصومات متاحة حالياً.'),
+              child: Text(jovxL10n.homeNoDiscounts),
             ),
           if (offers.isNotEmpty) _strip(offers),
         ],

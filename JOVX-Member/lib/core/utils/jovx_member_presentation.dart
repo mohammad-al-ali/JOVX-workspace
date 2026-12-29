@@ -1,3 +1,5 @@
+import '../localization/jovx_l10n.dart';
+
 enum JovxMembershipState {
   active,
   expiringSoon,
@@ -75,10 +77,10 @@ abstract final class JovxMemberPresentation {
   }
 
   static String stateLabel(JovxMembershipState state) => switch (state) {
-        JovxMembershipState.active => 'فعالة',
-        JovxMembershipState.expiringSoon => 'تنتهي قريباً',
-        JovxMembershipState.expired => 'منتهية',
-        JovxMembershipState.suspended => 'موقوفة',
-        JovxMembershipState.inactive => 'غير فعالة',
+        JovxMembershipState.active => jovxL10n.membershipStateActive,
+        JovxMembershipState.expiringSoon => jovxL10n.membershipStateExpiringSoon,
+        JovxMembershipState.expired => jovxL10n.membershipStateExpired,
+        JovxMembershipState.suspended => jovxL10n.membershipStateSuspended,
+        JovxMembershipState.inactive => jovxL10n.membershipStateInactive,
       };
 }

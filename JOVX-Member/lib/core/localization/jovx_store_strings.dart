@@ -1,44 +1,46 @@
+import 'jovx_l10n.dart';
+
 /// Words of the Store page: its list states and its filter sheet.
 abstract final class JovxStoreStrings {
-  static const allCategories = 'الكل';
-  static const searchResults = 'نتائج البحث';
-  static const partnerProducts = 'منتجات الشركاء';
+  static String get allCategories => jovxL10n.commonAll;
+  static String get searchResults => jovxL10n.storeSearchResults;
+  static String get partnerProducts => jovxL10n.storePartnerProducts;
 
-  static const pointsStoreTitle = 'متجر النقاط';
-  static const pointsStoreBody = 'مكافآت تستبدلها بنقاطك';
+  static String get pointsStoreTitle => jovxL10n.storePointsStoreTitle;
+  static String get pointsStoreBody => jovxL10n.storePointsStoreBody;
 
-  static const loadFailedTitle = 'تعذر تحميل منتجات الشركاء';
-  static const loadFailedBody = 'تحقق من الاتصال ثم أعد المحاولة.';
-  static const retry = 'إعادة المحاولة';
-  static const moreFailed = 'تعذر تحميل المزيد · إعادة المحاولة';
+  static String get loadFailedTitle => jovxL10n.storeLoadFailedTitle;
+  static String get loadFailedBody => jovxL10n.storeLoadFailedBody;
+  static String get retry => jovxL10n.commonRetry;
+  static String get moreFailed => jovxL10n.storeMoreFailed;
 
-  static const myFavorites = 'مفضلتي';
-  static const favoriteAdded = 'أضيف للمفضلة';
-  static const favoriteRemoved = 'أزيل من المفضلة';
-  static const favoriteFailed = 'تعذر تحديث المفضلة. حاول مرة ثانية.';
-  static const favoriteProductGone = 'هذا المنتج لم يعد متاحًا.';
-  static const favoritesEmptyTitle = 'لا توجد منتجات في مفضلتك';
-  static const favoritesEmptyBody = 'اضغط على القلب في أي منتج ليظهر هنا.';
-  static const showAllProducts = 'عرض كل المنتجات';
+  static String get myFavorites => jovxL10n.storeMyFavorites;
+  static String get favoriteAdded => jovxL10n.storeFavoriteAdded;
+  static String get favoriteRemoved => jovxL10n.storeFavoriteRemoved;
+  static String get favoriteFailed => jovxL10n.storeFavoriteFailed;
+  static String get favoriteProductGone => jovxL10n.storeFavoriteProductGone;
+  static String get favoritesEmptyTitle => jovxL10n.storeFavoritesEmptyTitle;
+  static String get favoritesEmptyBody => jovxL10n.storeFavoritesEmptyBody;
+  static String get showAllProducts => jovxL10n.storeShowAllProducts;
 
-  static const loginRequiredTitle = 'تسجيل الدخول مطلوب';
-  static const loginRequiredBody = 'هذه الوظيفة متاحة لحساب عضو JOVX.';
-  static const loginAction = 'تسجيل الدخول';
+  static String get loginRequiredTitle => jovxL10n.storeLoginRequiredTitle;
+  static String get loginRequiredBody => jovxL10n.storeLoginRequiredBody;
+  static String get loginAction => jovxL10n.storeLoginAction;
 
-  static const noResultsTitle = 'لا توجد نتائج';
-  static const noResultsBody = 'غيّر البحث أو التصنيف وحاول مرة ثانية.';
-  static const clearSearchAndFilters = 'مسح البحث والفلاتر';
+  static String get noResultsTitle => jovxL10n.storeNoResultsTitle;
+  static String get noResultsBody => jovxL10n.storeNoResultsBody;
+  static String get clearSearchAndFilters => jovxL10n.storeClearSearchAndFilters;
 
-  static const emptyTitle = 'نعمل على تجهيز تجربة التسوق';
-  static const emptyBody =
-      'ستظهر المنتجات والتصنيفات هنا فور جاهزيتها، والخدمات الحالية تبقى متاحة.';
-  static const emptyNote = 'الخدمات المتاحة مستمرة';
+  static String get emptyTitle => jovxL10n.storeEmptyTitle;
+  static String get emptyBody =>
+      jovxL10n.storeEmptyBody;
+  static String get emptyNote => jovxL10n.storeEmptyNote;
 
-  static const filterTitle = 'رتّبها على كيفك';
-  static const orderTitle = 'الترتيب';
-  static const orderAll = 'الكل';
-  static const orderHighestPoints = 'الأعلى نقاطاً';
-  static const orderBiggestDiscount = 'الأعلى خصماً';
-  static const clearAll = 'مسح الكل';
-  static const showResults = 'عرض النتائج';
+  static String get filterTitle => jovxL10n.storeFilterTitle;
+  static String get orderTitle => jovxL10n.storeOrderTitle;
+  static String get orderAll => jovxL10n.commonAll;
+  static String get orderHighestPoints => jovxL10n.storeOrderHighestPoints;
+  static String get orderBiggestDiscount => jovxL10n.storeOrderBiggestDiscount;
+  static String get clearAll => jovxL10n.storeClearAll;
+  static String get showResults => jovxL10n.storeShowResults;
 }

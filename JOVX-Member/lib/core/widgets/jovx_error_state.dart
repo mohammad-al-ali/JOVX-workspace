@@ -37,10 +37,10 @@ class JovxErrorState extends StatelessWidget {
     this.title,
     this.onRetry,
     this.retryEnabled = true,
-    this.retryLabel = JovxCommonStrings.retry,
+    String? retryLabel,
     this.icon = Icons.cloud_off_outlined,
     this.layout = JovxErrorLayout.card,
-  });
+  }) : _retryLabel = retryLabel;
 
   /// What went wrong, already phrased for the member.
   final String message;
@@ -54,7 +54,8 @@ class JovxErrorState extends StatelessWidget {
   /// False while a reload is already running: the button is shown but off.
   final bool retryEnabled;
 
-  final String retryLabel;
+  final String? _retryLabel;
+  String get retryLabel => _retryLabel ?? JovxCommonStrings.retry;
   final IconData icon;
   final JovxErrorLayout layout;
 

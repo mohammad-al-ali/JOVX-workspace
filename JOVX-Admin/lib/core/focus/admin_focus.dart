@@ -22,14 +22,18 @@ enum AdminFocus {
   static AdminFocus? parse(String value) =>
       values.where((v) => v.wire == value).firstOrNull;
   bool highlightsRoot(AdminRootSection root) =>
-      isFullAdministrator || root == AdminRootSection.dashboard ||
-      (this == membershipSupport
-          ? root == AdminRootSection.members
-          : root == AdminRootSection.commerce);
+      isFullAdministrator ||
+      root == AdminRootSection.dashboard ||
+      root ==
+          switch (this) {
+            membershipSupport => AdminRootSection.members,
+            pointsStore => AdminRootSection.pointsStore,
+            _ => AdminRootSection.commerce,
+          };
   bool highlightsCommerce(int index) => switch (this) {
     administratorOne || administratorTwo => true,
     grocery => index == 2,
-    pointsStore => index == 1 || index == 6,
+    pointsStore => index == 6,
     commerce => index == 0 || index == 3,
     membershipSupport => false,
   };
@@ -41,7 +45,6 @@ enum AdminFocus {
   Map<AdminDestinationId, String> get actions => switch (this) {
     administratorOne || administratorTwo => {
       AdminDestinationId.members: 'الأعضاء',
-      AdminDestinationId.cards: 'البطاقات',
       AdminDestinationId.partners: 'الشركاء',
       AdminDestinationId.storeProducts: 'المنتجات',
       AdminDestinationId.groceryManagement: 'دكان الحارة',
@@ -70,7 +73,6 @@ enum AdminFocus {
     },
     membershipSupport => {
       AdminDestinationId.members: 'الأعضاء',
-      AdminDestinationId.cards: 'البطاقات',
       AdminDestinationId.supportWaiting: 'خدمة العملاء',
     },
   };

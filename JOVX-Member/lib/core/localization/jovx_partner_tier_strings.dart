@@ -1,11 +1,13 @@
+import 'jovx_l10n.dart';
+
 /// The partner tiers: what a screen reader says, and the short names written on
 /// the tab of a tier card.
 abstract final class JovxPartnerTierStrings {
-  static const gold = 'شريك ذهبي';
-  static const silver = 'شريك فضي';
-  static const bronze = 'شريك برونزي';
+  static String get gold => jovxL10n.partnerTierGold;
+  static String get silver => jovxL10n.partnerTierSilver;
+  static String get bronze => jovxL10n.partnerTierBronze;
 
-  static const goldTab = 'ذهبي';
-  static const silverTab = 'فضي';
-  static const bronzeTab = 'برونزي';
+  static String get goldTab => jovxL10n.partnerTierGoldTab;
+  static String get silverTab => jovxL10n.partnerTierSilverTab;
+  static String get bronzeTab => jovxL10n.partnerTierBronzeTab;
 }

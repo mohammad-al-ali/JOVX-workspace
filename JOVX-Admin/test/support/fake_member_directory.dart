@@ -9,6 +9,7 @@ class FakeMemberDirectory implements MemberDirectoryRepository {
 
   List<MemberRow> rows;
   final searches = <String>[];
+  final filters = <MemberFilter>[];
   final files = <String>[];
   final suspensions = <String>[];
   int familyReads = 0;
@@ -28,17 +29,31 @@ class FakeMemberDirectory implements MemberDirectoryRepository {
     FamilyAccount(id: 'family-1', name: 'محمد أحمد', phone: '0939000003', createdAt: DateTime.utc(2026, 12, 1)),
   ]);
 
+  static bool _keeps(MemberFilter filter, MemberRow row) => switch (filter) {
+    MemberFilter.all => true,
+    MemberFilter.active => row.state == MembershipState.active,
+    MemberFilter.expired => row.state == MembershipState.expired,
+    MemberFilter.cardSuspended => row.cardStatus == MemberCardStatus.suspended,
+  };
+
   void _guard() {
     final reason = failWith;
     if (reason != null) throw MemberDirectoryException(reason);
   }
 
   @override
-  Future<List<MemberRow>> search(String query) async {
+  Future<List<MemberRow>> search(
+    String query, {
+    MemberFilter filter = MemberFilter.all,
+  }) async {
+    filters.add(filter);
     searches.add(query);
     _guard();
     if (query == delayedQuery && delayed != null) return delayed!.future;
-    return [for (final row in rows) if (query.isEmpty || row.name.contains(query)) row];
+    return [
+      for (final row in rows)
+        if ((query.isEmpty || row.name.contains(query)) && _keeps(filter, row)) row,
+    ];
   }
 
   @override
@@ -65,6 +80,20 @@ class FakeMemberDirectory implements MemberDirectoryRepository {
     familyReads++;
     _guard();
     return familyAnswer;
+  }
+
+  /// Members whose PIN was reset, with the PIN given.
+  final pins = <({String memberId, String pin})>[];
+
+  /// Thrown by [resetPin] only.
+  MemberDirectoryFailure? pinFailsWith;
+
+  @override
+  Future<void> resetPin(String memberId, String pin) async {
+    _guard();
+    final reason = pinFailsWith;
+    if (reason != null) throw MemberDirectoryException(reason);
+    pins.add((memberId: memberId, pin: pin));
   }
 
   @override

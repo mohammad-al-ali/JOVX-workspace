@@ -150,36 +150,18 @@ class _ArtworkOnboardingPage extends StatelessWidget {
 }
 
 
-// The illustration and its embedded copy change together for every entry language.
-List<Widget> _artworkFor(JovxAppLanguage language) => switch (language) {
-  JovxAppLanguage.ar => const [
+// The illustration carries its own copy, so each language has its pictures.
+List<Widget> _artworkFor(JovxAppLanguage language) {
+  final text = JovxEntryStrings(language);
+  final suffix = language == JovxAppLanguage.ar ? '.png' : '_${language.code}.webp';
+  return [
     _ArtworkOnboardingPage(
-      asset: 'assets/onboarding/discovery.png',
-      description: 'تسوق وأنت بالبيت. اكتشف أفضل العروض والخصومات والخدمات من حولك بضغطة زر.',
+      asset: 'assets/onboarding/discovery$suffix',
+      description: text.artworkDiscovery,
     ),
     _ArtworkOnboardingPage(
-      asset: 'assets/onboarding/rewards.png',
-      description: 'هدايا وجوائز ومكافآت. توفير في كل شيء. يمكنك تجميع نقاطك من عمليات الشراء المختلفة والحصول على عدة ميزات.',
+      asset: 'assets/onboarding/rewards$suffix',
+      description: text.artworkRewards,
     ),
-  ],
-  JovxAppLanguage.en => const [
-    _ArtworkOnboardingPage(
-      asset: 'assets/onboarding/discovery_en.webp',
-      description: 'Shop from home. Discover the best offers, discounts and services around you. At the tap of a button.',
-    ),
-    _ArtworkOnboardingPage(
-      asset: 'assets/onboarding/rewards_en.webp',
-      description: 'Gifts, prizes, rewards. Save on everything. Collect points with every purchase and enjoy more benefits.',
-    ),
-  ],
-  JovxAppLanguage.ku => const [
-    _ArtworkOnboardingPage(
-      asset: 'assets/onboarding/discovery_ku.webp',
-      description: 'Ji malê kirînê bike. Baştirîn pêşniyar, daxistin û xizmetên li derdora xwe bibîne. Bi tenê yek pêlê.',
-    ),
-    _ArtworkOnboardingPage(
-      asset: 'assets/onboarding/rewards_ku.webp',
-      description: 'Diyarî, xelat, mukafat. Li her tiştî teserûf bike. Bi kirînên xwe xalan berhev bike û ji gelek avantajên din sûd werbigire.',
-    ),
-  ],
-};
+  ];
+}

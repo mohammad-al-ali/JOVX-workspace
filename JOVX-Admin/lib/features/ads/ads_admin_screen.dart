@@ -331,7 +331,7 @@ class AdsAdminScreenState extends State<AdsAdminScreen> {
             leading: const Icon(Icons.video_call_outlined, color: AdminPalette.emerald),
             title: const Text('شاهد واربح'),
             subtitle: const Text('إنشاء فيديو'),
-            trailing: const Icon(Icons.chevron_left_rounded),
+            trailing: const Icon(Icons.chevron_right_rounded),
             onTap: busy ? null : _create,
           )) else FilledButton.icon(onPressed:busy?null:_create, icon:const Icon(Icons.add), label:const Text('إنشاء حملة')),
           if(widget.rewardedOnly) Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Text(

@@ -72,13 +72,6 @@ class _FamilyScreenState extends State<FamilyScreen> {
     return Scaffold(
       body: JovxBarOverGreen(
         title: JovxFamilyStrings.title,
-        actions: [
-          JovxBrandCircleButton(
-            tooltip: JovxFamilyStrings.refresh,
-            onPressed: c.refreshing ? null : () => c.load(refresh: true),
-            child: const Icon(Icons.refresh),
-          ),
-        ],
         child: _content(c),
       ),
     );
@@ -145,7 +138,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 12,
         children: [
-          const Text(JovxFamilyStrings.membersTitle, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          Text(JovxFamilyStrings.membersTitle, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           if (o.slots > 0)
             Text(
               JovxFamilyStrings.seatsLeft(o.used, o.slots),
@@ -192,7 +185,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
             OutlinedButton.icon(
               onPressed: _controller.load,
               icon: const Icon(Icons.refresh),
-              label: const Text(JovxFamilyStrings.retry),
+              label: Text(JovxFamilyStrings.retry),
             ),
           ],
         ),

@@ -7,16 +7,20 @@ import '../../../core/design/jovx_colors.dart';
 import '../../../core/widgets/jovx_dialogs.dart';
 import '../../../core/design/jovx_spacing.dart';
 import '../../../core/widgets/jovx_snack.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 class SupportScreen extends StatefulWidget {
-  const SupportScreen({super.key});
+  const SupportScreen({super.key, this.repository});
+
+  /// Null for the signed-in member; the partner area passes the partner's own.
+  final SupportRepository? repository;
 
   @override
   State<SupportScreen> createState() => _SupportScreenState();
 }
 
 class _SupportScreenState extends State<SupportScreen> {
-  final SupportRepository repository = SupportRepository();
+  late final SupportRepository repository = widget.repository ?? SupportRepository();
 
   List<SupportTicketSummary> tickets = const [];
   bool loading = true;
@@ -44,7 +48,7 @@ class _SupportScreenState extends State<SupportScreen> {
     } on JovxApiException catch (e) {
       error = supportErrorText(e);
     } catch (_) {
-      error = 'تعذر تحميل خدمة العملاء.';
+      error = jovxL10n.supportLoadFailed;
     } finally {
       loading = false;
       refreshing = false;
@@ -57,21 +61,14 @@ class _SupportScreenState extends State<SupportScreen> {
     return Scaffold(
       backgroundColor: JovxColors.softWhite,
       appBar: JovxMemberBar(
-        title: 'خدمة العملاء',
-        actions: [
-          IconButton(
-            tooltip: 'تحديث',
-            onPressed: refreshing ? null : () => load(refresh: true),
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
+        title: jovxL10n.commonCustomerService,
       ),
       floatingActionButton: loading
           ? null
           : FloatingActionButton.extended(
               onPressed: creating ? null : _newTicket,
               icon: const Icon(Icons.add_comment_outlined),
-              label: const Text('محادثة جديدة'),
+              label: Text(jovxL10n.supportNewTicket),
             ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
@@ -109,9 +106,9 @@ class _SupportScreenState extends State<SupportScreen> {
               child: const Icon(Icons.support_agent),
             ),
             const SizedBox(width: 12),
-            const Expanded(
+            Expanded(
               child: Text(
-                'راسل فريق JOVX من داخل التطبيق. ردود الإدارة ستظهر هنا داخل نفس المحادثة.',
+                jovxL10n.supportIntro,
               ),
             ),
           ],
@@ -133,7 +130,7 @@ class _SupportScreenState extends State<SupportScreen> {
             OutlinedButton.icon(
               onPressed: load,
               icon: const Icon(Icons.refresh),
-              label: const Text('إعادة المحاولة'),
+              label: Text(jovxL10n.commonRetry),
             ),
           ],
         ),
@@ -150,14 +147,14 @@ class _SupportScreenState extends State<SupportScreen> {
             const Icon(Icons.forum_outlined, size: 46),
             const SizedBox(height: 12),
             Text(
-              'لا توجد محادثات بعد',
+              jovxL10n.supportEmptyTitle,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
             ),
             const SizedBox(height: 6),
-            const Text(
-              'عندما تحتاج مساعدة افتح محادثة جديدة وسيصل طلبك إلى فريق JOVX.',
+            Text(
+              jovxL10n.supportEmptyBody,
               textAlign: TextAlign.center,
             ),
           ],
@@ -229,12 +226,13 @@ class _SupportScreenState extends State<SupportScreen> {
             ],
           ),
         ),
-        trailing: const Icon(Icons.chevron_left),
+        trailing: const Icon(Icons.chevron_right),
         onTap: () async {
           await Navigator.push<void>(
             context,
             MaterialPageRoute(
               builder: (_) => SupportChatScreen(
+                repository: repository,
                 ticketId: ticket.id,
                 fallbackSubject: ticket.subject,
               ),
@@ -248,10 +246,10 @@ class _SupportScreenState extends State<SupportScreen> {
 
   Widget _statusChip(String status) {
     final label = switch (status) {
-      'waiting_support' => 'بانتظار الدعم',
-      'waiting_member' => 'بانتظار ردك',
-      'closed' => 'مغلقة',
-      _ => 'قيد المتابعة',
+      'waiting_support' => jovxL10n.supportStatusWaitingSupport,
+      'waiting_member' => jovxL10n.supportStatusWaitingMember,
+      'closed' => jovxL10n.supportStatusClosed,
+      _ => jovxL10n.supportStatusInProgress,
     };
     final icon = switch (status) {
       'waiting_member' => Icons.mark_chat_unread_outlined,
@@ -296,6 +294,7 @@ class _SupportScreenState extends State<SupportScreen> {
         context,
         MaterialPageRoute(
           builder: (_) => SupportChatScreen(
+            repository: repository,
             ticketId: created.ticket.id,
             fallbackSubject: created.ticket.subject,
           ),
@@ -308,11 +307,12 @@ class _SupportScreenState extends State<SupportScreen> {
       if (e.code == 'NETWORK_TIMEOUT') {
         final found = await _tryReconcileCreate(draft, startedAt);
         if (found != null && mounted) {
-          showJovxSnack(context, 'وصلت المحادثة للسيرفر رغم بطء الاتصال.');
+          showJovxSnack(context, jovxL10n.supportTicketArrivedSlow);
           await Navigator.push<void>(
             context,
             MaterialPageRoute(
               builder: (_) => SupportChatScreen(
+                repository: repository,
                 ticketId: found.id,
                 fallbackSubject: found.subject,
               ),
@@ -328,7 +328,7 @@ class _SupportScreenState extends State<SupportScreen> {
       }
     } catch (_) {
       if (mounted) {
-        showJovxSnack(context, 'تعذر إنشاء المحادثة.');
+        showJovxSnack(context, jovxL10n.supportTicketCreateFailed);
       }
     } finally {
       creating = false;
@@ -356,8 +356,12 @@ class SupportChatScreen extends StatefulWidget {
   final String ticketId;
   final String fallbackSubject;
 
+  /// As on [SupportScreen].
+  final SupportRepository? repository;
+
   const SupportChatScreen({
     super.key,
+    this.repository,
     required this.ticketId,
     required this.fallbackSubject,
   });
@@ -367,7 +371,7 @@ class SupportChatScreen extends StatefulWidget {
 }
 
 class _SupportChatScreenState extends State<SupportChatScreen> {
-  final SupportRepository repository = SupportRepository();
+  late final SupportRepository repository = widget.repository ?? SupportRepository();
   final TextEditingController composer = TextEditingController();
   final ScrollController scroll = ScrollController();
 
@@ -409,7 +413,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
     } on JovxApiException catch (e) {
       error = supportErrorText(e);
     } catch (_) {
-      error = 'تعذر تحميل المحادثة.';
+      error = jovxL10n.supportTicketLoadFailed;
     } finally {
       loading = false;
       refreshing = false;
@@ -438,24 +442,19 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
       appBar: JovxMemberBar(
         title: ticket?.subject ?? widget.fallbackSubject,
         actions: [
-          IconButton(
-            tooltip: 'تحديث',
-            onPressed: refreshing ? null : () => load(refresh: true),
-            icon: const Icon(Icons.refresh),
-          ),
           if (ticket != null && !closed)
             PopupMenuButton<String>(
               onSelected: (value) {
                 if (value == 'close') _closeTicket();
               },
-              itemBuilder: (_) => const [
+              itemBuilder: (_) => [
                 PopupMenuItem(
                   value: 'close',
                   child: Row(
                     children: [
                       Icon(Icons.check_circle_outline),
                       SizedBox(width: 8),
-                      Text('إغلاق المحادثة'),
+                      Text(jovxL10n.supportCloseTicket),
                     ],
                   ),
                 ),
@@ -478,10 +477,10 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
                       padding: const EdgeInsets.fromLTRB(14, 16, 14, 22),
                       children: [
                         if (details == null || details!.messages.isEmpty)
-                          const Padding(
+                          Padding(
                             padding: EdgeInsets.all(30),
                             child: Text(
-                              'لا توجد رسائل في هذه المحادثة.',
+                              jovxL10n.supportNoMessages,
                               textAlign: TextAlign.center,
                             ),
                           )
@@ -499,10 +498,10 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
 
   Widget _ticketStatus(SupportTicket ticket) {
     final text = switch (ticket.status) {
-      'waiting_support' => 'تم إرسال رسالتك — بانتظار رد فريق JOVX',
-      'waiting_member' => 'فريق JOVX رد عليك — بانتظار ردك',
-      'closed' => 'تم إغلاق هذه المحادثة',
-      _ => 'المحادثة قيد المتابعة',
+      'waiting_support' => jovxL10n.supportWaitingTeam,
+      'waiting_member' => jovxL10n.supportTeamReplied,
+      'closed' => jovxL10n.supportTicketWasClosed,
+      _ => jovxL10n.supportTicketInProgress,
     };
 
     return Container(
@@ -535,7 +534,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
       actions: [
         TextButton(
           onPressed: () => load(refresh: true),
-          child: const Text('إعادة المحاولة'),
+          child: Text(jovxL10n.commonRetry),
         ),
       ],
     );
@@ -570,7 +569,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 5),
                 child: Text(
-                  'فريق JOVX',
+                  jovxL10n.supportTeamName,
                   style: TextStyle(
                     color: colors.primary,
                     fontWeight: FontWeight.w700,
@@ -611,8 +610,8 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
         child: Container(
           padding: const EdgeInsets.all(14),
           width: double.infinity,
-          child: const Text(
-            'هذه المحادثة مغلقة. إذا احتجت متابعة جديدة افتح محادثة أخرى.',
+          child: Text(
+            jovxL10n.supportClosedComposer,
             textAlign: TextAlign.center,
           ),
         ),
@@ -640,8 +639,8 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
                 minLines: 1,
                 maxLines: 5,
                 maxLength: 4000,
-                decoration: const InputDecoration(
-                  hintText: 'اكتب رسالتك...',
+                decoration: InputDecoration(
+                  hintText: jovxL10n.supportMessageHint,
                   counterText: '',
                   border: OutlineInputBorder(),
                 ),
@@ -649,7 +648,9 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
             ),
             const SizedBox(width: 8),
             IconButton.filled(
-              tooltip: 'إرسال',
+              // The app theme colours every icon button's icon like this button's fill.
+              style: IconButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onPrimary),
+              tooltip: jovxL10n.commonSend,
               onPressed: sending ? null : _send,
               icon: sending
                   ? const SizedBox.square(
@@ -686,7 +687,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
         if (arrived) {
           composer.clear();
           if (mounted) {
-            showJovxSnack(context, 'وصلت الرسالة للسيرفر رغم بطء الاتصال.');
+            showJovxSnack(context, jovxL10n.supportMessageArrivedSlow);
           }
           await load(refresh: true, scrollToBottom: true);
           return;
@@ -697,7 +698,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
         setState(() => error = supportErrorText(e));
       }
     } catch (_) {
-      if (mounted) setState(() => error = 'تعذر إرسال الرسالة.');
+      if (mounted) setState(() => error = jovxL10n.supportMessageSendFailed);
     } finally {
       sending = false;
       if (mounted) setState(() {});
@@ -718,7 +719,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
 
   Future<void> _closeTicket() async {
     if (closing) return;
-    final confirm = await showJovxConfirm(context, title: 'إغلاق المحادثة؟', body: 'بعد الإغلاق لن تتمكن من إرسال رسائل جديدة داخل هذه المحادثة.', confirmText: 'إغلاق', cancelText: 'إلغاء');
+    final confirm = await showJovxConfirm(context, title: jovxL10n.supportCloseTicketTitle, body: jovxL10n.supportCloseTicketBody, confirmText: jovxL10n.commonClose, cancelText: jovxL10n.commonCancel);
 
     if (!confirm || !mounted) return;
 
@@ -764,7 +765,7 @@ class _NewTicketDialogState extends State<_NewTicketDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('محادثة جديدة'),
+      title: Text(jovxL10n.supportNewTicket),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -773,9 +774,9 @@ class _NewTicketDialogState extends State<_NewTicketDialog> {
               controller: subject,
               maxLength: 120,
               textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(
-                labelText: 'العنوان',
-                hintText: 'مثال: مشكلة في استخدام الخصم',
+              decoration: InputDecoration(
+                labelText: jovxL10n.supportSubjectLabel,
+                hintText: jovxL10n.supportSubjectHint,
                 counterText: '',
                 border: OutlineInputBorder(),
               ),
@@ -786,8 +787,8 @@ class _NewTicketDialogState extends State<_NewTicketDialog> {
               minLines: 4,
               maxLines: 8,
               maxLength: 4000,
-              decoration: const InputDecoration(
-                labelText: 'اشرح المشكلة',
+              decoration: InputDecoration(
+                labelText: jovxL10n.supportDescribeProblem,
                 counterText: '',
                 border: OutlineInputBorder(),
               ),
@@ -805,26 +806,26 @@ class _NewTicketDialogState extends State<_NewTicketDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('إلغاء'),
+          child: Text(jovxL10n.commonCancel),
         ),
         FilledButton.icon(
           onPressed: () {
             final s = subject.text.trim();
             final b = body.text.trim();
             if (b.isEmpty) {
-              setState(() => error = 'اكتب رسالتك.');
+              setState(() => error = jovxL10n.supportWriteMessage);
               return;
             }
             Navigator.pop(
               context,
               _TicketDraft(
-                subject: s.isEmpty ? 'خدمة العملاء' : s,
+                subject: s.isEmpty ? jovxL10n.commonCustomerService : s,
                 body: b,
               ),
             );
           },
           icon: const Icon(Icons.send_outlined),
-          label: const Text('إرسال'),
+          label: Text(jovxL10n.commonSend),
         ),
       ],
     );
@@ -833,10 +834,10 @@ class _NewTicketDialogState extends State<_NewTicketDialog> {
 
 String _relative(DateTime date) {
   final diff = DateTime.now().difference(date);
-  if (diff.inMinutes < 1) return 'الآن';
-  if (diff.inHours < 1) return 'منذ ${diff.inMinutes} د';
-  if (diff.inDays < 1) return 'منذ ${diff.inHours} س';
-  if (diff.inDays < 7) return 'منذ ${diff.inDays} يوم';
+  if (diff.inMinutes < 1) return jovxL10n.relativeNow;
+  if (diff.inHours < 1) return jovxL10n.relativeMinutesAgo(diff.inMinutes);
+  if (diff.inDays < 1) return jovxL10n.relativeHoursAgo(diff.inHours);
+  if (diff.inDays < 7) return jovxL10n.relativeDaysAgo(diff.inDays);
   return _date(date);
 }
 

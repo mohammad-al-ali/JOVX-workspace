@@ -2,9 +2,9 @@ import 'package:flutter/foundation.dart';
 
 import '../domain/partner_wallets.dart';
 
-/// The chips above the wallets list. They only choose which of the loaded
-/// rows are shown: the status and the low flag come from the server.
-enum WalletListFilter { stopped, low, all }
+/// The filter of the wallets list. It only chooses which of the loaded rows
+/// are shown: the status and the low flag come from the server.
+enum WalletListFilter { all, stopped, low }
 
 /// Every partner's wallet, as `GET /admin/wallets` gives it.
 class WalletListController extends ChangeNotifier {
@@ -13,7 +13,10 @@ class WalletListController extends ChangeNotifier {
   final PartnerWalletRepository repository;
 
   List<PartnerWalletSummary> rows = const [];
-  WalletListFilter filter = WalletListFilter.stopped;
+  WalletListFilter filter = WalletListFilter.all;
+
+  /// Part of a partner's name; every wallet is already loaded.
+  String search = '';
   bool loading = false;
 
   /// A load answered at least once.
@@ -38,11 +41,31 @@ class WalletListController extends ChangeNotifier {
         ],
       };
 
-  List<PartnerWalletSummary> get visible => rowsOf(filter);
+  /// Stopped accounts first, then low balances, then the rest.
+  List<PartnerWalletSummary> get visible {
+    final wanted = search.trim().toLowerCase();
+    final kept = [
+      for (final row in rowsOf(filter))
+        if (row.partnerName.toLowerCase().contains(wanted)) row,
+    ];
+    return [
+      for (final row in kept)
+        if (row.stopped) row,
+      for (final row in kept)
+        if (!row.stopped && row.low) row,
+      for (final row in kept)
+        if (!row.stopped && !row.low) row,
+    ];
+  }
 
   void show(WalletListFilter next) {
     if (filter == next) return;
     filter = next;
+    _notify();
+  }
+
+  void setSearch(String value) {
+    search = value;
     _notify();
   }
 

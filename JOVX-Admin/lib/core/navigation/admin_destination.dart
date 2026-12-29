@@ -1,7 +1,7 @@
 import '../access/admin_capabilities.dart';
 import '../access/admin_feature_visibility.dart';
 
-enum AdminRootSection { dashboard, operations, members, commerce, more }
+enum AdminRootSection { dashboard, operations, members, commerce, pointsStore, more }
 
 enum AdminDestinationId {
   dashboard,
@@ -19,9 +19,10 @@ enum AdminDestinationId {
   supportWaitingMember,
   supportClosed,
   members,
-  cards,
   membershipRenewals,
   partners,
+  walletTopups,
+  walletRefunds,
   storeProducts,
   storeReview,
   storeInventory,
@@ -117,7 +118,7 @@ class AdminRouteIntent {
         _ => AdminDestinationId.supportAll,
       },
       'member_list' => AdminDestinationId.members,
-      'card_inventory' => AdminDestinationId.cards,
+      'card_inventory' => AdminDestinationId.members,
       'partner_list' => AdminDestinationId.partners,
       'store' || 'catalog' => _storeDestination(tab, tabIndex),
       _ => AdminDestinationId.dashboard,
@@ -170,9 +171,11 @@ class AdminRouteIntent {
     'support_waiting_member': AdminDestinationId.supportWaitingMember,
     'support_closed': AdminDestinationId.supportClosed,
     'members': AdminDestinationId.members,
-    'cards': AdminDestinationId.cards,
+    'cards': AdminDestinationId.members,
     'membership_renewals': AdminDestinationId.membershipRenewals,
     'partners': AdminDestinationId.partners,
+    'wallet_topups': AdminDestinationId.walletTopups,
+    'wallet_refunds': AdminDestinationId.walletRefunds,
     'store_products': AdminDestinationId.storeProducts,
     'store_review': AdminDestinationId.storeReview,
     'store_inventory': AdminDestinationId.storeInventory,
@@ -212,10 +215,11 @@ class AdminDestinationRegistry {
       AdminDestinationId.supportClosed => AdminRootSection.more,
       AdminDestinationId.membersHub ||
       AdminDestinationId.members ||
-      AdminDestinationId.cards ||
       AdminDestinationId.membershipRenewals => AdminRootSection.members,
       AdminDestinationId.commerceHub ||
       AdminDestinationId.partners ||
+      AdminDestinationId.walletTopups ||
+      AdminDestinationId.walletRefunds ||
       AdminDestinationId.groceryProducts ||
       AdminDestinationId.groceryInventory ||
       AdminDestinationId.groceryManagement ||
@@ -299,9 +303,10 @@ class AdminDestinationRegistry {
       AdminDestinationId.supportWaitingMember ||
       AdminDestinationId.supportClosed => AdminCapability.supportOperations,
       AdminDestinationId.members => AdminCapability.membersRead,
-      AdminDestinationId.cards => AdminCapability.cardsRead,
       AdminDestinationId.membershipRenewals => AdminCapability.membershipReview,
-      AdminDestinationId.partners => AdminCapability.partners,
+      AdminDestinationId.partners ||
+      AdminDestinationId.walletTopups ||
+      AdminDestinationId.walletRefunds => AdminCapability.partners,
       AdminDestinationId.storeProducts ||
       AdminDestinationId.storeReview ||
       AdminDestinationId.storeInventory => AdminCapability.storeCatalog,
@@ -330,12 +335,13 @@ class AdminDestinationRegistry {
       AdminDestinationId.groceryManagement => 'إعدادات دكان الحارة',
       AdminDestinationId.supportAll => 'خدمة العملاء',
       AdminDestinationId.supportWaiting => 'بانتظار الدعم',
-      AdminDestinationId.supportWaitingMember => 'بانتظار العضو',
+      AdminDestinationId.supportWaitingMember => 'بانتظار رد العميل',
       AdminDestinationId.supportClosed => 'رسائل الدعم المغلقة',
       AdminDestinationId.members => 'الأعضاء',
-      AdminDestinationId.cards => 'البطاقات',
       AdminDestinationId.membershipRenewals => 'طلبات التجديد',
       AdminDestinationId.partners => 'الشركاء',
+      AdminDestinationId.walletTopups => 'طلبات شحن المحافظ',
+      AdminDestinationId.walletRefunds => 'طلبات استرجاع النقاط',
       AdminDestinationId.storeProducts => 'كتالوج المتجر',
       AdminDestinationId.storeReview => 'مراجعة منتجات الشركاء',
       AdminDestinationId.storeInventory => 'مخزون المتجر',

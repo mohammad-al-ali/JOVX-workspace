@@ -499,6 +499,13 @@ packages:
       relative: true
     source: path
     version: "1.0.0"
+  jovx_scanner:
+    dependency: "direct main"
+    description:
+      path: "../jovx_scanner"
+      relative: true
+    source: path
+    version: "1.0.0"
   json_annotation:
     dependency: transitive
     description:

@@ -17,7 +17,11 @@ public interface MemberAccounts {
      */
     PrintedRecoveryCode printedRecoveryCode(String typed);
 
-    /** @throws PhoneAlreadyRegistered when any account already uses the phone. */
+    /**
+     * recoveryCode is null when none was typed at the sale: {@link #claim} then issues one.
+     *
+     * @throws PhoneAlreadyRegistered when any account already uses the phone.
+     */
     UUID createUnclaimed(String name, String phone, PrintedRecoveryCode recoveryCode);
 
     /** True while the account is a MEMBER that has never set a PIN. */

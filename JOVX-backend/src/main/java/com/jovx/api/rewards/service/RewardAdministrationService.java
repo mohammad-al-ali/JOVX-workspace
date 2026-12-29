@@ -138,15 +138,16 @@ public class RewardAdministrationService {
     });
   }
 
-  /** Newest first, hidden products included; visibility is an optional filter. */
-  public AdminRewardProductPage products(UUID actor, UUID sid, String visibilityText, Integer offset, Integer limit) {
+  /** Newest first, hidden products included; visibility and a part of the name are optional filters. */
+  public AdminRewardProductPage products(UUID actor, UUID sid, String visibilityText, String search, Integer offset,
+      Integer limit) {
     Visibility visibility = blank(visibilityText) ? null
         : Visibility.parse(visibilityText).orElseThrow(() -> fail(Kind.INVALID, "INVALID_REWARD_VISIBILITY"));
     int from = offset == null ? 0 : offset, size = limit == null ? DEFAULT_LIMIT : limit;
     if (from < 0 || from > MAX_OFFSET || size < 1 || size > MAX_LIMIT) throw fail(Kind.INVALID, "INVALID_QUERY");
     return tx.execute(s -> {
       admin.require(actor, sid, PERMISSION);
-      var page = repository.productPage(visibility, from, size);
+      var page = repository.productPage(visibility, search, from, size);
       return new AdminRewardProductPage(page.items().stream().map(views::adminProduct).toList(), page.total(), from, size);
     });
   }

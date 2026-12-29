@@ -26,6 +26,7 @@ class PointsPeriodTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final moved = period.partners.where((p) => p.moved).toList();
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(AdminSpace.md),
       children: [
         OutlinedButton.icon(

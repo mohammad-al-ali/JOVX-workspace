@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_l10n.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/design/jovx_colors.dart';
@@ -40,10 +41,10 @@ class _CartScreenState extends State<CartScreen> {
 
   @override
   Widget build(BuildContext context) => Directionality(
-    textDirection: TextDirection.rtl,
+    textDirection: jovxTextDirection,
     child: Scaffold(
       backgroundColor: JovxColors.softWhite,
-      appBar: const JovxMemberBar(title: JovxCartStrings.title),
+      appBar: JovxMemberBar(title: JovxCartStrings.title),
       body: ListenableBuilder(listenable: _cart, builder: (context, _) => _body()),
     ),
   );

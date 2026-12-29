@@ -61,7 +61,7 @@ abstract class PointsBannerAdministrationControllerClient {
 
   /// Read the points banner
   ///
-  /// The one banner of the member app's points page and points store page. title and text are empty until the first save; visible says whether members see it now (switched on and written).
+  /// The one banner of the member app's points page and points store page. title and text are empty until the first save; visible says whether its audience sees it now (switched on and written). audience: ALL (card holders and family members), HOLDER (only card holders) or FAMILY (only family members).
   @GET('/api/v1/admin/points-banner')
   Future<AdminPointsBanner> adminPointsBanner({
     @Extras()
@@ -116,9 +116,9 @@ abstract class PointsBannerAdministrationControllerClient {
     return AdminPointsBanner.fromJson(response.data as Map<String, Object?>);
   }
 
-  /// Write the points banner's title, text and switch
+  /// Write the points banner's title, text, switch and audience
   ///
-  /// Replaces title (up to 60 characters once trimmed), text (up to 140) and enabled; both are one line, and the image has its own calls. Saving the same values again changes nothing visible. 400 INVALID_POINTS_BANNER_TITLE, INVALID_POINTS_BANNER_TEXT, or INVALID_POINTS_BANNER for an enabled banner with an empty title or text.
+  /// Replaces title (up to 60 characters once trimmed), text (up to 140) and enabled; both are one line, and the image has its own calls. audience is ALL, HOLDER or FAMILY; left out, it stays as it is. Saving the same values again changes nothing visible. 400 INVALID_POINTS_BANNER_TITLE, INVALID_POINTS_BANNER_TEXT, INVALID_POINTS_BANNER_AUDIENCE, or INVALID_POINTS_BANNER for an enabled banner with an empty title or text.
   @PUT('/api/v1/admin/points-banner')
   @Headers({'Content-Type': 'application/json'})
   Future<AdminPointsBanner> savePointsBanner({

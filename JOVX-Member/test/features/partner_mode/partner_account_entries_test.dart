@@ -6,7 +6,7 @@ import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_ho
 import '../../support/fake_partner_home.dart';
 
 void main() {
-  Future<void> open(WidgetTester tester, {VoidCallback? phone, VoidCallback? ratings, VoidCallback? employees}) async {
+  Future<void> open(WidgetTester tester, {VoidCallback? phone, VoidCallback? ratings, VoidCallback? employees, VoidCallback? pin, VoidCallback? support}) async {
     await tester.binding.setSurfaceSize(const Size(390, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final controller = PartnerHomeController(repository: FakePartnerHome())..load();
@@ -22,6 +22,8 @@ void main() {
             onOpenContactPhone: phone,
             onOpenRatings: ratings,
             onOpenEmployees: employees,
+            onChangePin: pin,
+            onOpenSupport: support,
           ),
         ),
       ),
@@ -36,6 +38,14 @@ void main() {
     await tester.tap(find.byKey(const Key('partner-open-ratings')));
     await tester.tap(find.byKey(const Key('partner-open-employees')));
     expect((phone, ratings, employees), (1, 1, 1));
+  });
+
+  testWidgets('the owner can change his PIN and write to administration', (tester) async {
+    var pin = 0, support = 0;
+    await open(tester, pin: () => pin++, support: () => support++);
+    await tester.tap(find.byKey(const Key('partner-change-pin')));
+    await tester.tap(find.byKey(const Key('partner-open-support')));
+    expect((pin, support), (1, 1));
   });
 
   testWidgets('without the callbacks the entries are not shown', (tester) async {

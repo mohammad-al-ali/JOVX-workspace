@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/admin_tokens.dart';
+import '../../../widgets/admin_filter_sheet.dart';
+import '../../../widgets/admin_search_row.dart';
 import '../../../widgets/admin_widgets.dart';
 import '../domain/product_review.dart';
 import '../product_review_providers.dart';
@@ -73,6 +75,23 @@ class _ProductReviewScreenState extends ConsumerState<ProductReviewScreen> {
     _say(await controller.hide(product, reason), ProductReviewStrings.hidden);
   }
 
+  Future<void> _chooseFilter() async {
+    final chosen = await showAdminFilterSheet<ProductReviewStatus>(
+      context,
+      title: ProductReviewStrings.filterTitle,
+      options: [
+        for (final status in ProductReviewStatus.values)
+          (
+            value: status,
+            label: ProductReviewStrings.status(status),
+            key: ValueKey('product-filter-${status.name}'),
+          ),
+      ],
+      current: controller.status,
+    );
+    if (chosen != null && mounted) controller.show(chosen.value);
+  }
+
   void _say(ProductReviewFailure? failure, String done) {
     if (!mounted) return;
     showAdminSnack(
@@ -91,16 +110,38 @@ class _ProductReviewScreenState extends ConsumerState<ProductReviewScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AdminSpace.md, vertical: AdminSpace.xxs),
-            child: AdminFilterStrip(
+            padding: const EdgeInsets.fromLTRB(
+              AdminSpace.md,
+              AdminSpace.xs,
+              AdminSpace.md,
+              0,
+            ),
+            child: Row(
               children: [
-                for (final status in ProductReviewStatus.values)
-                  ChoiceChip(
-                    key: ValueKey('product-filter-${status.name}'),
-                    label: Text(ProductReviewStrings.status(status)),
-                    selected: controller.status == status,
-                    onSelected: (_) => controller.show(status),
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: controller.status == ProductReviewStatus.pending
+                        ? Text(
+                            ProductReviewStrings.status(controller.status),
+                            style: Theme.of(context).textTheme.titleSmall,
+                          )
+                        : InputChip(
+                            label: Text(
+                              ProductReviewStrings.status(controller.status),
+                            ),
+                            onDeleted: () =>
+                                controller.show(ProductReviewStatus.pending),
+                          ),
                   ),
+                ),
+                AdminFilterButton(
+                  tooltip: ProductReviewStrings.filterTitle,
+                  onTap: _chooseFilter,
+                  count: controller.status == ProductReviewStatus.pending
+                      ? 0
+                      : 1,
+                ),
               ],
             ),
           ),

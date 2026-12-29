@@ -10,7 +10,6 @@ final class AdminNotificationsStrings {
   String get emptyInbox => 'لا توجد إشعارات.';
   String get retry => 'إعادة المحاولة';
   String get moreMenuTooltip => 'المزيد';
-  String get refresh => 'تحديث';
 
   String get tabInbox => 'الوارد';
   String get tabSent => 'المرسَل';
@@ -72,7 +71,9 @@ final class AdminNotificationsStrings {
     'SUPPORT_REPLY' => 'رد الدعم',
     'PARTNER_RATED' => 'تقييم جديد للشريك',
     'OFFLINE_DEVICE_ENROLLED' => 'تسجيل جهاز للعمل دون اتصال',
-    'ADMIN_SUPPORT_MESSAGE' => 'رسالة دعم جديدة من عضو',
+    'ADMIN_SUPPORT_MESSAGE' => 'رسالة دعم جديدة',
+    'ADMIN_TOPUP_REQUESTED' => 'طلب شحن محفظة',
+    'ADMIN_REFUND_REQUESTED' => 'طلب استرجاع نقاط',
     'ADMIN_PARTNER_PENDING' => 'شريك جديد بانتظار التفعيل',
     'ADMIN_DELETION_REQUESTED' => 'طلب حذف حساب',
     'ADMIN_RENEWAL_REQUESTED' => 'طلب تجديد عضوية',

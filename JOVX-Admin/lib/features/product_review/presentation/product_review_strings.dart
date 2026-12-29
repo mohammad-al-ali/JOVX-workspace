@@ -5,6 +5,7 @@ abstract final class ProductReviewStrings {
   static const entry = 'مراجعة منتجات الشركاء';
   static const title = 'مراجعة منتجات الشركاء';
   static const retry = 'إعادة المحاولة';
+  static const filterTitle = 'تصفية المنتجات';
   static const approve = 'موافقة';
   static const reject = 'رفض';
   static const hide = 'إخفاء';

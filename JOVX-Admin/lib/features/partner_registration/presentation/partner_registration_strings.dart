@@ -32,12 +32,12 @@ final class PartnerRegistrationStrings {
   String get phone => 'رقم هاتف الدخول';
   String get phoneHelper => 'يدخل به الشريك إلى التطبيق. رقم سوري، أو مع رمز الدولة.';
   String get phoneRequired => 'أدخل رقم هاتف الدخول.';
-  String get pin => 'PIN مؤقت من 6 أرقام';
+  String get pin => 'رمز سري مؤقت من 6 أرقام';
   String get pinHint => '000000';
-  String get pinHelper => 'سيُطلب من الشريك تغيير هذا PIN إجباريًا عند أول دخول.';
-  String get pinNew => 'توليد PIN جديد';
-  String get pinLength => 'PIN المؤقت يجب أن يكون 6 أرقام.';
-  String get pinWeak => 'اختر PIN مؤقت أقوى وتجنب الأرقام المتكررة أو المتسلسلة.';
+  String get pinHelper => 'سيُطلب من الشريك تغيير هذا الرمز إجباريًا عند أول دخول.';
+  String get pinNew => 'توليد رمز سري جديد';
+  String get pinLength => 'الرمز السري المؤقت يجب أن يكون 6 أرقام.';
+  String get pinWeak => 'اختر رمزًا سريًا مؤقتًا أقوى وتجنب الأرقام المتكررة أو المتسلسلة.';
 
   String get termsSection => 'الخصم والتواصل';
   String get discount => 'الخصم الافتراضي';
@@ -56,13 +56,13 @@ final class PartnerRegistrationStrings {
   String get doneTitle => 'تم إنشاء الشريك';
   String doneBody(String partner) => 'أصبح «$partner» شريكًا فعّالًا ويمكنه الدخول الآن.';
   String get credentialsTitle => 'بيانات دخول الشريك';
-  String get credentialsNote => 'أرسل هذه البيانات للشريك. سيُجبر على إنشاء PIN دائم عند أول دخول.';
+  String get credentialsNote => 'أرسل هذه البيانات للشريك. سيُجبر على إنشاء رمز سري دائم عند أول دخول.';
   String get credentialsOnce => 'لن يظهر هذا الرمز مرة أخرى. إن ضاع، أعد تعيينه من ملف الشريك.';
   String get credentialPhone => 'الهاتف';
-  String get credentialPin => 'PIN المؤقت';
+  String get credentialPin => 'الرمز السري المؤقت';
   String get copy => 'نسخ البيانات';
   String get copied => 'تم نسخ بيانات الدخول.';
-  String copyText(String phone, String pin) => 'JOVX\nالهاتف: $phone\nPIN المؤقت: $pin';
+  String copyText(String phone, String pin) => 'JOVX\nالهاتف: $phone\nالرمز السري المؤقت: $pin';
   String get openFile => 'فتح ملف الشريك';
   String get done => 'تم';
 

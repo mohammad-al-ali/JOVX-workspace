@@ -69,7 +69,7 @@ class _PartnerOwnRatingsCardState extends State<PartnerOwnRatingsCard> {
           key: const Key('partner-own-ratings'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Row(
+            Row(
               children: [
                 Icon(Icons.star_rounded, size: 20, color: JovxColors.warmAccent),
                 SizedBox(width: 6),
@@ -102,7 +102,7 @@ class _PartnerOwnRatingsCardState extends State<PartnerOwnRatingsCard> {
       ];
     }
     if (controller.summary.count == 0 && controller.items.isEmpty) {
-      return const [
+      return [
         JovxEmptyState(
           key: Key('partner-own-ratings-empty'),
           icon: Icons.star_border_rounded,
@@ -139,7 +139,7 @@ class _PartnerOwnRatingsCardState extends State<PartnerOwnRatingsCard> {
           ),
         ),
       if (controller.loadMoreFailed)
-        const Padding(
+        Padding(
           key: Key('partner-own-ratings-more-failed'),
           padding: EdgeInsets.only(top: 6),
           child: Text(
@@ -155,7 +155,7 @@ class _PartnerOwnRatingsCardState extends State<PartnerOwnRatingsCard> {
           onPressed: controller.loadingMore ? null : controller.loadMore,
           child: controller.loadingMore
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text(JovxPartnerRatingStrings.loadMore),
+              : Text(JovxPartnerRatingStrings.loadMore),
         ),
       ],
     ];
@@ -190,7 +190,7 @@ class _LoadFailed extends StatelessWidget {
             key: const Key('partner-own-ratings-retry'),
             onPressed: onRetry,
             icon: const Icon(Icons.refresh),
-            label: const Text(JovxPartnerRatingStrings.retry),
+            label: Text(JovxPartnerRatingStrings.retry),
           ),
         ],
       );

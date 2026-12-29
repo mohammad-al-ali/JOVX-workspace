@@ -10,6 +10,7 @@ import '../../../core/storage/home_swr_cache.dart';
 import '../../../core/storage/session_store.dart';
 import '../domain/notification_models.dart';
 import '../domain/notification_receipt.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 /// The mark the screens and the push router use on an inbox notification's id.
 /// The API itself uses the bare id.
@@ -203,17 +204,17 @@ String notificationsErrorText(JovxApiException error) {
     case 'AUTH_REQUIRED':
     case 'INVALID_SESSION':
     case 'SESSION_REFRESH_FAILED':
-      return 'انتهت جلسة الدخول. سجّل الدخول من جديد.';
+      return jovxL10n.sessionSignInExpired;
     case 'INVALID_QUIET_HOURS':
-      return 'اختر فترة هدوء لا تتجاوز 16 ساعة، وببداية تختلف عن النهاية.';
+      return jovxL10n.notificationsQuietHoursInvalid;
     case 'NOTIFICATION_INVALID':
     case 'NOTIFICATION_NOT_FOUND':
-      return 'هذا الإشعار لم يعد متاحاً.';
+      return jovxL10n.notificationsGone;
     case 'NETWORK_TIMEOUT':
-      return 'الاتصال بطيء. حاول التحديث مرة أخرى.';
+      return jovxL10n.errorSlowRefresh;
     case 'NETWORK_ERROR':
-      return 'تعذر الاتصال بالسيرفر. تحقق من الإنترنت.';
+      return jovxL10n.errorServerUnreachable;
     default:
-      return 'تعذر تحميل الإشعارات حالياً.';
+      return jovxL10n.notificationsLoadFailed;
   }
 }

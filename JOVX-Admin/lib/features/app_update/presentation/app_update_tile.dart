@@ -6,8 +6,8 @@ import 'installed_version.dart';
 
 const _strings = AppUpdateStrings();
 
-/// The account sheet's row that leads to the update page and shows the installed version.
-/// The sheet decides what a tap does: it closes itself before the page opens.
+/// The account page's row that leads to the update page and shows the installed version.
+/// The page decides what a tap does.
 class AppUpdateTile extends StatefulWidget {
   const AppUpdateTile({super.key, required this.leading, required this.onTap, this.version = installedVersion});
 
@@ -31,11 +31,10 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
           final installed = snapshot.data;
           return ListTile(
             key: const Key('app-update-row'),
-            contentPadding: EdgeInsets.zero,
             leading: widget.leading,
             title: Text(_strings.updatePageTitle),
             subtitle: installed == null ? null : Text(_strings.updateInstalledVersion(installed)),
-            trailing: const Icon(Icons.chevron_left, color: AdminPalette.emerald),
+            trailing: const Icon(Icons.chevron_right, color: AdminPalette.emerald),
             onTap: widget.onTap,
           );
         },

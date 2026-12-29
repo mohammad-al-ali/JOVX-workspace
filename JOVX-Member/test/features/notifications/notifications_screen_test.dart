@@ -284,25 +284,17 @@ void main() {
     await close(t);
   });
 
-  testWidgets('the refresh button reloads from the newest notification and pull-to-refresh still works', (t) async {
+  testWidgets('pull-to-refresh reloads from the newest notification', (t) async {
     final repository = _FakeRepository([_item('jovx:1')], unread: 0);
     await pumpScreen(t, repository, size: const Size(390, 844));
 
-    expect(find.byTooltip(JovxNotificationsStrings.refreshTooltip), findsOneWidget);
     final before = repository.loads;
     repository.rows.add(_item('jovx:2', title: 'جديد'));
-    await t.tap(find.byKey(const Key('notifications-refresh')));
-    await t.pump();
-    await t.pump(const Duration(milliseconds: 100));
-
-    expect(repository.loads, greaterThan(before));
-    expect(find.text('جديد'), findsOneWidget);
-
-    final afterButton = repository.loads;
     await t.fling(find.byType(ListView), const Offset(0, 400), 1000);
     await t.pump();
     await t.pump(const Duration(seconds: 1));
-    expect(repository.loads, greaterThan(afterButton));
+    expect(repository.loads, greaterThan(before));
+    expect(find.text('جديد'), findsOneWidget);
     await close(t);
   });
 
@@ -323,7 +315,6 @@ void main() {
 
     expect(find.byKey(const Key('notifications-preferences')), findsNothing);
     expect(find.byIcon(Icons.lock_outline_rounded), findsNothing);
-    expect(find.byKey(const Key('notifications-refresh')), findsOneWidget);
     await close(t);
   });
 
@@ -335,6 +326,13 @@ void main() {
       await t.tap(finder);
       await t.pump();
       await t.pump(const Duration(milliseconds: 100));
+    }
+
+    Future<void> pullAndLoad(WidgetTester t) async {
+      unawaited(t.state<RefreshIndicatorState>(find.byType(RefreshIndicator)).show());
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      await t.pump(const Duration(seconds: 1));
     }
 
     testWidgets('an empty inbox is the empty state after exactly one request', (t) async {
@@ -446,14 +444,14 @@ void main() {
       await close(t);
     });
 
-    testWidgets('the refresh button starts again at offset 0 and drops the older pages', (t) async {
+    testWidgets('pull-to-refresh starts again at offset 0 and drops the older pages', (t) async {
       final repository = _FakeRepository(_many(45), unread: 0);
       await pumpScreen(t, repository);
       await tapAndLoad(t, loadMore);
       expect(rowsOnScreen(), findsNWidgets(45));
       repository.offsets.clear();
 
-      await tapAndLoad(t, find.byKey(const Key('notifications-refresh')));
+      await pullAndLoad(t);
 
       expect(repository.offsets, [0]);
       expect(rowsOnScreen(), findsNWidgets(30));
@@ -468,7 +466,7 @@ void main() {
 
       await t.tap(loadMore);
       await t.pump();
-      await tapAndLoad(t, find.byKey(const Key('notifications-refresh')));
+      await pullAndLoad(t);
       repository.gates[30]!.complete();
       await t.pump();
       await t.pump(const Duration(milliseconds: 100));

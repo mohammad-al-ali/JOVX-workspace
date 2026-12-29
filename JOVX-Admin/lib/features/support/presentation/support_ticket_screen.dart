@@ -118,7 +118,7 @@ class _MemberHeader extends StatelessWidget {
     padding: const EdgeInsets.all(14),
     color: Theme.of(context).colorScheme.surfaceContainerLowest,
     child: Text(
-      [member.name ?? _strings.unknownMember, member.number, member.phone].whereType<String>().join(' · '),
+      [_strings.owner(member), member.number, member.phone].whereType<String>().join(' · '),
       textDirection: TextDirection.ltr,
     ),
   );
@@ -179,6 +179,8 @@ class _ReplyBar extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           IconButton.filled(
+            // The app theme colours every icon button's icon like this button's fill.
+            style: IconButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onPrimary),
             tooltip: _strings.send,
             onPressed: sending ? null : onSend,
             icon: sending

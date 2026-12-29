@@ -1,132 +1,135 @@
+import 'jovx_l10n.dart';
+
 /// Texts of the partner's products tab and product form (Arabic, RTL).
 abstract final class JovxPartnerCatalogStrings {
-  static const title = 'منتجاتي';
-  static const add = 'منتج جديد';
-  static const empty = 'لا توجد منتجات بعد.';
-  static const emptyHint = 'أضف أول منتج، وتراجعه الإدارة قبل ظهوره للأعضاء.';
-  static const noStore = 'لا يوجد متجر مرتبط بحسابك بعد. تواصل مع الإدارة.';
-  static const loadFailed = 'تعذر تحميل المنتجات.';
-  static String count(int n) => 'المنتجات ($n)';
+  static String get title => jovxL10n.partnerCatalogTitle;
+  static String get add => jovxL10n.partnerCatalogAdd;
+  static String get empty => jovxL10n.partnerCatalogEmpty;
+  static String get emptyHint => jovxL10n.partnerCatalogEmptyHint;
+  static String get noStore => jovxL10n.partnerCatalogNoStore;
+  static String get loadFailed => jovxL10n.partnerCatalogLoadFailed;
+  static String count(int n) => jovxL10n.partnerCatalogCount(n);
 
-  static const currency = 'ل.س';
-  static String memberPrice(String v) => 'للعضو $v';
-  static String points(String v) => '$v نقطة';
-  static String stock(int n) => 'المخزون $n';
-  static const outOfStock = 'نفد';
-  static String reason(String text) => 'سبب الإدارة: $text';
+  static String get currency => jovxL10n.commonCurrencySyp;
+  static String memberPrice(String v) => jovxL10n.partnerCatalogMemberPrice(v);
+  static String points(String v) => jovxL10n.partnerCatalogPoints(v);
+  static String stock(int n) => jovxL10n.partnerCatalogStock(n);
+  static String get outOfStock => jovxL10n.partnerCatalogOutOfStock;
+  static String reason(String text) => jovxL10n.partnerCatalogReason(text);
 
-  static const review = <String, String>{
-    'pending': 'قيد المراجعة',
-    'approved': 'معتمد',
-    'rejected': 'مرفوض',
-    'hidden': 'أخفته الإدارة',
+  static Map<String, String> get review => <String, String>{
+    'pending': jovxL10n.partnerCatalogReviewPending,
+    'approved': jovxL10n.partnerCatalogReviewApproved,
+    'rejected': jovxL10n.partnerCatalogReviewRejected,
+    'hidden': jovxL10n.partnerCatalogReviewHidden,
   };
-  static const shown = 'ظاهر للأعضاء';
-  static const outOfStockState = 'نفد من المخزون';
-  static const unlimitedStock = 'مخزون غير محدود';
+  static String get shown => jovxL10n.partnerCatalogShown;
+  static String get outOfStockState => jovxL10n.partnerCatalogOutOfStockState;
+  static String get unlimitedStock => jovxL10n.partnerCatalogUnlimitedStock;
 
   // Filters of the list
-  static const filterAll = 'الكل';
-  static const filterShown = 'ظاهرة';
-  static const filterPending = 'قيد المراجعة';
-  static const filterNotShown = 'غير ظاهرة';
-  static const emptyFilter = 'لا توجد منتجات في هذا التصنيف.';
-  static const hiddenByYou = 'مخفي منك';
+  static String get filterAll => jovxL10n.commonAll;
+  static String get filterShown => jovxL10n.partnerCatalogFilterShown;
+  static String get filterPending => jovxL10n.partnerCatalogFilterPending;
+  static String get filterNotShown => jovxL10n.partnerCatalogFilterNotShown;
+  static String get filterTitle => jovxL10n.partnerCatalogFilterTitle;
+  static String get emptyFilter => jovxL10n.partnerCatalogEmptyFilter;
+  static String get hiddenByYou => jovxL10n.partnerCatalogHiddenByYou;
 
   // Actions
-  static const edit = 'تعديل';
-  static const editStock = 'المخزون';
-  static const hide = 'إخفاء عن الأعضاء';
-  static const show = 'إظهار للأعضاء';
-  static const delete = 'حذف';
-  static const nowHidden = 'أُخفي المنتج عن الأعضاء.';
-  static const nowShown = 'أصبح المنتج ظاهراً.';
-  static const stockTitle = 'المخزون';
-  static const stockHelp = 'تعديل المخزون لا يعيد المنتج للمراجعة.';
-  static const stockSaved = 'حُفظ المخزون.';
-  static const stockInvalid = 'من 0 إلى 1,000,000';
-  static const deleteTitle = 'حذف المنتج';
-  static String deleteBody(String name) => 'سيختفي «$name» من متجرك فوراً. لا يمكن التراجع.';
-  static const deleted = 'حُذف المنتج.';
-  static const cancel = 'إلغاء';
-  static const save = 'حفظ';
+  static String get edit => jovxL10n.partnerCatalogEdit;
+  static String get editStock => jovxL10n.partnerCatalogEditStock;
+  static String get hide => jovxL10n.partnerCatalogHide;
+  static String get show => jovxL10n.partnerCatalogShow;
+  static String get delete => jovxL10n.partnerCatalogDelete;
+  static String get nowHidden => jovxL10n.partnerCatalogNowHidden;
+  static String get nowShown => jovxL10n.partnerCatalogNowShown;
+  static String get stockTitle => jovxL10n.partnerCatalogStockTitle;
+  static String get stockHelp => jovxL10n.partnerCatalogStockHelp;
+  static String get stockSaved => jovxL10n.partnerCatalogStockSaved;
+  static String get stockInvalid => jovxL10n.partnerCatalogStockInvalid;
+  static String get deleteTitle => jovxL10n.partnerCatalogDeleteTitle;
+  static String deleteBody(String name) => jovxL10n.partnerCatalogDeleteBody(name);
+  static String get deleted => jovxL10n.partnerCatalogDeleted;
+  static String get cancel => jovxL10n.commonCancel;
+  static String get save => jovxL10n.partnerCatalogSave;
 
   // Form
-  static const newTitle = 'منتج جديد';
-  static const editTitle = 'تعديل المنتج';
-  static const reviewNote = 'أي تعديل هنا يعيد المنتج للمراجعة ويخفيه عن الأعضاء حتى موافقة الإدارة.';
-  static const name = 'اسم المنتج';
-  static const category = 'التصنيف';
-  static const description = 'الوصف (اختياري)';
-  static const price = 'السعر (ل.س)';
-  static const autoNote = 'سعر العضو والنقاط يحسبهما JOVX من السعر حسب نسبتك المتفق عليها.';
-  static const customMemberPrice = 'سعر عضو أقل (اختياري)';
-  static const customMemberPriceHelp = 'اتركه فارغاً ليُحسب سعر العضو تلقائياً من خصمك.';
-  static const pointsLabel = 'نقاط العضو';
-  static const pointsHelpWaiting = 'تُحسب النقاط تلقائياً بعد إدخال السعر.';
-  static String pointsHelp(String minimum) => 'تُحسب تلقائياً (الحد الأدنى $minimum). يمكنك رفعها فقط، لا خفضها.';
+  static String get newTitle => jovxL10n.partnerCatalogNewTitle;
+  static String get editTitle => jovxL10n.partnerCatalogEditTitle;
+  static String get reviewNote => jovxL10n.partnerCatalogReviewNote;
+  static String get name => jovxL10n.partnerCatalogName;
+  static String get category => jovxL10n.partnerCatalogCategory;
+  static String get description => jovxL10n.partnerCatalogDescription;
+  static String get price => jovxL10n.partnerCatalogPrice;
+  static String get autoNote => jovxL10n.partnerCatalogAutoNote;
+  static String get customMemberPrice => jovxL10n.partnerCatalogCustomMemberPrice;
+  static String get customMemberPriceHelp => jovxL10n.partnerCatalogCustomMemberPriceHelp;
+  static String get pointsLabel => jovxL10n.partnerCatalogPointsLabel;
+  static String get pointsHelpWaiting => jovxL10n.partnerCatalogPointsHelpWaiting;
+  static String pointsHelp(String minimum) => jovxL10n.partnerCatalogPointsHelp(minimum);
   static String pointsEarned(String points) =>
-      'برتبة متجرك الحالية يكسب العضو $points نقطة عن كل قطعة، وتُخصم من محفظتك عند البيع.';
-  static const pointsRequired = 'النقاط مطلوبة.';
-  static String pointsBelowMinimum(String minimum) => 'لا يمكن أن تقل النقاط عن الحد الأدنى ($minimum).';
-  static String currentMemberPrice(String v) => 'سعر العضو الحالي: $v ل.س';
-  static const trackStock = 'تتبع المخزون';
-  static const trackStockHelp = 'ينقص عند البيع، ويظهر «نفد» عند الصفر.';
-  static const quantity = 'الكمية';
-  static const submit = 'حفظ وإرسال للمراجعة';
-  static const saving = 'جارٍ الحفظ...';
-  static const required = 'هذا الحقل مطلوب.';
-  static const priceInvalid = 'أدخل سعراً صحيحاً.';
-  static const savedForReview = 'حُفظ المنتج، ويظهر للأعضاء بعد موافقة الإدارة.';
-  static const saved = 'حُفظ المنتج.';
-  static const resubmitUnchanged = 'لم تغيّر شيئاً. عدّل المنتج حسب سبب الرفض ثم أرسله.';
-  static const resubmitStockOnly = 'حُفظ المخزون، لكن المنتج ما زال مرفوضاً. عدّله حسب سبب الرفض ثم أرسله.';
+      jovxL10n.partnerCatalogPointsEarned(points);
+  static String get pointsRequired => jovxL10n.partnerCatalogPointsRequired;
+  static String pointsBelowMinimum(String minimum) => jovxL10n.partnerCatalogPointsBelowMinimum(minimum);
+  static String currentMemberPrice(String v) => jovxL10n.partnerCatalogCurrentMemberPrice(v);
+  static String get trackStock => jovxL10n.partnerCatalogTrackStock;
+  static String get trackStockHelp => jovxL10n.partnerCatalogTrackStockHelp;
+  static String get quantity => jovxL10n.partnerCatalogQuantity;
+  static String get submit => jovxL10n.partnerCatalogSubmit;
+  static String get saving => jovxL10n.partnerCatalogSaving;
+  static String get required => jovxL10n.partnerCatalogRequired;
+  static String get priceInvalid => jovxL10n.partnerCatalogPriceInvalid;
+  static String get savedForReview => jovxL10n.partnerCatalogSavedForReview;
+  static String get saved => jovxL10n.partnerCatalogSaved;
+  static String get resubmitUnchanged => jovxL10n.partnerCatalogResubmitUnchanged;
+  static String get resubmitStockOnly => jovxL10n.partnerCatalogResubmitStockOnly;
 
   // Images
-  static String imagesTitle(int n, int max) => 'صور المنتج ($n/$max)';
-  static const imagesHelp = 'الأولى هي الغلاف. أي صورة جديدة تعيد المنتج للمراجعة.';
-  static const imagesAfterSave = 'احفظ المنتج أولاً، ثم أضف صوره.';
-  static const addImage = 'صورة';
-  static const imageAdded = 'أُضيفت الصورة، وعاد المنتج للمراجعة.';
-  static const imageRemoved = 'حُذفت الصورة، وعاد المنتج للمراجعة.';
-  static const imagePickFailed = 'تعذر اختيار الصورة.';
-  static const imageNotOnWeb = 'إضافة الصور متاحة من تطبيق الهاتف.';
+  static String imagesTitle(int n, int max) => jovxL10n.partnerCatalogImagesTitle(n, max);
+  static String get imagesHelp => jovxL10n.partnerCatalogImagesHelp;
+  static String get imagesAfterSave => jovxL10n.partnerCatalogImagesAfterSave;
+  static String get addImage => jovxL10n.partnerCatalogAddImage;
+  static String get imageAdded => jovxL10n.partnerCatalogImageAdded;
+  static String get imageRemoved => jovxL10n.partnerCatalogImageRemoved;
+  static String get imagePickFailed => jovxL10n.partnerCatalogImagePickFailed;
+  static String get imageNotOnWeb => jovxL10n.partnerCatalogImageNotOnWeb;
 
-  static const errors = <String, String>{
-    'MEMBER_PRICE_BELOW_MINIMUM_DISCOUNT': 'سعر العضو أعلى من المسموح. يجب أن يمنح خصمك الأدنى على الأقل.',
-    'POINTS_BELOW_MINIMUM': 'النقاط أقل من الحد الأدنى لهذا السعر.',
-    'INVALID_PRICE': 'السعر غير صحيح.',
-    'INVALID_PRODUCT_NAME': 'اسم المنتج غير صالح.',
-    'INVALID_STOCK': 'الكمية غير صحيحة.',
-    'STOCK_NOT_TRACKED': 'هذا المنتج لا يتتبع المخزون.',
-    'CATEGORY_NOT_FOUND': 'التصنيف غير متاح. اختر تصنيفاً آخر.',
-    'PRODUCT_CHANGED_RELOAD': 'تغيّر المنتج منذ فتحه. أغلق النموذج وافتحه من جديد.',
-    'PRODUCT_NOT_FOUND': 'لم يُعثر على المنتج.',
-    'STORE_NOT_FOUND': 'لم يُعثر على المتجر.',
-    'REQUEST_ID_REUSED': 'تعذر تسجيل المنتج. أعد فتح النموذج وحاول من جديد.',
-    'TOO_MANY_IMAGES': 'بلغ المنتج الحد الأقصى من الصور.',
-    'IMAGE_TOO_LARGE': 'الصورة أكبر من 2 ميغابايت.',
-    'IMAGE_TYPE_NOT_ALLOWED': 'نوع الصورة غير مسموح. استخدم JPEG أو PNG.',
-    'IMAGE_UNREADABLE': 'تعذر قراءة الصورة. اختر صورة أخرى.',
-    'IMAGE_UPLOAD_IN_PROGRESS': 'هناك صورة تُرفع الآن. انتظر قليلاً.',
-    'IMAGE_PROCESSING_BUSY': 'الخادم مشغول بمعالجة الصور. حاول بعد قليل.',
-    'IMAGE_STORAGE_NOT_CONFIGURED': 'رفع الصور غير متاح حالياً.',
-    'IMAGE_NOT_FOUND': 'لم يُعثر على الصورة.',
-    'INVALID_REQUEST': 'بعض البيانات غير صحيحة. راجع الحقول ثم أعد المحاولة.',
-    'FORBIDDEN': 'لا تملك صلاحية تعديل المنتجات.',
-    'AUTH_REQUIRED': 'انتهت الجلسة. سجّل الدخول من جديد.',
-    'NETWORK_ERROR': 'تعذر الوصول إلى JOVX الآن. تحقق من الإنترنت وأعد المحاولة.',
+  static Map<String, String> get errors => <String, String>{
+    'MEMBER_PRICE_BELOW_MINIMUM_DISCOUNT': jovxL10n.partnerCatalogErrorsMemberPriceBelowMinimumDiscount,
+    'POINTS_BELOW_MINIMUM': jovxL10n.partnerCatalogErrorsPointsBelowMinimum,
+    'INVALID_PRICE': jovxL10n.partnerCatalogErrorsInvalidPrice,
+    'INVALID_PRODUCT_NAME': jovxL10n.partnerCatalogErrorsInvalidProductName,
+    'INVALID_STOCK': jovxL10n.partnerCatalogErrorsInvalidStock,
+    'STOCK_NOT_TRACKED': jovxL10n.partnerCatalogErrorsStockNotTracked,
+    'CATEGORY_NOT_FOUND': jovxL10n.partnerCatalogErrorsCategoryNotFound,
+    'PRODUCT_CHANGED_RELOAD': jovxL10n.partnerCatalogErrorsProductChangedReload,
+    'PRODUCT_NOT_FOUND': jovxL10n.partnerCatalogErrorsProductNotFound,
+    'STORE_NOT_FOUND': jovxL10n.partnerCatalogErrorsStoreNotFound,
+    'REQUEST_ID_REUSED': jovxL10n.partnerCatalogErrorsRequestIdReused,
+    'TOO_MANY_IMAGES': jovxL10n.partnerCatalogErrorsTooManyImages,
+    'IMAGE_TOO_LARGE': jovxL10n.partnerCatalogErrorsImageTooLarge,
+    'IMAGE_TYPE_NOT_ALLOWED': jovxL10n.partnerCatalogErrorsImageTypeNotAllowed,
+    'IMAGE_UNREADABLE': jovxL10n.partnerCatalogErrorsImageUnreadable,
+    'IMAGE_UPLOAD_IN_PROGRESS': jovxL10n.partnerCatalogErrorsImageUploadInProgress,
+    'IMAGE_PROCESSING_BUSY': jovxL10n.partnerCatalogErrorsImageProcessingBusy,
+    'IMAGE_STORAGE_NOT_CONFIGURED': jovxL10n.partnerCatalogErrorsImageStorageNotConfigured,
+    'IMAGE_NOT_FOUND': jovxL10n.partnerCatalogErrorsImageNotFound,
+    'INVALID_REQUEST': jovxL10n.partnerCatalogErrorsInvalidRequest,
+    'FORBIDDEN': jovxL10n.partnerCatalogErrorsForbidden,
+    'AUTH_REQUIRED': jovxL10n.partnerCatalogErrorsAuthRequired,
+    'NETWORK_ERROR': jovxL10n.partnerCatalogErrorsNetworkError,
   };
-  static const unknownError = 'تعذر إتمام العملية الآن. حاول مرة أخرى.';
+  static String get unknownError => jovxL10n.partnerCatalogUnknownError;
 
   // Preview of the product as the customer sees it.
-  static const previewTitle = 'معاينة للزبون';
-  static const previewHelp = 'هكذا سيظهر منتجك في المتجر بعد موافقة الإدارة.';
-  static const previewNamePlaceholder = 'اسم المنتج';
-  static const previewPending = 'يظهر للزبائن بعد أن توافق الإدارة على المنتج.';
-  static const previewHiddenNoStock = 'الكمية صفر: المنتج لا يظهر للزبائن حتى تضيف كمية.';
-  static const previewHiddenUnpublished = 'المنتج مخفي عن الزبائن (أوقفت إظهاره).';
-  static const previewVisible = 'المنتج ظاهر للزبائن.';
-  static const previewQuoteFailed = 'تعذّر حساب سعر العضو للمعاينة الآن؛ يُحسب عند الحفظ.';
-  static const previewMemberPriceHint = 'سعر العضو الظاهر هنا يحسبه JOVX.';
+  static String get previewTitle => jovxL10n.partnerCatalogPreviewTitle;
+  static String get previewHelp => jovxL10n.partnerCatalogPreviewHelp;
+  static String get previewNamePlaceholder => jovxL10n.partnerCatalogPreviewNamePlaceholder;
+  static String get previewPending => jovxL10n.partnerCatalogPreviewPending;
+  static String get previewHiddenNoStock => jovxL10n.partnerCatalogPreviewHiddenNoStock;
+  static String get previewHiddenUnpublished => jovxL10n.partnerCatalogPreviewHiddenUnpublished;
+  static String get previewVisible => jovxL10n.partnerCatalogPreviewVisible;
+  static String get previewQuoteFailed => jovxL10n.partnerCatalogPreviewQuoteFailed;
+  static String get previewMemberPriceHint => jovxL10n.partnerCatalogPreviewMemberPriceHint;
 }

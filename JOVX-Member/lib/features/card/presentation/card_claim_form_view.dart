@@ -54,7 +54,7 @@ class _CardClaimFormViewState extends State<CardClaimFormView> {
           style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           JovxCardClaimStrings.formIntro,
           textAlign: TextAlign.center,
           style: TextStyle(color: Colors.black54, height: 1.4),
@@ -66,7 +66,7 @@ class _CardClaimFormViewState extends State<CardClaimFormView> {
           textDirection: TextDirection.ltr,
           autocorrect: false,
           enableSuggestions: false,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: JovxCardClaimStrings.cardCodeLabel,
             border: OutlineInputBorder(),
           ),
@@ -78,7 +78,7 @@ class _CardClaimFormViewState extends State<CardClaimFormView> {
           keyboardType: TextInputType.phone,
           textDirection: TextDirection.ltr,
           inputFormatters: [jovxPhoneInput],
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: JovxCardClaimStrings.phoneLabel,
             border: OutlineInputBorder(),
           ),

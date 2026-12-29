@@ -163,7 +163,7 @@ String statusArabic(String status) {
     'confirmed' => 'مؤكدة',
     'reversed' => 'معكوسة',
     'waiting_support' => 'بانتظار الدعم',
-    'waiting_member' => 'بانتظار العضو',
+    'waiting_member' => 'بانتظار رد العميل',
     'closed' => 'مغلق',
     'approved' => 'مقبول',
     'rejected' => 'مرفوض',

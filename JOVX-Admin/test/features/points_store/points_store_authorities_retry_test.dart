@@ -4,20 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_admin_flutter/core/access/admin_capabilities.dart';
-import 'package:jovx_admin_flutter/core/focus/admin_focus.dart';
 import 'package:jovx_admin_flutter/data/admin_repository.dart';
 import 'package:jovx_admin_flutter/features/auth/admin_auth_providers.dart';
 import 'package:jovx_admin_flutter/features/auth/data/admin_auth_repository.dart';
-import 'package:jovx_admin_flutter/features/commerce/commerce_hub_screen.dart';
+import 'package:jovx_admin_flutter/features/points_store/presentation/points_store_screen.dart';
 import 'package:jovx_admin_flutter/features/points_store/presentation/points_store_providers.dart';
 
 import 'points_store_fakes.dart';
-
-class _NoLegacy implements AdminRepository {
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw StateError('legacy repository used: ${invocation.memberName}');
-}
 
 class _Auth implements AdminAuthRepository {
   int reads = 0;
@@ -64,17 +57,18 @@ Future<void> pumpUnknown(
           textDirection: TextDirection.rtl,
           child: Scaffold(
             body: StatefulBuilder(
-              builder: (context, setState) => AdminFocusScope(
-                focus: AdminFocus.pointsStore,
-                child: CommerceHubScreen(
-                  repository: _NoLegacy(),
-                  capabilities: capabilities,
-                  onOpenDestination: (_) async {},
-                  onAuthoritiesRead: (authorities) => setState(
-                    () => capabilities = AdminCapabilities.forRole(
-                      'admin',
-                      authorities: authorities,
-                    ),
+              builder: (context, setState) => PointsStoreScreen(
+                canManage: capabilities.allows(
+                  AdminCapability.pointsStoreManage,
+                ),
+                canHandover: capabilities.allows(
+                  AdminCapability.pointsStoreHandover,
+                ),
+                authoritiesUnknown: capabilities.pointsStoreAuthoritiesUnknown,
+                onAuthoritiesRead: (authorities) => setState(
+                  () => capabilities = AdminCapabilities.forRole(
+                    'admin',
+                    authorities: authorities,
                   ),
                 ),
               ),
@@ -99,9 +93,9 @@ void main() {
   });
 
   for (final (name, granted, sections, absent) in [
-    ('manage only', {'rewards.manage'}, ['products', 'reservations', 'log'], ['handover']),
-    ('hand-over only', {'rewards.handover'}, <String>[], ['products', 'log']),
-    ('both', {'rewards.manage', 'rewards.handover'}, ['products', 'reservations', 'handover', 'log'], <String>[]),
+    ('manage only', {'rewards.manage'}, ['products', 'reservations'], ['handover']),
+    ('hand-over only', {'rewards.handover'}, <String>[], ['products', 'reservations']),
+    ('both', {'rewards.manage', 'rewards.handover'}, ['products', 'reservations', 'handover'], <String>[]),
   ]) {
     testWidgets('a successful retry shows the sections of $name', (tester) async {
       final store = FakePointsStore();

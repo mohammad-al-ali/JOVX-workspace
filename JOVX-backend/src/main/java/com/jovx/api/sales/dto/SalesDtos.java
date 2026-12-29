@@ -127,10 +127,15 @@ public final class SalesDtos {
 
   public record TopProductView(UUID productId, String name, long quantity, long net) {}
 
+  /** One Damascus day of a period: its completed sales and what they collected. */
+  public record DailySalesView(java.time.LocalDate date, long sales, long netAmount) {}
+
   /** Decision 39: sales, customers, points and best sellers for a Damascus-time period. */
   public record SalesSummary(
       int days, Instant since, long sales, long customers, long grossAmount, long discountAmount, long netAmount,
-      long points, List<TopProductView> topProducts) {}
+      long points, List<TopProductView> topProducts,
+      @Schema(description = "One entry per day of the period, oldest first, zeros included (older servers omit it)")
+      List<DailySalesView> daily) {}
 
   /**
    * purchases, totalSavings and totalPoints are lifetime figures over the completed sales, whatever the filters.

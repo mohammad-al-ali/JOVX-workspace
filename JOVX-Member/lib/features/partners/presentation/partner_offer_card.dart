@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 /// One labelled fact of an offer, such as "minimum bill: 1,000".
 class PartnerOfferFact {
@@ -116,8 +117,8 @@ class PartnerOfferCard extends StatelessWidget {
               ],
             ),
           ),
-          if (conditions.isNotEmpty) _group('الشروط', _facts(conditions)),
-          if (period.isNotEmpty) _group('المدة', _facts(period)),
+          if (conditions.isNotEmpty) _group(jovxL10n.partnerOfferTerms, _facts(conditions)),
+          if (period.isNotEmpty) _group(jovxL10n.partnerOfferDuration, _facts(period)),
           if (terms != null) _termsGroup(terms),
           if (showFirstSavingHint) const _FirstSavingHint(),
         ],
@@ -126,7 +127,7 @@ class PartnerOfferCard extends StatelessWidget {
   }
 
   static Widget _termsGroup(String terms, {bool divider = true}) => _group(
-    'ما يشمله الخصم',
+    jovxL10n.partnerOfferCovers,
     Padding(
       padding: const EdgeInsets.only(top: 4),
       child: Text(
@@ -248,7 +249,7 @@ class _FirstSavingHint extends StatelessWidget {
     return Container(
       color: JovxColors.mintSoft,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      child: const Row(
+      child: Row(
         children: [
           Icon(
             Icons.auto_awesome_outlined,
@@ -258,7 +259,7 @@ class _FirstSavingHint extends StatelessWidget {
           SizedBox(width: 6),
           Expanded(
             child: Text(
-              'قدّم عضويتك عند الدفع وابدأ أول توفيرك هنا.',
+              jovxL10n.partnerOfferStartSaving,
               style: TextStyle(color: JovxColors.evergreen, fontSize: 12),
             ),
           ),

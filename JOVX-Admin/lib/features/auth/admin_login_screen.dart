@@ -111,7 +111,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                           ),
                           SizedBox(height: 6),
                           Text(
-                            'مركز التحكم — مسؤولا الإدارة',
+                            'مركز التحكم — فريق الإدارة',
                             style: TextStyle(
                               color: AdminPalette.mint,
                               fontWeight: FontWeight.w500,

@@ -32,6 +32,7 @@ import '../../../core/widgets/jovx_snack.dart';
 import '../../auth/presentation/guest_gate.dart';
 import '../../get_card/presentation/get_card_sheet.dart';
 import '../../../core/localization/jovx_daily_reward_strings.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 class HomeScreen extends StatefulWidget {
   final JovxController controller;
@@ -242,7 +243,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (manualRefresh && refreshFailed && mounted) {
         showJovxSnack(
           context,
-          'تعذر جلب بيانات أحدث. ما زالت آخر بيانات موثوقة ظاهرة.',
+          jovxL10n.homeSavingsStaleKept,
         );
       }
     } catch (_) {
@@ -253,7 +254,7 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         savingsResolved = true;
         if (homeSavingsSnapshot == null) {
-          savingsError = 'تعذر تحديث سجل التوفير حالياً.';
+          savingsError = jovxL10n.savingsHistoryUpdateFailed;
         } else {
           // Keep only the last successful in-memory snapshot. Never fall back
           // to MemberSnapshot.savings because it refreshes independently.
@@ -264,7 +265,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (manualRefresh && homeSavingsSnapshot != null && mounted) {
         showJovxSnack(
           context,
-          'تعذر جلب بيانات أحدث. ما زالت آخر بيانات موثوقة ظاهرة.',
+          jovxL10n.homeSavingsStaleKept,
         );
       }
     } finally {

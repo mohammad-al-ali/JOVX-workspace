@@ -1,4 +1,5 @@
 import '../../store/domain/store_syp_amount.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 class PartnerProductPricing {
   static int? inherited(int list, int basisPoints) => basisPoints == 0
@@ -19,9 +20,9 @@ class PartnerProductPricing {
 
   static String preview(String listText, String memberText, bool inherit, int bps) {
     final list = StoreSypAmount.parseInput(listText);
-    if (list == null || list <= 0) return 'أدخل السعر كاملًا؛ مثال: 360 ألف = 360000.';
+    if (list == null || list <= 0) return jovxL10n.partnerPriceEnterFull;
     final member = inherit ? inherited(list, bps) : StoreSypAmount.parseInput(memberText);
-    if (member == null) return 'السعر للزبون: ${StoreSypAmount.formatWithUnit(list)}';
-    return 'سعر العضو: ${StoreSypAmount.formatWithUnit(member)} • التوفير: ${StoreSypAmount.formatWithUnit(list - member)}';
+    if (member == null) return jovxL10n.partnerPriceCustomer(StoreSypAmount.formatWithUnit(list));
+    return jovxL10n.partnerPriceMemberAndSaving(StoreSypAmount.formatWithUnit(member), StoreSypAmount.formatWithUnit(list - member));
   }
 }

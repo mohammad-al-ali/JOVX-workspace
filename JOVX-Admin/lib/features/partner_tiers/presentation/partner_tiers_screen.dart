@@ -185,7 +185,7 @@ class _PartnerRow extends StatelessWidget {
               icon: const Icon(Icons.star_outline_rounded, size: 18),
               label: Text(const PartnerRatingsStrings().entryRowRatings),
             ),
-            if (!partner.terminated) const Icon(Icons.chevron_left),
+            if (!partner.terminated) const Icon(Icons.chevron_right),
           ],
         ),
       ),

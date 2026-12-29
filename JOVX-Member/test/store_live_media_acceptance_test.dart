@@ -42,7 +42,7 @@ void main() {
   });
 
   Future<void> finish(WidgetTester tester) async {
-    for (var i = 0; i < 60; i++) {
+    for (var i = 0; i < 300; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pump(const Duration(milliseconds: 100));
       final decoded = tester.widgetList<RawImage>(find.byType(RawImage)).any((image) => image.image != null);

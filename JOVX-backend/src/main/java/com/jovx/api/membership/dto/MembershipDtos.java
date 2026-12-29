@@ -57,10 +57,12 @@ public final class MembershipDtos {
       @NotBlank @Size(max = 64) String phone,
       @NotBlank @Size(max = 200) String cardCode,
       @Schema(description = "The recovery code printed with the card, as RC-XXXX-XXXX-XXXX; case, spaces,"
-          + " dashes and the RC prefix are optional. The member resets a forgotten PIN with it.")
-      @NotBlank @Size(max = 64) String recoveryCode,
+          + " dashes and the RC prefix are optional. The member resets a forgotten PIN with it. May be left out:"
+          + " the member is then given a code when activating the account.")
+      @Size(max = 64) String recoveryCode,
       @NotNull UUID planId,
-      @NotNull @Valid PaymentRequest payment) {
+      @Schema(description = "May be left out: the sale is then recorded as paid in cash.")
+      @Valid PaymentRequest payment) {
     @Override
     public String toString() {
       return "SellMembershipRequest[redacted]";

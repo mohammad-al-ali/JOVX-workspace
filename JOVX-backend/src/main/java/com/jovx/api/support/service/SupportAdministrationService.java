@@ -5,6 +5,7 @@ import static com.jovx.api.support.service.SupportRules.*;
 import com.jovx.api.common.DomainException.Kind;
 import com.jovx.api.membership.api.MemberRecords;
 import com.jovx.api.notifications.api.Notifier;
+import com.jovx.api.partners.api.PartnerLookup;
 import com.jovx.api.security.api.AccountDirectory;
 import com.jovx.api.security.api.AdministrationAccess;
 import com.jovx.api.security.api.ErasedAccounts;
@@ -40,15 +41,18 @@ public class SupportAdministrationService {
   private final AdministrationAccess access;
   private final AccountDirectory directory;
   private final MemberRecords members;
+  private final PartnerLookup partners;
   private final ErasedAccounts accounts;
   private final Notifier notifier;
   private final TransactionTemplate tx;
   private final Clock clock;
 
   public SupportAdministrationService(SupportRepository repository, AdministrationAccess access,
-      AccountDirectory directory, MemberRecords members, ErasedAccounts accounts, Notifier notifier,
+      AccountDirectory directory, MemberRecords members, PartnerLookup partners, ErasedAccounts accounts,
+      Notifier notifier,
       @Qualifier("supportTransactions") TransactionTemplate tx, Clock clock) {
     this.repository = repository; this.access = access; this.directory = directory; this.members = members;
+    this.partners = partners;
     this.accounts = accounts; this.notifier = notifier; this.tx = tx; this.clock = clock;
   }
 
@@ -62,7 +66,7 @@ public class SupportAdministrationService {
         var t = r.ticket();
         var who = people.getOrDefault(t.member(), Person.UNKNOWN);
         return new AdminSupportTicketSummaryView(t.id(), t.subject(), t.status(), t.createdAt(), t.lastMessageAt(),
-            r.unread(), t.member(), who.number(), who.name(), who.phone());
+            r.unread(), t.member(), who.number(), who.name(), who.phone(), who.type());
       }).toList();
     });
   }
@@ -152,7 +156,8 @@ public class SupportAdministrationService {
    */
   private UUID hold(UUID ticket) {
     UUID member = repository.ticket(ticket).orElseThrow(SupportRules::notFound).member();
-    if (!members.hold(member) || accounts.erased(member)) throw notFound();
+    boolean known = members.hold(member) || partners.ownedBy(member).isPresent();
+    if (!known || accounts.erased(member)) throw notFound();
     return member;
   }
 
@@ -163,26 +168,35 @@ public class SupportAdministrationService {
   private AdminSupportTicketView view(Ticket t) {
     var who = people(List.of(t.member())).getOrDefault(t.member(), Person.UNKNOWN);
     return new AdminSupportTicketView(t.id(), t.subject(), t.status(), t.createdAt(), t.updatedAt(), t.lastMessageAt(),
-        t.closedAt(), t.member(), who.number(), who.name(), who.phone());
+        t.closedAt(), t.member(), who.number(), who.name(), who.phone(), who.type());
   }
 
   /** Read live, never copied into tickets; an account deleted meanwhile has no entry. */
   private Map<UUID, Person> people(List<UUID> accounts) {
     if (accounts.isEmpty()) return Map.of();
     var numbers = members.memberNumbers(accounts);
-    if (numbers.isEmpty()) return Map.of();
-    var summaries = directory.summaries(numbers.keySet());
+    var owned = new HashMap<UUID, String>();
+    for (UUID account : accounts)
+      if (!numbers.containsKey(account)) partners.ownedBy(account).ifPresent(p -> owned.put(account, p.name()));
+    if (numbers.isEmpty() && owned.isEmpty()) return Map.of();
+    var known = new HashSet<>(numbers.keySet());
+    known.addAll(owned.keySet());
+    var summaries = directory.summaries(known);
     var result = new HashMap<UUID, Person>();
+    owned.forEach((account, name) -> {
+      var summary = summaries.get(account);
+      result.put(account, new Person(null, name, summary == null ? null : summary.phone(), CustomerType.PARTNER));
+    });
     numbers.forEach((account, number) -> {
       var summary = summaries.get(account);
       result.put(account, new Person(number, summary == null ? null : summary.name(),
-          summary == null ? null : summary.phone()));
+          summary == null ? null : summary.phone(), CustomerType.MEMBER));
     });
     return result;
   }
 
-  private record Person(String number, String name, String phone) {
-    static final Person UNKNOWN = new Person(null, null, null);
+  private record Person(String number, String name, String phone, CustomerType type) {
+    static final Person UNKNOWN = new Person(null, null, null, CustomerType.MEMBER);
   }
 
   private static Status filter(String status) {

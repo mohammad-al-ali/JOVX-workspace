@@ -4,7 +4,6 @@ import '../domain/renewal_request.dart';
 abstract final class RenewalRequestStrings {
   static const title = 'طلبات تجديد العضوية';
   static const memberTitle = 'تجديد هذا العضو';
-  static const refresh = 'تحديث';
   static const intro = 'التجديد يضيف مدة مدفوعة. فك الإيقاف إجراء منفصل لا يضيف أيامًا.';
   static const pending = 'معلّقة';
   static const approved = 'معتمدة';

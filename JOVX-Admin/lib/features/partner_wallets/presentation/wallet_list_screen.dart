@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/admin_tokens.dart';
+import '../../../widgets/admin_filter_sheet.dart';
 import '../../../widgets/admin_load_problem.dart';
+import '../../../widgets/admin_search_row.dart';
 import '../../../widgets/admin_widgets.dart';
 import '../../wallet_settings/presentation/wallet_settings_screen.dart';
 import '../../wallet_settings/presentation/wallet_settings_strings.dart';
@@ -13,7 +15,7 @@ import 'partner_wallet_strings.dart';
 import 'wallet_list_controller.dart';
 
 /// The partners' wallets on `GET /admin/wallets`: the stopped accounts, the
-/// low balances, or all of them. A row opens that partner's wallet.
+/// low balances, or all of them, searched by name. A row opens that wallet.
 class WalletListScreen extends ConsumerStatefulWidget {
   const WalletListScreen({super.key});
 
@@ -23,6 +25,7 @@ class WalletListScreen extends ConsumerStatefulWidget {
 
 class _WalletListScreenState extends ConsumerState<WalletListScreen> {
   late final WalletListController controller;
+  final search = TextEditingController();
 
   @override
   void initState() {
@@ -34,6 +37,7 @@ class _WalletListScreenState extends ConsumerState<WalletListScreen> {
 
   @override
   void dispose() {
+    search.dispose();
     controller.dispose();
     super.dispose();
   }
@@ -51,34 +55,43 @@ class _WalletListScreenState extends ConsumerState<WalletListScreen> {
     if (mounted) await controller.load();
   }
 
+  Future<void> _chooseFilter() async {
+    final chosen = await showAdminFilterSheet<WalletListFilter>(
+      context,
+      title: PartnerWalletStrings.filterTitle,
+      options: [
+        for (final filter in WalletListFilter.values)
+          (
+            value: filter,
+            label: PartnerWalletStrings.filter(
+              filter,
+              controller.rowsOf(filter).length,
+            ),
+            key: Key('wallet-filter-${filter.name}'),
+          ),
+      ],
+      current: controller.filter,
+    );
+    if (chosen != null && mounted) controller.show(chosen.value);
+  }
+
+  void _clearSearch() {
+    search.clear();
+    controller.setSearch('');
+  }
+
+  void _openSettings() => Navigator.push(
+    context,
+    MaterialPageRoute<void>(builder: (_) => const WalletSettingsScreen()),
+  );
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: controller,
-    builder: (context, _) {
-      final c = controller;
-      return Scaffold(
-        appBar: AppBar(
-          title: const Text(PartnerWalletStrings.listTitle),
-          actions: [
-            IconButton(
-              key: const Key('open-wallet-settings'),
-              tooltip: WalletSettingsStrings.title,
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(builder: (_) => const WalletSettingsScreen()),
-              ),
-              icon: const Icon(Icons.tune_outlined),
-            ),
-            IconButton(
-              tooltip: PartnerWalletStrings.refresh,
-              onPressed: c.loading ? null : c.load,
-              icon: const Icon(Icons.refresh),
-            ),
-          ],
-        ),
-        body: _body(c),
-      );
-    },
+    builder: (context, _) => Scaffold(
+      appBar: AppBar(title: const Text(PartnerWalletStrings.listTitle)),
+      body: _body(controller),
+    ),
   );
 
   Widget _body(WalletListController c) {
@@ -92,6 +105,7 @@ class _WalletListScreenState extends ConsumerState<WalletListScreen> {
             );
     }
     final rows = c.visible;
+    final filtered = c.filter != WalletListFilter.all;
     final note = switch (c.filter) {
       WalletListFilter.stopped => PartnerWalletStrings.stoppedNote,
       WalletListFilter.low => PartnerWalletStrings.lowNote,
@@ -103,10 +117,37 @@ class _WalletListScreenState extends ConsumerState<WalletListScreen> {
         padding: const EdgeInsets.all(AdminSpace.md),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
+          AdminSearchRow(
+            controller: search,
+            hintText: PartnerWalletStrings.search,
+            clearTooltip: PartnerWalletStrings.clearSearch,
+            filterTooltip: PartnerWalletStrings.filterTooltip,
+            filterCount: filtered ? 1 : 0,
+            onChanged: c.setSearch,
+            onClear: _clearSearch,
+            onFilter: _chooseFilter,
+            onTools: _openSettings,
+            toolsKey: const Key('open-wallet-settings'),
+            toolsTooltip: WalletSettingsStrings.title,
+            toolsIcon: Icons.settings_outlined,
+          ),
+          if (filtered)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: InputChip(
+                label: Text(
+                  PartnerWalletStrings.filter(
+                    c.filter,
+                    c.rowsOf(c.filter).length,
+                  ),
+                ),
+                onDeleted: () => c.show(WalletListFilter.all),
+              ),
+            ),
           if (c.loading) const LinearProgressIndicator(),
           if (failure != null)
             Padding(
-              padding: const EdgeInsets.only(bottom: AdminSpace.xs),
+              padding: const EdgeInsets.only(top: AdminSpace.xs),
               child: Text(
                 PartnerWalletStrings.stale(
                   PartnerWalletStrings.failure(failure),
@@ -114,28 +155,17 @@ class _WalletListScreenState extends ConsumerState<WalletListScreen> {
                 style: const TextStyle(color: AdminPalette.warning),
               ),
             ),
-          AdminFilterStrip(
-            children: [
-              for (final filter in WalletListFilter.values)
-                ChoiceChip(
-                  key: Key('wallet-filter-${filter.name}'),
-                  label: Text(
-                    PartnerWalletStrings.filter(
-                      filter,
-                      c.rowsOf(filter).length,
-                    ),
-                  ),
-                  selected: c.filter == filter,
-                  onSelected: (_) => c.show(filter),
-                ),
-            ],
-          ),
           if (note != null) ...[
             const SizedBox(height: AdminSpace.xs),
             Text(note, style: Theme.of(context).textTheme.bodySmall),
           ],
-          const SizedBox(height: AdminSpace.xs),
-          if (rows.isEmpty) EmptyState(PartnerWalletStrings.listEmpty(c.filter)),
+          const SizedBox(height: AdminSpace.sm),
+          if (rows.isEmpty)
+            EmptyState(
+              c.search.trim().isEmpty
+                  ? PartnerWalletStrings.listEmpty(c.filter)
+                  : PartnerWalletStrings.noMatch,
+            ),
           for (final row in rows) _WalletRow(row: row, onTap: () => _open(row)),
         ],
       ),
@@ -151,48 +181,74 @@ class _WalletRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final small = Theme.of(context).textTheme.bodySmall;
+    final theme = Theme.of(context).textTheme;
     return Card(
       key: Key('wallet-row-${row.partnerId}'),
-      child: ListTile(
+      margin: const EdgeInsets.only(bottom: AdminSpace.sm),
+      child: InkWell(
         onTap: onTap,
-        title: Text(
-          row.partnerName.isEmpty
-              ? PartnerWalletStrings.unnamedPartner
-              : row.partnerName,
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(PartnerWalletStrings.balance(row.balance)),
-            if (row.held > 0) Text(PartnerWalletStrings.held(row.held)),
-            if (row.pendingRequests > 0)
+        borderRadius: BorderRadius.circular(AdminRadius.medium),
+        child: Padding(
+          padding: const EdgeInsets.all(AdminSpace.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      row.partnerName.isEmpty
+                          ? PartnerWalletStrings.unnamedPartner
+                          : row.partnerName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.titleSmall,
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right, color: AdminPalette.muted),
+                ],
+              ),
               Text(
-                PartnerWalletStrings.waitingRequests(row.pendingRequests),
-                style: small?.copyWith(
-                  color: AdminPalette.warning,
+                PartnerWalletStrings.balance(row.balance),
+                style: theme.titleLarge?.copyWith(
+                  color: AdminPalette.forest,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-            const SizedBox(height: AdminSpace.xxs),
-            Wrap(
-              spacing: AdminSpace.xs,
-              runSpacing: AdminSpace.xxs,
-              children: [
-                AdminStatusChip(
-                  row.stopped ? 'blocked' : 'active',
-                  label: PartnerWalletStrings.partnerStatus(row.partnerStatus),
+              if (row.held > 0)
+                Text(
+                  PartnerWalletStrings.held(row.held),
+                  style: theme.bodySmall,
                 ),
-                if (row.low)
-                  const AdminStatusChip(
-                    'low',
-                    label: PartnerWalletStrings.lowChip,
+              if (row.pendingRequests > 0)
+                Text(
+                  PartnerWalletStrings.waitingRequests(row.pendingRequests),
+                  style: theme.bodySmall?.copyWith(
+                    color: AdminPalette.warning,
+                    fontWeight: FontWeight.w700,
                   ),
-              ],
-            ),
-          ],
+                ),
+              const SizedBox(height: AdminSpace.xs),
+              Wrap(
+                spacing: AdminSpace.xs,
+                runSpacing: AdminSpace.xxs,
+                children: [
+                  AdminStatusChip(
+                    row.stopped ? 'blocked' : 'active',
+                    label: PartnerWalletStrings.partnerStatus(
+                      row.partnerStatus,
+                    ),
+                  ),
+                  if (row.low)
+                    const AdminStatusChip(
+                      'low',
+                      label: PartnerWalletStrings.lowChip,
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
-        trailing: const Icon(Icons.chevron_left),
       ),
     );
   }

@@ -1,5 +1,6 @@
 import '../../../core/network/jovx_api.dart';
 import 'package:jovx_flutter_clean/core/utils/jovx_currency.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 int _asInt(dynamic value) {
   if (value is num) return value.toInt();
@@ -46,10 +47,10 @@ class PartnerAssignment {
       staffId: _asString(json['staff_id']),
       role: _asString(json['role'], 'staff'),
       partnerId: _asString(partner['id']),
-      partnerName: _asString(partner['name'], 'شريك JOVX'),
+      partnerName: _asString(partner['name'], jovxL10n.commonPartnerFallback),
       defaultDiscountBps: _asInt(partner['default_discount_bps']),
       branchId: _asString(branch['id']),
-      branchName: _asString(branch['name'], 'الفرع'),
+      branchName: _asString(branch['name'], jovxL10n.commonBranchFallback),
     );
   }
 }
@@ -84,7 +85,7 @@ class PartnerTransaction {
   factory PartnerTransaction.fromJson(Map<String, dynamic> json) {
     return PartnerTransaction(
       id: _asString(json['id']),
-      memberName: _asString(json['member_name'], 'عضو JOVX'),
+      memberName: _asString(json['member_name'], jovxL10n.commonMemberFallback),
       memberNumber: _asString(json['member_number']),
       branchName: _asString(json['branch_name']),
       status: _asString(json['status'], 'confirmed'),

@@ -83,6 +83,8 @@ class _PartnerCreateFormState extends State<PartnerCreateForm> {
     const gap = SizedBox(height: AdminSpace.sm);
     return Form(
       key: widget.formKey,
+      // An error left by a save attempt goes as soon as the field is fixed.
+      autovalidateMode: AutovalidateMode.onUserInteractionIfError,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

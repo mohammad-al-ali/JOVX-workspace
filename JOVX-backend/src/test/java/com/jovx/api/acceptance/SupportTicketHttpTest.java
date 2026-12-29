@@ -13,6 +13,7 @@ import com.jovx.api.security.api.AdminAudience;
 import com.jovx.api.notifications.model.NotificationModels.Audience;
 import com.jovx.api.notifications.model.NotificationModels.EventSetting;
 import com.jovx.api.notifications.repository.NotificationRepository;
+import com.jovx.api.partners.repository.PartnerLookupRepository;
 import com.jovx.api.security.api.ErasedAccounts;
 import com.jovx.api.security.api.MemberAccountErasure;
 import com.jovx.api.security.internal.sessions.AuthSessionService;
@@ -67,6 +68,8 @@ class SupportTicketHttpTest {
   @MockitoBean MembershipRepository memberships;
   /** Nobody on the staff holds a grant in these tests: no staff notice is raised. */
   @MockitoBean AdminAudience admins;
+  /** The customer of these tickets owns no partner; reading that needs a real database. */
+  @MockitoBean PartnerLookupRepository partners;
   @MockitoBean NotificationRepository notifications;
   /** One bean implements both ports; locking the account needs a real database. */
   @MockitoBean(extraInterfaces = MemberAccountErasure.class) ErasedAccounts erased;

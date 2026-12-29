@@ -19,6 +19,7 @@ AdminSupportTicketView _$AdminSupportTicketViewFromJson(
       'updatedAt',
       'lastMessageAt',
       'memberId',
+      'customerType',
     ],
     disallowNullValues: const [
       'id',
@@ -28,6 +29,7 @@ AdminSupportTicketView _$AdminSupportTicketViewFromJson(
       'updatedAt',
       'lastMessageAt',
       'memberId',
+      'customerType',
     ],
   );
   return AdminSupportTicketView(
@@ -44,6 +46,9 @@ AdminSupportTicketView _$AdminSupportTicketViewFromJson(
     memberNumber: json['memberNumber'] as String?,
     memberName: json['memberName'] as String?,
     memberPhone: json['memberPhone'] as String?,
+    customerType: AdminSupportTicketView._read_customerType(
+      json['customerType'],
+    ),
     additionalProperties:
         AdminSupportTicketView._extras(json, 'additionalProperties') == null
         ? const {}
@@ -69,4 +74,7 @@ Map<String, dynamic> _$AdminSupportTicketViewToJson(
   'memberNumber': ?instance.memberNumber,
   'memberName': ?instance.memberName,
   'memberPhone': ?instance.memberPhone,
+  'customerType': ?AdminSupportTicketView._write_customerType(
+    instance.customerType,
+  ),
 };

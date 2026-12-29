@@ -18,6 +18,7 @@ final class PartnerRatingsStrings {
   String get unknownMember => 'عضو غير معروف';
   String get moderationTitle => 'تقييمات الشركاء';
   String moderationTitleFor(String partnerName) => 'تقييمات $partnerName';
+  String get filterTitle => 'تصفية التقييمات';
   String get filterAll => 'الكل';
   String get filterVisible => 'ظاهرة';
   String get filterHidden => 'مخفية';

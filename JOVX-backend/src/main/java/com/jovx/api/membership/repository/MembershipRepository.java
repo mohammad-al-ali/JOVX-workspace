@@ -217,10 +217,14 @@ public final class MembershipRepository {
         (r, i) -> UUID.fromString(r.getString(1).strip()), number));
   }
 
-  public List<Member> membersByNumber(String fragment, int limit) {
+  /** Newest members whose number holds the text; a null filter keeps them all. */
+  public List<Member> membersByNumber(String fragment, MemberFilter filter, Instant now, int limit) {
+    var args = new ArrayList<Object>();
+    args.add("%" + fragment.replaceAll("[^A-Za-z0-9-]", "") + "%");
+    String kept = keeping(filter, now, args);
+    args.add(limit);
     return jdbc.query("SELECT " + MEMBER_COLUMNS + " FROM members WHERE member_number ILIKE ? AND " + NOT_DELETED
-            + " ORDER BY created_at DESC LIMIT ?",
-        MEMBER, "%" + fragment.replaceAll("[^A-Za-z0-9-]", "") + "%", limit);
+        + kept + " ORDER BY created_at DESC LIMIT ?", MEMBER, args.toArray());
   }
 
   public List<Member> members(Collection<UUID> accounts) {
@@ -231,9 +235,40 @@ public final class MembershipRepository {
         MEMBER, keys.toArray());
   }
 
-  public List<Member> recentMembers(int limit) {
-    return jdbc.query("SELECT " + MEMBER_COLUMNS + " FROM members WHERE " + NOT_DELETED + " ORDER BY created_at DESC LIMIT ?",
-        MEMBER, limit);
+  /** The accounts' members that the filter keeps. */
+  public List<Member> members(Collection<UUID> accounts, MemberFilter filter, Instant now) {
+    if (accounts.isEmpty()) return List.of();
+    var args = new ArrayList<Object>(accounts.stream().map(UUID::toString).distinct().toList());
+    String marks = String.join(",", Collections.nCopies(args.size(), "?"));
+    String kept = keeping(filter, now, args);
+    return jdbc.query("SELECT " + MEMBER_COLUMNS + " FROM members WHERE account_id IN (" + marks + ") AND " + NOT_DELETED
+        + kept, MEMBER, args.toArray());
+  }
+
+  /** The newest members that the filter keeps, however many joined after them. */
+  public List<Member> recentMembers(MemberFilter filter, Instant now, int limit) {
+    var args = new ArrayList<Object>();
+    String kept = keeping(filter, now, args);
+    args.add(limit);
+    return jdbc.query("SELECT " + MEMBER_COLUMNS + " FROM members WHERE " + NOT_DELETED + kept
+        + " ORDER BY created_at DESC LIMIT ?", MEMBER, args.toArray());
+  }
+
+  /** The condition of one filter, its arguments added to {@code args}; matches {@code Terms.state}. */
+  private static String keeping(MemberFilter filter, Instant now, List<Object> args) {
+    if (filter == null) return "";
+    return switch (filter) {
+      case ACTIVE -> {
+        args.add(ts(now));
+        yield " AND expires_at>?";
+      }
+      case EXPIRED -> {
+        args.add(ts(now));
+        yield " AND expires_at<=?";
+      }
+      case CARD_SUSPENDED -> " AND EXISTS (SELECT 1 FROM member_cards c"
+          + " WHERE c.member_account_id=members.account_id AND c.status='SUSPENDED')";
+    };
   }
 
   public void updateTerm(UUID member, UUID plan, Instant expiresAt) {

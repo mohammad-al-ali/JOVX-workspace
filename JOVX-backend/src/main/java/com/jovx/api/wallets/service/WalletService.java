@@ -75,6 +75,7 @@ public class WalletService {
       requireLimits(r.amount());
       var q = newRequest(r.requestId(), a.partner().id(), RequestKind.TOPUP, r.amount(), r.method(), r.reference(), r.note(), actor);
       repository.insertRequest(q);
+      events.requested(q, a.partner().name(), clock.instant());
       return RequestView.of(q, a.partner().name());
     });
   }
@@ -93,6 +94,7 @@ public class WalletService {
       var q = newRequest(r.requestId(), a.partner().id(), RequestKind.REFUND, r.amount(), r.method(), r.reference(), r.note(), actor);
       repository.insertRequest(q);
       repository.move(wallet, -r.amount(), r.amount(), LedgerKind.REFUND_HELD, q.id(), actor, now);
+      events.requested(q, a.partner().name(), now);
       return RequestView.of(q, a.partner().name());
     });
   }

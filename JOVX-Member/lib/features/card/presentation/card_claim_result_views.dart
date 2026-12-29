@@ -42,7 +42,7 @@ class _CardClaimRecoveryViewState extends State<CardClaimRecoveryView> {
           style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           JovxCardClaimStrings.recoveryIntro,
           textAlign: TextAlign.center,
           style: TextStyle(color: Colors.black54, height: 1.4),
@@ -66,7 +66,7 @@ class _CardClaimRecoveryViewState extends State<CardClaimRecoveryView> {
             if (context.mounted) showJovxSnack(context, JovxCardClaimStrings.recoveryCopied);
           },
           icon: const Icon(Icons.copy),
-          label: const Text(JovxCardClaimStrings.recoveryCopy),
+          label: Text(JovxCardClaimStrings.recoveryCopy),
         ),
         CheckboxListTile(
           contentPadding: EdgeInsets.zero,
@@ -76,16 +76,16 @@ class _CardClaimRecoveryViewState extends State<CardClaimRecoveryView> {
             _warn = false;
           }),
           controlAffinity: ListTileControlAffinity.leading,
-          title: const Text(JovxCardClaimStrings.recoverySaved),
+          title: Text(JovxCardClaimStrings.recoverySaved),
         ),
         if (_warn)
-          const Text(
+          Text(
             JovxCardClaimStrings.recoveryUnconfirmed,
             textAlign: TextAlign.center,
             style: TextStyle(color: Colors.red, fontWeight: FontWeight.w700),
           ),
         const SizedBox(height: 10),
-        FilledButton(onPressed: _continue, child: const Text(JovxCardClaimStrings.recoveryContinue)),
+        FilledButton(onPressed: _continue, child: Text(JovxCardClaimStrings.recoveryContinue)),
       ],
     );
   }
@@ -111,13 +111,13 @@ class CardClaimDoneView extends StatelessWidget {
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             JovxCardClaimStrings.doneBody,
             textAlign: TextAlign.center,
             style: TextStyle(color: Colors.black54, height: 1.4),
           ),
           const SizedBox(height: 24),
-          FilledButton(onPressed: onBackToSignIn, child: const Text(JovxCardClaimStrings.doneButton)),
+          FilledButton(onPressed: onBackToSignIn, child: Text(JovxCardClaimStrings.doneButton)),
         ],
       );
 }

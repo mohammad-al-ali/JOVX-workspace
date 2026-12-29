@@ -20,11 +20,7 @@ class JovxLanguageSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const languages = [
-      JovxAppLanguage.en,
-      JovxAppLanguage.ku,
-      JovxAppLanguage.ar,
-    ];
+    if (!jovxOffersLanguageChoice) return const SizedBox.shrink();
 
     return Directionality(
       textDirection: TextDirection.ltr,
@@ -41,7 +37,7 @@ class JovxLanguageSelector extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (final language in languages)
+              for (final language in jovxOfferedLanguages)
                 Expanded(
                   child: _LanguageSegment(
                     language: language,

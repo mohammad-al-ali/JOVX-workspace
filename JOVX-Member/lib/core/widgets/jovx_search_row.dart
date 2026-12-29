@@ -94,7 +94,7 @@ class JovxSearchRow extends StatelessWidget {
         ),
         for (final action in actions) ...[
           const SizedBox(width: 8),
-          _SquareButton(action),
+          JovxSquareButton(action),
         ],
       ],
     );
@@ -106,9 +106,9 @@ class JovxSearchRow extends StatelessWidget {
   }
 }
 
-class _SquareButton extends StatelessWidget {
+class JovxSquareButton extends StatelessWidget {
   final JovxSearchAction action;
-  const _SquareButton(this.action);
+  const JovxSquareButton(this.action, {super.key});
 
   @override
   Widget build(BuildContext context) {

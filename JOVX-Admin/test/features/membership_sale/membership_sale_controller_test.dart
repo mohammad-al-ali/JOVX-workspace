@@ -48,8 +48,10 @@ const _sale = MembershipSale(
   cardCode: 'JOVX-000123',
   recoveryCode: 'RC-ABCD-EFGH-2345',
   planId: 'plan-1',
-  paymentMethod: SalePaymentMethod.cash,
 );
+
+/// Stands for the camera.
+Future<String?> _scan(BuildContext context) async => 'JOVX-000123';
 
 Future<_FakeSales> _pump(WidgetTester tester, [_FakeSales? fake]) async {
   final repository = fake ?? _FakeSales();
@@ -62,10 +64,10 @@ Future<_FakeSales> _pump(WidgetTester tester, [_FakeSales? fake]) async {
       overrides: [
         membershipSaleRepositoryProvider.overrideWithValue(repository),
       ],
-      child: const MaterialApp(
+      child: MaterialApp(
         home: Directionality(
           textDirection: TextDirection.rtl,
-          child: MembershipSaleScreen(),
+          child: MembershipSaleScreen(scanCard: _scan),
         ),
       ),
     ),
@@ -80,15 +82,9 @@ Future<void> _fill(
 }) async {
   await tester.enterText(find.byKey(const Key('sale-name')), 'أحمد');
   await tester.enterText(find.byKey(const Key('sale-phone')), '0944123456');
-  await tester.enterText(
-    find.byKey(const Key('sale-card-code')),
-    'JOVX-000123',
-  );
+  await tester.tap(find.byKey(const Key('sale-card-code')));
+  await tester.pumpAndSettle();
   await tester.enterText(find.byKey(const Key('sale-recovery-code')), code);
-  await tester.tap(find.byKey(const Key('sale-plan')));
-  await tester.pumpAndSettle();
-  await tester.tap(find.textContaining('بلاتينية').last);
-  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -185,8 +181,6 @@ void main() {
     testWidgets('sells and shows the member number and expiry', (tester) async {
       final repo = await _pump(tester);
       await _fill(tester);
-      await tester.tap(find.byKey(const Key('sale-method-transfer')));
-      await tester.enterText(find.byKey(const Key('sale-reference')), 'TX-9');
       await tester.tap(find.byKey(const Key('sale-submit')));
       await tester.pumpAndSettle();
 
@@ -195,8 +189,6 @@ void main() {
       expect(repo.sent!.cardCode, 'JOVX-000123');
       expect(repo.sent!.recoveryCode, 'rc-abcd-efgh-2345');
       expect(repo.sent!.planId, 'plan-1');
-      expect(repo.sent!.paymentMethod, SalePaymentMethod.transfer);
-      expect(repo.sent!.paymentReference, 'TX-9');
       expect(find.text(strings.soldTitle), findsOneWidget);
       expect(find.text('JX-000042'), findsOneWidget);
       expect(find.text('08/12/2027'), findsOneWidget);
@@ -213,13 +205,28 @@ void main() {
       expect(repo.requestIds, isEmpty);
     });
 
-    testWidgets('empty fields and a missing plan are not sent', (tester) async {
+    testWidgets('empty fields are not sent', (tester) async {
       final repo = await _pump(tester);
       await tester.tap(find.byKey(const Key('sale-submit')));
       await tester.pumpAndSettle();
-      expect(find.text(strings.required), findsNWidgets(4));
-      expect(find.text(strings.pickPlan), findsOneWidget);
+      expect(find.text(strings.required), findsNWidgets(2));
+      expect(find.text(strings.scanRequired), findsOneWidget);
       expect(repo.requestIds, isEmpty);
+    });
+
+    testWidgets('the first plan is chosen and the recovery code may be empty', (
+      tester,
+    ) async {
+      final repo = await _pump(tester);
+      await _fill(tester, code: '');
+      await tester.tap(find.byKey(const Key('sale-submit')));
+      await tester.pumpAndSettle();
+      expect(repo.sent!.planId, 'plan-1');
+      expect(repo.sent!.recoveryCode, isEmpty);
+      expect(
+        find.text(strings.soldNote(sentRecoveryCode: false)),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a refused sale shows its Arabic reason and can be retried', (

@@ -844,13 +844,13 @@ class _PartnersScreenState extends State<PartnersScreen> {
 
   Widget _emptyState() {
     if (filters.favouritesOnly) {
-      return const JovxEmptyState(
+      return JovxEmptyState(
         icon: Icons.favorite_border_rounded,
         title: JovxPartnersPageStrings.favoritesEmptyTitle,
         subtitle: JovxPartnersPageStrings.favoritesEmptySubtitle,
       );
     }
-    return const JovxEmptyState(
+    return JovxEmptyState(
       icon: Icons.storefront_outlined,
       title: JovxPartnersPageStrings.emptyTitle,
       subtitle: JovxPartnersPageStrings.emptySubtitle,

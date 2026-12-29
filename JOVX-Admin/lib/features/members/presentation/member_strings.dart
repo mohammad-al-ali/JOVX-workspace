@@ -1,11 +1,12 @@
 import '../domain/member_directory.dart';
-import 'members_list_controller.dart';
 
 /// Texts of the members list and the member file (Arabic, RTL).
 abstract final class MemberStrings {
   // The list.
   static const searchLabel = 'الاسم، الهاتف أو رقم العضوية';
   static const clearSearch = 'مسح البحث';
+  static const filterTooltip = 'تصفية';
+  static const filterTitle = 'تصفية الأعضاء';
   static const retry = 'إعادة المحاولة';
   static const empty = 'لا توجد عضويات مطابقة للبحث والتصفية';
   static const recentOnly =
@@ -49,6 +50,19 @@ abstract final class MemberStrings {
       'ستتوقف البطاقة ورموز المسح النشطة لهذا العضو. لا يمكن إعادة تفعيلها من هذا التطبيق.';
   static const suspendConfirm = 'إيقاف البطاقة';
   static const suspended = 'تم إيقاف البطاقة.';
+  static const resetPin = 'رمز سري جديد للعضو';
+  static const resetPinTitle = 'تعيين رمز سري جديد؟';
+  static const resetPinBody =
+      'للعضو الذي نسي رمزه، بعد أن تتأكد من هويته. يتوقف الرمز القديم ورمز الاسترداد فورًا، '
+      'ويخرج العضو من كل أجهزته ثم يدخل بالرمز الجديد.';
+  static const resetPinConfirm = 'إنشاء رمز جديد';
+  static const newPinTitle = 'الرمز السري الجديد';
+  static const newPinNote = 'أرسله للعضو الآن. لن يظهر مرة أخرى.';
+  static const copy = 'نسخ';
+  static const copied = 'تم النسخ.';
+  static const done = 'تم';
+  static String pinCopyText(String phone, String pin) =>
+      'JOVX\nالهاتف: $phone\nالرمز السري الجديد: $pin';
   static const linkedCard = 'البطاقة المرتبطة';
   static const noCard = 'لا توجد بطاقة مرتبطة';
   static const family = 'أفراد العائلة';
@@ -82,6 +96,9 @@ abstract final class MemberStrings {
       _shared(reason) ??
       'تعذر تأكيد الإيقاف. حدّث ملف العضو قبل إعادة المحاولة.';
 
+  static String pinFailure(MemberDirectoryFailure reason) =>
+      _shared(reason) ?? 'لم يتأكد تغيير الرمز. أعد المحاولة: كل محاولة تنشئ رمزًا جديدًا.';
+
   static String? _shared(MemberDirectoryFailure reason) => switch (reason) {
     MemberDirectoryFailure.network =>
       'تعذر الاتصال بالخادم. تحقق من الاتصال ثم أعد المحاولة.',
@@ -91,6 +108,8 @@ abstract final class MemberStrings {
       'العضو غير موجود. حدّث قائمة الأعضاء.',
     MemberDirectoryFailure.cardNotActive =>
       'لا توجد بطاقة فعالة لهذا العضو: غير مرتبطة أو موقوفة من قبل.',
+    MemberDirectoryFailure.pinTooWeak => 'الرمز سهل التخمين. أعد المحاولة.',
+    MemberDirectoryFailure.memberNotClaimed => 'لم يفعّل العضو حسابه بعد، فلا رمز له.',
     MemberDirectoryFailure.unknown => null,
   };
 }

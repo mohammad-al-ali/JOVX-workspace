@@ -7,7 +7,10 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/app/jovx_controller.dart';
+import 'core/localization/jovx_l10n.dart';
 import 'core/localization/jovx_locale.dart';
+import 'core/localization/jovx_rebuild_on_language_change.dart';
+import 'core/localization/jovx_shared_package_texts.dart';
 import 'core/network/api_providers.dart';
 import 'core/brand/jovx_mark.dart';
 import 'core/diagnostics/jovx_performance_telemetry.dart';
@@ -32,6 +35,7 @@ final GlobalKey<NavigatorState> jovxNavigatorKey = GlobalKey<NavigatorState>();
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  useMemberTextsInSharedPackages();
   JovxPerformanceTelemetry.startStartup();
   JovxPerformanceTelemetry.startFrameTracking();
   WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -143,10 +147,17 @@ class JovxApp extends StatelessWidget {
               jovxAppShellKey.currentState?.selectExternalTab(0);
               jovxNavigatorKey.currentState?.popUntil((route) => route.isFirst);
             },
-            child: AppUpdateGate(
-              strings: JovxEntryStrings(language),
-              textDirection: language.textDirection,
-              child: child ?? const SizedBox.shrink(),
+            // Every route reads in the direction of the chosen language.
+            child: Directionality(
+              textDirection: jovxTextDirection,
+              child: JovxRebuildOnLanguageChange(
+                language: language,
+                child: AppUpdateGate(
+                  strings: JovxEntryStrings(language),
+                  textDirection: jovxTextDirection,
+                  child: child ?? const SizedBox.shrink(),
+                ),
+              ),
             ),
           ),
           debugShowCheckedModeBanner: false,
@@ -190,37 +201,19 @@ class JovxApp extends StatelessWidget {
   Widget _home(JovxAppLanguage language) {
               if (controller.initializing) return const _FastSplash();
 
-              if (controller.partnerLoggedIn) {
-                // A partner signed in with the same phone and PIN as a member; the server
-                // said which area this account belongs to.
-                return Directionality(
-                  textDirection: TextDirection.rtl,
-                  child: PartnerShell(appController: controller),
-                );
-              }
+              // A partner signed in with the same phone and PIN as a member; the server
+              // said which area this account belongs to.
+              if (controller.partnerLoggedIn) return PartnerShell(appController: controller);
 
               if (controller.loggedIn || controller.guest) {
-                // The signed-in product is still Arabic-first in this RC.
-                // Keep it RTL until every production screen and dynamic
-                // content path has a reviewed translation, instead of
-                // exposing a broken half-LTR experience.
-                return Directionality(
-                  textDirection: TextDirection.rtl,
-                  child: AppShell(
-                    key: jovxAppShellKey,
-                    controller: controller,
-                  ),
-                );
+                return AppShell(key: jovxAppShellKey, controller: controller);
               }
 
               if (!controller.onboardingCompleted) {
                 return OnboardingScreen(controller: controller);
               }
 
-              return Directionality(
-                textDirection: language.textDirection,
-                child: LoginScreen(controller: controller),
-              );
+              return LoginScreen(controller: controller);
   }
 }
 

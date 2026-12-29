@@ -6,6 +6,7 @@ import '../../../core/theme/admin_tokens.dart';
 import '../domain/ad_image_spec.dart';
 import 'ad_campaign_editor_controller.dart';
 import 'ad_image_strings.dart';
+import 'ad_preview.dart';
 
 /// The picture part of the campaign page: the current or the newly cropped
 /// picture at the ad ratio, its state, and the pick / replace / crop /
@@ -33,13 +34,13 @@ class AdImageSection extends StatelessWidget {
         InkWell(
           key: const Key('ad-image'),
           onTap: c.busy ? null : onPick,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(16),
           child: AspectRatio(
             aspectRatio: AdImageSpec.ratio,
             child: Container(
               decoration: BoxDecoration(
                 border: Border.all(color: AdminPalette.line),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(16),
               ),
               clipBehavior: Clip.antiAlias,
               child: Stack(
@@ -56,9 +57,11 @@ class AdImageSection extends StatelessWidget {
                   else
                     const _Empty(),
                   if (picked || c.savedImageUrl.isNotEmpty)
+                    AdBannerMarks(title: c.title, subtitle: c.subtitle),
+                  if (picked || c.savedImageUrl.isNotEmpty)
                     PositionedDirectional(
                       top: 8,
-                      start: 8,
+                      end: 8,
                       child: _Badge(
                         key: Key(picked ? 'ad-image-pending' : 'ad-image-saved'),
                         text: picked ? AdImageStrings.pendingBadge : AdImageStrings.savedBadge,

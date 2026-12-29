@@ -5,12 +5,13 @@ import 'package:jovx_image_upload/jovx_image_upload.dart';
 import '../../../core/platform/admin_media_picker.dart';
 import '../../../core/theme/admin_tokens.dart';
 import '../../../core/utils/admin_numbers.dart';
+import '../../../widgets/admin_form_widgets.dart';
 import '../domain/sponsored_ads_admin.dart';
 import 'ad_campaign_editor_controller.dart';
 import 'ad_image_section.dart';
 import 'ad_image_strings.dart';
 import 'ad_image_upload.dart';
-import 'ad_preview.dart';
+import 'ad_places_card.dart';
 import 'ad_target_picker.dart';
 import 'sponsored_ad_texts.dart';
 
@@ -162,161 +163,163 @@ class _AdCampaignEditorScreenState extends State<AdCampaignEditorScreen> {
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop) Navigator.of(context).pop(changed);
     },
-    child: Scaffold(
-      appBar: AppBar(title: Text(c.isNew ? 'حملة جديدة' : 'الحملة')),
-      body: ListenableBuilder(
-        listenable: c,
-        builder: (context, _) => AbsorbPointer(
+    child: ListenableBuilder(
+      listenable: c,
+      builder: (context, _) => Scaffold(
+        appBar: AppBar(title: Text(c.isNew ? 'حملة جديدة' : 'الحملة')),
+        body: AbsorbPointer(
           absorbing: c.busy || c.readOnly,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+            padding: const EdgeInsets.all(AdminSpace.md),
             children: [
               if (c.readOnly)
                 const _Note('هذه الحملة مؤرشفة. تُعرض للاطلاع فقط.'),
               if (c.stats != null) _Note('${adStatsText(c.stats!)} في آخر 30 يوماً'),
-              AdImageSection(
-                controller: c,
-                onPick: _pickImage,
-                onRecrop: () => _pickImage(source: c.imageSource),
+              AdminFormCard(
+                title: AdImageStrings.previewTitle,
+                children: [
+                  AdImageSection(
+                    controller: c,
+                    onPick: _pickImage,
+                    onRecrop: () => _pickImage(source: c.imageSource),
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                key: const Key('ad-title'),
-                initialValue: c.title,
-                maxLength: 80,
-                decoration: const InputDecoration(labelText: 'العنوان'),
-                onChanged: (v) => c.update(() => c.title = v),
+              AdminFormCard(
+                title: AdImageStrings.cardText,
+                children: [
+                  TextFormField(
+                    key: const Key('ad-title'),
+                    initialValue: c.title,
+                    maxLength: 80,
+                    decoration: const InputDecoration(labelText: 'العنوان'),
+                    onChanged: (v) => c.update(() => c.title = v),
+                  ),
+                  TextFormField(
+                    key: const Key('ad-subtitle'),
+                    initialValue: c.subtitle,
+                    maxLength: 160,
+                    decoration: const InputDecoration(
+                      labelText: 'سطر ثانٍ (اختياري)',
+                    ),
+                    onChanged: (v) => c.update(() => c.subtitle = v),
+                  ),
+                ],
               ),
-              TextFormField(
-                key: const Key('ad-subtitle'),
-                initialValue: c.subtitle,
-                maxLength: 160,
-                decoration: const InputDecoration(labelText: 'سطر ثانٍ (اختياري)'),
-                onChanged: (v) => c.update(() => c.subtitle = v),
-              ),
-              const _Label('أين يظهر'),
-              Wrap(
-                spacing: 6,
+              AdminFormCard(
+                title: AdImageStrings.cardPlaces,
                 children: [
                   for (final place in AdPlace.values)
-                    FilterChip(
+                    CheckboxListTile(
                       key: ValueKey('ad-place-${place.wire}'),
-                      label: Text(place.label),
-                      selected: c.places.contains(place),
-                      onSelected: (on) => c.update(
-                        () => on ? c.places.add(place) : c.places.remove(place),
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      secondary: Icon(
+                        AdPlacesCard.iconOf(place),
+                        color: AdminPalette.forest,
+                      ),
+                      title: Text(place.label),
+                      value: c.places.contains(place),
+                      onChanged: (on) => c.update(
+                        () => on ?? false
+                            ? c.places.add(place)
+                            : c.places.remove(place),
                       ),
                     ),
                 ],
               ),
-              AdPreviewList(
-                places: c.places,
-                title: c.title,
-                subtitle: c.subtitle,
-                pickedPath: c.imagePath,
-                savedUrl: c.savedImageUrl,
-              ),
-              const _Label('عند الضغط يفتح'),
-              Wrap(
-                spacing: 6,
+              AdminFormCard(
+                title: AdImageStrings.cardTarget,
                 children: [
-                  for (final target in AdTarget.values)
-                    ChoiceChip(
-                      key: ValueKey('ad-target-type-${target.wire}'),
-                      label: Text(target.label),
-                      selected: c.target == target,
-                      onSelected: (_) => c.chooseTarget(target),
+                  Wrap(
+                    spacing: AdminSpace.xs,
+                    children: [
+                      for (final target in AdTarget.values)
+                        ChoiceChip(
+                          key: ValueKey('ad-target-type-${target.wire}'),
+                          label: Text(target.label),
+                          selected: c.target == target,
+                          onSelected: (_) => c.chooseTarget(target),
+                        ),
+                    ],
+                  ),
+                  if (c.target != AdTarget.none)
+                    ListTile(
+                      key: const Key('ad-target-choose'),
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        c.target == AdTarget.partner
+                            ? Icons.storefront_outlined
+                            : Icons.shopping_bag_outlined,
+                      ),
+                      title: Text(
+                        c.targetName.isNotEmpty
+                            ? c.targetName
+                            : c.targetId.isNotEmpty
+                            ? 'الاختيار المحفوظ'
+                            : (c.target == AdTarget.partner
+                                  ? 'اختر الشريك'
+                                  : 'اختر المنتج'),
+                      ),
+                      // «تغيير» only once there is something to change.
+                      trailing: c.targetId.isEmpty && c.targetName.isEmpty
+                          ? const Icon(Icons.chevron_right_rounded)
+                          : const Text('تغيير'),
+                      onTap: _pickTarget,
                     ),
                 ],
               ),
-              if (c.target != AdTarget.none)
-                ListTile(
-                  key: const Key('ad-target-choose'),
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    c.target == AdTarget.partner
-                        ? Icons.storefront_outlined
-                        : Icons.shopping_bag_outlined,
-                  ),
-                  title: Text(
-                    c.targetName.isNotEmpty
-                        ? c.targetName
-                        : c.targetId.isNotEmpty
-                        ? 'الاختيار المحفوظ'
-                        : (c.target == AdTarget.partner ? 'اختر الشريك' : 'اختر المنتج'),
-                  ),
-                  trailing: const Text('تغيير'),
-                  onTap: _pickTarget,
-                ),
-              const _Label('المدة'),
-              Row(
+              AdminFormCard(
+                title: AdImageStrings.cardPeriod,
                 children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      key: const Key('ad-start'),
-                      onPressed: () => _pickDay(start: true),
-                      child: Text('من ${adDayText(c.startDay)}'),
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          key: const Key('ad-start'),
+                          onPressed: () => _pickDay(start: true),
+                          child: Text('من ${adDayText(c.startDay)}'),
+                        ),
+                      ),
+                      const SizedBox(width: AdminSpace.xs),
+                      Expanded(
+                        child: OutlinedButton(
+                          key: const Key('ad-end'),
+                          onPressed: () => _pickDay(start: false),
+                          child: Text('إلى ${adDayText(c.endDay)}'),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton(
-                      key: const Key('ad-end'),
-                      onPressed: () => _pickDay(start: false),
-                      child: Text('إلى ${adDayText(c.endDay)}'),
-                    ),
+                  ExpansionTile(
+                    key: const Key('ad-advanced'),
+                    tilePadding: EdgeInsets.zero,
+                    childrenPadding: const EdgeInsets.only(top: AdminSpace.xs),
+                    shape: const Border(),
+                    collapsedShape: const Border(),
+                    title: const Text(AdImageStrings.advanced),
+                    children: [
+                      TextFormField(
+                        key: const Key('ad-priority'),
+                        initialValue: '${c.priority}',
+                        keyboardType: TextInputType.number,
+                        inputFormatters: const [AdminDigitsInputFormatter()],
+                        maxLength: 3,
+                        decoration: const InputDecoration(
+                          labelText: 'الأولوية',
+                          helperText: 'من 1 إلى 100، الأعلى يظهر أولاً',
+                          // A character count says nothing about a number from 1 to 100.
+                          counterText: '',
+                        ),
+                        onChanged: (v) => c.update(
+                          () => c.priority = int.tryParse(v) ?? 0,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                key: const Key('ad-priority'),
-                initialValue: '${c.priority}',
-                keyboardType: TextInputType.number,
-                inputFormatters: const [AdminDigitsInputFormatter()],
-                maxLength: 3,
-                decoration: const InputDecoration(
-                  labelText: 'الأولوية',
-                  helperText: 'من 1 إلى 100، الأعلى يظهر أولاً',
-                ),
-                onChanged: (v) => c.update(() => c.priority = int.tryParse(v) ?? 0),
-              ),
-              if (c.error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    c.error!,
-                    key: const Key('ad-error'),
-                    style: const TextStyle(color: AdminPalette.warning),
-                  ),
-                ),
-              const SizedBox(height: 16),
-              if (!c.readOnly)
-                FilledButton(
-                  key: const Key('ad-save'),
-                  onPressed: c.busy ? null : _save,
-                  child: c.busy
-                      ? Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              c.savingCampaign
-                                  ? AdImageStrings.savingCampaign
-                                  : AdImageStrings.uploading(
-                                      ((c.uploadProgress ?? 0) * 100).round(),
-                                    ),
-                            ),
-                          ],
-                        )
-                      : const Text('حفظ'),
-                ),
-              if (!c.isNew && !c.readOnly) ...[
-                const SizedBox(height: 8),
+              if (!c.isNew && !c.readOnly)
                 Row(
                   children: [
                     Expanded(
@@ -332,7 +335,7 @@ class _AdCampaignEditorScreenState extends State<AdCampaignEditorScreen> {
                               child: const Text('إيقاف مؤقت'),
                             ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AdminSpace.xs),
                     Expanded(
                       child: TextButton(
                         key: const Key('ad-archive'),
@@ -342,23 +345,53 @@ class _AdCampaignEditorScreenState extends State<AdCampaignEditorScreen> {
                     ),
                   ],
                 ),
-              ],
             ],
           ),
         ),
+        bottomNavigationBar: c.readOnly && c.error == null
+            ? null
+            : AdminPinnedBar(
+                children: [
+                  if (c.error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: AdminSpace.xs),
+                      child: Text(
+                        c.error!,
+                        key: const Key('ad-error'),
+                        style: const TextStyle(color: AdminPalette.warning),
+                      ),
+                    ),
+                  if (!c.readOnly)
+                    FilledButton(
+                      key: const Key('ad-save'),
+                      onPressed: c.busy ? null : _save,
+                      child: c.busy
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const SizedBox.square(
+                                  dimension: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                                const SizedBox(width: AdminSpace.xs),
+                                Text(
+                                  c.savingCampaign
+                                      ? AdImageStrings.savingCampaign
+                                      : AdImageStrings.uploading(
+                                          ((c.uploadProgress ?? 0) * 100)
+                                              .round(),
+                                        ),
+                                ),
+                              ],
+                            )
+                          : const Text('حفظ'),
+                    ),
+                ],
+              ),
       ),
     ),
-  );
-}
-
-class _Label extends StatelessWidget {
-  final String text;
-  const _Label(this.text);
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 12, bottom: 6),
-    child: Text(text, style: const TextStyle(fontWeight: FontWeight.w600)),
   );
 }
 
@@ -368,7 +401,7 @@ class _Note extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(bottom: 10),
+    margin: const EdgeInsets.only(bottom: AdminSpace.sm),
     padding: const EdgeInsets.all(10),
     decoration: BoxDecoration(
       color: AdminPalette.greenSoft,

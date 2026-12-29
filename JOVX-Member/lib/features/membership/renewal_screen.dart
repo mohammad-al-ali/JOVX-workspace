@@ -108,15 +108,14 @@ class _RenewalScreenState extends State<RenewalScreen> {
     final request = quote?.request;
     final pending = request?.pending == true;
     return Scaffold(
-      appBar: JovxMemberBar(title: JovxRenewalStrings.title, actions: [IconButton(
-        tooltip: JovxRenewalStrings.refresh, onPressed: busy || loading ? null : () async {
-          await load(); await widget.controller.refreshMember();
-        }, icon: const Icon(Icons.refresh))]),
+      appBar: JovxMemberBar(title: JovxRenewalStrings.title),
       body: loading ? const Center(child: CircularProgressIndicator()) : RefreshIndicator(
-        onRefresh: load, child: ListView(padding: const EdgeInsets.all(JovxSpacing.ml),
+        onRefresh: () async {
+          await load(); await widget.controller.refreshMember();
+        }, child: ListView(padding: const EdgeInsets.all(JovxSpacing.ml),
           physics: const AlwaysScrollableScrollPhysics(), children: [
           if (error.isNotEmpty) Card(child: Padding(padding: const EdgeInsets.all(JovxSpacing.md), child: Column(children: [
-            Text(error), TextButton(onPressed: busy ? null : load, child: const Text(JovxRenewalStrings.retry))]))),
+            Text(error), TextButton(onPressed: busy ? null : load, child: Text(JovxRenewalStrings.retry))]))),
           if (quote != null) ...[
             Card(child: Padding(padding: const EdgeInsets.all(JovxSpacing.ml), child: Column(
               crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -127,26 +126,26 @@ class _RenewalScreenState extends State<RenewalScreen> {
               Text(JovxRenewalStrings.currentEnd(date(quote.expiresAt))),
               if (!pending) Text(JovxRenewalStrings.previewEnd(date(quote.previewExpiresAt))),
               const SizedBox(height: 12),
-              const Text(JovxRenewalStrings.keepsDays),
-              const Text(JovxRenewalStrings.noAutomaticCharge),
+              Text(JovxRenewalStrings.keepsDays),
+              Text(JovxRenewalStrings.noAutomaticCharge),
             ]))),
-            if (pending) const ListTile(leading: Icon(Icons.schedule), title: Text(JovxRenewalStrings.pending)),
+            if (pending) ListTile(leading: Icon(Icons.schedule), title: Text(JovxRenewalStrings.pending)),
             if (pending && staffPhone != null) JovxWhatsappButton(
               onPressed: busy ? null : contactOnWhatsApp, label: JovxRenewalStrings.contactOnWhatsApp),
             if (request?.status == RenewalRequestStatus.approved) ListTile(leading: const Icon(Icons.check_circle_outline),
-              title: const Text(JovxRenewalStrings.approved),
+              title: Text(JovxRenewalStrings.approved),
               subtitle: Text(JovxRenewalStrings.approvedEnd(date(request!.newExpiresAt)))),
             if (request?.status == RenewalRequestStatus.rejected) ListTile(
-              title: const Text(JovxRenewalStrings.rejected), subtitle: Text(request!.reviewNote)),
+              title: Text(JovxRenewalStrings.rejected), subtitle: Text(request!.reviewNote)),
             const SizedBox(height: 16),
             if (!pending && quote.canRequest && staffPhone != null) FilledButton.icon(
               onPressed: busy || error.isNotEmpty ? null : submit,
               icon: const Icon(Icons.event_repeat), label: Text(busy ? JovxRenewalStrings.sending
                   : request?.status == RenewalRequestStatus.approved ? JovxRenewalStrings.requestAgain : JovxRenewalStrings.request)),
-            if (!quote.canRequest && !pending) const Text(JovxRenewalStrings.unavailable),
+            if (!quote.canRequest && !pending) Text(JovxRenewalStrings.unavailable),
           ],
           OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SupportScreen())),
-            icon: const Icon(Icons.support_agent), label: const Text(JovxRenewalStrings.support)),
+            icon: const Icon(Icons.support_agent), label: Text(JovxRenewalStrings.support)),
         ])),
     );
   }

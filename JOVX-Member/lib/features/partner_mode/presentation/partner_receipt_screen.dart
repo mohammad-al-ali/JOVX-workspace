@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_l10n.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/design/jovx_colors.dart';
@@ -44,23 +45,23 @@ class _PartnerReceiptScreenState extends State<PartnerReceiptScreen> {
     final send = await showDialog<bool>(
       context: context,
       builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
+        textDirection: jovxTextDirection,
         child: AlertDialog(
-          title: const Text(JovxPartnerSalesStrings.cancelTitle),
+          title: Text(JovxPartnerSalesStrings.cancelTitle),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(JovxPartnerSalesStrings.cancelBody),
+              Text(JovxPartnerSalesStrings.cancelBody),
               const SizedBox(height: 12),
-              TextField(controller: reason, decoration: const InputDecoration(labelText: JovxPartnerSalesStrings.cancelReason)),
+              TextField(controller: reason, decoration: InputDecoration(labelText: JovxPartnerSalesStrings.cancelReason)),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text(JovxPartnerSalesStrings.back)),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(JovxPartnerSalesStrings.back)),
             FilledButton(
               key: const Key('cancel-send'),
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text(JovxPartnerSalesStrings.cancelSend),
+              child: Text(JovxPartnerSalesStrings.cancelSend),
             ),
           ],
         ),
@@ -109,7 +110,7 @@ class _PartnerReceiptScreenState extends State<PartnerReceiptScreen> {
     };
     return Scaffold(
       backgroundColor: JovxColors.softWhite,
-      appBar: const JovxMemberBar(title: JovxPartnerSalesStrings.receiptTitle),
+      appBar: JovxMemberBar(title: JovxPartnerSalesStrings.receiptTitle),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -223,7 +224,7 @@ class _PartnerReceiptScreenState extends State<PartnerReceiptScreen> {
             key: const Key('receipt-done'),
             onPressed: () => Navigator.of(context).pop(),
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: JovxColors.evergreen),
-            child: const Text(JovxPartnerSalesStrings.done),
+            child: Text(JovxPartnerSalesStrings.done),
           ),
         ],
       ),

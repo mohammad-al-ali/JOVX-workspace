@@ -97,7 +97,7 @@ class StoreEmptyCatalogCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 15),
-          const Text(
+          Text(
             JovxStoreStrings.emptyTitle,
             textAlign: TextAlign.center,
             style: TextStyle(
@@ -107,7 +107,7 @@ class StoreEmptyCatalogCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 7),
-          const Text(
+          Text(
             JovxStoreStrings.emptyBody,
             textAlign: TextAlign.center,
             style: TextStyle(
@@ -124,7 +124,7 @@ class StoreEmptyCatalogCard extends StatelessWidget {
               color: JovxColors.warmSoft.withValues(alpha: .62),
               borderRadius: BorderRadius.circular(JovxRadii.pill),
             ),
-            child: const Text(
+            child: Text(
               JovxStoreStrings.emptyNote,
               style: TextStyle(
                 color: JovxColors.evergreen,

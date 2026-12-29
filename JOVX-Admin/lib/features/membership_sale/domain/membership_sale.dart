@@ -14,9 +14,8 @@ class SalePlan {
   });
 }
 
-enum SalePaymentMethod { cash, transfer, other }
-
-/// What the seller types to sell a membership with a printed card.
+/// What the seller enters to sell a membership with a printed card; the
+/// recovery code may be left empty.
 /// Deliberately has no `toString`/equality: it carries the card's recovery
 /// code and must not be logged or kept after the form closes.
 class MembershipSale {
@@ -25,16 +24,12 @@ class MembershipSale {
   final String cardCode;
   final String recoveryCode;
   final String planId;
-  final SalePaymentMethod paymentMethod;
-  final String paymentReference;
   const MembershipSale({
     required this.name,
     required this.phone,
     required this.cardCode,
-    required this.recoveryCode,
+    this.recoveryCode = '',
     required this.planId,
-    required this.paymentMethod,
-    this.paymentReference = '',
   });
 }
 

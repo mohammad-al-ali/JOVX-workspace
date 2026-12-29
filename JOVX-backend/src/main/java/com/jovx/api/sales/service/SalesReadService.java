@@ -12,6 +12,7 @@ import com.jovx.api.sales.repository.SalesRepository;
 import com.jovx.api.security.api.ActorAccess;
 import com.jovx.api.partners.api.PartnerLookup;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.*;
@@ -50,10 +51,14 @@ public class SalesReadService {
     this.households = households; this.tx = tx; this.clock = clock; this.partners = partners;
   }
 
-  public List<SaleView> history(UUID actor, UUID sid, String role, UUID storeId, int offset, int limit) {
+  public List<SaleView> history(
+      UUID actor, UUID sid, String role, UUID storeId, Integer days, String status, int offset, int limit) {
+    if (days != null && !PERIODS.contains(days)) throw fail(Kind.INVALID, "INVALID_PERIOD");
+    SaleStatus only = status(status);
     return tx.execute(s -> {
       var scope = readScope(sellers.of(actor, sid, role), storeId);
-      var sales = repository.sales(scope, null, offset, limit);
+      var since = days == null ? null : Rules.since(clock.instant(), days);
+      var sales = repository.sales(scope, since, only, offset, limit);
       return views.sales(sales, repository.lines(sales.stream().map(Sale::id).toList()));
     });
   }
@@ -80,8 +85,26 @@ public class SalesReadService {
       var t = repository.totals(scope, since);
       var top = repository.topProducts(scope, since, 5).stream()
           .map(p -> new TopProductView(p.productId(), p.name(), p.quantity(), p.net())).toList();
-      return new SalesSummary(days, since, t.sales(), t.customers(), t.gross(), t.discount(), t.net(), t.points(), top);
+      return new SalesSummary(days, since, t.sales(), t.customers(), t.gross(), t.discount(), t.net(), t.points(), top,
+          daily(repository.daily(scope, since), since, days));
     });
+  }
+
+  /** One entry per Damascus day of the period, oldest first; a day without sales reads zero. */
+  private static List<DailySalesView> daily(List<DailySales> sold, Instant since, int days) {
+    var byDay = new HashMap<LocalDate, DailySales>();
+    sold.forEach(d -> byDay.put(d.date(), d));
+    LocalDate first = since.atZone(SalesModels.DAMASCUS).toLocalDate();
+    return first.datesUntil(first.plusDays(days)).map(date -> {
+      var d = byDay.get(date);
+      return d == null ? new DailySalesView(date, 0, 0) : new DailySalesView(date, d.sales(), d.net());
+    }).toList();
+  }
+
+  private static SaleStatus status(String value) {
+    if (value == null || value.isBlank()) return null;
+    for (var s : SaleStatus.values()) if (s.name().equals(value)) return s;
+    throw fail(Kind.INVALID, "INVALID_QUERY");
   }
 
   /**

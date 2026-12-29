@@ -107,12 +107,11 @@ class _ImageCropScreenState extends State<ImageCropScreen> {
     }
   }
 
-  // Right-to-left like the preview, whatever the app's direction.
   @override
   Widget build(BuildContext context) => Directionality(
-    textDirection: TextDirection.rtl,
+    textDirection: Directionality.of(context),
     child: Scaffold(
-      appBar: AppBar(title: const Text(ImageUploadStrings.cropTitle)),
+      appBar: AppBar(title: Text(ImageUploadStrings.cropTitle)),
       body: SafeArea(
         child: _loadError != null
             ? Center(child: Text(_loadError!, key: const Key('image-crop-error')))
@@ -126,7 +125,7 @@ class _ImageCropScreenState extends State<ImageCropScreen> {
   Widget _editor() => ListView(
     padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
     children: [
-      const Text(
+      Text(
         ImageUploadStrings.cropHint,
         style: TextStyle(fontWeight: FontWeight.w700),
       ),
@@ -179,7 +178,7 @@ class _ImageCropScreenState extends State<ImageCropScreen> {
               key: const Key('image-crop-reset'),
               onPressed: _working ? null : _reset,
               icon: const Icon(Icons.restart_alt_rounded),
-              label: const Text(ImageUploadStrings.cropReset),
+              label: Text(ImageUploadStrings.cropReset),
             ),
           ),
           const SizedBox(width: 10),

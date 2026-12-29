@@ -3,29 +3,30 @@ import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
 import 'package:jovx_flutter_clean/core/utils/jovx_currency.dart';
 import '../../../core/widgets/jovx_status_pill.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 /// Store API fields are whole Syrian pounds (`*_syp`), not the legacy
 /// hundredth-pound ledger units used by membership/savings endpoints.
-String storeMoney(int value) => '${JovxCurrency.formatNumber(value)} ل.س';
+String storeMoney(int value) => jovxL10n.commonAmountSyp(JovxCurrency.formatNumber(value));
 
 String storeStatusLabel(String status) {
-  const labels = {
-    'pending_payment': 'بانتظار الدفع',
-    'paid': 'تم الدفع',
-    'processing': 'قيد التنفيذ',
-    'completed': 'مكتمل',
-    'cancelled': 'ملغي',
-    'awaiting_payment': 'بانتظار الدفع',
-    'pending': 'بانتظار القبول',
-    'accepted': 'تم القبول',
-    'preparing': 'قيد التجهيز',
-    'ready': 'جاهز',
-    'out_for_delivery': 'قيد التنفيذ',
-    'assigned': 'قيد المتابعة',
-    'picked_up': 'قيد التسليم',
-    'in_transit': 'في الطريق',
-    'arrived': 'بانتظار الاستلام',
-    'delivered': 'تم التسليم',
+  final labels = {
+    'pending_payment': jovxL10n.orderStatusPendingPayment,
+    'paid': jovxL10n.orderStatusPaid,
+    'processing': jovxL10n.orderStatusProcessing,
+    'completed': jovxL10n.commonCompleted,
+    'cancelled': jovxL10n.orderStatusCancelled,
+    'awaiting_payment': jovxL10n.orderStatusPendingPayment,
+    'pending': jovxL10n.orderStatusPendingAcceptance,
+    'accepted': jovxL10n.orderStatusAccepted,
+    'preparing': jovxL10n.orderStatusPreparing,
+    'ready': jovxL10n.orderStatusReady,
+    'out_for_delivery': jovxL10n.orderStatusProcessing,
+    'assigned': jovxL10n.orderStatusInProgress,
+    'picked_up': jovxL10n.orderStatusPickedUp,
+    'in_transit': jovxL10n.orderStatusInTransit,
+    'arrived': jovxL10n.orderStatusArrived,
+    'delivered': jovxL10n.orderStatusDelivered,
   };
   return labels[status] ?? status;
 }

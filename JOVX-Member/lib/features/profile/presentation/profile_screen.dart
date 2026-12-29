@@ -1,6 +1,8 @@
 import '../../app_update/presentation/app_update_tile.dart';
 import '../../../core/localization/jovx_shell_strings.dart';
 import 'profile_guest_body.dart';
+import '../../../core/localization/jovx_language_tile.dart';
+import '../../../core/localization/jovx_locale.dart';
 import '../../../core/widgets/jovx_brand_panel.dart';
 import '../../../core/widgets/jovx_member_bar.dart';
 import '../../../core/widgets/jovx_brand_stats.dart';
@@ -38,6 +40,7 @@ import '../../../core/design/jovx_spacing.dart';
 import '../../../core/localization/jovx_family_strings.dart';
 import '../../../core/localization/jovx_security_strings.dart';
 import '../../../core/localization/jovx_sign_out_strings.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 class ProfileScreen extends StatefulWidget {
   final JovxController controller;
@@ -118,8 +121,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (mounted) {
         setState(
           () => avatarError = camera
-              ? 'تعذر فتح الكاميرا أو تجهيز الصورة.'
-              : 'تعذر فتح معرض الصور أو تجهيز الصورة.',
+              ? jovxL10n.avatarCameraFailed
+              : jovxL10n.avatarGalleryFailed,
         );
       }
       return;
@@ -135,7 +138,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } on JovxApiException catch (e) {
       avatarError = _avatarError(e.code);
     } catch (_) {
-      avatarError = 'تعذر رفع الصورة.';
+      avatarError = jovxL10n.avatarUploadFailed;
     } finally {
       avatarBusy = false;
       if (mounted) setState(() {});
@@ -156,18 +159,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
             children: [
               ListTile(
                 leading: const Icon(Icons.photo_camera_outlined),
-                title: const Text('التقاط صورة'),
+                title: Text(jovxL10n.avatarTakePhoto),
                 onTap: () => Navigator.pop(context, 'camera'),
               ),
               ListTile(
                 leading: const Icon(Icons.photo_library_outlined),
-                title: const Text('اختيار من المعرض'),
+                title: Text(jovxL10n.avatarChooseFromGallery),
                 onTap: () => Navigator.pop(context, 'gallery'),
               ),
               if (hasAvatar)
                 ListTile(
                   leading: const Icon(Icons.delete_outline),
-                  title: const Text('حذف الصورة'),
+                  title: Text(jovxL10n.avatarDelete),
                   onTap: () => Navigator.pop(context, 'delete'),
                 ),
             ],
@@ -189,10 +192,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (avatarBusy || controller.member?.avatarUrl.isEmpty != false) return;
     final approved = await showJovxConfirm(
       context,
-      title: 'حذف صورة الحساب؟',
-      body: 'ستعود صورة الحساب إلى الأيقونة الافتراضية.',
-      confirmText: 'حذف الصورة',
-      cancelText: 'رجوع',
+      title: jovxL10n.avatarDeleteTitle,
+      body: jovxL10n.avatarDeleteBody,
+      confirmText: jovxL10n.avatarDelete,
+      cancelText: jovxL10n.commonBack,
       icon: Icons.delete_outline_rounded,
       destructive: true,
     );
@@ -207,7 +210,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } on JovxApiException catch (e) {
       avatarError = _avatarError(e.code);
     } catch (_) {
-      avatarError = 'تعذر حذف الصورة.';
+      avatarError = jovxL10n.avatarDeleteFailed;
     } finally {
       avatarBusy = false;
       if (mounted) setState(() {});
@@ -283,7 +286,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   /// A page of the light kind with the member bar above it.
   Widget _lightPage(Widget body) => Column(
     children: [
-      const JovxMemberBar(title: JovxShellStrings.accountTooltip),
+      JovxMemberBar(title: JovxShellStrings.accountTooltip),
       Expanded(child: body),
     ],
   );
@@ -302,21 +305,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const Icon(Icons.cloud_off_outlined, size: 42),
                 const SizedBox(height: 14),
                 Text(
-                  'تعذر تحميل الحساب',
+                  jovxL10n.profileLoadFailedTitle,
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 8),
                 Text(
                   message.isEmpty
-                      ? 'لم تكتمل بيانات حسابك بعد. حاول تحميلها مجددًا.'
+                      ? jovxL10n.profileLoadFailedBody
                       : message,
                   textAlign: TextAlign.center,
                 ),
                 if (code.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   SelectableText(
-                    'رمز التشخيص: $code',
+                    jovxL10n.profileDiagnosticCode(code),
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
@@ -329,12 +332,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ? null
                         : _retryMemberLoad,
                     icon: const Icon(Icons.refresh),
-                    label: const Text('إعادة المحاولة'),
+                    label: Text(jovxL10n.commonRetry),
                   ),
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(context).maybePop(),
-                  child: const Text('العودة إلى الرئيسية'),
+                  child: Text(jovxL10n.profileBackHome),
                 ),
               ],
             ),
@@ -437,7 +440,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           child: IconButton(
                             key: const Key('profile-avatar-badge'),
                             padding: EdgeInsets.zero,
-                            tooltip: 'تغيير الصورة',
+                            tooltip: jovxL10n.avatarChange,
                             onPressed: family
                                 ? _showHolderOnly
                                 : avatarBusy
@@ -463,7 +466,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  m.name.isEmpty ? 'عضو JOVX' : m.name,
+                  m.name.isEmpty ? jovxL10n.commonMemberFallback : m.name,
                   textAlign: TextAlign.center,
                   style: JovxTypography.title.copyWith(
                     color: jovxBrandCream,
@@ -491,7 +494,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     borderRadius: BorderRadius.circular(JovxRadii.pill),
                   ),
                   child: Text(
-                    'عضوية ${JovxMemberPresentation.stateLabel(m.membershipState)}',
+                    jovxL10n.profileMembershipState(JovxMemberPresentation.stateLabel(m.membershipState)),
                     style: JovxTypography.caption.copyWith(
                       color: jovxBrandCream,
                       fontSize: 11,
@@ -504,20 +507,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   stats: [
                     JovxBrandStat(
                       icon: Icons.account_balance_wallet_outlined,
-                      label: 'توفيرك',
+                      label: jovxL10n.profileYourSavings,
                       value:
-                          '${JovxCurrency.formatSyp(controller.memberSavings)} ل.س',
+                          jovxL10n.commonAmountSyp(JovxCurrency.formatSyp(controller.memberSavings)),
                     ),
                     JovxBrandStat(
                       icon: Icons.stars_rounded,
-                      label: 'نقاطك',
+                      label: jovxL10n.profileYourPoints,
                       value: JovxCurrency.formatNumber(
                         controller.pointsBalance,
                       ),
                     ),
                     JovxBrandStat(
                       icon: Icons.calendar_month_outlined,
-                      label: 'يوم متبقٍ',
+                      label: jovxL10n.commonDayLeft,
                       value: '${m.daysRemaining < 0 ? 0 : m.daysRemaining}',
                     ),
                   ],
@@ -554,9 +557,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ],
                 const SizedBox(height: 12),
-                const _ProfileSectionTitle(
-                  title: 'قيمة العضوية',
-                  subtitle: 'كل مزايا عضويتك بمكان واحد',
+                _ProfileSectionTitle(
+                  title: jovxL10n.profileMembershipValue,
+                  subtitle: jovxL10n.profileBenefitsInOnePlace,
                 ),
                 const SizedBox(height: 9),
                 Card(
@@ -564,10 +567,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     children: [
                       ListTile(
                         leading: const _ProfileIcon(Icons.receipt_long_outlined),
-                        title: const Text('توفيري وسجل العمليات'),
-                        subtitle: Text('شاهد سجل التوفير والعمليات'),
+                        title: Text(jovxL10n.profileSavingsAndHistory),
+                        subtitle: Text(jovxL10n.profileSavingsAndHistoryHint),
                         trailing: const Icon(
-                          Icons.chevron_left,
+                          Icons.chevron_right,
                           color: JovxColors.emerald,
                         ),
                         onTap: () => Navigator.push(
@@ -581,14 +584,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       const Divider(height: 1),
                       ListTile(
                         leading: const _ProfileIcon(Icons.stars_rounded),
-                        title: const Text('النقاط والمكافآت'),
+                        title: Text(jovxL10n.profilePointsAndRewards),
                         subtitle: Text(
                           family
                               ? JovxFamilyStrings.pointsRowSubtitle
-                              : 'رصيدك وسجل النقاط والمكافآت',
+                              : jovxL10n.profilePointsAndRewardsHint,
                         ),
                         trailing: const Icon(
-                          Icons.chevron_left,
+                          Icons.chevron_right,
                           color: JovxColors.emerald,
                         ),
                         onTap: () => Navigator.push(
@@ -609,12 +612,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ListTile(
                           key: const Key('profile-family-row'),
                           leading: const _ProfileIcon(Icons.family_restroom),
-                          title: const Text('العائلة'),
-                          subtitle: const Text(
-                            'إدارة الأفراد وتفاصيل التوفير العائلي',
+                          title: Text(jovxL10n.profileFamily),
+                          subtitle: Text(
+                            jovxL10n.profileFamilyHint,
                           ),
                           trailing: const Icon(
-                            Icons.chevron_left,
+                            Icons.chevron_right,
                             color: JovxColors.emerald,
                           ),
                           onTap: () => Navigator.push(
@@ -631,32 +634,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
                 const SizedBox(height: 18),
-                const _ProfileSectionTitle(
-                  title: 'الحساب',
-                  subtitle: 'بياناتك، الأمان والخصوصية',
+                _ProfileSectionTitle(
+                  title: jovxL10n.profileAccount,
+                  subtitle: jovxL10n.profileAccountHint,
                 ),
                 const SizedBox(height: 9),
                 Card(
                   child: Column(
                     children: [
+                      if (jovxOffersLanguageChoice) ...[
+                        JovxLanguageTile(
+                          controller: controller,
+                          leading: const _ProfileIcon(Icons.language),
+                        ),
+                        const Divider(height: 1),
+                      ],
                       // A family member changes only his own PIN; everything else
                       // here is the card holder's: shown, locked.
                       if (family) ...[
                         _lockedTile(
                           const Key('profile-locked-details'),
                           Icons.manage_accounts_outlined,
-                          'بياناتي الشخصية',
+                          jovxL10n.accountPersonalData,
                         ),
                         const Divider(height: 1),
                         ListTile(
                           key: const Key('profile-family-security'),
                           leading: const _ProfileIcon(Icons.lock_reset),
-                          title: const Text(JovxSecurityStrings.changePinTitle),
-                          subtitle: const Text(
+                          title: Text(JovxSecurityStrings.changePinTitle),
+                          subtitle: Text(
                             JovxSecurityStrings.changePinSubtitle,
                           ),
                           trailing: const Icon(
-                            Icons.chevron_left,
+                            Icons.chevron_right,
                             color: JovxColors.emerald,
                           ),
                           onTap: () => _openSecurity(m, pinOnly: true),
@@ -679,9 +689,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           leading: const _ProfileIcon(
                             Icons.manage_accounts_outlined,
                           ),
-                          title: const Text('بياناتي الشخصية'),
+                          title: Text(jovxL10n.accountPersonalData),
                           trailing: const Icon(
-                            Icons.chevron_left,
+                            Icons.chevron_right,
                             color: JovxColors.emerald,
                           ),
                           onTap: () => Navigator.push(
@@ -695,12 +705,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         const Divider(height: 1),
                         ListTile(
                           leading: const _ProfileIcon(Icons.security_outlined),
-                          title: const Text('الأمان والخصوصية'),
-                          subtitle: const Text(
-                            'رمز PIN، الاسترداد، الخصوصية وحذف الحساب',
+                          title: Text(jovxL10n.accountSecurityPrivacy),
+                          subtitle: Text(
+                            jovxL10n.profileSecurityHint,
                           ),
                           trailing: const Icon(
-                            Icons.chevron_left,
+                            Icons.chevron_right,
                             color: JovxColors.emerald,
                           ),
                           onTap: () => _openSecurity(m),
@@ -714,9 +724,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
                 const SizedBox(height: 18),
-                const _ProfileSectionTitle(
-                  title: 'المساعدة',
-                  subtitle: 'الدعم وخيارات المساعدة',
+                _ProfileSectionTitle(
+                  title: jovxL10n.profileHelp,
+                  subtitle: jovxL10n.profileHelpHint,
                 ),
                 const SizedBox(height: 9),
                 Card(
@@ -726,15 +736,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         _lockedTile(
                           const Key('profile-locked-support'),
                           Icons.support_agent,
-                          'خدمة العملاء',
+                          jovxL10n.commonCustomerService,
                         ),
                         const Divider(height: 1),
                       ] else ...[
                         ListTile(
                           leading: const _ProfileIcon(Icons.support_agent),
-                          title: const Text('خدمة العملاء'),
+                          title: Text(jovxL10n.commonCustomerService),
                           trailing: const Icon(
-                            Icons.chevron_left,
+                            Icons.chevron_right,
                             color: JovxColors.emerald,
                           ),
                           onTap: () => Navigator.push(
@@ -768,7 +778,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
                   icon: const Icon(Icons.logout),
-                  label: const Text(JovxSignOutStrings.confirm),
+                  label: Text(JovxSignOutStrings.confirm),
                 ),
               ],
             ),
@@ -831,24 +841,24 @@ class _ProfileIcon extends StatelessWidget {
 String _avatarError(String code) {
   switch (code) {
     case 'IMAGE_TOO_LARGE':
-      return 'الصورة كبيرة جدًا. اختر صورة أخرى.';
+      return jovxL10n.avatarTooLarge;
     case 'IMAGE_TYPE_NOT_ALLOWED':
     case 'IMAGE_UNREADABLE':
-      return 'تعذر تجهيز الصورة بصيغة مناسبة.';
+      return jovxL10n.avatarBadFormat;
     case 'IMAGE_STORAGE_FAILED':
     case 'IMAGE_STORAGE_NOT_CONFIGURED':
-      return 'تعذر حفظ صورة الحساب.';
+      return jovxL10n.avatarSaveFailed;
     case 'AVATAR_CHANGE_LIMIT':
-      return 'بلغت حد تغيير الصورة اليوم. حاول غداً.';
+      return jovxL10n.avatarDailyLimit;
     case 'AVATAR_UPLOAD_IN_PROGRESS':
     case 'IMAGE_PROCESSING_BUSY':
     case 'IMAGE_UPLOAD_IN_PROGRESS':
-      return 'الخدمة مشغولة. أعد المحاولة بعد قليل.';
+      return jovxL10n.errorServiceBusy;
     case 'NETWORK_TIMEOUT':
-      return 'الاتصال بطيء. حاول مرة أخرى.';
+      return jovxL10n.errorSlowConnection;
     case 'NETWORK_ERROR':
-      return 'تعذر الاتصال بالسيرفر.';
+      return jovxL10n.errorServerUnreachableShort;
     default:
-      return 'تعذر إكمال عملية الصورة.';
+      return jovxL10n.avatarActionFailed;
   }
 }

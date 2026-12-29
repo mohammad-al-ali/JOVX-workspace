@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart' show TileLayer;
 import 'package:url_launcher/url_launcher.dart';
@@ -131,10 +132,10 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
 
   @override
   Widget build(BuildContext context) => Directionality(
-    textDirection: TextDirection.rtl,
+    textDirection: jovxTextDirection,
     child: Scaffold(
       backgroundColor: JovxColors.softWhite,
-      appBar: const JovxMemberBar(title: JovxProductStrings.pageTitle),
+      appBar: JovxMemberBar(title: JovxProductStrings.pageTitle),
       body: SafeArea(
         top: false,
         child: ListView(
@@ -196,7 +197,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
         ltr: true,
       ),
     if (offer.outOfStock)
-      const ProductBadge.outOfStock(key: Key('product-out-of-stock-badge')),
+      ProductBadge.outOfStock(key: Key('product-out-of-stock-badge')),
   ];
 
   Widget _actions() {

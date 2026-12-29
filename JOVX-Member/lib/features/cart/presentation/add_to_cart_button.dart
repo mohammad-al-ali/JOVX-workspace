@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -34,15 +35,15 @@ class _AddToCartButtonState extends State<AddToCartButton> {
     await showDialog<void>(
       context: context,
       builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
+        textDirection: jovxTextDirection,
         child: AlertDialog(
-          title: const Text(JovxCartStrings.noticeTitle),
-          content: const Text(JovxCartStrings.noticeBody),
+          title: Text(JovxCartStrings.noticeTitle),
+          content: Text(JovxCartStrings.noticeBody),
           actions: [
             FilledButton(
               key: const Key('cart-notice-ok'),
               onPressed: () => Navigator.pop(ctx),
-              child: const Text(JovxCartStrings.noticeOk),
+              child: Text(JovxCartStrings.noticeOk),
             ),
           ],
         ),

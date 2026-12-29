@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../core/app/jovx_controller.dart';
 import '../data/partner_repository.dart';
 import '../domain/partner_product_pricing.dart';
 import 'partner_shell.dart';
@@ -14,7 +15,11 @@ import '../domain/partner_auth_repository.dart';
 class PartnerLoginScreen extends StatefulWidget {
   final PartnerRepository? repository;
 
-  const PartnerLoginScreen({super.key, this.repository});
+  /// The app-wide controller: with it the app itself opens the partner area, as after
+  /// the shared sign-in. Null only in tests.
+  final JovxController? appController;
+
+  const PartnerLoginScreen({super.key, this.repository, this.appController});
 
   @override
   State<PartnerLoginScreen> createState() => _PartnerLoginScreenState();
@@ -46,10 +51,20 @@ class _PartnerLoginScreenState extends State<PartnerLoginScreen> {
         await repo.sessions.clearPartner();
         return;
       }
-      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const PartnerShell()));
+      _openPartnerArea();
     } catch (_) {
       // Login remains available when no durable session can be restored.
     } finally { if (mounted) setState(() => busy = false); }
+  }
+
+  void _openPartnerArea() {
+    final app = widget.appController;
+    if (app != null && !app.loggedIn) {
+      app.openPartnerArea();
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      return;
+    }
+    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => PartnerShell(appController: app)));
   }
 
   @override
@@ -83,12 +98,7 @@ class _PartnerLoginScreenState extends State<PartnerLoginScreen> {
         PartnerPushRegistration.instance.requestPermissionAndRegister(repo),
       );
       if (!mounted) return;
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => const PartnerShell(),
-        ),
-      );
+      _openPartnerArea();
     } on PartnerLoginFailure catch (failure) {
       if (mounted) setState(() => error = _failureText(failure));
     } catch (_) {
@@ -113,10 +123,20 @@ class _PartnerLoginScreenState extends State<PartnerLoginScreen> {
     };
   }
 
+  void _forgotPin() => showDialog<void>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      key: const Key('partner-forgot-pin-dialog'),
+      title: Text(JovxPartnerAuthStrings.forgotPin),
+      content: Text(JovxPartnerAuthStrings.forgotPinBody),
+      actions: [TextButton(onPressed: () => Navigator.pop(dialog), child: Text(JovxPartnerAuthStrings.close))],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text(JovxPartnerAuthStrings.appBarTitle)),
+      appBar: AppBar(title: Text(JovxPartnerAuthStrings.appBarTitle)),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -126,7 +146,7 @@ class _PartnerLoginScreenState extends State<PartnerLoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const PartnerScreenIntro(
+                  PartnerScreenIntro(
                     eyebrow: JovxPartnerAuthStrings.introEyebrow,
                     title: JovxPartnerAuthStrings.introTitle,
                     subtitle: JovxPartnerAuthStrings.introSubtitle,
@@ -137,7 +157,7 @@ class _PartnerLoginScreenState extends State<PartnerLoginScreen> {
                     controller: phone,
                     keyboardType: TextInputType.phone,
                     textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: JovxPartnerAuthStrings.phoneLabel,
                       border: OutlineInputBorder(),
                     ),
@@ -148,9 +168,9 @@ class _PartnerLoginScreenState extends State<PartnerLoginScreen> {
                     keyboardType: TextInputType.number,
                     obscureText: true,
                     onSubmitted: (_) => _login(),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: JovxPartnerAuthStrings.pinLabel,
-                      border: OutlineInputBorder(),
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                   if (error.isNotEmpty) ...[
@@ -185,6 +205,12 @@ class _PartnerLoginScreenState extends State<PartnerLoginScreen> {
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(54),
                     ),
+                  ),
+                  const SizedBox(height: 6),
+                  TextButton(
+                    key: const Key('partner-forgot-pin'),
+                    onPressed: _forgotPin,
+                    child: Text(JovxPartnerAuthStrings.forgotPin),
                   ),
                 ],
               ),

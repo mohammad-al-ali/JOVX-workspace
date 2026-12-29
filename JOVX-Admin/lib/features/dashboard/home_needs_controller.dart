@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/access/admin_capabilities.dart';
 import '../partner_logo_review/domain/partner_logo_review.dart';
+import '../partner_wallets/domain/partner_wallets.dart';
 import '../product_review/domain/product_review.dart';
 import '../renewal_requests/domain/renewal_request.dart';
 import '../support/domain/support.dart';
@@ -11,6 +12,8 @@ enum HomeNeed {
   products(AdminCapability.storeCatalog),
   logos(AdminCapability.partners),
   renewals(AdminCapability.membershipReview),
+  walletTopups(AdminCapability.partners),
+  walletRefunds(AdminCapability.partners),
   support(AdminCapability.supportOperations);
 
   const HomeNeed(this.capability);
@@ -28,6 +31,7 @@ class HomeNeedsController extends ChangeNotifier {
     required this.products,
     required this.logos,
     required this.renewals,
+    required this.wallets,
     required this.support,
     DateTime Function()? clock,
   }) : needs = [
@@ -40,20 +44,13 @@ class HomeNeedsController extends ChangeNotifier {
   final ProductReviewRepository Function() products;
   final LogoReviewRepository Function() logos;
   final RenewalRequestRepository Function() renewals;
+  final PartnerWalletRepository Function() wallets;
   final AdminSupportRepository Function() support;
   final DateTime Function() _clock;
 
   final List<HomeNeed> needs;
   final counts = <HomeNeed, HomeNeedCount>{};
   final failed = <HomeNeed>{};
-
-  /// Everything that waits, added up; null until a first count arrives.
-  int? get waiting => counts.isEmpty
-      ? null
-      : counts.values.fold<int>(0, (sum, value) => sum + value.count);
-
-  /// The server has more than [waiting] says.
-  bool get waitingMore => counts.values.any((value) => value.more);
 
   static const _interval = Duration(seconds: 60);
   DateTime? _last;
@@ -95,6 +92,10 @@ class HomeNeedsController extends ChangeNotifier {
       case HomeNeed.renewals:
         final page = await renewals().list();
         return (count: page.items.length, more: page.hasMore);
+      case HomeNeed.walletTopups:
+        return _requests(WalletRequestKind.topup);
+      case HomeNeed.walletRefunds:
+        return _requests(WalletRequestKind.refund);
       case HomeNeed.support:
         const limit = 100;
         final rows = await support().listTickets(
@@ -104,6 +105,9 @@ class HomeNeedsController extends ChangeNotifier {
         return (count: rows.length, more: rows.length == limit);
     }
   }
+
+  Future<HomeNeedCount> _requests(WalletRequestKind kind) async =>
+      (count: (await wallets().pendingRequests(kind)).length, more: false);
 
   @override
   void dispose() {

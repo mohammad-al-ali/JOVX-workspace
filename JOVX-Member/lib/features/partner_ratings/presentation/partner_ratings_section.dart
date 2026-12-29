@@ -108,7 +108,7 @@ class _PartnerRatingsSectionState extends State<PartnerRatingsSection> {
           key: const Key('partner-ratings-section'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
+            Text(
               JovxPartnerRatingStrings.sectionTitle,
               style: TextStyle(color: JovxColors.evergreen, fontSize: 16, fontWeight: FontWeight.w700),
             ),
@@ -121,7 +121,7 @@ class _PartnerRatingsSectionState extends State<PartnerRatingsSection> {
   List<Widget> _body() {
     if (!controller.loaded) {
       if (!controller.loading && controller.partnerUnavailable) {
-        return const [
+        return [
           Text(
             JovxPartnerRatingStrings.unavailable,
             key: Key('partner-ratings-unavailable'),
@@ -168,7 +168,7 @@ class _PartnerRatingsSectionState extends State<PartnerRatingsSection> {
         PartnerRatingRow(key: Key('partner-rating-item-$index'), item: items[index]),
       ],
       if (controller.loadMoreFailed)
-        const Padding(
+        Padding(
           padding: EdgeInsets.only(top: 6),
           child: Text(
             JovxPartnerRatingStrings.loadMoreFailed,
@@ -183,7 +183,7 @@ class _PartnerRatingsSectionState extends State<PartnerRatingsSection> {
           onPressed: controller.loadingMore ? null : controller.loadMore,
           child: controller.loadingMore
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text(JovxPartnerRatingStrings.loadMore),
+              : Text(JovxPartnerRatingStrings.loadMore),
         ),
       ],
     ];
@@ -199,13 +199,13 @@ class _LoadFailed extends StatelessWidget {
   Widget build(BuildContext context) => Column(
         key: const Key('partner-ratings-failed'),
         children: [
-          const Text(JovxPartnerRatingStrings.loadFailed, style: TextStyle(color: JovxColors.gray, fontSize: 13)),
+          Text(JovxPartnerRatingStrings.loadFailed, style: TextStyle(color: JovxColors.gray, fontSize: 13)),
           const SizedBox(height: 6),
           OutlinedButton.icon(
             key: const Key('partner-ratings-retry'),
             onPressed: onRetry,
             icon: const Icon(Icons.refresh),
-            label: const Text(JovxPartnerRatingStrings.retry),
+            label: Text(JovxPartnerRatingStrings.retry),
           ),
         ],
       );
@@ -223,7 +223,7 @@ class _HiddenNote extends StatelessWidget {
           color: JovxColors.warningSoft,
           borderRadius: BorderRadius.circular(JovxRadii.sm),
         ),
-        child: const Row(
+        child: Row(
           children: [
             Icon(Icons.visibility_off_outlined, size: 18, color: JovxColors.warning),
             SizedBox(width: 8),

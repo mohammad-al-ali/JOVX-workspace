@@ -5,7 +5,6 @@ abstract final class PointsReportStrings {
   static const title = 'تقرير النقاط';
   static const tabNow = 'النقاط الآن';
   static const tabPeriod = 'حسب الفترة';
-  static const refresh = 'تحديث';
 
   static const total = 'إجمالي النقاط في النظام';
   static const points = 'نقطة';

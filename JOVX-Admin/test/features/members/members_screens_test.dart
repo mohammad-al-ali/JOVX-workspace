@@ -9,6 +9,7 @@ import 'package:jovx_admin_flutter/features/members/domain/member_directory.dart
 import 'package:jovx_admin_flutter/features/members/member_directory_providers.dart';
 import 'package:jovx_admin_flutter/features/members/members_screen.dart';
 import 'package:jovx_admin_flutter/features/members/presentation/member_file_screen.dart';
+import 'package:jovx_admin_flutter/features/members/presentation/member_strings.dart';
 import 'package:jovx_admin_flutter/features/members/renewal_review_screen.dart';
 import 'package:jovx_admin_flutter/features/records/source_records_screen.dart';
 import 'package:jovx_admin_flutter/features/renewal_requests/presentation/renewal_request_providers.dart';
@@ -23,6 +24,14 @@ class _LegacyRecords extends Fake implements AdminRepository {
     asked.add(membershipId);
     return {'transactions': []};
   }
+}
+
+/// Picks a filter from the sheet behind the button beside the search box.
+Future<void> filterBy(WidgetTester tester, MemberFilter filter) async {
+  await tester.tap(find.byKey(const Key('search-filter')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(Key('member-filter-${filter.name}')));
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -80,21 +89,27 @@ void main() {
       // A blank search is the newest members only, and the list says so.
       expect(find.textContaining('تُعرض أحدث العضويات فقط'), findsOneWidget);
 
-      // The chips choose among the loaded rows; the server is not asked again.
-      await tester.tap(find.widgetWithText(ChoiceChip, 'منتهية'));
+      // Each filter is applied by the server.
+      await filterBy(tester, MemberFilter.expired);
       await tester.pumpAndSettle();
       expect(find.text('سارة علي'), findsOneWidget);
       expect(find.text('أحمد محمد'), findsNothing);
-      await tester.tap(find.widgetWithText(ChoiceChip, 'البطاقة موقوفة'));
+      await filterBy(tester, MemberFilter.cardSuspended);
       await tester.pumpAndSettle();
       expect(find.text('ليلى حسن'), findsOneWidget);
       expect(find.text('سارة علي'), findsNothing);
-      await tester.tap(find.widgetWithText(ChoiceChip, 'فعالة'));
+      await filterBy(tester, MemberFilter.active);
       await tester.pumpAndSettle();
       expect(find.text('أحمد محمد'), findsOneWidget);
       expect(find.text('ليلى حسن'), findsOneWidget);
       expect(find.text('سارة علي'), findsNothing);
-      expect(members.searches, hasLength(1));
+      expect(members.searches, hasLength(4));
+      expect(members.filters, [
+        MemberFilter.all,
+        MemberFilter.expired,
+        MemberFilter.cardSuspended,
+        MemberFilter.active,
+      ]);
       // What the server does not offer is not offered.
       expect(find.text('أخرى'), findsNothing);
       expect(find.text('تحميل المزيد'), findsNothing);
@@ -246,6 +261,76 @@ void main() {
       expect(find.text('البطاقة موقوفة'), findsOneWidget);
       // A suspended card offers nothing more: the server has no re-activation.
       expect(find.text('إيقاف بطاقة العضو'), findsNothing);
+    });
+
+    testWidgets('gives a new PIN after a confirmation and shows it once', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        MemberDetailsScreen(
+          members: members,
+          memberId: 'member-1',
+          canWrite: true,
+        ),
+      );
+      await tester.tap(find.byKey(const Key('member-reset-pin')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('رمز الاسترداد'), findsOneWidget);
+      expect(members.pins, isEmpty);
+
+      await tester.tap(find.widgetWithText(FilledButton, MemberStrings.resetPinConfirm));
+      await tester.pumpAndSettle();
+      final given = members.pins.single;
+      expect(given.memberId, 'member-1');
+      expect(given.pin, matches(RegExp(r'^\d{6}$')));
+      expect(find.text(given.pin), findsOneWidget);
+      await tester.tap(find.text(MemberStrings.done));
+      await tester.pumpAndSettle();
+      expect(find.text(given.pin), findsNothing);
+    });
+
+    testWidgets('offers no new PIN to a reader or for an account not activated', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        MemberDetailsScreen(members: members, memberId: 'member-1'),
+      );
+      expect(find.byKey(const Key('member-reset-pin')), findsNothing);
+
+      members.rows = [memberRow(claimed: false)];
+      await show(
+        tester,
+        MemberDetailsScreen(
+          key: UniqueKey(),
+          members: members,
+          memberId: 'member-1',
+          canWrite: true,
+        ),
+      );
+      expect(find.byKey(const Key('member-reset-pin')), findsNothing);
+    });
+
+    testWidgets('a refused PIN shows why, and no PIN', (tester) async {
+      members.pinFailsWith = MemberDirectoryFailure.forbidden;
+      await show(
+        tester,
+        MemberDetailsScreen(
+          members: members,
+          memberId: 'member-1',
+          canWrite: true,
+        ),
+      );
+      await tester.tap(find.byKey(const Key('member-reset-pin')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, MemberStrings.resetPinConfirm));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(MemberStrings.pinFailure(MemberDirectoryFailure.forbidden)),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('member-new-pin')), findsNothing);
     });
 
     testWidgets('a refused suspension shows the server reason', (tester) async {

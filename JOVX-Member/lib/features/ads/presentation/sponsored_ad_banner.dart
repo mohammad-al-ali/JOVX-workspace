@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../domain/sponsored_ads.dart';
 import 'sponsored_ads_controller.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 /// Design 1 (owner choice 2026-12-04): a full-width picture with the title on
 /// a dark band and an "ad" label. Several ads can be swiped and turn by
@@ -265,7 +266,7 @@ class _AdTile extends StatelessWidget {
     button: true,
     label: ad.subtitle.isEmpty
         ? '$adLabel: ${ad.title}'
-        : '$adLabel: ${ad.title}، ${ad.subtitle}',
+        : jovxL10n.adSemantics(adLabel, ad.title, ad.subtitle),
     excludeSemantics: true,
     onTap: () => onTap(ad),
     child: Material(
@@ -322,7 +323,7 @@ class _AdTile extends StatelessWidget {
 
 /// The "ad" mark on every banner. Inline like the other member screens: the
 /// app's localization layer covers only the entry screens so far.
-const adLabel = 'إعلان';
+String get adLabel => jovxL10n.adLabel;
 
 class _AdLabel extends StatelessWidget {
   const _AdLabel();
@@ -334,7 +335,7 @@ class _AdLabel extends StatelessWidget {
       color: const Color(0x990D1110),
       borderRadius: BorderRadius.circular(6),
     ),
-    child: const Text(
+    child: Text(
       adLabel,
       style: TextStyle(color: Colors.white, fontSize: 11),
     ),

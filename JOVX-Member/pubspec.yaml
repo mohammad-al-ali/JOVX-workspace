@@ -31,6 +31,8 @@ dependencies:
   video_player: ^2.14.0
   flutter_riverpod: ^3.5.0
   dio: ^5.11.1
+  jovx_scanner:
+    path: ../jovx_scanner
   jovx_image_upload:
     path: ../jovx_image_upload
   jovx_api_client:
@@ -47,6 +49,7 @@ dev_dependencies:
   flutter_lints: ^6.0.0
 
 flutter:
+  generate: true
   uses-material-design: true
   assets:
     - assets/branding/

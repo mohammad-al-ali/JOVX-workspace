@@ -1,5 +1,6 @@
 import '../../catalog/data/catalog_repository.dart';
 import '../../savings/domain/savings_models.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 class HomeSavingsPartner {
   final String partnerId;
@@ -122,7 +123,7 @@ class HomeSavingsSnapshot {
       final displayName = (partner?.name.trim().isNotEmpty ?? false)
           ? partner!.name.trim()
           : row.partnerName.trim();
-      final safeName = displayName.isEmpty ? 'شريك JOVX' : displayName;
+      final safeName = displayName.isEmpty ? jovxL10n.commonPartnerFallback : displayName;
       final partnerKey = _normalizePartnerName(safeName);
       partnerTotals[partnerKey] =
           (partnerTotals[partnerKey] ?? 0) + row.discountSyp;
@@ -146,7 +147,7 @@ class HomeSavingsSnapshot {
         .map(
           (entry) => HomeSavingsPartner(
             partnerId: partnerIds[entry.key] ?? '',
-            name: partnerLabels[entry.key] ?? 'شريك JOVX',
+            name: partnerLabels[entry.key] ?? jovxL10n.commonPartnerFallback,
             savings: entry.value,
           ),
         )

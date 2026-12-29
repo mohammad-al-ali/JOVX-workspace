@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_l10n.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -70,7 +71,7 @@ class _PartnerEmployeeScreenState extends State<PartnerEmployeeScreen> {
     final changed = await showJovxSheet<bool>(
       context: context,
       builder: (_) => Directionality(
-        textDirection: TextDirection.rtl,
+        textDirection: jovxTextDirection,
         child: _PinSheet(onSave: (pin) => widget.controller.changePin(widget.employeeId, pin)),
       ),
     );
@@ -79,14 +80,14 @@ class _PartnerEmployeeScreenState extends State<PartnerEmployeeScreen> {
 
   @override
   Widget build(BuildContext context) => Directionality(
-    textDirection: TextDirection.rtl,
+    textDirection: jovxTextDirection,
     child: ListenableBuilder(
       listenable: widget.controller,
       builder: (context, _) {
         final employee = widget.controller.byId(widget.employeeId);
         if (employee == null) {
           return Scaffold(
-            appBar: const JovxMemberBar(title: JovxPartnerEmployeesStrings.title, showBack: true),
+            appBar: JovxMemberBar(title: JovxPartnerEmployeesStrings.title, showBack: true),
             body: Center(child: Text(JovxPartnerEmployeesStrings.errors['EMPLOYEE_NOT_FOUND']!)),
           );
         }
@@ -131,7 +132,7 @@ class _PartnerEmployeeScreenState extends State<PartnerEmployeeScreen> {
                   key: const Key('employee-change-pin'),
                   onPressed: _busy ? null : _changePin,
                   icon: const Icon(Icons.password_rounded),
-                  label: const Text(JovxPartnerEmployeesStrings.changePin),
+                  label: Text(JovxPartnerEmployeesStrings.changePin),
                   style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                 ),
                 if (!employee.stoppedByAdministration) ...[
@@ -166,7 +167,7 @@ class _PartnerEmployeeScreenState extends State<PartnerEmployeeScreen> {
                           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                           child: _busy
                               ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                              : const Text(JovxPartnerEmployeesStrings.savePermissions),
+                              : Text(JovxPartnerEmployeesStrings.savePermissions),
                         ),
                     ],
                   ),
@@ -238,7 +239,7 @@ class _PinSheetState extends State<_PinSheet> {
             key: const Key('employee-pin-save'),
             onPressed: _busy ? null : _save,
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-            child: const Text(JovxPartnerEmployeesStrings.changePin),
+            child: Text(JovxPartnerEmployeesStrings.changePin),
           ),
         ],
       ),

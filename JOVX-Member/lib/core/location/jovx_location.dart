@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import '../localization/jovx_l10n.dart';
 
 bool validCoordinates(double? lat, double? lng) =>
     lat != null &&
@@ -26,8 +27,8 @@ class JovxLocationFailure implements Exception {
 
 Future<Position> locateJovx({double maximumAccuracy = 1000}) async {
   if (!await Geolocator.isLocationServiceEnabled()) {
-    throw const JovxLocationFailure(
-      'خدمة GPS متوقفة. فعّل الموقع ثم أعد المحاولة.',
+    throw JovxLocationFailure(
+      jovxL10n.locationServiceOff,
       locationSettings: true,
     );
   }
@@ -35,14 +36,14 @@ Future<Position> locateJovx({double maximumAccuracy = 1000}) async {
   if (permission == LocationPermission.denied)
     permission = await Geolocator.requestPermission();
   if (permission == LocationPermission.deniedForever)
-    throw const JovxLocationFailure(
-      'إذن الموقع مرفوض. افتح إعدادات التطبيق واسمح بالموقع.',
+    throw JovxLocationFailure(
+      jovxL10n.locationPermissionBlocked,
       appSettings: true,
     );
   if (permission != LocationPermission.always &&
       permission != LocationPermission.whileInUse)
-    throw const JovxLocationFailure(
-      'لم تسمح باستخدام الموقع. اسمح به من الإعدادات أو حاول مجدداً.',
+    throw JovxLocationFailure(
+      jovxL10n.locationPermissionDenied,
       appSettings: true,
     );
   Position p;
@@ -64,14 +65,14 @@ Future<Position> locateJovx({double maximumAccuracy = 1000}) async {
     );
   }
   if (!validCoordinates(p.latitude, p.longitude))
-    throw const JovxLocationFailure('لم يصل موقع صالح. أعد المحاولة.');
+    throw JovxLocationFailure(jovxL10n.locationInvalidFix);
   if (DateTime.now().difference(p.timestamp).abs() > const Duration(minutes: 2))
-    throw const JovxLocationFailure(
-      'الموقع المستلم قديم. أعد المحاولة لتحديثه.',
+    throw JovxLocationFailure(
+      jovxL10n.locationStaleFix,
     );
   if (!p.accuracy.isFinite || p.accuracy < 0 || p.accuracy > maximumAccuracy)
-    throw const JovxLocationFailure(
-      'دقة الموقع ضعيفة. فعّل الموقع الدقيق أو جرّب في مكان مفتوح.',
+    throw JovxLocationFailure(
+      jovxL10n.locationLowAccuracy,
     );
   return p;
 }
@@ -81,15 +82,15 @@ void showJovxLocationError(BuildContext context, Object error) {
       ? error
       : JovxLocationFailure(
           error is TimeoutException
-              ? 'لم تصل إشارة الموقع خلال المهلة. جرّب قرب نافذة أو في مكان مفتوح.'
-              : 'تعذر تحديد الموقع. تحقق من GPS والاتصال ثم أعد المحاولة.',
+              ? jovxL10n.locationTimeout
+              : jovxL10n.locationFailed,
         );
   showJovxSnack(
     context,
     failure.message,
     action: failure.appSettings || failure.locationSettings
         ? SnackBarAction(
-            label: 'الإعدادات',
+            label: jovxL10n.commonSettings,
             onPressed: () {
               if (failure.appSettings) {
                 Geolocator.openAppSettings();

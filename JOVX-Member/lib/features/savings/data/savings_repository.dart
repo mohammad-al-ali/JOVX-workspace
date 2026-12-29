@@ -7,6 +7,7 @@ import '../../../core/network/api_providers.dart';
 import '../../../core/network/jovx_api.dart';
 import '../../../core/storage/session_store.dart';
 import '../domain/savings_models.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 /// The member's savings from the Spring API: the personal and household totals
 /// (`GET /member/savings`) and the card's purchases (`GET /member/purchases`).
@@ -106,16 +107,16 @@ String savingsErrorText(JovxApiException error) {
     case 'AUTH_REQUIRED':
     case 'INVALID_SESSION':
     case 'SESSION_REFRESH_FAILED':
-      return 'انتهت جلسة الدخول. سجّل الدخول من جديد.';
+      return jovxL10n.sessionSignInExpired;
     case 'MEMBERSHIP_NOT_FOUND':
-      return 'لا توجد عضوية مرتبطة بهذا الحساب.';
+      return jovxL10n.savingsNoMembership;
     case 'NETWORK_TIMEOUT':
-      return 'الاتصال بطيء. حاول التحديث مرة أخرى.';
+      return jovxL10n.errorSlowRefresh;
     case 'NETWORK_ERROR':
-      return 'تعذر الاتصال بالسيرفر. تحقق من الإنترنت.';
+      return jovxL10n.errorServerUnreachable;
     case 'SAVINGS_LOAD_FAILED':
-      return 'تعذر تحميل سجل التوفير حالياً.';
+      return jovxL10n.savingsLogLoadFailed;
     default:
-      return 'تعذر تحميل التوفير والعمليات.';
+      return jovxL10n.savingsLoadAllFailed;
   }
 }

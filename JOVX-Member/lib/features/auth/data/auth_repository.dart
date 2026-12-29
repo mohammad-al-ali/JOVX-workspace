@@ -6,6 +6,7 @@ import '../../../core/network/api_providers.dart';
 import '../../../core/network/jovx_api.dart';
 import '../../../core/network/jovx_endpoints.dart';
 import '../../../core/storage/session_store.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 class RecoveryCodeResult {
   final String recoveryCode;
@@ -85,34 +86,34 @@ class AuthRepository {
 String pinRecoveryErrorText(JovxApiException error) {
   switch (error.code) {
     case 'INVALID_RECOVERY':
-      return 'رقم العضوية أو الهاتف أو رمز الاسترداد غير صحيح.';
+      return jovxL10n.pinRecoveryInvalidData;
     case 'pin_must_be_6_digits':
-      return 'رمز PIN الجديد يجب أن يتكون من 6 أرقام.';
+      return jovxL10n.pinRecoveryNewPinLength;
     case 'pin_too_weak':
-      return 'اختر رمز PIN أقوى وتجنب 123456 والأرقام المتكررة.';
+      return jovxL10n.pinRecoveryWeakPin;
     case 'reset_failed':
-      return 'تعذر تغيير رمز PIN حاليًا. حاول مرة أخرى.';
+      return jovxL10n.pinRecoveryChangeFailed;
     case 'RATE_LIMITED':
     case 'ACCOUNT_LOCKED':
-      return 'محاولات كثيرة جداً. حاول لاحقاً.';
+      return jovxL10n.errorTooManyAttempts;
     case 'RECOVERY_BUSY':
-      return 'الخدمة مشغولة. أعد المحاولة بعد قليل.';
+      return jovxL10n.errorServiceBusy;
     case 'CURRENT_PIN_INCORRECT':
-      return 'رمز PIN الحالي غير صحيح.';
+      return jovxL10n.errorCurrentPinWrong;
     case 'ACCOUNT_UNAVAILABLE':
-      return 'الحساب غير متاح حالياً.';
+      return jovxL10n.pinRecoveryAccountUnavailable;
     case 'ROTATION_FAILED':
-      return 'تعذر إنشاء رمز استرداد جديد.';
+      return jovxL10n.pinRecoveryCodeCreateFailed;
     case 'AUTH_REQUIRED':
     case 'INVALID_SESSION':
-      return 'انتهت جلسة الدخول. سجّل الدخول من جديد.';
+      return jovxL10n.sessionSignInExpired;
     case 'RECOVERY_CODE_MISSING':
-      return 'تمت العملية لكن لم يصل رمز الاسترداد من الخادم.';
+      return jovxL10n.pinRecoveryCodeMissing;
     case 'NETWORK_TIMEOUT':
-      return 'الاتصال بطيء. حاول مرة أخرى.';
+      return jovxL10n.errorSlowConnection;
     case 'NETWORK_ERROR':
-      return 'تعذر الاتصال بالسيرفر. تحقق من الإنترنت.';
+      return jovxL10n.errorServerUnreachable;
     default:
-      return 'تعذر إكمال عملية أمان الحساب حالياً.';
+      return jovxL10n.pinRecoverySecurityFailed;
   }
 }

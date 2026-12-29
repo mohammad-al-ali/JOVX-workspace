@@ -27,6 +27,7 @@ import '../network/api_providers.dart';
 import '../storage/member_session_identity.dart';
 import '../storage/session_store.dart';
 import '../localization/jovx_locale.dart';
+import '../localization/jovx_l10n.dart';
 
 /// [JovxApiException.code] thrown by [JovxController.acceptMemberSession] for a
 /// session the Spring API did not issue (a sign-in path that is not migrated yet).
@@ -57,6 +58,9 @@ class JovxController extends ChangeNotifier {
       repository: partnerFavouritesRepo ?? const SpringPartnerFavouritesRepository(),
       account: _signedInAccount,
     );
+    // First listener, so the texts change before anything rebuilds with them.
+    useJovxLanguage(appLanguage.code);
+    languageNotifier.addListener(() => useJovxLanguage(appLanguage.code));
     SessionManager.instance.addMemberIdentityListener(_onMemberIdentityChanged);
     _partnerExpiry = appContainer.listen<int>(partnerSessionExpiredProvider, (_, __) => _onPartnerSessionEnded());
   }
@@ -289,7 +293,9 @@ class JovxController extends ChangeNotifier {
       // Arabic until the member picks a language in the app; the phone's own
       // language is not used (owner decision 2026-12-06).
       final savedLanguage = preferences.getString('jovx_app_language');
-      languageNotifier.value = JovxLanguageCodec.fromCode(savedLanguage ?? 'ar');
+      final language = JovxLanguageCodec.fromCode(savedLanguage ?? 'ar');
+      // A language picked before it was withdrawn falls back to Arabic; the choice stays saved.
+      languageNotifier.value = jovxOfferedLanguages.contains(language) ? language : JovxAppLanguage.ar;
       onboardingCompleted =
           preferences.getBool('jovx_onboarding_completed_v1') ?? false;
       final savedAssistant = preferences.getString('jovx_personal_assistant_v1');
@@ -497,7 +503,7 @@ class JovxController extends ChangeNotifier {
       return fresh;
     } catch (_) {
       catalogError =
-          'تعذر تحميل بيانات الشركاء والعروض. تحقق من الاتصال وحاول مجدداً.';
+          jovxL10n.catalogLoadFailed;
       return catalog;
     } finally {
       catalogLoading = false;
@@ -611,6 +617,16 @@ class JovxController extends ChangeNotifier {
         await auth.familyLogin(phone: phone, pin: pin);
         return SignedInAccount.member;
       }, family: true);
+
+  /// A partner session was stored by the partner's own sign-in screen: the partner area
+  /// opens as after the shared sign-in, and ends with the session the same way.
+  void openPartnerArea() {
+    _partnerSessionAvailable = true;
+    guest = false;
+    _notifyAppGate();
+    notifyListeners();
+    if (_signedOutPending) unawaited(_forgetSignedOutPending());
+  }
 
   Future<bool> _signIn(Future<SignedInAccount> Function() signIn, {required bool family}) async {
     busy = true;
@@ -838,7 +854,7 @@ class JovxController extends ChangeNotifier {
       return fresh;
     } catch (_) {
       if (!_sameAccount(epoch, identity, generation)) return null;
-      savingsError = 'تعذر تحديث سجل التوفير حالياً.';
+      savingsError = jovxL10n.savingsHistoryUpdateFailed;
       notifyListeners();
       return savingsSnapshot;
     } finally {
@@ -875,14 +891,14 @@ class JovxController extends ChangeNotifier {
         code == 'SESSION_REFRESH_FAILED' ||
         code == 'HTTP_401' ||
         code == 'HTTP_403') {
-      return 'تعذر التحقق من جلسة العضو. حاول مجددًا، وإذا استمرت المشكلة سجّل الخروج ثم الدخول.';
+      return jovxL10n.memberSessionCheckFailed;
     }
     if (code == 'NETWORK_TIMEOUT' ||
         code == 'MEMBER_LOAD_TIMEOUT' ||
         code == 'NETWORK_ERROR') {
-      return 'تعذر الاتصال لجلب بيانات حسابك. تحقق من الإنترنت ثم حاول مجددًا.';
+      return jovxL10n.memberAccountFetchOffline;
     }
-    return 'تعذر تحميل بيانات حسابك حاليًا. حاول مجددًا، وإذا استمرت المشكلة تواصل مع الدعم.';
+    return jovxL10n.memberAccountLoadFailed;
   }
 
   Future<void> refreshMember() async {

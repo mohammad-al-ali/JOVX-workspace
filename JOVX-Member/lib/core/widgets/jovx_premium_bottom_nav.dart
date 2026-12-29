@@ -8,6 +8,7 @@ import '../design/jovx_component_metrics.dart';
 import '../design/jovx_motion.dart';
 import '../design/jovx_typography.dart';
 import '../localization/jovx_shell_strings.dart';
+import '../localization/jovx_l10n.dart';
 
 /// The member shell's bar: four buttons around a raised card button.
 ///
@@ -49,14 +50,14 @@ class JovxPremiumBottomNav extends StatelessWidget {
     this.onCardHold,
   });
 
-  static const _items = <_NavItem>[
-    _NavItem('الرئيسية', Icons.home_outlined, Icons.home_rounded),
-    _NavItem('الشركاء', Icons.handshake_outlined, Icons.handshake_rounded),
-    _NavItem('المتجر', Icons.storefront_outlined, Icons.storefront_rounded),
-    _NavItem('بطاقتي', Icons.qr_code_2_outlined, Icons.qr_code_2_rounded),
+  static List<_NavItem> get _items => <_NavItem>[
+    _NavItem(jovxL10n.navHome, Icons.home_outlined, Icons.home_rounded),
+    _NavItem(jovxL10n.navPartners, Icons.handshake_outlined, Icons.handshake_rounded),
+    _NavItem(jovxL10n.navStore, Icons.storefront_outlined, Icons.storefront_rounded),
+    _NavItem(jovxL10n.navMyCard, Icons.qr_code_2_outlined, Icons.qr_code_2_rounded),
   ];
 
-  static const _watchEarn = _NavItem(
+  static _NavItem get _watchEarn => _NavItem(
     JovxShellStrings.watchEarnLabel,
     Icons.ondemand_video_outlined,
     Icons.play_circle_fill_rounded,

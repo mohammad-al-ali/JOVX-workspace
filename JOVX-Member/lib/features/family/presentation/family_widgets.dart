@@ -259,7 +259,7 @@ class FamilyAccountCard extends StatelessWidget {
                     key: Key('family-reset-${account.id}'),
                     onPressed: onResetPin,
                     icon: const Icon(Icons.lock_reset_outlined, size: 18),
-                    label: const Text(JovxFamilyStrings.resetPin),
+                    label: Text(JovxFamilyStrings.resetPin),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -268,7 +268,7 @@ class FamilyAccountCard extends StatelessWidget {
                     key: Key('family-remove-${account.id}'),
                     onPressed: onRemove,
                     icon: const Icon(Icons.delete_outline, size: 18),
-                    label: const Text(JovxFamilyStrings.remove),
+                    label: Text(JovxFamilyStrings.remove),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: scheme.error,
                       side: BorderSide(color: scheme.error.withValues(alpha: .45)),

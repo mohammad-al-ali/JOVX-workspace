@@ -14,7 +14,8 @@ import '../localization/jovx_whatsapp_strings.dart';
 class JovxWhatsappButton extends StatelessWidget {
   /// Null turns the button off (a request is on its way).
   final VoidCallback? onPressed;
-  final String label;
+  final String? _label;
+  String get label => _label ?? JovxWhatsappStrings.button;
 
   /// The small size, for a row of actions.
   final bool compact;
@@ -22,9 +23,9 @@ class JovxWhatsappButton extends StatelessWidget {
   const JovxWhatsappButton({
     super.key,
     required this.onPressed,
-    this.label = JovxWhatsappStrings.button,
+    String? label,
     this.compact = false,
-  });
+  }) : _label = label;
 
   @override
   Widget build(BuildContext context) => FilledButton.icon(

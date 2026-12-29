@@ -77,8 +77,6 @@ const _sale = MembershipSale(
   cardCode: ' JOVX-000123 ',
   recoveryCode: ' rc-abcd-efgh-2345 ',
   planId: _planId,
-  paymentMethod: SalePaymentMethod.transfer,
-  paymentReference: ' TX-9 ',
 );
 
 void main() {
@@ -162,13 +160,14 @@ void main() {
       // Sent as typed (trimmed): the server normalizes and judges the code.
       expect(body['recoveryCode'], 'rc-abcd-efgh-2345');
       expect(body['planId'], _planId);
-      expect(body['payment'], {'method': 'TRANSFER', 'reference': 'TX-9'});
+      // The server records the payment; the seller says nothing about it.
+      expect(body['payment'], isNull);
       expect(sold.memberNumber, 'JX-000042');
       expect(sold.expiresAt, DateTime.utc(2027, 12, 8, 10));
     },
   );
 
-  test('sell leaves an empty payment reference out', () async {
+  test('sell leaves an empty recovery code out', () async {
     server.respond = (_) => _json(200, {'memberNumber': 'JX-1'});
     await repository.sell(
       _requestId,
@@ -176,13 +175,11 @@ void main() {
         name: 'A',
         phone: '0944123456',
         cardCode: 'C',
-        recoveryCode: 'ABCDEFGH2345',
+        recoveryCode: '  ',
         planId: _planId,
-        paymentMethod: SalePaymentMethod.cash,
       ),
     );
-    final payment = (server.requests.single.body as Map)['payment'] as Map;
-    expect(payment, {'method': 'CASH'});
+    expect((server.requests.single.body as Map)['recoveryCode'], isNull);
   });
 
   group('sale errors', () {

@@ -1,3 +1,5 @@
+import '../../../core/localization/jovx_l10n.dart';
+
 class SavingsSummary {
   final int confirmedCount;
   final int reversedCount;
@@ -93,7 +95,7 @@ class SavingsTransaction {
       partnerId: (json['partner_id'] ?? '').toString(),
       partnerName: (json['merchant_name'] ??
               json['partner_name'] ??
-              'شريك JOVX')
+              jovxL10n.commonPartnerFallback)
           .toString(),
       branchName: (json['branch_name'] ?? '').toString(),
       category: (json['category'] ?? json['partner_category'] ?? '').toString(),
@@ -128,7 +130,7 @@ class SavingsPartnerRank {
     return SavingsPartnerRank(
       partnerId: (json['partner_id'] ?? '').toString(),
       partnerName:
-          (json['merchant_name'] ?? json['partner_name'] ?? 'شريك JOVX')
+          (json['merchant_name'] ?? json['partner_name'] ?? jovxL10n.commonPartnerFallback)
               .toString(),
       transactions: (json['transactions'] as num?)?.toInt() ?? 0,
       savingsSyp: (json['savings_syp'] as num?)?.toInt() ?? 0,
@@ -218,7 +220,7 @@ List<SavingsPartnerRank> _rankingFromTransactions(
     final current = grouped[key];
     grouped[key] = SavingsPartnerRank(
       partnerId: row.partnerId,
-      partnerName: row.partnerName.trim().isEmpty ? 'شريك JOVX' : row.partnerName,
+      partnerName: row.partnerName.trim().isEmpty ? jovxL10n.commonPartnerFallback : row.partnerName,
       transactions: (current?.transactions ?? 0) + 1,
       savingsSyp: (current?.savingsSyp ?? 0) + row.discountSyp,
     );

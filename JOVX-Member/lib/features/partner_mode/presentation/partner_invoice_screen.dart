@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_l10n.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -67,16 +68,16 @@ class _PartnerInvoiceScreenState extends State<PartnerInvoiceScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
+        textDirection: jovxTextDirection,
         child: AlertDialog(
-          title: const Text(JovxPartnerSalesStrings.confirmTitle),
-          content: const Text(JovxPartnerSalesStrings.confirmBody),
+          title: Text(JovxPartnerSalesStrings.confirmTitle),
+          content: Text(JovxPartnerSalesStrings.confirmBody),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text(JovxPartnerSalesStrings.back)),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(JovxPartnerSalesStrings.back)),
             FilledButton(
               key: const Key('confirm-sale'),
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text(JovxPartnerSalesStrings.confirm),
+              child: Text(JovxPartnerSalesStrings.confirm),
             ),
           ],
         ),
@@ -90,7 +91,7 @@ class _PartnerInvoiceScreenState extends State<PartnerInvoiceScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: JovxColors.softWhite,
-    appBar: const JovxMemberBar(title: JovxPartnerSalesStrings.invoiceTitle),
+    appBar: JovxMemberBar(title: JovxPartnerSalesStrings.invoiceTitle),
     body: ListenableBuilder(
       listenable: _c,
       builder: (context, _) => Column(
@@ -101,14 +102,14 @@ class _PartnerInvoiceScreenState extends State<PartnerInvoiceScreen> {
               children: [
                 _MemberCard(scan: widget.scan, left: _c.left, expired: _c.expired),
                 if (_c.expired)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 10),
                     child: Text(JovxPartnerSalesStrings.expiredNotice, style: TextStyle(color: JovxColors.error)),
                   ),
                 const SizedBox(height: 14),
                 if (widget.canSellProducts) _ProductsPart(controller: _c),
                 if (widget.canSellFree) ...[
-                  const _SectionTitle(JovxPartnerSalesStrings.freeTitle),
+                  _SectionTitle(JovxPartnerSalesStrings.freeTitle),
                   PartnerFreeLines(controller: _c),
                 ],
               ],
@@ -211,10 +212,10 @@ class _ProductsPart extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (hasCart) ...[
-          const _SectionTitle(JovxPartnerSalesStrings.cartTitle),
+          _SectionTitle(JovxPartnerSalesStrings.cartTitle),
           for (final p in cart) _ProductTile(product: p, controller: controller),
           for (final line in gone) _UnavailableTile(line: line),
-          if (others.isNotEmpty) const _SectionTitle(JovxPartnerSalesStrings.otherProducts),
+          if (others.isNotEmpty) _SectionTitle(JovxPartnerSalesStrings.otherProducts),
         ],
         for (final p in others) _ProductTile(product: p, controller: controller),
         if (products.isEmpty)
@@ -222,7 +223,7 @@ class _ProductsPart extends StatelessWidget {
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(color: JovxColors.warmSoft, borderRadius: BorderRadius.circular(JovxRadii.md)),
-            child: const Text(JovxPartnerSalesStrings.noProducts),
+            child: Text(JovxPartnerSalesStrings.noProducts),
           ),
       ],
     );

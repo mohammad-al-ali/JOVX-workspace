@@ -87,6 +87,9 @@ public final class SalesModels {
 
   public record TopProduct(UUID productId, String name, long quantity, long net) {}
 
+  /** The completed sales of one Damascus day. */
+  public record DailySales(java.time.LocalDate date, long sales, long net) {}
+
   /** The money and points arithmetic of decisions 6, 10, 12 and 14. */
   public static final class Rules {
     private Rules() {}

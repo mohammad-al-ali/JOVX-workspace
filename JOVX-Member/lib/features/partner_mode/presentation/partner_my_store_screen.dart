@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_l10n.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/design/jovx_colors.dart';
@@ -40,7 +41,7 @@ class PartnerMyStoreScreen extends StatelessWidget {
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => Directionality(
-          textDirection: TextDirection.rtl,
+          textDirection: jovxTextDirection,
           child: PartnerStoreFormScreen(controller: controller, store: store, locate: locate),
         ),
       ),
@@ -56,7 +57,7 @@ class PartnerMyStoreScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: JovxColors.softWhite,
-    appBar: const JovxMemberBar(title: JovxPartnerStoreStrings.title),
+    appBar: JovxMemberBar(title: JovxPartnerStoreStrings.title),
     body: ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
@@ -83,7 +84,7 @@ class PartnerMyStoreScreen extends StatelessWidget {
                     ),
                   ),
                 if (stores.isEmpty)
-                  const JovxEmptyState(icon: Icons.storefront_outlined, title: JovxPartnerStoreStrings.empty),
+                  JovxEmptyState(icon: Icons.storefront_outlined, title: JovxPartnerStoreStrings.empty),
                 for (final s in stores) ...[
                   PartnerStoreSections(
                     store: s,

@@ -151,7 +151,7 @@ class _PermissionSheetState extends State<_PermissionSheet> with WidgetsBindingO
           TextButton(
             key: const Key('notification-permission-later'),
             onPressed: _later,
-            child: const Text(JovxNotificationsStrings.permissionLater),
+            child: Text(JovxNotificationsStrings.permissionLater),
           ),
         ],
       ),

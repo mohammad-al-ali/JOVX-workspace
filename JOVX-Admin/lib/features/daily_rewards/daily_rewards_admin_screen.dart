@@ -419,7 +419,7 @@ class DailyRewardsAdminScreenState extends State<DailyRewardsAdminScreen>
                 ],
               ),
             ),
-            if (ok) const Icon(Icons.chevron_left_rounded, color: AdminPalette.muted),
+            if (ok) const Icon(Icons.chevron_right_rounded, color: AdminPalette.muted),
           ],
         ),
       ),
@@ -707,7 +707,7 @@ class DailyRewardsAdminScreenState extends State<DailyRewardsAdminScreen>
         ),
         title: Text('${c['name']}', style: const TextStyle(fontWeight: FontWeight.w900)),
         subtitle: Text('${_shortDate(_date(c['starts_at']))} → ${_shortDate(_date(c['ends_at']))} · ${stats['claims'] ?? 0} مشاركة · ${stats['revealed'] ?? 0} مكشوف'),
-        trailing: const Icon(Icons.chevron_left_rounded),
+        trailing: const Icon(Icons.chevron_right_rounded),
         onTap: () => _showPastCampaign(c),
       ),
     );

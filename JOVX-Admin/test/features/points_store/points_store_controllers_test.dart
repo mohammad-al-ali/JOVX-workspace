@@ -129,10 +129,7 @@ void main() {
           sampleReservation('r3'),
         ],
       );
-      final controller = ReservationsController(
-        repository,
-        fixedStatus: ReservationStatus.ready,
-      );
+      final controller = ReservationsController(repository);
       await controller.load();
       expect(controller.items.map((r) => r.id), ['r1', 'r3']);
       expect(await controller.cancel('r1', ' نفد '), isNull);
@@ -148,7 +145,7 @@ void main() {
         ],
       );
       final controller = ReservationsController(repository);
-      await controller.load();
+      await controller.setFilter(null);
       expect(controller.items, hasLength(2));
       await controller.setFilter(ReservationStatus.expired);
       expect(controller.items.map((r) => r.id), ['r2']);
@@ -161,7 +158,7 @@ void main() {
     test('a cancelled reservation stays in the log with its new state', () async {
       final repository = FakePointsStore(reservations: [sampleReservation('r1')]);
       final controller = ReservationsController(repository);
-      await controller.load();
+      await controller.setFilter(null);
       await controller.cancel('r1', 'نفد');
       expect(controller.items.single.status, ReservationStatus.cancelled);
       expect(controller.items.single.cancelReason, 'نفد');

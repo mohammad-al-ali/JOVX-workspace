@@ -1157,6 +1157,30 @@ class PartnerJourneyTest {
             Integer.class,sold.text("memberId")));
     }
 
+    List<String> listed(String query,String access) throws Exception {
+        var ids=new ArrayList<String>();
+        for(var row:call("GET","/api/v1/admin/members?"+query,null,access).json()) ids.add(row.path("id").asString());
+        return ids;
+    }
+
+    @Test void theMemberFilterIsAppliedByTheServerToListAndSearch() throws Exception {
+        String root=superAccess(),planId=plan(root,"تصفية "+UUID.randomUUID(),6,true);
+        var active=claimedMember(root,planId);var expired=claimedMember(root,planId);var suspended=claimedMember(root,planId);
+        jdbc.update("UPDATE members SET starts_at=now()-interval '2 days',expires_at=now()-interval '1 day' WHERE account_id=?",expired.id());
+        assertEquals(204,call("POST","/api/v1/admin/members/"+suspended.id()+"/card/suspension",null,root).status());
+
+        assertTrue(listed("filter=EXPIRED",root).contains(expired.id()));
+        assertFalse(listed("filter=EXPIRED",root).contains(active.id()));
+        assertTrue(listed("filter=ACTIVE",root).contains(active.id()));
+        assertFalse(listed("filter=ACTIVE",root).contains(expired.id()));
+        assertTrue(listed("filter=CARD_SUSPENDED",root).contains(suspended.id()));
+        assertFalse(listed("filter=CARD_SUSPENDED",root).contains(active.id()));
+        String phone=expired.phone().substring(expired.phone().length()-6);
+        assertEquals(List.of(expired.id()),listed("filter=EXPIRED&q="+phone,root));
+        assertEquals(List.of(),listed("filter=ACTIVE&q="+phone,root));
+        assertEquals(400,call("GET","/api/v1/admin/members?filter=NOPE",null,root).status());
+    }
+
     // ---- account details (V18) ----
     Response birthDate(String access,Object body) throws Exception {return call("PUT","/api/v1/member/birth-date",body,access);}
     Map<String,Object> born(Object date){return Map.of("birthDate",date);}
@@ -1384,8 +1408,9 @@ class PartnerJourneyTest {
             var refused=sell(root,UUID.randomUUID(),nextPhone(),stockCard(root),planId,bad);
             assertEquals(400,refused.status());assertEquals("INVALID_RECOVERY_CODE",refused.text("code"));
         }
-        var missing=sell(root,UUID.randomUUID(),nextPhone(),stockCard(root),planId,null);
-        assertEquals(400,missing.status());assertEquals("INVALID_REQUEST",missing.text("code"));
+        var without=sell(root,UUID.randomUUID(),nextPhone(),stockCard(root),planId,null);
+        assertEquals(200,without.status(),without.json().toString());
+        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM identity_recovery_codes WHERE account_id=?",Integer.class,without.text("memberId")),"none typed, none stored");
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM identity_recovery_codes WHERE account_id=(SELECT member_account_id FROM membership_payments WHERE request_id=?)",Integer.class,request.toString()),"stored once at the sale");
         String member=jdbc.queryForObject("SELECT member_account_id FROM membership_payments WHERE request_id=?",String.class,request.toString()).strip();
         UUID renewal=UUID.randomUUID();
@@ -2337,6 +2362,12 @@ class PartnerJourneyTest {
 
         var summary=call("GET","/api/v1/partner/sales/summary?days=1",null,owner.access());
         assertEquals(0,summary.json().path("sales").asLong(),"cancelled sales leave the reports");
+        assertEquals(1,summary.json().path("daily").size(),"one bar for today");
+        assertEquals(0,summary.json().path("daily").get(0).path("netAmount").asLong());
+        assertEquals(1,call("GET","/api/v1/partner/sales?status=CANCELLED&days=1",null,owner.access()).json().size());
+        assertEquals(0,call("GET","/api/v1/partner/sales?status=COMPLETED",null,owner.access()).json().size());
+        assertEquals("INVALID_QUERY",call("GET","/api/v1/partner/sales?status=PAID",null,owner.access()).text("code"));
+        assertEquals("INVALID_PERIOD",call("GET","/api/v1/partner/sales?days=2",null,owner.access()).text("code"));
         var purchases=call("GET","/api/v1/member/purchases",null,member.access()).json();
         assertEquals(0,purchases.path("totalSavings").asLong());
         assertEquals("CANCELLED",purchases.path("items").get(0).path("status").asString(),"history still shows it");
@@ -2716,6 +2747,8 @@ class PartnerJourneyTest {
         var summary=call("GET","/api/v1/partner/sales/summary?days=7",null,owner.access());
         assertEquals(200,summary.status());assertEquals(2,summary.json().path("sales").asLong());
         assertEquals(1,summary.json().path("customers").asLong());assertEquals(2300,summary.json().path("points").asLong());
+        assertEquals(7,summary.json().path("daily").size());
+        assertEquals(2,summary.json().path("daily").get(6).path("sales").asLong(),"both sales are today, the last bar");
     }
 
     @Test void stoppedCardsAndEndedMembershipsCannotBuy() throws Exception {

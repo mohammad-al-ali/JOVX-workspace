@@ -28,6 +28,7 @@ class PointsStoreRow extends StatelessWidget {
     required this.canReserve,
     required this.reservingId,
     required this.onReserve,
+    this.onOpen,
   });
 
   /// One or two products.
@@ -38,6 +39,9 @@ class PointsStoreRow extends StatelessWidget {
   final bool canReserve;
   final String? reservingId;
   final void Function(PointsStoreProduct product) onReserve;
+
+  /// A tap on the card itself; with null a tap does nothing.
+  final void Function(PointsStoreProduct product)? onOpen;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -84,6 +88,7 @@ class PointsStoreRow extends StatelessWidget {
       priceText: JovxPointsStoreStrings.points(product.pointsPrice),
       footerHeight: footer,
       footer: canReserve ? _footer(product, enough) : const SizedBox.shrink(),
+      onTap: onOpen == null ? null : () => onOpen!(product),
     );
     return KeyedSubtree(
       key: ValueKey('points-product-${product.id}'),
@@ -121,10 +126,10 @@ class PointsStoreRow extends StatelessWidget {
             padding: EdgeInsets.zero,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
-          onPressed: reservingId != null ? null : () => onReserve(product),
+          onPressed: reservingId != null || !enough ? null : () => onReserve(product),
           child: reserving
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text(JovxPointsStoreStrings.reserve),
+              : Text(JovxPointsStoreStrings.reserve),
         ),
       ],
     );

@@ -459,7 +459,7 @@ class _StoreScreenState extends State<StoreScreen> {
                                   key: const Key('store-more-retry'),
                                   onPressed: store.loadMore,
                                   icon: const Icon(Icons.refresh),
-                                  label: const Text(
+                                  label: Text(
                                     JovxStoreStrings.moreFailed,
                                   ),
                                 )

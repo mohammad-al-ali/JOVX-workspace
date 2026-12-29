@@ -109,7 +109,7 @@ class ProductPlaceCard extends StatelessWidget {
           style: JovxButtonStyles.secondary,
           onPressed: () => onShowMap(store),
           icon: const Icon(Icons.map_outlined),
-          label: const Text(JovxPartnersPageStrings.showOnMap),
+          label: Text(JovxPartnersPageStrings.showOnMap),
         ),
       ],
     ];

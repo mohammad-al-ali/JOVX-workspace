@@ -41,7 +41,7 @@ class const SettingView({
   static SettingViewAudience? _read_audience(Object? value) =>
       value == null ? null : SettingViewAudience.fromJson(value);
   static Object? _write_audience(SettingViewAudience? value) => value?.toJson();
-  static Object? _extras(Map map, String _) => {
+  static Object? _extras(Map<Object?, Object?> map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,
   };

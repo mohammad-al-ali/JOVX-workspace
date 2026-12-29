@@ -27,20 +27,20 @@ $AdminSupportTicketSummaryViewCopyWith<AdminSupportTicketSummaryView> get copyWi
 @override
 bool operator ==(Object other) {
   final _this = this as AdminSupportTicketSummaryView;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdminSupportTicketSummaryView&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.subject, _this.subject) || other.subject == _this.subject)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.lastMessageAt, _this.lastMessageAt) || other.lastMessageAt == _this.lastMessageAt)&&(identical(other.unreadCount, _this.unreadCount) || other.unreadCount == _this.unreadCount)&&(identical(other.memberId, _this.memberId) || other.memberId == _this.memberId)&&(identical(other.memberNumber, _this.memberNumber) || other.memberNumber == _this.memberNumber)&&(identical(other.memberName, _this.memberName) || other.memberName == _this.memberName)&&(identical(other.memberPhone, _this.memberPhone) || other.memberPhone == _this.memberPhone)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdminSupportTicketSummaryView&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.subject, _this.subject) || other.subject == _this.subject)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.lastMessageAt, _this.lastMessageAt) || other.lastMessageAt == _this.lastMessageAt)&&(identical(other.unreadCount, _this.unreadCount) || other.unreadCount == _this.unreadCount)&&(identical(other.memberId, _this.memberId) || other.memberId == _this.memberId)&&(identical(other.memberNumber, _this.memberNumber) || other.memberNumber == _this.memberNumber)&&(identical(other.memberName, _this.memberName) || other.memberName == _this.memberName)&&(identical(other.memberPhone, _this.memberPhone) || other.memberPhone == _this.memberPhone)&&(identical(other.customerType, _this.customerType) || other.customerType == _this.customerType)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
 }
 
 
 @override
 int get hashCode {
   final _this = this as AdminSupportTicketSummaryView;
-  return Object.hash(runtimeType,_this.id,_this.subject,_this.status,_this.createdAt,_this.lastMessageAt,_this.unreadCount,_this.memberId,_this.memberNumber,_this.memberName,_this.memberPhone,const DeepCollectionEquality().hash(_this.additionalProperties));
+  return Object.hash(runtimeType,_this.id,_this.subject,_this.status,_this.createdAt,_this.lastMessageAt,_this.unreadCount,_this.memberId,_this.memberNumber,_this.memberName,_this.memberPhone,_this.customerType,const DeepCollectionEquality().hash(_this.additionalProperties));
 }
 
 @override
 String toString() {
   final _this = this as AdminSupportTicketSummaryView;
-  return 'AdminSupportTicketSummaryView(id: ${_this.id}, subject: ${_this.subject}, status: ${_this.status}, createdAt: ${_this.createdAt}, lastMessageAt: ${_this.lastMessageAt}, unreadCount: ${_this.unreadCount}, memberId: ${_this.memberId}, memberNumber: ${_this.memberNumber}, memberName: ${_this.memberName}, memberPhone: ${_this.memberPhone}, additionalProperties: ${_this.additionalProperties})';
+  return 'AdminSupportTicketSummaryView(id: ${_this.id}, subject: ${_this.subject}, status: ${_this.status}, createdAt: ${_this.createdAt}, lastMessageAt: ${_this.lastMessageAt}, unreadCount: ${_this.unreadCount}, memberId: ${_this.memberId}, memberNumber: ${_this.memberNumber}, memberName: ${_this.memberName}, memberPhone: ${_this.memberPhone}, customerType: ${_this.customerType}, additionalProperties: ${_this.additionalProperties})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $AdminSupportTicketSummaryViewCopyWith<$Res>  {
   factory $AdminSupportTicketSummaryViewCopyWith(AdminSupportTicketSummaryView value, $Res Function(AdminSupportTicketSummaryView) _then) = _$AdminSupportTicketSummaryViewCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(required: true, disallowNullValue: true) String id,@JsonKey(required: true, disallowNullValue: true) String subject,@JsonKey(required: true, disallowNullValue: true, fromJson: AdminSupportTicketSummaryView._read_status, toJson: AdminSupportTicketSummaryView._write_status) AdminSupportTicketSummaryViewStatus status,@JsonKey(required: true, disallowNullValue: true, fromJson: AdminSupportTicketSummaryView._read_createdAt, toJson: AdminSupportTicketSummaryView._write_createdAt) DateTime createdAt,@JsonKey(required: true, disallowNullValue: true, fromJson: AdminSupportTicketSummaryView._read_lastMessageAt, toJson: AdminSupportTicketSummaryView._write_lastMessageAt) DateTime lastMessageAt,@JsonKey(required: true, disallowNullValue: true, fromJson: AdminSupportTicketSummaryView._read_unreadCount, toJson: AdminSupportTicketSummaryView._write_unreadCount) int unreadCount,@JsonKey(required: true, disallowNullValue: true) String memberId,@JsonKey(includeIfNull: false) String? memberNumber,@JsonKey(includeIfNull: false) String? memberName,@JsonKey(includeIfNull: false) String? memberPhone,@JsonKey(readValue: AdminSupportTicketSummaryView._extras, fromJson: AdminSupportTicketSummaryView._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
+@JsonKey(required: true, disallowNullValue: true) String id,@JsonKey(required: true, disallowNullValue: true) String subject,@JsonKey(required: true, disallowNullValue: true, fromJson: AdminSupportTicketSummaryView._read_status, toJson: AdminSupportTicketSummaryView._write_status) AdminSupportTicketSummaryViewStatus status,@JsonKey(required: true, disallowNullValue: true, fromJson: AdminSupportTicketSummaryView._read_createdAt, toJson: AdminSupportTicketSummaryView._write_createdAt) DateTime createdAt,@JsonKey(required: true, disallowNullValue: true, fromJson: AdminSupportTicketSummaryView._read_lastMessageAt, toJson: AdminSupportTicketSummaryView._write_lastMessageAt) DateTime lastMessageAt,@JsonKey(required: true, disallowNullValue: true, fromJson: AdminSupportTicketSummaryView._read_unreadCount, toJson: AdminSupportTicketSummaryView._write_unreadCount) int unreadCount,@JsonKey(required: true, disallowNullValue: true) String memberId,@JsonKey(includeIfNull: false) String? memberNumber,@JsonKey(includeIfNull: false) String? memberName,@JsonKey(includeIfNull: false) String? memberPhone,@JsonKey(required: true, disallowNullValue: true, fromJson: AdminSupportTicketSummaryView._read_customerType, toJson: AdminSupportTicketSummaryView._write_customerType) AdminSupportTicketSummaryViewCustomerType customerType,@JsonKey(readValue: AdminSupportTicketSummaryView._extras, fromJson: AdminSupportTicketSummaryView._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
 });
 
 
@@ -68,7 +68,7 @@ class _$AdminSupportTicketSummaryViewCopyWithImpl<$Res>
 
 /// Create a copy of AdminSupportTicketSummaryView
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? subject = null,Object? status = null,Object? createdAt = null,Object? lastMessageAt = null,Object? unreadCount = null,Object? memberId = null,Object? memberNumber = freezed,Object? memberName = freezed,Object? memberPhone = freezed,Object? additionalProperties = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? subject = null,Object? status = null,Object? createdAt = null,Object? lastMessageAt = null,Object? unreadCount = null,Object? memberId = null,Object? memberNumber = freezed,Object? memberName = freezed,Object? memberPhone = freezed,Object? customerType = null,Object? additionalProperties = null,}) {
   return _then(AdminSupportTicketSummaryView(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,subject: null == subject ? _self.subject : subject // ignore: cast_nullable_to_non_nullable
@@ -80,7 +80,8 @@ as int,memberId: null == memberId ? _self.memberId : memberId // ignore: cast_nu
 as String,memberNumber: freezed == memberNumber ? _self.memberNumber : memberNumber // ignore: cast_nullable_to_non_nullable
 as String?,memberName: freezed == memberName ? _self.memberName : memberName // ignore: cast_nullable_to_non_nullable
 as String?,memberPhone: freezed == memberPhone ? _self.memberPhone : memberPhone // ignore: cast_nullable_to_non_nullable
-as String?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
+as String?,customerType: null == customerType ? _self.customerType : customerType // ignore: cast_nullable_to_non_nullable
+as AdminSupportTicketSummaryViewCustomerType,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>,
   ));
 }

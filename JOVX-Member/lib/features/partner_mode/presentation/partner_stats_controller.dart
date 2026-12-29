@@ -1,84 +1,61 @@
 import 'package:flutter/foundation.dart';
 
 import '../domain/partner_home_repository.dart';
-import 'partner_home_controller.dart';
+import 'partner_home_failure.dart';
+import 'partner_sales_paging.dart';
 
-/// State of the statistics page: the summary of the chosen period and the sales
-/// list, read a page at a time. Every figure comes from the server.
-class PartnerStatsController extends ChangeNotifier {
+/// State of the dashboard: the figures of the chosen period, and the sales of that
+/// period (optionally of one status), read a page at a time. Every figure comes from
+/// the server.
+class PartnerStatsController extends ChangeNotifier with PartnerSalesPaging {
   PartnerStatsController({required this.repository});
 
-  static const pageSize = 20;
-  static const periods = PartnerHomeController.periods;
+  static const periods = [1, 7, 30];
 
+  @override
   final PartnerHomeRepository repository;
 
   PartnerSection<PartnerSalesSummary> summary = const PartnerSection.loading();
-  PartnerSection<List<PartnerSaleItem>> sales = const PartnerSection.loading();
   int days = 1;
-  bool hasMore = false;
-  bool loadingMore = false;
-  bool _disposed = false;
+
+  /// Null lists completed and cancelled sales alike.
+  PartnerSaleStatus? status;
   int _summaryEpoch = 0;
+
+  @override
+  int? get salesDays => days;
+
+  @override
+  PartnerSaleStatus? get salesStatus => status;
 
   Future<void> load() => Future.wait([loadSummary(), loadSales()]);
 
   Future<void> loadSummary() async {
     final epoch = ++_summaryEpoch;
     final asked = days;
+    // A summary of another period is not shown under this period's chip.
     summary = PartnerSection.loading(summary.value?.days == asked ? summary.value : null);
-    _notify();
+    notify();
     try {
       final result = await repository.summary(days: asked);
       if (epoch == _summaryEpoch) summary = PartnerSection.ready(result);
     } catch (error) {
       if (epoch == _summaryEpoch) summary = PartnerSection.failed(partnerHomeFailureOf(error), summary.value);
     }
-    _notify();
+    notify();
   }
 
-  Future<void> loadSales() async {
-    sales = PartnerSection.loading(sales.value);
-    _notify();
-    try {
-      final page = await repository.sales(offset: 0, limit: pageSize);
-      sales = PartnerSection.ready(page);
-      hasMore = page.length == pageSize;
-    } catch (error) {
-      sales = PartnerSection.failed(partnerHomeFailureOf(error), sales.value);
-    }
-    _notify();
-  }
-
-  Future<void> loadMore() async {
-    final current = sales.value;
-    if (current == null || loadingMore || !hasMore) return;
-    loadingMore = true;
-    _notify();
-    try {
-      final page = await repository.sales(offset: current.length, limit: pageSize);
-      sales = PartnerSection.ready([...current, ...page]);
-      hasMore = page.length == pageSize;
-    } catch (error) {
-      sales = PartnerSection.failed(partnerHomeFailureOf(error), current);
-    }
-    loadingMore = false;
-    _notify();
-  }
-
-  Future<void> selectDays(int value) {
-    if (!periods.contains(value) || value == days) return Future.value();
+  /// Picks the period of the whole page: figures and list.
+  Future<void> selectDays(int value) async {
+    if (!periods.contains(value) || value == days) return;
     days = value;
-    return loadSummary();
+    await Future.wait([loadSummary(), reloadSales()]);
   }
 
-  void _notify() {
-    if (!_disposed) notifyListeners();
-  }
-
-  @override
-  void dispose() {
-    _disposed = true;
-    super.dispose();
+  /// Narrows the list only; the figures always count completed sales.
+  Future<void> selectStatus(PartnerSaleStatus? value) async {
+    if (value == status) return;
+    status = value;
+    await reloadSales();
   }
 }

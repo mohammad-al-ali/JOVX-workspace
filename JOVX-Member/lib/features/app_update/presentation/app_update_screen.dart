@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_l10n.dart';
 import 'dart:async';
 import '../../../core/widgets/jovx_member_bar.dart';
 
@@ -10,7 +11,7 @@ import 'app_update_controller.dart';
 import 'app_update_widgets.dart';
 import 'installed_version.dart';
 
-const _strings = JovxEntryStrings(JovxAppLanguage.ar);
+JovxEntryStrings get _strings => JovxEntryStrings(JovxLanguageCodec.fromCode(jovxL10n.localeName));
 
 /// Checks for a newer build when opened, and downloads it on one tap.
 class AppUpdateScreen extends ConsumerStatefulWidget {

@@ -41,6 +41,7 @@ import '../../../core/design/jovx_spacing.dart';
 import '../../../core/widgets/jovx_empty_state.dart';
 import '../../../core/widgets/jovx_snack.dart';
 import '../../../core/widgets/jovx_whatsapp_button.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 /// The tab a partner's page opens on.
 enum PartnerPageTab {
@@ -705,14 +706,14 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
           tab(
             index: 0,
             icon: Icons.info_outline_rounded,
-            label: 'نظرة عامة',
+            label: jovxL10n.partnerTabOverview,
           ),
           if (hasStore) ...[
             const SizedBox(width: 4),
             tab(
               index: 1,
               icon: Icons.shopping_bag_outlined,
-              label: 'المتجر',
+              label: jovxL10n.navStore,
               count: productCount,
             ),
           ],
@@ -733,7 +734,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
         const SizedBox(height: 14),
         _sectionTitle(
           context,
-          _isOwner ? 'خصم الأعضاء عندك' : 'خصمك هنا',
+          _isOwner ? jovxL10n.partnerYourMemberDiscount : jovxL10n.partnerYourDiscountHere,
           Icons.local_offer_outlined,
         ),
         const SizedBox(height: 8),
@@ -743,7 +744,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
     if (partnerHasMeaningfulAbout(partner)) {
       children.addAll([
         const SizedBox(height: 14),
-        _sectionTitle(context, 'لمحة سريعة', Icons.storefront_outlined),
+        _sectionTitle(context, jovxL10n.partnerQuickLook, Icons.storefront_outlined),
         const SizedBox(height: 8),
         _description(context),
       ]);
@@ -753,7 +754,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
         const SizedBox(height: 14),
         _sectionTitle(
           context,
-          visibleBranches.length == 1 ? 'الموقع' : 'الموقع والفروع',
+          visibleBranches.length == 1 ? jovxL10n.commonLocation : jovxL10n.partnerLocationAndBranches,
           Icons.location_on_outlined,
         ),
         const SizedBox(height: 8),
@@ -763,7 +764,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
     if (_hasReliableOpeningHours) {
       children.addAll([
         const SizedBox(height: 14),
-        _sectionTitle(context, 'ساعات العمل', Icons.schedule_outlined),
+        _sectionTitle(context, jovxL10n.partnerWorkingHours, Icons.schedule_outlined),
         const SizedBox(height: 8),
         _openingHours(context),
       ]);
@@ -771,7 +772,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
     if (_hasSecondaryLinks) {
       children.addAll([
         const SizedBox(height: 14),
-        _sectionTitle(context, 'روابط الشريك', Icons.link_rounded),
+        _sectionTitle(context, jovxL10n.partnerLinks, Icons.link_rounded),
         const SizedBox(height: 6),
         _secondaryLinks(context),
       ]);
@@ -1285,7 +1286,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
         Expanded(
           child: _BottomReachAction(
             icon: Icons.call_outlined,
-            label: 'اتصال',
+            label: jovxL10n.commonCall,
             emphasized: actions.isEmpty,
             onTap: () => _launch(
               context,
@@ -1350,7 +1351,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
       links.add(
         _SecondaryLinkButton(
           icon: Icons.camera_alt_outlined,
-          label: 'إنستغرام',
+          label: jovxL10n.socialInstagram,
           onTap: () => _launchWeb(context, partner.instagramUrl),
         ),
       );
@@ -1360,7 +1361,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
       links.add(
         _SecondaryLinkButton(
           icon: Icons.public_outlined,
-          label: 'فيسبوك',
+          label: jovxL10n.socialFacebook,
           onTap: () => _launchWeb(context, partner.facebookUrl),
         ),
       );
@@ -1370,7 +1371,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
       links.add(
         _SecondaryLinkButton(
           icon: Icons.language_outlined,
-          label: 'الموقع الإلكتروني',
+          label: jovxL10n.socialWebsite,
           onTap: () => _launchWeb(context, partner.websiteUrl),
         ),
       );
@@ -1432,24 +1433,24 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
     final terms = benefit.isNotEmpty
         ? benefit
         : _isOwner
-            ? 'لم تُضف تفاصيل ما يشمله الخصم واستثناءاته بعد.'
-            : 'لم تُضف تفاصيل ما يشمله الخصم واستثناءاته بعد. تأكد من الشريك قبل الشراء.';
+            ? jovxL10n.partnerOfferNoDetails
+            : jovxL10n.partnerOfferNoDetailsConfirm;
     String subtitle(String value) => value.contains('%')
-        ? 'خصم على الفاتورة لأعضاء JOVX'
-        : 'ميزة لأعضاء JOVX';
+        ? jovxL10n.partnerOfferInvoiceDiscountSubtitle
+        : jovxL10n.partnerOfferBenefitSubtitle;
 
     if (partner.offers.isEmpty) {
       final discount = partner.defaultDiscount > 0
           ? partner.defaultDiscount
           : partner.discount;
-      final value = discount > 0 ? '${_discount(discount)}%' : 'ميزة';
+      final value = discount > 0 ? '${_discount(discount)}%' : jovxL10n.partnerOfferBenefit;
       return [
         PartnerOfferCard(
           value: value,
           title: partnerCleanBenefitTitle(
             benefit,
             discount: discount,
-            fallback: 'خصم العضوية',
+            fallback: jovxL10n.partnerOfferMembershipDiscount,
           ),
           subtitle: subtitle(value),
           terms: terms,
@@ -1489,33 +1490,33 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
         fallback: partnerCleanBenefitTitle(
           partner.benefitDescription,
           discount: offer.discount,
-          fallback: 'خصم العضوية',
+          fallback: jovxL10n.partnerOfferMembershipDiscount,
         ),
       ),
       subtitle: subtitle,
       conditions: [
         if (offer.minBillSyp > 0)
           PartnerOfferFact(
-            'الحد الأدنى للفاتورة',
-            '${_money(offer.minBillSyp)} ل.س',
+            jovxL10n.partnerOfferMinimumBill,
+            jovxL10n.commonAmountSyp(_money(offer.minBillSyp)),
           ),
         if (offer.maxDiscountSyp > 0)
           PartnerOfferFact(
-            'الحد الأعلى للتوفير',
-            '${_money(offer.maxDiscountSyp)} ل.س',
+            jovxL10n.partnerOfferMaximumSaving,
+            jovxL10n.commonAmountSyp(_money(offer.maxDiscountSyp)),
           ),
         if (uses != null)
           PartnerOfferFact(
-            'الاستخدام',
-            uses == 1 ? 'مرة لكل عضو' : '$uses مرات لكل عضو',
+            jovxL10n.partnerOfferUsage,
+            uses == 1 ? jovxL10n.partnerOfferOncePerMember : jovxL10n.partnerOfferUsesPerMember(uses),
           ),
-        if (branch.isNotEmpty) PartnerOfferFact('متاح في', branch),
+        if (branch.isNotEmpty) PartnerOfferFact(jovxL10n.partnerOfferAvailableOn, branch),
       ],
       period: [
         if (offer.startsAt != null)
-          PartnerOfferFact('يبدأ في', _date(offer.startsAt!), ltr: true),
+          PartnerOfferFact(jovxL10n.partnerOfferStartsOn, _date(offer.startsAt!), ltr: true),
         if (offer.endsAt != null)
-          PartnerOfferFact('متاح حتى', _date(offer.endsAt!), ltr: true),
+          PartnerOfferFact(jovxL10n.partnerOfferAvailableUntil, _date(offer.endsAt!), ltr: true),
       ],
       terms: terms,
     );
@@ -1542,7 +1543,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
         ? branchName
         : location.isNotEmpty
             ? location.split('—').first.trim()
-            : 'الموقع';
+            : jovxL10n.commonLocation;
     final showLocation = location.isNotEmpty && location != title;
 
     return Container(
@@ -1608,7 +1609,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
           ),
           if (_branchCanNavigate(branch))
             IconButton(
-              tooltip: 'فتح الاتجاهات',
+              tooltip: jovxL10n.partnerOpenDirections,
               onPressed: () => _openDirections(context, branch),
               icon: const Icon(
                 Icons.directions_outlined,
@@ -1651,9 +1652,9 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
                   size: 20,
                 ),
                 const SizedBox(width: 8),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'اليوم',
+                    jovxL10n.commonToday,
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -1679,7 +1680,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
                       borderRadius: BorderRadius.circular(JovxRadii.pill),
                     ),
                     child: Text(
-                      openNow ? 'مفتوح' : 'مغلق',
+                      openNow ? jovxL10n.partnerDayOpen : jovxL10n.partnerDayClosed,
                       style: TextStyle(
                         color: openNow
                             ? JovxColors.emerald
@@ -1806,7 +1807,7 @@ class _PartnerDetailsScreenState extends State<PartnerDetailsScreen> {
   }
 
   void _launchError(BuildContext context) {
-    showJovxSnack(context, 'تعذر فتح الرابط على هذا الجهاز.');
+    showJovxSnack(context, jovxL10n.commonLinkOpenFailed);
   }
 
   Widget _sectionTitle(
@@ -2040,14 +2041,14 @@ const _orderedDays = <String>[
   'sat',
 ];
 
-const _dayLabels = <String, String>{
-  'sun': 'الأحد',
-  'mon': 'الاثنين',
-  'tue': 'الثلاثاء',
-  'wed': 'الأربعاء',
-  'thu': 'الخميس',
-  'fri': 'الجمعة',
-  'sat': 'السبت',
+Map<String, String> get _dayLabels => <String, String>{
+  'sun': jovxL10n.weekdaySunday,
+  'mon': jovxL10n.weekdayMonday,
+  'tue': jovxL10n.weekdayTuesday,
+  'wed': jovxL10n.weekdayWednesday,
+  'thu': jovxL10n.weekdayThursday,
+  'fri': jovxL10n.weekdayFriday,
+  'sat': jovxL10n.weekdaySaturday,
 };
 
 String _dayKey(int weekday) {
@@ -2080,13 +2081,13 @@ bool _hoursRowIsReliable(dynamic raw) {
 }
 
 String _hoursText(Map<String, dynamic> day) {
-  if (day.isEmpty) return 'غير منشور';
-  if (day['closed'] == true) return 'مغلق';
+  if (day.isEmpty) return jovxL10n.partnerHoursNotPublished;
+  if (day['closed'] == true) return jovxL10n.partnerDayClosed;
 
   final open = (day['open'] ?? '').toString().trim();
   final close = (day['close'] ?? '').toString().trim();
 
-  if (open.isEmpty || close.isEmpty) return 'غير منشور';
+  if (open.isEmpty || close.isEmpty) return jovxL10n.partnerHoursNotPublished;
   return '${_clockText(open)} – ${_clockText(close)}';
 }
 
@@ -2097,7 +2098,7 @@ String _clockText(String value) {
   final hour24 = totalMinutes ~/ 60;
   final minute = totalMinutes % 60;
   final hour12 = hour24 % 12 == 0 ? 12 : hour24 % 12;
-  final period = hour24 < 12 ? 'ص' : 'م';
+  final period = hour24 < 12 ? jovxL10n.timeAm : jovxL10n.timePm;
   return '$hour12:${minute.toString().padLeft(2, '0')} $period';
 }
 
@@ -2153,9 +2154,9 @@ String _date(DateTime date) {
 
 String _distanceLabel(double km) {
   if (km < 1) {
-    return '${(km * 1000).round()} م عنك';
+    return jovxL10n.distanceMetersAway((km * 1000).round());
   }
-  return '${km.toStringAsFixed(km < 10 ? 1 : 0)} كم عنك';
+  return jovxL10n.distanceKilometersAway(km.toStringAsFixed(km < 10 ? 1 : 0));
 }
 
 double _distanceBetweenKm(

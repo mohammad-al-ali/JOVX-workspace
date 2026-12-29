@@ -8,6 +8,7 @@ import '../domain/account_models.dart';
 import '../../../core/widgets/jovx_dialogs.dart';
 import '../../../core/design/jovx_spacing.dart';
 import '../../../core/utils/jovx_digits_input.dart';
+import '../../../core/localization/jovx_l10n.dart';
 
 class AccountDeletionScreen extends StatefulWidget {
   const AccountDeletionScreen({super.key});
@@ -41,8 +42,9 @@ class _AccountDeletionScreenState
     super.dispose();
   }
 
-  Future<void> load() async {
-    loading = true;
+  /// [quiet] keeps the page as it is while a pull reads it again.
+  Future<void> load({bool quiet = false}) async {
+    loading = !quiet;
     error = '';
     if (mounted) setState(() {});
 
@@ -51,7 +53,7 @@ class _AccountDeletionScreenState
     } on JovxApiException catch (e) {
       error = accountErrorText(e);
     } catch (_) {
-      error = 'تعذر تحميل حالة طلب الحذف.';
+      error = jovxL10n.deletionStatusLoadFailed;
     } finally {
       loading = false;
       if (mounted) setState(() {});
@@ -64,12 +66,12 @@ class _AccountDeletionScreenState
     final pin = pinController.text.trim();
     if (!understood || !RegExp(r'^\d{6}$').hasMatch(pin)) {
       setState(() {
-        error = 'أدخل رمز PIN من 6 أرقام وفعّل مربع التأكيد.';
+        error = jovxL10n.deletionPinAndConfirmRequired;
       });
       return;
     }
 
-    final approved = await showJovxConfirm(context, title: 'إرسال طلب حذف الحساب؟', body: 'هذا يرسل طلب حذف للإدارة. لن يتم الحذف النهائي فوراً، ويمكن إلغاء الطلب ما دام بحالة «قيد الانتظار».', confirmText: 'إرسال الطلب', cancelText: 'رجوع', icon: Icons.person_remove_outlined, destructive: true);
+    final approved = await showJovxConfirm(context, title: jovxL10n.deletionSubmitTitle, body: jovxL10n.deletionSubmitBody, confirmText: jovxL10n.deletionSubmitConfirm, cancelText: jovxL10n.commonBack, icon: Icons.person_remove_outlined, destructive: true);
 
     if (approved != true) return;
 
@@ -83,7 +85,7 @@ class _AccountDeletionScreenState
     } on JovxApiException catch (e) {
       error = accountErrorText(e);
     } catch (_) {
-      error = 'تعذر إنشاء طلب الحذف.';
+      error = jovxL10n.deletionCreateFailed;
     } finally {
       // The PIN never stays on screen after an attempt.
       if (mounted) pinController.clear();
@@ -95,7 +97,7 @@ class _AccountDeletionScreenState
   Future<void> cancel() async {
     if (busy) return;
 
-    final approved = await showJovxConfirm(context, title: 'إلغاء طلب الحذف؟', body: 'سيبقى حسابك فعالاً ولن يتم حذف البيانات بسبب هذا الطلب.', confirmText: 'إلغاء الطلب', cancelText: 'رجوع');
+    final approved = await showJovxConfirm(context, title: jovxL10n.deletionCancelTitle, body: jovxL10n.deletionCancelBody, confirmText: jovxL10n.deletionCancelConfirm, cancelText: jovxL10n.commonBack);
 
     if (approved != true) return;
 
@@ -109,7 +111,7 @@ class _AccountDeletionScreenState
     } on JovxApiException catch (e) {
       error = accountErrorText(e);
     } catch (_) {
-      error = 'تعذر إلغاء طلب الحذف.';
+      error = jovxL10n.deletionCancelFailed;
     } finally {
       busy = false;
       if (mounted) setState(() {});
@@ -120,33 +122,30 @@ class _AccountDeletionScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: JovxMemberBar(
-        title: 'حذف الحساب والبيانات',
-        actions: [
-          IconButton(
-            tooltip: 'تحديث',
-            onPressed: busy ? null : load,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
+        title: jovxL10n.accountDeleteDataTitle,
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
-              children: [
-                if (error.isNotEmpty) ...[
-                  _errorCard(),
+          : RefreshIndicator(
+              onRefresh: () => load(quiet: true),
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
+                children: [
+                  if (error.isNotEmpty) ...[
+                    _errorCard(),
+                    const SizedBox(height: 12),
+                  ],
+                  _warningCard(context),
                   const SizedBox(height: 12),
+                  _retentionCard(context),
+                  const SizedBox(height: 14),
+                  if (request != null)
+                    _requestCard(context, request!)
+                  else
+                    _requestForm(context),
                 ],
-                _warningCard(context),
-                const SizedBox(height: 12),
-                _retentionCard(context),
-                const SizedBox(height: 14),
-                if (request != null)
-                  _requestCard(context, request!)
-                else
-                  _requestForm(context),
-              ],
+              ),
             ),
     );
   }
@@ -166,19 +165,19 @@ class _AccountDeletionScreenState
               size: 30,
             ),
             const SizedBox(width: 12),
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'هذا إجراء حساس',
+                    jovxL10n.deletionWarningTitle,
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   SizedBox(height: 5),
                   Text(
-                    'بعد تنفيذ الحذف النهائي تُزال بيانات الحساب الشخصية والجلسات والبطاقات والصورة ورسائل الدعم والبيانات الشخصية المرتبطة بالخدمة.',
+                    jovxL10n.deletionWarningBody,
                   ),
                 ],
               ),
@@ -196,19 +195,19 @@ class _AccountDeletionScreenState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'ما الذي قد يبقى؟',
+            Text(
+              jovxL10n.deletionRetentionTitle,
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 6),
-            const Text(
-              'قد تبقى سجلات مالية أو أمنية محدودة بعد نزع الهوية عندما تكون لازمة للتدقيق، تسوية المعاملات أو مكافحة الاحتيال.',
+            Text(
+              jovxL10n.deletionRetentionBody,
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
               onPressed: () => _openPrivacy(context),
               icon: const Icon(Icons.policy_outlined),
-              label: const Text('قراءة سياسة الخصوصية'),
+              label: Text(jovxL10n.deletionReadPrivacy),
             ),
           ],
         ),
@@ -247,21 +246,21 @@ class _AccountDeletionScreenState
             ),
             const SizedBox(height: 16),
             _detailRow(
-              'رقم الطلب',
+              jovxL10n.deletionRequestNumber,
               item.requestRef.isEmpty ? '—' : item.requestRef,
               ltr: true,
             ),
             _detailRow(
-              'تاريخ الطلب',
+              jovxL10n.deletionRequestDate,
               _dateTime(item.requestedAt),
             ),
             _detailRow(
-              'الحالة',
+              jovxL10n.commonStatus,
               _statusLabel(item.status),
             ),
             if (item.isFailed && item.errorCode.isNotEmpty)
               _detailRow(
-                'رمز الخطأ',
+                jovxL10n.deletionErrorCode,
                 item.errorCode,
                 ltr: true,
               ),
@@ -270,11 +269,11 @@ class _AccountDeletionScreenState
               OutlinedButton.icon(
                 onPressed: busy ? null : cancel,
                 icon: const Icon(Icons.undo),
-                label: const Text('إلغاء طلب الحذف'),
+                label: Text(jovxL10n.deletionCancelRequest),
               ),
             if (item.isProcessing)
-              const Text(
-                'بدأت الإدارة معالجة الطلب، لذلك لم يعد قابلاً للإلغاء من التطبيق.',
+              Text(
+                jovxL10n.deletionCannotCancel,
                 textAlign: TextAlign.center,
               ),
             if (item.isFailed)
@@ -287,7 +286,7 @@ class _AccountDeletionScreenState
                         setState(() {});
                       },
                 icon: const Icon(Icons.refresh),
-                label: const Text('إنشاء طلب جديد'),
+                label: Text(jovxL10n.deletionNewRequest),
               ),
           ],
         ),
@@ -302,8 +301,8 @@ class _AccountDeletionScreenState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'طلب حذف الحساب',
+            Text(
+              jovxL10n.deletionRequestTitle,
               style: TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: 18,
@@ -320,8 +319,8 @@ class _AccountDeletionScreenState
                         understood = value == true;
                       });
                     },
-              title: const Text(
-                'أفهم أنني أطلب حذف حسابي والبيانات المرتبطة به.',
+              title: Text(
+                jovxL10n.deletionUnderstand,
               ),
               controlAffinity: ListTileControlAffinity.leading,
             ),
@@ -336,8 +335,8 @@ class _AccountDeletionScreenState
               inputFormatters: [const JovxDigitsInputFormatter()],
               enableSuggestions: false,
               autocorrect: false,
-              decoration: const InputDecoration(
-                labelText: 'رمز PIN الحالي',
+              decoration: InputDecoration(
+                labelText: jovxL10n.deletionCurrentPin,
                 border: OutlineInputBorder(),
                 counterText: '',
               ),
@@ -359,7 +358,7 @@ class _AccountDeletionScreenState
                       ),
                     )
                   : const Icon(Icons.delete_forever_outlined),
-              label: const Text('إرسال طلب الحذف'),
+              label: Text(jovxL10n.deletionSendRequest),
             ),
           ],
         ),
@@ -397,7 +396,7 @@ class _AccountDeletionScreenState
             child: Text(
               value,
               textDirection:
-                  ltr ? TextDirection.ltr : TextDirection.rtl,
+                  ltr ? TextDirection.ltr : jovxTextDirection,
               textAlign: TextAlign.end,
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
@@ -418,28 +417,28 @@ class _AccountDeletionScreenState
 String _statusTitle(String status) {
   switch (status) {
     case 'pending':
-      return 'طلب الحذف مسجل';
+      return jovxL10n.deletionStatusRecorded;
     case 'processing':
-      return 'جاري معالجة طلب الحذف';
+      return jovxL10n.deletionStatusProcessing;
     case 'failed':
-      return 'تعذرت معالجة الطلب';
+      return jovxL10n.deletionStatusProcessFailed;
     default:
-      return 'طلب حذف الحساب';
+      return jovxL10n.deletionRequestTitle;
   }
 }
 
 String _statusLabel(String status) {
   switch (status) {
     case 'pending':
-      return 'قيد الانتظار';
+      return jovxL10n.deletionLabelPending;
     case 'processing':
-      return 'قيد المعالجة';
+      return jovxL10n.deletionLabelProcessing;
     case 'failed':
-      return 'فشل';
+      return jovxL10n.deletionLabelFailed;
     case 'completed':
-      return 'مكتمل';
+      return jovxL10n.commonCompleted;
     case 'cancelled':
-      return 'ملغى';
+      return jovxL10n.deletionLabelCancelled;
     default:
       return status.isEmpty ? '—' : status;
   }

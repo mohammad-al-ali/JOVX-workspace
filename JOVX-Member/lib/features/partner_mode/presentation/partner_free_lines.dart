@@ -1,3 +1,4 @@
+import '../../../core/localization/jovx_l10n.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/design/jovx_colors.dart';
@@ -19,7 +20,7 @@ class PartnerFreeLines extends StatelessWidget {
     final line = await showDialog<PartnerFreeLine>(
       context: context,
       builder: (_) => Directionality(
-        textDirection: TextDirection.rtl,
+        textDirection: jovxTextDirection,
         child: _FreeLineDialog(minimumDiscountPercent: controller.scan.minimumDiscountPercent),
       ),
     );
@@ -66,7 +67,7 @@ class PartnerFreeLines extends StatelessWidget {
         key: const Key('free-add'),
         onPressed: controller.submitting ? null : () => _add(context),
         icon: const Icon(Icons.add),
-        label: const Text(JovxPartnerSalesStrings.addFreeLine),
+        label: Text(JovxPartnerSalesStrings.addFreeLine),
       ),
     ],
   );
@@ -122,7 +123,7 @@ class _FreeLineDialogState extends State<_FreeLineDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text(JovxPartnerSalesStrings.freeTitle),
+    title: Text(JovxPartnerSalesStrings.freeTitle),
     content: SingleChildScrollView(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -167,11 +168,11 @@ class _FreeLineDialogState extends State<_FreeLineDialog> {
       ),
     ),
     actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: const Text(JovxPartnerSalesStrings.back)),
+      TextButton(onPressed: () => Navigator.pop(context), child: Text(JovxPartnerSalesStrings.back)),
       FilledButton(
         key: const Key('free-add-confirm'),
         onPressed: _line == null ? null : () => Navigator.pop(context, _line),
-        child: const Text(JovxPartnerSalesStrings.addLine),
+        child: Text(JovxPartnerSalesStrings.addLine),
       ),
     ],
   );

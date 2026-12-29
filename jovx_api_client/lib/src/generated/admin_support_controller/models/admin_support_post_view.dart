@@ -2,7 +2,7 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
-import '../../member_support_controller/models/support_message_view.dart';
+import '../../partner_support_controller/models/support_message_view.dart';
 import 'admin_support_ticket_view.dart';
 
 part 'admin_support_post_view.freezed.dart';
@@ -33,7 +33,7 @@ class const AdminSupportPostView({
   factory AdminSupportPostView.fromJson(Map<String, Object?> json) =>
       _$AdminSupportPostViewFromJson(json);
 
-  static Object? _extras(Map map, String _) => {
+  static Object? _extras(Map<Object?, Object?> map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,
   };
