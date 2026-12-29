@@ -56,7 +56,7 @@ final class PartnerRegistrationStrings {
   String get doneTitle => 'تم إنشاء الشريك';
   String doneBody(String partner) => 'أصبح «$partner» شريكًا فعّالًا ويمكنه الدخول الآن.';
   String get credentialsTitle => 'بيانات دخول الشريك';
-  String get credentialsNote => 'أرسل هذه البيانات للشريك. سيُجبر على إنشاء PIN دائم عند أول دخول.';
+  String get credentialsNote => 'أرسل هذه البيانات للشريك. سيُجبر على إنشاء رمز سري دائم عند أول دخول.';
   String get credentialsOnce => 'لن يظهر هذا الرمز مرة أخرى. إن ضاع، أعد تعيينه من ملف الشريك.';
   String get credentialPhone => 'الهاتف';
   String get credentialPin => 'الرمز السري المؤقت';

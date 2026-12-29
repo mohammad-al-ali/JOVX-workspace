@@ -133,6 +133,7 @@ class JovxEntryStrings {
   String get memberLogin => _t.entryMemberLogin;
   String get memberLoginHint => _t.entryMemberLoginHint;
   String get identifier => _t.entryIdentifier;
+  String get pin => _t.entryPin;
   String get showPin => _t.entryShowPin;
   String get hidePin => _t.entryHidePin;
   String get forgotPin => _t.entryForgotPin;

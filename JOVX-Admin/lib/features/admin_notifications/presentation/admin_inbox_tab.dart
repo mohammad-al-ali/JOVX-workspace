@@ -123,28 +123,32 @@ class _NoticeRow extends StatelessWidget {
       ),
       title: Text(
         notice.title,
-        maxLines: 1,
+        maxLines: 2,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
           fontWeight: notice.read ? FontWeight.w500 : FontWeight.w800,
         ),
       ),
-      subtitle: Text(
-        notice.body.isEmpty ? _strings.kind(notice.kind) : notice.body,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text(
+            notice.body.isEmpty ? _strings.kind(notice.kind) : notice.body,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
           Text(
             _strings.relativeTime(notice.createdAt.toLocal(), now.toLocal()),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
           ),
+        ],
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
           if (!notice.read) ...[
-            const SizedBox(width: 8),
             Container(
               key: ValueKey('unread-dot-${notice.id}'),
               width: 8,

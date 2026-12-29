@@ -628,7 +628,7 @@ class _MemberPhoneLoginScreenState extends State<_MemberPhoneLoginScreen> {
                       autofillHints: const [AutofillHints.password],
                       onSubmitted: (_) => _login(),
                       decoration: InputDecoration(
-                        labelText: 'PIN',
+                        labelText: text.pin,
                         prefixIcon: const Icon(Icons.lock_outline_rounded),
                         suffixIcon: IconButton(
                           tooltip: obscurePin ? text.showPin : text.hidePin,

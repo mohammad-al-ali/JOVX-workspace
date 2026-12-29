@@ -113,12 +113,16 @@ class SupportTicketTile extends StatelessWidget {
           child: ticket.unreadCount > 0 ? Text('${ticket.unreadCount}') : const Icon(Icons.support_agent),
         ),
         title: Text(ticket.subject, style: const TextStyle(fontWeight: FontWeight.w900)),
-        subtitle: Text(
-          '${_strings.owner(member)} · ${member.number ?? ''}\n'
-          '${dateTimeText(ticket.lastMessageAt)}',
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text([_strings.owner(member), ?member.number].join(' · ')),
+            Text(dateTimeText(ticket.lastMessageAt)),
+            const SizedBox(height: 6),
+            AdminStatusChip(ticket.status.key, label: _strings.status(ticket.status)),
+          ],
         ),
-        isThreeLine: true,
-        trailing: AdminStatusChip(ticket.status.key, label: _strings.status(ticket.status)),
+        trailing: const Icon(Icons.chevron_right),
       ),
     );
   }
