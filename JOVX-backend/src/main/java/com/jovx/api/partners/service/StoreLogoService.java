@@ -164,20 +164,23 @@ public class StoreLogoService {
   // ---- administration ----
 
   /**
-   * Makes the waiting logo the public one and deletes the one it replaces. Approving a store whose last submission
-   * was already approved answers its state again (a retried call); anything else that is not waiting is 409
-   * LOGO_NOT_PENDING. The partner owner is notified.
+   * Makes the waiting logo the public one and deletes the one it replaces. {@code seenUrl} is the waiting logo the
+   * reviewer saw: another one submitted since is 409 LOGO_CHANGED_RELOAD. Approving again after that logo was
+   * approved answers its state again (a retried call); anything else that is not waiting is 409 LOGO_NOT_PENDING.
+   * The partner owner is notified.
    */
-  public StoreLogoView approve(UUID actor, UUID sid, UUID partner, UUID store) {
+  public StoreLogoView approve(UUID actor, UUID sid, UUID partner, UUID store, String seenUrl) {
     record Approved(StoreLogoView view, String replaced) {}
     var result = tx.execute(s -> {
       admin.require(actor, sid, PERMISSION);
       var owner = owner(partner);
       var current = adminState(partner, store);
       if (current.pendingLogoKey() == null) {
-        if ("APPROVED".equals(current.reviewStatus())) return new Approved(view(store, current), null);
+        if ("APPROVED".equals(current.reviewStatus()) && seenUrl.equals(url(current.logoKey())))
+          return new Approved(view(store, current), null);
         throw fail(Kind.CONFLICT, "LOGO_NOT_PENDING");
       }
+      requireSeen(current, seenUrl);
       Instant now = clock.instant();
       repository.setLogoState(store, current.pendingLogoKey(), null, "APPROVED", null, now);
       repository.audit(owner.id(), actor, "STORE_LOGO_APPROVED", now);
@@ -193,9 +196,10 @@ public class StoreLogoService {
   /**
    * Refuses the waiting logo with a reason the partner reads; the approved logo stays and the refused object is
    * deleted. A store whose last submission was already refused with the same reason answers its state again;
-   * anything else that is not waiting is 409 LOGO_NOT_PENDING. The partner owner is notified.
+   * anything else that is not waiting is 409 LOGO_NOT_PENDING, and a logo other than {@code seenUrl} is 409
+   * LOGO_CHANGED_RELOAD. The partner owner is notified.
    */
-  public StoreLogoView reject(UUID actor, UUID sid, UUID partner, UUID store, String reason) {
+  public StoreLogoView reject(UUID actor, UUID sid, UUID partner, UUID store, String reason, String seenUrl) {
     record Rejected(StoreLogoView view, String removed) {}
     String clean = reason == null ? "" : reason.strip();
     if (clean.isEmpty()) throw fail(Kind.INVALID, "REASON_REQUIRED");
@@ -208,6 +212,7 @@ public class StoreLogoService {
           return new Rejected(view(store, current), null);
         throw fail(Kind.CONFLICT, "LOGO_NOT_PENDING");
       }
+      requireSeen(current, seenUrl);
       Instant now = clock.instant();
       repository.setLogoState(store, current.logoKey(), null, "REJECTED", clean, now);
       repository.audit(owner.id(), actor, "STORE_LOGO_REJECTED", now);
@@ -244,6 +249,11 @@ public class StoreLogoService {
   private StoreLogoState adminState(UUID partner, UUID store) {
     if (repository.findOwner(partner).isEmpty()) throw fail(Kind.NOT_FOUND, "PARTNER_NOT_FOUND");
     return state(store, partner);
+  }
+
+  /** A decision applies only to the waiting logo the reviewer saw; each submission has its own address. */
+  private void requireSeen(StoreLogoState current, String seenUrl) {
+    if (!seenUrl.equals(url(current.pendingLogoKey()))) throw fail(Kind.CONFLICT, "LOGO_CHANGED_RELOAD");
   }
 
   private StoreLogoView view(UUID store, StoreLogoState s) {

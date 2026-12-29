@@ -59,6 +59,11 @@ public final class CatalogDtos {
 
   public record ReasonRequest(@NotBlank @Size(max = 500) String reason) {}
 
+  /** {@code expectedVersion}: the {@code version} of the product as the reviewer read it. */
+  public record ProductApprovalRequest(@NotNull Integer expectedVersion) {}
+
+  public record ProductRejectionRequest(@NotBlank @Size(max = 500) String reason, @NotNull Integer expectedVersion) {}
+
   public record CategoryRequest(@NotBlank @Size(max = 100) String name, @NotNull @Min(0) @Max(1000) Integer sortOrder,
       @NotNull Boolean active) {}
 

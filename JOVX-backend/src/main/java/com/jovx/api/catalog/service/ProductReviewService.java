@@ -58,19 +58,22 @@ public class ProductReviewService {
     });
   }
 
-  public ProductView approve(UUID actor, UUID sid, UUID productId) {
-    return decide(actor, sid, productId, ReviewStatus.APPROVED, null, "PRODUCT_APPROVED");
+  /** {@code expectedVersion} is the version the reviewer read: a product changed since is 409, never approved unseen. */
+  public ProductView approve(UUID actor, UUID sid, UUID productId, int expectedVersion) {
+    return decide(actor, sid, productId, ReviewStatus.APPROVED, null, "PRODUCT_APPROVED", expectedVersion);
   }
 
-  public ProductView reject(UUID actor, UUID sid, UUID productId, String reason) {
-    return decide(actor, sid, productId, ReviewStatus.REJECTED, reason, "PRODUCT_REJECTED");
+  public ProductView reject(UUID actor, UUID sid, UUID productId, String reason, int expectedVersion) {
+    return decide(actor, sid, productId, ReviewStatus.REJECTED, reason, "PRODUCT_REJECTED", expectedVersion);
   }
 
+  /** No version: an edit sends the product back to review, so hiding can only ever hit what is approved now. */
   public ProductView hide(UUID actor, UUID sid, UUID productId, String reason) {
-    return decide(actor, sid, productId, ReviewStatus.HIDDEN, reason, "PRODUCT_HIDDEN");
+    return decide(actor, sid, productId, ReviewStatus.HIDDEN, reason, "PRODUCT_HIDDEN", null);
   }
 
-  private ProductView decide(UUID actor, UUID sid, UUID productId, ReviewStatus status, String reason, String action) {
+  private ProductView decide(UUID actor, UUID sid, UUID productId, ReviewStatus status, String reason, String action,
+      Integer expectedVersion) {
     return tx.execute(s -> {
       access.require(actor, sid, PERMISSION);
       var product = repository.lock(productId).orElseThrow(() -> fail(Kind.NOT_FOUND, "PRODUCT_NOT_FOUND"));
@@ -82,6 +85,8 @@ public class ProductReviewService {
         throw fail(Kind.CONFLICT, "PRODUCT_NOT_PENDING");
       if (status == ReviewStatus.HIDDEN && product.reviewStatus() != ReviewStatus.APPROVED)
         throw fail(Kind.CONFLICT, "PRODUCT_NOT_APPROVED");
+      if (expectedVersion != null && product.version() != expectedVersion)
+        throw fail(Kind.CONFLICT, "PRODUCT_CHANGED_RELOAD");
       Instant now = clock.instant();
       repository.review(productId, status, clean, actor, now);
       topDiscounts.changed();

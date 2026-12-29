@@ -32,14 +32,16 @@ public class ProductReviewController {
 
   @PostMapping("/api/v1/admin/catalog/products/{productId}/approve")
   @PreAuthorize(REVIEW)
-  public ProductView approve(JwtAuthenticationToken a, @PathVariable UUID productId) {
-    return review.approve(id(a), sid(a), productId);
+  public ProductView approve(JwtAuthenticationToken a, @PathVariable UUID productId,
+      @Valid @RequestBody ProductApprovalRequest body) {
+    return review.approve(id(a), sid(a), productId, body.expectedVersion());
   }
 
   @PostMapping("/api/v1/admin/catalog/products/{productId}/reject")
   @PreAuthorize(REVIEW)
-  public ProductView reject(JwtAuthenticationToken a, @PathVariable UUID productId, @Valid @RequestBody ReasonRequest body) {
-    return review.reject(id(a), sid(a), productId, body.reason());
+  public ProductView reject(JwtAuthenticationToken a, @PathVariable UUID productId,
+      @Valid @RequestBody ProductRejectionRequest body) {
+    return review.reject(id(a), sid(a), productId, body.reason(), body.expectedVersion());
   }
 
   @PostMapping("/api/v1/admin/catalog/products/{productId}/hide")

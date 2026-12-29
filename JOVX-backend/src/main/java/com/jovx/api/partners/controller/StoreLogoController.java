@@ -1,5 +1,6 @@
 package com.jovx.api.partners.controller;
 
+import com.jovx.api.partners.dto.PartnerDtos.LogoApprovalRequest;
 import com.jovx.api.partners.dto.PartnerDtos.LogoRejectionRequest;
 import com.jovx.api.partners.dto.PartnerDtos.StoreLogoView;
 import com.jovx.api.partners.service.StoreLogoService;
@@ -80,12 +81,14 @@ public class StoreLogoController {
   @PreAuthorize(ADMIN_STORES)
   @Operation(operationId = "approveStoreLogo", summary = "Approve a store's waiting logo",
       description = "SUPER_ADMIN or partner.store.manage. The waiting logo becomes the public one (logoUrl) and the"
-          + " one it replaces is deleted; the partner owner is notified (STORE_LOGO_REVIEWED, by an event handled in the notifications module). Approving again after it"
-          + " was approved answers the same state. Errors: 403; 404 PARTNER_NOT_FOUND or STORE_NOT_FOUND; 409"
-          + " LOGO_NOT_PENDING.")
+          + " one it replaces is deleted; the partner owner is notified (STORE_LOGO_REVIEWED, by an event handled in the notifications module)."
+          + " pendingLogoUrl names the logo the reviewer saw: if the partner sent another since, nothing is approved."
+          + " Approving again after it was approved answers the same state. Errors: 400 INVALID_REQUEST; 403; 404"
+          + " PARTNER_NOT_FOUND or STORE_NOT_FOUND; 409 LOGO_NOT_PENDING or LOGO_CHANGED_RELOAD.")
   @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
-  public StoreLogoView approve(JwtAuthenticationToken actor, @PathVariable UUID partnerId, @PathVariable UUID storeId) {
-    return logos.approve(id(actor), sid(actor), partnerId, storeId);
+  public StoreLogoView approve(JwtAuthenticationToken actor, @PathVariable UUID partnerId, @PathVariable UUID storeId,
+      @Valid @RequestBody LogoApprovalRequest body) {
+    return logos.approve(id(actor), sid(actor), partnerId, storeId, body.pendingLogoUrl());
   }
 
   @PostMapping("/api/v1/admin/partners/{partnerId}/stores/{storeId}/logo/rejection")
@@ -94,12 +97,13 @@ public class StoreLogoController {
       description = "SUPER_ADMIN or partner.store.manage. The reason (required, up to 300 characters) is shown to the"
           + " partner and the owner is notified (STORE_LOGO_REVIEWED). The refused image is deleted; the approved logo"
           + " stays public. Refusing again with the same reason answers the same state. Errors: 400 INVALID_REQUEST or"
-          + " REASON_REQUIRED; 403; 404 PARTNER_NOT_FOUND or STORE_NOT_FOUND; 409 LOGO_NOT_PENDING.")
+          + " REASON_REQUIRED; 403; 404 PARTNER_NOT_FOUND or STORE_NOT_FOUND; 409 LOGO_NOT_PENDING or"
+          + " LOGO_CHANGED_RELOAD (the partner sent another logo than pendingLogoUrl).")
   @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
   public StoreLogoView reject(
       JwtAuthenticationToken actor, @PathVariable UUID partnerId, @PathVariable UUID storeId,
       @Valid @RequestBody LogoRejectionRequest body) {
-    return logos.reject(id(actor), sid(actor), partnerId, storeId, body.reason());
+    return logos.reject(id(actor), sid(actor), partnerId, storeId, body.reason(), body.pendingLogoUrl());
   }
 
   private static UUID id(JwtAuthenticationToken a) {

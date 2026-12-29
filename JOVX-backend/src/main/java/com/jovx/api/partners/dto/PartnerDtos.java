@@ -213,8 +213,12 @@ public final class PartnerDtos {
       @Schema(allowableValues = {"NONE", "PENDING", "APPROVED", "REJECTED"}) String logoReviewStatus,
       @Schema(types = {"string", "null"}) String logoReviewReason) {}
 
-  /** Why a pending logo is refused; shown to the partner. */
-  public record LogoRejectionRequest(@NotBlank @Size(max = 300) String reason) {}
+  /** {@code pendingLogoUrl}: the waiting logo the reviewer saw, as the store read returned it. */
+  public record LogoApprovalRequest(@NotBlank @Size(max = 1000) String pendingLogoUrl) {}
+
+  /** Why a pending logo is refused (shown to the partner), and which waiting logo the reviewer saw. */
+  public record LogoRejectionRequest(
+      @NotBlank @Size(max = 300) String reason, @NotBlank @Size(max = 1000) String pendingLogoUrl) {}
 
   public record StoreCreatedResponse(UUID storeId, String status) {}
 
