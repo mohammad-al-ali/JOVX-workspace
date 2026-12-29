@@ -15,15 +15,21 @@ import 'package:jovx_admin_flutter/features/partners_list/partners_list_provider
 import 'package:jovx_admin_flutter/features/product_review/product_review_providers.dart';
 import 'package:jovx_admin_flutter/features/store_categories/domain/store_categories.dart';
 import 'package:jovx_admin_flutter/features/store_categories/presentation/store_categories_screen.dart';
-import 'package:jovx_admin_flutter/features/store_categories/presentation/store_categories_strings.dart';
 import 'package:jovx_admin_flutter/features/store/store_admin_screen.dart';
 import 'package:jovx_admin_flutter/features/store/jovx_product_editor_screen.dart';
 import 'package:jovx_admin_flutter/features/grocery/grocery_admin_screen.dart';
 import 'package:jovx_admin_flutter/widgets/admin_catalog_browser.dart';
 import 'package:jovx_admin_flutter/features/support/support_providers.dart';
-import 'admin_membership_phase2_test.dart';
+import 'package:jovx_admin_flutter/data/admin_repository.dart';
 import 'features/support/support_fakes.dart';
 import 'support/fake_product_review.dart';
+
+/// The legacy repository: the screens under test never ask it.
+class MemberWorkspaceFixture implements AdminRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw StateError('Unexpected ${invocation.memberName}');
+}
 
 /// The Spring partners list, recording its calls in the fixture's `calls`.
 class CommerceWorkspaceFixture extends MemberWorkspaceFixture implements PartnersListRepository {
@@ -248,9 +254,10 @@ void main() {
     expect(catalogSearchText('إِبْرِيق ١٢'), 'ابريق 12');
     expect(catalogSearchText(' TEA-۱۲ '), 'tea-12');
   });
-  testWidgets('hub loads only selected scope and refreshes it', (tester) async {
+  testWidgets('hub opens on the partners and a refresh reads them again', (
+    tester,
+  ) async {
     final repo = CommerceWorkspaceFixture();
-    final categories = CountingCategories();
     final key = GlobalKey<CommerceHubScreenState>();
     await showWorkspace(
       tester,
@@ -260,26 +267,11 @@ void main() {
         capabilities: AdminCapabilities.forRole('admin'),
         onOpenDestination: (_) async {},
       ),
-      categories: categories,
     );
     expect(repo.calls, ['partners:::1']);
-    expect(categories.reads, 0);
-    // The section chips scroll sideways; this one may start off screen.
-    await tester.ensureVisible(find.text(StoreCategoriesStrings.tab));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(StoreCategoriesStrings.tab));
-    await tester.pumpAndSettle();
-    expect(categories.reads, 1);
     await key.currentState!.refresh();
     await tester.pumpAndSettle();
-    expect(categories.reads, 2);
-    // Only the shown section is read again, and nothing hidden is offered.
-    expect(repo.calls, ['partners:::1']);
-    expect(find.text('دكان الحارة'), findsNothing);
-    expect(
-      find.text('المتجر العام'),
-      AdminFeatureVisibility.generalStore ? findsOneWidget : findsNothing,
-    );
+    expect(repo.calls, ['partners:::1', 'partners:::1']);
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets('hub loads the general store only when selected', (tester) async {
@@ -369,7 +361,9 @@ void main() {
       repo.failPartners = false;
       await tester.tap(find.text('إعادة المحاولة'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('بانتظار التفعيل').first);
+      await tester.tap(find.byKey(const Key('search-filter')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('partner-filter-pending')));
       await tester.pumpAndSettle();
       expect(repo.calls.last, 'partners::pending:1');
     },

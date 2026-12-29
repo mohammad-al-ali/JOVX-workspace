@@ -201,7 +201,9 @@ void main() {
     expect(ratings.calls, ['list partner=r1 status=null offset=0 limit=30']);
 
     // The status filter keeps the partner.
-    await tester.tap(find.widgetWithText(ChoiceChip, 'مخفية'));
+    await tester.tap(find.byKey(const Key('search-filter')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rating-filter-hidden')));
     await tester.pumpAndSettle();
     expect(ratings.calls.last, 'list partner=r1 status=hidden offset=0 limit=30');
     expect(find.text('تقييمات متجر جوفكس'), findsOneWidget);

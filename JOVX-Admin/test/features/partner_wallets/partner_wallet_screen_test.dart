@@ -101,7 +101,8 @@ void main() {
     ) async {
       await showWalletScreen(tester, wallets, _screen);
       wallets.readFailsWith = PartnerWalletFailure.network;
-      await tester.tap(find.byTooltip('تحديث'));
+      // Pulling the page down reads the wallet again.
+      tester.state<RefreshIndicatorState>(find.byType(RefreshIndicator)).show();
       await tester.pumpAndSettle();
       expect(textOf(tester, 'wallet-balance'), '12,000 نقطة');
       expect(find.textContaining('المعروض آخر بيانات محمّلة'), findsOneWidget);

@@ -5,6 +5,7 @@ import 'package:jovx_image_upload/testing.dart';
 import 'package:jovx_admin_flutter/features/points_store/domain/points_store.dart';
 import 'package:jovx_admin_flutter/features/points_store/presentation/points_store_providers.dart';
 import 'package:jovx_admin_flutter/features/points_store/presentation/points_store_screen.dart';
+import 'package:jovx_admin_flutter/features/points_store/presentation/product_editor_screen.dart';
 
 import 'points_store_fakes.dart';
 
@@ -41,6 +42,50 @@ Future<void> pump(
   await tester.pumpAndSettle();
 }
 
+/// A new product is opened from the shell's «+»: the editor on its own.
+Future<void> pumpEditor(
+  WidgetTester tester,
+  FakePointsStore repository,
+  String picture,
+) async {
+  tester.view.physicalSize = const Size(420, 900);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push<RewardProduct>(
+                MaterialPageRoute(
+                  builder: (_) => ProductEditorScreen(
+                    repository: repository,
+                    pickImage: () async => picture,
+                  ),
+                ),
+              ),
+              child: const Text('new'),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('new'));
+  await tester.pumpAndSettle();
+}
+
+/// Picks a status from the sheet behind the sliders button.
+Future<void> statusFilter(WidgetTester tester, String name) async {
+  await tester.tap(find.byKey(const Key('search-filter')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(Key('reward-filter-$name')));
+  await tester.pumpAndSettle();
+}
+
 Future<void> section(WidgetTester tester, String name) async {
   final chip = find.byKey(Key('points-store-section-$name'));
   await tester.ensureVisible(chip);
@@ -50,9 +95,9 @@ Future<void> section(WidgetTester tester, String name) async {
 
 void main() {
   group('sections follow the permissions', () {
-    testWidgets('manage and hand-over show the four sections', (tester) async {
+    testWidgets('manage and hand-over show the three sections', (tester) async {
       await pump(tester, FakePointsStore());
-      for (final label in ['المنتجات', 'الحجوزات', 'التسليم', 'سجل العمليات']) {
+      for (final label in ['المنتجات', 'الحجوزات', 'التسليم']) {
         expect(find.text(label), findsOneWidget);
       }
     });
@@ -60,14 +105,13 @@ void main() {
     testWidgets('manage alone has no hand-over', (tester) async {
       await pump(tester, FakePointsStore(), canHandover: false);
       expect(find.text('التسليم'), findsNothing);
-      expect(find.text('سجل العمليات'), findsOneWidget);
+      expect(find.text('الحجوزات'), findsOneWidget);
     });
 
     testWidgets('hand-over alone shows only the hand-over', (tester) async {
       await pump(tester, FakePointsStore(), canManage: false);
       expect(find.text('المنتجات'), findsNothing);
       expect(find.text('الحجوزات'), findsNothing);
-      expect(find.text('سجل العمليات'), findsNothing);
       expect(find.byKey(const Key('reward-handover-scan')), findsOneWidget);
     });
 
@@ -92,8 +136,6 @@ void main() {
       expect(find.text('سماعة'), findsOneWidget);
       expect(find.text('قبعة'), findsOneWidget);
       expect(find.text('نفد المخزون'), findsOneWidget);
-      expect(find.text('ظاهر للأعضاء'), findsOneWidget);
-      expect(find.text('بلا صورة'), findsWidgets);
       expect(tester.takeException(), isNull);
     });
 
@@ -117,12 +159,10 @@ void main() {
       expect(find.text('مخفي'), findsOneWidget);
     });
 
-    testWidgets('adds a product with 3 months by default and a picture', (tester) async {
+    testWidgets('a new product starts at 3 months and takes a picture', (tester) async {
       final repository = FakePointsStore();
       final picture = createTestPicture('gift.png').path;
-      await pump(tester, repository, picked: picture);
-      await tester.tap(find.byKey(const Key('reward-product-add')));
-      await tester.pumpAndSettle();
+      await pumpEditor(tester, repository, picture);
       expect(
         tester.widget<TextFormField>(find.byKey(const Key('reward-editor-months'))).controller!.text,
         '3',
@@ -140,6 +180,8 @@ void main() {
       await tester.pump();
       // A filled field drops its error without another save attempt.
       expect(find.text('هذا الحقل مطلوب.'), findsNothing);
+      await tester.ensureVisible(find.byKey(const Key('reward-editor-pick-image')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('reward-editor-pick-image')));
       await tester.pumpAndSettle();
       // Nothing is taken before the preview is confirmed.
@@ -152,7 +194,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(repository.calls, contains('create سماعة 3 true'));
       expect(repository.calls, contains('image new-0 $picture'));
-      expect(find.text('سماعة'), findsOneWidget);
       expect(find.text('أُضيف المنتج.'), findsOneWidget);
     });
 
@@ -230,23 +271,20 @@ void main() {
         ],
       );
       await pump(tester, repository);
-      await section(tester, 'log');
+      await section(tester, 'reservations');
+      await statusFilter(tester, 'all');
       expect(find.byKey(const Key('reward-reservation-r1')), findsOneWidget);
       expect(find.byKey(const Key('reward-reservation-r2')), findsOneWidget);
       expect(find.text('السبب: نفد المخزون'), findsOneWidget);
 
-      await tester.ensureVisible(find.byKey(const Key('reward-filter-cancelled')));
-      await tester.tap(find.byKey(const Key('reward-filter-cancelled')));
-      await tester.pumpAndSettle();
+      await statusFilter(tester, 'cancelled');
       expect(find.byKey(const Key('reward-reservation-r1')), findsNothing);
       expect(find.byKey(const Key('reward-reservation-r2')), findsOneWidget);
       expect(repository.calls.last, 'reservations cancelled  0');
 
-      await tester.ensureVisible(find.byKey(const Key('reward-filter-all')));
-      await tester.tap(find.byKey(const Key('reward-filter-all')));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('reward-search')), 'سارة');
-      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await statusFilter(tester, 'all');
+      await tester.enterText(find.byType(TextField), 'سارة');
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
       expect(repository.calls.last, 'reservations null سارة 0');
     });
@@ -255,7 +293,8 @@ void main() {
       final repository = FakePointsStore()
         ..refuseListing = PointsStoreFailure.network;
       await pump(tester, repository);
-      await section(tester, 'log');
+      await section(tester, 'reservations');
+      await statusFilter(tester, 'all');
       expect(find.byKey(const Key('points-store-retry')), findsOneWidget);
       repository.refuseListing = null;
       await tester.tap(find.byKey(const Key('points-store-retry')));

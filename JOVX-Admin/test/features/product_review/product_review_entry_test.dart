@@ -13,7 +13,7 @@ void main() {
   const entry = Key('open-product-review');
 
   Future<void> openReviews(WidgetTester tester) async {
-    await tester.tap(find.byKey(const Key('partner-tools-reviews')));
+    await tester.tap(find.byKey(const Key('search-tools')));
     await tester.pumpAndSettle();
   }
 

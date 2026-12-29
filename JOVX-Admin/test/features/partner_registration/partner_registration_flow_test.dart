@@ -121,7 +121,9 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await showWorkspace(tester, PartnersScreen(repository: CommerceWorkspaceFixture(), registration: registration));
-      await tester.tap(find.text('إضافة شريك'));
+      await tester.tap(find.byKey(const Key('search-tools')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('partner-add')));
       await tester.pumpAndSettle();
     }
 
@@ -171,7 +173,7 @@ void main() {
       await submit(tester);
       await tester.tap(find.text('تم'));
       await tester.pumpAndSettle();
-      expect(find.text('قائمة الشركاء'), findsOneWidget);
+      expect(find.byType(PartnersScreen), findsOneWidget);
       expect(list.calls.length, readsBefore + 1);
       expect(find.textContaining('تم إنشاء الشريك "مخبز الأمل"'), findsOneWidget);
     });

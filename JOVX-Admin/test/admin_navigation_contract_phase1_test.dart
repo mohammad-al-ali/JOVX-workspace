@@ -247,12 +247,12 @@ void main() {
         .tabs
         .map((tab) => tab.label)
         .toList();
-    expect(labels, ['الرئيسية', 'الأعضاء', 'السجلات']);
-    expect(labels, isNot(contains('الشركاء والمتجر')));
+    expect(labels, ['الرئيسية', 'الأعضاء']);
+    expect(labels, isNot(contains('الشركاء')));
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('admin shell has four tabs, without a rewards tab', (
+  testWidgets('admin shell has four tabs, records on the account page', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -275,7 +275,7 @@ void main() {
         .tabs
         .map((tab) => tab.label)
         .toList();
-    expect(labels, ['الرئيسية', 'الأعضاء', 'الشركاء والمتجر', 'السجلات']);
+    expect(labels, ['الرئيسية', 'الأعضاء', 'الشركاء', 'متجر النقاط']);
     await tester.pumpWidget(const SizedBox());
   });
 }

@@ -56,10 +56,12 @@ void main() {
     expect(find.textContaining('14/12 · 0'), findsOneWidget);
   });
 
-  testWidgets('the cancelled chip narrows the list only', (tester) async {
+  testWidgets('the cancelled filter narrows the list only', (tester) async {
     final repository = FakePartnerHome(recent: [_sale(1), _sale(2, cancelled: true)]);
     await _open(tester, repository);
 
+    await tester.tap(find.byKey(const Key('partner-stats-filter')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('partner-stats-status-cancelled')));
     await tester.pumpAndSettle();
 
@@ -71,6 +73,8 @@ void main() {
 
   testWidgets('a filter that matches nothing says so', (tester) async {
     await _open(tester, FakePartnerHome(recent: [_sale(1)]));
+    await tester.tap(find.byKey(const Key('partner-stats-filter')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('partner-stats-status-cancelled')));
     await tester.pumpAndSettle();
     expect(find.text(JovxPartnerHomeStrings.noMatch), findsOneWidget);
