@@ -219,6 +219,20 @@ void main() {
     );
   });
 
+  test('resetPin puts the new PIN; a refusal is told apart', () async {
+    server.respond = (_) => ResponseBody.fromString('', 204);
+    await repository.resetPin(_memberId, '482915');
+    expect(server.requests.single, 'PUT /api/v1/admin/members/$_memberId/pin');
+
+    for (final (code, status, reason) in [
+      ('PIN_TOO_WEAK', 400, MemberDirectoryFailure.pinTooWeak),
+      ('MEMBER_NOT_CLAIMED', 409, MemberDirectoryFailure.memberNotClaimed),
+    ]) {
+      server.respond = (_) => _error(status, code);
+      expect(await failureOf(() => repository.resetPin(_memberId, '482915')), reason);
+    }
+  });
+
   test('the server codes and transport failures are told apart', () async {
     server.respond = (_) => _error(404, 'MEMBER_NOT_FOUND');
     expect(

@@ -3,15 +3,16 @@ import '../domain/renewal_contact.dart';
 /// Arabic texts of the renewal number screen. Admin is Arabic-only and has
 /// no localization layer, so the feature keeps its texts here.
 abstract final class RenewalContactStrings {
-  static const title = 'رقم واتساب تجديد العضوية';
-  static const subtitle = 'يتواصل معه العضو عند الضغط على زر التجديد';
+  static const title = 'رقم واتساب الإدارة';
+  static const subtitle = 'يفتحه «احصل على البطاقة» وتجديد العضوية';
   static const explanation =
       'عندما يضغط العضو على زر التجديد يُسجَّل طلبه ثم يُفتح واتساب برسالة جاهزة إلى هذا الرقم. '
-      'بدون رقم يُخفى زر التجديد في تطبيق العضو.';
+      'وهو نفس الرقم الذي يفتحه زر «احصل على البطاقة» للزائر وفرد العائلة. '
+      'بدون رقم لا يستطيع أحد طلب بطاقة أو تجديد عضويته من التطبيق.';
   static const field = 'رقم الواتساب بالصيغة الدولية';
   static const hint = '+963 9XX XXX XXX';
   static const current = 'الرقم الحالي';
-  static const none = 'لا يوجد رقم: زر التجديد مخفي عند الأعضاء.';
+  static const none = 'لا يوجد رقم: طلب البطاقة والتجديد متوقفان في تطبيق العضو.';
   static const save = 'حفظ';
   static const clear = 'حذف الرقم';
   static const saved = 'حُفظ الرقم.';

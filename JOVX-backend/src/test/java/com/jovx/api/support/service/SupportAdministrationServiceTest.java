@@ -9,9 +9,12 @@ import static org.mockito.Mockito.*;
 import com.jovx.api.common.DomainException;
 import com.jovx.api.membership.api.MemberRecords;
 import com.jovx.api.notifications.api.Notifier;
+import com.jovx.api.partners.api.PartnerLookup;
+import com.jovx.api.partners.api.PartnerTier;
 import com.jovx.api.security.api.AccountDirectory;
 import com.jovx.api.security.api.AdministrationAccess;
 import com.jovx.api.security.api.ErasedAccounts;
+import com.jovx.api.support.dto.SupportDtos.CustomerType;
 import com.jovx.api.support.dto.SupportDtos.ReplyRequest;
 import com.jovx.api.support.model.SupportModels.*;
 import com.jovx.api.support.repository.SupportRepository;
@@ -32,10 +35,11 @@ class SupportAdministrationServiceTest {
   private final AccountDirectory directory = mock(AccountDirectory.class);
   private final MemberRecords members = mock(MemberRecords.class);
   private final ErasedAccounts erased = mock(ErasedAccounts.class);
+  private final PartnerLookup partners = mock(PartnerLookup.class);
   private final Notifier notifier = mock(Notifier.class);
   private final PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
   private final SupportAdministrationService service = new SupportAdministrationService(repository, access, directory,
-      members, erased, notifier, new TransactionTemplate(transactions), Clock.fixed(NOW, ZoneOffset.UTC));
+      members, partners, erased, notifier, new TransactionTemplate(transactions), Clock.fixed(NOW, ZoneOffset.UTC));
   private final UUID admin = UUID.randomUUID();
   private final UUID session = UUID.randomUUID();
   private final UUID member = UUID.randomUUID();
@@ -260,6 +264,26 @@ class SupportAdministrationServiceTest {
         () -> service.reopen(admin, session, open.id())))
       assertThrows(IllegalStateException.class, call);
     verifyNoInteractions(repository, members, notifier, directory);
+  }
+
+  @Test
+  void aPartnersTicketNamesThePartnerAndIsAnsweredLikeAMembers() {
+    UUID owner = UUID.randomUUID();
+    var ticket = Ticket.opened(UUID.randomUUID(), owner, "Wallet", EARLIER);
+    stored(ticket);
+    when(members.memberNumbers(any())).thenReturn(Map.of());
+    when(partners.ownedBy(owner)).thenReturn(Optional.of(new PartnerLookup.PartnerRef(UUID.randomUUID(), "ACTIVE",
+        "Shop", java.math.BigDecimal.TEN, PartnerTier.REGULAR, null)));
+    when(directory.summaries(any())).thenReturn(Map.of(owner,
+        new AccountDirectory.AccountSummary(owner, "Owner", "+12025550101", "ACTIVE", NOW)));
+
+    var posted = service.reply(admin, session, ticket.id(), answer).ticket();
+
+    assertEquals(CustomerType.PARTNER, posted.customerType());
+    assertEquals("Shop", posted.memberName());
+    assertEquals("+12025550101", posted.memberPhone());
+    assertNull(posted.memberNumber());
+    verify(notifier).notify(eq(owner), eq(Notifier.SUPPORT_REPLY), any(), any(), any(), eq(NOW));
   }
 
   @Test

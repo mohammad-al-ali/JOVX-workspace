@@ -193,7 +193,7 @@ void main() {
       await openForm(tester, registration);
       await fill(tester);
       await tester.enterText(find.widgetWithText(TextField, 'الخصم الافتراضي'), '٧٫٥');
-      await tester.enterText(find.widgetWithText(TextField, 'PIN مؤقت من 6 أرقام'), '٢٧٤٩٥١');
+      await tester.enterText(find.widgetWithText(TextField, 'رمز سري مؤقت من 6 أرقام'), '٢٧٤٩٥١');
       await submit(tester);
       expect(registration.sent!.discountPercent, 7.5);
       expect(registration.sent!.pin, '274951');
@@ -203,10 +203,10 @@ void main() {
       final registration = _FakeRegistration();
       await openForm(tester, registration);
       await fill(tester);
-      await tester.enterText(find.widgetWithText(TextField, 'PIN مؤقت من 6 أرقام'), '111111');
+      await tester.enterText(find.widgetWithText(TextField, 'رمز سري مؤقت من 6 أرقام'), '111111');
       await submit(tester);
       expect(registration.calls, isEmpty);
-      expect(find.text('اختر PIN مؤقت أقوى وتجنب الأرقام المتكررة أو المتسلسلة.'), findsOneWidget);
+      expect(find.text('اختر رمزًا سريًا مؤقتًا أقوى وتجنب الأرقام المتكررة أو المتسلسلة.'), findsOneWidget);
     });
 
     testWidgets('the optional WhatsApp contact phone is labelled and sent as typed', (tester) async {

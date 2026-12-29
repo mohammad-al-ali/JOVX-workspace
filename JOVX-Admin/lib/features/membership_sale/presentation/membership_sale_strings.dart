@@ -41,7 +41,7 @@ final class MembershipSaleStrings {
       _ => '$n شهرًا',
     };
     // The price is isolated: without it "SYP · 12" reads as one left-to-right run.
-    return '${plan.name} · \u2068${plan.priceAmount} ${plan.currency}\u2069 · $months';
+    return '${plan.name} · \u2068${plan.priceAmount} ${plan.currency == 'SYP' ? 'ل.س' : plan.currency}\u2069 · $months';
   }
 
   String date(DateTime moment) {

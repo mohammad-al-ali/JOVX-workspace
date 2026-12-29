@@ -37,6 +37,11 @@ import 'partner_stats_screen.dart';
 import 'partner_store_hub.dart';
 import 'partner_account_pages.dart';
 import '../../../core/localization/jovx_language_tile.dart';
+import '../../../core/localization/jovx_locale.dart';
+import '../../account/data/api_member_pin_repository.dart';
+import '../../account/presentation/change_pin_screen.dart';
+import '../../support/data/support_repository.dart';
+import '../../support/presentation/support_screen.dart';
 import '../../../core/design/jovx_colors.dart';
 import 'partner_contact_phone_controller.dart';
 import '../data/api_partner_contact_phone_repository.dart';
@@ -179,6 +184,39 @@ class _PartnerShellState extends State<PartnerShell> {
         .then((_) => controller.dispose());
   }
 
+  void _openChangePin() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => Directionality(
+        textDirection: jovxTextDirection,
+        child: ChangePinScreen(
+          // The recovery code is the card holder's; administration resets a partner's PIN.
+          identifier: '',
+          allowRecovery: false,
+          repository: ApiMemberPinRepository(api: appContainer.read(partnerJovxApiProvider)),
+          onPinChanged: _leaveEndedSession,
+        ),
+      ),
+    ),
+  );
+
+  /// The server ended every session with the old PIN: forget this one and go to sign-in.
+  Future<void> _leaveEndedSession() async {
+    PartnerPushRegistration.instance.detach();
+    try {
+      await _repository.logout();
+    } catch (_) {}
+    if (mounted) CustomerHomeNavigation.goLogin(context);
+  }
+
+  void _openSupport() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => Directionality(
+        textDirection: jovxTextDirection,
+        child: SupportScreen(repository: SupportRepository.partner()),
+      ),
+    ),
+  );
+
   void _openRatings() => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => PartnerOwnRatingsScreen(
@@ -205,7 +243,7 @@ class _PartnerShellState extends State<PartnerShell> {
         builder: (_) => Directionality(
           textDirection: jovxTextDirection,
           child: PartnerAccountScreen(
-            languageTile: widget.appController == null
+            languageTile: widget.appController == null || !jovxOffersLanguageChoice
                 ? null
                 : JovxLanguageTile(
                     controller: widget.appController!,
@@ -219,6 +257,8 @@ class _PartnerShellState extends State<PartnerShell> {
             onOpenContactPhone: _openContactPhone,
             onOpenRatings: _openRatings,
             onOpenEmployees: _openEmployees,
+            onChangePin: _openChangePin,
+            onOpenSupport: _openSupport,
           ),
         ),
       ),

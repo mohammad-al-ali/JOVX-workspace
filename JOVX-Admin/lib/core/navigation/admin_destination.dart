@@ -21,6 +21,8 @@ enum AdminDestinationId {
   members,
   membershipRenewals,
   partners,
+  walletTopups,
+  walletRefunds,
   storeProducts,
   storeReview,
   storeInventory,
@@ -172,6 +174,8 @@ class AdminRouteIntent {
     'cards': AdminDestinationId.members,
     'membership_renewals': AdminDestinationId.membershipRenewals,
     'partners': AdminDestinationId.partners,
+    'wallet_topups': AdminDestinationId.walletTopups,
+    'wallet_refunds': AdminDestinationId.walletRefunds,
     'store_products': AdminDestinationId.storeProducts,
     'store_review': AdminDestinationId.storeReview,
     'store_inventory': AdminDestinationId.storeInventory,
@@ -214,6 +218,8 @@ class AdminDestinationRegistry {
       AdminDestinationId.membershipRenewals => AdminRootSection.members,
       AdminDestinationId.commerceHub ||
       AdminDestinationId.partners ||
+      AdminDestinationId.walletTopups ||
+      AdminDestinationId.walletRefunds ||
       AdminDestinationId.groceryProducts ||
       AdminDestinationId.groceryInventory ||
       AdminDestinationId.groceryManagement ||
@@ -298,7 +304,9 @@ class AdminDestinationRegistry {
       AdminDestinationId.supportClosed => AdminCapability.supportOperations,
       AdminDestinationId.members => AdminCapability.membersRead,
       AdminDestinationId.membershipRenewals => AdminCapability.membershipReview,
-      AdminDestinationId.partners => AdminCapability.partners,
+      AdminDestinationId.partners ||
+      AdminDestinationId.walletTopups ||
+      AdminDestinationId.walletRefunds => AdminCapability.partners,
       AdminDestinationId.storeProducts ||
       AdminDestinationId.storeReview ||
       AdminDestinationId.storeInventory => AdminCapability.storeCatalog,
@@ -327,11 +335,13 @@ class AdminDestinationRegistry {
       AdminDestinationId.groceryManagement => 'إعدادات دكان الحارة',
       AdminDestinationId.supportAll => 'خدمة العملاء',
       AdminDestinationId.supportWaiting => 'بانتظار الدعم',
-      AdminDestinationId.supportWaitingMember => 'بانتظار العضو',
+      AdminDestinationId.supportWaitingMember => 'بانتظار رد العميل',
       AdminDestinationId.supportClosed => 'رسائل الدعم المغلقة',
       AdminDestinationId.members => 'الأعضاء',
       AdminDestinationId.membershipRenewals => 'طلبات التجديد',
       AdminDestinationId.partners => 'الشركاء',
+      AdminDestinationId.walletTopups => 'طلبات شحن المحافظ',
+      AdminDestinationId.walletRefunds => 'طلبات استرجاع النقاط',
       AdminDestinationId.storeProducts => 'كتالوج المتجر',
       AdminDestinationId.storeReview => 'مراجعة منتجات الشركاء',
       AdminDestinationId.storeInventory => 'مخزون المتجر',

@@ -13,6 +13,14 @@ class _Sessions extends SessionStore {
   Future<StoredSession?> readMember() async => StoredSession(accessToken: 'a', refreshToken: 'r');
 }
 
+class _PartnerSessions extends SessionStore {
+  @override
+  Future<StoredSession?> readMember() async => null;
+
+  @override
+  Future<StoredSession?> readPartner() async => StoredSession(accessToken: 'p', refreshToken: 'r');
+}
+
 class _Server implements HttpClientAdapter {
   _Server(this.respond);
   final ResponseBody Function(RequestOptions) respond;
@@ -111,6 +119,22 @@ void main() {
     expect(requestId(1), requestId(0));
     expect(requestId(2), isNot(requestId(1)));
     expect(requestId(0), matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')));
+  });
+
+  test('the partner reads and answers his own conversations, with no member session', () async {
+    final server = _Server((o) => o.method == 'GET'
+        ? _json(200, [_ticket()])
+        : _json(200, {'ticket': _ticket('WAITING_SUPPORT'), 'message': _message('m3', 'MEMBER')}));
+    final dio = Dio(BaseOptions(baseUrl: 'http://test'))..httpClientAdapter = server;
+    final support = SupportRepository.partner(sessions: _PartnerSessions(), partnerApi: spring.JovxApi(dio));
+
+    expect((await support.list()).single.id, 't1');
+    await support.send(ticketId: 't1', body: 'hello');
+
+    expect(server.calls.map((c) => c.path), [
+      '/api/v1/partner/support/tickets',
+      startsWith('/api/v1/partner/support/tickets/t1/'),
+    ]);
   });
 
   test('a refusal surfaces the server code', () async {

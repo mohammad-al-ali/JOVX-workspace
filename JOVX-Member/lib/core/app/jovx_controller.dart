@@ -293,7 +293,9 @@ class JovxController extends ChangeNotifier {
       // Arabic until the member picks a language in the app; the phone's own
       // language is not used (owner decision 2026-12-06).
       final savedLanguage = preferences.getString('jovx_app_language');
-      languageNotifier.value = JovxLanguageCodec.fromCode(savedLanguage ?? 'ar');
+      final language = JovxLanguageCodec.fromCode(savedLanguage ?? 'ar');
+      // A language picked before it was withdrawn falls back to Arabic; the choice stays saved.
+      languageNotifier.value = jovxOfferedLanguages.contains(language) ? language : JovxAppLanguage.ar;
       onboardingCompleted =
           preferences.getBool('jovx_onboarding_completed_v1') ?? false;
       final savedAssistant = preferences.getString('jovx_personal_assistant_v1');
@@ -615,6 +617,16 @@ class JovxController extends ChangeNotifier {
         await auth.familyLogin(phone: phone, pin: pin);
         return SignedInAccount.member;
       }, family: true);
+
+  /// A partner session was stored by the partner's own sign-in screen: the partner area
+  /// opens as after the shared sign-in, and ends with the session the same way.
+  void openPartnerArea() {
+    _partnerSessionAvailable = true;
+    guest = false;
+    _notifyAppGate();
+    notifyListeners();
+    if (_signedOutPending) unawaited(_forgetSignedOutPending());
+  }
 
   Future<bool> _signIn(Future<SignedInAccount> Function() signIn, {required bool family}) async {
     busy = true;

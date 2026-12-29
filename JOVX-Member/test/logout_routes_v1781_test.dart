@@ -59,6 +59,8 @@ void main() {
     // Account page from the top bar, then the sign-out button.
     await tester.tap(find.byKey(const Key('member-bar-account')));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byKey(const Key('partner-sign-out')), 200);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('partner-sign-out')));
     await tester.pumpAndSettle();
     expect(find.text('هل أنت متأكد من تسجيل الخروج؟'), findsOneWidget);

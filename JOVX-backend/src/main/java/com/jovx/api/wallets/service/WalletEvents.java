@@ -1,5 +1,6 @@
 package com.jovx.api.wallets.service;
 
+import com.jovx.api.notifications.api.AdminNotifier;
 import com.jovx.api.notifications.api.Notifier;
 import com.jovx.api.partners.api.PartnerLookup;
 import com.jovx.api.wallets.model.WalletModels.*;
@@ -10,15 +11,28 @@ import java.util.UUID;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
-/** Wallet notifications to the owning partner (decisions 23, 30, 31), inside the caller's transaction. */
+/**
+ * Wallet notifications to the owning partner (decisions 23, 30, 31), inside the caller's transaction, and to the
+ * administration when a request waits for its decision.
+ */
 @Component
 @Profile("local-postgres")
 class WalletEvents {
   private final Notifier notifier;
   private final PartnerLookup partners;
+  private final AdminNotifier admins;
 
-  WalletEvents(Notifier notifier, PartnerLookup partners) {
-    this.notifier = notifier; this.partners = partners;
+  WalletEvents(Notifier notifier, PartnerLookup partners, AdminNotifier admins) {
+    this.notifier = notifier; this.partners = partners; this.admins = admins;
+  }
+
+  /** Everyone who can decide wallet requests hears that one waits: the partner and the amount. */
+  void requested(WalletRequest q, String partnerName, Instant now) {
+    boolean topup = q.kind() == RequestKind.TOPUP;
+    admins.toHolders(WalletService.ADMIN_PERMISSION, null,
+        topup ? Notifier.ADMIN_TOPUP_REQUESTED : Notifier.ADMIN_REFUND_REQUESTED,
+        topup ? "طلب شحن محفظة" : "طلب استرجاع نقاط",
+        partnerName + ": " + number(q.amount()) + " نقطة.", Map.of("requestId", q.id().toString()), now);
   }
 
   void decided(WalletRequest q, boolean approved, String reason, Instant now) {

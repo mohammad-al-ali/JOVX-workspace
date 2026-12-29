@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_admin_flutter/features/support/data/api_admin_support_repository.dart';
 import 'package:jovx_admin_flutter/features/support/domain/support.dart';
+import 'package:jovx_admin_flutter/features/support/presentation/support_strings.dart';
 import 'package:jovx_api_client/jovx_api_client.dart';
 
 class _Request {
@@ -51,7 +52,7 @@ ResponseBody _error(int status, String code) => _json(status, {'code': code, 'st
 const _base = '/api/v1/admin/support/tickets';
 
 /// A ticket the way the server writes it: absent values are explicit nulls.
-Map<String, Object?> _ticket({String id = 't1', String status = 'WAITING_SUPPORT', String? memberName = 'Sara'}) => {
+Map<String, Object?> _ticket({String id = 't1', String status = 'WAITING_SUPPORT', String? memberName = 'Sara', String customer = 'MEMBER'}) => {
   'id': id,
   'subject': 'Card not working',
   'status': status,
@@ -62,6 +63,7 @@ Map<String, Object?> _ticket({String id = 't1', String status = 'WAITING_SUPPORT
   'memberId': 'm1',
   'memberNumber': 'J-100',
   'memberName': memberName,
+  'customerType': customer,
   'memberPhone': '  ',
 };
 
@@ -94,6 +96,19 @@ void main() {
     }
     fail('expected a SupportFailure');
   }
+
+  test('a partner ticket is told apart from a member ticket', () async {
+    server.respond = (_) => _json(200, [
+      {..._ticket(memberName: 'Amal Store', customer: 'PARTNER'), 'memberNumber': null, 'unreadCount': 0},
+      {..._ticket(id: 't2'), 'unreadCount': 0},
+    ]);
+
+    final tickets = await repository.listTickets();
+
+    expect(tickets.map((t) => t.member.partner), [true, false]);
+    expect(const SupportStrings().owner(tickets.first.member), 'شريك · Amal Store');
+    expect(const SupportStrings().owner(tickets.last.member), 'Sara');
+  });
 
   test('listTickets sends the server status word and reads each line', () async {
     server.respond = (_) => _json(200, [

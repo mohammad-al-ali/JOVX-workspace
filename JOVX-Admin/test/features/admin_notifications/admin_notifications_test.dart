@@ -549,7 +549,7 @@ void main() {
       final fake = _Fake();
       await tester.pumpWidget(_host(KindSwitchesScreen(repository: fake)));
       await tester.pumpAndSettle();
-      expect(find.text('رسالة دعم جديدة من عضو'), findsOneWidget);
+      expect(find.text('رسالة دعم جديدة'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('switch-ADMIN_SUPPORT_MESSAGE')));
       await tester.pumpAndSettle();
       final tile = tester.widget<SwitchListTile>(find.byKey(const ValueKey('switch-ADMIN_SUPPORT_MESSAGE')));

@@ -5,6 +5,7 @@ import '../../../core/theme/admin_tokens.dart';
 import '../../../core/utils/admin_utils.dart';
 import '../../../widgets/admin_load_problem.dart';
 import '../../../widgets/admin_widgets.dart';
+import '../../../widgets/new_pin_dialog.dart';
 import '../domain/member_directory.dart';
 import '../member_directory_providers.dart';
 import '../renewal_review_screen.dart';
@@ -15,7 +16,7 @@ import 'member_strings.dart';
 enum _Section { details, card, family }
 
 /// The member file on `GET /admin/members/{id}`: the term, the printed card
-/// and the family accounts. Suspending the card is the only action.
+/// and the family accounts. Its actions: a new PIN and suspending the card.
 class MemberDetailsScreen extends StatefulWidget {
   const MemberDetailsScreen({
     super.key,
@@ -90,6 +91,37 @@ class _MemberDetailsScreenState extends State<MemberDetailsScreen> {
         MemberStrings.suspensionFailure(refused),
         error: true,
       );
+    }
+  }
+
+  Future<void> _resetPin(MemberFile file) async {
+    final c = controller;
+    if (c.busy || c.loading || c.failure != null || !widget.canWrite) return;
+    final ok = await confirmAdmin(
+      context,
+      destructive: true,
+      title: MemberStrings.resetPinTitle,
+      body: MemberStrings.resetPinBody,
+      confirm: MemberStrings.resetPinConfirm,
+    );
+    if (!ok || !mounted) return;
+    final pin = await c.resetPin();
+    if (!mounted) return;
+    final refused = c.pinFailure;
+    if (pin != null) {
+      await showNewPin(
+        context,
+        pinKey: const Key('member-new-pin'),
+        pin: pin,
+        title: MemberStrings.newPinTitle,
+        note: MemberStrings.newPinNote,
+        copyText: MemberStrings.pinCopyText(file.phone, pin),
+        copyLabel: MemberStrings.copy,
+        copiedNote: MemberStrings.copied,
+        doneLabel: MemberStrings.done,
+      );
+    } else if (refused != null) {
+      showAdminSnack(context, MemberStrings.pinFailure(refused), error: true);
     }
   }
 
@@ -220,6 +252,15 @@ class _MemberDetailsScreenState extends State<MemberDetailsScreen> {
           onPressed: () => _openRenewals(file),
           icon: const Icon(Icons.autorenew),
           label: const Text(MemberStrings.memberRenewals),
+        ),
+      if (widget.canWrite && file.claimed)
+        OutlinedButton.icon(
+          key: const Key('member-reset-pin'),
+          onPressed: c.loading || c.busy || c.failure != null
+              ? null
+              : () => _resetPin(file),
+          icon: const Icon(Icons.lock_reset_rounded),
+          label: const Text(MemberStrings.resetPin),
         ),
       if (widget.canWrite && c.canSuspendCard)
         TextButton.icon(

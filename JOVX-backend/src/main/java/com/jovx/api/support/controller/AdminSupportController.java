@@ -25,9 +25,10 @@ public class AdminSupportController {
   }
 
   @GetMapping(TICKETS)
-  @Operation(summary = "List support tickets of all members, newest activity first",
+  @Operation(summary = "List support tickets of all members and partners, newest activity first",
       description = "status filters by WAITING_SUPPORT, WAITING_MEMBER or CLOSED (otherwise 400 INVALID_REQUEST)."
-          + " limit is 1 to 100. unreadCount counts member messages no administrator has marked read.")
+          + " limit is 1 to 100. unreadCount counts member messages no administrator has marked read."
+          + " customerType PARTNER: the member fields hold the partner's name and its owner's account and phone.")
   public List<AdminSupportTicketSummaryView> listMemberSupportTickets(
       JwtAuthenticationToken a,
       @RequestParam(required = false) String status,

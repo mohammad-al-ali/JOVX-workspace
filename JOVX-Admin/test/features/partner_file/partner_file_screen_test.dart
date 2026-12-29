@@ -141,7 +141,7 @@ void main() {
     await tester.tap(find.byKey(const Key('partner-reset-pin')));
     await tester.pumpAndSettle();
     expect(repo.calls, isNot(contains('pin')));
-    await tester.tap(find.text('إنشاء PIN جديد'));
+    await tester.tap(find.text('إنشاء رمز سري جديد'));
     await tester.pumpAndSettle();
     expect(repo.lastPin, matches(RegExp(r'^\d{6}$')));
     expect(find.text(repo.lastPin!), findsOneWidget);

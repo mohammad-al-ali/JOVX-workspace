@@ -10,6 +10,12 @@ final class SupportStrings {
   String get filterAll => 'الكل';
   String get empty => 'لا توجد رسائل دعم';
   String get unknownMember => 'عضو';
+  String get partner => 'شريك';
+
+  /// How a ticket names its owner; a partner is told apart from the members.
+  String owner(SupportMember member) => member.partner
+      ? [partner, member.name].whereType<String>().join(' · ')
+      : member.name ?? unknownMember;
   String get retry => 'إعادة المحاولة';
   String get close => 'إغلاق';
   String get reopen => 'إعادة فتح';
@@ -20,14 +26,14 @@ final class SupportStrings {
 
   String status(SupportTicketStatus status) => switch (status) {
     SupportTicketStatus.waitingSupport => 'بانتظار الدعم',
-    SupportTicketStatus.waitingMember => 'بانتظار العضو',
+    SupportTicketStatus.waitingMember => 'بانتظار رد العميل',
     SupportTicketStatus.closed => 'مغلقة',
   };
 
   String failure(SupportFailureKind kind) => switch (kind) {
     SupportFailureKind.ticketNotFound => 'لم تعد هذه التذكرة موجودة.',
     SupportFailureKind.ticketClosed => 'التذكرة مغلقة. أعد فتحها للرد.',
-    SupportFailureKind.ticketLimitReached => 'لدى العضو 3 تذاكر مفتوحة؛ لا يمكن إعادة فتح هذه الآن.',
+    SupportFailureKind.ticketLimitReached => 'لدى صاحبها 3 تذاكر مفتوحة؛ لا يمكن إعادة فتح هذه الآن.',
     SupportFailureKind.invalidMessage => 'نص الرد غير صالح.',
     SupportFailureKind.invalid => 'الطلب غير صالح.',
     SupportFailureKind.unauthenticated => 'انتهت الجلسة. سجّل الدخول مرة أخرى.',

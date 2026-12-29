@@ -2,8 +2,11 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
-part 'reply_request.freezed.dart';
-part 'reply_request.g.dart';
+import 'support_message_view.dart';
+import 'support_ticket_view.dart';
+
+part 'support_post_view.freezed.dart';
+part 'support_post_view.g.dart';
 
 @Freezed(fromJson: false, toJson: false)
 @JsonSerializable(
@@ -11,25 +14,26 @@ part 'reply_request.g.dart';
   includeIfNull: true,
   disallowUnrecognizedKeys: false,
 )
-class const ReplyRequest({
+class const SupportPostView({
   @JsonKey(required: true, disallowNullValue: true)
-  required final String requestId,
+  required final SupportTicketView ticket,
 
-  @JsonKey(required: true, disallowNullValue: true) required final String body,
+  @JsonKey(required: true, disallowNullValue: true)
+  required final SupportMessageView message,
 
   @JsonKey(
-    readValue: ReplyRequest._extras,
-    fromJson: ReplyRequest._readExtras,
+    readValue: SupportPostView._extras,
+    fromJson: SupportPostView._readExtras,
     includeToJson: false,
   )
   final Map<String, Object?> additionalProperties = const {},
-}) with _$ReplyRequest {
-  static const _knownKeys = <String>{"requestId", "body"};
+}) with _$SupportPostView {
+  static const _knownKeys = <String>{"ticket", "message"};
 
-  factory ReplyRequest.fromJson(Map<String, Object?> json) =>
-      _$ReplyRequestFromJson(json);
+  factory SupportPostView.fromJson(Map<String, Object?> json) =>
+      _$SupportPostViewFromJson(json);
 
-  static Object? _extras(Map map, String _) => {
+  static Object? _extras(Map<Object?, Object?> map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,
   };
@@ -38,6 +42,6 @@ class const ReplyRequest({
   Map<String, Object?> toJson() => {
     for (final entry in additionalProperties.entries)
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
-    ..._$ReplyRequestToJson(this),
+    ..._$SupportPostViewToJson(this),
   };
 }

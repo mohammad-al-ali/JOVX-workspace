@@ -77,6 +77,10 @@ abstract final class JovxPartnerHomeStrings {
   static String get sessionEnded => jovxL10n.partnerHomeSessionEnded;
 
   // Account page
+  static String get pinEntry => jovxL10n.securityChangePinTitle;
+  static String get pinEntrySubtitle => jovxL10n.partnerHomePinEntrySubtitle;
+  static String get supportEntry => jovxL10n.commonCustomerService;
+  static String get supportEntrySubtitle => jovxL10n.partnerHomeSupportEntrySubtitle;
   static String get accountTitle => jovxL10n.partnerHomeAccountTitle;
   static String get roleOwner => jovxL10n.partnerHomeRoleOwner;
   static String get roleEmployee => jovxL10n.partnerHomeRoleEmployee;

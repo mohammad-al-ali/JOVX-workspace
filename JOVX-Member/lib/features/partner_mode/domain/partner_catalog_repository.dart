@@ -63,7 +63,15 @@ final class PartnerCatalogCategory {
   final String name;
 }
 
-enum PartnerReviewStatus { pending, approved, rejected, hidden }
+enum PartnerReviewStatus {
+  pending,
+  approved,
+  rejected,
+  hidden;
+
+  /// Administration said no: its reason still applies. Any other status has only an old one.
+  bool get refused => this == rejected || this == hidden;
+}
 
 final class PartnerProductImage {
   const PartnerProductImage({required this.id, required this.position, required this.url});

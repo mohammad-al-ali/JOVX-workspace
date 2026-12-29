@@ -84,18 +84,18 @@ abstract final class PartnerFileStrings {
 
   // Account actions.
   static const actionsSection = 'إجراءات الحساب';
-  static const resetPin = 'إعادة تعيين PIN';
+  static const resetPin = 'إعادة تعيين الرمز السري';
   static const resetPinNote = 'للشريك الذي نسي رمزه';
-  static const resetPinTitle = 'إعادة تعيين PIN الشريك';
+  static const resetPinTitle = 'إعادة تعيين الرمز السري للشريك';
   static const resetPinBody =
-      'سيُنشأ PIN جديد ويتوقف القديم فورًا، وتنتهي كل جلسات الشريك المفتوحة.';
-  static const resetPinConfirm = 'إنشاء PIN جديد';
-  static const newPinTitle = 'PIN الجديد';
+      'سيُنشأ رمز سري جديد ويتوقف القديم فورًا، وتنتهي كل جلسات الشريك المفتوحة.';
+  static const resetPinConfirm = 'إنشاء رمز سري جديد';
+  static const newPinTitle = 'الرمز السري الجديد';
   static const newPinNote = 'أرسله للشريك الآن. لن يظهر مرة أخرى.';
   static const copy = 'نسخ';
   static const copied = 'تم النسخ.';
   static const done = 'تم';
-  static String pinCopyText(String phone, String pin) => 'JOVX\nالهاتف: $phone\nPIN الجديد: $pin';
+  static String pinCopyText(String phone, String pin) => 'JOVX\nالهاتف: $phone\nالرمز السري الجديد: $pin';
 
   static const suspend = 'إيقاف الشريك';
   static const suspendNote = 'إيقاف مؤقت يمكن رفعه';

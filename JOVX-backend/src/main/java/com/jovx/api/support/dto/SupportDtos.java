@@ -103,9 +103,12 @@ public final class SupportDtos {
 
   // ---- administration ----
 
+  /** PARTNER: the member fields hold the owner's account, the partner's name and the owner's phone; no number. */
+  public enum CustomerType { MEMBER, PARTNER }
+
   /** {@code unreadCount}: member messages no administrator has marked read. */
   @Schema(requiredProperties = {"id", "subject", "status", "createdAt", "lastMessageAt", "unreadCount",
-      "memberId"})
+      "memberId", "customerType"})
   public record AdminSupportTicketSummaryView(
       UUID id,
       String subject,
@@ -116,7 +119,8 @@ public final class SupportDtos {
       UUID memberId,
       @Schema(types = {"string", "null"}) String memberNumber,
       @Schema(types = {"string", "null"}) String memberName,
-      @Schema(types = {"string", "null"}) String memberPhone) {
+      @Schema(types = {"string", "null"}) String memberPhone,
+      CustomerType customerType) {
     @Override
     public String toString() {
       return "AdminSupportTicketSummaryView[id=" + id + ", status=" + status + ", redacted]";
@@ -124,7 +128,7 @@ public final class SupportDtos {
   }
 
   @Schema(requiredProperties = {"id", "subject", "status", "createdAt", "updatedAt", "lastMessageAt",
-      "memberId"})
+      "memberId", "customerType"})
   public record AdminSupportTicketView(
       UUID id,
       String subject,
@@ -136,7 +140,8 @@ public final class SupportDtos {
       UUID memberId,
       @Schema(types = {"string", "null"}) String memberNumber,
       @Schema(types = {"string", "null"}) String memberName,
-      @Schema(types = {"string", "null"}) String memberPhone) {
+      @Schema(types = {"string", "null"}) String memberPhone,
+      CustomerType customerType) {
     @Override
     public String toString() {
       return "AdminSupportTicketView[id=" + id + ", status=" + status + ", redacted]";

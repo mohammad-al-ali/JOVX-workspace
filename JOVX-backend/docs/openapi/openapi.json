@@ -7336,6 +7336,424 @@
         }
       }
     },
+    "/api/v1/partner/support/tickets" : {
+      "get" : {
+        "tags" : [ "partner-support-controller" ],
+        "summary" : "List the signed-in partner's support tickets, newest activity first",
+        "description" : "limit is 1 to 100. unreadCount counts support messages not yet marked read.",
+        "operationId" : "listPartnerSupportTickets",
+        "parameters" : [ {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SupportTicketSummaryView"
+                  }
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "partner-support-controller" ],
+        "summary" : "Open a support ticket with its first message",
+        "description" : "requestId makes retries safe: the same request returns the same ticket. subject is one line of up to 120 characters once trimmed, without bidirectional formatting characters, body up to 4000 once surrounding blank space is trimmed and line endings are turned into line feeds. 400 INVALID_REQUEST, SUPPORT_SUBJECT_INVALID or SUPPORT_MESSAGE_INVALID; 409 SUPPORT_TICKET_LIMIT_REACHED (3 tickets not closed), SUPPORT_MESSAGE_LIMIT_REACHED (20 messages in the last hour) or REQUEST_ID_REUSED.",
+        "operationId" : "createPartnerSupportTicket",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateTicketRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportPostView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/partner/support/tickets/{id}/read" : {
+      "post" : {
+        "tags" : [ "partner-support-controller" ],
+        "summary" : "Mark the ticket's support messages as read by the partner",
+        "description" : "Call it when the conversation is shown, with upToMessageId=<id of the newest message shown> so that later ones stay unread; without it every message is marked. The notifications of the replies marked this way become read too. Repeating it changes nothing. 400 INVALID_REQUEST for an id that is not a message of this ticket; 404 SUPPORT_TICKET_NOT_FOUND.",
+        "operationId" : "markPartnerSupportTicketRead",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "upToMessageId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/partner/support/tickets/{id}/messages" : {
+      "post" : {
+        "tags" : [ "partner-support-controller" ],
+        "summary" : "Reply in one of the partner's tickets",
+        "description" : "The ticket then waits for support. The same requestId returns the same message. 400 INVALID_REQUEST or SUPPORT_MESSAGE_INVALID; 404 SUPPORT_TICKET_NOT_FOUND; 409 SUPPORT_TICKET_CLOSED, SUPPORT_MESSAGE_LIMIT_REACHED or REQUEST_ID_REUSED.",
+        "operationId" : "replyToPartnerSupportTicket",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReplyRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportPostView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/partner/support/tickets/{id}/closure" : {
+      "post" : {
+        "tags" : [ "partner-support-controller" ],
+        "summary" : "Close one of the partner's tickets",
+        "description" : "Closing a closed ticket returns it unchanged. 404 SUPPORT_TICKET_NOT_FOUND.",
+        "operationId" : "closePartnerSupportTicket",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportTicketView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/partner/stores" : {
       "post" : {
         "tags" : [ "partner-management-controller" ],
@@ -17354,6 +17772,102 @@
         }
       }
     },
+    "/api/v1/partner/support/tickets/{id}" : {
+      "get" : {
+        "tags" : [ "partner-support-controller" ],
+        "summary" : "Read one of the partner's tickets with its latest messages",
+        "description" : "Messages are oldest first, up to limit (1 to 100); while hasMore is true pass before=<id of the first message received> for older ones. Reading marks nothing as read. 400 INVALID_REQUEST for a before that is not a message of this ticket; 404 SUPPORT_TICKET_NOT_FOUND, also for another account's ticket.",
+        "operationId" : "readPartnerSupportTicket",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "before",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportTicketDetailView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/partner/sales/{saleId}" : {
       "get" : {
         "tags" : [ "sales-controller" ],
@@ -20175,8 +20689,8 @@
     "/api/v1/admin/support/tickets" : {
       "get" : {
         "tags" : [ "admin-support-controller" ],
-        "summary" : "List support tickets of all members, newest activity first",
-        "description" : "status filters by WAITING_SUPPORT, WAITING_MEMBER or CLOSED (otherwise 400 INVALID_REQUEST). limit is 1 to 100. unreadCount counts member messages no administrator has marked read.",
+        "summary" : "List support tickets of all members and partners, newest activity first",
+        "description" : "status filters by WAITING_SUPPORT, WAITING_MEMBER or CLOSED (otherwise 400 INVALID_REQUEST). limit is 1 to 100. unreadCount counts member messages no administrator has marked read. customerType PARTNER: the member fields hold the partner's name and its owner's account and phone.",
         "operationId" : "listMemberSupportTickets",
         "parameters" : [ {
           "name" : "status",
@@ -24210,6 +24724,114 @@
         },
         "required" : [ "amount", "method", "requestId" ]
       },
+      "CreateTicketRequest" : {
+        "type" : "object",
+        "properties" : {
+          "requestId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "subject" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "body" : {
+            "type" : "string",
+            "maxLength" : 8000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "body", "requestId", "subject" ]
+      },
+      "SupportMessageView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "senderType" : {
+            "type" : "string",
+            "enum" : [ "MEMBER", "SUPPORT" ]
+          },
+          "body" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "readByMemberAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "readByAdminAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "body", "createdAt", "id", "senderType" ]
+      },
+      "SupportPostView" : {
+        "type" : "object",
+        "properties" : {
+          "ticket" : {
+            "$ref" : "#/components/schemas/SupportTicketView"
+          },
+          "message" : {
+            "$ref" : "#/components/schemas/SupportMessageView"
+          }
+        },
+        "required" : [ "message", "ticket" ]
+      },
+      "SupportTicketView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "subject" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "WAITING_SUPPORT", "WAITING_MEMBER", "CLOSED" ]
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastMessageAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "closedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "createdAt", "id", "lastMessageAt", "status", "subject", "updatedAt" ]
+      },
+      "ReplyRequest" : {
+        "type" : "object",
+        "properties" : {
+          "requestId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "body" : {
+            "type" : "string",
+            "maxLength" : 8000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "body", "requestId" ]
+      },
       "StoreCreatedResponse" : {
         "type" : "object",
         "properties" : {
@@ -24702,114 +25324,6 @@
           }
         },
         "required" : [ "eventType" ]
-      },
-      "CreateTicketRequest" : {
-        "type" : "object",
-        "properties" : {
-          "requestId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "subject" : {
-            "type" : "string",
-            "minLength" : 1
-          },
-          "body" : {
-            "type" : "string",
-            "maxLength" : 8000,
-            "minLength" : 0
-          }
-        },
-        "required" : [ "body", "requestId", "subject" ]
-      },
-      "SupportMessageView" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "senderType" : {
-            "type" : "string",
-            "enum" : [ "MEMBER", "SUPPORT" ]
-          },
-          "body" : {
-            "type" : "string"
-          },
-          "createdAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "readByMemberAt" : {
-            "type" : [ "string", "null" ],
-            "format" : "date-time"
-          },
-          "readByAdminAt" : {
-            "type" : [ "string", "null" ],
-            "format" : "date-time"
-          }
-        },
-        "required" : [ "body", "createdAt", "id", "senderType" ]
-      },
-      "SupportPostView" : {
-        "type" : "object",
-        "properties" : {
-          "ticket" : {
-            "$ref" : "#/components/schemas/SupportTicketView"
-          },
-          "message" : {
-            "$ref" : "#/components/schemas/SupportMessageView"
-          }
-        },
-        "required" : [ "message", "ticket" ]
-      },
-      "SupportTicketView" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "subject" : {
-            "type" : "string"
-          },
-          "status" : {
-            "type" : "string",
-            "enum" : [ "WAITING_SUPPORT", "WAITING_MEMBER", "CLOSED" ]
-          },
-          "createdAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "updatedAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "lastMessageAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "closedAt" : {
-            "type" : [ "string", "null" ],
-            "format" : "date-time"
-          }
-        },
-        "required" : [ "createdAt", "id", "lastMessageAt", "status", "subject", "updatedAt" ]
-      },
-      "ReplyRequest" : {
-        "type" : "object",
-        "properties" : {
-          "requestId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "body" : {
-            "type" : "string",
-            "maxLength" : 8000,
-            "minLength" : 0
-          }
-        },
-        "required" : [ "body", "requestId" ]
       },
       "ScanToken" : {
         "type" : "object",
@@ -25352,9 +25866,13 @@
           },
           "memberPhone" : {
             "type" : [ "string", "null" ]
+          },
+          "customerType" : {
+            "type" : "string",
+            "enum" : [ "MEMBER", "PARTNER" ]
           }
         },
-        "required" : [ "createdAt", "id", "lastMessageAt", "memberId", "status", "subject", "updatedAt" ]
+        "required" : [ "createdAt", "customerType", "id", "lastMessageAt", "memberId", "status", "subject", "updatedAt" ]
       },
       "AdminSupportPostView" : {
         "type" : "object",
@@ -27253,6 +27771,53 @@
           }
         }
       },
+      "SupportTicketSummaryView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "subject" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "WAITING_SUPPORT", "WAITING_MEMBER", "CLOSED" ]
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastMessageAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "unreadCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "createdAt", "id", "lastMessageAt", "status", "subject", "unreadCount" ]
+      },
+      "SupportTicketDetailView" : {
+        "type" : "object",
+        "properties" : {
+          "ticket" : {
+            "$ref" : "#/components/schemas/SupportTicketView"
+          },
+          "messages" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SupportMessageView"
+            }
+          },
+          "hasMore" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "hasMore", "messages", "ticket" ]
+      },
       "DailySalesView" : {
         "type" : "object",
         "properties" : {
@@ -27779,53 +28344,6 @@
           }
         },
         "required" : [ "hasMore", "items", "unread", "weekEnd", "weekStart" ]
-      },
-      "SupportTicketSummaryView" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "subject" : {
-            "type" : "string"
-          },
-          "status" : {
-            "type" : "string",
-            "enum" : [ "WAITING_SUPPORT", "WAITING_MEMBER", "CLOSED" ]
-          },
-          "createdAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "lastMessageAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "unreadCount" : {
-            "type" : "integer",
-            "format" : "int32"
-          }
-        },
-        "required" : [ "createdAt", "id", "lastMessageAt", "status", "subject", "unreadCount" ]
-      },
-      "SupportTicketDetailView" : {
-        "type" : "object",
-        "properties" : {
-          "ticket" : {
-            "$ref" : "#/components/schemas/SupportTicketView"
-          },
-          "messages" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/SupportMessageView"
-            }
-          },
-          "hasMore" : {
-            "type" : "boolean"
-          }
-        },
-        "required" : [ "hasMore", "messages", "ticket" ]
       },
       "MemberSavings" : {
         "type" : "object",
@@ -28371,9 +28889,13 @@
           },
           "memberPhone" : {
             "type" : [ "string", "null" ]
+          },
+          "customerType" : {
+            "type" : "string",
+            "enum" : [ "MEMBER", "PARTNER" ]
           }
         },
-        "required" : [ "createdAt", "id", "lastMessageAt", "memberId", "status", "subject", "unreadCount" ]
+        "required" : [ "createdAt", "customerType", "id", "lastMessageAt", "memberId", "status", "subject", "unreadCount" ]
       },
       "AdminSupportTicketDetailView" : {
         "type" : "object",

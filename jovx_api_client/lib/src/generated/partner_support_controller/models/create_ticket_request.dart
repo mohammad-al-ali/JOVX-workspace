@@ -2,11 +2,8 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
-import 'support_message_view.dart';
-import 'support_ticket_view.dart';
-
-part 'support_post_view.freezed.dart';
-part 'support_post_view.g.dart';
+part 'create_ticket_request.freezed.dart';
+part 'create_ticket_request.g.dart';
 
 @Freezed(fromJson: false, toJson: false)
 @JsonSerializable(
@@ -14,26 +11,28 @@ part 'support_post_view.g.dart';
   includeIfNull: true,
   disallowUnrecognizedKeys: false,
 )
-class const SupportPostView({
+class const CreateTicketRequest({
   @JsonKey(required: true, disallowNullValue: true)
-  required final SupportTicketView ticket,
+  required final String requestId,
 
   @JsonKey(required: true, disallowNullValue: true)
-  required final SupportMessageView message,
+  required final String subject,
+
+  @JsonKey(required: true, disallowNullValue: true) required final String body,
 
   @JsonKey(
-    readValue: SupportPostView._extras,
-    fromJson: SupportPostView._readExtras,
+    readValue: CreateTicketRequest._extras,
+    fromJson: CreateTicketRequest._readExtras,
     includeToJson: false,
   )
   final Map<String, Object?> additionalProperties = const {},
-}) with _$SupportPostView {
-  static const _knownKeys = <String>{"ticket", "message"};
+}) with _$CreateTicketRequest {
+  static const _knownKeys = <String>{"requestId", "subject", "body"};
 
-  factory SupportPostView.fromJson(Map<String, Object?> json) =>
-      _$SupportPostViewFromJson(json);
+  factory CreateTicketRequest.fromJson(Map<String, Object?> json) =>
+      _$CreateTicketRequestFromJson(json);
 
-  static Object? _extras(Map map, String _) => {
+  static Object? _extras(Map<Object?, Object?> map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,
   };
@@ -42,6 +41,6 @@ class const SupportPostView({
   Map<String, Object?> toJson() => {
     for (final entry in additionalProperties.entries)
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
-    ..._$SupportPostViewToJson(this),
+    ..._$CreateTicketRequestToJson(this),
   };
 }

@@ -16,6 +16,8 @@ abstract final class HomeTaskStrings {
     HomeNeed.products => 'منتجات الشركاء',
     HomeNeed.logos => 'شعارات المتاجر',
     HomeNeed.renewals => 'طلبات التجديد',
+    HomeNeed.walletTopups => 'طلبات شحن المحافظ',
+    HomeNeed.walletRefunds => 'طلبات استرجاع النقاط',
     HomeNeed.support => 'رسائل الدعم',
   };
 

@@ -113,7 +113,10 @@ class _AdminShellState extends State<AdminShell> {
       await _push(_records());
       return;
     }
-    if (root != AdminRootSection.more &&
+    // Only a tab changes the tab: a page opens over the one showing, so back returns there.
+    final isTab = AdminDestinationRegistry.isRoot(intent.destination);
+    if (isTab &&
+        root != AdminRootSection.more &&
         (selectedRoot != root || !builtRoots.contains(root))) {
       setState(() {
         selectedRoot = root;
@@ -121,7 +124,7 @@ class _AdminShellState extends State<AdminShell> {
       });
     }
 
-    if (AdminDestinationRegistry.isRoot(intent.destination)) return;
+    if (isTab) return;
 
     await Future<void>.delayed(Duration.zero);
     if (!mounted) return;

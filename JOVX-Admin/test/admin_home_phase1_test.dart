@@ -12,6 +12,7 @@ import 'package:jovx_admin_flutter/features/dashboard/dashboard_screen.dart';
 import 'package:jovx_admin_flutter/features/dashboard/home_work_controller.dart';
 import 'package:jovx_admin_flutter/features/partner_logo_review/domain/partner_logo_review.dart';
 import 'package:jovx_admin_flutter/features/partner_logo_review/partner_logo_review_providers.dart';
+import 'package:jovx_admin_flutter/features/partner_wallets/partner_wallets_providers.dart';
 import 'package:jovx_admin_flutter/features/product_review/product_review_providers.dart';
 import 'package:jovx_admin_flutter/features/renewal_requests/presentation/renewal_request_providers.dart';
 import 'package:jovx_admin_flutter/features/shell/admin_account_screen.dart';
@@ -19,6 +20,7 @@ import 'package:jovx_admin_flutter/features/shell/admin_shell.dart';
 import 'package:jovx_admin_flutter/features/support/domain/support.dart';
 import 'package:jovx_admin_flutter/features/support/support_providers.dart';
 
+import 'features/partner_wallets/partner_wallets_fakes.dart';
 import 'features/support/support_fakes.dart';
 import 'support/fake_product_review.dart';
 import 'support/fake_renewal_requests.dart';
@@ -408,6 +410,9 @@ void main() {
             ),
             // A sync waits for every Home count, this one included.
             logoReviewRepositoryProvider.overrideWithValue(_NoLogos()),
+            partnerWalletRepositoryProvider.overrideWithValue(
+              FakePartnerWallets(),
+            ),
           ],
           child: MaterialApp(
             theme: buildAdminTheme(),

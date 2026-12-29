@@ -28,14 +28,16 @@ enum SupportTicketStatus {
   }
 }
 
-/// Who a ticket belongs to. Any part may be missing (an erased or incomplete profile).
+/// Who a ticket belongs to: a member, or with [partner] a partner's owner (then [name] is the
+/// store's and there is no [number]). Any part may be missing (an erased or incomplete profile).
 final class SupportMember {
-  const SupportMember({required this.id, this.number, this.name, this.phone});
+  const SupportMember({required this.id, this.number, this.name, this.phone, this.partner = false});
 
   final String id;
   final String? number;
   final String? name;
   final String? phone;
+  final bool partner;
 }
 
 /// One line of the tickets list.

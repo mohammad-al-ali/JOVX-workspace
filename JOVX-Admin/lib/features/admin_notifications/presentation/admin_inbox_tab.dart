@@ -105,6 +105,8 @@ class _NoticeRow extends StatelessWidget {
     'ADMIN_PARTNER_PENDING' => Icons.storefront_outlined,
     'ADMIN_RENEWAL_REQUESTED' => Icons.autorenew_rounded,
     'ADMIN_SUPPORT_MESSAGE' => Icons.support_agent_outlined,
+    'ADMIN_TOPUP_REQUESTED' => Icons.account_balance_wallet_outlined,
+    'ADMIN_REFUND_REQUESTED' => Icons.assignment_return_outlined,
     'ADMIN_DELETION_REQUESTED' => Icons.person_remove_outlined,
     _ => Icons.notifications_none_rounded,
   };

@@ -77,6 +77,10 @@ public final class NotificationModels {
             data.getOrDefault("requestId", ""), Priority.NORMAL);
         case Notifier.ADMIN_RENEWAL_REQUESTED -> new Presentation(Category.MEMBERSHIP, "membership_renewals",
             data.getOrDefault("requestId", ""), Priority.NORMAL);
+        case Notifier.ADMIN_TOPUP_REQUESTED -> new Presentation(Category.ACCOUNT, "wallet_topups",
+            data.getOrDefault("requestId", ""), Priority.NORMAL);
+        case Notifier.ADMIN_REFUND_REQUESTED -> new Presentation(Category.ACCOUNT, "wallet_refunds",
+            data.getOrDefault("requestId", ""), Priority.NORMAL);
         default -> normal(Category.GENERAL, NONE);
       };
     }

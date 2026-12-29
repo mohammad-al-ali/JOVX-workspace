@@ -17,14 +17,19 @@ import 'package:retrofit/retrofit.dart'
         Path,
         Query;
 
-import 'models/create_ticket_request.dart' show CreateTicketRequest;
-import 'models/reply_request.dart' show ReplyRequest;
-import 'models/support_post_view.dart' show SupportPostView;
-import 'models/support_ticket_detail_view.dart' show SupportTicketDetailView;
-import 'models/support_ticket_summary_view.dart'
+import '../partner_support_controller/models/create_ticket_request.dart'
+    show CreateTicketRequest;
+import '../partner_support_controller/models/reply_request.dart'
+    show ReplyRequest;
+import '../partner_support_controller/models/support_post_view.dart'
+    show SupportPostView;
+import '../partner_support_controller/models/support_ticket_detail_view.dart'
+    show SupportTicketDetailView;
+import '../partner_support_controller/models/support_ticket_summary_view.dart'
     as models
     show SupportTicketSummaryView;
-import 'models/support_ticket_view.dart' show SupportTicketView;
+import '../partner_support_controller/models/support_ticket_view.dart'
+    show SupportTicketView;
 
 part 'member_support_controller_client.g.dart';
 

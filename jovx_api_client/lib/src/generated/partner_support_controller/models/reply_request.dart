@@ -2,8 +2,8 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
-part 'create_ticket_request.freezed.dart';
-part 'create_ticket_request.g.dart';
+part 'reply_request.freezed.dart';
+part 'reply_request.g.dart';
 
 @Freezed(fromJson: false, toJson: false)
 @JsonSerializable(
@@ -11,28 +11,25 @@ part 'create_ticket_request.g.dart';
   includeIfNull: true,
   disallowUnrecognizedKeys: false,
 )
-class const CreateTicketRequest({
+class const ReplyRequest({
   @JsonKey(required: true, disallowNullValue: true)
   required final String requestId,
-
-  @JsonKey(required: true, disallowNullValue: true)
-  required final String subject,
 
   @JsonKey(required: true, disallowNullValue: true) required final String body,
 
   @JsonKey(
-    readValue: CreateTicketRequest._extras,
-    fromJson: CreateTicketRequest._readExtras,
+    readValue: ReplyRequest._extras,
+    fromJson: ReplyRequest._readExtras,
     includeToJson: false,
   )
   final Map<String, Object?> additionalProperties = const {},
-}) with _$CreateTicketRequest {
-  static const _knownKeys = <String>{"requestId", "subject", "body"};
+}) with _$ReplyRequest {
+  static const _knownKeys = <String>{"requestId", "body"};
 
-  factory CreateTicketRequest.fromJson(Map<String, Object?> json) =>
-      _$CreateTicketRequestFromJson(json);
+  factory ReplyRequest.fromJson(Map<String, Object?> json) =>
+      _$ReplyRequestFromJson(json);
 
-  static Object? _extras(Map map, String _) => {
+  static Object? _extras(Map<Object?, Object?> map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,
   };
@@ -41,6 +38,6 @@ class const CreateTicketRequest({
   Map<String, Object?> toJson() => {
     for (final entry in additionalProperties.entries)
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
-    ..._$CreateTicketRequestToJson(this),
+    ..._$ReplyRequestToJson(this),
   };
 }

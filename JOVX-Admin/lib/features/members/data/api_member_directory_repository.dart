@@ -95,6 +95,11 @@ final class ApiMemberDirectoryRepository implements MemberDirectoryRepository {
   Future<void> suspendCard(String memberId) =>
       _call(() => _members.suspendCard(memberId: memberId));
 
+  @override
+  Future<void> resetPin(String memberId, String pin) => _call(
+    () => _members.resetPin1(memberId: memberId, body: ResetPinRequest(pin: pin)),
+  );
+
   static MembershipState _state(String? raw) => switch (raw) {
     'ACTIVE' => MembershipState.active,
     'EXPIRED' => MembershipState.expired,
@@ -117,6 +122,8 @@ final class ApiMemberDirectoryRepository implements MemberDirectoryRepository {
       throw MemberDirectoryException(switch (failure.code) {
         'MEMBER_NOT_FOUND' => MemberDirectoryFailure.memberNotFound,
         'CARD_NOT_ACTIVE' => MemberDirectoryFailure.cardNotActive,
+        'PIN_TOO_WEAK' => MemberDirectoryFailure.pinTooWeak,
+        'MEMBER_NOT_CLAIMED' => MemberDirectoryFailure.memberNotClaimed,
         _ when failure.isNetwork => MemberDirectoryFailure.network,
         _ when failure.isUnauthenticated => MemberDirectoryFailure.sessionEnded,
         _ when failure.isForbidden => MemberDirectoryFailure.forbidden,

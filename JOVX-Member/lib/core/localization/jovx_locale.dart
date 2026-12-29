@@ -4,6 +4,13 @@ import '../../l10n/generated/app_localizations.dart';
 
 enum JovxAppLanguage { ar, ku, en }
 
+/// The languages a person can choose. Kurdish and English cover only the entry screens so far,
+/// so they are not offered; add them back here once their .arb files are complete. With one
+/// language every choice of language disappears from the app.
+const jovxOfferedLanguages = <JovxAppLanguage>[JovxAppLanguage.ar];
+
+bool get jovxOffersLanguageChoice => jovxOfferedLanguages.length > 1;
+
 extension JovxAppLanguageX on JovxAppLanguage {
   String get code => switch (this) {
         JovxAppLanguage.ar => 'ar',

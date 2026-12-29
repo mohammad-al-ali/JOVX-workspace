@@ -16,6 +16,7 @@ import '../../partners/presentation/partner_details_screen.dart';
 import '../../points_store/presentation/my_reservations_screen.dart';
 import '../../savings/presentation/savings_screen.dart';
 import '../../store/presentation/store_screen.dart';
+import '../../support/data/support_repository.dart';
 import '../../support/presentation/support_screen.dart';
 import '../../partner_mode/data/partner_repository.dart';
 import '../presentation/notifications_screen.dart';
@@ -507,11 +508,23 @@ class JovxNotificationPushService {
         action == 'partner_orders';
   }
 
+  /// A partner signed in here, not a member: a support answer is then the partner's own.
+  bool _forPartner(Map<String, dynamic> data, JovxController controller) =>
+      _isPartnerPayload(data) ||
+      (controller.partnerLoggedIn && !controller.loggedIn && _isSupport(data));
+
+  bool _isSupport(Map<String, dynamic> data) {
+    final payload = normalizeNotificationPayload(data);
+    return payload['action_type'] == 'support' || (payload['kind'] ?? '').toString().toLowerCase() == 'support_reply';
+  }
+
   Future<void> _handlePartnerPayload(
     Map<String, dynamic> data,
+    JovxController controller,
     GlobalKey<NavigatorState> navigatorKey,
   ) async {
     PartnerPushSignal.bump();
+    final support = _isSupport(data);
     final adminNotice=data['action_type']=='partner_notifications';
     BuildContext? context = navigatorKey.currentContext;
     for (var attempt = 0; context == null && attempt < 20; attempt++) {
@@ -524,7 +537,7 @@ class JovxNotificationPushService {
     final session = await repository.sessions.readPartner();
     if (session == null) {
       await Navigator.of(context, rootNavigator: true).push<void>(
-        MaterialPageRoute(builder: (_) => const PartnerLoginScreen()),
+        MaterialPageRoute(builder: (_) => PartnerLoginScreen(appController: controller)),
       );
       return;
     }
@@ -534,7 +547,11 @@ class JovxNotificationPushService {
     );
     await Navigator.of(context, rootNavigator: true).push<void>(
       MaterialPageRoute(
-        builder: (_) => adminNotice ? const NotificationsScreen(partner: true) : const PartnerShell(),
+        builder: (_) => support
+            ? partnerSupportPage((normalizeNotificationPayload(data)['action_value'] ?? '').toString().trim())
+            : adminNotice
+                ? const NotificationsScreen(partner: true)
+                : PartnerShell(appController: controller),
       ),
     );
   }
@@ -544,8 +561,8 @@ class JovxNotificationPushService {
     JovxController controller,
     GlobalKey<NavigatorState> navigatorKey,
   ) async {
-    if (_isPartnerPayload(message.data)) {
-      await _handlePartnerPayload(message.data, navigatorKey);
+    if (_forPartner(message.data, controller)) {
+      await _handlePartnerPayload(message.data, controller, navigatorKey);
       return;
     }
     if (!controller.loggedIn) {
@@ -659,8 +676,8 @@ class JovxNotificationPushService {
     GlobalKey<NavigatorState> navigatorKey,
   ) async {
     final data = normalizeNotificationPayload(rawData);
-    if (_isPartnerPayload(data)) {
-      await _handlePartnerPayload(data, navigatorKey);
+    if (_forPartner(data, controller)) {
+      await _handlePartnerPayload(data, controller, navigatorKey);
       return;
     }
     if (!controller.loggedIn) {
@@ -771,6 +788,21 @@ Future<bool> _openShellPage(BuildContext context, Widget Function() page) async 
   Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
   await Future<void>.delayed(Duration.zero);
   return openJovxShellPage(page);
+}
+
+/// The partner's conversation with administration, or the list when the notice names none.
+Widget partnerSupportPage(String ticketId) {
+  final repository = SupportRepository.partner();
+  return Directionality(
+    textDirection: jovxTextDirection,
+    child: ticketId.isEmpty
+        ? SupportScreen(repository: repository)
+        : SupportChatScreen(
+            repository: repository,
+            ticketId: ticketId,
+            fallbackSubject: jovxL10n.commonCustomerService,
+          ),
+  );
 }
 
 Future<bool> openNotificationPayload(

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/app/jovx_controller.dart';
 import '../../../core/localization/jovx_guest_gate_strings.dart';
 import '../../../core/localization/jovx_language_tile.dart';
+import '../../../core/localization/jovx_locale.dart';
 import '../../../core/router/customer_home_navigation.dart';
 import '../../account/presentation/privacy_hub_screen.dart';
 import '../../auth/presentation/guest_gate.dart';
@@ -59,8 +60,10 @@ class ProfileGuestBody extends StatelessWidget {
         Card(
           child: Column(
             children: [
-              JovxLanguageTile(controller: controller),
-              const Divider(height: 1),
+              if (jovxOffersLanguageChoice) ...[
+                JovxLanguageTile(controller: controller),
+                const Divider(height: 1),
+              ],
               ListTile(
                 leading: const Icon(Icons.shield_outlined),
                 title: Text(JovxGuestGateStrings.profilePrivacyTitle),

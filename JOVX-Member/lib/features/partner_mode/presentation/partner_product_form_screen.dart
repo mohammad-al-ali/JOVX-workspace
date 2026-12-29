@@ -340,6 +340,7 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
                           icon: const Icon(Icons.close_rounded, size: 16),
                           style: IconButton.styleFrom(
                             backgroundColor: JovxColors.error,
+                            foregroundColor: Colors.white,
                             minimumSize: const Size.square(28),
                             padding: EdgeInsets.zero,
                           ),

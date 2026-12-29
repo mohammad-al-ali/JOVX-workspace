@@ -2,6 +2,7 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'admin_support_ticket_summary_view_customer_type.dart';
 import 'admin_support_ticket_summary_view_status.dart';
 
 part 'admin_support_ticket_summary_view.freezed.dart';
@@ -61,6 +62,14 @@ class const AdminSupportTicketSummaryView({
   @JsonKey(includeIfNull: false) final String? memberPhone,
 
   @JsonKey(
+    required: true,
+    disallowNullValue: true,
+    fromJson: AdminSupportTicketSummaryView._read_customerType,
+    toJson: AdminSupportTicketSummaryView._write_customerType,
+  )
+  required final AdminSupportTicketSummaryViewCustomerType customerType,
+
+  @JsonKey(
     readValue: AdminSupportTicketSummaryView._extras,
     fromJson: AdminSupportTicketSummaryView._readExtras,
     includeToJson: false,
@@ -78,6 +87,7 @@ class const AdminSupportTicketSummaryView({
     "memberNumber",
     "memberName",
     "memberPhone",
+    "customerType",
   };
 
   factory AdminSupportTicketSummaryView.fromJson(Map<String, Object?> json) =>
@@ -97,7 +107,13 @@ class const AdminSupportTicketSummaryView({
       value.toUtc().toIso8601String();
   static int _read_unreadCount(Object? value) => value as int;
   static Object? _write_unreadCount(int value) => value;
-  static Object? _extras(Map map, String _) => {
+  static AdminSupportTicketSummaryViewCustomerType _read_customerType(
+    Object? value,
+  ) => AdminSupportTicketSummaryViewCustomerType.fromJson(value);
+  static Object? _write_customerType(
+    AdminSupportTicketSummaryViewCustomerType value,
+  ) => value.toJson();
+  static Object? _extras(Map<Object?, Object?> map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,
   };

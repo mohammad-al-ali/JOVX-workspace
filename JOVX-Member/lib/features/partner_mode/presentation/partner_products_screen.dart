@@ -461,7 +461,7 @@ class _ProductCard extends StatelessWidget {
               ],
             ),
           ),
-          if (p.reviewReason.isNotEmpty)
+          if (p.reviewReason.isNotEmpty && p.review.refused)
             Container(
               margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
               padding: const EdgeInsets.all(10),

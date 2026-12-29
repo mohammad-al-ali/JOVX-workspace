@@ -53,7 +53,7 @@ class const CreateRenewalRequest({
       value.toUtc().toIso8601String();
   static int _read_expectedPriceAmount(Object? value) => value as int;
   static Object? _write_expectedPriceAmount(int value) => value;
-  static Object? _extras(Map map, String _) => {
+  static Object? _extras(Map<Object?, Object?> map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,
   };

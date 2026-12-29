@@ -346,7 +346,7 @@ class _OtherLoginMethodsScreen extends StatelessWidget {
                     title: text.partner,
                     subtitle: text.partnerHint,
                     onTap: () => open(
-                      _arabicOnlyRoute(const PartnerLoginScreen()),
+                      _arabicOnlyRoute(PartnerLoginScreen(appController: controller)),
                     ),
                   ),
                 ],

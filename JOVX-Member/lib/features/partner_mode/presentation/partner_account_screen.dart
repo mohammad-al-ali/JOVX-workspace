@@ -11,7 +11,7 @@ import 'partner_home_controller.dart';
 
 /// The partner's account page: who is signed in, the owner's way into «متجري», and sign-out.
 class PartnerAccountScreen extends StatelessWidget {
-  const PartnerAccountScreen({super.key, required this.controller, required this.onSignOut, required this.signingOut, this.onOpenStore, this.onOpenStats, this.onOpenContactPhone, this.onOpenRatings, this.onOpenEmployees, this.languageTile});
+  const PartnerAccountScreen({super.key, required this.controller, required this.onSignOut, required this.signingOut, this.onOpenStore, this.onOpenStats, this.onOpenContactPhone, this.onOpenRatings, this.onOpenEmployees, this.onChangePin, this.onOpenSupport, this.languageTile});
 
   final PartnerHomeController controller;
   final VoidCallback onSignOut;
@@ -27,6 +27,11 @@ class PartnerAccountScreen extends StatelessWidget {
 
   /// Employees and permissions; the owner only (the server refuses others).
   final VoidCallback? onOpenEmployees;
+
+  /// The owner's own PIN, and his conversations with administration; the owner only
+  /// (the server refuses others: an employee's PIN is the owner's to change).
+  final VoidCallback? onChangePin;
+  final VoidCallback? onOpenSupport;
 
   /// The language row, when the app has a language to change.
   final Widget? languageTile;
@@ -129,6 +134,14 @@ class PartnerAccountScreen extends StatelessWidget {
             if (onOpenRatings != null) ...[
               const SizedBox(height: 12),
               _Entry(key: const Key('partner-open-ratings'), icon: Icons.star_outline_rounded, title: JovxPartnerHomeStrings.ratingsEntry, subtitle: JovxPartnerHomeStrings.ratingsEntrySubtitle, onTap: onOpenRatings),
+            ],
+            if (onChangePin != null && (header?.owner ?? false)) ...[
+              const SizedBox(height: 12),
+              _Entry(key: const Key('partner-change-pin'), icon: Icons.lock_reset_rounded, title: JovxPartnerHomeStrings.pinEntry, subtitle: JovxPartnerHomeStrings.pinEntrySubtitle, onTap: onChangePin),
+            ],
+            if (onOpenSupport != null && (header?.owner ?? false)) ...[
+              const SizedBox(height: 12),
+              _Entry(key: const Key('partner-open-support'), icon: Icons.support_agent_rounded, title: JovxPartnerHomeStrings.supportEntry, subtitle: JovxPartnerHomeStrings.supportEntrySubtitle, onTap: onOpenSupport),
             ],
             if (languageTile != null) ...[
               const SizedBox(height: 12),

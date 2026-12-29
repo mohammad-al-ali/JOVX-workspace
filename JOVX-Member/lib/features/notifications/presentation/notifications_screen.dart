@@ -26,7 +26,7 @@ class NotificationsScreen extends StatefulWidget {
   final JovxController? controller;
 
   /// The partner's inbox: the partner's session and client, a back button, and a tapped
-  /// notification opens its text (a partner has no destination page to go to).
+  /// notification opens its text, or the conversation when administration answered him.
   final bool partner;
 
   /// Told the unread total whenever it is known, so a bell outside can show it.
@@ -337,6 +337,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       if (widget.partner) {
         // The row stops spinning while the text is open.
         setState(() => busyId = '');
+        if (item.actionType == 'support') {
+          await Navigator.of(context).push<void>(
+            MaterialPageRoute(builder: (_) => partnerSupportPage(item.actionValue)),
+          );
+          return;
+        }
         await showDialog<void>(
           context: context,
           builder: (ctx) => Directionality(

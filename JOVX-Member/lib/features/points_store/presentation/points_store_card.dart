@@ -126,7 +126,7 @@ class PointsStoreRow extends StatelessWidget {
             padding: EdgeInsets.zero,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
-          onPressed: reservingId != null ? null : () => onReserve(product),
+          onPressed: reservingId != null || !enough ? null : () => onReserve(product),
           child: reserving
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
               : Text(JovxPointsStoreStrings.reserve),

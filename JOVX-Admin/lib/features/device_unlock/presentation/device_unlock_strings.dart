@@ -4,5 +4,5 @@ abstract final class DeviceUnlockStrings {
   static const note = 'افتح التطبيق ببصمة الإصبع أو ملامح الوجه أو قفل شاشة هاتفك.';
   static const reason = 'أكّد هويتك لفتح إدارة JOVX';
   static const retry = 'فتح التطبيق';
-  static const usePin = 'الدخول برمز PIN';
+  static const usePin = 'الدخول بالرمز السري';
 }

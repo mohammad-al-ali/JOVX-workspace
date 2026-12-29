@@ -114,7 +114,7 @@ class SupportTicketTile extends StatelessWidget {
         ),
         title: Text(ticket.subject, style: const TextStyle(fontWeight: FontWeight.w900)),
         subtitle: Text(
-          '${member.name ?? _strings.unknownMember} · ${member.number ?? ''}\n'
+          '${_strings.owner(member)} · ${member.number ?? ''}\n'
           '${dateTimeText(ticket.lastMessageAt)}',
         ),
         isThreeLine: true,

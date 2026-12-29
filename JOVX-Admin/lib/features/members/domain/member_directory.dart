@@ -94,6 +94,8 @@ class MemberFamily {
 enum MemberDirectoryFailure {
   memberNotFound,
   cardNotActive,
+  pinTooWeak,
+  memberNotClaimed,
   sessionEnded,
   forbidden,
   network,
@@ -122,6 +124,10 @@ abstract interface class MemberDirectoryRepository {
   Future<MemberFile> file(String memberId);
 
   Future<MemberFamily> family(String memberId);
+
+  /// Gives the member a new six-digit PIN. The server clears the lockout, ends every
+  /// session and retires the recovery code; only an activated account has a PIN.
+  Future<void> resetPin(String memberId, String pin);
 
   /// Suspends the member's printed card. The server offers no way back.
   Future<void> suspendCard(String memberId);

@@ -35,7 +35,7 @@ class const RenewMembershipRequest({
   factory RenewMembershipRequest.fromJson(Map<String, Object?> json) =>
       _$RenewMembershipRequestFromJson(json);
 
-  static Object? _extras(Map map, String _) => {
+  static Object? _extras(Map<Object?, Object?> map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,
   };

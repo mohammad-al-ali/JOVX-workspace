@@ -65,6 +65,17 @@ void main() {
     expect(find.byKey(const Key('points-store-open-reservations')), findsOneWidget);
   });
 
+  testWidgets('a product beyond the balance cannot be reserved', (tester) async {
+    repo.catalogue = [product(1, price: 500), product(2, price: 4800)];
+    await mount(tester, HolderController());
+    FilledButton button(String id) => tester.widget(find.descendant(
+          of: find.byKey(ValueKey('points-product-$id')),
+          matching: find.byKey(const Key('points-product-reserve')),
+        ));
+    expect(button('p1').onPressed, isNotNull);
+    expect(button('p2').onPressed, isNull);
+  });
+
   testWidgets('each product shows how far the points are, and only the covered ones glow', (tester) async {
     repo.catalogue = [product(1, price: 500), product(2, price: 4800)];
     await mount(tester, HolderController());

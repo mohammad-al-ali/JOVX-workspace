@@ -235,7 +235,7 @@ abstract class FamilyAccountControllerClient {
 
   /// The signed-in family account and the membership it uses
   ///
-  /// The card holder is shown by name and member number, without phone or card code. state, expiresAt and daysRemaining are the holder's term; canShowQr tells whether POST /member/scan-token would answer now. 404 FAMILY_ACCOUNT_NOT_FOUND or MEMBER_NOT_FOUND.
+  /// The card holder is shown by name and member number, without phone or card code. state, expiresAt and daysRemaining are the holder's term; canShowQr tells whether POST /member/scan-token would answer now. pointsEarned is the points this account's own purchases credited to the holder (cancelled sales excluded; 0 without purchases): the only points the account sees. 404 FAMILY_ACCOUNT_NOT_FOUND or MEMBER_NOT_FOUND.
   @GET('/api/v1/member/family-profile')
   Future<FamilyProfile> familyProfile({
     @Extras()

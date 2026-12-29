@@ -82,6 +82,20 @@ class FakeMemberDirectory implements MemberDirectoryRepository {
     return familyAnswer;
   }
 
+  /// Members whose PIN was reset, with the PIN given.
+  final pins = <({String memberId, String pin})>[];
+
+  /// Thrown by [resetPin] only.
+  MemberDirectoryFailure? pinFailsWith;
+
+  @override
+  Future<void> resetPin(String memberId, String pin) async {
+    _guard();
+    final reason = pinFailsWith;
+    if (reason != null) throw MemberDirectoryException(reason);
+    pins.add((memberId: memberId, pin: pin));
+  }
+
   @override
   Future<void> suspendCard(String memberId) async {
     _guard();

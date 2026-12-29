@@ -8,7 +8,10 @@ abstract final class JovxPartnerAuthStrings {
   static String get introTitle => jovxL10n.partnerAuthIntroTitle;
   static String get introSubtitle => jovxL10n.partnerAuthIntroSubtitle;
   static String get phoneLabel => jovxL10n.partnerAuthPhoneLabel;
-  static const pinLabel = 'PIN';
+  static String get pinLabel => jovxL10n.cardClaimPinLabel;
+  static String get forgotPin => jovxL10n.partnerAuthForgotPin;
+  static String get forgotPinBody => jovxL10n.partnerAuthForgotPinBody;
+  static String get close => jovxL10n.commonClose;
   static String get signIn => jovxL10n.partnerAuthSignIn;
   static String get signingIn => jovxL10n.partnerAuthSigningIn;
   static String get activateFirstTime => jovxL10n.partnerAuthActivateFirstTime;

@@ -59,7 +59,9 @@ void main() {
     await tester.tap(find.byType(FilledButton));
     await tester.pumpAndSettle();
     for (final language in [JovxAppLanguage.ku, JovxAppLanguage.en, JovxAppLanguage.ar]) {
-      await tester.tap(find.text(language.selectorLabel));
+      // The picker is hidden while Arabic is the only language offered.
+      expect(find.text(JovxAppLanguage.en.selectorLabel), findsNothing);
+      await controller.setAppLanguage(language);
       await tester.pumpAndSettle();
       expect(controller.languageNotifier.value, language);
       expect(find.image(AssetImage(_asset('rewards', language))), findsOneWidget);

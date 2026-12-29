@@ -7,6 +7,7 @@ import '../../core/theme/admin_tokens.dart';
 import '../../widgets/admin_tile_grid.dart';
 import '../partner_logo_review/partner_logo_review_providers.dart';
 import '../partner_logo_review/presentation/logo_review_screen.dart';
+import '../partner_wallets/partner_wallets_providers.dart';
 import '../product_review/product_review_providers.dart';
 import '../renewal_requests/presentation/renewal_request_providers.dart';
 import '../support/support_providers.dart';
@@ -42,6 +43,7 @@ class HomeNeedsState extends State<HomeNeeds> {
       products: () => _scope.read(productReviewRepositoryProvider),
       logos: () => _scope.read(logoReviewRepositoryProvider),
       renewals: () => _scope.read(renewalRequestRepositoryProvider),
+      wallets: () => _scope.read(partnerWalletRepositoryProvider),
       support: () => _scope.read(adminSupportRepositoryProvider),
     );
     controller.refresh();
@@ -69,6 +71,14 @@ class HomeNeedsState extends State<HomeNeeds> {
         await widget.onOpen(
           const AdminRouteIntent(AdminDestinationId.supportWaiting),
         );
+      case HomeNeed.walletTopups:
+        await widget.onOpen(
+          const AdminRouteIntent(AdminDestinationId.walletTopups),
+        );
+      case HomeNeed.walletRefunds:
+        await widget.onOpen(
+          const AdminRouteIntent(AdminDestinationId.walletRefunds),
+        );
       case HomeNeed.logos:
         await Navigator.of(context).push(
           MaterialPageRoute<void>(builder: (_) => const LogoReviewScreen()),
@@ -81,6 +91,8 @@ class HomeNeedsState extends State<HomeNeeds> {
     HomeNeed.products => Icons.rate_review_outlined,
     HomeNeed.logos => Icons.image_search_outlined,
     HomeNeed.renewals => Icons.autorenew,
+    HomeNeed.walletTopups => Icons.account_balance_wallet_outlined,
+    HomeNeed.walletRefunds => Icons.assignment_return_outlined,
     HomeNeed.support => Icons.support_agent,
   };
 

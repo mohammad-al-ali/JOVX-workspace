@@ -403,9 +403,9 @@ String adminErrorText(AdminApiException error) {
       'تعذر تأكيد العملية. حدّث الحالة قبل إعادة المحاولة.',
     'MEMBERSHIP_EXPIRED' => 'لا يمكن إعادة تفعيل عضوية منتهية.',
     'INVALID_PHONE' => 'أدخل رقم هاتف صحيح للشريك.',
-    'TEMP_PIN_MUST_BE_6_DIGITS' => 'PIN المؤقت يجب أن يكون 6 أرقام.',
+    'TEMP_PIN_MUST_BE_6_DIGITS' => 'الرمز السري المؤقت يجب أن يكون 6 أرقام.',
     'TEMP_PIN_TOO_WEAK' =>
-      'اختر PIN مؤقت أقوى وتجنب الأرقام المتكررة أو المتسلسلة.',
+      'اختر رمزًا سريًا مؤقتًا أقوى وتجنب الأرقام المتكررة أو المتسلسلة.',
     'PHONE_ALREADY_HAS_ACCOUNT' => 'رقم الهاتف مرتبط بحساب موجود مسبقًا.',
     'PARTNER_CREATE_FAILED' => 'تعذر إنشاء الشريك.',
     'PARTNER_CREATE_PERMISSION_REQUIRED' =>
@@ -465,10 +465,10 @@ String adminErrorText(AdminApiException error) {
     'STAFF_UPDATE_FAILED' => 'تعذر تحديث بيانات موظف الشريك.',
     'STAFF_AUTH_ACCOUNT_NOT_FOUND' => 'تعذر العثور على حساب دخول الموظف.',
     'STAFF_PHONE_UPDATE_FAILED' => 'تعذر تغيير رقم دخول الموظف.',
-    'STAFF_PIN_RESET_FAILED' => 'تعذر إعادة تعيين PIN للموظف.',
+    'STAFF_PIN_RESET_FAILED' => 'تعذر إعادة تعيين الرمز السري للموظف.',
     'STAFF_PIN_RESET_ADMIN_REQUIRED' ||
     'STAFF_PIN_RESET_SUPER_ADMIN_REQUIRED' =>
-      'إعادة تعيين PIN لموظفي الشريك متاحة للمدير العام فقط.',
+      'إعادة تعيين الرمز السري لموظفي الشريك متاحة للمدير العام فقط.',
     'STAFF_INVITE_NOT_FOUND' => 'دعوة الموظف غير موجودة.',
     'STAFF_INVITE_NOT_ACTIVE' => 'هذه الدعوة لم تعد فعالة.',
     'STAFF_INVITE_REVOKE_FAILED' => 'تعذر إلغاء دعوة الموظف.',

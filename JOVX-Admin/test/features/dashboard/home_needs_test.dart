@@ -8,6 +8,7 @@ import 'package:jovx_admin_flutter/features/dashboard/home_needs_controller.dart
 import 'package:jovx_admin_flutter/features/dashboard/home_task_strings.dart';
 import 'package:jovx_admin_flutter/features/partner_logo_review/domain/partner_logo_review.dart';
 import 'package:jovx_admin_flutter/features/partner_logo_review/partner_logo_review_providers.dart';
+import 'package:jovx_admin_flutter/features/partner_wallets/partner_wallets_providers.dart';
 import 'package:jovx_admin_flutter/features/product_review/domain/product_review.dart';
 import 'package:jovx_admin_flutter/features/product_review/product_review_providers.dart';
 import 'package:jovx_admin_flutter/features/renewal_requests/presentation/renewal_request_providers.dart';
@@ -15,6 +16,7 @@ import 'package:jovx_admin_flutter/features/support/support_providers.dart';
 
 import '../../support/fake_product_review.dart';
 import '../../support/fake_renewal_requests.dart';
+import '../partner_wallets/partner_wallets_fakes.dart';
 import '../support/support_fakes.dart';
 
 class _Logos implements LogoReviewRepository {
@@ -43,6 +45,7 @@ void main() {
         products: () => products,
         logos: _Logos.new,
         renewals: FakeRenewalRequests.new,
+        wallets: FakePartnerWallets.new,
         support: () => support,
         clock: () => now,
       );
@@ -98,6 +101,9 @@ void main() {
             FakeRenewalRequests(),
           ),
           adminSupportRepositoryProvider.overrideWithValue(support),
+          partnerWalletRepositoryProvider.overrideWithValue(
+            FakePartnerWallets(),
+          ),
         ],
         child: MaterialApp(
           home: Scaffold(

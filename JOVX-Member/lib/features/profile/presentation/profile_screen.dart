@@ -2,6 +2,7 @@ import '../../app_update/presentation/app_update_tile.dart';
 import '../../../core/localization/jovx_shell_strings.dart';
 import 'profile_guest_body.dart';
 import '../../../core/localization/jovx_language_tile.dart';
+import '../../../core/localization/jovx_locale.dart';
 import '../../../core/widgets/jovx_brand_panel.dart';
 import '../../../core/widgets/jovx_member_bar.dart';
 import '../../../core/widgets/jovx_brand_stats.dart';
@@ -641,11 +642,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 Card(
                   child: Column(
                     children: [
-                      JovxLanguageTile(
-                        controller: controller,
-                        leading: const _ProfileIcon(Icons.language),
-                      ),
-                      const Divider(height: 1),
+                      if (jovxOffersLanguageChoice) ...[
+                        JovxLanguageTile(
+                          controller: controller,
+                          leading: const _ProfileIcon(Icons.language),
+                        ),
+                        const Divider(height: 1),
+                      ],
                       // A family member changes only his own PIN; everything else
                       // here is the card holder's: shown, locked.
                       if (family) ...[

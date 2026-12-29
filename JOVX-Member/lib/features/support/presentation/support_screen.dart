@@ -10,14 +10,17 @@ import '../../../core/widgets/jovx_snack.dart';
 import '../../../core/localization/jovx_l10n.dart';
 
 class SupportScreen extends StatefulWidget {
-  const SupportScreen({super.key});
+  const SupportScreen({super.key, this.repository});
+
+  /// Null for the signed-in member; the partner area passes the partner's own.
+  final SupportRepository? repository;
 
   @override
   State<SupportScreen> createState() => _SupportScreenState();
 }
 
 class _SupportScreenState extends State<SupportScreen> {
-  final SupportRepository repository = SupportRepository();
+  late final SupportRepository repository = widget.repository ?? SupportRepository();
 
   List<SupportTicketSummary> tickets = const [];
   bool loading = true;
@@ -229,6 +232,7 @@ class _SupportScreenState extends State<SupportScreen> {
             context,
             MaterialPageRoute(
               builder: (_) => SupportChatScreen(
+                repository: repository,
                 ticketId: ticket.id,
                 fallbackSubject: ticket.subject,
               ),
@@ -290,6 +294,7 @@ class _SupportScreenState extends State<SupportScreen> {
         context,
         MaterialPageRoute(
           builder: (_) => SupportChatScreen(
+            repository: repository,
             ticketId: created.ticket.id,
             fallbackSubject: created.ticket.subject,
           ),
@@ -307,6 +312,7 @@ class _SupportScreenState extends State<SupportScreen> {
             context,
             MaterialPageRoute(
               builder: (_) => SupportChatScreen(
+                repository: repository,
                 ticketId: found.id,
                 fallbackSubject: found.subject,
               ),
@@ -350,8 +356,12 @@ class SupportChatScreen extends StatefulWidget {
   final String ticketId;
   final String fallbackSubject;
 
+  /// As on [SupportScreen].
+  final SupportRepository? repository;
+
   const SupportChatScreen({
     super.key,
+    this.repository,
     required this.ticketId,
     required this.fallbackSubject,
   });
@@ -361,7 +371,7 @@ class SupportChatScreen extends StatefulWidget {
 }
 
 class _SupportChatScreenState extends State<SupportChatScreen> {
-  final SupportRepository repository = SupportRepository();
+  late final SupportRepository repository = widget.repository ?? SupportRepository();
   final TextEditingController composer = TextEditingController();
   final ScrollController scroll = ScrollController();
 
@@ -638,6 +648,8 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
             ),
             const SizedBox(width: 8),
             IconButton.filled(
+              // The app theme colours every icon button's icon like this button's fill.
+              style: IconButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onPrimary),
               tooltip: jovxL10n.commonSend,
               onPressed: sending ? null : _send,
               icon: sending
