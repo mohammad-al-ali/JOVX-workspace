@@ -7,7 +7,7 @@ import '../../../core/brand/jovx_mark.dart';
 import '../../../core/app/jovx_controller.dart';
 import '../../../core/localization/jovx_language_selector.dart';
 import '../../../core/localization/jovx_locale.dart';
-import '../../card/presentation/card_activation_screen.dart';
+import '../../card/presentation/card_sign_in_screen.dart';
 import '../../partner_mode/presentation/partner_login_screen.dart';
 import 'family_access_screen.dart';
 import 'pin_recovery_screen.dart';
@@ -24,15 +24,18 @@ class LoginScreen extends StatelessWidget {
     );
   }
 
-  void _openCardScanner(BuildContext context) {
-    Navigator.push(
-      context,
+  Future<void> _openCardScanner(BuildContext context) async {
+    final navigator = Navigator.of(context);
+    final usePhone = await navigator.push<bool>(
       MaterialPageRoute(
-        builder: (_) => _arabicOnlyRoute(
-          CardActivationScreen(),
-        ),
+        builder: (_) => _arabicOnlyRoute(CardSignInScreen(app: controller)),
       ),
     );
+    if (usePhone == true && navigator.mounted) {
+      await navigator.push<void>(
+        MaterialPageRoute(builder: (_) => _MemberPhoneLoginScreen(controller: controller)),
+      );
+    }
   }
 
   void _openOtherMethods(BuildContext context) {
@@ -471,6 +474,10 @@ class _MemberPhoneLoginScreenState extends State<_MemberPhoneLoginScreen> {
   final loginButtonKey = GlobalKey();
   bool obscurePin = true;
 
+  /// The controller's error is shown only once this screen has tried to sign in;
+  /// before that it may belong to another screen, such as the scanned card's.
+  bool attempted = false;
+
   @override
   void initState() {
     super.initState();
@@ -509,6 +516,7 @@ class _MemberPhoneLoginScreenState extends State<_MemberPhoneLoginScreen> {
     final c = widget.controller;
     if (c.busy) return;
     FocusScope.of(context).unfocus();
+    setState(() => attempted = true);
     await c.login(id.text.trim(), pin.text.trim());
     if (!mounted) return;
     if (c.loggedIn || c.partnerLoggedIn) {
@@ -658,7 +666,7 @@ class _MemberPhoneLoginScreenState extends State<_MemberPhoneLoginScreen> {
                         child: Text(text.forgotPin),
                       ),
                     ),
-                    if (c.error.isNotEmpty) ...[
+                    if (attempted && c.error.isNotEmpty) ...[
                       const SizedBox(height: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(

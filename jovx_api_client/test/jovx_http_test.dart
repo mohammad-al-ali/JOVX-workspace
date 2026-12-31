@@ -84,6 +84,21 @@ void main() {
     expect(server.calls.where((c) => c.contains('/member/me')).length, 2);
   });
 
+  test('signing in with a card carries no session, and its wrong PIN ends none', () async {
+    for (final path in ['/api/v1/member/card-state', '/api/v1/member/card-login']) {
+      final tokens = _MemoryTokens(const AuthTokens(accessToken: 'old', refreshToken: 'r1'));
+      final server = _FakeServer((o) {
+        expect(o.headers.containsKey('Authorization'), isFalse);
+        return _json(401, {'code': 'INVALID_CREDENTIALS', 'status': 401});
+      });
+      final dio = createJovxDio(baseUrl: 'http://test', tokens: tokens);
+      dio.httpClientAdapter = server;
+      await expectLater(dio.post<dynamic>(path), throwsA(isA<DioException>()));
+      expect(server.calls.length, 1);
+      expect((await tokens.read())!.accessToken, 'old');
+    }
+  });
+
   test('concurrent 401s share a single refresh', () async {
     final tokens = _MemoryTokens(const AuthTokens(accessToken: 'old', refreshToken: 'r1'));
     final server = _FakeServer((o) {

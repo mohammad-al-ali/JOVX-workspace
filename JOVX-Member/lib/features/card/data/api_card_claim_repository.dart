@@ -4,7 +4,8 @@ import 'package:jovx_api_client/jovx_api_client.dart' as spring;
 import '../../../core/network/api_providers.dart';
 import '../domain/card_claim_repository.dart';
 
-/// [CardClaimRepository] on the Spring API (`POST /api/v1/member/claim`, public).
+/// [CardClaimRepository] on the Spring API (`POST /api/v1/member/card-state` and
+/// `/member/claim`, both public).
 /// It stores nothing: the claim does not sign the member in.
 final class ApiCardClaimRepository implements CardClaimRepository {
   ApiCardClaimRepository({spring.JovxApi? api}) : _injectedApi = api;
@@ -12,6 +13,24 @@ final class ApiCardClaimRepository implements CardClaimRepository {
   final spring.JovxApi? _injectedApi;
 
   spring.JovxApi get _api => _injectedApi ?? appContainer.read(jovxApiProvider);
+
+  @override
+  Future<CardState> state({required String cardCode}) async {
+    final spring.CardStateView view;
+    try {
+      view = await _api.memberCardSignInController.cardState(body: spring.CardStateRequest(cardCode: cardCode));
+    } on DioException catch (error) {
+      throw _failure(spring.ApiFailure.from(error));
+    }
+    return switch (view.state) {
+      spring.CardStateViewState.new2 => CardState.fresh,
+      spring.CardStateViewState.activated => CardState.activated,
+      spring.CardStateViewState.suspended => CardState.suspended,
+      spring.CardStateViewState.unknown => CardState.unknown,
+      // A state this version does not know: say so instead of guessing a screen.
+      _ => throw const CardClaimFailure(CardClaimProblem.unknown),
+    };
+  }
 
   @override
   Future<CardClaimResult> claim({required String cardCode, required String phone, required String pin}) async {

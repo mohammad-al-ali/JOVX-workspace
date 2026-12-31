@@ -41,6 +41,10 @@ class _Auth implements MemberAuthRepository {
   LoginFailure? next;
 
   @override
+  Future<SignedInAccount> cardLogin({required String cardCode, required String pin}) =>
+      login(identifier: cardCode, pin: pin);
+
+  @override
   Future<void> familyLogin({required String phone, required String pin}) async {
     calls.add('$phone/$pin');
     if (next != null) throw next!;
