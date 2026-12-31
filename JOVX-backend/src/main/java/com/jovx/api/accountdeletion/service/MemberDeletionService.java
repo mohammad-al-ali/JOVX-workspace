@@ -47,6 +47,7 @@ public class MemberDeletionService {
 
   /** Returns the open request when there is one, so a retry creates nothing. The PIN is always checked. */
   public DeletionRequestView request(UUID actor, UUID sid, CreateDeletionRequest body) {
+    if (body.source() == Source.ADMIN) throw new DomainException(Kind.INVALID, "INVALID_REQUEST");
     // Its own transaction, so a wrong attempt is counted although this call fails.
     pins.verifyOwnPin(actor, sid, body.currentPin());
     return tx.execute(s -> {

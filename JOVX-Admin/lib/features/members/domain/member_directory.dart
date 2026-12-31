@@ -96,6 +96,12 @@ enum MemberDirectoryFailure {
   cardNotActive,
   pinTooWeak,
   memberNotClaimed,
+  cardNotSuspended,
+  phoneTaken,
+  invalidDetails,
+  cardNotAvailable,
+  invalidCardCode,
+  invalidRecoveryCode,
   sessionEnded,
   forbidden,
   network,
@@ -129,6 +135,26 @@ abstract interface class MemberDirectoryRepository {
   /// session and retires the recovery code; only an activated account has a PIN.
   Future<void> resetPin(String memberId, String pin);
 
-  /// Suspends the member's printed card. The server offers no way back.
+  /// Suspends the member's printed card; [reactivateCard] brings it back.
   Future<void> suspendCard(String memberId);
+
+  Future<void> reactivateCard(String memberId);
+
+  /// Links a newly printed card; the earlier one stops for good. A blank
+  /// [recoveryCode] keeps the member's earlier recovery code.
+  Future<void> replaceCard(
+    String memberId, {
+    required String cardCode,
+    String recoveryCode = '',
+  });
+
+  /// Corrects the name and the phone the member signs in with.
+  Future<void> updateIdentity(
+    String memberId, {
+    required String name,
+    required String phone,
+  });
+
+  /// Deletes the member for good; the server erases what it holds about them.
+  Future<void> delete(String memberId);
 }

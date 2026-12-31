@@ -1,6 +1,7 @@
 package com.jovx.api.accountdeletion.service;
 
 import com.jovx.api.accountdeletion.dto.AccountDeletionDtos.AdminDeletionView;
+import com.jovx.api.accountdeletion.model.AccountDeletionModels;
 import com.jovx.api.accountdeletion.model.AccountDeletionModels.*;
 import com.jovx.api.accountdeletion.repository.AccountDeletionRepository;
 import com.jovx.api.common.DomainException;
@@ -123,32 +124,65 @@ public class DeletionAdministrationService {
       if (request.status() == Status.PENDING) throw new DomainException(Kind.CONFLICT, "DELETION_REQUEST_NOT_PROCESSING");
       if (request.status() != Status.PROCESSING) throw closed();
       if (!erasable) throw new DomainException(Kind.CONFLICT, "DELETION_TARGET_NOT_MEMBER");
-      Instant now = now();
-      // Membership first (it locks its row before the account's phone changes), then the identity;
-      // notifications only after that, when nothing new can be addressed to the account.
-      var picture = membership.erase(member, actor, now);
-      accounts.erase(member, now);
-      // Before the points: it locks reservations, then products, and the points account always comes last
-      // (a reservation locks the product first and then debits the points).
-      rewards.eraseMember(member, now);
-      points.forfeitAll(member, request.id(), now);
-      notifications.eraseAccount(member);
-      sales.eraseMember(member, now);
-      support.eraseMember(member);
-      locations.eraseMember(member);
-      // The member's own ratings; those of the family accounts went with them in membership's erasure.
-      ratings.eraseAccount(member);
-      // Likewise the member's own product favourites.
-      favourites.eraseAccount(member);
-      // And the member's own partner favourites.
-      partnerFavourites.eraseAccount(member);
-      var completed = request.completed(actor, now);
-      repository.update(completed);
-      return new Completion(view(completed), picture);
+      return erase(request, actor);
     });
     // Only after the commit: a rolled-back completion must keep the picture.
     result.picture().ifPresent(membership::discardPicture);
     return result.view();
+  }
+
+  /**
+   * Deletes a member at staff's own decision. It takes over the member's open request when there is one and
+   * otherwise records one of its own, so every deletion is on the same register.
+   */
+  public AdminDeletionView deleteMember(UUID actor, UUID sid, UUID member) {
+    Completion result = tx.execute(s -> {
+      access.require(actor, sid, PERMISSION);
+      membership.lockForErasure(member);
+      if (!accounts.lockForErasure(member) || !membership.memberNumbers(List.of(member)).containsKey(member))
+        throw new DomainException(Kind.NOT_FOUND, "MEMBER_NOT_FOUND");
+      var request = repository.open(member).flatMap(r -> repository.lock(r.id())).filter(r -> r.status().open())
+          .orElseGet(() -> {
+            var own = DeletionRequest.pending(UUID.randomUUID(),
+                AccountDeletionModels.requestRef(repository.nextRefNumber()), member, Source.ADMIN, now());
+            repository.insert(own);
+            return own;
+          });
+      if (request.status() == Status.PENDING) {
+        request = request.processing(actor, now());
+        repository.update(request);
+      }
+      return erase(request, actor);
+    });
+    result.picture().ifPresent(membership::discardPicture);
+    return result.view();
+  }
+
+  /** Every module erases its own part. The caller holds the member's deletion lock, the account and the request. */
+  private Completion erase(DeletionRequest request, UUID actor) {
+    UUID member = request.member();
+    Instant now = now();
+    // Membership first (it locks its row before the account's phone changes), then the identity;
+    // notifications only after that, when nothing new can be addressed to the account.
+    var picture = membership.erase(member, actor, now);
+    accounts.erase(member, now);
+    // Before the points: it locks reservations, then products, and the points account always comes last
+    // (a reservation locks the product first and then debits the points).
+    rewards.eraseMember(member, now);
+    points.forfeitAll(member, request.id(), now);
+    notifications.eraseAccount(member);
+    sales.eraseMember(member, now);
+    support.eraseMember(member);
+    locations.eraseMember(member);
+    // The member's own ratings; those of the family accounts went with them in membership's erasure.
+    ratings.eraseAccount(member);
+    // Likewise the member's own product favourites.
+    favourites.eraseAccount(member);
+    // And the member's own partner favourites.
+    partnerFavourites.eraseAccount(member);
+    var completed = request.completed(actor, now);
+    repository.update(completed);
+    return new Completion(view(completed), picture);
   }
 
   private record Completion(AdminDeletionView view, Optional<String> picture) {}

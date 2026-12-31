@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/widgets/admin_snack.dart';
 import '../admin_messages/admin_messages_providers.dart';
 import '../admin_messages/presentation/admin_compose_screen.dart';
 import '../admin_messages/presentation/admin_messages_controller.dart';
@@ -59,9 +60,7 @@ abstract final class AdminQuickActionFlows {
         AdminComposeScreen(controller: controller),
       );
       if (reached != null && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(const AdminMessagesStrings().sent(reached))),
-        );
+        showAdminSnack(context, const AdminMessagesStrings().sent(reached));
       }
       return reached != null;
     } finally {

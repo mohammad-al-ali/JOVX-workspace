@@ -6,9 +6,12 @@ import '../../../core/utils/admin_utils.dart';
 import '../../../widgets/admin_load_problem.dart';
 import '../../../widgets/admin_widgets.dart';
 import '../../../widgets/new_pin_dialog.dart';
+import '../../cards/card_scan.dart';
 import '../domain/member_directory.dart';
 import '../member_directory_providers.dart';
 import '../renewal_review_screen.dart';
+import 'member_card_replace_dialog.dart';
+import 'member_edit_dialog.dart';
 import 'member_file_controller.dart';
 import 'member_file_sections.dart';
 import 'member_strings.dart';
@@ -16,7 +19,8 @@ import 'member_strings.dart';
 enum _Section { details, card, family }
 
 /// The member file on `GET /admin/members/{id}`: the term, the printed card
-/// and the family accounts. Its actions: a new PIN and suspending the card.
+/// and the family accounts. Its actions: name and phone, a new
+/// PIN, suspending, reactivating or replacing the card, and deleting the member.
 class MemberDetailsScreen extends StatefulWidget {
   const MemberDetailsScreen({
     super.key,
@@ -24,13 +28,18 @@ class MemberDetailsScreen extends StatefulWidget {
     this.members,
     this.canWrite = false,
     this.canReview = false,
+    this.canDelete = false,
+    this.scanCard = scanCardCode,
   });
 
   final String memberId;
 
   /// Tests pass their own; otherwise the Spring repository from the scope.
   final MemberDirectoryRepository? members;
-  final bool canWrite, canReview;
+  final bool canWrite, canReview, canDelete;
+
+  /// Opens the camera and returns what it read; tests pass their own.
+  final Future<String?> Function(BuildContext context) scanCard;
   @override
   State<MemberDetailsScreen> createState() => _MemberDetailsScreenState();
 }
@@ -89,6 +98,63 @@ class _MemberDetailsScreenState extends State<MemberDetailsScreen> {
       showAdminSnack(
         context,
         MemberStrings.suspensionFailure(refused),
+        error: true,
+      );
+    }
+  }
+
+  Future<void> _edit() async {
+    if (await showMemberEdit(context, controller) && mounted) {
+      showAdminSnack(context, MemberStrings.edited);
+    }
+  }
+
+  Future<void> _reactivateCard() async {
+    final ok = await confirmAdmin(
+      context,
+      title: MemberStrings.reactivateTitle,
+      body: MemberStrings.reactivateBody,
+      confirm: MemberStrings.reactivateCard,
+    );
+    if (!ok || !mounted) return;
+    final done = await controller.reactivateCard();
+    if (!mounted) return;
+    _tell(done, MemberStrings.reactivated);
+  }
+
+  Future<void> _replaceCard() async {
+    final code = (await widget.scanCard(context) ?? '').trim();
+    if (code.isEmpty || !mounted) return;
+    if (await showMemberCardReplace(context, controller, code) && mounted) {
+      showAdminSnack(context, MemberStrings.replaced);
+    }
+  }
+
+  Future<void> _delete(MemberFile file) async {
+    final ok = await confirmAdmin(
+      context,
+      destructive: true,
+      title: MemberStrings.deleteTitle(
+        file.name.isEmpty ? file.memberNumber : file.name,
+      ),
+      body: MemberStrings.deleteBody,
+      confirm: MemberStrings.deleteConfirm,
+    );
+    if (!ok || !mounted) return;
+    final done = await controller.delete();
+    if (!mounted) return;
+    _tell(done, MemberStrings.deleted);
+    if (done) Navigator.pop(context);
+  }
+
+  void _tell(bool done, String success) {
+    final refused = controller.changeFailure;
+    if (done) {
+      showAdminSnack(context, success);
+    } else if (refused != null) {
+      showAdminSnack(
+        context,
+        MemberStrings.changeFailure(refused),
         error: true,
       );
     }
@@ -238,6 +304,7 @@ class _MemberDetailsScreenState extends State<MemberDetailsScreen> {
 
   List<Widget> _details(MemberFile file) {
     final c = controller;
+    final idle = !c.loading && !c.busy && c.failure == null;
     return [
       MemberFilePanel(
         title: MemberStrings.membership,
@@ -253,22 +320,47 @@ class _MemberDetailsScreenState extends State<MemberDetailsScreen> {
           icon: const Icon(Icons.autorenew),
           label: const Text(MemberStrings.memberRenewals),
         ),
+      if (widget.canWrite)
+        OutlinedButton.icon(
+          key: const Key('member-edit'),
+          onPressed: idle ? _edit : null,
+          icon: const Icon(Icons.edit_outlined),
+          label: const Text(MemberStrings.edit),
+        ),
       if (widget.canWrite && file.claimed)
         OutlinedButton.icon(
           key: const Key('member-reset-pin'),
-          onPressed: c.loading || c.busy || c.failure != null
-              ? null
-              : () => _resetPin(file),
+          onPressed: idle ? () => _resetPin(file) : null,
           icon: const Icon(Icons.lock_reset_rounded),
           label: const Text(MemberStrings.resetPin),
         ),
       if (widget.canWrite && c.canSuspendCard)
         TextButton.icon(
-          onPressed: c.loading || c.busy || c.failure != null
-              ? null
-              : _suspendCard,
+          onPressed: idle ? _suspendCard : null,
           icon: const Icon(Icons.pause_circle_outline),
           label: const Text(MemberStrings.suspendCard),
+        ),
+      if (widget.canWrite && c.canReactivateCard)
+        OutlinedButton.icon(
+          key: const Key('member-card-reactivate'),
+          onPressed: idle ? _reactivateCard : null,
+          icon: const Icon(Icons.play_circle_outline),
+          label: const Text(MemberStrings.reactivateCard),
+        ),
+      if (widget.canWrite)
+        OutlinedButton.icon(
+          key: const Key('member-card-replace'),
+          onPressed: idle ? _replaceCard : null,
+          icon: const Icon(Icons.credit_card),
+          label: const Text(MemberStrings.replaceCard),
+        ),
+      if (widget.canDelete)
+        TextButton.icon(
+          key: const Key('member-delete'),
+          style: TextButton.styleFrom(foregroundColor: AdminPalette.danger),
+          onPressed: idle ? () => _delete(file) : null,
+          icon: const Icon(Icons.delete_forever_outlined),
+          label: const Text(MemberStrings.delete),
         ),
     ];
   }

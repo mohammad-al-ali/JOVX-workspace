@@ -100,6 +100,10 @@ class _Auth implements MemberAuthRepository {
   }
 
   @override
+  Future<SignedInAccount> cardLogin({required String cardCode, required String pin}) =>
+      login(identifier: cardCode, pin: pin);
+
+  @override
   Future<void> familyLogin({required String phone, required String pin}) async {
     familyCalls.add(phone);
     if (next != null) throw next!;

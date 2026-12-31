@@ -92,6 +92,25 @@ final class MemberProvisioning implements MemberAccounts {
         return recoveryCodes.present(account) ? Optional.empty() : Optional.of(recoveryCodes.issue(account));
     }
 
+    public void updateIdentity(UUID account, String name, String inputPhone) {
+        transaction();
+        String phone = InternationalPhone.normalize(inputPhone);
+        try {
+            if (jdbc.update("UPDATE users SET name=?,phone_e164=? WHERE id=? AND status<>'DELETED'"
+                    + " AND role_id=(SELECT id FROM roles WHERE \"key\"='MEMBER')", name.strip(), phone, account.toString()) != 1)
+                throw new AuthFailure(409, "TARGET_MUST_BE_MEMBER");
+        } catch (DuplicateKeyException ex) {
+            throw new PhoneAlreadyRegistered();
+        }
+    }
+
+    public void replaceRecoveryCode(UUID account, PrintedRecoveryCode recoveryCode) {
+        transaction();
+        jdbc.queryForList("SELECT id FROM users WHERE id=? FOR UPDATE", String.class, account.toString());
+        recoveryCodes.revoke(account);
+        recoveryCodes.register(account, recoveryCode.hash());
+    }
+
     public void resetPin(UUID account, String pin) {
         transaction();
         SixDigitPinEncoder.validateForCreation(pin);

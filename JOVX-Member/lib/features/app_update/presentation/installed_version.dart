@@ -1,8 +1,8 @@
 import 'package:package_info_plus/package_info_plus.dart';
 
-/// The installed version as the server names releases, for example `1.2.3+2004`.
-/// The build number tells two builds of one version apart.
-Future<String> installedVersion() async {
-  final info = await PackageInfo.fromPlatform();
-  return info.buildNumber.isEmpty ? info.version : '${info.version}+${info.buildNumber}';
-}
+/// The installed version as people read it, for example `1.2.3`.
+Future<String> installedVersion() async => shortVersion((await PackageInfo.fromPlatform()).version);
+
+/// Drops the build number from a release's name: `1.2.3+2004` reads `1.2.3`.
+/// The update check compares build numbers; people never need them.
+String shortVersion(String name) => name.split('+').first.trim();

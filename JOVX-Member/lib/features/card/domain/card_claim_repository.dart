@@ -7,9 +7,13 @@ enum CardClaimProblem {
   pinFormat,
   pinMismatch,
 
+  /// The server does not know this card, or it belongs to no member yet.
+  unknownCard,
+
   // The server's answers (`POST /api/v1/member/claim`).
-  /// 400 CARD_CLAIM_REJECTED: one answer for an unknown card and a phone that
-  /// does not match, so the screen can never say which one was wrong.
+  /// 400 CARD_CLAIM_REJECTED: the phone is not the one the seller registered for
+  /// this card. (The server says the same for an unknown card, but the form only
+  /// opens for a card it has just recognised.)
   rejected,
 
   /// 400 INVALID_REQUEST.
@@ -54,9 +58,28 @@ final class CardClaimResult {
   final String? recoveryCode;
 }
 
+/// What the server knows about a scanned card. It decides the next screen.
+enum CardState {
+  /// Never activated: the phone, then the first PIN twice.
+  fresh,
+
+  /// It has a PIN: only that is asked.
+  activated,
+
+  /// It cannot sign in; the phone number still can.
+  suspended,
+
+  /// Not a card of a member.
+  unknown,
+}
+
 /// Setting the first PIN with the physical card. The member is not signed in
 /// by it: no session is created or stored.
 abstract interface class CardClaimRepository {
+  /// Asks the server about a scanned card. Nothing about its holder is revealed.
+  /// Throws [CardClaimFailure].
+  Future<CardState> state({required String cardCode});
+
   /// Throws [CardClaimFailure].
   Future<CardClaimResult> claim({required String cardCode, required String phone, required String pin});
 }
@@ -76,16 +99,16 @@ abstract final class CardClaimRules {
     return _cardCode.hasMatch(value) ? value : null;
   }
 
+  static bool isPin(String pin) => _pin.hasMatch(pin);
+
   /// The first thing wrong with the form, or null when it can be sent.
   static CardClaimProblem? validate({
-    required String cardCode,
     required String phone,
     required String pin,
     required String pinConfirmation,
   }) {
-    if (CardClaimRules.cardCode(cardCode) == null) return CardClaimProblem.unreadableCard;
     if (phone.trim().isEmpty) return CardClaimProblem.phoneMissing;
-    if (!_pin.hasMatch(pin)) return CardClaimProblem.pinFormat;
+    if (!isPin(pin)) return CardClaimProblem.pinFormat;
     if (pin != pinConfirmation) return CardClaimProblem.pinMismatch;
     return null;
   }

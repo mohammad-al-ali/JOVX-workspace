@@ -929,7 +929,7 @@ Future<bool> _showPickItemDialog(BuildContext context, AdminRepository repositor
                 if (e is AdminApiException && e.code != 'NETWORK_TIMEOUT' && e.code != 'NETWORK_ERROR') {
                   setLocal(() { submitting = false; inputError = _groceryError(e); });
                 } else {
-                  showAdminSnack(ctx, 'تعذر تأكيد النتيجة؛ ستُحدّث حالة الطلب قبل إعادة المحاولة.');
+                  showAdminSnack(ctx, 'تعذر تأكيد النتيجة؛ ستُحدّث حالة الطلب قبل إعادة المحاولة.', error: true);
                   Navigator.pop(ctx, true);
                 }
               }

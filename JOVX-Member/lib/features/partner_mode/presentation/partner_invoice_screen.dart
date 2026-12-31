@@ -1,6 +1,4 @@
 import '../../../core/localization/jovx_l10n.dart';
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../../../core/design/jovx_colors.dart';
@@ -27,14 +25,12 @@ class PartnerInvoiceScreen extends StatefulWidget {
     required this.scan,
     required this.canSellProducts,
     required this.canSellFree,
-    this.clock,
   });
 
   final PartnerSalesRepository repository;
   final PartnerMemberScan scan;
   final bool canSellProducts;
   final bool canSellFree;
-  final DateTime Function()? clock;
 
   @override
   State<PartnerInvoiceScreen> createState() => _PartnerInvoiceScreenState();
@@ -46,19 +42,10 @@ class _PartnerInvoiceScreenState extends State<PartnerInvoiceScreen> {
     scan: widget.scan,
     canSellProducts: widget.canSellProducts,
     canSellFree: widget.canSellFree,
-    clock: widget.clock,
   )..loadProducts();
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _c.tick());
-  }
 
   @override
   void dispose() {
-    _timer?.cancel();
     _c.dispose();
     super.dispose();
   }
@@ -100,12 +87,7 @@ class _PartnerInvoiceScreenState extends State<PartnerInvoiceScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                _MemberCard(scan: widget.scan, left: _c.left, expired: _c.expired),
-                if (_c.expired)
-                  Padding(
-                    padding: EdgeInsets.only(top: 10),
-                    child: Text(JovxPartnerSalesStrings.expiredNotice, style: TextStyle(color: JovxColors.error)),
-                  ),
+                _MemberCard(scan: widget.scan),
                 const SizedBox(height: 14),
                 if (widget.canSellProducts) _ProductsPart(controller: _c),
                 if (widget.canSellFree) ...[
@@ -123,10 +105,8 @@ class _PartnerInvoiceScreenState extends State<PartnerInvoiceScreen> {
 }
 
 class _MemberCard extends StatelessWidget {
-  const _MemberCard({required this.scan, required this.left, required this.expired});
+  const _MemberCard({required this.scan});
   final PartnerMemberScan scan;
-  final Duration left;
-  final bool expired;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -161,19 +141,6 @@ class _MemberCard extends StatelessWidget {
               ),
             ],
           ),
-        ),
-        Column(
-          children: [
-            Text(JovxPartnerSalesStrings.timeLeft, style: JovxTypography.caption.copyWith(color: JovxColors.gray, fontSize: 10)),
-            Text(
-              expired ? JovxPartnerSalesStrings.expired : '${left.inMinutes}:${(left.inSeconds % 60).toString().padLeft(2, '0')}',
-              key: const Key('invoice-timer'),
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                color: expired || left.inSeconds < 60 ? JovxColors.error : JovxColors.evergreen,
-              ),
-            ),
-          ],
         ),
       ],
     ),

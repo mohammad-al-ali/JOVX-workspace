@@ -93,7 +93,7 @@ class _AppUpdateScreenState extends ConsumerState<AppUpdateScreen> {
       return AppUpdateCard(
         icon: downloading ? Icons.downloading : Icons.system_update_outlined,
         title: downloading ? _strings.updateDownloadingTitle : _strings.updateAvailableTitle,
-        subtitle: _strings.updateVersionLine(update.versionName, update.megabytes),
+        subtitle: _strings.updateVersionLine(shortVersion(update.versionName), update.megabytes),
         children: [
           if (update.requiredAfter != null) ...[
             Center(child: AppUpdateDeadline(_strings.updateRequiredAfter(update.requiredAfter!))),

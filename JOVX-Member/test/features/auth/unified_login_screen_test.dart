@@ -69,6 +69,10 @@ class _Auth implements MemberAuthRepository {
   }
 
   @override
+  Future<SignedInAccount> cardLogin({required String cardCode, required String pin}) =>
+      login(identifier: cardCode, pin: pin);
+
+  @override
   Future<void> familyLogin({required String phone, required String pin}) async => fail('not used');
   @override
   Future<void> logout() async {}
@@ -151,10 +155,8 @@ void main() {
     controller = _Controller(sessions, auth, pushes);
   });
 
-  /// Login screen -> other options -> «phone sign-in», then submits the fields.
-  Future<void> signIn(WidgetTester tester, String identifier) async {
-    await tester.binding.setSurfaceSize(const Size(430, 900));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+  /// Login screen -> other options -> «phone sign-in».
+  Future<void> openPhoneForm(WidgetTester tester) async {
     await tester.pumpWidget(ProviderScope(
       overrides: [appUpdateControllerProvider.overrideWith(_NoUpdateCheck.new)],
       child: JovxApp(controller: controller, deviceUnlock: _Device()),
@@ -166,6 +168,13 @@ void main() {
     await tester.tap(find.text(ar.phoneLogin).first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
+  }
+
+  /// Opens the phone form, then submits the fields.
+  Future<void> signIn(WidgetTester tester, String identifier) async {
+    await tester.binding.setSurfaceSize(const Size(430, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await openPhoneForm(tester);
     await tester.enterText(find.byType(TextField).at(0), identifier);
     await tester.enterText(find.byType(TextField).at(1), '048291');
     await tester.tap(find.text(ar.memberLogin));
@@ -183,12 +192,38 @@ void main() {
     expect(pushes, ['registered']);
   });
 
+  testWidgets('the sign-in button stays above the open keyboard', (tester) async {
+    tester.view.physicalSize = const Size(430, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await openPhoneForm(tester);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 380);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(find.text(ar.memberLogin), findsOneWidget);
+    expect(tester.getRect(find.text(ar.memberLogin)).bottom, lessThanOrEqualTo(900 - 380));
+    tester.view.resetViewInsets();
+    await _settle(tester);
+  });
+
   testWidgets('a membership number is sent as typed, not checked as a phone', (tester) async {
     await signIn(tester, 'JVX-000042');
 
     expect(auth.identifiers, ['JVX-000042']);
     expect(controller.loggedIn, isTrue);
     expect(pushes, isEmpty);
+    await _settle(tester);
+  });
+
+  testWidgets('an error left by another screen, such as a suspended card, is not shown on the phone form', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(430, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    controller.error = ar.cardLoginSuspended;
+    await openPhoneForm(tester);
+
+    expect(find.text(ar.memberLogin), findsOneWidget);
+    expect(find.text(ar.cardLoginSuspended), findsNothing);
     await _settle(tester);
   });
 

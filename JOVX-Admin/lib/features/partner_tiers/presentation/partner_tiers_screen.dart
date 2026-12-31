@@ -56,9 +56,7 @@ class PartnerTiersScreenState extends ConsumerState<PartnerTiersScreen> {
       ),
     );
     if (saved == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('حُفظت رتبة «${partner.name}».')),
-      );
+      showAdminSnack(context, 'حُفظت رتبة «${partner.name}».');
       await controller.load();
     }
   }

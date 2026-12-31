@@ -6,7 +6,7 @@ import '../../../core/utils/jovx_digits_input.dart';
 import '../../../core/utils/jovx_phone_input.dart';
 import 'card_claim_controller.dart';
 
-/// Card code, phone and the PIN twice. The member's name is not asked: the
+/// The first time: the phone and the PIN twice. The card is already known. The member's name is not asked: the
 /// seller registered it at the sale.
 class CardClaimFormView extends StatefulWidget {
   const CardClaimFormView({super.key, required this.controller});
@@ -18,14 +18,12 @@ class CardClaimFormView extends StatefulWidget {
 }
 
 class _CardClaimFormViewState extends State<CardClaimFormView> {
-  late final _code = TextEditingController(text: widget.controller.cardCode);
   final _phone = TextEditingController();
   final _pin = TextEditingController();
   final _pinConfirm = TextEditingController();
 
   @override
   void dispose() {
-    _code.dispose();
     _phone.dispose();
     _pin.dispose();
     _pinConfirm.dispose();
@@ -33,7 +31,6 @@ class _CardClaimFormViewState extends State<CardClaimFormView> {
   }
 
   void _submit() => widget.controller.submit(
-        cardCode: _code.text,
         phone: _phone.text,
         pin: _pin.text,
         pinConfirmation: _pinConfirm.text,
@@ -60,18 +57,6 @@ class _CardClaimFormViewState extends State<CardClaimFormView> {
           style: TextStyle(color: Colors.black54, height: 1.4),
         ),
         const SizedBox(height: 20),
-        TextField(
-          controller: _code,
-          enabled: !c.busy,
-          textDirection: TextDirection.ltr,
-          autocorrect: false,
-          enableSuggestions: false,
-          decoration: InputDecoration(
-            labelText: JovxCardClaimStrings.cardCodeLabel,
-            border: OutlineInputBorder(),
-          ),
-        ),
-        const SizedBox(height: 12),
         TextField(
           controller: _phone,
           enabled: !c.busy,

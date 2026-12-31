@@ -64,7 +64,8 @@ The token only allows `POST /api/v1/ci/app-releases/{app}/publish`: publish the 
 ## Build numbers
 
 `build number = offset + workflow run number` (member offset 2000, admin 1000), so every CI build is higher than
-any earlier one. The version name comes from `pubspec.yaml`. The backend keeps one release per build number.
+any earlier one. The version name comes from `pubspec.yaml`: raise the short number there
+(`1.0.0`, before the `+`) with each release. The apps show only that short number, never the build number. The backend keeps one release per build number.
 
 ## First install
 

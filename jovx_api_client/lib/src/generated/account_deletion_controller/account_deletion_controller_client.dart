@@ -190,6 +190,57 @@ abstract class AccountDeletionControllerClient {
     @CancelRequest() CancelToken? cancelToken,
     Options? options,
   });
+  Future<AdminDeletionView> _deleteMemberWithOptions({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String memberId,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "POST",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/v1/admin/members/" + memberId.toString() + "/deletion",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return AdminDeletionView.fromJson(response.data as Map<String, Object?>);
+  }
+
+  /// Delete a member for good, without a request of theirs
+  ///
+  /// Irreversible and the same as completing a deletion request: the member's open request, if any, is completed; otherwise a completed one with source ADMIN is recorded. 404 MEMBER_NOT_FOUND, also when the member is already deleted.
+  @POST('/api/v1/admin/members/{memberId}/deletion')
+  Future<AdminDeletionView> deleteMember({
+    @Extras()
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    @CancelRequest() CancelToken? cancelToken,
+    Options? options,
+    @Path('memberId') required String memberId,
+  });
   Future<AdminDeletionView> _startAccountDeletionWithOptions({
     Map<String, Object?> extra = const {
       "openapi.servers": [
@@ -489,6 +540,38 @@ class _AccountDeletionControllerClientWithOptions
             extra: extra,
             cancelToken: cancelToken,
             options: options,
+          );
+  }
+
+  @override
+  Future<AdminDeletionView> deleteMember({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String memberId,
+  }) {
+    return options == null
+        ? super.deleteMember(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            memberId: memberId,
+          )
+        : _deleteMemberWithOptions(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            memberId: memberId,
           );
   }
 

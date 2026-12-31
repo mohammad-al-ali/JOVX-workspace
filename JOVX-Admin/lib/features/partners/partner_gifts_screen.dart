@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../../core/widgets/admin_snack.dart';
 import '../../data/admin_repository.dart';
 import '../../core/network/admin_api.dart';
 import '../../core/utils/admin_utils.dart';
@@ -48,8 +49,8 @@ class _PartnerGiftsScreenState extends State<PartnerGiftsScreen> {
       await widget.repository.updatePartnerGift(body);
       if (!mounted) return true;
       if (body['action'] == 'receive') pendingReceipt = null;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(body['action']=='allocate' && body['destination']=='scratch'
-        ? 'أضيفت الهدية إلى امسح واربح غير مفعّلة. اضبطها ثم فعّلها من قسم المكافآت.' : 'تم حفظ العملية.')));
+      showAdminSnack(context, body['action']=='allocate' && body['destination']=='scratch'
+        ? 'أضيفت الهدية إلى امسح واربح غير مفعّلة. اضبطها ثم فعّلها من قسم المكافآت.' : 'تم حفظ العملية.');
       await load();
       return true;
     } catch(e) { if (mounted) setState(() => error = partnerGiftError(e)); return false; }

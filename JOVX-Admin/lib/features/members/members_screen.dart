@@ -25,6 +25,7 @@ class MembersScreen extends StatefulWidget {
     this.repository,
     this.canWrite = false,
     this.canReview = false,
+    this.canDelete = false,
     this.recordsOnly = false,
   });
 
@@ -33,7 +34,7 @@ class MembersScreen extends StatefulWidget {
 
   /// Only for [recordsOnly]: the member's records still read the old server.
   final AdminRepository? repository;
-  final bool canWrite, canReview;
+  final bool canWrite, canReview, canDelete;
   final bool recordsOnly;
   @override
   State<MembersScreen> createState() => MembersScreenState();
@@ -115,6 +116,7 @@ class MembersScreenState extends State<MembersScreen> {
                 memberId: row.id,
                 canWrite: widget.canWrite,
                 canReview: widget.canReview,
+                canDelete: widget.canDelete,
               ),
       ),
     );

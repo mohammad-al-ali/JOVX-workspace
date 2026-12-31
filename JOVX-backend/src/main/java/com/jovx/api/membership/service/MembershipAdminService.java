@@ -214,6 +214,62 @@ public class MembershipAdminService {
     });
   }
 
+  /** Undoes {@link #suspendCard}: the same printed card works again. */
+  public void reactivateCard(UUID actor, UUID sid, UUID memberId) {
+    tx.executeWithoutResult(s -> {
+      access.require(actor, sid, PERMISSION);
+      repository.holdMember(memberId);
+      repository.memberForUpdate(memberId).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"));
+      if (!repository.reactivateCard(memberId)) throw fail(Kind.CONFLICT, "CARD_NOT_SUSPENDED");
+      repository.event(memberId, actor, "CARD_REACTIVATED", clock.instant());
+    });
+  }
+
+  /**
+   * Gives the member another printed card; the earlier one stops for good. The membership, the points and the PIN
+   * stay. The recovery code changes only when the one printed with the new card is typed.
+   */
+  public void replaceCard(UUID actor, UUID sid, UUID memberId, ReplaceCardRequest r) {
+    final PrintedRecoveryCode recovery = printedRecoveryCode(r.recoveryCode());
+    tx.executeWithoutResult(s -> {
+      access.require(actor, sid, PERMISSION);
+      String code = Terms.cardCode(r.cardCode());
+      if (code == null) throw fail(Kind.INVALID, "INVALID_CARD_CODE");
+      repository.holdMember(memberId);
+      repository.memberForUpdate(memberId).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"));
+      Instant now = clock.instant();
+      // As at a sale: a card not registered in stock is recorded now.
+      repository.insertCard(code, DIRECT_SALE_BATCH, actor, now);
+      Card card = repository.cardByCodeForUpdate(code).orElseThrow();
+      if (card.status() != CardStatus.IN_STOCK) throw fail(Kind.CONFLICT, "CARD_NOT_AVAILABLE");
+      repository.replaceCard(memberId, now);
+      repository.assignCard(card.id(), memberId, now);
+      repository.dropScanTokens(memberId);
+      repository.dropOfflineDevices(memberId);
+      if (recovery != null) accounts.replaceRecoveryCode(memberId, recovery);
+      repository.event(memberId, actor, "CARD_REPLACED", now);
+    });
+  }
+
+  /** Corrects the name and the phone the member signs in with. Sessions, PIN and card stay. */
+  public void updateIdentity(UUID actor, UUID sid, UUID memberId, MemberIdentityRequest r) {
+    tx.executeWithoutResult(s -> {
+      access.require(actor, sid, PERMISSION);
+      repository.holdMember(memberId);
+      repository.memberForUpdate(memberId).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"));
+      try { accounts.updateIdentity(memberId, r.name(), r.phone()); }
+      catch (MemberAccounts.PhoneAlreadyRegistered ex) { throw fail(Kind.CONFLICT, "PHONE_ALREADY_REGISTERED"); }
+      repository.event(memberId, actor, "MEMBER_DETAILS_CHANGED", clock.instant());
+    });
+  }
+
+  /** Null when none was typed. Hashing is slow, so it happens before any lock or connection is held. */
+  private PrintedRecoveryCode printedRecoveryCode(String typed) {
+    if (typed == null || typed.isBlank()) return null;
+    try { return accounts.printedRecoveryCode(typed); }
+    catch (MemberAccounts.InvalidRecoveryCode ex) { throw fail(Kind.INVALID, "INVALID_RECOVERY_CODE"); }
+  }
+
   public void resetPin(UUID actor, UUID sid, UUID memberId, String pin) {
     tx.executeWithoutResult(s -> {
       access.require(actor, sid, PERMISSION);

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/widgets/admin_snack.dart';
 import '../../../core/navigation/admin_destination.dart';
 import '../../admin_messages/admin_messages_providers.dart';
 import '../../admin_messages/domain/admin_messages.dart';
@@ -154,9 +155,7 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen>
     );
     if (reached == null || !mounted) return;
     _tabs.animateTo(1);
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(_messageStrings.sent(reached))));
+    showAdminSnack(context, _messageStrings.sent(reached));
   }
 
   void _onMenu(_MenuAction action) {

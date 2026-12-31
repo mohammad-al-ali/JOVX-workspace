@@ -1,7 +1,7 @@
 name: jovx_flutter_clean
 description: JOVX production member application.
 publish_to: "none"
-version: 0.17.88+1788
+version: 1.0.0+1788
 environment:
   sdk: ">=3.12.0 <4.0.0"
   flutter: ">=3.47.0"

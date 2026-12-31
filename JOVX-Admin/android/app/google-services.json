@@ -1,51 +1,13 @@
 {
   "project_info": {
-    "project_number": "590190391452",
-    "project_id": "jovx-app",
-    "storage_bucket": "jovx-app.firebasestorage.app"
+    "project_number": "80671823210",
+    "project_id": "jovx-staging",
+    "storage_bucket": "jovx-staging.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:590190391452:android:a6edd2fc307d54944dbd59",
-        "android_client_info": {
-          "package_name": "com.jovx.app"
-        }
-      },
-      "oauth_client": [],
-      "api_key": [
-        {
-          "current_key": "AIzaSyCCI6uEd8jqnoVW2Rs1fi5Fd9NZmEW5ijA"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": []
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:590190391452:android:322df30227b886834dbd59",
-        "android_client_info": {
-          "package_name": "com.jovx.jovx_flutter_clean"
-        }
-      },
-      "oauth_client": [],
-      "api_key": [
-        {
-          "current_key": "AIzaSyCCI6uEd8jqnoVW2Rs1fi5Fd9NZmEW5ijA"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": []
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:590190391452:android:3a34ba5840470e334dbd59",
+        "mobilesdk_app_id": "1:80671823210:android:f412d0cd94031ea0aa8113",
         "android_client_info": {
           "package_name": "com.jovx.admin"
         }
@@ -53,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyCCI6uEd8jqnoVW2Rs1fi5Fd9NZmEW5ijA"
+          "current_key": "AIzaSyAkSYhGmyJOjnuOYPvv4mWWCaSEed0zCvc"
         }
       ],
       "services": {
@@ -64,15 +26,34 @@
     },
     {
       "client_info": {
-        "mobilesdk_app_id": "1:590190391452:android:88e4b200a76f0d7b4dbd59",
+        "mobilesdk_app_id": "1:80671823210:android:a0e6a09281c87fb2aa8113",
         "android_client_info": {
-          "package_name": "com.jovx.delivery"
+          "package_name": "com.jovx.app"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyCCI6uEd8jqnoVW2Rs1fi5Fd9NZmEW5ijA"
+          "current_key": "AIzaSyAkSYhGmyJOjnuOYPvv4mWWCaSEed0zCvc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:80671823210:android:437e3675985c4b6faa8113",
+        "android_client_info": {
+          "package_name": "com.jovx.migration.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAkSYhGmyJOjnuOYPvv4mWWCaSEed0zCvc"
         }
       ],
       "services": {

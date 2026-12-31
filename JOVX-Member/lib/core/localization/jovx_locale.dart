@@ -131,7 +131,6 @@ class JovxEntryStrings {
   String get orMembershipData => _t.entryOrMembershipData;
   /// The phone sign-in button: card holders and partners use the same one.
   String get memberLogin => _t.entryMemberLogin;
-  String get memberLoginHint => _t.entryMemberLoginHint;
   String get identifier => _t.entryIdentifier;
   String get pin => _t.entryPin;
   String get showPin => _t.entryShowPin;
@@ -140,6 +139,8 @@ class JovxEntryStrings {
   String get loginError => _t.entryLoginError;
 
   String get loginInvalidCredentials => _t.entryLoginInvalidCredentials;
+  String get cardLoginInvalidPin => _t.entryCardLoginInvalidPin;
+  String get cardLoginSuspended => _t.cardClaimProblemSuspended;
   String loginLocked(int? minutes) => minutes == null
       ? _t.entryLoginLocked
       : _t.entryLoginLockedMinutes(minutes);

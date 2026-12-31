@@ -139,6 +139,7 @@ public class NotificationDispatcher {
       return;
     }
     boolean sent = false, retry = false;
+    var foreign = new java.util.ArrayList<String>();
     // The app routes a tapped push by its kind (receipt, wallet, products, inbox ...).
     var data = new java.util.HashMap<>(n.data());
     data.put("kind", n.kind());
@@ -151,13 +152,20 @@ public class NotificationDispatcher {
       switch (sender.send(token, n.title(), n.body(), data)) {
         case SENT -> sent = true;
         case INVALID_TOKEN -> repository.forgetToken(token);
+        case WRONG_PROJECT -> foreign.add(token);
         case RETRY -> retry = true;
         case FAILED -> { }
       }
     }
-    if (sent) repository.finish(n.notificationId(), OutboxStatus.SENT, attempts, null, now);
+    if (sent) {
+      // Another phone was reached, so the server's key is right and these tokens are left over from another
+      // project. When nothing was reached the key itself may be the wrong one: then no phone is forgotten.
+      foreign.forEach(repository::forgetToken);
+      repository.finish(n.notificationId(), OutboxStatus.SENT, attempts, null, now);
+    }
     else if (retry && attempts < MAX_ATTEMPTS)
       repository.retryLater(n.notificationId(), attempts, now.plus(Rules.backoff(attempts)), "RETRY", now);
-    else repository.finish(n.notificationId(), OutboxStatus.FAILED, attempts, retry ? "RETRIES_EXHAUSTED" : "REFUSED", now);
+    else repository.finish(n.notificationId(), OutboxStatus.FAILED, attempts,
+        retry ? "RETRIES_EXHAUSTED" : foreign.isEmpty() ? "REFUSED" : "WRONG_FIREBASE_PROJECT", now);
   }
 }

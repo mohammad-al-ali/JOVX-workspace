@@ -5988,6 +5988,170 @@
         }
       }
     },
+    "/api/v1/admin/members/{memberId}/identity" : {
+      "put" : {
+        "tags" : [ "membership-admin-controller" ],
+        "summary" : "Correct a member's name and phone",
+        "description" : "The member signs in with the new phone from now on; PIN, sessions and card stay. 400 INVALID_REQUEST; 404 MEMBER_NOT_FOUND; 409 PHONE_ALREADY_REGISTERED.",
+        "operationId" : "updateMemberIdentity",
+        "parameters" : [ {
+          "name" : "memberId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MemberIdentityRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/members/{memberId}/card" : {
+      "put" : {
+        "tags" : [ "membership-admin-controller" ],
+        "summary" : "Give a member another printed card",
+        "description" : "The earlier card stops for good; the membership, points and PIN stay. 400 INVALID_CARD_CODE, INVALID_RECOVERY_CODE or INVALID_REQUEST; 404 MEMBER_NOT_FOUND; 409 CARD_NOT_AVAILABLE when the card is or was already someone's.",
+        "operationId" : "replaceCard",
+        "parameters" : [ {
+          "name" : "memberId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReplaceCardRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/legal-documents/{key}" : {
       "put" : {
         "tags" : [ "legal-document-controller" ],
@@ -14066,10 +14230,161 @@
         }
       }
     },
+    "/api/v1/admin/members/{memberId}/deletion" : {
+      "post" : {
+        "tags" : [ "account-deletion-controller" ],
+        "summary" : "Delete a member for good, without a request of theirs",
+        "description" : "Irreversible and the same as completing a deletion request: the member's open request, if any, is completed; otherwise a completed one with source ADMIN is recorded. 404 MEMBER_NOT_FOUND, also when the member is already deleted.",
+        "operationId" : "deleteMember",
+        "parameters" : [ {
+          "name" : "memberId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminDeletionView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/members/{memberId}/card/suspension" : {
       "post" : {
         "tags" : [ "membership-admin-controller" ],
         "operationId" : "suspendCard",
+        "parameters" : [ {
+          "name" : "memberId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/members/{memberId}/card/reactivation" : {
+      "post" : {
+        "tags" : [ "membership-admin-controller" ],
+        "summary" : "Bring a member's suspended card back into use",
+        "description" : "404 MEMBER_NOT_FOUND; 409 CARD_NOT_SUSPENDED.",
+        "operationId" : "reactivateCard",
         "parameters" : [ {
           "name" : "memberId",
           "in" : "path",
@@ -24230,6 +24545,39 @@
         },
         "required" : [ "pin" ]
       },
+      "MemberIdentityRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "phone" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "name", "phone" ]
+      },
+      "ReplaceCardRequest" : {
+        "type" : "object",
+        "properties" : {
+          "cardCode" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "recoveryCode" : {
+            "type" : "string",
+            "description" : "The recovery code printed with the new card. Left out, the member keeps the earlier one.",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "cardCode" ]
+      },
       "PublishRequest" : {
         "type" : "object",
         "properties" : {
@@ -25701,7 +26049,7 @@
           },
           "source" : {
             "type" : "string",
-            "enum" : [ "APP", "WEB" ]
+            "enum" : [ "APP", "WEB", "ADMIN" ]
           }
         },
         "required" : [ "currentPin" ]
@@ -25722,7 +26070,7 @@
           },
           "source" : {
             "type" : "string",
-            "enum" : [ "APP", "WEB" ]
+            "enum" : [ "APP", "WEB", "ADMIN" ]
           },
           "requestedAt" : {
             "type" : "string",
@@ -26631,6 +26979,55 @@
           }
         }
       },
+      "AdminDeletionView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "requestRef" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "PROCESSING", "COMPLETED", "CANCELLED", "FAILED" ]
+          },
+          "source" : {
+            "type" : "string",
+            "enum" : [ "APP", "WEB", "ADMIN" ]
+          },
+          "requestedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "completedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "errorCode" : {
+            "type" : [ "string", "null" ]
+          },
+          "memberId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "memberNumber" : {
+            "type" : [ "string", "null" ]
+          },
+          "memberName" : {
+            "type" : [ "string", "null" ]
+          },
+          "memberPhone" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "id", "requestRef", "requestedAt", "source", "status", "updatedAt" ]
+      },
       "CardBatchRequest" : {
         "type" : "object",
         "properties" : {
@@ -26797,55 +27194,6 @@
           }
         },
         "required" : [ "destinationType", "endsAt", "placements", "priority", "requestId", "startsAt", "title" ]
-      },
-      "AdminDeletionView" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "requestRef" : {
-            "type" : "string"
-          },
-          "status" : {
-            "type" : "string",
-            "enum" : [ "PENDING", "PROCESSING", "COMPLETED", "CANCELLED", "FAILED" ]
-          },
-          "source" : {
-            "type" : "string",
-            "enum" : [ "APP", "WEB" ]
-          },
-          "requestedAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "updatedAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "completedAt" : {
-            "type" : [ "string", "null" ],
-            "format" : "date-time"
-          },
-          "errorCode" : {
-            "type" : [ "string", "null" ]
-          },
-          "memberId" : {
-            "type" : [ "string", "null" ],
-            "format" : "uuid"
-          },
-          "memberNumber" : {
-            "type" : [ "string", "null" ]
-          },
-          "memberName" : {
-            "type" : [ "string", "null" ]
-          },
-          "memberPhone" : {
-            "type" : [ "string", "null" ]
-          }
-        },
-        "required" : [ "id", "requestRef", "requestedAt", "source", "status", "updatedAt" ]
       },
       "FailDeletionRequest" : {
         "type" : "object",

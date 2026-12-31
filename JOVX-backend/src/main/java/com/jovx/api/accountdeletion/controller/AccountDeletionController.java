@@ -95,6 +95,16 @@ public class AccountDeletionController {
     return administration.complete(id(a), sid(a), id);
   }
 
+  @PostMapping("/api/v1/admin/members/{memberId}/deletion")
+  @PreAuthorize(MANAGE)
+  @Operation(summary = "Delete a member for good, without a request of theirs",
+      description = "Irreversible and the same as completing a deletion request: the member's open request, if any, is"
+          + " completed; otherwise a completed one with source ADMIN is recorded. 404 MEMBER_NOT_FOUND, also when the"
+          + " member is already deleted.")
+  public AdminDeletionView deleteMember(JwtAuthenticationToken a, @PathVariable UUID memberId) {
+    return administration.deleteMember(id(a), sid(a), memberId);
+  }
+
   @PostMapping("/api/v1/admin/account-deletions/{id}/failure")
   @PreAuthorize(MANAGE)
   @Operation(summary = "Record that a request cannot be carried out; the member may ask again",
