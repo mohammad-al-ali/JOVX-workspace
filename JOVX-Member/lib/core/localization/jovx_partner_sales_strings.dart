@@ -29,9 +29,6 @@ abstract final class JovxPartnerSalesStrings {
   static String get freeName => jovxL10n.partnerSalesFreeName;
   static String get addLine => jovxL10n.partnerSalesAddLine;
   static String get removeLine => jovxL10n.partnerSalesRemoveLine;
-  static String get timeLeft => jovxL10n.partnerSalesTimeLeft;
-  static String get expired => jovxL10n.partnerSalesExpired;
-  static String get expiredNotice => jovxL10n.partnerSalesExpiredNotice;
   static String get noProducts => jovxL10n.partnerSalesNoProducts;
   static String get outOfStock => jovxL10n.partnerSalesOutOfStock;
   static String stock(int n) => jovxL10n.partnerSalesStock(n);

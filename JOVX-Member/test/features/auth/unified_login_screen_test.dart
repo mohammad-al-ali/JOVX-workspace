@@ -192,6 +192,21 @@ void main() {
     expect(pushes, ['registered']);
   });
 
+  testWidgets('the sign-in button stays above the open keyboard', (tester) async {
+    tester.view.physicalSize = const Size(430, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await openPhoneForm(tester);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 380);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(find.text(ar.memberLogin), findsOneWidget);
+    expect(tester.getRect(find.text(ar.memberLogin)).bottom, lessThanOrEqualTo(900 - 380));
+    tester.view.resetViewInsets();
+    await _settle(tester);
+  });
+
   testWidgets('a membership number is sent as typed, not checked as a phone', (tester) async {
     await signIn(tester, 'JVX-000042');
 

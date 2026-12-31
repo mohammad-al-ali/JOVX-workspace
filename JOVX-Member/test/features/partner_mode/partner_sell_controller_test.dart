@@ -39,7 +39,7 @@ void main() {
   });
 
   group('PartnerInvoiceController', () {
-    Future<(PartnerInvoiceController, FakePartnerSales)> make({DateTime Function()? clock, bool products = true, bool free = true}) async {
+    Future<(PartnerInvoiceController, FakePartnerSales)> make({bool products = true, bool free = true}) async {
       final repo = FakePartnerSales();
       final scan = await repo.scan(storeId: 's1', code: 'c');
       final c = PartnerInvoiceController(
@@ -47,7 +47,6 @@ void main() {
         scan: scan,
         canSellProducts: products,
         canSellFree: free,
-        clock: clock,
       );
       await c.loadProducts();
       return (c, repo);
@@ -119,17 +118,6 @@ void main() {
       expect(c.approxNet, 450);
       c.removeFreeLine(0);
       expect(c.canSubmit, isFalse);
-      c.dispose();
-    });
-
-    test('an expired scan cannot be submitted', () async {
-      final late = DateTime.now().add(const Duration(minutes: 10));
-      final (c, repo) = await make(clock: () => late);
-      expect(c.expired, isTrue);
-      c.change(c.products!.first, 1);
-      expect(c.canSubmit, isFalse);
-      expect(await c.submit(), isNull);
-      expect(repo.sold, isEmpty);
       c.dispose();
     });
 

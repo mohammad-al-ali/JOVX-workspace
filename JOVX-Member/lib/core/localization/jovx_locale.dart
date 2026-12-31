@@ -131,7 +131,6 @@ class JovxEntryStrings {
   String get orMembershipData => _t.entryOrMembershipData;
   /// The phone sign-in button: card holders and partners use the same one.
   String get memberLogin => _t.entryMemberLogin;
-  String get memberLoginHint => _t.entryMemberLoginHint;
   String get identifier => _t.entryIdentifier;
   String get pin => _t.entryPin;
   String get showPin => _t.entryShowPin;

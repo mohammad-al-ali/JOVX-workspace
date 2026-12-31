@@ -318,7 +318,6 @@ class _OtherLoginMethodsScreen extends StatelessWidget {
                   _LoginMethodTile(
                     icon: Icons.phone_android_rounded,
                     title: text.phoneLogin,
-                    subtitle: text.memberLoginHint,
                     emphasized: true,
                     onTap: () => open(
                       _MemberPhoneLoginScreen(controller: controller),
@@ -365,14 +364,14 @@ class _OtherLoginMethodsScreen extends StatelessWidget {
 class _LoginMethodTile extends StatelessWidget {
   final IconData icon;
   final String title;
-  final String subtitle;
+  final String? subtitle;
   final bool emphasized;
   final VoidCallback onTap;
 
   const _LoginMethodTile({
     required this.icon,
     required this.title,
-    required this.subtitle,
+    this.subtitle,
     required this.onTap,
     this.emphasized = false,
   });
@@ -426,7 +425,8 @@ class _LoginMethodTile extends StatelessWidget {
                         fontSize: 15.5,
                       ),
                     ),
-                    const SizedBox(height: 3),
+                    if (subtitle case final subtitle?) ...[
+                      const SizedBox(height: 3),
                     Text(
                       subtitle,
                       style: TextStyle(
@@ -437,6 +437,7 @@ class _LoginMethodTile extends StatelessWidget {
                         height: 1.4,
                       ),
                     ),
+                    ],
                   ],
                 ),
               ),
@@ -569,137 +570,133 @@ class _MemberPhoneLoginScreenState extends State<_MemberPhoneLoginScreen> {
         title: Text(text.phoneLogin),
         centerTitle: true,
       ),
-      bottomNavigationBar: keyboardVisible
-          ? SafeArea(
-              top: false,
-              minimum: const EdgeInsets.fromLTRB(20, 8, 20, 10),
-              child: _loginActionButton(c),
-            )
-          : null,
       body: SafeArea(
-        child: SingleChildScrollView(
-          controller: scrollController,
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-                decoration: BoxDecoration(
-                  color: JovxColors.white,
-                  borderRadius: BorderRadius.circular(JovxRadii.xl),
-                  border: Border.all(color: JovxColors.lightGray),
-                  boxShadow: JovxShadows.softLift,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      text.phoneLogin,
-                      style: const TextStyle(
-                        color: JovxColors.ink,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 20,
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                controller: scrollController,
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 460),
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+                      decoration: BoxDecoration(
+                        color: JovxColors.white,
+                        borderRadius: BorderRadius.circular(JovxRadii.xl),
+                        border: Border.all(color: JovxColors.lightGray),
+                        boxShadow: JovxShadows.softLift,
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      text.memberLoginHint,
-                      style: const TextStyle(
-                        color: JovxColors.gray,
-                        fontSize: 12.5,
-                        height: 1.4,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: id,
-                      focusNode: idFocus,
-                      // A phone or a membership number (letters and dashes): the server decides.
-                      keyboardType: TextInputType.text,
-                      textInputAction: TextInputAction.next,
-                      autofillHints: const [AutofillHints.username],
-                      onSubmitted: (_) => pinFocus.requestFocus(),
-                      decoration: InputDecoration(
-                        labelText: text.identifier,
-                        prefixIcon: const Icon(Icons.phone_android_rounded),
-                      ),
-                    ),
-                    const SizedBox(height: 11),
-                    TextField(
-                      controller: pin,
-                      focusNode: pinFocus,
-                      obscureText: obscurePin,
-                      keyboardType: TextInputType.number,
-                      textInputAction: TextInputAction.done,
-                      autofillHints: const [AutofillHints.password],
-                      onSubmitted: (_) => _login(),
-                      decoration: InputDecoration(
-                        labelText: text.pin,
-                        prefixIcon: const Icon(Icons.lock_outline_rounded),
-                        suffixIcon: IconButton(
-                          tooltip: obscurePin ? text.showPin : text.hidePin,
-                          onPressed: () =>
-                              setState(() => obscurePin = !obscurePin),
-                          icon: Icon(
-                            obscurePin
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            text.phoneLogin,
+                            style: const TextStyle(
+                              color: JovxColors.ink,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 20,
+                            ),
                           ),
-                        ),
-                      ),
-                    ),
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: TextButton(
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => _arabicOnlyRoute(
-                              PinRecoveryScreen(
-                                initialIdentifier: id.text.trim(),
+                          const SizedBox(height: 16),
+                          TextField(
+                            controller: id,
+                            focusNode: idFocus,
+                            // A phone or a membership number (letters and dashes): the server decides.
+                            keyboardType: TextInputType.text,
+                            textInputAction: TextInputAction.next,
+                            autofillHints: const [AutofillHints.username],
+                            onSubmitted: (_) => pinFocus.requestFocus(),
+                            decoration: InputDecoration(
+                              labelText: text.identifier,
+                              prefixIcon: const Icon(Icons.phone_android_rounded),
+                            ),
+                          ),
+                          const SizedBox(height: 11),
+                          TextField(
+                            controller: pin,
+                            focusNode: pinFocus,
+                            obscureText: obscurePin,
+                            keyboardType: TextInputType.number,
+                            textInputAction: TextInputAction.done,
+                            autofillHints: const [AutofillHints.password],
+                            onSubmitted: (_) => _login(),
+                            decoration: InputDecoration(
+                              labelText: text.pin,
+                              prefixIcon: const Icon(Icons.lock_outline_rounded),
+                              suffixIcon: IconButton(
+                                tooltip: obscurePin ? text.showPin : text.hidePin,
+                                onPressed: () =>
+                                    setState(() => obscurePin = !obscurePin),
+                                icon: Icon(
+                                  obscurePin
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        child: Text(text.forgotPin),
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: TextButton(
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => _arabicOnlyRoute(
+                                    PinRecoveryScreen(
+                                      initialIdentifier: id.text.trim(),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              child: Text(text.forgotPin),
+                            ),
+                          ),
+                          if (attempted && c.error.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: JovxColors.error.withValues(alpha: .07),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: JovxColors.error.withValues(alpha: .18),
+                                ),
+                              ),
+                              child: Text(
+                                c.error,
+                                style: const TextStyle(
+                                  color: JovxColors.error,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ],
+                          if (!keyboardVisible) ...[
+                            const SizedBox(height: 14),
+                            _loginActionButton(c, key: loginButtonKey),
+                          ] else
+                            const SizedBox(height: 4),
+                        ],
                       ),
                     ),
-                    if (attempted && c.error.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: JovxColors.error.withValues(alpha: .07),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: JovxColors.error.withValues(alpha: .18),
-                          ),
-                        ),
-                        child: Text(
-                          c.error,
-                          style: const TextStyle(
-                            color: JovxColors.error,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    ],
-                    if (!keyboardVisible) ...[
-                      const SizedBox(height: 14),
-                      _loginActionButton(c, key: loginButtonKey),
-                    ] else
-                      const SizedBox(height: 4),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
+            // Inside the body, which ends above the keyboard; a bottom bar would sit behind it.
+            if (keyboardVisible)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
+                child: _loginActionButton(c),
+              ),
+          ],
         ),
       ),
     );

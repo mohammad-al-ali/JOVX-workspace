@@ -100,10 +100,7 @@ class PartnerInvoiceController extends ChangeNotifier {
     required this.scan,
     required this.canSellProducts,
     required this.canSellFree,
-    DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now {
-    _tick();
-  }
+  });
 
   static const _maxQuantity = 1000;
 
@@ -111,7 +108,6 @@ class PartnerInvoiceController extends ChangeNotifier {
   final PartnerMemberScan scan;
   final bool canSellProducts;
   final bool canSellFree;
-  final DateTime Function() _clock;
 
   /// Created once: a retried submit returns the first sale instead of selling twice.
   final String requestId = newSaleRequestId();
@@ -123,22 +119,8 @@ class PartnerInvoiceController extends ChangeNotifier {
   final freeLines = <PartnerFreeLine>[];
   bool submitting = false;
   String? error;
-  Duration left = Duration.zero;
   bool _cartTaken = false;
   bool _disposed = false;
-
-  bool get expired => left == Duration.zero;
-
-  /// Called every second by the screen's timer.
-  void tick() {
-    _tick();
-    _notify();
-  }
-
-  void _tick() {
-    final d = scan.expiresAt.difference(_clock());
-    left = d.isNegative ? Duration.zero : d;
-  }
 
   Future<void> loadProducts() async {
     if (!canSellProducts) return;
@@ -239,7 +221,7 @@ class PartnerInvoiceController extends ChangeNotifier {
         freeLines.fold<int>(0, (s, l) => s + approxFreeNet(l));
   }
 
-  bool get canSubmit => !expired && !submitting && (chosen.isNotEmpty || freeLines.isNotEmpty);
+  bool get canSubmit => !submitting && (chosen.isNotEmpty || freeLines.isNotEmpty);
 
   /// Sells. Returns the receipt, or null with [error] set.
   Future<PartnerSaleItem?> submit() async {
