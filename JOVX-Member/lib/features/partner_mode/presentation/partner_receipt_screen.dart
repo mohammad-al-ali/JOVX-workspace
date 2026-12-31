@@ -7,8 +7,10 @@ import '../../../core/design/jovx_typography.dart';
 import '../../../core/localization/jovx_partner_home_strings.dart';
 import '../../../core/localization/jovx_partner_sales_strings.dart';
 import '../../../core/utils/jovx_currency.dart';
+import '../../../core/utils/jovx_quantity_text.dart';
 import '../../../core/widgets/jovx_member_bar.dart';
 import '../../../core/widgets/jovx_snack.dart';
+import '../../notifications/services/notification_push_service.dart';
 import '../domain/partner_home_repository.dart';
 import '../domain/partner_sales_repository.dart';
 import 'partner_sell_controller.dart';
@@ -34,9 +36,40 @@ class PartnerReceiptScreen extends StatefulWidget {
   State<PartnerReceiptScreen> createState() => _PartnerReceiptScreenState();
 }
 
-class _PartnerReceiptScreenState extends State<PartnerReceiptScreen> {
+class _PartnerReceiptScreenState extends State<PartnerReceiptScreen> with WidgetsBindingObserver {
   late PartnerSaleItem _sale = widget.sale;
   bool _busy = false;
+  final _incoming = JovxNotificationPushService.instance.incomingRevision;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _incoming.addListener(_readAnswer);
+  }
+
+  @override
+  void dispose() {
+    _incoming.removeListener(_readAnswer);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _readAnswer();
+  }
+
+  /// The member may have answered: a push arrived, or the app is back on screen.
+  Future<void> _readAnswer() async {
+    if (_sale.cancelled || _sale.cancellation != PartnerCancellationState.pending) return;
+    try {
+      final fresh = await widget.repository.receipt(_sale.id);
+      if (mounted) setState(() => _sale = fresh);
+    } catch (_) {
+      // The receipt keeps what it shows; the next push or return asks again.
+    }
+  }
 
   bool get _canCancel => !_sale.cancelled && _sale.cancellation == PartnerCancellationState.none;
 
@@ -193,7 +226,7 @@ class _PartnerReceiptScreenState extends State<PartnerReceiptScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       child: Row(
                         children: [
-                          Expanded(child: Text('${l.name}  ×${JovxCurrency.format(l.quantity)}')),
+                          Expanded(child: Text(jovxQuantityText(l.name, JovxCurrency.format(l.quantity)))),
                           Text(_money(l.net), style: JovxTypography.label.copyWith(fontWeight: FontWeight.w700)),
                         ],
                       ),

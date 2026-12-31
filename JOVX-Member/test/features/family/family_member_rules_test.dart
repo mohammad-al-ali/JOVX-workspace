@@ -107,6 +107,12 @@ class _Controller extends JovxController {
       );
   @override
   Future<SavingsSnapshot?> refreshSavings({bool force = false}) async => null;
+
+  @override
+  Future<void> refreshPointsBalance() async {
+    // The holder's wallet read needs the network; a family account rereads the fake profile.
+    if (isFamilyAccount) await super.refreshPointsBalance();
+  }
 }
 
 Future<JovxController> _signedIn({

@@ -5,6 +5,7 @@ import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_spacing.dart';
 import '../../../core/localization/jovx_cancellation_strings.dart';
 import '../../../core/utils/jovx_currency.dart';
+import '../../../core/utils/jovx_quantity_text.dart';
 import '../../../core/widgets/jovx_dialogs.dart';
 import '../../../core/widgets/jovx_snack.dart';
 import '../domain/cancellation_repository.dart';
@@ -132,7 +133,7 @@ class _RequestCard extends StatelessWidget {
             Text(_S.explanation),
             const Divider(),
             Text(item.storeName, style: const TextStyle(fontWeight: FontWeight.w700)),
-            for (final line in item.lines) _row('${line.name} × ${line.quantity}', _money(line.net)),
+            for (final line in item.lines) _row(jovxQuantityText(line.name, '${line.quantity}'), _money(line.net)),
             const Divider(),
             _row(_S.paid, _money(item.netAmount)),
             _row(_S.saving, _money(item.discountAmount)),
