@@ -4284,6 +4284,8 @@ class PartnerJourneyTest {
         var withPhone=storeBody("متجر واتساب "+System.nanoTime());withPhone.put("contactPhone","0944 123 456");
         var made=call("POST","/api/v1/partner/stores",withPhone,shown.access());assertEquals(201,made.status(),made.json().toString());
         String id=shown.created().text("storeId"),phoned=made.text("storeId");
+        // Every partner here opens a store of one name; past 50 of them the list page may leave this one out.
+        assertEquals(1,jdbc.update("UPDATE partner_stores SET name=? WHERE id=?","متجر القائمة "+System.nanoTime(),id));
 
         for(String store:List.of(id,phoned)){
             String name=jdbc.queryForObject("SELECT name FROM partner_stores WHERE id=?",String.class,store);
