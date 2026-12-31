@@ -57,7 +57,7 @@ void main() {
 
     await tester.tap(find.byTooltip('حسابي'));
     await tester.pumpAndSettle();
-    expect(find.text(_strings.updateInstalledVersion('0.12.101+222')), findsOneWidget);
+    expect(find.text(_strings.updateInstalledVersion('0.12.101')), findsOneWidget);
 
     await tester.ensureVisible(find.byKey(const Key('app-update-row')));
     await tester.pumpAndSettle();

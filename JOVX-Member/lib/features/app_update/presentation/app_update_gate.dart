@@ -5,6 +5,7 @@ import '../../../core/design/jovx_colors.dart';
 import '../../../core/localization/jovx_locale.dart';
 import 'app_update_controller.dart';
 import 'app_update_widgets.dart';
+import 'installed_version.dart';
 
 /// Checks for an update when the app starts and when it returns to the foreground,
 /// and shows the prompt over [child]: a dismissible card for an optional update,
@@ -143,7 +144,7 @@ class AppUpdatePrompt extends StatelessWidget {
             ? AppUpdateCard(
                 icon: Icons.lock_outline,
                 title: strings.updateRequiredTitle,
-                subtitle: strings.updateVersionLine(update.versionName, update.megabytes),
+                subtitle: strings.updateVersionLine(shortVersion(update.versionName), update.megabytes),
                 children: [
                   Text(strings.updateRequiredBody, textAlign: TextAlign.center),
                   const SizedBox(height: 14),
@@ -169,7 +170,7 @@ class AppUpdatePrompt extends StatelessWidget {
                                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                               ),
                               Text(
-                                strings.updateVersionLine(update.versionName, update.megabytes),
+                                strings.updateVersionLine(shortVersion(update.versionName), update.megabytes),
                                 style: const TextStyle(color: JovxColors.gray, fontSize: 12),
                               ),
                             ],
