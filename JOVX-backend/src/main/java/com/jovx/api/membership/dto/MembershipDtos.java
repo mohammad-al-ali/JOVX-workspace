@@ -69,6 +69,14 @@ public final class MembershipDtos {
     }
   }
 
+  public record MemberIdentityRequest(
+      @NotBlank @Size(max = 200) String name, @NotBlank @Size(max = 64) String phone) {
+    @Override
+    public String toString() {
+      return "MemberIdentityRequest[redacted]";
+    }
+  }
+
   public record RenewMembershipRequest(
       @NotNull UUID requestId, @NotNull UUID planId, @NotNull @Valid PaymentRequest payment) {}
 

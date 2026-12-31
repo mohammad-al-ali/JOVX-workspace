@@ -1137,6 +1137,33 @@ class PartnerJourneyTest {
         assertEquals("CARD_SUSPENDED",claim(code,phone,OK_PIN).text("code"));
     }
 
+    @Test void staffCorrectTheNameAndPhoneAndBringASuspendedCardBack() throws Exception {
+        String root=superAccess(),planId=plan(root,"تعديل "+UUID.randomUUID(),6,true);
+        var m=claimedMember(root,planId);var other=claimedMember(root,planId);
+        String admin="/api/v1/admin/members/"+m.id(),phone=nextPhone();
+        var member=login(m.phone(),OK_PIN);
+        assertEquals(204,call("PUT",admin+"/identity",Map.of("name"," اسم مصحح ","phone",phone),root).status());
+        var file=call("GET",admin,null,root);
+        assertEquals("اسم مصحح",file.text("name"));assertEquals(phone,file.text("phone"));
+        assertEquals(200,call("GET","/api/v1/member/me",null,member.access()).status(),"the member stays signed in");
+        assertEquals(401,login(m.phone(),OK_PIN).status(),"the old phone no longer signs in");
+        member=login(phone,OK_PIN);assertEquals(200,member.status());
+        var taken=call("PUT",admin+"/identity",Map.of("name","اسم","phone",other.phone()),root);
+        assertEquals(409,taken.status());assertEquals("PHONE_ALREADY_REGISTERED",taken.text("code"));
+        assertEquals("اسم مصحح",call("GET",admin,null,root).text("name"),"a refused change leaves nothing behind");
+        assertEquals(400,call("PUT",admin+"/identity",Map.of("name"," ","phone",phone),root).status());
+        assertEquals(400,call("PUT",admin+"/identity",Map.of("name","اسم","phone","abc"),root).status());
+        assertEquals("MEMBER_NOT_FOUND",call("PUT","/api/v1/admin/members/"+UUID.randomUUID()+"/identity",Map.of("name","اسم","phone",nextPhone()),root).text("code"));
+
+        assertEquals("CARD_NOT_SUSPENDED",call("POST",admin+"/card/reactivation",null,root).text("code"));
+        assertEquals(204,call("POST",admin+"/card/suspension",null,root).status());
+        assertEquals("CARD_NOT_ACTIVE",call("POST","/api/v1/member/scan-token",null,member.access()).text("code"));
+        assertEquals(204,call("POST",admin+"/card/reactivation",null,root).status());
+        assertEquals(200,call("POST","/api/v1/member/scan-token",null,member.access()).status());
+        assertEquals(403,call("PUT",admin+"/identity",Map.of("name","اسم","phone",phone),member.access()).status());
+        assertEquals(403,call("POST",admin+"/card/reactivation",null,member.access()).status());
+    }
+
     @Test void onlySuperAdminOrAdminWithMemberManageSellsAndSearchesMembers() throws Exception {
         String root=superAccess(),planId=plan(root,"صلاحيات "+UUID.randomUUID(),6,true);
         var m=claimedMember(root,planId);

@@ -17,7 +17,8 @@ public final class AccountDeletionModels {
     }
   }
 
-  public enum Source { APP, WEB }
+  /** ADMIN: staff deleted the member without a request of theirs. */
+  public enum Source { APP, WEB, ADMIN }
 
   /** Machine codes only, so no personal text can be stored with a request. */
   public static final String ERROR_CODE_PATTERN = "[A-Z][A-Z0-9_]{0,63}";

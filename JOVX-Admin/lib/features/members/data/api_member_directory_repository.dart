@@ -96,6 +96,26 @@ final class ApiMemberDirectoryRepository implements MemberDirectoryRepository {
       _call(() => _members.suspendCard(memberId: memberId));
 
   @override
+  Future<void> reactivateCard(String memberId) =>
+      _call(() => _members.reactivateCard(memberId: memberId));
+
+  @override
+  Future<void> updateIdentity(
+    String memberId, {
+    required String name,
+    required String phone,
+  }) => _call(
+    () => _members.updateMemberIdentity(
+      memberId: memberId,
+      body: MemberIdentityRequest(name: name.trim(), phone: phone.trim()),
+    ),
+  );
+
+  @override
+  Future<void> delete(String memberId) =>
+      _call(() => api.accountDeletionController.deleteMember(memberId: memberId));
+
+  @override
   Future<void> resetPin(String memberId, String pin) => _call(
     () => _members.resetPin1(memberId: memberId, body: ResetPinRequest(pin: pin)),
   );
@@ -124,6 +144,9 @@ final class ApiMemberDirectoryRepository implements MemberDirectoryRepository {
         'CARD_NOT_ACTIVE' => MemberDirectoryFailure.cardNotActive,
         'PIN_TOO_WEAK' => MemberDirectoryFailure.pinTooWeak,
         'MEMBER_NOT_CLAIMED' => MemberDirectoryFailure.memberNotClaimed,
+        'CARD_NOT_SUSPENDED' => MemberDirectoryFailure.cardNotSuspended,
+        'PHONE_ALREADY_REGISTERED' => MemberDirectoryFailure.phoneTaken,
+        'INVALID_REQUEST' => MemberDirectoryFailure.invalidDetails,
         _ when failure.isNetwork => MemberDirectoryFailure.network,
         _ when failure.isUnauthenticated => MemberDirectoryFailure.sessionEnded,
         _ when failure.isForbidden => MemberDirectoryFailure.forbidden,

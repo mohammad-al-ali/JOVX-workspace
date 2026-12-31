@@ -47,9 +47,29 @@ abstract final class MemberStrings {
   static const suspendCard = 'إيقاف بطاقة العضو';
   static const suspendTitle = 'إيقاف بطاقة العضو؟';
   static const suspendBody =
-      'ستتوقف البطاقة ورموز المسح النشطة لهذا العضو. لا يمكن إعادة تفعيلها من هذا التطبيق.';
+      'ستتوقف البطاقة ورموز المسح النشطة لهذا العضو. يمكنك إعادة تفعيلها من ملف العضو.';
   static const suspendConfirm = 'إيقاف البطاقة';
   static const suspended = 'تم إيقاف البطاقة.';
+  static const reactivateCard = 'إعادة تفعيل البطاقة';
+  static const reactivateTitle = 'إعادة تفعيل البطاقة؟';
+  static const reactivateBody =
+      'ستعمل البطاقة نفسها من جديد عند المسح. تأكد أنها مع العضو.';
+  static const reactivated = 'عادت البطاقة للعمل.';
+  static const edit = 'تعديل الاسم والهاتف';
+  static const editNote =
+      'يدخل العضو بالرقم الجديد من الآن، والرمز السري يبقى كما هو.';
+  static const nameLabel = 'اسم العضو';
+  static const phoneLabel = 'رقم الهاتف';
+  static const required = 'هذا الحقل مطلوب.';
+  static const save = 'حفظ';
+  static const cancel = 'رجوع';
+  static const edited = 'تم حفظ بيانات العضو.';
+  static const delete = 'حذف العضو نهائيًا';
+  static String deleteTitle(String name) => 'حذف $name نهائيًا؟';
+  static const deleteBody =
+      'يُمحى الاسم والهاتف وتضيع النقاط وتتوقف البطاقة وحسابات العائلة. لا يمكن التراجع عن الحذف.';
+  static const deleteConfirm = 'حذف نهائي';
+  static const deleted = 'تم حذف العضو.';
   static const resetPin = 'رمز سري جديد للعضو';
   static const resetPinTitle = 'تعيين رمز سري جديد؟';
   static const resetPinBody =
@@ -96,6 +116,9 @@ abstract final class MemberStrings {
       _shared(reason) ??
       'تعذر تأكيد الإيقاف. حدّث ملف العضو قبل إعادة المحاولة.';
 
+  static String changeFailure(MemberDirectoryFailure reason) =>
+      _shared(reason) ?? 'لم يتأكد الحفظ. حدّث ملف العضو قبل إعادة المحاولة.';
+
   static String pinFailure(MemberDirectoryFailure reason) =>
       _shared(reason) ?? 'لم يتأكد تغيير الرمز. أعد المحاولة: كل محاولة تنشئ رمزًا جديدًا.';
 
@@ -110,6 +133,11 @@ abstract final class MemberStrings {
       'لا توجد بطاقة فعالة لهذا العضو: غير مرتبطة أو موقوفة من قبل.',
     MemberDirectoryFailure.pinTooWeak => 'الرمز سهل التخمين. أعد المحاولة.',
     MemberDirectoryFailure.memberNotClaimed => 'لم يفعّل العضو حسابه بعد، فلا رمز له.',
+    MemberDirectoryFailure.cardNotSuspended =>
+      'البطاقة ليست موقوفة. حدّث ملف العضو.',
+    MemberDirectoryFailure.phoneTaken => 'رقم الهاتف مسجل لحساب آخر.',
+    MemberDirectoryFailure.invalidDetails =>
+      'تحقق من الاسم ورقم الهاتف. الرقم سوري، أو مع رمز الدولة.',
     MemberDirectoryFailure.unknown => null,
   };
 }

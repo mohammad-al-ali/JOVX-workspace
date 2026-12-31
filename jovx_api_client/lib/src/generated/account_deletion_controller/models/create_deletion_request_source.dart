@@ -6,7 +6,8 @@ part 'create_deletion_request_source.freezed.dart';
 
 enum CreateDeletionRequestSourceValue {
   app("APP"),
-  web("WEB");
+  web("WEB"),
+  admin("ADMIN");
 
   const CreateDeletionRequestSourceValue(this.value);
   final String value;
@@ -19,6 +20,9 @@ sealed class CreateDeletionRequestSource {
   );
   static const web = CreateDeletionRequestSourceKnown(
     CreateDeletionRequestSourceValue.web,
+  );
+  static const admin = CreateDeletionRequestSourceKnown(
+    CreateDeletionRequestSourceValue.admin,
   );
   factory CreateDeletionRequestSource.fromJson(Object? json) {
     if (!(json is String)) {

@@ -4,7 +4,7 @@ import '../../partner_registration/presentation/temporary_pin.dart';
 import '../domain/member_directory.dart';
 
 /// One opened member file: the member, the family (read when its section is
-/// first opened) and the card suspension. Every rule is the server's.
+/// first opened) and what staff change in it. Every rule is the server's.
 class MemberFileController extends ChangeNotifier {
   MemberFileController(this.repository, this.memberId);
 
@@ -24,6 +24,10 @@ class MemberFileController extends ChangeNotifier {
   /// Why the last suspension was refused; null before one and after a success.
   MemberDirectoryFailure? suspensionFailure;
 
+  /// Why the last edit, card reactivation or deletion was refused; null before
+  /// one and after a success.
+  MemberDirectoryFailure? changeFailure;
+
   /// Why the last PIN reset was refused; null before one and after a success.
   MemberDirectoryFailure? pinFailure;
 
@@ -32,6 +36,8 @@ class MemberFileController extends ChangeNotifier {
 
   /// Only hides the button: the server decides whether a card can be suspended.
   bool get canSuspendCard => file?.card?.status == MemberCardStatus.assigned;
+  bool get canReactivateCard =>
+      file?.card?.status == MemberCardStatus.suspended;
 
   Future<void> load() async {
     if (loading) return;
@@ -93,6 +99,43 @@ class MemberFileController extends ChangeNotifier {
       _notify();
     }
     if (done) await load();
+    return done;
+  }
+
+  /// Brings the suspended card back; true when the server did it.
+  Future<bool> reactivateCard() =>
+      _change(() => repository.reactivateCard(memberId));
+
+  Future<bool> updateIdentity({required String name, required String phone}) =>
+      _change(
+        () => repository.updateIdentity(memberId, name: name, phone: phone),
+      );
+
+  /// Deletes the member; there is no file to read afterwards.
+  Future<bool> delete() =>
+      _change(() => repository.delete(memberId), reload: false);
+
+  Future<bool> _change(
+    Future<void> Function() request, {
+    bool reload = true,
+  }) async {
+    if (busy || loading) return false;
+    busy = true;
+    changeFailure = null;
+    _notify();
+    var done = false;
+    try {
+      await request();
+      done = true;
+    } on MemberDirectoryException catch (error) {
+      changeFailure = error.reason;
+    } catch (_) {
+      changeFailure = MemberDirectoryFailure.unknown;
+    } finally {
+      busy = false;
+      _notify();
+    }
+    if (done && reload) await load();
     return done;
   }
 

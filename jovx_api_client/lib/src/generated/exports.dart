@@ -151,6 +151,7 @@ export 'membership_admin_controller/models/card_view_status.dart';
 export 'membership_admin_controller/models/cards_status.dart';
 export 'membership_admin_controller/models/member_detail.dart';
 export 'membership_admin_controller/models/member_detail_state.dart';
+export 'membership_admin_controller/models/member_identity_request.dart';
 export 'membership_admin_controller/models/member_summary.dart';
 export 'membership_admin_controller/models/member_summary_card_status.dart';
 export 'membership_admin_controller/models/member_summary_state.dart';

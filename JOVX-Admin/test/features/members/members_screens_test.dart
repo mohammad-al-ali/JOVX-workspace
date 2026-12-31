@@ -233,7 +233,7 @@ void main() {
       expect(renewals.lastMemberNumber, 'JVX-000123');
     });
 
-    testWidgets('suspends the card after a confirmation, with no way back', (
+    testWidgets('suspends the card after a confirmation and brings it back', (
       tester,
     ) async {
       await show(
@@ -247,7 +247,7 @@ void main() {
       expect(find.text('فك إيقاف العضوية'), findsNothing);
       await tester.tap(find.text('إيقاف بطاقة العضو'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('لا يمكن إعادة تفعيلها'), findsOneWidget);
+      expect(find.textContaining('يمكنك إعادة تفعيلها'), findsOneWidget);
       await tester.tap(find.text('رجوع'));
       await tester.pumpAndSettle();
       expect(members.suspensions, isEmpty);
@@ -259,8 +259,69 @@ void main() {
       expect(members.suspensions, ['member-1']);
       expect(find.text('تم إيقاف البطاقة.'), findsOneWidget);
       expect(find.text('البطاقة موقوفة'), findsOneWidget);
-      // A suspended card offers nothing more: the server has no re-activation.
       expect(find.text('إيقاف بطاقة العضو'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('member-card-reactivate')));
+      await tester.pumpAndSettle();
+      expect(members.reactivations, isEmpty);
+      await tester.tap(find.widgetWithText(FilledButton, MemberStrings.reactivateCard));
+      await tester.pumpAndSettle();
+      expect(members.reactivations, ['member-1']);
+      expect(find.text(MemberStrings.reactivated), findsOneWidget);
+      expect(find.byKey(const Key('member-card-reactivate')), findsNothing);
+      expect(find.text('إيقاف بطاقة العضو'), findsOneWidget);
+    });
+
+    testWidgets('edits the name and phone; a taken phone keeps what was typed', (
+      tester,
+    ) async {
+      members.changeFailsWith = MemberDirectoryFailure.phoneTaken;
+      await show(
+        tester,
+        MemberDetailsScreen(members: members, memberId: 'member-1', canWrite: true),
+      );
+      await tester.tap(find.byKey(const Key('member-edit')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('member-edit-name')), ' ');
+      await tester.tap(find.byKey(const Key('member-edit-save')));
+      await tester.pumpAndSettle();
+      expect(find.text(MemberStrings.required), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('member-edit-name')), 'أحمد علي');
+      await tester.enterText(find.byKey(const Key('member-edit-phone')), '0939000009');
+      await tester.tap(find.byKey(const Key('member-edit-save')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('member-edit-error')), findsOneWidget);
+      expect(find.text('أحمد علي'), findsOneWidget);
+
+      members.changeFailsWith = null;
+      await tester.tap(find.byKey(const Key('member-edit-save')));
+      await tester.pumpAndSettle();
+      expect(members.edits.single, (name: 'أحمد علي', phone: '0939000009'));
+      expect(find.byKey(const Key('member-edit-save')), findsNothing);
+      expect(find.text('أحمد علي'), findsOneWidget);
+      expect(find.text('0939000009'), findsOneWidget);
+    });
+
+    testWidgets('deletes the member after a confirmation and returns to the list', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        MembersScreen(members: members, canWrite: true, canDelete: true),
+      );
+      await tester.tap(find.text('أحمد محمد'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('member-delete')));
+      await tester.tap(find.byKey(const Key('member-delete')));
+      await tester.pumpAndSettle();
+      expect(find.text(MemberStrings.deleteBody), findsOneWidget);
+      expect(members.deletions, isEmpty);
+      await tester.tap(find.widgetWithText(FilledButton, MemberStrings.deleteConfirm));
+      await tester.pumpAndSettle();
+      expect(members.deletions, ['member-1']);
+      expect(find.byType(MemberDetailsScreen), findsNothing);
+      expect(find.text('أحمد محمد'), findsNothing);
     });
 
     testWidgets('gives a new PIN after a confirmation and shows it once', (
@@ -357,6 +418,8 @@ void main() {
       );
       expect(find.text('أحمد محمد'), findsOneWidget);
       expect(find.text('إيقاف بطاقة العضو'), findsNothing);
+      expect(find.byKey(const Key('member-edit')), findsNothing);
+      expect(find.byKey(const Key('member-delete')), findsNothing);
       expect(find.text('طلبات تجديد هذا العضو'), findsNothing);
     });
 

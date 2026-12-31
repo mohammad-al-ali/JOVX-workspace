@@ -128,6 +128,12 @@ public final class MembershipRepository {
             ts(now), member.toString()) == 1;
   }
 
+  /** Back in use after a suspension. */
+  public boolean reactivateCard(UUID member) {
+    return jdbc.update("UPDATE member_cards SET status='ASSIGNED',suspended_at=NULL WHERE member_account_id=?"
+            + " AND status='SUSPENDED'", member.toString()) == 1;
+  }
+
   // ---- members ----
 
   public String nextMemberNumberValue() {

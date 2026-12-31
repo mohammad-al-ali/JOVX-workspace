@@ -91,6 +91,24 @@ public class MembershipAdminController {
     service.suspendCard(id(a), sid(a), memberId);
   }
 
+  @PostMapping("/api/v1/admin/members/{memberId}/card/reactivation")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @Operation(summary = "Bring a member's suspended card back into use",
+      description = "404 MEMBER_NOT_FOUND; 409 CARD_NOT_SUSPENDED.")
+  public void reactivateCard(JwtAuthenticationToken a, @PathVariable UUID memberId) {
+    service.reactivateCard(id(a), sid(a), memberId);
+  }
+
+  @PutMapping("/api/v1/admin/members/{memberId}/identity")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @Operation(summary = "Correct a member's name and phone",
+      description = "The member signs in with the new phone from now on; PIN, sessions and card stay."
+          + " 400 INVALID_REQUEST; 404 MEMBER_NOT_FOUND; 409 PHONE_ALREADY_REGISTERED.")
+  public void updateMemberIdentity(
+      JwtAuthenticationToken a, @PathVariable UUID memberId, @Valid @RequestBody MemberIdentityRequest body) {
+    service.updateIdentity(id(a), sid(a), memberId, body);
+  }
+
   @PutMapping("/api/v1/admin/members/{memberId}/pin")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @Operation(summary = "Reset a member's PIN",

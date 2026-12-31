@@ -6,7 +6,8 @@ part 'admin_deletion_view_source.freezed.dart';
 
 enum AdminDeletionViewSourceValue {
   app("APP"),
-  web("WEB");
+  web("WEB"),
+  admin("ADMIN");
 
   const AdminDeletionViewSourceValue(this.value);
   final String value;
@@ -19,6 +20,9 @@ sealed class AdminDeletionViewSource {
   );
   static const web = AdminDeletionViewSourceKnown(
     AdminDeletionViewSourceValue.web,
+  );
+  static const admin = AdminDeletionViewSourceKnown(
+    AdminDeletionViewSourceValue.admin,
   );
   factory AdminDeletionViewSource.fromJson(Object? json) {
     if (!(json is String)) {

@@ -93,6 +93,7 @@ class AdminDestinationPageFactory {
           MembersScreen(
             canWrite: capabilities.allows(AdminCapability.membersWrite),
             canReview: capabilities.allows(AdminCapability.membershipReview),
+            canDelete: capabilities.allows(AdminCapability.accountDeletions),
           ),
         );
       case AdminDestinationId.membershipRenewals:

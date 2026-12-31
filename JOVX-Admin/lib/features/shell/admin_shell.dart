@@ -98,11 +98,7 @@ class _AdminShellState extends State<AdminShell> {
       capabilities,
       payload: intent.payload,
     )) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('هذه الوجهة غير متاحة ضمن صلاحيات الحساب.'),
-        ),
-      );
+      showAdminSnack(context, 'هذه الوجهة غير متاحة ضمن صلاحيات الحساب.', error: true);
       return;
     }
 
@@ -176,6 +172,7 @@ class _AdminShellState extends State<AdminShell> {
           key: membersKey,
           canWrite: capabilities.allows(AdminCapability.membersWrite),
           canReview: capabilities.allows(AdminCapability.membershipReview),
+          canDelete: capabilities.allows(AdminCapability.accountDeletions),
         ),
       ),
     if (capabilities.hasCommerceTools)

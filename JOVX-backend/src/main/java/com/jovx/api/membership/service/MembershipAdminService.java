@@ -214,6 +214,29 @@ public class MembershipAdminService {
     });
   }
 
+  /** Undoes {@link #suspendCard}: the same printed card works again. */
+  public void reactivateCard(UUID actor, UUID sid, UUID memberId) {
+    tx.executeWithoutResult(s -> {
+      access.require(actor, sid, PERMISSION);
+      repository.holdMember(memberId);
+      repository.memberForUpdate(memberId).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"));
+      if (!repository.reactivateCard(memberId)) throw fail(Kind.CONFLICT, "CARD_NOT_SUSPENDED");
+      repository.event(memberId, actor, "CARD_REACTIVATED", clock.instant());
+    });
+  }
+
+  /** Corrects the name and the phone the member signs in with. Sessions, PIN and card stay. */
+  public void updateIdentity(UUID actor, UUID sid, UUID memberId, MemberIdentityRequest r) {
+    tx.executeWithoutResult(s -> {
+      access.require(actor, sid, PERMISSION);
+      repository.holdMember(memberId);
+      repository.memberForUpdate(memberId).orElseThrow(() -> fail(Kind.NOT_FOUND, "MEMBER_NOT_FOUND"));
+      try { accounts.updateIdentity(memberId, r.name(), r.phone()); }
+      catch (MemberAccounts.PhoneAlreadyRegistered ex) { throw fail(Kind.CONFLICT, "PHONE_ALREADY_REGISTERED"); }
+      repository.event(memberId, actor, "MEMBER_DETAILS_CHANGED", clock.instant());
+    });
+  }
+
   public void resetPin(UUID actor, UUID sid, UUID memberId, String pin) {
     tx.executeWithoutResult(s -> {
       access.require(actor, sid, PERMISSION);

@@ -40,6 +40,13 @@ public interface MemberAccounts {
      */
     Optional<IssuedRecoveryCode> claim(UUID account, String pin);
 
+    /**
+     * Changes the name and the login phone of a member that is not deleted.
+     *
+     * @throws PhoneAlreadyRegistered when another account uses the phone.
+     */
+    void updateIdentity(UUID account, String name, String phone);
+
     /** Administrative reset: replaces the PIN, clears lockout, revokes every session and the recovery code. */
     void resetPin(UUID account, String pin);
 

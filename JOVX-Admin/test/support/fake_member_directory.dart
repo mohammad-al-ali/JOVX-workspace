@@ -17,6 +17,11 @@ class FakeMemberDirectory implements MemberDirectoryRepository {
   /// Thrown by every call while set.
   MemberDirectoryFailure? failWith;
 
+  /// Thrown by the edit, the reactivation and the deletion only.
+  MemberDirectoryFailure? changeFailsWith;
+  final reactivations = <String>[], deletions = <String>[];
+  final edits = <({String name, String phone})>[];
+
   /// Thrown by [suspendCard] only.
   MemberDirectoryFailure? suspensionFailsWith;
 
@@ -94,6 +99,39 @@ class FakeMemberDirectory implements MemberDirectoryRepository {
     final reason = pinFailsWith;
     if (reason != null) throw MemberDirectoryException(reason);
     pins.add((memberId: memberId, pin: pin));
+  }
+
+  void _change() {
+    _guard();
+    final reason = changeFailsWith;
+    if (reason != null) throw MemberDirectoryException(reason);
+  }
+
+  @override
+  Future<void> reactivateCard(String memberId) async {
+    _change();
+    reactivations.add(memberId);
+    final current = card;
+    if (current != null) {
+      card = MemberCard(code: current.code, status: MemberCardStatus.assigned, batchLabel: current.batchLabel);
+    }
+  }
+
+  @override
+  Future<void> updateIdentity(String memberId, {required String name, required String phone}) async {
+    _change();
+    edits.add((name: name, phone: phone));
+    rows = [
+      for (final row in rows)
+        row.id == memberId ? memberRow(id: row.id, name: name, phone: phone, memberNumber: row.memberNumber) : row,
+    ];
+  }
+
+  @override
+  Future<void> delete(String memberId) async {
+    _change();
+    deletions.add(memberId);
+    rows = [for (final row in rows) if (row.id != memberId) row];
   }
 
   @override

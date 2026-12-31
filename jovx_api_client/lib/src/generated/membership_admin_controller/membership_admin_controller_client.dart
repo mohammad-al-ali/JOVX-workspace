@@ -22,6 +22,7 @@ import 'models/card_batch_result.dart' show CardBatchResult;
 import 'models/card_stock.dart' as models show CardStock;
 import 'models/cards_status.dart' as models show CardsStatus;
 import 'models/member_detail.dart' show MemberDetail;
+import 'models/member_identity_request.dart' show MemberIdentityRequest;
 import 'models/member_summary.dart' as models show MemberSummary;
 import 'models/members_filter.dart' as models show MembersFilter;
 import 'models/membership_term_result.dart' show MembershipTermResult;
@@ -159,6 +160,66 @@ abstract class MembershipAdminControllerClient {
     Options? options,
     @Path('memberId') required String memberId,
     @Body() required ResetPinRequest body,
+  });
+  Future<void> _updateMemberIdentityWithOptions({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String memberId,
+    required MemberIdentityRequest body,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "PUT",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry
+            in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+    );
+    await _transport.request<dynamic>(
+      "/api/v1/admin/members/" + memberId.toString() + "/identity",
+      options: _options,
+      data: convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+  }
+
+  /// Correct a member's name and phone
+  ///
+  /// The member signs in with the new phone from now on; PIN, sessions and card stay. 400 INVALID_REQUEST; 404 MEMBER_NOT_FOUND; 409 PHONE_ALREADY_REGISTERED.
+  @PUT('/api/v1/admin/members/{memberId}/identity')
+  @Headers({'Content-Type': 'application/json'})
+  Future<void> updateMemberIdentity({
+    @Extras()
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    @CancelRequest() CancelToken? cancelToken,
+    Options? options,
+    @Path('memberId') required String memberId,
+    @Body() required MemberIdentityRequest body,
   });
   Future<List<PlanView>> plans({
     Map<String, Object?> extra = const {
@@ -456,6 +517,56 @@ abstract class MembershipAdminControllerClient {
     Options? options,
     @Path('memberId') required String memberId,
   });
+  Future<void> _reactivateCardWithOptions({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String memberId,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "POST",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+    );
+    await _transport.request<dynamic>(
+      "/api/v1/admin/members/" + memberId.toString() + "/card/reactivation",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+  }
+
+  /// Bring a member's suspended card back into use
+  ///
+  /// 404 MEMBER_NOT_FOUND; 409 CARD_NOT_SUSPENDED.
+  @POST('/api/v1/admin/members/{memberId}/card/reactivation')
+  Future<void> reactivateCard({
+    @Extras()
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    @CancelRequest() CancelToken? cancelToken,
+    Options? options,
+    @Path('memberId') required String memberId,
+  });
   Future<CardBatchResult> _registerCardsWithOptions({
     Map<String, Object?> extra = const {
       "openapi.servers": [
@@ -672,6 +783,41 @@ class _MembershipAdminControllerClientWithOptions
   }
 
   @override
+  Future<void> updateMemberIdentity({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String memberId,
+    required MemberIdentityRequest body,
+  }) {
+    return options == null
+        ? super.updateMemberIdentity(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            memberId: memberId,
+            body: body,
+          )
+        : _updateMemberIdentityWithOptions(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            memberId: memberId,
+            body: body,
+          );
+  }
+
+  @override
   Future<PlanView> createPlan({
     Map<String, Object?> extra = const {
       "openapi.servers": [
@@ -795,6 +941,38 @@ class _MembershipAdminControllerClientWithOptions
             memberId: memberId,
           )
         : _suspendCardWithOptions(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            memberId: memberId,
+          );
+  }
+
+  @override
+  Future<void> reactivateCard({
+    Map<String, Object?> extra = const {
+      "openapi.servers": [
+        {"url": "/"},
+      ],
+      "openapi.security": [
+        {"bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String memberId,
+  }) {
+    return options == null
+        ? super.reactivateCard(
+            extra: extra,
+            cancelToken: cancelToken,
+            options: options,
+            memberId: memberId,
+          )
+        : _reactivateCardWithOptions(
             extra: extra,
             cancelToken: cancelToken,
             options: options,
