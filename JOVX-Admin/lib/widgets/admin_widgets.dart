@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+export '../core/widgets/admin_snack.dart' show showAdminSnack;
 import '../core/theme/admin_tokens.dart';
 import '../core/utils/admin_utils.dart';
 
@@ -192,19 +193,6 @@ Future<bool> confirmAdmin(
       false;
 }
 
-void showAdminSnack(
-  BuildContext context,
-  String text, {
-  bool error = false,
-}) {
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text(text),
-      backgroundColor:
-          error ? AdminPalette.danger : null,
-    ),
-  );
-}
 
 
 /// Same visual surface as Member, with one decorative mark and intrinsic height.

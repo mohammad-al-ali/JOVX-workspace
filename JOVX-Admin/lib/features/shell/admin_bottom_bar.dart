@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/widgets/admin_snack.dart';
 import '../../core/focus/admin_focus.dart';
 import '../../core/theme/admin_tokens.dart';
 import 'admin_quick_actions.dart';
@@ -345,9 +346,7 @@ class _AddButtonState extends State<_AddButton> with TickerProviderStateMixin {
       tapped.run();
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text(AdminShellStrings.holdToAdd)),
-    );
+    showAdminSnack(context, AdminShellStrings.holdToAdd);
   }
 
   @override

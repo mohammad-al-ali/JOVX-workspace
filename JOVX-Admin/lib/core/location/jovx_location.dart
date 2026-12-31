@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import '../widgets/admin_snack.dart';
 
 bool validCoordinates(double? lat, double? lng) => lat != null && lng != null && lat.isFinite && lng.isFinite && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
 
@@ -34,5 +35,5 @@ Future<Position> locateJovx({double maximumAccuracy = 1000}) async {
 
 void showJovxLocationError(BuildContext context, Object error) {
   final failure = error is JovxLocationFailure ? error : JovxLocationFailure(error is TimeoutException ? 'لم تصل إشارة الموقع خلال المهلة. جرّب قرب نافذة أو في مكان مفتوح.' : 'تعذر تحديد الموقع. تحقق من GPS والاتصال ثم أعد المحاولة.');
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failure.message), action: failure.appSettings || failure.locationSettings ? SnackBarAction(label: 'الإعدادات', onPressed: () { if (failure.appSettings) { Geolocator.openAppSettings(); } else { Geolocator.openLocationSettings(); } }) : null));
+  showAdminSnack(context, failure.message, error: true, action: failure.appSettings || failure.locationSettings ? SnackBarAction(label: 'الإعدادات', onPressed: () { if (failure.appSettings) { Geolocator.openAppSettings(); } else { Geolocator.openLocationSettings(); } }) : null);
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/widgets/admin_snack.dart';
 import '../../../core/config/api_config.dart';
 import '../../../core/network/api_providers.dart';
 import '../../../core/theme/admin_tokens.dart';
@@ -93,8 +94,7 @@ class SponsoredAdsAdminScreenState
       audience: audience,
     );
     if (failure != null && mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(adFailureText(failure))));
+      showAdminSnack(context, adFailureText(failure), error: true);
     }
   }
 

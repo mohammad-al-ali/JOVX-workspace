@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/admin_snack.dart';
 import '../domain/admin_messages.dart';
 import 'admin_messages_controller.dart';
 import 'admin_messages_strings.dart';
@@ -43,7 +44,7 @@ class _AdminComposeScreenState extends State<AdminComposeScreen> {
   }
 
   void _say(String text) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+      showAdminSnack(context, text);
 
   Future<void> _send() async {
     final title = _title.text.trim(), body = _body.text.trim();

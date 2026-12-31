@@ -1,3 +1,4 @@
+import '../../core/widgets/admin_snack.dart';
 import '../../core/focus/admin_focus.dart';
 import 'package:flutter/material.dart';
 
@@ -84,7 +85,7 @@ class PointsControlScreenState extends State<PointsControlScreen> {
         dailyLoginEnabled: false,
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حفظ إعدادات النقاط.')));
+        showAdminSnack(context, 'تم حفظ إعدادات النقاط.');
       }
       await load(savedSection:'general');
     } catch (e) {
@@ -131,9 +132,7 @@ class PointsControlScreenState extends State<PointsControlScreen> {
         redemptionEnabled: redemptionEnabled,
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تم حفظ إعدادات قنوات النقاط.')),
-        );
+        showAdminSnack(context, 'تم حفظ إعدادات قنوات النقاط.');
       }
       await load(savedSection:'rollout');
     } catch (e) {

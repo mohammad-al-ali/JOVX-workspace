@@ -1,4 +1,5 @@
 import 'daily_delivery_admin_screen.dart';
+import '../../core/widgets/admin_snack.dart';
 import '../../core/utils/admin_numbers.dart';
 import '../../widgets/admin_editor_scope.dart';
 import '../../core/utils/admin_week.dart';
@@ -922,10 +923,9 @@ class DailyRewardsAdminScreenState extends State<DailyRewardsAdminScreen>
 
       _clearDrafts(notify: false);
       await load(keepDrafts: false);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم اعتماد التغييرات بنجاح.')));
+      if (mounted) showAdminSnack(context, 'تم اعتماد التغييرات بنجاح.');
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-        e is AdminApiException ? adminErrorText(e) : 'تعذر إتمام العملية. حدّث البيانات وتحقق من النتيجة قبل إعادة المحاولة.')));
+      if (mounted) showAdminSnack(context, e is AdminApiException ? adminErrorText(e) : 'تعذر إتمام العملية. حدّث البيانات وتحقق من النتيجة قبل إعادة المحاولة.', error: true);
       await load();
     } finally {
       if (mounted) setState(() => publishing = false);
@@ -1020,8 +1020,7 @@ class DailyRewardsAdminScreenState extends State<DailyRewardsAdminScreen>
       await widget.repository.setDailyRewardsProgramEnabled(enabled);
       await load();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-        e is AdminApiException ? adminErrorText(e) : 'تعذر إتمام العملية. حدّث البيانات وتحقق من النتيجة قبل إعادة المحاولة.')));
+      if (mounted) showAdminSnack(context, e is AdminApiException ? adminErrorText(e) : 'تعذر إتمام العملية. حدّث البيانات وتحقق من النتيجة قبل إعادة المحاولة.', error: true);
     } finally {
       if (mounted) setState(() => savingProgram = false);
     }
@@ -1031,11 +1030,11 @@ class DailyRewardsAdminScreenState extends State<DailyRewardsAdminScreen>
     if (mutationBusy || loading) return;
     if (active && (_rewardCreates.any((r) => r['campaign_id'] == c['id']) ||
         _rewardUpdates.keys.any((id) => _serverReward(id)?['campaign_id'] == c['id']))) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اعتمد تعديلات جوائز الحملة أولًا ثم شغّلها.')));
+      showAdminSnack(context, 'اعتمد تعديلات جوائز الحملة أولًا ثم شغّلها.', error: true);
       return;
     }
     if (active && _itemsOf(c).where((r) => r['active'] == true).isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أضف جائزة مفعلة واحدة على الأقل قبل تشغيل الحملة.')));
+      showAdminSnack(context, 'أضف جائزة مفعلة واحدة على الأقل قبل تشغيل الحملة.', error: true);
       return;
     }
     final now = DateTime.now();
@@ -1062,8 +1061,7 @@ class DailyRewardsAdminScreenState extends State<DailyRewardsAdminScreen>
       await widget.repository.toggleDailyRewardCampaign('${c['id']}', active);
       await load();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-        e is AdminApiException ? adminErrorText(e) : 'تعذر إتمام العملية. حدّث البيانات وتحقق من النتيجة قبل إعادة المحاولة.')));
+      if (mounted) showAdminSnack(context, e is AdminApiException ? adminErrorText(e) : 'تعذر إتمام العملية. حدّث البيانات وتحقق من النتيجة قبل إعادة المحاولة.', error: true);
     } finally {
       if (mounted) setState(() => campaignSaving = false);
     }
@@ -1084,10 +1082,9 @@ class DailyRewardsAdminScreenState extends State<DailyRewardsAdminScreen>
         active: result['active'] == true,
       );
       await load();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إنشاء الحملة. أضف جوائزها قبل موعد البداية.')));
+      if (mounted) showAdminSnack(context, 'تم إنشاء الحملة. أضف جوائزها قبل موعد البداية.');
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-        e is AdminApiException ? adminErrorText(e) : 'تعذر إتمام العملية. حدّث البيانات وتحقق من النتيجة قبل إعادة المحاولة.')));
+      if (mounted) showAdminSnack(context, e is AdminApiException ? adminErrorText(e) : 'تعذر إتمام العملية. حدّث البيانات وتحقق من النتيجة قبل إعادة المحاولة.', error: true);
     } finally {
       if (mounted) setState(() => campaignSaving = false);
     }
@@ -1112,8 +1109,7 @@ class DailyRewardsAdminScreenState extends State<DailyRewardsAdminScreen>
       }
       await load();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-        e is AdminApiException ? adminErrorText(e) : 'تعذر إتمام العملية. حدّث البيانات وتحقق من النتيجة قبل إعادة المحاولة.')));
+      if (mounted) showAdminSnack(context, e is AdminApiException ? adminErrorText(e) : 'تعذر إتمام العملية. حدّث البيانات وتحقق من النتيجة قبل إعادة المحاولة.', error: true);
     } finally {
       if (mounted) setState(() => campaignSaving = false);
     }

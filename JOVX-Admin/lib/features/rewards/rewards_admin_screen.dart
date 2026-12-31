@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/admin_snack.dart';
 import '../../widgets/admin_weekly_records.dart';
 
 import '../../core/network/admin_api.dart';
@@ -110,12 +111,12 @@ class RewardsAdminScreenState extends State<RewardsAdminScreen> {
     try {
       await action();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(success)));
+        showAdminSnack(context, success);
       }
       await _load();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_friendlyError(e))));
+        showAdminSnack(context, _friendlyError(e), error: true);
       }
     } finally {if(mounted)setState(()=>busy=false);}
   }
@@ -135,12 +136,10 @@ class RewardsAdminScreenState extends State<RewardsAdminScreen> {
     final name = prizeController.text.trim();
     final quantity = parseAdminWholeNumber(quantityController.text);
     if(quantity==null || quantity<1 || quantity>1000){
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('عدد الفائزين يجب أن يكون عددًا صحيحًا من 1 إلى 1000.')));return;
+      showAdminSnack(context, 'عدد الفائزين يجب أن يكون عددًا صحيحًا من 1 إلى 1000.', error: true);return;
     }
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('أدخل اسم الجائزة أولًا.')),
-      );
+      showAdminSnack(context, 'أدخل اسم الجائزة أولًا.', error: true);
       return;
     }
     setState(() {
@@ -162,15 +161,11 @@ class RewardsAdminScreenState extends State<RewardsAdminScreen> {
     final title = titleController.text.trim();
     final code = codeController.text.trim();
     if (title.isEmpty || code.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('أدخل اسم السحب وكوده أولًا.')),
-      );
+      showAdminSnack(context, 'أدخل اسم السحب وكوده أولًا.', error: true);
       return;
     }
     if (draftPrizes.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('أضف جائزة واحدة على الأقل إلى السحب.')),
-      );
+      showAdminSnack(context, 'أضف جائزة واحدة على الأقل إلى السحب.', error: true);
       return;
     }
     setState(()=>busy=true);
@@ -190,15 +185,13 @@ class RewardsAdminScreenState extends State<RewardsAdminScreen> {
       draftPrizes.clear();
       await _load();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تم إنشاء السحب بكل جوائزه.')),
-      );
+      showAdminSnack(context, 'تم إنشاء السحب بكل جوائزه.');
       final refreshedCycles = _maps(data?['cycles']);
       final target = refreshedCycles.where((c) => (c['id'] ?? '').toString() == cycleId).toList();
       if (target.isNotEmpty) await _openDrawRoom(target.first);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_friendlyError(e))));
+      showAdminSnack(context, _friendlyError(e), error: true);
       await _load();
     } finally {if(mounted)setState(()=>busy=false);}
   }
@@ -494,14 +487,12 @@ class RewardsAdminScreenState extends State<RewardsAdminScreen> {
                               ? null
                               : () {
                                   if (selectedPrizeCycle == null || prizeController.text.trim().isEmpty) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(content: Text('حدد السحب وأدخل اسم الجائزة أولًا.')),
-                                    );
+                                    showAdminSnack(context, 'حدد السحب وأدخل اسم الجائزة أولًا.', error: true);
                                     return;
                                   }
                                   final quantity = parseAdminWholeNumber(quantityController.text);
                                   if(quantity==null || quantity<1 || quantity>1000){
-                                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('عدد الفائزين يجب أن يكون عددًا صحيحًا من 1 إلى 1000.')));return;
+                                    showAdminSnack(context, 'عدد الفائزين يجب أن يكون عددًا صحيحًا من 1 إلى 1000.', error: true);return;
                                   }
                                   _run(
                                     () => widget.repository.createRewardPrize(

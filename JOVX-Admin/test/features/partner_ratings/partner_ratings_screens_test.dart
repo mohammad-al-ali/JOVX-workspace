@@ -360,7 +360,7 @@ void main() {
       expect(find.text(_strings.reasonAdded), findsNothing);
       expect(shownLabels(tester), ['Price', 'Late', 'Rude']);
 
-      ScaffoldMessenger.of(tester.element(find.byType(RatingReasonsScreen))).clearSnackBars();
+      await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(FloatingActionButton));
       await tester.pumpAndSettle();
