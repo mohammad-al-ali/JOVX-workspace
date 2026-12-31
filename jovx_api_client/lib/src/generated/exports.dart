@@ -163,6 +163,7 @@ export 'membership_admin_controller/models/payment_view_method.dart';
 export 'membership_admin_controller/models/plan_request.dart';
 export 'membership_admin_controller/models/plan_view.dart';
 export 'membership_admin_controller/models/renew_membership_request.dart';
+export 'membership_admin_controller/models/replace_card_request.dart';
 export 'membership_admin_controller/models/reset_pin_request.dart';
 export 'membership_admin_controller/models/sell_membership_request.dart';
 export 'notification_controller/models/audience_message_request.dart';

@@ -104,6 +104,13 @@ final class MemberProvisioning implements MemberAccounts {
         }
     }
 
+    public void replaceRecoveryCode(UUID account, PrintedRecoveryCode recoveryCode) {
+        transaction();
+        jdbc.queryForList("SELECT id FROM users WHERE id=? FOR UPDATE", String.class, account.toString());
+        recoveryCodes.revoke(account);
+        recoveryCodes.register(account, recoveryCode.hash());
+    }
+
     public void resetPin(UUID account, String pin) {
         transaction();
         SixDigitPinEncoder.validateForCreation(pin);

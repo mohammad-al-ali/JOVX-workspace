@@ -117,6 +117,15 @@ class FakeMemberDirectory implements MemberDirectoryRepository {
     }
   }
 
+  final replacements = <({String cardCode, String recoveryCode})>[];
+
+  @override
+  Future<void> replaceCard(String memberId, {required String cardCode, String recoveryCode = ''}) async {
+    _change();
+    replacements.add((cardCode: cardCode, recoveryCode: recoveryCode));
+    card = MemberCard(code: cardCode, status: MemberCardStatus.assigned);
+  }
+
   @override
   Future<void> updateIdentity(String memberId, {required String name, required String phone}) async {
     _change();

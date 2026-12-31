@@ -55,6 +55,15 @@ abstract final class MemberStrings {
   static const reactivateBody =
       'ستعمل البطاقة نفسها من جديد عند المسح. تأكد أنها مع العضو.';
   static const reactivated = 'عادت البطاقة للعمل.';
+  static const replaceCard = 'استبدال البطاقة';
+  static const replaceNote =
+      'تتوقف البطاقة القديمة للأبد. العضوية والنقاط والرمز السري تبقى كما هي.';
+  static const newCard = 'البطاقة الجديدة';
+  static const newRecoveryCode = 'رمز الاسترداد مع البطاقة الجديدة (اختياري)';
+  static const newRecoveryCodeHelp =
+      'إذا تركته فارغًا يبقى رمز الاسترداد القديم.';
+  static const replaceConfirm = 'استبدال';
+  static const replaced = 'تم ربط البطاقة الجديدة وإيقاف القديمة.';
   static const edit = 'تعديل الاسم والهاتف';
   static const editNote =
       'يدخل العضو بالرقم الجديد من الآن، والرمز السري يبقى كما هو.';
@@ -135,6 +144,11 @@ abstract final class MemberStrings {
     MemberDirectoryFailure.memberNotClaimed => 'لم يفعّل العضو حسابه بعد، فلا رمز له.',
     MemberDirectoryFailure.cardNotSuspended =>
       'البطاقة ليست موقوفة. حدّث ملف العضو.',
+    MemberDirectoryFailure.cardNotAvailable =>
+      'هذه البطاقة مستخدمة من قبل. امسح بطاقة جديدة.',
+    MemberDirectoryFailure.invalidCardCode => 'هذا ليس رمز بطاقة JOVX.',
+    MemberDirectoryFailure.invalidRecoveryCode =>
+      'رمز الاسترداد غير صحيح. اكتبه كما هو مطبوع مع البطاقة.',
     MemberDirectoryFailure.phoneTaken => 'رقم الهاتف مسجل لحساب آخر.',
     MemberDirectoryFailure.invalidDetails =>
       'تحقق من الاسم ورقم الهاتف. الرقم سوري، أو مع رمز الدولة.',

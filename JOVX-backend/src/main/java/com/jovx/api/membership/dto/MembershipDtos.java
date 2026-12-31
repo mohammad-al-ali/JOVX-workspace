@@ -77,6 +77,16 @@ public final class MembershipDtos {
     }
   }
 
+  public record ReplaceCardRequest(
+      @NotBlank @Size(max = 200) String cardCode,
+      @Schema(description = "The recovery code printed with the new card. Left out, the member keeps the earlier one.")
+      @Size(max = 64) String recoveryCode) {
+    @Override
+    public String toString() {
+      return "ReplaceCardRequest[redacted]";
+    }
+  }
+
   public record RenewMembershipRequest(
       @NotNull UUID requestId, @NotNull UUID planId, @NotNull @Valid PaymentRequest payment) {}
 

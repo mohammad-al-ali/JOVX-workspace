@@ -303,6 +303,48 @@ void main() {
       expect(find.text('0939000009'), findsOneWidget);
     });
 
+    testWidgets('replaces the card with a scanned one; a used card is refused', (
+      tester,
+    ) async {
+      String? scanned;
+      members.changeFailsWith = MemberDirectoryFailure.cardNotAvailable;
+      await show(
+        tester,
+        MemberDetailsScreen(
+          members: members,
+          memberId: 'member-1',
+          canWrite: true,
+          scanCard: (_) async => scanned,
+        ),
+      );
+      Future<void> scan() async {
+        await tester.scrollUntilVisible(
+        find.byKey(const Key('member-card-replace')),
+        100,
+        scrollable: find.descendant(of: find.byType(MemberDetailsScreen), matching: find.byType(Scrollable)).first,
+      );
+      await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('member-card-replace')));
+        await tester.pumpAndSettle();
+      }
+
+      await scan();
+      expect(find.text(MemberStrings.replaceNote), findsNothing, reason: 'nothing was scanned');
+      scanned = 'JOVX-CARD-0002';
+      await scan();
+      expect(find.text('JOVX-CARD-0002'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('member-replace-confirm')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('member-replace-error')), findsOneWidget);
+
+      members.changeFailsWith = null;
+      await tester.enterText(find.byKey(const Key('member-replace-recovery')), 'RC-AAAA-BBBB-CCCC');
+      await tester.tap(find.byKey(const Key('member-replace-confirm')));
+      await tester.pumpAndSettle();
+      expect(members.replacements.single, (cardCode: 'JOVX-CARD-0002', recoveryCode: 'RC-AAAA-BBBB-CCCC'));
+      expect(find.text(MemberStrings.replaced), findsOneWidget);
+    });
+
     testWidgets('deletes the member after a confirmation and returns to the list', (
       tester,
     ) async {
@@ -312,7 +354,12 @@ void main() {
       );
       await tester.tap(find.text('أحمد محمد'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byKey(const Key('member-delete')));
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('member-delete')),
+        100,
+        scrollable: find.descendant(of: find.byType(MemberDetailsScreen), matching: find.byType(Scrollable)).first,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('member-delete')));
       await tester.pumpAndSettle();
       expect(find.text(MemberStrings.deleteBody), findsOneWidget);
@@ -420,6 +467,7 @@ void main() {
       expect(find.text('إيقاف بطاقة العضو'), findsNothing);
       expect(find.byKey(const Key('member-edit')), findsNothing);
       expect(find.byKey(const Key('member-delete')), findsNothing);
+      expect(find.byKey(const Key('member-card-replace')), findsNothing);
       expect(find.text('طلبات تجديد هذا العضو'), findsNothing);
     });
 

@@ -106,6 +106,18 @@ class MemberFileController extends ChangeNotifier {
   Future<bool> reactivateCard() =>
       _change(() => repository.reactivateCard(memberId));
 
+  /// Links another printed card in place of the current one.
+  Future<bool> replaceCard({
+    required String cardCode,
+    String recoveryCode = '',
+  }) => _change(
+    () => repository.replaceCard(
+      memberId,
+      cardCode: cardCode,
+      recoveryCode: recoveryCode,
+    ),
+  );
+
   Future<bool> updateIdentity({required String name, required String phone}) =>
       _change(
         () => repository.updateIdentity(memberId, name: name, phone: phone),

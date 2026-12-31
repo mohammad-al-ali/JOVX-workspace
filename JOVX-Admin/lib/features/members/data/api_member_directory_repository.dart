@@ -100,6 +100,21 @@ final class ApiMemberDirectoryRepository implements MemberDirectoryRepository {
       _call(() => _members.reactivateCard(memberId: memberId));
 
   @override
+  Future<void> replaceCard(
+    String memberId, {
+    required String cardCode,
+    String recoveryCode = '',
+  }) => _call(
+    () => _members.replaceCard(
+      memberId: memberId,
+      body: ReplaceCardRequest(
+        cardCode: cardCode,
+        recoveryCode: recoveryCode.trim().isEmpty ? null : recoveryCode.trim(),
+      ),
+    ),
+  );
+
+  @override
   Future<void> updateIdentity(
     String memberId, {
     required String name,
@@ -145,6 +160,9 @@ final class ApiMemberDirectoryRepository implements MemberDirectoryRepository {
         'PIN_TOO_WEAK' => MemberDirectoryFailure.pinTooWeak,
         'MEMBER_NOT_CLAIMED' => MemberDirectoryFailure.memberNotClaimed,
         'CARD_NOT_SUSPENDED' => MemberDirectoryFailure.cardNotSuspended,
+        'CARD_NOT_AVAILABLE' => MemberDirectoryFailure.cardNotAvailable,
+        'INVALID_CARD_CODE' => MemberDirectoryFailure.invalidCardCode,
+        'INVALID_RECOVERY_CODE' => MemberDirectoryFailure.invalidRecoveryCode,
         'PHONE_ALREADY_REGISTERED' => MemberDirectoryFailure.phoneTaken,
         'INVALID_REQUEST' => MemberDirectoryFailure.invalidDetails,
         _ when failure.isNetwork => MemberDirectoryFailure.network,

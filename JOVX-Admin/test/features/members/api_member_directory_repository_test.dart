@@ -223,13 +223,18 @@ void main() {
     server.respond = (_) => ResponseBody.fromString('', 204);
     await repository.updateIdentity(_memberId, name: ' Sara ', phone: '0939000009');
     await repository.reactivateCard(_memberId);
+    await repository.replaceCard(_memberId, cardCode: 'JOVX-CARD-0002');
     expect(server.requests, [
       'PUT /api/v1/admin/members/$_memberId/identity',
       'POST /api/v1/admin/members/$_memberId/card/reactivation',
+      'PUT /api/v1/admin/members/$_memberId/card',
     ]);
     for (final (code, status, reason) in [
       ('PHONE_ALREADY_REGISTERED', 409, MemberDirectoryFailure.phoneTaken),
       ('INVALID_REQUEST', 400, MemberDirectoryFailure.invalidDetails),
+      ('CARD_NOT_AVAILABLE', 409, MemberDirectoryFailure.cardNotAvailable),
+      ('INVALID_CARD_CODE', 400, MemberDirectoryFailure.invalidCardCode),
+      ('INVALID_RECOVERY_CODE', 400, MemberDirectoryFailure.invalidRecoveryCode),
       ('CARD_NOT_SUSPENDED', 409, MemberDirectoryFailure.cardNotSuspended),
     ]) {
       server.respond = (_) => _error(status, code);

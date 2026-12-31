@@ -6,9 +6,11 @@ import '../../../core/utils/admin_utils.dart';
 import '../../../widgets/admin_load_problem.dart';
 import '../../../widgets/admin_widgets.dart';
 import '../../../widgets/new_pin_dialog.dart';
+import '../../cards/card_scan.dart';
 import '../domain/member_directory.dart';
 import '../member_directory_providers.dart';
 import '../renewal_review_screen.dart';
+import 'member_card_replace_dialog.dart';
 import 'member_edit_dialog.dart';
 import 'member_file_controller.dart';
 import 'member_file_sections.dart';
@@ -18,7 +20,7 @@ enum _Section { details, card, family }
 
 /// The member file on `GET /admin/members/{id}`: the term, the printed card
 /// and the family accounts. Its actions: name and phone, a new
-/// PIN, suspending or reactivating the card, and deleting the member.
+/// PIN, suspending, reactivating or replacing the card, and deleting the member.
 class MemberDetailsScreen extends StatefulWidget {
   const MemberDetailsScreen({
     super.key,
@@ -27,6 +29,7 @@ class MemberDetailsScreen extends StatefulWidget {
     this.canWrite = false,
     this.canReview = false,
     this.canDelete = false,
+    this.scanCard = scanCardCode,
   });
 
   final String memberId;
@@ -34,6 +37,9 @@ class MemberDetailsScreen extends StatefulWidget {
   /// Tests pass their own; otherwise the Spring repository from the scope.
   final MemberDirectoryRepository? members;
   final bool canWrite, canReview, canDelete;
+
+  /// Opens the camera and returns what it read; tests pass their own.
+  final Future<String?> Function(BuildContext context) scanCard;
   @override
   State<MemberDetailsScreen> createState() => _MemberDetailsScreenState();
 }
@@ -114,6 +120,14 @@ class _MemberDetailsScreenState extends State<MemberDetailsScreen> {
     final done = await controller.reactivateCard();
     if (!mounted) return;
     _tell(done, MemberStrings.reactivated);
+  }
+
+  Future<void> _replaceCard() async {
+    final code = (await widget.scanCard(context) ?? '').trim();
+    if (code.isEmpty || !mounted) return;
+    if (await showMemberCardReplace(context, controller, code) && mounted) {
+      showAdminSnack(context, MemberStrings.replaced);
+    }
   }
 
   Future<void> _delete(MemberFile file) async {
@@ -332,6 +346,13 @@ class _MemberDetailsScreenState extends State<MemberDetailsScreen> {
           onPressed: idle ? _reactivateCard : null,
           icon: const Icon(Icons.play_circle_outline),
           label: const Text(MemberStrings.reactivateCard),
+        ),
+      if (widget.canWrite)
+        OutlinedButton.icon(
+          key: const Key('member-card-replace'),
+          onPressed: idle ? _replaceCard : null,
+          icon: const Icon(Icons.credit_card),
+          label: const Text(MemberStrings.replaceCard),
         ),
       if (widget.canDelete)
         TextButton.icon(

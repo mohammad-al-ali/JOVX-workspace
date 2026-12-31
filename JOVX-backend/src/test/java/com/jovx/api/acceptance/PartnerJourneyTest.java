@@ -1164,6 +1164,63 @@ class PartnerJourneyTest {
         assertEquals(403,call("POST",admin+"/card/reactivation",null,member.access()).status());
     }
 
+    @Test void aReplacedCardStopsForGoodAndTheMemberKeepsEverythingElse() throws Exception {
+        String root=superAccess(),planId=plan(root,"استبدال "+UUID.randomUUID(),6,true);
+        var m=claimedMember(root,planId);var other=claimedMember(root,planId);
+        String admin="/api/v1/admin/members/"+m.id(),fresh="NEW-"+UUID.randomUUID().toString().substring(0,8).toUpperCase();
+        var before=call("GET",admin,null,root);
+        var member=login(m.phone(),OK_PIN);
+
+        assertEquals("CARD_NOT_AVAILABLE",call("PUT",admin+"/card",Map.of("cardCode",other.code()),root).text("code"));
+        assertEquals("CARD_NOT_AVAILABLE",call("PUT",admin+"/card",Map.of("cardCode",m.code()),root).text("code"));
+        assertEquals("INVALID_CARD_CODE",call("PUT",admin+"/card",Map.of("cardCode","bad code!"),root).text("code"));
+        assertEquals("INVALID_RECOVERY_CODE",call("PUT",admin+"/card",Map.of("cardCode",fresh,"recoveryCode","xx"),root).text("code"));
+        assertEquals(403,call("PUT",admin+"/card",Map.of("cardCode",fresh),member.access()).status());
+        assertEquals(m.code(),call("GET",admin,null,root).json().path("card").path("code").asString(),"a refusal changes nothing");
+
+        // A suspended card can be replaced too; the new one is in use at once.
+        assertEquals(204,call("POST",admin+"/card/suspension",null,root).status());
+        assertEquals(204,call("PUT",admin+"/card",Map.of("cardCode",fresh),root).status());
+        var after=call("GET",admin,null,root);
+        assertEquals(fresh,after.json().path("card").path("code").asString());
+        assertEquals("ASSIGNED",after.json().path("card").path("status").asString());
+        assertEquals(before.text("expiresAt"),after.text("expiresAt"));
+        assertEquals(before.text("memberNumber"),after.text("memberNumber"));
+        assertEquals(200,call("GET","/api/v1/member/me",null,member.access()).status(),"the member stays signed in");
+        assertEquals(200,call("POST","/api/v1/member/scan-token",null,member.access()).status());
+
+        // The old card: not usable, not sellable, not brought back.
+        assertEquals("SUSPENDED",call("POST","/api/v1/member/card-state",Map.of("cardCode",m.code()),null).text("state"));
+        assertEquals("ACTIVATED",call("POST","/api/v1/member/card-state",Map.of("cardCode",fresh),null).text("state"));
+        assertEquals("CARD_NOT_AVAILABLE",sell(root,UUID.randomUUID(),nextPhone(),m.code(),planId).text("code"));
+        assertEquals("CARD_NOT_SUSPENDED",call("POST",admin+"/card/reactivation",null,root).text("code"));
+        assertFalse(listed("filter=CARD_SUSPENDED",root).contains(m.id()),"the old card does not mark the member");
+        assertEquals(204,call("POST",admin+"/card/suspension",null,root).status());
+        assertEquals(204,call("POST",admin+"/card/reactivation",null,root).status());
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM member_cards WHERE member_account_id=? AND status='ASSIGNED'",Integer.class,m.id()));
+        assertEquals("SUSPENDED",jdbc.queryForObject("SELECT status FROM member_cards WHERE code=?",String.class,m.code()));
+    }
+
+    @Test void staffDeleteAMemberWithoutARequestOnce() throws Exception {
+        String root=superAccess(),planId=plan(root,"حذف "+UUID.randomUUID(),6,true);
+        var m=claimedMember(root,planId);var member=login(m.phone(),OK_PIN);
+        String route="/api/v1/admin/members/"+m.id()+"/deletion";
+        assertEquals(403,call("POST",route,null,member.access()).status());
+        var done=call("POST",route,null,root);
+        assertEquals(200,done.status());assertEquals("COMPLETED",done.text("status"));assertEquals("ADMIN",done.text("source"));
+        assertEquals(401,call("GET","/api/v1/member/me",null,member.access()).status());
+        assertEquals(401,login(m.phone(),OK_PIN).status());
+        assertEquals("MEMBER_NOT_FOUND",call("POST",route,null,root).text("code"));
+        assertEquals(200,sell(root,UUID.randomUUID(),m.phone(),stockCard(root),planId).status(),"the phone is free again");
+        assertEquals("CARD_NOT_AVAILABLE",sell(root,UUID.randomUUID(),nextPhone(),m.code(),planId).text("code"));
+
+        // A member who asked for it themself: their own request is completed, no second one is recorded.
+        var asked=claimedMember(root,planId);
+        assertTrue(call("POST","/api/v1/member/account-deletion",Map.of("currentPin",OK_PIN,"source","APP"),login(asked.phone(),OK_PIN).access()).status()<300);
+        assertEquals("APP",call("POST","/api/v1/admin/members/"+asked.id()+"/deletion",null,root).text("source"));
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM account_deletion_requests WHERE member_account_id=?",Integer.class,asked.id()));
+    }
+
     @Test void onlySuperAdminOrAdminWithMemberManageSellsAndSearchesMembers() throws Exception {
         String root=superAccess(),planId=plan(root,"صلاحيات "+UUID.randomUUID(),6,true);
         var m=claimedMember(root,planId);

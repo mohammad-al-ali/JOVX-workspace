@@ -99,6 +99,17 @@ public class MembershipAdminController {
     service.reactivateCard(id(a), sid(a), memberId);
   }
 
+  @PutMapping("/api/v1/admin/members/{memberId}/card")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @Operation(summary = "Give a member another printed card",
+      description = "The earlier card stops for good; the membership, points and PIN stay. 400 INVALID_CARD_CODE,"
+          + " INVALID_RECOVERY_CODE or INVALID_REQUEST; 404 MEMBER_NOT_FOUND; 409 CARD_NOT_AVAILABLE when the card"
+          + " is or was already someone's.")
+  public void replaceCard(
+      JwtAuthenticationToken a, @PathVariable UUID memberId, @Valid @RequestBody ReplaceCardRequest body) {
+    service.replaceCard(id(a), sid(a), memberId, body);
+  }
+
   @PutMapping("/api/v1/admin/members/{memberId}/identity")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @Operation(summary = "Correct a member's name and phone",

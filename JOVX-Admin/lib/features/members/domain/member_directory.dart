@@ -99,6 +99,9 @@ enum MemberDirectoryFailure {
   cardNotSuspended,
   phoneTaken,
   invalidDetails,
+  cardNotAvailable,
+  invalidCardCode,
+  invalidRecoveryCode,
   sessionEnded,
   forbidden,
   network,
@@ -136,6 +139,14 @@ abstract interface class MemberDirectoryRepository {
   Future<void> suspendCard(String memberId);
 
   Future<void> reactivateCard(String memberId);
+
+  /// Links a newly printed card; the earlier one stops for good. A blank
+  /// [recoveryCode] keeps the member's earlier recovery code.
+  Future<void> replaceCard(
+    String memberId, {
+    required String cardCode,
+    String recoveryCode = '',
+  });
 
   /// Corrects the name and the phone the member signs in with.
   Future<void> updateIdentity(

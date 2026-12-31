@@ -47,6 +47,9 @@ public interface MemberAccounts {
      */
     void updateIdentity(UUID account, String name, String phone);
 
+    /** Stores the code printed with a new card in place of any earlier one. */
+    void replaceRecoveryCode(UUID account, PrintedRecoveryCode recoveryCode);
+
     /** Administrative reset: replaces the PIN, clears lockout, revokes every session and the recovery code. */
     void resetPin(UUID account, String pin);
 

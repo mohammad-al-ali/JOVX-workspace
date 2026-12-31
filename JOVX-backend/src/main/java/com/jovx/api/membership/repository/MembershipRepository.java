@@ -104,7 +104,7 @@ public final class MembershipRepository {
   }
 
   public Optional<Card> cardOf(UUID member) {
-    return first(jdbc.query("SELECT " + CARD_COLUMNS + " FROM member_cards WHERE member_account_id=?", CARD, member.toString()));
+    return first(jdbc.query("SELECT " + CARD_COLUMNS + " FROM member_cards WHERE member_account_id=? AND replaced_at IS NULL", CARD, member.toString()));
   }
 
   public Map<UUID, Card> cardsOf(Collection<UUID> members) {
@@ -112,7 +112,7 @@ public final class MembershipRepository {
     if (members.isEmpty()) return result;
     var keys = members.stream().map(UUID::toString).toList();
     String marks = String.join(",", Collections.nCopies(keys.size(), "?"));
-    for (var c : jdbc.query("SELECT " + CARD_COLUMNS + " FROM member_cards WHERE member_account_id IN (" + marks + ")", CARD, keys.toArray()))
+    for (var c : jdbc.query("SELECT " + CARD_COLUMNS + " FROM member_cards WHERE member_account_id IN (" + marks + ") AND replaced_at IS NULL", CARD, keys.toArray()))
       result.put(c.member(), c);
     return result;
   }
@@ -128,10 +128,16 @@ public final class MembershipRepository {
             ts(now), member.toString()) == 1;
   }
 
-  /** Back in use after a suspension. */
+  /** Back in use after a suspension; a replaced card never comes back. */
   public boolean reactivateCard(UUID member) {
     return jdbc.update("UPDATE member_cards SET status='ASSIGNED',suspended_at=NULL WHERE member_account_id=?"
-            + " AND status='SUSPENDED'", member.toString()) == 1;
+            + " AND status='SUSPENDED' AND replaced_at IS NULL", member.toString()) == 1;
+  }
+
+  /** Ends the member's current card for good, so that another can be assigned. */
+  public void replaceCard(UUID member, Instant now) {
+    jdbc.update("UPDATE member_cards SET status='SUSPENDED',suspended_at=COALESCE(suspended_at,?),replaced_at=?"
+            + " WHERE member_account_id=? AND replaced_at IS NULL", ts(now), ts(now), member.toString());
   }
 
   // ---- members ----
@@ -273,7 +279,7 @@ public final class MembershipRepository {
         yield " AND expires_at<=?";
       }
       case CARD_SUSPENDED -> " AND EXISTS (SELECT 1 FROM member_cards c"
-          + " WHERE c.member_account_id=members.account_id AND c.status='SUSPENDED')";
+          + " WHERE c.member_account_id=members.account_id AND c.status='SUSPENDED' AND c.replaced_at IS NULL)";
     };
   }
 
