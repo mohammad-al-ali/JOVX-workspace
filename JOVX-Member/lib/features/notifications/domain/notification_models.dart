@@ -1,5 +1,3 @@
-import 'notification_receipt.dart';
-
 class JovxNotificationCount {
   final int total;
   final int store;
@@ -47,10 +45,6 @@ class JovxNotificationItem {
   final String productCode;
   final String productName;
 
-  /// The numbers of a purchase notice (`sale_receipt`); null on any other
-  /// notification, and on a purchase notice sent before the server added them.
-  final NotificationReceipt? receipt;
-
   const JovxNotificationItem({
     required this.id,
     required this.source,
@@ -71,7 +65,6 @@ class JovxNotificationItem {
     required this.subject,
     required this.productCode,
     required this.productName,
-    this.receipt,
   });
 
   JovxNotificationItem copyWith({bool? unread, DateTime? readAt}) {
@@ -95,7 +88,6 @@ class JovxNotificationItem {
       subject: subject,
       productCode: productCode,
       productName: productName,
-      receipt: receipt,
     );
   }
 }

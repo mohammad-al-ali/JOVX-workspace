@@ -15,6 +15,7 @@ import '../dashboard/dashboard_screen.dart';
 import '../members/members_screen.dart';
 import '../records/records_hub_screen.dart';
 import '../notifications/admin_push_service.dart';
+import '../notifications/refresh_after_push.dart';
 import '../points_store/presentation/points_store_screen.dart';
 import '../points_store/presentation/points_store_strings.dart';
 import 'admin_account_screen.dart';
@@ -44,7 +45,7 @@ class AdminShell extends StatefulWidget {
   State<AdminShell> createState() => _AdminShellState();
 }
 
-class _AdminShellState extends State<AdminShell> {
+class _AdminShellState extends State<AdminShell> with RefreshAfterPush {
   /// Rebuilt when the session authorities are read again (points store retry).
   late AdminCapabilities capabilities;
   late final AdminOverviewController overview;
@@ -207,7 +208,14 @@ class _AdminShellState extends State<AdminShell> {
       ),
   ];
 
-  /// Reads the open tab again after something was created from «+».
+  @override
+  void refreshAfterPush() => unawaited(
+    selectedRoot == AdminRootSection.commerce
+        ? commerceKey.currentState?.refreshLists() ?? Future<void>.value()
+        : _reload(),
+  );
+
+  /// Reads the open tab again: after something was created from «+», an alert or a return to the app.
   Future<void> _reload() async {
     switch (selectedRoot) {
       case AdminRootSection.dashboard:

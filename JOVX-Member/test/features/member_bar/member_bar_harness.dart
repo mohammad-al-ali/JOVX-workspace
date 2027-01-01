@@ -11,6 +11,7 @@ import 'package:jovx_flutter_clean/features/catalog/data/catalog_repository.dart
 import 'package:jovx_flutter_clean/features/notifications/data/notifications_repository.dart';
 import 'package:jovx_flutter_clean/features/notifications/domain/notification_models.dart';
 import 'package:jovx_flutter_clean/features/notifications/presentation/notification_unread_count.dart';
+import 'package:jovx_flutter_clean/features/savings/domain/savings_models.dart';
 
 /// A controller with no network. [signedIn] decides what `loggedIn` says; a
 /// guest is the default.
@@ -26,6 +27,8 @@ class ShellTestController extends JovxController {
   Future<PublicCatalog?> loadCatalog({bool force = false}) async => null;
   @override
   Future<void> refreshPointsBalance() async {}
+  @override
+  Future<SavingsSnapshot?> refreshSavings({bool force = false}) async => null;
   @override
   Future<void> refreshMember() async {}
 

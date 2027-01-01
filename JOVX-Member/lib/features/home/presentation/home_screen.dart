@@ -18,6 +18,7 @@ import '../../ads/presentation/sponsored_ads_controller.dart';
 import '../../partners/domain/partner_directory.dart';
 import '../../partners/presentation/partner_details_screen.dart';
 import '../../points/presentation/points_screen.dart';
+import '../../savings/domain/savings_models.dart';
 import '../../savings/presentation/savings_screen.dart';
 import '../domain/home_savings_snapshot.dart';
 import 'home_v3_widgets.dart';
@@ -71,6 +72,9 @@ class _HomeScreenState extends State<HomeScreen> {
   final homeAds = SponsoredAdsController(AdSlot.homeTop);
   String _lastAvatarUrl = '';
   HomeSavingsSnapshot? homeSavingsSnapshot;
+
+  /// The controller's snapshot behind [homeSavingsSnapshot]: a newer one is shown too.
+  SavingsSnapshot? _savingsShown;
   bool savingsLoading = false;
   bool savingsResolved = false;
   bool savingsStale = false;
@@ -171,6 +175,12 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     }
 
+    final savings = widget.controller.savingsSnapshot;
+    if (!identityChanged && savings != null && savingsResolved && !savingsLoading && !identical(savings, _savingsShown)) {
+      _savingsShown = savings;
+      unawaited(_loadSavingsSnapshot());
+    }
+
     if (changed && mounted) setState(() {});
   }
 
@@ -235,6 +245,7 @@ class _HomeScreenState extends State<HomeScreen> {
         return;
       final refreshFailed = widget.controller.savingsError.isNotEmpty;
       setState(() {
+        _savingsShown = fresh;
         homeSavingsSnapshot = coherent;
         savingsResolved = true;
         savingsStale = refreshFailed;

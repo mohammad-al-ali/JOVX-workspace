@@ -930,17 +930,6 @@
     }
   },
   "notificationsOlder": "أقدم",
-  "notificationsPaid": "دفعت {amount} {pound}",
-  "@notificationsPaid": {
-    "placeholders": {
-      "amount": {
-        "type": "Object"
-      },
-      "pound": {
-        "type": "Object"
-      }
-    }
-  },
   "notificationsPermissionBody": "حتى يصلك توفيرك ونقاطك بعد كل شراء.",
   "notificationsPermissionEnable": "تفعيل الإشعارات",
   "notificationsPermissionEnabled": "تم تفعيل الإشعارات.",
@@ -949,39 +938,12 @@
   "notificationsPermissionSettingsFailed": "تعذر فتح إعدادات الهاتف. افتحها يدوياً وفعّل الإشعارات لتطبيق JOVX.",
   "notificationsPermissionSettingsHint": "لم يُمنح الإذن بعد. فعّل الإشعارات من إعدادات الهاتف ثم عد إلى التطبيق.",
   "notificationsPermissionTitle": "فعّل الإشعارات",
-  "notificationsPoints": "{text} لصاحب البطاقة",
-  "@notificationsPoints": {
-    "placeholders": {
-      "text": {
-        "type": "Object"
-      }
-    }
-  },
-  "notificationsPointsPlus": "+{points} نقطة",
-  "@notificationsPointsPlus": {
-    "placeholders": {
-      "points": {
-        "type": "Object"
-      }
-    }
-  },
   "notificationsQuietHoursInvalid": "اختر فترة هدوء لا تتجاوز 16 ساعة، وببداية تختلف عن النهاية.",
   "notificationsReadAll": "قراءة الكل",
   "notificationsRelative": "منذ {inHours} س",
   "@notificationsRelative": {
     "placeholders": {
       "inHours": {
-        "type": "Object"
-      }
-    }
-  },
-  "notificationsSaved": "وفّرت {amount} {pound}",
-  "@notificationsSaved": {
-    "placeholders": {
-      "amount": {
-        "type": "Object"
-      },
-      "pound": {
         "type": "Object"
       }
     }
@@ -1359,14 +1321,12 @@
   },
   "partnerHomeForbidden": "لا تملك صلاحية عرض هذا القسم.",
   "partnerHomeGross": "قبل الخصم",
-  "partnerHomeItems": "المنتجات",
   "partnerHomeLoadFailed": "تعذر تحميل هذا القسم.",
   "partnerHomeMember": "العضو",
   "partnerHomeMemberNumber": "رقم العضوية",
   "partnerHomeMembersSaved": "وفّرها الأعضاء",
   "partnerHomeNet": "الصافي المقبوض",
   "partnerHomeNetwork": "تعذر الوصول إلى JOVX الآن. تحقق من الإنترنت وأعد المحاولة.",
-  "partnerHomeNoLines": "لا توجد منتجات مسجلة لهذه العملية.",
   "partnerHomeNoMatch": "لا توجد عمليات بهذا الفلتر.",
   "partnerHomePieces": "{count} قطعة",
   "@partnerHomePieces": {
@@ -1384,7 +1344,6 @@
   "partnerHomeRecentEmpty": "لا توجد عمليات بعد.",
   "partnerHomeRoleEmployee": "موظف",
   "partnerHomeRoleOwner": "صاحب الحساب",
-  "partnerHomeSaleDetails": "تفاصيل العملية",
   "partnerHomeSalesFilterTitle": "تصفية العمليات",
   "partnerHomeSalesListTitle": "العمليات",
   "partnerHomeSalesTitle": "المبيعات",
@@ -1398,7 +1357,6 @@
   "partnerHomeSignOutFailed": "تعذر إنهاء الجلسة. أعد المحاولة.",
   "partnerHomeStatsEntrySubtitle": "تفاصيل مبيعاتك وعمليات البيع",
   "partnerHomeStatsTitle": "لوحة الإحصائيات",
-  "partnerHomeStatus": "الحالة",
   "partnerHomeStatusDone": "مكتملة",
   "partnerHomeStore": "المتجر",
   "partnerHomeTabHome": "الرئيسية",
@@ -1600,12 +1558,15 @@
   "partnerSalesContinueButton": "متابعة",
   "partnerSalesDone": "تم",
   "partnerSalesErrorsAuthRequired": "انتهت الجلسة. سجّل الدخول من جديد.",
+  "partnerSalesErrorsCancelAlreadyPending": "يوجد طلب إلغاء بانتظار موافقة العضو.",
+  "partnerSalesErrorsCancelWindowClosed": "مضى أكثر من 24 ساعة على البيع، فلا يمكن طلب إلغائه.",
   "partnerSalesErrorsCardNotActive": "بطاقة العضو غير نشطة.",
   "partnerSalesErrorsDiscountBelowMinimum": "نسبة الخصم أقل من الحد الأدنى المسموح لشريكك.",
   "partnerSalesErrorsFamilyAccountRemoved": "أُزيل حساب هذا الفرد من العائلة.",
   "partnerSalesErrorsInsufficientWalletBalance": "رصيد محفظتك لا يكفي لنقاط هذه العملية. اشحن المحفظة أولاً.",
   "partnerSalesErrorsInvalidAmount": "المبلغ غير صحيح.",
   "partnerSalesErrorsInvalidSaleLines": "أضف منتجاً أو سطراً واحداً على الأقل، وبحد أقصى خمسين سطراً.",
+  "partnerSalesErrorsMemberAccountDeleted": "حُذف حساب هذا العضو، فلا يمكن طلب الإلغاء.",
   "partnerSalesErrorsMemberScanInvalid": "الرمز غير صالح أو منتهٍ أو مستخدم. اطلب من العضو رمزاً جديداً.",
   "partnerSalesErrorsMembershipExpired": "انتهت عضوية هذا العضو، فلا يمكنه الشراء.",
   "partnerSalesErrorsNetworkError": "تعذر الوصول إلى JOVX الآن. تحقق من الإنترنت وأعد المحاولة.",
@@ -1614,6 +1575,8 @@
   "partnerSalesErrorsProductNotAvailable": "أحد المنتجات لم يعد متاحاً للبيع.",
   "partnerSalesErrorsProductNotFound": "أحد المنتجات غير موجود في هذا المتجر.",
   "partnerSalesErrorsRequestIdReused": "تعذر تسجيل العملية. ابدأ فاتورة جديدة.",
+  "partnerSalesErrorsSaleAlreadyCancelled": "هذه العملية ملغاة.",
+  "partnerSalesErrorsSaleNotYours": "لا يطلب إلغاء هذه العملية إلا صاحب المتجر أو من باعها.",
   "partnerSalesErrorsScanAlreadyUsed": "استُخدم هذا المسح في فاتورة سابقة. امسح العضو من جديد.",
   "partnerSalesErrorsScanExpired": "انتهت مهلة الفاتورة. امسح العضو من جديد.",
   "partnerSalesErrorsScanNotFound": "لم نجد عملية المسح. امسح العضو من جديد.",

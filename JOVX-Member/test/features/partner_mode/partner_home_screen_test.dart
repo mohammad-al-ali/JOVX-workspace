@@ -17,12 +17,14 @@ PartnerSaleItem _sale(int n) => PartnerSaleItem(
   createdAt: DateTime.utc(2026, 12, 20, 9),
 );
 
+final opened = <PartnerSaleItem>[];
+
 Future<PartnerHomeController> _open(WidgetTester tester, FakePartnerHome repository) async {
   final controller = PartnerHomeController(repository: repository)..load();
   addTearDown(controller.dispose);
   await tester.pumpWidget(
     MaterialApp(
-      home: Directionality(textDirection: TextDirection.rtl, child: Scaffold(body: PartnerHomeScreen(controller: controller))),
+      home: Directionality(textDirection: TextDirection.rtl, child: Scaffold(body: PartnerHomeScreen(controller: controller, onOpenSale: opened.add))),
     ),
   );
   await tester.pumpAndSettle();
@@ -43,11 +45,12 @@ void main() {
     expect(repository.salesPageCalls, 3);
   });
 
-  testWidgets('a tap on a sale opens its details', (tester) async {
+  testWidgets('a tap on a sale opens it', (tester) async {
+    opened.clear();
     await _open(tester, FakePartnerHome(recent: [_sale(1)]));
     await tester.tap(find.text('عضو 1'));
     await tester.pumpAndSettle();
-    expect(find.text(JovxPartnerHomeStrings.saleDetails), findsOneWidget);
+    expect(opened.single.id, 's1');
   });
 
   testWidgets('the wallet is mentioned only when it runs low', (tester) async {

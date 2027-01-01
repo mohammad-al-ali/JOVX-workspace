@@ -30,6 +30,7 @@ import 'partner_account_screen.dart';
 import 'partner_bottom_nav.dart';
 import 'partner_home_controller.dart';
 import '../../notifications/data/notifications_repository.dart';
+import 'partner_receipt_screen.dart';
 import 'partner_home_screen.dart';
 import '../../notifications/presentation/notifications_screen.dart';
 import '../../notifications/services/notification_push_service.dart';
@@ -246,13 +247,31 @@ class _PartnerShellState extends State<PartnerShell> with WidgetsBindingObserver
     ),
   );
 
+  /// The receipt of a listed sale, where its cancellation can be asked for. [after] reads the
+  /// other list it was opened from.
+  void _openSale(PartnerSaleItem sale, {VoidCallback? after}) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => Directionality(
+        textDirection: jovxTextDirection,
+        child: PartnerReceiptScreen(
+          repository: widget.sales ?? ApiPartnerSalesRepository(),
+          sale: sale,
+          onChanged: () {
+            _home.load();
+            after?.call();
+          },
+        ),
+      ),
+    ),
+  );
+
   void _openStats() {
     _stats.load();
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => Directionality(
           textDirection: jovxTextDirection,
-          child: PartnerStatsScreen(controller: _stats, showBack: true),
+          child: PartnerStatsScreen(controller: _stats, onOpenSale: (sale) => _openSale(sale, after: _stats.load), showBack: true),
         ),
       ),
     );
@@ -348,7 +367,7 @@ class _PartnerShellState extends State<PartnerShell> with WidgetsBindingObserver
         body: IndexedStack(
           index: _tab,
           children: [
-            PartnerHomeScreen(controller: _home),
+            PartnerHomeScreen(controller: _home, onOpenSale: _openSale),
             _opened.contains(1) ? PartnerProductsScreen(controller: _catalog) : const SizedBox.shrink(),
             _opened.contains(2) ? PartnerWalletScreen(controller: _wallet) : const SizedBox.shrink(),
             _opened.contains(3) ? _storefront() : const SizedBox.shrink(),

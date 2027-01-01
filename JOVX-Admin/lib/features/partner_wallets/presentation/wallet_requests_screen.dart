@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/admin_tokens.dart';
 import '../../../widgets/admin_load_problem.dart';
 import '../../../widgets/admin_widgets.dart';
+import '../../notifications/refresh_after_push.dart';
 import '../domain/partner_wallets.dart';
 import '../partner_wallets_providers.dart';
 import 'partner_wallet_screen.dart';
@@ -24,7 +25,8 @@ class WalletRequestsScreen extends ConsumerStatefulWidget {
       _WalletRequestsScreenState();
 }
 
-class _WalletRequestsScreenState extends ConsumerState<WalletRequestsScreen> {
+class _WalletRequestsScreenState extends ConsumerState<WalletRequestsScreen>
+    with RefreshAfterPush {
   late final WalletRequestsController controller;
 
   @override
@@ -40,6 +42,12 @@ class _WalletRequestsScreenState extends ConsumerState<WalletRequestsScreen> {
   void dispose() {
     controller.dispose();
     super.dispose();
+  }
+
+  @override
+  void refreshAfterPush() {
+    // An approval on its way answers for the list itself.
+    if (!controller.busy) controller.load();
   }
 
   Future<void> _openWallet(WalletRequest request) async {

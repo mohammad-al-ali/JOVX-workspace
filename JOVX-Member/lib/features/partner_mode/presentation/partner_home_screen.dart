@@ -16,9 +16,10 @@ import 'partner_sale_list.dart';
 /// first, the next page read as the partner scrolls down. The period figures live on
 /// the statistics page and the balance on the wallet tab; only a low balance warns here.
 class PartnerHomeScreen extends StatelessWidget {
-  const PartnerHomeScreen({super.key, required this.controller});
+  const PartnerHomeScreen({super.key, required this.controller, required this.onOpenSale});
 
   final PartnerHomeController controller;
+  final ValueChanged<PartnerSaleItem> onOpenSale;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -35,7 +36,7 @@ class PartnerHomeScreen extends StatelessWidget {
                 SliverToBoxAdapter(child: JovxBrandTopPanel(child: _Head(controller: controller))),
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                  sliver: _SalesSliver(controller: controller),
+                  sliver: _SalesSliver(controller: controller, onOpenSale: onOpenSale),
                 ),
                 SliverToBoxAdapter(child: PartnerSalesFooter(sales: controller)),
               ],
@@ -96,8 +97,9 @@ class _Head extends StatelessWidget {
 
 /// The sales as one white card, its rows built only as they come into view.
 class _SalesSliver extends StatelessWidget {
-  const _SalesSliver({required this.controller});
+  const _SalesSliver({required this.controller, required this.onOpenSale});
   final PartnerHomeController controller;
+  final ValueChanged<PartnerSaleItem> onOpenSale;
 
   @override
   Widget build(BuildContext context) {
@@ -122,7 +124,7 @@ class _SalesSliver extends StatelessWidget {
       sliver: SliverList.separated(
         itemCount: sales.length,
         separatorBuilder: (_, _) => const Divider(height: 1, color: JovxColors.lightGray),
-        itemBuilder: (_, i) => Material(type: MaterialType.transparency, child: PartnerSaleRow(sale: sales[i])),
+        itemBuilder: (_, i) => Material(type: MaterialType.transparency, child: PartnerSaleRow(sale: sales[i], onOpen: onOpenSale)),
       ),
     );
   }

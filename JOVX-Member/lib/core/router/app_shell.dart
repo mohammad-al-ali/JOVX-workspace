@@ -192,7 +192,7 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
           firstLoadDelay: const Duration(milliseconds: 1100),
         );
     unread.start();
-    _incoming.addListener(_refreshPoints);
+    _incoming.addListener(_refreshTotals);
     _avatarUrl = ValueNotifier<String>(
       widget.controller.member?.avatarUrl ?? '',
     );
@@ -201,10 +201,12 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   final _incoming = JovxNotificationPushService.instance.incomingRevision;
 
-  /// A sale or its cancellation changed the balance: read it again, so every
-  /// page that shows it agrees with the notice.
-  void _refreshPoints() {
-    if (widget.controller.loggedIn) unawaited(widget.controller.refreshPointsBalance());
+  /// A sale or its cancellation changed the points and the savings: read them again,
+  /// so every page that shows them agrees with the notice.
+  void _refreshTotals() {
+    if (!widget.controller.loggedIn) return;
+    unawaited(widget.controller.refreshPointsBalance());
+    unawaited(widget.controller.refreshSavings(force: true));
   }
 
   void _syncAvatar() {
@@ -219,13 +221,13 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed && widget.controller.loggedIn) {
       unawaited(widget.controller.offlineCard?.sync());
       unawaited(unread.refresh());
-      _refreshPoints();
+      _refreshTotals();
     }
   }
 
   @override
   void dispose() {
-    _incoming.removeListener(_refreshPoints);
+    _incoming.removeListener(_refreshTotals);
     WidgetsBinding.instance.removeObserver(this);
     widget.controller.removeListener(_syncAvatar);
     _avatarUrl.dispose();

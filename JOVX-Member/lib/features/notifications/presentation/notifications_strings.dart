@@ -1,5 +1,3 @@
-import '../../../core/utils/jovx_currency.dart';
-import '../domain/notification_receipt.dart';
 import '../../../core/localization/jovx_l10n.dart';
 
 /// Texts of the member's notifications page: the inbox, the purchase chips and
@@ -33,19 +31,6 @@ abstract final class JovxNotificationsStrings {
     if (diff.inDays < 1) return jovxL10n.notificationsRelative(diff.inHours);
     if (diff.inDays < 7) return jovxL10n.notificationsDaysAgo(diff.inDays);
     return '${local.day.toString().padLeft(2, '0')}/${local.month.toString().padLeft(2, '0')}/${local.year}';
-  }
-
-  // Purchase notice. Only the numbers the server sent are formatted.
-  static String get _pound => jovxL10n.commonCurrencySyp;
-
-  static String paid(int amount) => jovxL10n.notificationsPaid(JovxCurrency.format(amount), _pound);
-
-  static String saved(int amount) => jovxL10n.notificationsSaved(JovxCurrency.format(amount), _pound);
-
-  /// The points chip; a family member never reads the points as his own.
-  static String points(int points, NotificationPointsFor pointsFor) {
-    final text = jovxL10n.notificationsPointsPlus(JovxCurrency.format(points));
-    return pointsFor == NotificationPointsFor.holder ? jovxL10n.notificationsPoints(text) : text;
   }
 
   // The offer to turn the phone's notifications on.

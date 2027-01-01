@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/utils/admin_utils.dart';
 import '../../../widgets/admin_widgets.dart';
 import '../../../widgets/admin_weekly_records.dart';
+import '../../notifications/refresh_after_push.dart';
 import '../domain/support.dart';
 import 'support_strings.dart';
 import 'support_ticket_rows.dart';
@@ -23,7 +24,7 @@ class SupportAdminScreen extends ConsumerStatefulWidget {
   ConsumerState<SupportAdminScreen> createState() => _SupportAdminScreenState();
 }
 
-class _SupportAdminScreenState extends ConsumerState<SupportAdminScreen> {
+class _SupportAdminScreenState extends ConsumerState<SupportAdminScreen> with RefreshAfterPush {
   late SupportListView view = SupportListView.fromKey(widget.initialStatus);
 
   bool get _records => view == SupportListView.closed;
@@ -35,6 +36,9 @@ class _SupportAdminScreenState extends ConsumerState<SupportAdminScreen> {
       setState(() => view = SupportListView.fromKey(widget.initialStatus));
     }
   }
+
+  @override
+  void refreshAfterPush() => _reload();
 
   Future<void> _reload() => ref.read(supportTicketsControllerProvider(view).notifier).load();
 

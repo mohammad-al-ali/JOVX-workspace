@@ -10,7 +10,7 @@ import '../../../core/utils/jovx_currency.dart';
 import '../../../core/utils/jovx_quantity_text.dart';
 import '../../../core/widgets/jovx_member_bar.dart';
 import '../../../core/widgets/jovx_snack.dart';
-import '../../notifications/services/notification_push_service.dart';
+import '../../notifications/presentation/refresh_after_push.dart';
 import '../domain/partner_home_repository.dart';
 import '../domain/partner_sales_repository.dart';
 import 'partner_sell_controller.dart';
@@ -24,48 +24,36 @@ String _time(DateTime? at) {
   return '${two(d.day)}/${two(d.month)}/${d.year} ${two(d.hour)}:${two(d.minute)}';
 }
 
+String _percent(num v) => v.toStringAsFixed(v % 1 == 0 ? 0 : 1);
+
 /// The receipt of a sale, as the server recorded it, with the request to cancel it.
 class PartnerReceiptScreen extends StatefulWidget {
-  const PartnerReceiptScreen({super.key, required this.repository, required this.sale, this.justSold = false});
+  const PartnerReceiptScreen({super.key, required this.repository, required this.sale, this.justSold = false, this.onChanged});
 
   final PartnerSalesRepository repository;
   final PartnerSaleItem sale;
   final bool justSold;
 
+  /// The sale changed here (a cancellation was asked for or answered): lists that show it are old.
+  final VoidCallback? onChanged;
+
   @override
   State<PartnerReceiptScreen> createState() => _PartnerReceiptScreenState();
 }
 
-class _PartnerReceiptScreenState extends State<PartnerReceiptScreen> with WidgetsBindingObserver {
+class _PartnerReceiptScreenState extends State<PartnerReceiptScreen> with RefreshAfterPush {
   late PartnerSaleItem _sale = widget.sale;
   bool _busy = false;
-  final _incoming = JovxNotificationPushService.instance.incomingRevision;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _incoming.addListener(_readAnswer);
-  }
-
-  @override
-  void dispose() {
-    _incoming.removeListener(_readAnswer);
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _readAnswer();
-  }
 
   /// The member may have answered: a push arrived, or the app is back on screen.
-  Future<void> _readAnswer() async {
+  @override
+  Future<void> refreshAfterPush() async {
     if (_sale.cancelled || _sale.cancellation != PartnerCancellationState.pending) return;
     try {
       final fresh = await widget.repository.receipt(_sale.id);
-      if (mounted) setState(() => _sale = fresh);
+      if (!mounted) return;
+      setState(() => _sale = fresh);
+      if (fresh.cancellation != PartnerCancellationState.pending) widget.onChanged?.call();
     } catch (_) {
       // The receipt keeps what it shows; the next push or return asks again.
     }
@@ -108,6 +96,7 @@ class _PartnerReceiptScreenState extends State<PartnerReceiptScreen> with Widget
       final updated = await widget.repository.requestCancellation(_sale.id, reason: text);
       if (!mounted) return;
       setState(() => _sale = updated);
+      widget.onChanged?.call();
       showJovxSnack(context, JovxPartnerSalesStrings.cancelSent);
     } catch (e) {
       if (mounted) showJovxSnack(context, partnerSaleErrorText(e));
@@ -132,7 +121,10 @@ class _PartnerReceiptScreenState extends State<PartnerReceiptScreen> with Widget
       if (s.sellerName.isNotEmpty) (JovxPartnerHomeStrings.seller, s.sellerName),
       (JovxPartnerHomeStrings.date, _time(s.createdAt)),
       (JovxPartnerHomeStrings.gross, _money(s.gross)),
-      (JovxPartnerHomeStrings.discount, _money(s.discount)),
+      (
+        JovxPartnerHomeStrings.discount,
+        s.discountPercent == null ? _money(s.discount) : '${_money(s.discount)} (${JovxPartnerHomeStrings.discountPercent(_percent(s.discountPercent!))})',
+      ),
       (JovxPartnerHomeStrings.points, JovxCurrency.format(s.points)),
     ];
     final note = switch (s.cancellation) {

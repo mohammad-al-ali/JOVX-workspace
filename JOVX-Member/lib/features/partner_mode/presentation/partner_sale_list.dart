@@ -1,4 +1,3 @@
-import '../../../core/localization/jovx_l10n.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/design/jovx_colors.dart';
@@ -47,44 +46,18 @@ class PartnerPanel extends StatelessWidget {
   Widget build(BuildContext context) => Container(decoration: partnerPanelDecoration(), child: child);
 }
 
-class PartnerKeyValue extends StatelessWidget {
-  const PartnerKeyValue(this.label, this.value, {super.key, this.strong = false});
-  final String label;
-  final String value;
-  final bool strong;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-    child: Row(
-      children: [
-        Expanded(child: Text(label, style: JovxTypography.body.copyWith(color: JovxColors.gray, fontSize: 14))),
-        Flexible(
-          child: Text(
-            value,
-            style: JovxTypography.label.copyWith(
-              color: JovxColors.evergreen,
-              fontWeight: FontWeight.w700,
-              fontSize: strong ? 17 : 15,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-/// One sale in a list; a tap opens its details.
+/// One sale in a list; a tap opens its receipt.
 class PartnerSaleRow extends StatelessWidget {
-  const PartnerSaleRow({super.key, required this.sale, this.timeOnly = false});
+  const PartnerSaleRow({super.key, required this.sale, required this.onOpen, this.timeOnly = false});
   final PartnerSaleItem sale;
+  final ValueChanged<PartnerSaleItem> onOpen;
 
   /// Under a day heading the date is already said.
   final bool timeOnly;
 
   @override
   Widget build(BuildContext context) => InkWell(
-    onTap: () => _showDetails(context, sale),
+    onTap: () => onOpen(sale),
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
@@ -124,101 +97,6 @@ class PartnerSaleRow extends StatelessWidget {
       ),
     ),
   );
-}
-
-void _showDetails(BuildContext context, PartnerSaleItem sale) {
-  showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-    builder: (_) => Directionality(textDirection: jovxTextDirection, child: _SaleDetails(sale: sale)),
-  );
-}
-
-class _SaleDetails extends StatelessWidget {
-  const _SaleDetails({required this.sale});
-  final PartnerSaleItem sale;
-
-  @override
-  Widget build(BuildContext context) {
-    final rows = <(String, String)>[
-      (JovxPartnerHomeStrings.member, sale.memberName),
-      if (sale.memberNumber.isNotEmpty) (JovxPartnerHomeStrings.memberNumber, sale.memberNumber),
-      if (sale.storeName.isNotEmpty) (JovxPartnerHomeStrings.store, sale.storeName),
-      if (sale.sellerName.isNotEmpty) (JovxPartnerHomeStrings.seller, sale.sellerName),
-      (JovxPartnerHomeStrings.date, _time(sale.createdAt)),
-      (JovxPartnerHomeStrings.gross, partnerMoney(sale.gross)),
-      (
-        JovxPartnerHomeStrings.discount,
-        sale.discountPercent == null
-            ? partnerMoney(sale.discount)
-            : '${partnerMoney(sale.discount)} (${JovxPartnerHomeStrings.discountPercent(sale.discountPercent!.toStringAsFixed(sale.discountPercent! % 1 == 0 ? 0 : 1))})',
-      ),
-      (JovxPartnerHomeStrings.net, partnerMoney(sale.net)),
-      (JovxPartnerHomeStrings.points, JovxCurrency.format(sale.points)),
-      (JovxPartnerHomeStrings.status, sale.cancelled ? JovxPartnerHomeStrings.cancelled : JovxPartnerHomeStrings.statusDone),
-    ];
-    return SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .85),
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-          children: [
-            Center(
-              child: Container(width: 40, height: 4, decoration: BoxDecoration(color: JovxColors.lightGray, borderRadius: BorderRadius.circular(4))),
-            ),
-            const SizedBox(height: 14),
-            Text(JovxPartnerHomeStrings.saleDetails, style: JovxTypography.h2.copyWith(color: JovxColors.evergreen, fontSize: 20)),
-            const SizedBox(height: 10),
-            for (final r in rows) PartnerKeyValue(r.$1, r.$2),
-            const SizedBox(height: 10),
-            Text(JovxPartnerHomeStrings.items, style: JovxTypography.label.copyWith(fontWeight: FontWeight.w700, color: JovxColors.evergreen)),
-            const SizedBox(height: 6),
-            if (sale.lines.isEmpty)
-              Text(JovxPartnerHomeStrings.noLines, style: JovxTypography.body.copyWith(color: JovxColors.gray))
-            else
-              PartnerPanel(
-                child: Column(
-                  children: [
-                    for (final (i, l) in sale.lines.indexed) ...[
-                      if (i > 0) const Divider(height: 1, color: JovxColors.lightGray),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(l.name, style: JovxTypography.label.copyWith(fontWeight: FontWeight.w700)),
-                                  Text(
-                                    JovxPartnerHomeStrings.pieces(JovxCurrency.format(l.quantity)),
-                                    style: JovxTypography.caption.copyWith(color: JovxColors.gray),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Text(partnerMoney(l.net), style: JovxTypography.label.copyWith(color: JovxColors.evergreen, fontWeight: FontWeight.w700)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            const SizedBox(height: 14),
-            FilledButton(
-              onPressed: () => Navigator.pop(context),
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: JovxColors.evergreen),
-              child: Text(JovxPartnerHomeStrings.close),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 /// Asks for the next page as the reader nears the end of the scroll view under it.

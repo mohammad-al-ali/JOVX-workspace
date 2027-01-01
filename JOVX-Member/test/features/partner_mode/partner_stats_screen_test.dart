@@ -28,7 +28,7 @@ Future<PartnerStatsController> _open(WidgetTester tester, FakePartnerHome reposi
     MaterialApp(
       home: Directionality(
         textDirection: TextDirection.rtl,
-        child: PartnerStatsScreen(controller: controller, now: () => DateTime.utc(2026, 12, 20, 12)),
+        child: PartnerStatsScreen(controller: controller, onOpenSale: (_) {}, now: () => DateTime.utc(2026, 12, 20, 12)),
       ),
     ),
   );

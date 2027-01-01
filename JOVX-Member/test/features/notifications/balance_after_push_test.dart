@@ -4,6 +4,7 @@ import 'package:jovx_flutter_clean/features/notifications/presentation/notificat
 import 'package:jovx_flutter_clean/features/notifications/services/notification_push_service.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/domain/partner_home_repository.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_shell.dart';
+import 'package:jovx_flutter_clean/features/savings/domain/savings_models.dart';
 
 import '../../support/fake_partner_home.dart';
 import '../member_bar/member_bar_harness.dart';
@@ -11,6 +12,12 @@ import '../member_bar/member_bar_harness.dart';
 class _Member extends ShellTestController {
   _Member({required super.signedIn});
   int balanceReads = 0;
+  int savingsReads = 0;
+  @override
+  Future<SavingsSnapshot?> refreshSavings({bool force = false}) async {
+    if (force) savingsReads++;
+    return null;
+  }
   @override
   Future<void> refreshPointsBalance() async => balanceReads++;
 }
@@ -40,11 +47,12 @@ PartnerSaleItem _sale({required bool cancelled}) => PartnerSaleItem(
 );
 
 void main() {
-  testWidgets('a push makes the member\'s points balance be read again', (tester) async {
+  testWidgets('a push makes the member\'s points and savings be read again', (tester) async {
     final controller = await _openMember(tester, signedIn: true);
     JovxNotificationPushService.instance.incomingRevision.value++;
     await tester.pump();
     expect(controller.balanceReads, 1);
+    expect(controller.savingsReads, 1);
     await closeApp(tester);
   });
 

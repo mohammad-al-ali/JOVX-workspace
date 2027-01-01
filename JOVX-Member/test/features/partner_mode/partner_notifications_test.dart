@@ -27,7 +27,6 @@ JovxNotificationItem _item(String id, String title, {bool unread = true}) => Jov
   subject: '',
   productCode: '',
   productName: '',
-  receipt: null,
 );
 
 class _FakeNotifications extends NotificationsRepository {

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/utils/admin_utils.dart';
 import '../../../widgets/admin_widgets.dart';
+import '../../notifications/refresh_after_push.dart';
 import '../domain/support.dart';
 import 'support_strings.dart';
 import 'support_ticket_controller.dart';
@@ -19,7 +20,7 @@ class SupportTicketScreen extends ConsumerStatefulWidget {
   ConsumerState<SupportTicketScreen> createState() => _SupportTicketScreenState();
 }
 
-class _SupportTicketScreenState extends ConsumerState<SupportTicketScreen> {
+class _SupportTicketScreenState extends ConsumerState<SupportTicketScreen> with RefreshAfterPush {
   final _reply = TextEditingController();
 
   SupportTicketController get _controller => ref.read(supportTicketControllerProvider(widget.ticketId).notifier);
@@ -29,6 +30,9 @@ class _SupportTicketScreenState extends ConsumerState<SupportTicketScreen> {
     _reply.dispose();
     super.dispose();
   }
+
+  @override
+  void refreshAfterPush() => _controller.load();
 
   Future<void> _send() async {
     final failure = await _controller.send(_reply.text);

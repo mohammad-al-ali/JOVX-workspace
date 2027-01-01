@@ -10,7 +10,6 @@ import 'package:jovx_flutter_clean/core/storage/home_swr_cache.dart';
 import 'package:jovx_flutter_clean/core/storage/session_store.dart';
 import 'package:jovx_flutter_clean/features/notifications/data/notifications_repository.dart';
 import 'package:jovx_flutter_clean/features/notifications/domain/notification_payload.dart';
-import 'package:jovx_flutter_clean/features/notifications/domain/notification_receipt.dart';
 
 class _Sessions extends SessionStore {
   _Sessions([this.accessToken = 'a']);
@@ -214,72 +213,4 @@ void main() {
     }
   });
 
-  group('a purchase notice carries its numbers to the row', () {
-    Future<List<dynamic>> rowsOf(List<Map<String, Object?>> notices) async {
-      final server = _Server((o) {
-        final week = <String, Object?>{'unread': 1};
-        week['items'] = [
-          for (var i = 0; i < notices.length; i++)
-            {
-              'id': 'r$i',
-              'title': 'Purchase',
-              'body': 'Body text',
-              'createdAt': '2026-11-25T10:00:00Z',
-              'read': false,
-              'category': 'SAVINGS',
-              'actionType': 'savings',
-              'actionValue': '',
-              'priority': 'NORMAL',
-              ...notices[i],
-            },
-        ];
-        return _json(200, week);
-      });
-      return (await repository(server).load()).rows;
-    }
-
-    test("the buyer's receipt, the holder's notice and a legacy one", () async {
-      final rows = await rowsOf([
-        {
-          'kind': 'SALE_RECEIPT',
-          'data': {'saleId': 's1', 'paid': '87500', 'saved': '12500', 'points': '125', 'pointsFor': 'HOLDER'},
-        },
-        {
-          'kind': 'SALE_RECEIPT',
-          'data': {'saleId': 's2', 'points': '40', 'pointsFor': 'SELF'},
-        },
-        {'kind': 'SALE_RECEIPT', 'data': {'saleId': 's3'}},
-        {'kind': 'SALE_RECEIPT', 'data': {}},
-      ]);
-
-      final buyer = rows[0].receipt as NotificationReceipt;
-      expect(rows[0].kind, 'sale_receipt');
-      expect(buyer.paid, 87500);
-      expect(buyer.saved, 12500);
-      expect(buyer.points, 125);
-      expect(buyer.pointsFor, NotificationPointsFor.holder);
-
-      final holder = rows[1].receipt as NotificationReceipt;
-      expect(holder.paid, isNull);
-      expect(holder.saved, isNull);
-      expect(holder.points, 40);
-      expect(holder.pointsFor, NotificationPointsFor.self);
-
-      expect(rows[2].receipt, isNull);
-      expect(rows[3].receipt, isNull);
-      expect(rows[3].body, 'Body text', reason: 'the legacy row keeps the server text');
-    });
-
-    test('only a purchase notice has numbers, whatever else its data holds', () async {
-      final rows = await rowsOf([
-        {
-          'kind': 'SUPPORT_REPLY',
-          'data': {'ticketId': 't1', 'paid': '100', 'points': '5'},
-        },
-      ]);
-
-      expect(rows.single.receipt, isNull);
-      expect(rows.single.ticketId, 't1');
-    });
-  });
 }

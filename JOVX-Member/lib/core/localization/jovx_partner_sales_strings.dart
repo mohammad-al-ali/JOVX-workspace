@@ -83,6 +83,11 @@ abstract final class JovxPartnerSalesStrings {
     'DISCOUNT_BELOW_MINIMUM': jovxL10n.partnerSalesErrorsDiscountBelowMinimum,
     'POINTS_BELOW_MINIMUM': jovxL10n.partnerSalesErrorsPointsBelowMinimum,
     'REQUEST_ID_REUSED': jovxL10n.partnerSalesErrorsRequestIdReused,
+    'CANCEL_ALREADY_PENDING': jovxL10n.partnerSalesErrorsCancelAlreadyPending,
+    'CANCEL_WINDOW_CLOSED': jovxL10n.partnerSalesErrorsCancelWindowClosed,
+    'SALE_ALREADY_CANCELLED': jovxL10n.partnerSalesErrorsSaleAlreadyCancelled,
+    'SALE_NOT_YOURS': jovxL10n.partnerSalesErrorsSaleNotYours,
+    'MEMBER_ACCOUNT_DELETED': jovxL10n.partnerSalesErrorsMemberAccountDeleted,
     'AUTH_REQUIRED': jovxL10n.partnerSalesErrorsAuthRequired,
     'NETWORK_ERROR': jovxL10n.partnerSalesErrorsNetworkError,
   };

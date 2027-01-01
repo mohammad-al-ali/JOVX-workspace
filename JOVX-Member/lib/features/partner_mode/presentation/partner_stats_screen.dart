@@ -18,12 +18,13 @@ import 'partner_stats_figures.dart';
 /// The partner's sales dashboard: a period that drives the whole page, its figures,
 /// then its sales day by day, the next page read as the partner scrolls down.
 class PartnerStatsScreen extends StatelessWidget {
-  const PartnerStatsScreen({super.key, required this.controller, this.showBack = false, this.now});
+  const PartnerStatsScreen({super.key, required this.controller, required this.onOpenSale, this.showBack = false, this.now});
 
   /// True when the screen is opened from the account page instead of being a tab.
   final bool showBack;
 
   final PartnerStatsController controller;
+  final ValueChanged<PartnerSaleItem> onOpenSale;
 
   /// The clock behind "today" and "yesterday"; tests fix it.
   final DateTime Function()? now;
@@ -120,7 +121,7 @@ class PartnerStatsScreen extends StatelessWidget {
               separatorBuilder: (_, _) => const Divider(height: 1, color: JovxColors.lightGray),
               itemBuilder: (_, i) => Material(
                 type: MaterialType.transparency,
-                child: PartnerSaleRow(sale: items[i], timeOnly: true),
+                child: PartnerSaleRow(sale: items[i], onOpen: onOpenSale, timeOnly: true),
               ),
             ),
           ),
