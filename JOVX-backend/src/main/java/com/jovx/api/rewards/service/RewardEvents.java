@@ -3,18 +3,21 @@ package com.jovx.api.rewards.service;
 import com.jovx.api.notifications.api.Notifier;
 import com.jovx.api.rewards.model.RewardModels.Reservation;
 import java.time.Instant;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.Map;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 /**
  * Notifications of the points store, raised inside the caller's own transaction so a notice commits or rolls back
- * with the change it reports. They go to the card holder only and carry the product name, never any other member's data.
+ * with the change it reports. They go to the card holder only and carry at most the product name, never any other member's data.
  * The cancellation notice also carries the reason administration wrote (owner decision 2026-12-19).
  */
 @Component
 @Profile("local-postgres")
 class RewardEvents {
+  private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyy/MM/dd");
   private final Notifier notifier;
 
   RewardEvents(Notifier notifier) {
@@ -23,30 +26,33 @@ class RewardEvents {
 
   void reserved(Reservation r, Instant now) {
     notifier.notify(r.memberAccount(), Notifier.REWARD_RESERVED, "تم حجز مكافأتك",
-        "حجزت «" + r.productName() + "» مقابل " + r.pointsPaid() + " نقطة. استلمها من " + r.pickupPlace()
-            + " حتى نهاية يوم " + r.lastDay() + ".", data(r), now);
+        "استلم «" + r.productName() + "» قبل نهاية يوم " + day(r) + ".", data(r), now);
   }
 
   void reminder(Reservation r, Instant now) {
-    notifier.notify(r.memberAccount(), Notifier.REWARD_REMINDER, "تذكير باستلام مكافأتك",
-        "آخر يوم لاستلام «" + r.productName() + "» هو " + r.lastDay() + ". استلمها من " + r.pickupPlace() + ".",
+    notifier.notify(r.memberAccount(), Notifier.REWARD_REMINDER, "لا تنسَ مكافأتك",
+        "آخر يوم لاستلام «" + r.productName() + "» هو " + day(r) + ".",
         data(r), now);
   }
 
   void expired(Reservation r, Instant now) {
-    notifier.notify(r.memberAccount(), Notifier.REWARD_EXPIRED, "انتهت مهلة استلام مكافأتك",
-        "انتهت مهلة استلام «" + r.productName() + "» ولا تُعاد النقاط المدفوعة.", data(r), now);
+    notifier.notify(r.memberAccount(), Notifier.REWARD_EXPIRED, "انتهى وقت الاستلام",
+        "لم تستلم «" + r.productName() + "» في موعده، ولن تعود النقاط إلى رصيدك.", data(r), now);
   }
 
   void delivered(Reservation r, Instant now) {
-    notifier.notify(r.memberAccount(), Notifier.REWARD_DELIVERED, "تم تسليم مكافأتك",
-        "تم تسليمك «" + r.productName() + "». نتمنى لك الاستفادة منها.", data(r), now);
+    notifier.notify(r.memberAccount(), Notifier.REWARD_DELIVERED, "تم استلام مكافأتك",
+        "لقد استلمت «" + r.productName() + "».", data(r), now);
   }
 
   void cancelled(Reservation r, Instant now) {
-    notifier.notify(r.memberAccount(), Notifier.REWARD_CANCELLED, "أُلغي حجزك",
-        "ألغت الإدارة حجز «" + r.productName() + "» وأُعيدت " + r.pointsPaid() + " نقطة إلى رصيدك."
+    notifier.notify(r.memberAccount(), Notifier.REWARD_CANCELLED, "تم إلغاء حجزك",
+        "لقد عادت " + String.format(Locale.ROOT, "%,d", r.pointsPaid()) + " نقطة إلى رصيدك."
             + (r.cancelReason() == null ? "" : " السبب: " + r.cancelReason()), data(r), now);
+  }
+
+  private static String day(Reservation r) {
+    return DAY.format(r.lastDay());
   }
 
   private static Map<String, String> data(Reservation r) {

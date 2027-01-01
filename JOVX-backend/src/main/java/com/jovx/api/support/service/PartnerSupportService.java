@@ -24,7 +24,7 @@ public class PartnerSupportService extends OwnTicketService {
   public PartnerSupportService(SupportRepository repository, ActorAccess actors, PartnerLookup partners,
       SupportReplyReads replyNotices, AdminNotifier admins,
       @Qualifier("supportTransactions") TransactionTemplate tx, Clock clock) {
-    super("PARTNER", "رسالة دعم من شريك", repository, actors, replyNotices, admins, tx, clock);
+    super("PARTNER", "رسالة جديدة من شريك", repository, actors, replyNotices, admins, tx, clock);
     this.partners = partners;
   }
 

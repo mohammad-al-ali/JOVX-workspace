@@ -52,7 +52,7 @@ public class MembershipReminders {
     int count = 0;
     for (var m : repository.membersExpiringBetween(from, to)) {
       if (!repository.recordReminder(m.accountId(), m.expiresAt(), stage, now)) continue;
-      if (notices.expiring(m.accountId(), m.expiresAt(), today, now)) count++;
+      if (notices.expiring(m.accountId(), today, now)) count++;
     }
     return count;
   }

@@ -37,7 +37,7 @@ public class MemberRatingService {
   static final Set<String> RATERS = Set.of("MEMBER", "FAMILY_MEMBER");
   /** The notification names no rater: the partner reads names in its ratings list. */
   static final String NEW_TITLE = "تقييم جديد";
-  static final String CHANGED_TITLE = "تعديل تقييم";
+  static final String CHANGED_TITLE = "تم تعديل تقييم";
   /** Against a flood of notifications from flipping stars: real writes per account, all partners together. */
   static final int MAX_CHANGES = 20;
   static final java.time.Duration CHANGE_WINDOW = java.time.Duration.ofHours(1);
@@ -133,8 +133,8 @@ public class MemberRatingService {
 
   static String body(int stars, Change change) {
     return change == Change.NEW
-        ? "قيّم أحد الأعضاء متجرك بـ " + stars + " من 5 نجوم."
-        : "عدّل أحد الأعضاء تقييمه لمتجرك إلى " + stars + " من 5 نجوم.";
+        ? "لقد حصل متجرك على " + stars + " من 5 نجوم."
+        : "غيّر أحد الأعضاء تقييمه إلى " + stars + " من 5 نجوم.";
   }
 
   /** The role comes from the token and is re-checked against the stored account, whose row stays locked. */

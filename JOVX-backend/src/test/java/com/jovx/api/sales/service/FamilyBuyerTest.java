@@ -99,13 +99,12 @@ class FamilyBuyerTest {
   }
 
   @Test
-  void aSaleThatEarnedNoPointsSaysNothingAboutPoints() {
+  void aSaleThatEarnedNoPointsRaisesNothing() {
     var noPoints = new Sale(UUID.randomUUID(), UUID.randomUUID(), "digest", partnerId, storeId, holder, cardId,
         UUID.randomUUID(), SaleKind.FREE, "SYP", 100_000, 10_000, 90_000, java.math.BigDecimal.TEN, 0, seller, NOW,
         SaleStatus.COMPLETED, null, null, null);
     events.saleCompleted(noPoints);
-    verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), anyString(),
-        argThat(body -> !body.contains("نقطة") && body.endsWith(".")), argThat(d -> "0".equals(d.get("points"))), any());
+    verifyNoInteractions(notifier);
   }
 
   @Test
@@ -157,9 +156,9 @@ class FamilyBuyerTest {
 
     var body = ArgumentCaptor.forClass(String.class);
     verify(notifier).notify(eq(sara), eq(Notifier.SALE_RECEIPT), anyString(), body.capture(), any(), any());
-    assertTrue(body.getValue().contains("نقطة إلى رصيد صاحب البطاقة"), "the points went to the holder: " + body.getValue());
+    assertTrue(body.getValue().endsWith(" نقطة لصاحب البطاقة."), "the points went to the holder: " + body.getValue());
     // The holder gets only the points notice of 2026-12-17, never the buyer's receipt.
-    verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), anyString(), argThat(t -> t.startsWith("أضيفت")), any(), any());
+    verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), anyString(), argThat(t -> t.contains(" من شراء ")), any(), any());
     verify(notifier, times(2)).notify(any(), any(), any(), any(), any(), any());
   }
 
@@ -179,11 +178,11 @@ class FamilyBuyerTest {
   }
 
   @Test
-  void theHoldersOwnPurchaseKeepsItsReceiptWithThePoints() {
+  void theHoldersOwnPurchaseNamesThePointsOnly() {
     events.saleCompleted(sale(null));
     var body = ArgumentCaptor.forClass(String.class);
     verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), anyString(), body.capture(), any(), any());
-    assertTrue(body.getValue().contains("50 نقطة إلى رصيدك"), body.getValue());
+    assertEquals("لقد حصلت على 50 نقطة.", body.getValue());
     verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), anyString(), anyString(),
         argThat(d -> "SELF".equals(d.get("pointsFor")) && "50".equals(d.get("points"))), any());
     verifyNoMoreInteractions(notifier);
@@ -195,14 +194,14 @@ class FamilyBuyerTest {
         new com.jovx.api.security.api.AccountDirectory.AccountSummary(sara, "سارة", "+12025550101", "ACTIVE", NOW)));
     events.saleCompleted(sale(sara));
     var body = ArgumentCaptor.forClass(String.class);
-    // Owner decision 2026-12-19: the buyer's receipt names the points and says whose balance they joined.
+    // Owner decision 2026-12-31: the buyer hears the points and that they are the card holder's.
     verify(notifier).notify(eq(sara), eq(Notifier.SALE_RECEIPT), anyString(),
-        argThat(b -> b.contains("50 نقطة إلى رصيد صاحب البطاقة")),
+        eq("لقد أضفت 50 نقطة لصاحب البطاقة."),
         argThat(d -> "HOLDER".equals(d.get("pointsFor")) && "50".equals(d.get("points"))
             && d.containsKey("paid") && d.containsKey("saved")), any());
     verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), anyString(), body.capture(),
         argThat(d -> "SELF".equals(d.get("pointsFor")) && "50".equals(d.get("points")) && !d.containsKey("paid")), any());
-    assertEquals("أضيفت 50 نقطة إلى رصيدك من شراء سارة.", body.getValue());
+    assertEquals("لقد حصلت على 50 نقطة من شراء سارة.", body.getValue());
     verifyNoMoreInteractions(notifier);
   }
 
@@ -219,7 +218,7 @@ class FamilyBuyerTest {
         new com.jovx.api.security.api.AccountDirectory.AccountSummary(sara, "حساب محذوف", null, "DELETED", NOW)));
     events.saleCompleted(sale(sara));
     verify(notifier).notify(eq(holder), eq(Notifier.SALE_RECEIPT), anyString(),
-        eq("أضيفت 50 نقطة إلى رصيدك من شراء أحد أفراد العائلة."), any(), any());
+        eq("لقد حصلت على 50 نقطة من شراء أحد أفراد العائلة."), any(), any());
   }
 
   @Test

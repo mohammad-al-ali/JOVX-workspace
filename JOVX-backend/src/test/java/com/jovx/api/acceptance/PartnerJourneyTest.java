@@ -2574,7 +2574,8 @@ class PartnerJourneyTest {
         assertEquals(1,box.path("unread").asLong());
         var n=kind(box,"SALE_RECEIPT");
         assertEquals("SALE_RECEIPT",n.path("kind").asString());assertEquals(saleId,n.path("data").path("saleId").asString());
-        assertTrue(n.path("body").asString().contains("9,000"),n.path("body").asString());
+        assertEquals("لقد حصلت على 200 نقطة.",n.path("body").asString(),"the points only; the amounts are on the receipt");
+        assertEquals("9000",n.path("data").path("paid").asString());
         assertEquals(204,call("PUT","/api/v1/devices/token",Map.of("token","device-"+UUID.randomUUID(),"platform","ANDROID"),member.access()).status());
         assertEquals(204,call("POST","/api/v1/notifications/"+n.path("id").asString()+"/read",null,member.access()).status());
         assertEquals(0,inbox(member.access()).path("unread").asLong());
