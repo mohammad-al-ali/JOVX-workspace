@@ -4,14 +4,11 @@ import 'jovx_l10n.dart';
 abstract final class JovxPartnerSalesStrings {
   // Start
   static String get startTitle => jovxL10n.partnerSalesStartTitle;
-  static String get startIntro => jovxL10n.partnerSalesStartIntro;
   static String get storeLabel => jovxL10n.partnerSalesStoreLabel;
-  static String get scanButton => jovxL10n.partnerSalesScanButton;
-  static String get typeCodeLabel => jovxL10n.partnerSalesTypeCodeLabel;
+  static String get typeCode => jovxL10n.partnerSalesTypeCode;
   static String get codeHint => jovxL10n.partnerSalesCodeHint;
   static String get continueButton => jovxL10n.partnerSalesContinueButton;
   static String get scanning => jovxL10n.partnerSalesScanning;
-  static String get scanPageTitle => jovxL10n.partnerSalesScanPageTitle;
   static String get scanPageHint => jovxL10n.partnerSalesScanPageHint;
   static String get partnerInactive => jovxL10n.partnerSalesPartnerInactive;
   static String get noActiveStore => jovxL10n.partnerSalesNoActiveStore;
@@ -21,12 +18,9 @@ abstract final class JovxPartnerSalesStrings {
   static String get invoiceTitle => jovxL10n.partnerSalesInvoiceTitle;
   static String get searchHint => jovxL10n.partnerSalesSearchHint;
   static String get clearSearch => jovxL10n.partnerSalesClearSearch;
-  static String get filterAll => jovxL10n.partnerSalesFilterAll;
-  static String get filterRequested => jovxL10n.partnerSalesFilterRequested;
-  static String filterChosen(int n) => jovxL10n.partnerSalesFilterChosen(n);
+  static String get tapHint => jovxL10n.partnerSalesTapHint;
   static String get freeButton => jovxL10n.partnerSalesFreeButton;
   static String get noMatch => jovxL10n.partnerSalesNoMatch;
-  static String get chosenEmpty => jovxL10n.partnerSalesChosenEmpty;
   static String get addFirst => jovxL10n.partnerSalesAddFirst;
   static String addProduct(String name) => jovxL10n.partnerSalesAddProduct(name);
   static String reduceProduct(String name) => jovxL10n.partnerSalesReduceProduct(name);
@@ -41,6 +35,13 @@ abstract final class JovxPartnerSalesStrings {
   static String get freeName => jovxL10n.partnerSalesFreeName;
   static String get addLine => jovxL10n.partnerSalesAddLine;
   static String get removeLine => jovxL10n.partnerSalesRemoveLine;
+  static String removed(String name) => jovxL10n.partnerSalesRemoved(name);
+  static String get undo => jovxL10n.partnerSalesUndo;
+  static String get freeMore => jovxL10n.partnerSalesFreeMore;
+  static String get leaveTitle => jovxL10n.partnerSalesLeaveTitle;
+  static String get leaveBody => jovxL10n.partnerSalesLeaveBody;
+  static String get leaveStay => jovxL10n.partnerSalesLeaveStay;
+  static String get leave => jovxL10n.partnerSalesLeave;
   static String get noProducts => jovxL10n.partnerSalesNoProducts;
   static String get outOfStock => jovxL10n.partnerSalesOutOfStock;
   static String stock(int n) => jovxL10n.partnerSalesStock(n);
@@ -62,6 +63,7 @@ abstract final class JovxPartnerSalesStrings {
   static String get receiptTitle => jovxL10n.partnerSalesReceiptTitle;
   static String get justSold => jovxL10n.partnerSalesJustSold;
   static String get done => jovxL10n.partnerSalesDone;
+  static String get newSale => jovxL10n.partnerSalesNewSale;
   static String get requestCancel => jovxL10n.partnerSalesRequestCancel;
   static String get cancelTitle => jovxL10n.partnerSalesCancelTitle;
   static String get cancelBody => jovxL10n.partnerSalesCancelBody;

@@ -11,8 +11,8 @@ import 'partner_free_lines.dart';
 import 'partner_invoice_lines.dart';
 import 'partner_sell_controller.dart';
 
-/// Filling the invoice: search and filters that stay in place, and the store's products
-/// under them. A seller who may not sell products only adds free amounts.
+/// Filling the invoice: a search that stays in place, and the store's products in one list
+/// with the chosen ones on top. A seller who may not sell products only adds free amounts.
 class PartnerInvoicePicker extends StatefulWidget {
   const PartnerInvoicePicker({super.key, required this.controller, required this.header});
 
@@ -25,13 +25,23 @@ class PartnerInvoicePicker extends StatefulWidget {
 
 class _PartnerInvoicePickerState extends State<PartnerInvoicePicker> {
   late final _search = TextEditingController(text: widget.controller.query);
+  late final _searchFocus = FocusNode()..addListener(_selectOldSearch);
 
   PartnerInvoiceController get _c => widget.controller;
 
   @override
   void dispose() {
     _search.dispose();
+    _searchFocus.dispose();
     super.dispose();
+  }
+
+  /// Coming back to the search is looking for the next product: typing replaces the old text.
+  void _selectOldSearch() {
+    if (!_searchFocus.hasFocus || _search.text.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _search.selection = TextSelection(baseOffset: 0, extentOffset: _search.text.length);
+    });
   }
 
   void _clear() {
@@ -44,7 +54,11 @@ class _PartnerInvoicePickerState extends State<PartnerInvoicePicker> {
     if (!_c.canSellProducts) {
       return ListView(
         padding: const EdgeInsets.all(16),
-        children: [widget.header, const SizedBox(height: 14), if (_c.canSellFree) PartnerFreeLines(controller: _c)],
+        children: [
+          widget.header,
+          const SizedBox(height: 14),
+          if (_c.canSellFree) PartnerFreeLines(controller: _c),
+        ],
       );
     }
     return Column(
@@ -53,7 +67,13 @@ class _PartnerInvoicePickerState extends State<PartnerInvoicePicker> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [widget.header, const SizedBox(height: 10), _searchRow(context), const SizedBox(height: 8), _filters()],
+            children: [
+              widget.header,
+              const SizedBox(height: 10),
+              _searchRow(context),
+              const SizedBox(height: 8),
+              _hint,
+            ],
           ),
         ),
         Expanded(child: _list()),
@@ -67,6 +87,7 @@ class _PartnerInvoicePickerState extends State<PartnerInvoicePicker> {
         child: TextField(
           key: const Key('invoice-search'),
           controller: _search,
+          focusNode: _searchFocus,
           onChanged: _c.search,
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
@@ -103,24 +124,8 @@ class _PartnerInvoicePickerState extends State<PartnerInvoicePicker> {
     ],
   );
 
-  Widget _filters() => Wrap(
-    spacing: 8,
-    children: [
-      _chip(PartnerProductFilter.all, JovxPartnerSalesStrings.filterAll),
-      if (_c.hasRequested) _chip(PartnerProductFilter.requested, JovxPartnerSalesStrings.filterRequested),
-      _chip(PartnerProductFilter.chosen, JovxPartnerSalesStrings.filterChosen(_c.chosen.length + _c.freeLines.length)),
-    ],
-  );
-
-  Widget _chip(PartnerProductFilter value, String label) => ChoiceChip(
-    key: ValueKey('filter-${value.name}'),
-    label: Text(label),
-    selected: _c.filter == value,
-    showCheckmark: false,
-    selectedColor: JovxColors.mint,
-    backgroundColor: Colors.white,
-    onSelected: (_) => _c.show(value),
-  );
+  Widget get _hint =>
+      Text(JovxPartnerSalesStrings.tapHint, style: JovxTypography.caption.copyWith(color: JovxColors.gray));
 
   Widget _list() {
     const padding = EdgeInsets.fromLTRB(16, 4, 16, 16);
@@ -137,19 +142,13 @@ class _PartnerInvoicePickerState extends State<PartnerInvoicePicker> {
     }
     final searching = _c.query.trim().isNotEmpty;
     final visible = _c.visibleProducts;
-    final gone = searching || _c.filter == PartnerProductFilter.chosen ? const <PartnerCartLine>[] : _c.unavailable;
-    final free = !searching && _c.filter == PartnerProductFilter.chosen ? _c.freeLines.length : 0;
+    final gone = searching ? const <PartnerCartLine>[] : _c.unavailable;
+    final free = searching ? 0 : _c.freeLines.length;
     final rows = gone.length + free + visible.length;
     if (rows == 0) {
       return ListView(
         padding: padding,
-        children: [
-          _Empty(switch ((products.isEmpty, searching)) {
-            (true, _) => JovxPartnerSalesStrings.noProducts,
-            (_, true) => JovxPartnerSalesStrings.noMatch,
-            _ => JovxPartnerSalesStrings.chosenEmpty,
-          }),
-        ],
+        children: [_Empty(products.isEmpty ? JovxPartnerSalesStrings.noProducts : JovxPartnerSalesStrings.noMatch)],
       );
     }
     return ListView.builder(
@@ -157,11 +156,20 @@ class _PartnerInvoicePickerState extends State<PartnerInvoicePicker> {
       padding: padding,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       itemCount: rows,
+      findChildIndexCallback: (key) {
+        final at = visible.indexWhere((p) => ValueKey(p.id) == key);
+        return at < 0 ? null : gone.length + free + at;
+      },
       itemBuilder: (_, i) {
         if (i < gone.length) return _UnavailableTile(line: gone[i]);
         if (i < gone.length + free) return PartnerFreeLineTile(controller: _c, index: i - gone.length);
         final product = visible[i - gone.length - free];
-        return PartnerInvoiceProductTile(key: ValueKey(product.id), product: product, controller: _c);
+        return _Settling(
+          key: ValueKey(product.id),
+          index: i,
+          query: _c.query,
+          child: PartnerInvoiceProductTile(product: product, controller: _c),
+        );
       },
     );
   }
@@ -193,9 +201,55 @@ class _UnavailableTile extends StatelessWidget {
     decoration: BoxDecoration(color: JovxColors.lightGray, borderRadius: BorderRadius.circular(JovxRadii.md)),
     child: Row(
       children: [
-        Expanded(child: Text(line.name, style: JovxTypography.label.copyWith(color: JovxColors.gray))),
+        Expanded(
+          child: Text(line.name, style: JovxTypography.label.copyWith(color: JovxColors.gray)),
+        ),
         Text(JovxPartnerSalesStrings.unavailable, style: JovxTypography.caption.copyWith(color: JovxColors.error)),
       ],
     ),
+  );
+}
+
+/// Glides a product to its new place when the list is put in order, so the seller sees
+/// where it went.
+class _Settling extends StatefulWidget {
+  const _Settling({super.key, required this.index, required this.query, required this.child});
+  final int index;
+
+  /// Typing reorders nothing: only a new order of the same list glides.
+  final String query;
+  final Widget child;
+
+  @override
+  State<_Settling> createState() => _SettlingState();
+}
+
+class _SettlingState extends State<_Settling> with SingleTickerProviderStateMixin {
+  late final _move = AnimationController(vsync: this, duration: const Duration(milliseconds: 220), value: 1);
+  double _from = 0;
+
+  @override
+  void didUpdateWidget(_Settling old) {
+    super.didUpdateWidget(old);
+    if (old.index == widget.index || old.query != widget.query) return;
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    _from = (old.index - widget.index).clamp(-1, 1).toDouble();
+    _move.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _move.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _move,
+    builder: (_, child) => FractionalTranslation(
+      translation: Offset(0, _from * (1 - Curves.easeOut.transform(_move.value))),
+      child: child,
+    ),
+    child: widget.child,
   );
 }

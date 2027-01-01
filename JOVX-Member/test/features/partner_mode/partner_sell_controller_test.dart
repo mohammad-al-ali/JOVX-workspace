@@ -91,10 +91,7 @@ void main() {
       expect([for (final p in c.visibleProducts) p.id], ['p2', 'p1'], reason: 'what was asked for comes first');
       expect([for (final line in c.unavailable) line.productId], ['gone']);
 
-      c.show(PartnerProductFilter.requested);
-      expect([for (final p in c.visibleProducts) p.id], ['p2']);
-
-      c.change(c.visibleProducts.single, -1);
+      c.change(c.visibleProducts.first, -1);
       await c.loadProducts();
       expect(c.quantities['p2'], 1, reason: 'a reload keeps what the seller changed');
       await c.submit();
@@ -102,23 +99,32 @@ void main() {
       c.dispose();
     });
 
-    test('the search forgives spelling and looks past what is chosen', () async {
+    test('the search forgives spelling', () async {
       final (c, _) = await make();
       List<String> shown() => [for (final p in c.visibleProducts) p.id];
-      c.change(c.products!.first, 2);
-      c.show(PartnerProductFilter.chosen);
-      expect(shown(), ['p1']);
-      expect(c.pieces, 2);
-
       c.search(' قهوه ');
       expect(shown(), ['p1'], reason: 'taa marbuta or haa');
-      c.show(PartnerProductFilter.chosen);
       c.search('شاى');
-      expect(c.filter, PartnerProductFilter.all);
       expect(shown(), ['p2']);
       c.search('لا شيء');
       expect(shown(), isEmpty);
       c.search('');
+      expect(shown(), ['p1', 'p2']);
+      c.dispose();
+    });
+
+    test('what is chosen goes on top once the seller pauses, and back when emptied', () async {
+      final (c, _) = await make();
+      List<String> shown() => [for (final p in c.visibleProducts) p.id];
+      final tea = c.products!.last;
+      c.change(tea, 1);
+      expect(shown(), ['p1', 'p2'], reason: 'a quick second press must land on the same product');
+      c.change(tea, 1);
+      await Future<void>.delayed(PartnerInvoiceController.arrangeDelay * 1.5);
+      expect(shown(), ['p2', 'p1']);
+      expect(c.quantities['p2'], 2);
+      c.change(tea, -2);
+      c.arrange();
       expect(shown(), ['p1', 'p2']);
       c.dispose();
     });

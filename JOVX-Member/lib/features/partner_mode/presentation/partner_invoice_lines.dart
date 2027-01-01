@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
@@ -7,6 +8,7 @@ import '../../../core/localization/jovx_partner_home_strings.dart';
 import '../../../core/localization/jovx_partner_sales_strings.dart';
 import '../../../core/utils/jovx_currency.dart';
 import '../../../core/widgets/jovx_cached_network_image.dart';
+import '../../../core/widgets/jovx_snack.dart';
 import '../domain/partner_sales_repository.dart';
 import 'partner_sell_controller.dart';
 
@@ -27,8 +29,19 @@ class PartnerInvoiceProductTile extends StatelessWidget {
     final p = product;
     final quantity = controller.quantities[p.id] ?? 0;
     final asked = controller.requested(p.id);
+    final chosen = quantity > 0;
+    void add() {
+      HapticFeedback.selectionClick();
+      controller.change(p, 1);
+    }
+
     return PartnerInvoiceLineBox(
-      chosen: quantity > 0,
+      chosen: chosen,
+      checkKey: ValueKey('check-${p.id}'),
+      onCheck: controller.submitting ? null : (chosen ? () => _drop(context, quantity) : add),
+      addKey: ValueKey('add-${p.id}'),
+      addLabel: JovxPartnerSalesStrings.addProduct(p.name),
+      onAdd: controller.submitting ? null : add,
       picture: _Picture(url: p.imageUrl),
       title: p.name,
       details: [
@@ -40,7 +53,7 @@ class PartnerInvoiceProductTile extends StatelessWidget {
               partnerMoney(total ? p.memberPrice * quantity : p.memberPrice),
               style: JovxTypography.label.copyWith(color: JovxColors.evergreen, fontWeight: FontWeight.w700),
             ),
-            if (!total && p.price != p.memberPrice)
+            if (!chosen && p.price != p.memberPrice)
               Text(
                 partnerMoney(p.price),
                 style: JovxTypography.caption.copyWith(color: JovxColors.gray, decoration: TextDecoration.lineThrough),
@@ -52,7 +65,8 @@ class PartnerInvoiceProductTile extends StatelessWidget {
             JovxPartnerSalesStrings.memberPrice(partnerMoney(p.memberPrice)),
             style: JovxTypography.caption.copyWith(color: JovxColors.gray),
           )
-        else
+        // Once chosen, the quantity buttons take this room; running short still warns.
+        else if (!chosen)
           Text.rich(
             TextSpan(
               children: [
@@ -80,12 +94,28 @@ class PartnerInvoiceProductTile extends StatelessWidget {
             style: JovxTypography.caption.copyWith(color: JovxColors.error),
           ),
       ],
-      trailing: _Stepper(product: p, quantity: quantity, controller: controller),
+      trailing: chosen ? _Quantity(product: p, quantity: quantity, controller: controller) : null,
+    );
+  }
+
+  /// Unchecks the product. Several pieces at once can be brought back.
+  void _drop(BuildContext context, int quantity) {
+    HapticFeedback.selectionClick();
+    controller.setQuantity(product, 0);
+    if (quantity < 2) return;
+    showJovxSnack(
+      context,
+      JovxPartnerSalesStrings.removed(product.name),
+      action: SnackBarAction(
+        label: JovxPartnerSalesStrings.undo,
+        onPressed: () => controller.setQuantity(product, quantity),
+      ),
     );
   }
 }
 
-/// The frame every line of the invoice shares.
+/// The frame every line of the invoice shares: a checked box and a green card say it is on
+/// the invoice. Pressing the card adds one more; pressing the box puts the line on or off.
 class PartnerInvoiceLineBox extends StatelessWidget {
   const PartnerInvoiceLineBox({
     super.key,
@@ -93,45 +123,113 @@ class PartnerInvoiceLineBox extends StatelessWidget {
     required this.picture,
     required this.title,
     required this.details,
-    required this.trailing,
+    this.trailing,
+    this.onAdd,
+    this.addKey,
+    this.addLabel,
+    this.onCheck,
+    this.checkKey,
   });
 
   final bool chosen;
   final Widget picture;
   final String title;
   final List<Widget> details;
-  final Widget trailing;
+  final Widget? trailing;
+  final VoidCallback? onAdd;
+  final Key? addKey;
+  final String? addLabel;
+  final VoidCallback? onCheck;
+  final Key? checkKey;
 
   @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(bottom: 10),
-    padding: const EdgeInsets.all(10),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(JovxRadii.md),
-      border: Border.all(color: chosen ? JovxColors.emerald : JovxColors.lightGray),
-    ),
-    child: Row(
-      children: [
-        picture,
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: JovxTypography.label.copyWith(fontWeight: FontWeight.w700),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      decoration: BoxDecoration(
+        color: chosen ? JovxColors.successSoft : Colors.white,
+        borderRadius: BorderRadius.circular(JovxRadii.md),
+        border: Border.all(color: chosen ? JovxColors.emerald : JovxColors.lightGray, width: chosen ? 1.5 : 1),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Row(
+          children: [
+            _CheckBox(key: checkKey, checked: chosen, label: title, onPressed: onCheck),
+            Expanded(
+              child: Semantics(
+                button: onAdd != null,
+                onTapHint: addLabel,
+                child: InkWell(
+                  key: addKey,
+                  borderRadius: BorderRadius.circular(JovxRadii.md),
+                  onTap: onAdd,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(0, 10, 6, 10),
+                    child: Row(
+                      children: [
+                        picture,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: JovxTypography.label.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              ...details,
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-              ...details,
-            ],
+            ),
+            ?trailing,
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// A small box in a large area, so a finger does not land on the card beside it.
+class _CheckBox extends StatelessWidget {
+  const _CheckBox({super.key, required this.checked, required this.label, required this.onPressed});
+  final bool checked;
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    checked: checked,
+    label: label,
+    child: InkResponse(
+      onTap: onPressed,
+      radius: 26,
+      child: SizedBox(
+        width: 48,
+        height: 76,
+        child: Center(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            width: 26,
+            height: 26,
+            decoration: BoxDecoration(
+              color: checked ? JovxColors.success : Colors.white,
+              borderRadius: BorderRadius.circular(7),
+              border: Border.all(color: checked ? JovxColors.success : JovxColors.gray, width: 1.5),
+            ),
+            child: checked ? const Icon(Icons.check_rounded, size: 20, color: Colors.white) : null,
           ),
         ),
-        const SizedBox(width: 6),
-        trailing,
-      ],
+      ),
     ),
   );
 }
@@ -172,49 +270,59 @@ class _Picture extends StatelessWidget {
   }
 }
 
-/// "+" keeps its place when the quantity appears, so pressing it again adds again.
-class _Stepper extends StatelessWidget {
-  const _Stepper({required this.product, required this.quantity, required this.controller});
+class _Quantity extends StatelessWidget {
+  const _Quantity({required this.product, required this.quantity, required this.controller});
   final PartnerSellableProduct product;
   final int quantity;
   final PartnerInvoiceController controller;
 
   @override
-  Widget build(BuildContext context) {
-    final busy = controller.submitting;
-    return Row(
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.only(end: 6),
+    child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (quantity > 0) ...[
-          IconButton(
-            key: ValueKey('minus-${product.id}'),
-            tooltip: JovxPartnerSalesStrings.reduceProduct(product.name),
-            onPressed: busy ? null : () => controller.change(product, -1),
-            icon: Icon(quantity == 1 ? Icons.delete_outline : Icons.remove),
-          ),
-          ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 22),
-            child: Text(
-              '$quantity',
-              key: ValueKey('qty-${product.id}'),
-              textAlign: TextAlign.center,
-              style: JovxTypography.label.copyWith(fontWeight: FontWeight.w800, fontSize: 16),
-            ),
-          ),
-          const SizedBox(width: 4),
-        ],
-        IconButton.filled(
-          key: ValueKey('plus-${product.id}'),
+        _button(
+          key: 'plus-${product.id}',
           tooltip: JovxPartnerSalesStrings.addProduct(product.name),
-          onPressed: busy ? null : () => controller.change(product, 1),
-          style: IconButton.styleFrom(
-            backgroundColor: JovxColors.evergreen,
-            foregroundColor: Colors.white,
-            minimumSize: const Size(46, 46),
+          icon: Icons.add,
+          onPressed: () => controller.change(product, 1),
+        ),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 28),
+          child: Text(
+            '$quantity',
+            key: ValueKey('qty-${product.id}'),
+            textAlign: TextAlign.center,
+            style: JovxTypography.numericDisplay.copyWith(color: JovxColors.evergreen, fontSize: 22),
           ),
-          icon: const Icon(Icons.add),
+        ),
+        _button(
+          key: 'minus-${product.id}',
+          tooltip: JovxPartnerSalesStrings.reduceProduct(product.name),
+          icon: quantity == 1 ? Icons.delete_outline : Icons.remove,
+          onPressed: () => controller.change(product, -1),
         ),
       ],
-    );
-  }
+    ),
+  );
+
+  Widget _button({
+    required String key,
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback onPressed,
+  }) => IconButton.outlined(
+    key: ValueKey(key),
+    tooltip: tooltip,
+    onPressed: controller.submitting ? null : onPressed,
+    padding: EdgeInsets.zero,
+    style: IconButton.styleFrom(
+      backgroundColor: Colors.white,
+      foregroundColor: JovxColors.evergreen,
+      side: const BorderSide(color: JovxColors.emerald),
+      fixedSize: const Size(42, 42),
+    ),
+    icon: Icon(icon),
+  );
 }

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_flutter_clean/core/localization/jovx_partner_sales_strings.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/domain/partner_sales_repository.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_invoice_screen.dart';
+import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_sell_controller.dart' show PartnerInvoiceController;
 
 import '../../support/fake_partner_home.dart';
 
@@ -47,38 +48,99 @@ void main() {
     await open(tester);
     await tester.enterText(find.byKey(const Key('invoice-search')), 'شاي');
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('plus-p2')), findsOneWidget);
-    expect(find.byKey(const ValueKey('plus-p1')), findsNothing);
+    expect(find.byKey(const ValueKey('add-p2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('add-p1')), findsNothing);
 
     await tester.enterText(find.byKey(const Key('invoice-search')), 'عصير');
     await tester.pumpAndSettle();
     expect(find.text(JovxPartnerSalesStrings.noMatch), findsOneWidget);
 
     await tap(tester, const Key('invoice-search-clear'));
-    expect(find.byKey(const ValueKey('plus-p1')), findsOneWidget);
-    expect(find.byKey(const ValueKey('plus-p2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('add-p1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('add-p2')), findsOneWidget);
   });
 
-  testWidgets('pressing + twice in the same place adds two', (tester) async {
-    await open(tester);
-    final plus = tester.getCenter(find.byKey(const ValueKey('plus-p1')));
-    await tester.tapAt(plus);
+  testWidgets('pressing a product twice in the same place adds two, then it moves to the top, checked', (tester) async {
+    await open(tester, size: const Size(390, 1200));
+    double top(String id) => tester.getTopLeft(find.byKey(ValueKey('add-$id'))).dy;
+    expect(top('p1'), lessThan(top('p2')));
+    final tea = tester.getCenter(find.byKey(const ValueKey('add-p2')));
+    await tester.tapAt(tea);
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.tapAt(tea);
+    await tester.pump();
+    expect(tester.widget<Text>(find.byKey(const ValueKey('qty-p2'))).data, '2');
+    expect(find.byKey(const ValueKey('qty-p1')), findsNothing);
+    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+
+    await tester.pump(PartnerInvoiceController.arrangeDelay);
     await tester.pumpAndSettle();
-    await tester.tapAt(plus);
-    await tester.pumpAndSettle();
-    expect(tester.widget<Text>(find.byKey(const ValueKey('qty-p1'))).data, '2');
+    expect(top('p2'), lessThan(top('p1')));
     expect(find.text(JovxPartnerSalesStrings.pieces(2)), findsOneWidget);
+
+    await tap(tester, const ValueKey('minus-p2'));
+    await tap(tester, const ValueKey('minus-p2'));
+    await tester.pump(PartnerInvoiceController.arrangeDelay);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.check_rounded), findsNothing);
+    expect(top('p1'), lessThan(top('p2')));
+  });
+
+  testWidgets('the box puts a product on the invoice and takes it off, whatever its quantity', (tester) async {
+    await open(tester, size: const Size(390, 1200));
+    await tap(tester, const ValueKey('check-p1'));
+    expect(tester.widget<Text>(find.byKey(const ValueKey('qty-p1'))).data, '1');
+    await tap(tester, const ValueKey('plus-p1'));
+    await tap(tester, const ValueKey('plus-p1'));
+    expect(tester.widget<Text>(find.byKey(const ValueKey('qty-p1'))).data, '3');
+
+    await tap(tester, const ValueKey('check-p1'));
+    expect(find.byKey(const ValueKey('qty-p1')), findsNothing);
+    expect(find.byIcon(Icons.check_rounded), findsNothing);
+
+    await tester.tap(find.text(JovxPartnerSalesStrings.undo));
+    await tester.pump();
+    expect(tester.widget<Text>(find.byKey(const ValueKey('qty-p1'))).data, '3');
+    await tester.pump(const Duration(seconds: 7));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('leaving with something chosen asks first, leaving an empty invoice does not', (tester) async {
+    await open(tester, size: const Size(390, 1200));
+    Future<void> back() async {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+
+    await tap(tester, const ValueKey('add-p1'));
+    await back();
+    expect(find.text(JovxPartnerSalesStrings.leaveTitle), findsOneWidget);
+    await tap(tester, const Key('invoice-stay'));
+    expect(tester.widget<Text>(find.byKey(const ValueKey('qty-p1'))).data, '1');
+
+    await tap(tester, const ValueKey('check-p1'));
+    await back();
+    expect(find.text(JovxPartnerSalesStrings.leaveTitle), findsNothing);
+  });
+
+  testWidgets('a free amount asks for its name and price, and the rest only on request', (tester) async {
+    await open(tester, size: const Size(390, 1200));
+    await tap(tester, const Key('free-add'));
+    expect(find.byKey(const Key('free-percent')), findsNothing);
+    await tap(tester, const Key('free-more'));
+    expect(find.byKey(const Key('free-percent')), findsOneWidget);
+    expect(find.byKey(const Key('free-points')), findsOneWidget);
   });
 
   testWidgets('the review shows only what was chosen, and sells it with the amount on the button', (tester) async {
     final repo = await open(tester);
-    await tap(tester, const ValueKey('plus-p1'));
+    await tap(tester, const ValueKey('add-p1'));
     await addService(tester);
     await tap(tester, const Key('invoice-submit'));
 
     expect(find.byKey(const Key('invoice-review')), findsOneWidget);
     expect(find.text('تركيب'), findsOneWidget);
-    expect(find.byKey(const ValueKey('plus-p2')), findsNothing);
+    expect(find.byKey(const ValueKey('add-p2')), findsNothing);
     expect(find.text(JovxPartnerSalesStrings.confirmBody), findsOneWidget);
     expect(repo.sold, isEmpty, reason: 'nothing is sold before the last button');
 
@@ -89,7 +151,7 @@ void main() {
 
   testWidgets('back from the review returns to the products with the choice kept', (tester) async {
     await open(tester);
-    await tap(tester, const ValueKey('plus-p1'));
+    await tap(tester, const ValueKey('add-p1'));
     await tap(tester, const Key('invoice-submit'));
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -103,7 +165,7 @@ void main() {
     expect(find.text(JovxPartnerSalesStrings.addFirst), findsOneWidget);
     expect(find.byKey(const Key('invoice-review')), findsNothing);
 
-    await tap(tester, const ValueKey('plus-p1'));
+    await tap(tester, const ValueKey('add-p1'));
     expect(find.text(JovxPartnerSalesStrings.addFirst), findsNothing);
     await tap(tester, const Key('invoice-submit'));
     await tap(tester, const ValueKey('minus-p1'));
@@ -111,26 +173,26 @@ void main() {
     expect(find.byKey(const Key('invoice-search')), findsOneWidget);
   });
 
-  testWidgets('the member\'s request has its own filter, with what is gone', (tester) async {
+  testWidgets('what the member asked for is on top and chosen already, and what is gone is said', (tester) async {
     await open(
       tester,
+      size: const Size(390, 1200),
       cart: const [
         PartnerCartLine(productId: 'p2', name: 'شاي', quantity: 2, available: true),
         PartnerCartLine(productId: 'gone', name: 'قديم', quantity: 1, available: false),
       ],
     );
-    await tap(tester, const ValueKey('filter-requested'));
     expect(find.byKey(const ValueKey('gone-gone')), findsOneWidget);
     expect(find.byKey(const ValueKey('asked-p2')), findsOneWidget);
-    expect(find.byKey(const ValueKey('plus-p1')), findsNothing);
-    await tap(tester, const ValueKey('filter-chosen'));
-    expect(find.byKey(const ValueKey('qty-p2')), findsOneWidget);
-    expect(find.byKey(const ValueKey('gone-gone')), findsNothing);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('qty-p2'))).data, '2');
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey('add-p2'))).dy,
+      lessThan(tester.getTopLeft(find.byKey(const ValueKey('add-p1'))).dy),
+    );
   });
 
-  testWidgets('without a request there is no filter for it, and no free button without the right', (tester) async {
+  testWidgets('a seller without the right sees no free button', (tester) async {
     await open(tester, free: false);
-    expect(find.byKey(const ValueKey('filter-requested')), findsNothing);
     expect(find.byKey(const Key('free-add')), findsNothing);
   });
 

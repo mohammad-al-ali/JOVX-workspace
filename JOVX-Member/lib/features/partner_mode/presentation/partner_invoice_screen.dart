@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_typography.dart';
+import '../../../core/localization/jovx_l10n.dart';
 import '../../../core/localization/jovx_partner_sales_strings.dart';
 import '../../../core/widgets/jovx_member_bar.dart';
 import '../domain/partner_sales_repository.dart';
@@ -69,6 +70,7 @@ class _PartnerInvoiceScreenState extends State<PartnerInvoiceScreen> {
 
   void _review() {
     FocusManager.instance.primaryFocus?.unfocus();
+    _c.arrange();
     setState(() {
       _reviewing = _c.pieces > 0;
       _askedToAdd = !_reviewing;
@@ -80,17 +82,48 @@ class _PartnerInvoiceScreenState extends State<PartnerInvoiceScreen> {
     if (receipt != null && mounted) Navigator.of(context).pop(receipt);
   }
 
+  /// Back from the review returns to the products. Back from the products leaves the sale,
+  /// after asking when the seller's choices would be lost.
+  Future<void> _back(bool didPop) async {
+    if (didPop || _c.submitting) return;
+    if (_reviewing) return setState(() => _reviewing = false);
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: jovxTextDirection,
+        child: AlertDialog(
+          title: Text(JovxPartnerSalesStrings.leaveTitle),
+          content: Text(JovxPartnerSalesStrings.leaveBody),
+          actions: [
+            TextButton(
+              key: const Key('invoice-leave'),
+              onPressed: () => Navigator.pop(ctx, true),
+              style: TextButton.styleFrom(foregroundColor: JovxColors.error),
+              child: Text(JovxPartnerSalesStrings.leave),
+            ),
+            FilledButton(
+              key: const Key('invoice-stay'),
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(JovxPartnerSalesStrings.leaveStay),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (leave == true && mounted) Navigator.of(context).pop();
+  }
+
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !_reviewing,
-    onPopInvokedWithResult: (didPop, _) {
-      if (!didPop && !_c.submitting) setState(() => _reviewing = false);
-    },
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _c,
+    builder: (context, child) => PopScope(
+      canPop: !_reviewing && !_c.submitting && !(_c.touched && _c.pieces > 0),
+      onPopInvokedWithResult: (didPop, _) => _back(didPop),
+      child: child!,
+    ),
     child: Scaffold(
       backgroundColor: JovxColors.softWhite,
-      appBar: JovxMemberBar(
-        title: _reviewing ? JovxPartnerSalesStrings.review : JovxPartnerSalesStrings.invoiceTitle,
-      ),
+      appBar: JovxMemberBar(title: _reviewing ? JovxPartnerSalesStrings.review : JovxPartnerSalesStrings.invoiceTitle),
       body: ListenableBuilder(
         listenable: _c,
         builder: (context, _) {
@@ -185,7 +218,11 @@ class _Bar extends StatelessWidget {
               if (message != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(message!, key: const Key('invoice-error'), style: const TextStyle(color: JovxColors.error)),
+                  child: Text(
+                    message!,
+                    key: const Key('invoice-error'),
+                    style: const TextStyle(color: JovxColors.error),
+                  ),
                 ),
               if (net != null)
                 Padding(
@@ -224,7 +261,10 @@ class _Bar extends StatelessWidget {
               FilledButton(
                 key: Key(reviewing ? 'confirm-sale' : 'invoice-submit'),
                 onPressed: !reviewing ? onReview : (controller.canSubmit ? onConfirm : null),
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: JovxColors.evergreen),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                  backgroundColor: JovxColors.evergreen,
+                ),
                 child: Text(
                   !reviewing
                       ? JovxPartnerSalesStrings.review

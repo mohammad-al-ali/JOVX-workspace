@@ -6,6 +6,7 @@ import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_typography.dart';
 import '../../../core/localization/jovx_partner_sales_strings.dart';
 import '../../../core/utils/jovx_digits_input.dart';
+import '../../../core/widgets/jovx_snack.dart';
 import '../domain/partner_sales_repository.dart';
 import 'partner_invoice_lines.dart';
 import 'partner_sell_controller.dart';
@@ -52,8 +53,20 @@ class PartnerFreeLineTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final line = controller.freeLines[index];
+    void remove() {
+      controller.removeFreeLine(index);
+      showJovxSnack(
+        context,
+        JovxPartnerSalesStrings.removed(line.name),
+        action: SnackBarAction(label: JovxPartnerSalesStrings.undo, onPressed: () => controller.addFreeLine(line)),
+      );
+    }
+
+    final onRemove = controller.submitting ? null : remove;
     return PartnerInvoiceLineBox(
       chosen: true,
+      checkKey: ValueKey('free-check-$index'),
+      onCheck: onRemove,
       picture: const PartnerInvoiceIconSquare(icon: Icons.receipt_long_outlined),
       title: line.name,
       details: [
@@ -65,7 +78,7 @@ class PartnerFreeLineTile extends StatelessWidget {
       trailing: IconButton(
         key: ValueKey('free-remove-$index'),
         tooltip: JovxPartnerSalesStrings.removeLine,
-        onPressed: controller.submitting ? null : () => controller.removeFreeLine(index),
+        onPressed: onRemove,
         icon: const Icon(Icons.delete_outline),
       ),
     );
@@ -88,6 +101,9 @@ class _FreeLineDialogState extends State<_FreeLineDialog> {
   final _gross = TextEditingController();
   late final _percent = TextEditingController(text: _minimum);
   final _points = TextEditingController();
+
+  /// The discount starts at the minimum and the points are the server's: most sales need neither.
+  bool _more = false;
 
   @override
   void dispose() {
@@ -130,6 +146,8 @@ class _FreeLineDialogState extends State<_FreeLineDialog> {
           TextField(
             key: const Key('free-name'),
             controller: _name,
+            autofocus: true,
+            textInputAction: TextInputAction.next,
             maxLength: 200,
             onChanged: (_) => setState(() {}),
             decoration: _deco(JovxPartnerSalesStrings.freeName),
@@ -143,26 +161,38 @@ class _FreeLineDialogState extends State<_FreeLineDialog> {
             onChanged: (_) => setState(() {}),
             decoration: _deco(JovxPartnerSalesStrings.grossLabel),
           ),
-          const SizedBox(height: 14),
-          TextField(
-            key: const Key('free-percent'),
-            controller: _percent,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [const JovxDigitsInputFormatter.decimal()],
-            textDirection: TextDirection.ltr,
-            onChanged: (_) => setState(() {}),
-            decoration: _deco(JovxPartnerSalesStrings.percentLabel, help: JovxPartnerSalesStrings.percentHelp(_minimum)),
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            key: const Key('free-points'),
-            controller: _points,
-            keyboardType: TextInputType.number,
-            inputFormatters: [const JovxDigitsInputFormatter()],
-            textDirection: TextDirection.ltr,
-            onChanged: (_) => setState(() {}),
-            decoration: _deco(JovxPartnerSalesStrings.pointsLabel, help: JovxPartnerSalesStrings.pointsHelp),
-          ),
+          const SizedBox(height: 6),
+          if (!_more)
+            TextButton(
+              key: const Key('free-more'),
+              onPressed: () => setState(() => _more = true),
+              child: Text(JovxPartnerSalesStrings.freeMore),
+            )
+          else ...[
+            const SizedBox(height: 8),
+            TextField(
+              key: const Key('free-percent'),
+              controller: _percent,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [const JovxDigitsInputFormatter.decimal()],
+              textDirection: TextDirection.ltr,
+              onChanged: (_) => setState(() {}),
+              decoration: _deco(
+                JovxPartnerSalesStrings.percentLabel,
+                help: JovxPartnerSalesStrings.percentHelp(_minimum),
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              key: const Key('free-points'),
+              controller: _points,
+              keyboardType: TextInputType.number,
+              inputFormatters: [const JovxDigitsInputFormatter()],
+              textDirection: TextDirection.ltr,
+              onChanged: (_) => setState(() {}),
+              decoration: _deco(JovxPartnerSalesStrings.pointsLabel, help: JovxPartnerSalesStrings.pointsHelp),
+            ),
+          ],
         ],
       ),
     ),
