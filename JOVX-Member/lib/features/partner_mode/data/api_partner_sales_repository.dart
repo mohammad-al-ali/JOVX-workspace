@@ -1,5 +1,6 @@
 import 'package:jovx_api_client/jovx_api_client.dart' as spring;
 
+import '../../../core/config/api_config.dart';
 import '../../../core/localization/jovx_partner_auth_strings.dart';
 import '../../../core/network/api_error_bridge.dart';
 import '../../../core/network/api_providers.dart';
@@ -81,6 +82,7 @@ final class ApiPartnerSalesRepository implements PartnerSalesRepository {
             points: p.points ?? 0,
             stock: p.stock,
             outOfStock: p.outOfStock ?? false,
+            imageUrl: _pictureUrl(p.coverImageUrl),
           ),
       ];
     } catch (error) {
@@ -186,4 +188,11 @@ PartnerSaleItem itemFromSaleView(spring.SaleView sale) {
       null => PartnerCancellationState.none,
     },
   );
+}
+
+/// Local image storage answers a path on the API server; the live one a full address.
+String? _pictureUrl(String? url) {
+  final value = url?.trim() ?? '';
+  if (value.isEmpty) return null;
+  return value.startsWith('/') ? '${ApiConfig.baseUrl}$value' : value;
 }

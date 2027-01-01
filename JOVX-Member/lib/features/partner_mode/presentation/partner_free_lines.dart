@@ -4,73 +4,72 @@ import 'package:flutter/material.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_typography.dart';
-import '../../../core/localization/jovx_partner_home_strings.dart';
 import '../../../core/localization/jovx_partner_sales_strings.dart';
-import '../../../core/utils/jovx_currency.dart';
 import '../../../core/utils/jovx_digits_input.dart';
 import '../domain/partner_sales_repository.dart';
+import 'partner_invoice_lines.dart';
 import 'partner_sell_controller.dart';
 
-/// The invoice's lines for what is not in the store: a service or an unlisted product.
+/// Asks for what is not in the store (a service or an unlisted product) and puts it on
+/// the invoice.
+Future<void> addPartnerFreeLine(BuildContext context, PartnerInvoiceController controller) async {
+  final line = await showDialog<PartnerFreeLine>(
+    context: context,
+    builder: (_) => Directionality(
+      textDirection: jovxTextDirection,
+      child: _FreeLineDialog(minimumDiscountPercent: controller.scan.minimumDiscountPercent),
+    ),
+  );
+  if (line != null) controller.addFreeLine(line);
+}
+
+/// The free lines and their add button, for a seller who does not sell products.
 class PartnerFreeLines extends StatelessWidget {
   const PartnerFreeLines({super.key, required this.controller});
   final PartnerInvoiceController controller;
-
-  Future<void> _add(BuildContext context) async {
-    final line = await showDialog<PartnerFreeLine>(
-      context: context,
-      builder: (_) => Directionality(
-        textDirection: jovxTextDirection,
-        child: _FreeLineDialog(minimumDiscountPercent: controller.scan.minimumDiscountPercent),
-      ),
-    );
-    if (line != null) controller.addFreeLine(line);
-  }
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      for (final (index, line) in controller.freeLines.indexed)
-        Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(JovxRadii.md),
-            border: Border.all(color: JovxColors.emerald),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(line.name, style: JovxTypography.label.copyWith(fontWeight: FontWeight.w700)),
-                    Text(
-                      '${JovxCurrency.format(controller.approxFreeNet(line))} ${JovxPartnerHomeStrings.currencyUnit}',
-                      style: JovxTypography.caption.copyWith(color: JovxColors.gray),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                key: ValueKey('free-remove-$index'),
-                tooltip: JovxPartnerSalesStrings.removeLine,
-                onPressed: controller.submitting ? null : () => controller.removeFreeLine(index),
-                icon: const Icon(Icons.delete_outline),
-              ),
-            ],
-          ),
-        ),
+      for (final index in Iterable<int>.generate(controller.freeLines.length))
+        PartnerFreeLineTile(controller: controller, index: index),
       OutlinedButton.icon(
         key: const Key('free-add'),
-        onPressed: controller.submitting ? null : () => _add(context),
+        onPressed: controller.submitting ? null : () => addPartnerFreeLine(context, controller),
         icon: const Icon(Icons.add),
         label: Text(JovxPartnerSalesStrings.addFreeLine),
       ),
     ],
   );
+}
+
+class PartnerFreeLineTile extends StatelessWidget {
+  const PartnerFreeLineTile({super.key, required this.controller, required this.index});
+  final PartnerInvoiceController controller;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = controller.freeLines[index];
+    return PartnerInvoiceLineBox(
+      chosen: true,
+      picture: const PartnerInvoiceIconSquare(icon: Icons.receipt_long_outlined),
+      title: line.name,
+      details: [
+        Text(
+          partnerMoney(controller.approxFreeNet(line)),
+          style: JovxTypography.label.copyWith(color: JovxColors.evergreen, fontWeight: FontWeight.w700),
+        ),
+      ],
+      trailing: IconButton(
+        key: ValueKey('free-remove-$index'),
+        tooltip: JovxPartnerSalesStrings.removeLine,
+        onPressed: controller.submitting ? null : () => controller.removeFreeLine(index),
+        icon: const Icon(Icons.delete_outline),
+      ),
+    );
+  }
 }
 
 class _FreeLineDialog extends StatefulWidget {

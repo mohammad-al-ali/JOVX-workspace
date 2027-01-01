@@ -88,14 +88,38 @@ void main() {
       await c.loadProducts();
       expect(c.quantities, {'p2': 2});
       expect(c.requested('p2'), 2);
-      expect([for (final p in c.fromCart) p.id], ['p2']);
+      expect([for (final p in c.visibleProducts) p.id], ['p2', 'p1'], reason: 'what was asked for comes first');
       expect([for (final line in c.unavailable) line.productId], ['gone']);
 
-      c.change(c.fromCart.single, -1);
+      c.show(PartnerProductFilter.requested);
+      expect([for (final p in c.visibleProducts) p.id], ['p2']);
+
+      c.change(c.visibleProducts.single, -1);
       await c.loadProducts();
       expect(c.quantities['p2'], 1, reason: 'a reload keeps what the seller changed');
       await c.submit();
       expect(repo.sold.single['quantities'], {'p2': 1});
+      c.dispose();
+    });
+
+    test('the search forgives spelling and looks past what is chosen', () async {
+      final (c, _) = await make();
+      List<String> shown() => [for (final p in c.visibleProducts) p.id];
+      c.change(c.products!.first, 2);
+      c.show(PartnerProductFilter.chosen);
+      expect(shown(), ['p1']);
+      expect(c.pieces, 2);
+
+      c.search(' قهوه ');
+      expect(shown(), ['p1'], reason: 'taa marbuta or haa');
+      c.show(PartnerProductFilter.chosen);
+      c.search('شاى');
+      expect(c.filter, PartnerProductFilter.all);
+      expect(shown(), ['p2']);
+      c.search('لا شيء');
+      expect(shown(), isEmpty);
+      c.search('');
+      expect(shown(), ['p1', 'p2']);
       c.dispose();
     });
 

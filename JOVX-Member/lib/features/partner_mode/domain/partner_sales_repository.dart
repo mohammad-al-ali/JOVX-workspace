@@ -110,6 +110,7 @@ final class PartnerSellableProduct {
     required this.points,
     required this.stock,
     required this.outOfStock,
+    this.imageUrl,
   });
   final String id;
   final String name;
@@ -120,4 +121,7 @@ final class PartnerSellableProduct {
   /// Null when the product is not stock-tracked.
   final int? stock;
   final bool outOfStock;
+
+  /// The cover picture; null when the product has none.
+  final String? imageUrl;
 }

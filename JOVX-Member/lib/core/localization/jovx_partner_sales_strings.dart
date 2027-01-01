@@ -19,8 +19,20 @@ abstract final class JovxPartnerSalesStrings {
 
   // Invoice
   static String get invoiceTitle => jovxL10n.partnerSalesInvoiceTitle;
-  static String get cartTitle => jovxL10n.partnerSalesCartTitle;
-  static String get otherProducts => jovxL10n.partnerSalesOtherProducts;
+  static String get searchHint => jovxL10n.partnerSalesSearchHint;
+  static String get clearSearch => jovxL10n.partnerSalesClearSearch;
+  static String get filterAll => jovxL10n.partnerSalesFilterAll;
+  static String get filterRequested => jovxL10n.partnerSalesFilterRequested;
+  static String filterChosen(int n) => jovxL10n.partnerSalesFilterChosen(n);
+  static String get freeButton => jovxL10n.partnerSalesFreeButton;
+  static String get noMatch => jovxL10n.partnerSalesNoMatch;
+  static String get chosenEmpty => jovxL10n.partnerSalesChosenEmpty;
+  static String get addFirst => jovxL10n.partnerSalesAddFirst;
+  static String addProduct(String name) => jovxL10n.partnerSalesAddProduct(name);
+  static String reduceProduct(String name) => jovxL10n.partnerSalesReduceProduct(name);
+  static String pieces(int n) => jovxL10n.partnerSalesPieces(n);
+  static String get review => jovxL10n.partnerSalesReview;
+  static String confirmAmount(String amount) => jovxL10n.partnerSalesConfirmAmount(amount);
   static String requested(int n) => jovxL10n.partnerSalesRequested(n);
   static String get unavailable => jovxL10n.partnerSalesUnavailable;
   static String get aboveStock => jovxL10n.partnerSalesAboveStock;
@@ -42,12 +54,9 @@ abstract final class JovxPartnerSalesStrings {
   static String get approxNet => jovxL10n.partnerSalesApproxNet;
   static String get approxNote => jovxL10n.partnerSalesApproxNote;
   static String get cartTotal => jovxL10n.partnerSalesCartTotal;
-  static String get confirmSale => jovxL10n.partnerSalesConfirmSale;
   static String get saving => jovxL10n.partnerSalesSaving;
-  static String get confirmTitle => jovxL10n.partnerSalesConfirmTitle;
   static String get confirmBody => jovxL10n.partnerSalesConfirmBody;
   static String get back => jovxL10n.commonBack;
-  static String get confirm => jovxL10n.partnerSalesConfirm;
 
   // Receipt
   static String get receiptTitle => jovxL10n.partnerSalesReceiptTitle;

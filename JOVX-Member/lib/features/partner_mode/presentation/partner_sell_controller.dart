@@ -4,7 +4,9 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/localization/jovx_partner_sales_strings.dart';
 import '../../../core/network/jovx_api.dart' show JovxApiException;
+import '../../partners/domain/partner_experience_utils.dart' show normalizePartnerSearch;
 import '../domain/partner_home_repository.dart';
+import '../domain/partner_product_pricing.dart';
 import '../domain/partner_sales_repository.dart';
 
 /// The Arabic sentence for what the server (or the network) answered.
@@ -91,6 +93,9 @@ class PartnerSellStartController extends ChangeNotifier {
   }
 }
 
+/// Which of the store's products the seller is looking at.
+enum PartnerProductFilter { all, requested, chosen }
+
 /// One invoice for one scanned member: store products, with what the member put in the
 /// cart already chosen, and free lines. Every amount the seller sees before confirming is
 /// a display of the server's prices; the real amounts and points come back on the receipt.
@@ -119,6 +124,8 @@ class PartnerInvoiceController extends ChangeNotifier {
   final freeLines = <PartnerFreeLine>[];
   bool submitting = false;
   String? error;
+  String query = '';
+  PartnerProductFilter filter = PartnerProductFilter.all;
   bool _cartTaken = false;
   bool _disposed = false;
 
@@ -158,15 +165,44 @@ class PartnerInvoiceController extends ChangeNotifier {
     return null;
   }
 
-  List<PartnerSellableProduct> get fromCart => [
-    for (final p in products ?? const <PartnerSellableProduct>[])
-      if (requested(p.id) != null) p,
-  ];
 
-  List<PartnerSellableProduct> get otherProducts => [
-    for (final p in products ?? const <PartnerSellableProduct>[])
-      if (requested(p.id) == null) p,
-  ];
+  bool get hasRequested => scan.cart.isNotEmpty;
+
+  /// What the seller sees: the products that match the search and the filter, what the
+  /// member asked for first.
+  List<PartnerSellableProduct> get visibleProducts {
+    final words = _searchable(query).split(' ');
+    final shown = [
+      for (final p in products ?? const <PartnerSellableProduct>[])
+        if (_matches(p) && words.every(_searchable(p.name).contains)) p,
+    ];
+    return [
+      ...shown.where((p) => requested(p.id) != null),
+      ...shown.where((p) => requested(p.id) == null),
+    ];
+  }
+
+  bool _matches(PartnerSellableProduct p) => switch (filter) {
+    PartnerProductFilter.all => true,
+    PartnerProductFilter.requested => requested(p.id) != null,
+    PartnerProductFilter.chosen => (quantities[p.id] ?? 0) > 0,
+  };
+
+  /// One spelling for what sellers type in different ways (hamza, taa marbuta, digits).
+  static String _searchable(String text) =>
+      PartnerProductPricing.normalizeDigits(normalizePartnerSearch(text)).replaceAll('\u0629', '\u0647');
+
+  /// Searches the whole store: what is chosen already would hide what the seller looks for.
+  void search(String text) {
+    query = text;
+    if (filter == PartnerProductFilter.chosen && text.trim().isNotEmpty) filter = PartnerProductFilter.all;
+    _notify();
+  }
+
+  void show(PartnerProductFilter value) {
+    filter = value;
+    _notify();
+  }
 
   /// Asked for, but not offered any more: shown to the seller, never sold.
   List<PartnerCartLine> get unavailable => products == null
@@ -220,6 +256,9 @@ class PartnerInvoiceController extends ChangeNotifier {
     return lines.fold<int>(0, (s, l) => s + l.$1.memberPrice * l.$2) +
         freeLines.fold<int>(0, (s, l) => s + approxFreeNet(l));
   }
+
+  /// How many pieces are on the invoice; a free line counts as one.
+  int get pieces => chosen.fold<int>(0, (s, l) => s + l.$2) + freeLines.length;
 
   bool get canSubmit => !submitting && (chosen.isNotEmpty || freeLines.isNotEmpty);
 
