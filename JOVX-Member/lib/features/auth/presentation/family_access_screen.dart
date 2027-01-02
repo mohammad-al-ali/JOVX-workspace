@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/localization/jovx_field_strings.dart';
+import '../../../core/validation/jovx_field_rules.dart';
 import '../../../core/app/jovx_controller.dart';
 import '../../../core/design/jovx_spacing.dart';
 import '../../../core/localization/jovx_locale.dart';
@@ -42,6 +44,10 @@ class _FamilyAccessScreenState extends State<FamilyAccessScreen> {
     final text = JovxEntryStrings(controller.appLanguage);
     if (phone.text.trim().isEmpty || !RegExp(r'^\d{6}$').hasMatch(pin.text.trim())) {
       setState(() => formError = text.familySignInIncomplete);
+      return;
+    }
+    if (!JovxFieldRules.isPhone(phone.text)) {
+      setState(() => formError = JovxFieldStrings.phoneInvalid);
       return;
     }
     FocusScope.of(context).unfocus();

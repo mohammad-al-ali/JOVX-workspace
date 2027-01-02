@@ -84,6 +84,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }
       if (!mounted || !controller.loggedIn || controller.member == null) return;
       unawaited(controller.refreshSavings());
+      unawaited(controller.refreshPointsBalance());
     } finally {
       if (mounted && _initialMemberLoadPending) {
         setState(() => _initialMemberLoadPending = false);
@@ -94,6 +95,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _retryMemberLoad() async {
     await controller.refreshMember();
     if (!mounted || !controller.loggedIn || controller.member == null) return;
+    unawaited(controller.refreshPointsBalance());
     unawaited(controller.refreshSavings());
   }
 

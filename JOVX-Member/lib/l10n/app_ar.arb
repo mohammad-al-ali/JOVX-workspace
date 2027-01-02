@@ -440,6 +440,7 @@
   "entryFamilySignInForgotPin": "نسيت الرمز السري؟ اطلب من صاحب البطاقة رمزاً جديداً من صفحة «العائلة».",
   "entryFamilySignInHeading": "أهلاً بك في JOVX",
   "entryFamilySignInIncomplete": "أدخل رقم الهاتف والرمز السري (6 أرقام).",
+  "entrySignInIncomplete": "أدخل رقم الهاتف أو رقم العضوية، والرمز السري (6 أرقام).",
   "entryFamilySignInPhone": "رقم الهاتف",
   "entryFamilySignInPhoneHelp": "يُقبل مع \u2066+963\u2069 أو مع الصفر أو بدونهما.",
   "entryFamilySignInPin": "الرمز السري (6 أرقام)",
@@ -507,16 +508,13 @@
   "entryUpdateCheckFailed": "تعذر التحقق من التحديثات",
   "entryUpdateChecking": "جارٍ التحقق…",
   "entryUpdateDownloadHint": "إذا ضعف الاتصال أو انقطع، يُستكمل التنزيل من حيث توقف.",
-  "entryUpdateDownloaded": "تم تنزيل {done} من {total} ميغابايت ({percent}%)",
+  "entryUpdateDownloaded": "{done} من {total} ميغابايت",
   "@entryUpdateDownloaded": {
     "placeholders": {
       "done": {
         "type": "Object"
       },
       "total": {
-        "type": "Object"
-      },
-      "percent": {
         "type": "Object"
       }
     }
@@ -584,6 +582,13 @@
   "errorSlowConnection": "الاتصال بطيء. حاول مرة أخرى.",
   "errorSlowRefresh": "الاتصال بطيء. حاول التحديث مرة أخرى.",
   "errorTooManyAttempts": "محاولات كثيرة جداً. حاول لاحقاً.",
+  "fieldRequired": "هذا الحقل مطلوب.",
+  "fieldPhoneInvalid": "رقم الهاتف غير صحيح. مثال: 0944123456",
+  "fieldPinSixDigits": "الرمز السري يجب أن يكون 6 أرقام.",
+  "fieldPinTooWeak": "الرمز السري سهل التخمين. اختر رمزاً آخر.",
+  "fieldRecoveryCodeInvalid": "رمز الاسترداد غير مكتمل. يكون بهذا الشكل: RC-XXXX-XXXX-XXXX",
+  "fieldAtMost": "لا يزيد عن {max}.",
+  "@fieldAtMost": {"placeholders": {"max": {"type": "Object"}}},
   "familyAccountPrivacySubtitle": "سياسة الخصوصية وشروط الاستخدام",
   "familyAccountPrivacyTitle": "الخصوصية والشروط",
   "familyAdd": "إضافة فرد للعائلة",
@@ -930,17 +935,6 @@
     }
   },
   "notificationsOlder": "أقدم",
-  "notificationsPaid": "دفعت {amount} {pound}",
-  "@notificationsPaid": {
-    "placeholders": {
-      "amount": {
-        "type": "Object"
-      },
-      "pound": {
-        "type": "Object"
-      }
-    }
-  },
   "notificationsPermissionBody": "حتى يصلك توفيرك ونقاطك بعد كل شراء.",
   "notificationsPermissionEnable": "تفعيل الإشعارات",
   "notificationsPermissionEnabled": "تم تفعيل الإشعارات.",
@@ -949,39 +943,12 @@
   "notificationsPermissionSettingsFailed": "تعذر فتح إعدادات الهاتف. افتحها يدوياً وفعّل الإشعارات لتطبيق JOVX.",
   "notificationsPermissionSettingsHint": "لم يُمنح الإذن بعد. فعّل الإشعارات من إعدادات الهاتف ثم عد إلى التطبيق.",
   "notificationsPermissionTitle": "فعّل الإشعارات",
-  "notificationsPoints": "{text} لصاحب البطاقة",
-  "@notificationsPoints": {
-    "placeholders": {
-      "text": {
-        "type": "Object"
-      }
-    }
-  },
-  "notificationsPointsPlus": "+{points} نقطة",
-  "@notificationsPointsPlus": {
-    "placeholders": {
-      "points": {
-        "type": "Object"
-      }
-    }
-  },
   "notificationsQuietHoursInvalid": "اختر فترة هدوء لا تتجاوز 16 ساعة، وببداية تختلف عن النهاية.",
   "notificationsReadAll": "قراءة الكل",
   "notificationsRelative": "منذ {inHours} س",
   "@notificationsRelative": {
     "placeholders": {
       "inHours": {
-        "type": "Object"
-      }
-    }
-  },
-  "notificationsSaved": "وفّرت {amount} {pound}",
-  "@notificationsSaved": {
-    "placeholders": {
-      "amount": {
-        "type": "Object"
-      },
-      "pound": {
         "type": "Object"
       }
     }
@@ -1187,6 +1154,7 @@
   "partnerCatalogPreviewVisible": "المنتج ظاهر للزبائن.",
   "partnerCatalogPrice": "السعر (ل.س)",
   "partnerCatalogPriceInvalid": "أدخل سعراً صحيحاً.",
+  "partnerCatalogMemberPriceAbovePrice": "سعر العضو لا يزيد عن السعر.",
   "partnerCatalogQuantity": "الكمية",
   "partnerCatalogReason": "سبب الإدارة: {text}",
   "@partnerCatalogReason": {
@@ -1359,14 +1327,12 @@
   },
   "partnerHomeForbidden": "لا تملك صلاحية عرض هذا القسم.",
   "partnerHomeGross": "قبل الخصم",
-  "partnerHomeItems": "المنتجات",
   "partnerHomeLoadFailed": "تعذر تحميل هذا القسم.",
   "partnerHomeMember": "العضو",
   "partnerHomeMemberNumber": "رقم العضوية",
   "partnerHomeMembersSaved": "وفّرها الأعضاء",
   "partnerHomeNet": "الصافي المقبوض",
   "partnerHomeNetwork": "تعذر الوصول إلى JOVX الآن. تحقق من الإنترنت وأعد المحاولة.",
-  "partnerHomeNoLines": "لا توجد منتجات مسجلة لهذه العملية.",
   "partnerHomeNoMatch": "لا توجد عمليات بهذا الفلتر.",
   "partnerHomePieces": "{count} قطعة",
   "@partnerHomePieces": {
@@ -1384,7 +1350,6 @@
   "partnerHomeRecentEmpty": "لا توجد عمليات بعد.",
   "partnerHomeRoleEmployee": "موظف",
   "partnerHomeRoleOwner": "صاحب الحساب",
-  "partnerHomeSaleDetails": "تفاصيل العملية",
   "partnerHomeSalesFilterTitle": "تصفية العمليات",
   "partnerHomeSalesListTitle": "العمليات",
   "partnerHomeSalesTitle": "المبيعات",
@@ -1398,7 +1363,6 @@
   "partnerHomeSignOutFailed": "تعذر إنهاء الجلسة. أعد المحاولة.",
   "partnerHomeStatsEntrySubtitle": "تفاصيل مبيعاتك وعمليات البيع",
   "partnerHomeStatsTitle": "لوحة الإحصائيات",
-  "partnerHomeStatus": "الحالة",
   "partnerHomeStatusDone": "مكتملة",
   "partnerHomeStore": "المتجر",
   "partnerHomeTabHome": "الرئيسية",
@@ -1579,6 +1543,9 @@
   "partnerSalesAboveStock": "الكمية أكبر من المخزون المسجّل. تأكد أنها موجودة أمامك.",
   "partnerSalesAddFreeLine": "أضف خدمة أو منتجاً غير مدرج",
   "partnerSalesAddLine": "إضافة",
+  "partnerSalesAddFirst": "اختر منتجاً أو أضف مبلغاً أولاً.",
+  "partnerSalesAddProduct": "إضافة {name}",
+  "@partnerSalesAddProduct": {"placeholders": {"name": {"type": "Object"}}},
   "partnerSalesApproxNet": "الصافي التقريبي",
   "partnerSalesApproxNote": "تقريبي للعرض فقط. الخادم يحسب المبلغ والنقاط النهائية.",
   "partnerSalesCancelBody": "يصل الطلب إلى العضو ولا تُلغى العملية إلا إذا وافق عليه.",
@@ -1590,22 +1557,28 @@
   "partnerSalesCancelSent": "أُرسل طلب الإلغاء إلى العضو.",
   "partnerSalesCancelTitle": "طلب إلغاء",
   "partnerSalesCancelledBadge": "ملغاة",
-  "partnerSalesCartTitle": "من سلة العضو",
+  "partnerSalesClearSearch": "مسح البحث",
   "partnerSalesCartTotal": "الإجمالي للعضو",
   "partnerSalesCodeHint": "رمز QR أو رمز البطاقة",
-  "partnerSalesConfirm": "تأكيد",
+  "partnerSalesConfirmAmount": "تأكيد البيع • {amount}",
+  "@partnerSalesConfirmAmount": {"placeholders": {"amount": {"type": "Object"}}},
   "partnerSalesConfirmBody": "ستُخصم النقاط من محفظتك ويحصل العضو عليها. لا تُلغى العملية بعد التأكيد إلا بموافقة العضو.",
-  "partnerSalesConfirmSale": "تأكيد البيع",
-  "partnerSalesConfirmTitle": "تأكيد البيع",
   "partnerSalesContinueButton": "متابعة",
   "partnerSalesDone": "تم",
   "partnerSalesErrorsAuthRequired": "انتهت الجلسة. سجّل الدخول من جديد.",
+  "partnerSalesErrorsCancelAlreadyPending": "يوجد طلب إلغاء بانتظار موافقة العضو.",
+  "partnerSalesErrorsCancelWindowClosed": "مضى أكثر من 24 ساعة على البيع، فلا يمكن طلب إلغائه.",
   "partnerSalesErrorsCardNotActive": "بطاقة العضو غير نشطة.",
+  "partnerSalesDiscount": "خصم {percent}%",
+  "@partnerSalesDiscount": {"placeholders": {"percent": {"type": "Object"}}},
+  "partnerSalesEditLine": "تعديل {name}",
+  "@partnerSalesEditLine": {"placeholders": {"name": {"type": "Object"}}},
   "partnerSalesErrorsDiscountBelowMinimum": "نسبة الخصم أقل من الحد الأدنى المسموح لشريكك.",
   "partnerSalesErrorsFamilyAccountRemoved": "أُزيل حساب هذا الفرد من العائلة.",
   "partnerSalesErrorsInsufficientWalletBalance": "رصيد محفظتك لا يكفي لنقاط هذه العملية. اشحن المحفظة أولاً.",
   "partnerSalesErrorsInvalidAmount": "المبلغ غير صحيح.",
   "partnerSalesErrorsInvalidSaleLines": "أضف منتجاً أو سطراً واحداً على الأقل، وبحد أقصى خمسين سطراً.",
+  "partnerSalesErrorsMemberAccountDeleted": "حُذف حساب هذا العضو، فلا يمكن طلب الإلغاء.",
   "partnerSalesErrorsMemberScanInvalid": "الرمز غير صالح أو منتهٍ أو مستخدم. اطلب من العضو رمزاً جديداً.",
   "partnerSalesErrorsMembershipExpired": "انتهت عضوية هذا العضو، فلا يمكنه الشراء.",
   "partnerSalesErrorsNetworkError": "تعذر الوصول إلى JOVX الآن. تحقق من الإنترنت وأعد المحاولة.",
@@ -1614,11 +1587,15 @@
   "partnerSalesErrorsProductNotAvailable": "أحد المنتجات لم يعد متاحاً للبيع.",
   "partnerSalesErrorsProductNotFound": "أحد المنتجات غير موجود في هذا المتجر.",
   "partnerSalesErrorsRequestIdReused": "تعذر تسجيل العملية. ابدأ فاتورة جديدة.",
+  "partnerSalesErrorsSaleAlreadyCancelled": "هذه العملية ملغاة.",
+  "partnerSalesErrorsSaleNotYours": "لا يطلب إلغاء هذه العملية إلا صاحب المتجر أو من باعها.",
   "partnerSalesErrorsScanAlreadyUsed": "استُخدم هذا المسح في فاتورة سابقة. امسح العضو من جديد.",
   "partnerSalesErrorsScanExpired": "انتهت مهلة الفاتورة. امسح العضو من جديد.",
   "partnerSalesErrorsScanNotFound": "لم نجد عملية المسح. امسح العضو من جديد.",
   "partnerSalesForbidden": "لا تملك صلاحية هذه العملية.",
   "partnerSalesFreeName": "اسم الخدمة أو المنتج",
+  "partnerSalesFreeDefaultName": "خدمة",
+  "partnerSalesFreeButton": "مبلغ حر",
   "partnerSalesFreeTitle": "خدمة أو منتج غير مدرج",
   "partnerSalesGrossLabel": "المبلغ قبل الخصم (ل.س)",
   "partnerSalesInvoiceTitle": "فاتورة جديدة",
@@ -1631,21 +1608,23 @@
       }
     }
   },
+  "partnerSalesLeave": "ترك الفاتورة",
+  "partnerSalesLeaveBody": "لن يُحفظ ما اخترته.",
+  "partnerSalesLeaveStay": "متابعة البيع",
+  "partnerSalesLeaveTitle": "ترك الفاتورة؟",
+  "partnerSalesNewSale": "بيع جديد",
   "partnerSalesNoActiveStore": "لا يوجد متجر نشط تعمل فيه. لا يمكن البيع الآن.",
   "partnerSalesNoProducts": "لا توجد منتجات معتمدة وظاهرة في هذا المتجر. أضف منتجات من تبويب المنتجات.",
+  "partnerSalesNoMatch": "لا يوجد منتج بهذا الاسم.",
   "partnerSalesNoScanRight": "حسابك لا يملك صلاحية المسح والبيع. اطلب من صاحب الحساب إضافتها.",
-  "partnerSalesOtherProducts": "باقي منتجات المتجر",
+  "partnerSalesPieces": "عدد القطع: {n}",
+  "@partnerSalesPieces": {"placeholders": {"n": {"type": "Object"}}},
   "partnerSalesOutOfStock": "نفد",
   "partnerSalesPartnerInactive": "حساب الشريك غير نشط، فالبيع متوقف.",
-  "partnerSalesPercentHelp": "لا تقل عن الحد الأدنى {min}%، ويمكنك زيادتها.",
-  "@partnerSalesPercentHelp": {
-    "placeholders": {
-      "min": {
-        "type": "Object"
-      }
-    }
-  },
+  "partnerSalesPerPiece": "هذه القيم للقطعة الواحدة.",
   "partnerSalesPercentLabel": "نسبة الخصم %",
+  "partnerSalesPercentRange": "اكتب نسبة من 0 إلى 100.",
+  "partnerSalesMemberPays": "يدفع العضو",
   "partnerSalesPointsEach": "{points} نقطة",
   "@partnerSalesPointsEach": {
     "placeholders": {
@@ -1654,10 +1633,13 @@
       }
     }
   },
-  "partnerSalesPointsHelp": "اتركه فارغاً ليمنح الخادم الحد الأدنى. تُخصم النقاط من محفظتك.",
-  "partnerSalesPointsLabel": "نقاط أعلى (اختياري)",
+  "partnerSalesPointsAtLeast": "لا تقل عن {points} نقطة.",
+  "@partnerSalesPointsAtLeast": {"placeholders": {"points": {"type": "Object"}}},
+  "partnerSalesPointsField": "النقاط",
   "partnerSalesReceiptTitle": "إيصال البيع",
   "partnerSalesRemoveLine": "حذف السطر",
+  "partnerSalesRemoved": "حُذف «{name}» من الفاتورة.",
+  "@partnerSalesRemoved": {"placeholders": {"name": {"type": "Object"}}},
   "partnerSalesRequestCancel": "طلب إلغاء العملية",
   "partnerSalesRequested": "طلب العضو: {n}",
   "@partnerSalesRequested": {
@@ -1667,12 +1649,20 @@
       }
     }
   },
+  "partnerSalesReduceProduct": "إنقاص {name}",
+  "@partnerSalesReduceProduct": {"placeholders": {"name": {"type": "Object"}}},
+  "partnerSalesReview": "مراجعة الفاتورة",
+  "partnerSalesPriceAfter": "السعر بعد الخصم (ل.س)",
+  "partnerSalesPriceAtMost": "لا يزيد عن {price}.",
+  "@partnerSalesPriceAtMost": {"placeholders": {"price": {"type": "Object"}}},
+  "partnerSalesPriceBefore": "السعر قبل الخصم: {price}",
+  "@partnerSalesPriceBefore": {"placeholders": {"price": {"type": "Object"}}},
+  "partnerSalesRestoreTerms": "إعادة السعر والنقاط الأصلية",
+  "partnerSalesSave": "حفظ",
   "partnerSalesSaving": "جارٍ التسجيل...",
-  "partnerSalesScanButton": "مسح رمز العضو",
+  "partnerSalesSearchHint": "ابحث عن منتج",
   "partnerSalesScanPageHint": "امسح رمز QR من تطبيق العضو، أو باركود بطاقته المطبوعة.",
-  "partnerSalesScanPageTitle": "امسح رمز العضو",
   "partnerSalesScanning": "جارٍ قراءة العضو...",
-  "partnerSalesStartIntro": "امسح رمز العضو أو بطاقته، ثم أنشئ الفاتورة. النقاط تُخصم من محفظة الشريك.",
   "partnerSalesStartTitle": "بيع جديد",
   "partnerSalesStock": "المخزون {n}",
   "@partnerSalesStock": {
@@ -1698,8 +1688,11 @@
   },
   "partnerSalesStockWarningTitle": "تنبيه: الكمية المسجّلة في المخزون لا تكفي",
   "partnerSalesStoreLabel": "متجر البيع",
-  "partnerSalesTypeCodeLabel": "أو اكتب الرمز",
+  "partnerSalesTapHint": "اضغط على المنتج لإضافته، وكل ضغطة تزيد واحداً.",
+  "partnerSalesTapHintEdit": "اضغط على المنتج لإضافته، ثم اضغط عليه لتعديل السعر والخصم والنقاط.",
+  "partnerSalesTypeCode": "كتابة الرمز يدوياً",
   "partnerSalesUnavailable": "غير متاح",
+  "partnerSalesUndo": "تراجع",
   "partnerSalesUnknownError": "تعذر إتمام العملية الآن. حاول مرة أخرى.",
   "partnerSearchClear": "مسح البحث",
   "partnerSearchFailedMessage": "تحقق من الاتصال ثم أعد المحاولة.",

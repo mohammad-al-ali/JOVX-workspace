@@ -111,7 +111,12 @@ class _SavingsScreenState extends State<SavingsScreen> {
   }
 
   Future<void> _refreshAll() async {
-    await Future.wait([load(refresh: true), history.load(), cancellations.load()]);
+    await Future.wait([
+      load(refresh: true),
+      history.load(),
+      cancellations.load(),
+      if (widget.controller case final controller?) controller.refreshPointsBalance(),
+    ]);
   }
 
   Future<void> _openFilters() async {

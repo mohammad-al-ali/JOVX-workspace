@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/validation/jovx_field_rules.dart';
 import '../../../core/network/jovx_api.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_motion.dart';
@@ -165,7 +166,7 @@ class _PinRecoveryScreenState extends State<PinRecoveryScreen> {
       return;
     }
 
-    if (_weakPin(pin)) {
+    if (JovxFieldRules.isWeakPin(pin)) {
       setState(() {
         error = jovxL10n.pinRecoveryPinTooWeak;
       });
@@ -810,22 +811,4 @@ String _normalizedRecoveryCode(String value) {
     return 'RC-${payload.substring(0, 4)}-${payload.substring(4, 8)}-${payload.substring(8, 12)}';
   }
   return raw;
-}
-
-bool _weakPin(String pin) {
-  if (RegExp(r'^(\d)\1{5}$').hasMatch(pin)) return true;
-  return const {
-    '123456',
-    '654321',
-    '000000',
-    '111111',
-    '222222',
-    '333333',
-    '444444',
-    '555555',
-    '666666',
-    '777777',
-    '888888',
-    '999999',
-  }.contains(pin);
 }

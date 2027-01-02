@@ -11,6 +11,7 @@ import '../../../core/utils/jovx_currency.dart';
 import '../../../core/widgets/jovx_error_state.dart';
 import '../../../core/widgets/jovx_member_bar.dart';
 import '../../../core/widgets/jovx_skeleton.dart';
+import '../../notifications/presentation/refresh_after_push.dart';
 import '../data/api_cart_repository.dart';
 import '../domain/cart_repository.dart';
 import 'cart_controller.dart';
@@ -30,8 +31,12 @@ class CartScreen extends StatefulWidget {
   State<CartScreen> createState() => _CartScreenState();
 }
 
-class _CartScreenState extends State<CartScreen> {
+class _CartScreenState extends State<CartScreen> with RefreshAfterPush {
   late final CartController _cart = CartController(repository: widget.repository)..load();
+
+  /// A sale at the counter empties the store's part of the cart.
+  @override
+  void refreshAfterPush() => _cart.load();
 
   @override
   void dispose() {

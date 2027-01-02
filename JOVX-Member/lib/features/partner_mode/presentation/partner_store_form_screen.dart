@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_typography.dart';
+import '../../../core/localization/jovx_field_strings.dart';
 import '../../../core/localization/jovx_partner_store_strings.dart';
 import '../../../core/location/jovx_location.dart';
+import '../../../core/validation/jovx_field_rules.dart';
 import '../../../core/widgets/jovx_error_state.dart';
 import '../../../core/widgets/jovx_member_bar.dart';
 import '../domain/partner_store_repository.dart';
@@ -103,7 +105,32 @@ class _PartnerStoreFormScreenState extends State<PartnerStoreFormScreen> {
     }
   }
 
-  bool get _complete => _name.text.trim().isNotEmpty && _category.isNotEmpty && _city.isNotEmpty && _address.isNotEmpty;
+  /// What an optional field refuses; an empty one is fine.
+  String? _refused(TextEditingController c, bool Function(String) valid, String problem) =>
+      !_checked || c.text.trim().isEmpty || valid(c.text) ? null : problem;
+
+  String? get _phoneError => _refused(_phone, JovxFieldRules.isPhone, JovxFieldStrings.phoneInvalid);
+  String? get _instagramError =>
+      _refused(_instagram, JovxFieldRules.isInstagramLink, JovxPartnerStoreStrings.errors['INVALID_INSTAGRAM_URL']!);
+  String? get _facebookError =>
+      _refused(_facebook, JovxFieldRules.isFacebookLink, JovxPartnerStoreStrings.errors['INVALID_FACEBOOK_URL']!);
+  String? get _websiteError =>
+      _refused(_website, JovxFieldRules.isWebsiteLink, JovxPartnerStoreStrings.errors['INVALID_WEBSITE_URL']!);
+
+  bool get _complete =>
+      _name.text.trim().isNotEmpty &&
+      _category.isNotEmpty &&
+      _city.isNotEmpty &&
+      _address.isNotEmpty &&
+      _phoneError == null &&
+      _instagramError == null &&
+      _facebookError == null &&
+      _websiteError == null;
+
+  /// After a refused save, a corrected field stops saying it is wrong while it is typed.
+  void _typed(String _) {
+    if (_checked) setState(() {});
+  }
 
   Future<void> _submit() async {
     setState(() => _checked = true);
@@ -151,14 +178,19 @@ class _PartnerStoreFormScreenState extends State<PartnerStoreFormScreen> {
   );
 
   /// A social-media or website address: pasted whole, always left to right. The server checks it.
-  Widget _link(Key key, TextEditingController c, String label) => TextField(
+  Widget _link(Key key, TextEditingController c, String label, String? error) => TextField(
     key: key,
     controller: c,
     enabled: !_busy,
     keyboardType: TextInputType.url,
     textDirection: TextDirection.ltr,
     maxLength: 300,
-    decoration: _deco(label, helper: JovxPartnerStoreStrings.linkHelp).copyWith(counterText: ''),
+    onChanged: _typed,
+    decoration: _deco(
+      label,
+      helper: JovxPartnerStoreStrings.linkHelp,
+      error: error,
+    ).copyWith(counterText: '', errorMaxLines: 2),
   );
 
   Widget _pick({
@@ -203,6 +235,7 @@ class _PartnerStoreFormScreenState extends State<PartnerStoreFormScreen> {
                   controller: _name,
                   enabled: !_busy,
                   maxLength: 200,
+                  onChanged: _typed,
                   decoration: _deco(
                     JovxPartnerStoreStrings.name,
                     error: _checked && _name.text.trim().isEmpty ? JovxPartnerStoreStrings.required : null,
@@ -255,8 +288,10 @@ class _PartnerStoreFormScreenState extends State<PartnerStoreFormScreen> {
                   keyboardType: TextInputType.phone,
                   textDirection: TextDirection.ltr,
                   maxLength: 64,
+                  onChanged: _typed,
                   decoration: _deco(
                     JovxPartnerStoreStrings.contactPhone,
+                    error: _phoneError,
                     helper: JovxPartnerStoreStrings.contactPhoneHelp,
                   ).copyWith(counterText: ''),
                 ),
@@ -270,11 +305,11 @@ class _PartnerStoreFormScreenState extends State<PartnerStoreFormScreen> {
                   decoration: _deco(JovxPartnerStoreStrings.descriptionField),
                 ),
                 const SizedBox(height: 14),
-                _link(const Key('store-instagram'), _instagram, JovxPartnerStoreStrings.instagramField),
+                _link(const Key('store-instagram'), _instagram, JovxPartnerStoreStrings.instagramField, _instagramError),
                 const SizedBox(height: 14),
-                _link(const Key('store-facebook'), _facebook, JovxPartnerStoreStrings.facebookField),
+                _link(const Key('store-facebook'), _facebook, JovxPartnerStoreStrings.facebookField, _facebookError),
                 const SizedBox(height: 14),
-                _link(const Key('store-website'), _website, JovxPartnerStoreStrings.websiteField),
+                _link(const Key('store-website'), _website, JovxPartnerStoreStrings.websiteField, _websiteError),
                 const SizedBox(height: 6),
                 Container(
                   padding: const EdgeInsets.all(14),

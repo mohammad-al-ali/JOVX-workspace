@@ -33,6 +33,9 @@ class _SignedInController extends JovxController {
 
   @override
   Future<SavingsSnapshot?> refreshSavings({bool force = false}) async => null;
+
+  @override
+  Future<void> refreshPointsBalance() async {}
 }
 
 void main() {

@@ -1,3 +1,5 @@
+import '../../../core/validation/jovx_field_rules.dart';
+import '../../../core/utils/jovx_digits_input.dart';
 import '../../../core/localization/jovx_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -479,6 +481,9 @@ class _MemberPhoneLoginScreenState extends State<_MemberPhoneLoginScreen> {
   /// before that it may belong to another screen, such as the scanned card's.
   bool attempted = false;
 
+  /// What this form itself refuses, before asking the server.
+  String formError = '';
+
   @override
   void initState() {
     super.initState();
@@ -517,8 +522,17 @@ class _MemberPhoneLoginScreenState extends State<_MemberPhoneLoginScreen> {
     final c = widget.controller;
     if (c.busy) return;
     FocusScope.of(context).unfocus();
-    setState(() => attempted = true);
-    await c.login(id.text.trim(), pin.text.trim());
+    final text = JovxEntryStrings(c.appLanguage);
+    final typedPin = JovxDigitsInputFormatter.latin(pin.text.trim());
+    if (id.text.trim().isEmpty || !JovxFieldRules.isPin(typedPin)) {
+      setState(() => formError = text.signInIncomplete);
+      return;
+    }
+    setState(() {
+      formError = '';
+      attempted = true;
+    });
+    await c.login(id.text.trim(), typedPin);
     if (!mounted) return;
     if (c.loggedIn || c.partnerLoggedIn) {
       Navigator.of(context).popUntil((route) => route.isFirst);
@@ -620,6 +634,7 @@ class _MemberPhoneLoginScreenState extends State<_MemberPhoneLoginScreen> {
                             focusNode: pinFocus,
                             obscureText: obscurePin,
                             keyboardType: TextInputType.number,
+                            inputFormatters: const [JovxDigitsInputFormatter(maxDigits: 6)],
                             textInputAction: TextInputAction.done,
                             autofillHints: const [AutofillHints.password],
                             onSubmitted: (_) => _login(),
@@ -654,7 +669,7 @@ class _MemberPhoneLoginScreenState extends State<_MemberPhoneLoginScreen> {
                               child: Text(text.forgotPin),
                             ),
                           ),
-                          if (attempted && c.error.isNotEmpty) ...[
+                          if (formError.isNotEmpty || (attempted && c.error.isNotEmpty)) ...[
                             const SizedBox(height: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(
@@ -669,7 +684,7 @@ class _MemberPhoneLoginScreenState extends State<_MemberPhoneLoginScreen> {
                                 ),
                               ),
                               child: Text(
-                                c.error,
+                                formError.isNotEmpty ? formError : c.error,
                                 style: const TextStyle(
                                   color: JovxColors.error,
                                   fontWeight: FontWeight.w700,

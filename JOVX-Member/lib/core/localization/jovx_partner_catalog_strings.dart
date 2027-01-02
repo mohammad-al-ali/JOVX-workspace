@@ -80,6 +80,7 @@ abstract final class JovxPartnerCatalogStrings {
   static String get saving => jovxL10n.partnerCatalogSaving;
   static String get required => jovxL10n.partnerCatalogRequired;
   static String get priceInvalid => jovxL10n.partnerCatalogPriceInvalid;
+  static String get memberPriceAbovePrice => jovxL10n.partnerCatalogMemberPriceAbovePrice;
   static String get savedForReview => jovxL10n.partnerCatalogSavedForReview;
   static String get saved => jovxL10n.partnerCatalogSaved;
   static String get resubmitUnchanged => jovxL10n.partnerCatalogResubmitUnchanged;

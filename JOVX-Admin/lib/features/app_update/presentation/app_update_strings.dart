@@ -31,9 +31,9 @@ final class AppUpdateStrings {
   String get updateRetry => 'إعادة المحاولة';
   String get updateOpenInBrowser => 'تنزيل من المتصفح';
   String get updateResume => 'متابعة التنزيل';
-  String updateDownloaded(int percent, int done, int total) => 'تم تنزيل $done من $total ميغابايت ($percent%)';
+  String updateDownloaded(String done, String total) => '$done من $total ميغابايت';
   String get updateDownloadHint => 'إذا ضعف الاتصال أو انقطع، يُستكمل التنزيل من حيث توقف.';
-  String updateKept(int done, int total) => 'تم حفظ $done من $total ميغابايت، والمتابعة تبدأ من حيث توقف التنزيل.';
+  String updateKept(String done, String total) => 'تم حفظ $done من $total ميغابايت، والمتابعة تبدأ من حيث توقف التنزيل.';
   String get updateInstallHint => 'اكتمل التنزيل. أكمل التثبيت من نافذة النظام.';
   String get updateCancel => 'إيقاف التنزيل';
   String get updateFailedNetwork => 'تعذر تنزيل التحديث. تحقق من الإنترنت وحاول مجدداً.';

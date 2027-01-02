@@ -143,7 +143,7 @@ class _PartnerWalletRequestSheetState extends State<PartnerWalletRequestSheet> {
               controller: _amount,
               enabled: !_busy,
               keyboardType: TextInputType.number,
-              inputFormatters: [const JovxDigitsInputFormatter()],
+              inputFormatters: [const JovxDigitsInputFormatter(maxDigits: 13)],
               textDirection: TextDirection.ltr,
               decoration: _deco(JovxPartnerWalletStrings.amountLabel, error: _fieldError),
               onChanged: (_) {
@@ -176,14 +176,16 @@ class _PartnerWalletRequestSheetState extends State<PartnerWalletRequestSheet> {
               controller: _reference,
               enabled: !_busy,
               textDirection: TextDirection.ltr,
-              decoration: _deco(JovxPartnerWalletStrings.referenceLabel),
+              maxLength: 200,
+              decoration: _deco(JovxPartnerWalletStrings.referenceLabel).copyWith(counterText: ''),
             ),
             const SizedBox(height: 12),
             TextField(
               key: const Key('wallet-note'),
               controller: _note,
               enabled: !_busy,
-              decoration: _deco(JovxPartnerWalletStrings.noteLabel),
+              maxLength: 500,
+              decoration: _deco(JovxPartnerWalletStrings.noteLabel).copyWith(counterText: ''),
             ),
             ],
             if (_error != null)

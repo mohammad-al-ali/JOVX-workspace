@@ -24,19 +24,46 @@ class const LineRequest({
   required final int quantity,
 
   @JsonKey(
+    disallowNullValue: true,
+    includeIfNull: false,
+    fromJson: LineRequest._read_memberPrice,
+    toJson: LineRequest._write_memberPrice,
+  )
+  final int? memberPrice,
+
+  @JsonKey(
+    disallowNullValue: true,
+    includeIfNull: false,
+    fromJson: LineRequest._read_points,
+    toJson: LineRequest._write_points,
+  )
+  final int? points,
+
+  @JsonKey(
     readValue: LineRequest._extras,
     fromJson: LineRequest._readExtras,
     includeToJson: false,
   )
   final Map<String, Object?> additionalProperties = const {},
 }) with _$LineRequest {
-  static const _knownKeys = <String>{"productId", "quantity"};
+  static const _knownKeys = <String>{
+    "productId",
+    "quantity",
+    "memberPrice",
+    "points",
+  };
 
   factory LineRequest.fromJson(Map<String, Object?> json) =>
       _$LineRequestFromJson(json);
 
   static int _read_quantity(Object? value) => value as int;
   static Object? _write_quantity(int value) => value;
+  static int? _read_memberPrice(Object? value) =>
+      value == null ? null : value as int;
+  static Object? _write_memberPrice(int? value) => value;
+  static int? _read_points(Object? value) =>
+      value == null ? null : value as int;
+  static Object? _write_points(int? value) => value;
   static Object? _extras(Map<Object?, Object?> map, String _) => {
     for (final entry in map.entries)
       if (!_knownKeys.contains(entry.key)) entry.key as String: entry.value,

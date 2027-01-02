@@ -1,3 +1,4 @@
+import 'jovx_field_strings.dart';
 import '../../features/card/domain/card_claim_repository.dart';
 import 'jovx_l10n.dart';
 
@@ -52,6 +53,7 @@ abstract final class JovxCardClaimStrings {
         CardClaimProblem.unreadableCard => jovxL10n.cardClaimProblemUnreadableCard,
         CardClaimProblem.unknownCard => jovxL10n.cardSignInUnknownCard,
         CardClaimProblem.phoneMissing => jovxL10n.cardClaimProblemPhoneMissing,
+        CardClaimProblem.phoneInvalid => JovxFieldStrings.phoneInvalid,
         CardClaimProblem.pinFormat => jovxL10n.cardClaimProblemPinFormat,
         CardClaimProblem.pinMismatch => jovxL10n.cardClaimProblemPinMismatch,
         CardClaimProblem.rejected => jovxL10n.cardClaimProblemRejected,

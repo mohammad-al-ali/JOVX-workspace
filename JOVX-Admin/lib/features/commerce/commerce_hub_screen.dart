@@ -83,6 +83,11 @@ class CommerceHubScreenState extends State<CommerceHubScreen> {
     }
   }
 
+  /// An alert arrived: the lists are read again, a section with unsaved edits is left as it is.
+  Future<void> refreshLists() async {
+    if (!_keepsDrafts.contains(selected)) await refresh();
+  }
+
   /// Shows the partners and opens the add form (the shell's «+» menu).
   Future<void> addPartner() async {
     // The first build picks the section the account starts on; it comes first.

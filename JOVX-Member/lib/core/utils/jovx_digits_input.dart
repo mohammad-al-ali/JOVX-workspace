@@ -3,13 +3,15 @@ import 'package:flutter/services.dart';
 /// Number fields: Arabic (٠-٩) and Persian (۰-۹) digits are accepted and turned into Latin ones as they are
 /// typed or pasted, and everything else is dropped. The field therefore always holds, shows and sends Latin digits.
 final class JovxDigitsInputFormatter extends TextInputFormatter {
-  /// Whole numbers and PINs.
-  const JovxDigitsInputFormatter() : _decimal = false;
+  /// Whole numbers and PINs. A number longer than [maxDigits] is not taken at all: cutting
+  /// a pasted one short would make another number of it.
+  const JovxDigitsInputFormatter({this.maxDigits}) : _decimal = false;
 
   /// Also keeps a decimal point; the Arabic separator (٫) and a comma become one.
-  const JovxDigitsInputFormatter.decimal() : _decimal = true;
+  const JovxDigitsInputFormatter.decimal({this.maxDigits}) : _decimal = true;
 
   final bool _decimal;
+  final int? maxDigits;
 
   static final _notDigit = RegExp('[^0-9]');
   static final _notDecimal = RegExp('[^0-9.]');
@@ -30,8 +32,10 @@ final class JovxDigitsInputFormatter extends TextInputFormatter {
     var text = latin(newValue.text);
     if (_decimal) text = text.replaceAll(RegExp('[٫,]'), '.');
     // Same length as what was typed, so the cursor stays valid; the filter then moves it with the text it drops.
-    return FilteringTextInputFormatter.deny(
+    final value = FilteringTextInputFormatter.deny(
       _decimal ? _notDecimal : _notDigit,
     ).formatEditUpdate(oldValue, newValue.copyWith(text: text));
+    final most = maxDigits;
+    return most != null && value.text.length > most && value.text.length > oldValue.text.length ? oldValue : value;
   }
 }

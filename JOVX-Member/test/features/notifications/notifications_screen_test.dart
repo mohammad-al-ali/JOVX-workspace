@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_flutter_clean/core/design/jovx_theme.dart';
 import 'package:jovx_flutter_clean/features/notifications/data/notifications_repository.dart';
 import 'package:jovx_flutter_clean/features/notifications/domain/notification_models.dart';
-import 'package:jovx_flutter_clean/features/notifications/domain/notification_receipt.dart';
 import 'package:jovx_flutter_clean/features/notifications/presentation/notification_row.dart';
 import 'package:jovx_flutter_clean/features/notifications/presentation/notifications_screen.dart';
 import 'package:jovx_flutter_clean/features/notifications/presentation/notifications_strings.dart';
@@ -21,7 +20,6 @@ JovxNotificationItem _item(
   String body = 'نص الإشعار',
   bool unread = true,
   DateTime? createdAt,
-  NotificationReceipt? receipt,
 }) =>
     JovxNotificationItem(
       id: id,
@@ -43,7 +41,6 @@ JovxNotificationItem _item(
       subject: '',
       productCode: '',
       productName: '',
-      receipt: receipt,
     );
 
 JovxNotificationCount _count(int total) =>
@@ -140,79 +137,10 @@ void main() {
     await t.pump(const Duration(seconds: 20));
   }
 
-  testWidgets('a purchase receipt shows the amount paid and the savings and points chips', (t) async {
-    await pumpScreen(
-      t,
-      _FakeRepository([
-        _item(
-          'jovx:1',
-          kind: 'sale_receipt',
-          category: 'savings',
-          title: 'فاتورة جديدة',
-          body: 'نص الخادم',
-          receipt: const NotificationReceipt(paid: 87500, saved: 12500, points: 125),
-        ),
-      ]),
-    );
+  testWidgets('a purchase notice shows the text of the server', (t) async {
+    await pumpScreen(t, _FakeRepository([_item('jovx:1', kind: 'sale_receipt', body: 'لقد حصلت على 640 نقطة.')]));
 
-    expect(find.text('فاتورة جديدة'), findsOneWidget);
-    expect(find.text('دفعت 87,500 ل.س'), findsOneWidget);
-    expect(find.text('نص الخادم'), findsNothing);
-    expect(find.text('وفّرت 12,500 ل.س'), findsOneWidget);
-    expect(find.text('+125 نقطة'), findsOneWidget);
-    await close(t);
-  });
-
-  testWidgets('a family purchase tells the points went to the card holder', (t) async {
-    await pumpScreen(
-      t,
-      _FakeRepository([
-        _item(
-          'jovx:1',
-          kind: 'sale_receipt',
-          receipt: const NotificationReceipt(paid: 5000, saved: 500, points: 125, pointsFor: NotificationPointsFor.holder),
-        ),
-      ]),
-    );
-
-    expect(find.text('+125 نقطة لصاحب البطاقة'), findsOneWidget);
-    expect(find.text('+125 نقطة'), findsNothing);
-    await close(t);
-  });
-
-  testWidgets("the holder's notice shows only the points chip and the server's text", (t) async {
-    await pumpScreen(
-      t,
-      _FakeRepository([
-        _item('jovx:1', kind: 'sale_receipt', body: 'اشترى أحد أفراد عائلتك', receipt: const NotificationReceipt(points: 40)),
-      ]),
-    );
-
-    expect(find.text('اشترى أحد أفراد عائلتك'), findsOneWidget);
-    expect(find.byKey(const Key('notification-chip-points')), findsOneWidget);
-    expect(find.byKey(const Key('notification-chip-saved')), findsNothing);
-    await close(t);
-  });
-
-  testWidgets('a chip whose value is 0 is not shown', (t) async {
-    await pumpScreen(
-      t,
-      _FakeRepository([
-        _item('jovx:1', kind: 'sale_receipt', receipt: const NotificationReceipt(paid: 5000, saved: 0, points: 0)),
-      ]),
-    );
-
-    expect(find.byKey(const Key('notification-chip-saved')), findsNothing);
-    expect(find.byKey(const Key('notification-chip-points')), findsNothing);
-    await close(t);
-  });
-
-  testWidgets('a legacy receipt is a plain row with the server text and no chips', (t) async {
-    await pumpScreen(t, _FakeRepository([_item('jovx:1', kind: 'sale_receipt', body: 'تمت عملية شراء')]));
-
-    expect(find.text('تمت عملية شراء'), findsOneWidget);
-    expect(find.byKey(const Key('notification-chip-saved')), findsNothing);
-    expect(find.byKey(const Key('notification-chip-points')), findsNothing);
+    expect(find.text('لقد حصلت على 640 نقطة.'), findsOneWidget);
     await close(t);
   });
 

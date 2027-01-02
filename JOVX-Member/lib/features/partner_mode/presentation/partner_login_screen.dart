@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/app/jovx_controller.dart';
 import '../data/partner_repository.dart';
-import '../domain/partner_product_pricing.dart';
+
 import 'partner_shell.dart';
 import 'partner_visual.dart';
 import '../services/partner_push_registration.dart';
 import '../../../core/design/jovx_spacing.dart';
 import '../../../core/localization/jovx_partner_auth_strings.dart';
+import '../../../core/utils/jovx_digits_input.dart';
+import '../../../core/validation/jovx_field_rules.dart';
 import '../../../core/storage/member_session_identity.dart';
 import '../domain/partner_auth_repository.dart';
 
@@ -76,13 +78,13 @@ class _PartnerLoginScreenState extends State<PartnerLoginScreen> {
 
   Future<void> _login() async {
     if (busy) return;
-    final cleanPhone = PartnerProductPricing.normalizeDigits(phone.text).replaceAll(RegExp(r'[\s-]'), '');
-    final cleanPin = PartnerProductPricing.normalizeDigits(pin.text).trim();
-    if (!RegExp(r'^(?:\+?963|0)?9\d{8}$').hasMatch(cleanPhone)) {
+    final cleanPhone = JovxDigitsInputFormatter.latin(phone.text).replaceAll(RegExp(r'[\s-]'), '');
+    final cleanPin = JovxDigitsInputFormatter.latin(pin.text).trim();
+    if (!JovxFieldRules.isPhone(cleanPhone)) {
       setState(() => error = JovxPartnerAuthStrings.invalidPhone);
       return;
     }
-    if (!RegExp(r'^\d{6}$').hasMatch(cleanPin)) {
+    if (!JovxFieldRules.isPin(cleanPin)) {
       setState(() => error = JovxPartnerAuthStrings.invalidPin);
       return;
     }
@@ -166,6 +168,7 @@ class _PartnerLoginScreenState extends State<PartnerLoginScreen> {
                   TextField(
                     controller: pin,
                     keyboardType: TextInputType.number,
+                    inputFormatters: const [JovxDigitsInputFormatter(maxDigits: 6)],
                     obscureText: true,
                     onSubmitted: (_) => _login(),
                     decoration: InputDecoration(

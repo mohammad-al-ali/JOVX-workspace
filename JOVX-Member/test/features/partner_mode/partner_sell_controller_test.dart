@@ -88,14 +88,58 @@ void main() {
       await c.loadProducts();
       expect(c.quantities, {'p2': 2});
       expect(c.requested('p2'), 2);
-      expect([for (final p in c.fromCart) p.id], ['p2']);
+      expect([for (final p in c.visibleProducts) p.id], ['p2', 'p1'], reason: 'what was asked for comes first');
       expect([for (final line in c.unavailable) line.productId], ['gone']);
 
-      c.change(c.fromCart.single, -1);
+      c.change(c.visibleProducts.first, -1);
       await c.loadProducts();
       expect(c.quantities['p2'], 1, reason: 'a reload keeps what the seller changed');
       await c.submit();
       expect(repo.sold.single['quantities'], {'p2': 1});
+      c.dispose();
+    });
+
+    test('a changed price counts in the total, and goes when the product is taken off', () async {
+      final (c, _) = await make();
+      final coffee = c.products!.first;
+      c.change(coffee, 2);
+      c.setTerms(coffee, const PartnerProductTerms(memberPrice: 800, points: 50));
+      expect(c.approxNet, 1600);
+      c.setQuantity(coffee, 0);
+      c.change(coffee, 1);
+      expect(c.approxNet, coffee.memberPrice);
+      c.setTerms(coffee, PartnerProductTerms(memberPrice: coffee.memberPrice, points: coffee.points));
+      expect(c.terms, isEmpty, reason: 'the product\'s own price is not a change');
+      c.dispose();
+    });
+
+    test('the search forgives spelling', () async {
+      final (c, _) = await make();
+      List<String> shown() => [for (final p in c.visibleProducts) p.id];
+      c.search(' قهوه ');
+      expect(shown(), ['p1'], reason: 'taa marbuta or haa');
+      c.search('شاى');
+      expect(shown(), ['p2']);
+      c.search('لا شيء');
+      expect(shown(), isEmpty);
+      c.search('');
+      expect(shown(), ['p1', 'p2']);
+      c.dispose();
+    });
+
+    test('what is chosen goes on top once the seller pauses, and back when emptied', () async {
+      final (c, _) = await make();
+      List<String> shown() => [for (final p in c.visibleProducts) p.id];
+      final tea = c.products!.last;
+      c.change(tea, 1);
+      expect(shown(), ['p1', 'p2'], reason: 'a quick second press must land on the same product');
+      c.change(tea, 1);
+      await Future<void>.delayed(PartnerInvoiceController.arrangeDelay * 1.5);
+      expect(shown(), ['p2', 'p1']);
+      expect(c.quantities['p2'], 2);
+      c.change(tea, -2);
+      c.arrange();
+      expect(shown(), ['p1', 'p2']);
       c.dispose();
     });
 

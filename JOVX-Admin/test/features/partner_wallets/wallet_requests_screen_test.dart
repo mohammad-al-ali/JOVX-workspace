@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jovx_admin_flutter/features/notifications/admin_push_service.dart';
 import 'package:jovx_admin_flutter/features/partner_wallets/domain/partner_wallets.dart';
 import 'package:jovx_admin_flutter/features/partner_wallets/presentation/partner_wallet_screen.dart';
 import 'package:jovx_admin_flutter/features/partner_wallets/presentation/wallet_requests_screen.dart';
@@ -41,6 +42,16 @@ void main() {
       expect(find.text('ملاحظة: دفع في المكتب'), findsOneWidget);
       expect(find.text('متجر النور'), findsOneWidget);
       expect(find.text('متجر السلام'), findsNothing);
+    });
+
+    testWidgets('a request that arrives while the page is open is added to it', (tester) async {
+      wallets.waiting = [];
+      await showWalletScreen(tester, wallets, _topups);
+      expect(find.text('متجر النور'), findsNothing);
+      wallets.waiting = [walletRequest(id: 'request-2', partnerName: 'متجر النور', amount: 800)];
+      AdminPushService.instance.incomingRevision.value++;
+      await tester.pumpAndSettle();
+      expect(find.text('متجر النور'), findsOneWidget);
     });
 
     testWidgets('says so when nothing waits', (tester) async {

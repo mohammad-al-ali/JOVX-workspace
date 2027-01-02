@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/widgets/jovx_member_bar.dart';
 import '../../../core/network/jovx_api.dart';
+import '../../notifications/presentation/refresh_after_push.dart';
 import '../data/support_repository.dart';
 import '../domain/support_models.dart';
 import '../../../core/design/jovx_colors.dart';
@@ -19,7 +20,7 @@ class SupportScreen extends StatefulWidget {
   State<SupportScreen> createState() => _SupportScreenState();
 }
 
-class _SupportScreenState extends State<SupportScreen> {
+class _SupportScreenState extends State<SupportScreen> with RefreshAfterPush {
   late final SupportRepository repository = widget.repository ?? SupportRepository();
 
   List<SupportTicketSummary> tickets = const [];
@@ -33,6 +34,9 @@ class _SupportScreenState extends State<SupportScreen> {
     super.initState();
     load();
   }
+
+  @override
+  void refreshAfterPush() => load(refresh: true);
 
   Future<void> load({bool refresh = false}) async {
     if (refresh) {
@@ -370,7 +374,7 @@ class SupportChatScreen extends StatefulWidget {
   State<SupportChatScreen> createState() => _SupportChatScreenState();
 }
 
-class _SupportChatScreenState extends State<SupportChatScreen> {
+class _SupportChatScreenState extends State<SupportChatScreen> with RefreshAfterPush {
   late final SupportRepository repository = widget.repository ?? SupportRepository();
   final TextEditingController composer = TextEditingController();
   final ScrollController scroll = ScrollController();
@@ -386,6 +390,14 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
   void initState() {
     super.initState();
     load(scrollToBottom: true);
+  }
+
+  /// The answer shows in the open conversation.
+  @override
+  Future<void> refreshAfterPush() async {
+    final before = details?.messages.length;
+    await load(refresh: true);
+    if (mounted && details?.messages.length != before) _afterFrameScroll();
   }
 
   @override

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/localization/jovx_field_strings.dart';
+import '../../../core/validation/jovx_field_rules.dart';
 import '../../../core/localization/jovx_security_strings.dart';
 import '../domain/member_pin_repository.dart';
 import 'pin_change_controller.dart';
@@ -80,8 +82,11 @@ class _ForgotPinDialogState extends State<ForgotPinDialog> {
                         hintTextDirection: TextDirection.ltr,
                         border: OutlineInputBorder(),
                       ),
-                      validator: (value) =>
-                          (value ?? '').trim().isEmpty ? JovxSecurityStrings.required : null,
+                      validator: (value) => (value ?? '').trim().isEmpty
+                          ? JovxSecurityStrings.required
+                          : JovxFieldRules.isRecoveryCode(value!)
+                          ? null
+                          : JovxFieldStrings.recoveryCodeInvalid,
                     ),
                     const SizedBox(height: 12),
                     PinField(
@@ -89,8 +94,10 @@ class _ForgotPinDialogState extends State<ForgotPinDialog> {
                       controller: _newPin,
                       label: JovxSecurityStrings.newPin,
                       enabled: !busy,
-                      validator: (value) =>
-                          RegExp(r'^\d{6}$').hasMatch(value) ? null : JovxSecurityStrings.pinSixDigits,
+                      validator: (value) {
+                        final problem = checkNewPin(value, value);
+                        return problem == null ? null : newPinProblemText(problem);
+                      },
                     ),
                     const SizedBox(height: 12),
                     PinField(

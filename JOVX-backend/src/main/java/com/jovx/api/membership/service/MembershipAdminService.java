@@ -147,7 +147,7 @@ public class MembershipAdminService {
       var payment = payment(r.requestId(), member, plan, PaymentKind.SALE, paid, null, expires, actor, now);
       repository.insertPayment(payment);
       repository.event(member, actor, "MEMBERSHIP_SOLD", now);
-      notices.sold(member, plan.name(), expires, now);
+      notices.sold(member, now);
       return new MembershipTermResult(member, number, expires, view(payment, plan.name(), Map.of()));
     });
   }
@@ -173,7 +173,7 @@ public class MembershipAdminService {
       var payment = payment(r.requestId(), memberId, plan, PaymentKind.RENEWAL, r.payment(), member.expiresAt(), expires, actor, now);
       repository.insertPayment(payment);
       repository.event(memberId, actor, "MEMBERSHIP_RENEWED", now);
-      notices.renewed(memberId, plan.name(), expires, now);
+      notices.renewed(memberId, expires, now);
       return new MembershipTermResult(memberId, member.memberNumber(), expires, view(payment, plan.name(), Map.of()));
     });
   }

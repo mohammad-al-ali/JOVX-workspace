@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_admin_flutter/core/theme/admin_theme.dart';
+import 'package:jovx_admin_flutter/features/notifications/admin_push_service.dart';
 import 'package:jovx_admin_flutter/features/support/domain/support.dart';
 import 'package:jovx_admin_flutter/features/support/presentation/support_admin_screen.dart';
 import 'package:jovx_admin_flutter/features/support/support_providers.dart';
@@ -49,6 +50,30 @@ void main() {
     expect(support.calls, contains('close:t1'));
     expect(find.byType(TextField), findsNothing, reason: 'a closed ticket cannot be answered');
     expect(find.byTooltip('إعادة فتح'), findsOneWidget);
+  });
+
+  testWidgets('an alert reads the open list and the open conversation again', (tester) async {
+    final support = FakeAdminSupportRepository(
+      tickets: [supportSummary()],
+      conversation: supportConversation(messages: [
+        SupportMessage(id: 'a', fromSupport: false, body: 'Hello', createdAt: DateTime.utc(2026, 12, 1, 9)),
+      ]),
+    );
+    await _show(tester, support, const SupportAdminScreen());
+    final listed = support.listCalls;
+    AdminPushService.instance.incomingRevision.value++;
+    await tester.pumpAndSettle();
+    expect(support.listCalls, greaterThan(listed));
+
+    await tester.tap(find.text('Card not working'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Half written');
+    expect(find.text('Hi Sara'), findsNothing);
+    support.conversation = supportConversation();
+    AdminPushService.instance.incomingRevision.value++;
+    await tester.pumpAndSettle();
+    expect(find.text('Hi Sara'), findsOneWidget);
+    expect(find.text('Half written'), findsOneWidget);
   });
 
   testWidgets('a refused reopen shows why', (tester) async {

@@ -82,6 +82,9 @@ class TestController extends JovxController {
   });
   @override
   Future<SavingsSnapshot?> refreshSavings({bool force = false}) async => null;
+
+  @override
+  Future<void> refreshPointsBalance() async {}
 }
 
 MemberSnapshot member(String number) => MemberSnapshot(

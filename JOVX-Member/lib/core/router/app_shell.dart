@@ -11,6 +11,7 @@ import '../../features/card/presentation/card_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/notifications/domain/notification_payload.dart';
 import '../../features/notifications/presentation/notification_unread_count.dart';
+import '../../features/notifications/services/notification_push_service.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/partners/presentation/partners_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
@@ -191,10 +192,21 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
           firstLoadDelay: const Duration(milliseconds: 1100),
         );
     unread.start();
+    _incoming.addListener(_refreshTotals);
     _avatarUrl = ValueNotifier<String>(
       widget.controller.member?.avatarUrl ?? '',
     );
     widget.controller.addListener(_syncAvatar);
+  }
+
+  final _incoming = JovxNotificationPushService.instance.incomingRevision;
+
+  /// A sale or its cancellation changed the points and the savings: read them again,
+  /// so every page that shows them agrees with the notice.
+  void _refreshTotals() {
+    if (!widget.controller.loggedIn) return;
+    unawaited(widget.controller.refreshPointsBalance());
+    unawaited(widget.controller.refreshSavings(force: true));
   }
 
   void _syncAvatar() {
@@ -209,11 +221,13 @@ class JovxAppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed && widget.controller.loggedIn) {
       unawaited(widget.controller.offlineCard?.sync());
       unawaited(unread.refresh());
+      _refreshTotals();
     }
   }
 
   @override
   void dispose() {
+    _incoming.removeListener(_refreshTotals);
     WidgetsBinding.instance.removeObserver(this);
     widget.controller.removeListener(_syncAvatar);
     _avatarUrl.dispose();

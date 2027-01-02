@@ -27,20 +27,20 @@ $LineRequestCopyWith<LineRequest> get copyWith => _$LineRequestCopyWithImpl<Line
 @override
 bool operator ==(Object other) {
   final _this = this as LineRequest;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is LineRequest&&(identical(other.productId, _this.productId) || other.productId == _this.productId)&&(identical(other.quantity, _this.quantity) || other.quantity == _this.quantity)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is LineRequest&&(identical(other.productId, _this.productId) || other.productId == _this.productId)&&(identical(other.quantity, _this.quantity) || other.quantity == _this.quantity)&&(identical(other.memberPrice, _this.memberPrice) || other.memberPrice == _this.memberPrice)&&(identical(other.points, _this.points) || other.points == _this.points)&&const DeepCollectionEquality().equals(other.additionalProperties, _this.additionalProperties));
 }
 
 
 @override
 int get hashCode {
   final _this = this as LineRequest;
-  return Object.hash(runtimeType,_this.productId,_this.quantity,const DeepCollectionEquality().hash(_this.additionalProperties));
+  return Object.hash(runtimeType,_this.productId,_this.quantity,_this.memberPrice,_this.points,const DeepCollectionEquality().hash(_this.additionalProperties));
 }
 
 @override
 String toString() {
   final _this = this as LineRequest;
-  return 'LineRequest(productId: ${_this.productId}, quantity: ${_this.quantity}, additionalProperties: ${_this.additionalProperties})';
+  return 'LineRequest(productId: ${_this.productId}, quantity: ${_this.quantity}, memberPrice: ${_this.memberPrice}, points: ${_this.points}, additionalProperties: ${_this.additionalProperties})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $LineRequestCopyWith<$Res>  {
   factory $LineRequestCopyWith(LineRequest value, $Res Function(LineRequest) _then) = _$LineRequestCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(required: true, disallowNullValue: true) String productId,@JsonKey(required: true, disallowNullValue: true, fromJson: LineRequest._read_quantity, toJson: LineRequest._write_quantity) int quantity,@JsonKey(readValue: LineRequest._extras, fromJson: LineRequest._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
+@JsonKey(required: true, disallowNullValue: true) String productId,@JsonKey(required: true, disallowNullValue: true, fromJson: LineRequest._read_quantity, toJson: LineRequest._write_quantity) int quantity,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: LineRequest._read_memberPrice, toJson: LineRequest._write_memberPrice) int? memberPrice,@JsonKey(disallowNullValue: true, includeIfNull: false, fromJson: LineRequest._read_points, toJson: LineRequest._write_points) int? points,@JsonKey(readValue: LineRequest._extras, fromJson: LineRequest._readExtras, includeToJson: false) Map<String, Object?> additionalProperties
 });
 
 
@@ -68,11 +68,13 @@ class _$LineRequestCopyWithImpl<$Res>
 
 /// Create a copy of LineRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? productId = null,Object? quantity = null,Object? additionalProperties = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? productId = null,Object? quantity = null,Object? memberPrice = freezed,Object? points = freezed,Object? additionalProperties = null,}) {
   return _then(LineRequest(
 productId: null == productId ? _self.productId : productId // ignore: cast_nullable_to_non_nullable
 as String,quantity: null == quantity ? _self.quantity : quantity // ignore: cast_nullable_to_non_nullable
-as int,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
+as int,memberPrice: freezed == memberPrice ? _self.memberPrice : memberPrice // ignore: cast_nullable_to_non_nullable
+as int?,points: freezed == points ? _self.points : points // ignore: cast_nullable_to_non_nullable
+as int?,additionalProperties: null == additionalProperties ? _self.additionalProperties : additionalProperties // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>,
   ));
 }

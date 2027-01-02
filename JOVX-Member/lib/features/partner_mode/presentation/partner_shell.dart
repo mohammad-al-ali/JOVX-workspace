@@ -30,8 +30,10 @@ import 'partner_account_screen.dart';
 import 'partner_bottom_nav.dart';
 import 'partner_home_controller.dart';
 import '../../notifications/data/notifications_repository.dart';
+import 'partner_receipt_screen.dart';
 import 'partner_home_screen.dart';
 import '../../notifications/presentation/notifications_screen.dart';
+import '../../notifications/services/notification_push_service.dart';
 import 'partner_stats_controller.dart';
 import 'partner_stats_screen.dart';
 import 'partner_store_hub.dart';
@@ -77,7 +79,7 @@ class PartnerShell extends StatefulWidget {
   State<PartnerShell> createState() => _PartnerShellState();
 }
 
-class _PartnerShellState extends State<PartnerShell> {
+class _PartnerShellState extends State<PartnerShell> with WidgetsBindingObserver {
   late final PartnerRepository _repository =
       widget.repository ?? PartnerRepository();
   late final PartnerHomeRepository _homeRepository =
@@ -124,6 +126,24 @@ class _PartnerShellState extends State<PartnerShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _incoming.addListener(_refreshAfterPush);
+    unawaited(_refreshUnread());
+  }
+
+  final _incoming = JovxNotificationPushService.instance.incomingRevision;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // A push received in the background tells the app nothing.
+    if (state == AppLifecycleState.resumed) _refreshAfterPush();
+  }
+
+  /// A cancelled sale, an approved request or a reviewed product changes what the tabs show.
+  void _refreshAfterPush() {
+    unawaited(_home.load());
+    if (_opened.contains(1)) _catalog.load();
+    if (_opened.contains(2)) _wallet.load();
     unawaited(_refreshUnread());
   }
 
@@ -137,6 +157,8 @@ class _PartnerShellState extends State<PartnerShell> {
 
   @override
   void dispose() {
+    _incoming.removeListener(_refreshAfterPush);
+    WidgetsBinding.instance.removeObserver(this);
     _home.dispose();
     _stats.dispose();
     _wallet.dispose();
@@ -225,13 +247,31 @@ class _PartnerShellState extends State<PartnerShell> {
     ),
   );
 
+  /// The receipt of a listed sale, where its cancellation can be asked for. [after] reads the
+  /// other list it was opened from.
+  void _openSale(PartnerSaleItem sale, {VoidCallback? after}) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => Directionality(
+        textDirection: jovxTextDirection,
+        child: PartnerReceiptScreen(
+          repository: widget.sales ?? ApiPartnerSalesRepository(),
+          sale: sale,
+          onChanged: () {
+            _home.load();
+            after?.call();
+          },
+        ),
+      ),
+    ),
+  );
+
   void _openStats() {
     _stats.load();
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => Directionality(
           textDirection: jovxTextDirection,
-          child: PartnerStatsScreen(controller: _stats, showBack: true),
+          child: PartnerStatsScreen(controller: _stats, onOpenSale: (sale) => _openSale(sale, after: _stats.load), showBack: true),
         ),
       ),
     );
@@ -327,7 +367,7 @@ class _PartnerShellState extends State<PartnerShell> {
         body: IndexedStack(
           index: _tab,
           children: [
-            PartnerHomeScreen(controller: _home),
+            PartnerHomeScreen(controller: _home, onOpenSale: _openSale),
             _opened.contains(1) ? PartnerProductsScreen(controller: _catalog) : const SizedBox.shrink(),
             _opened.contains(2) ? PartnerWalletScreen(controller: _wallet) : const SizedBox.shrink(),
             _opened.contains(3) ? _storefront() : const SizedBox.shrink(),

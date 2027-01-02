@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_flutter_clean/features/app_update/app_update_providers.dart';
 import 'package:jovx_flutter_clean/features/app_update/domain/app_update.dart';
 import 'package:jovx_flutter_clean/features/app_update/presentation/app_update_gate.dart';
+import 'package:jovx_flutter_clean/features/app_update/presentation/app_update_widgets.dart';
 import 'package:jovx_flutter_clean/core/localization/jovx_locale.dart';
 
 import 'app_update_fakes.dart';
@@ -197,7 +198,7 @@ void main() {
     expect(find.text(_strings.updateFailedNetwork), findsOneWidget);
     expect(find.text(_strings.updateOpenInBrowser), findsNothing);
     // Half of the file arrived before the failure: the prompt says it is kept and offers to go on.
-    expect(find.text(_strings.updateKept(28, 58)), findsOneWidget);
+    expect(find.text(_strings.updateKept('28.6', '57.2')), findsOneWidget);
     expect(find.text(_strings.updateRetry), findsNothing);
 
     await tester.tap(find.text(_strings.updateResume));
@@ -243,7 +244,11 @@ void main() {
     await tester.tap(find.text(_strings.updateNow));
     await tester.pump();
     expect(find.text(_strings.updateDownloadingTitle), findsOneWidget);
-    expect(find.text(_strings.updateDownloaded(50, 28, 58)), findsOneWidget);
+    expect(find.text(_strings.updateDownloaded('28.6', '57.2')), findsOneWidget);
+    expect(find.text('\u206650%\u2069'), findsOneWidget);
+    // The size is under the bar, so the line above names the version only.
+    expect(find.text(_strings.updateInstalledVersion('0.17.88')), findsOneWidget);
+    expect(find.text(_strings.updateVersionLine('0.17.88', 58)), findsNothing);
     expect(find.text(_strings.updateDownloadHint), findsOneWidget);
     // Nothing that cannot be pressed is on the card.
     expect(find.text(_strings.updateNow), findsNothing);
@@ -258,8 +263,34 @@ void main() {
     expect(find.text(_strings.updateFailedNetwork), findsNothing);
     // Stopped, not lost: the card offers to continue from what is on the phone.
     expect(find.text(_strings.updateAvailableTitle), findsOneWidget);
-    expect(find.text(_strings.updateKept(28, 58)), findsOneWidget);
+    expect(find.text(_strings.updateKept('28.6', '57.2')), findsOneWidget);
     expect(buttons(), [_strings.updateResume, _strings.updateLater]);
+  });
+
+  testWidgets('the downloaded figures count from one report to the next', (tester) async {
+    Widget figures(double progress) => MaterialApp(
+          home: Scaffold(
+            body: AppUpdateProgress(
+              update: fakeUpdate(UpdateAction.optional),
+              progress: progress,
+              strings: _strings,
+            ),
+          ),
+        );
+    String percent(int value) => '\u2066$value%\u2069';
+
+    await tester.pumpWidget(figures(0.2));
+    expect(find.text(percent(20)), findsOneWidget);
+    expect(find.text(_strings.updateDownloaded('11.4', '57.2')), findsOneWidget);
+
+    await tester.pumpWidget(figures(0.6));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text(percent(40)), findsOneWidget, reason: 'half way through the count');
+    expect(find.text(_strings.updateDownloaded('22.9', '57.2')), findsOneWidget);
+
+    await tester.pumpAndSettle();
+    expect(find.text(percent(60)), findsOneWidget);
+    expect(find.text(_strings.updateDownloaded('34.3', '57.2')), findsOneWidget);
   });
 
   testWidgets('while the installer is opening the prompt has no buttons', (tester) async {
@@ -288,7 +319,7 @@ void main() {
     await tester.tap(find.text(_strings.updateNow));
     await answer(tester);
     expect(find.text(_strings.updateFailedIntegrity), findsOneWidget);
-    expect(find.text(_strings.updateKept(28, 58)), findsNothing);
+    expect(find.text(_strings.updateKept('28.6', '57.2')), findsNothing);
     expect(buttons(), [_strings.updateRetry, _strings.updateLater]);
   });
 }

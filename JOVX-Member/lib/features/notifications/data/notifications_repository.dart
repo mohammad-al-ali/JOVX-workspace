@@ -9,7 +9,6 @@ import '../../../core/network/jovx_api.dart';
 import '../../../core/storage/home_swr_cache.dart';
 import '../../../core/storage/session_store.dart';
 import '../domain/notification_models.dart';
-import '../domain/notification_receipt.dart';
 import '../../../core/localization/jovx_l10n.dart';
 
 /// The mark the screens and the push router use on an inbox notification's id.
@@ -195,7 +194,6 @@ JovxNotificationItem _item(spring.NotificationView view) {
       subject: '',
       productCode: '',
       productName: '',
-      receipt: kind == 'sale_receipt' ? NotificationReceipt.fromData(view.data) : null,
     );
 }
 

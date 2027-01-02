@@ -1,14 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/design/jovx_colors.dart';
-import '../../../core/design/jovx_radius.dart';
 import '../domain/notification_models.dart';
-import '../domain/notification_receipt.dart';
 import 'notifications_strings.dart';
 
 /// One notification of the inbox: a round neutral icon, the title, a line or two
-/// of body, the time, and a dot while unread. A purchase notice carries the
-/// savings and the points as two chips under it.
+/// of body, the time, and a dot while unread.
 class NotificationRow extends StatelessWidget {
   const NotificationRow({
     super.key,
@@ -29,10 +26,7 @@ class NotificationRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final receipt = item.receipt;
-    final paid = receipt?.paid;
-    // The buyer's receipt reads «you paid …»; any other notice keeps the server's text.
-    final body = paid != null && paid > 0 ? JovxNotificationsStrings.paid(paid) : item.body;
+    final body = item.body;
     final created = item.createdAt;
 
     return Material(
@@ -88,7 +82,6 @@ class NotificationRow extends StatelessWidget {
                         style: const TextStyle(color: JovxColors.gray, fontSize: 13, height: 1.4),
                       ),
                     ],
-                    if (receipt != null) NotificationReceiptChips(receipt: receipt),
                   ],
                 ),
               ),
@@ -115,60 +108,6 @@ class NotificationRow extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// The savings (green) and the points (amber) of a purchase. A value the server
-/// did not send, or sent as 0, shows no chip.
-class NotificationReceiptChips extends StatelessWidget {
-  const NotificationReceiptChips({super.key, required this.receipt});
-
-  final NotificationReceipt receipt;
-
-  @override
-  Widget build(BuildContext context) {
-    final saved = receipt.saved ?? 0;
-    final chips = <Widget>[
-      if (saved > 0)
-        _Chip(
-          key: const Key('notification-chip-saved'),
-          text: JovxNotificationsStrings.saved(saved),
-          background: JovxColors.successSoft,
-          foreground: JovxColors.success,
-        ),
-      if (receipt.points > 0)
-        _Chip(
-          key: const Key('notification-chip-points'),
-          text: JovxNotificationsStrings.points(receipt.points, receipt.pointsFor),
-          background: JovxColors.warmSoft,
-          foreground: JovxColors.warning,
-        ),
-    ];
-    if (chips.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Wrap(spacing: 8, runSpacing: 6, children: chips),
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip({super.key, required this.text, required this.background, required this.foreground});
-
-  final String text;
-  final Color background;
-  final Color foreground;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(JovxRadii.pill)),
-      child: Text(
-        text,
-        style: TextStyle(color: foreground, fontSize: 12.5, fontWeight: FontWeight.w600),
       ),
     );
   }

@@ -21,7 +21,7 @@ public class MemberSupportService extends OwnTicketService {
   public MemberSupportService(SupportRepository repository, ActorAccess actors, MemberRecords members,
       SupportReplyReads replyNotices, AdminNotifier admins,
       @Qualifier("supportTransactions") TransactionTemplate tx, Clock clock) {
-    super("MEMBER", "رسالة دعم جديدة", repository, actors, replyNotices, admins, tx, clock);
+    super("MEMBER", "رسالة جديدة من عضو", repository, actors, replyNotices, admins, tx, clock);
     this.members = members;
   }
 

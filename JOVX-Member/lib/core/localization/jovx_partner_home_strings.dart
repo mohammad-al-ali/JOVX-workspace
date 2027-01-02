@@ -21,13 +21,13 @@ abstract final class JovxPartnerHomeStrings {
   static String get today => jovxL10n.partnerHomeToday;
   static String get sevenDays => jovxL10n.partnerHomeSevenDays;
   static String get thirtyDays => jovxL10n.partnerHomeThirtyDays;
-  static String get net => jovxL10n.partnerHomeNet;
   static String get points => jovxL10n.partnerHomePoints;
   static String get discount => jovxL10n.partnerHomeDiscount;
   static String get gross => jovxL10n.partnerHomeGross;
   static String get currencyUnit => jovxL10n.commonCurrencySyp;
 
   // Dashboard
+  static String get net => jovxL10n.partnerHomeNet;
   static String netOf(String period) => '$net · $period';
   static String beforeDiscount(String amount) => '$gross $amount';
   static String get salesUnit => jovxL10n.partnerHomeSalesUnit;
@@ -57,18 +57,13 @@ abstract final class JovxPartnerHomeStrings {
   static String get ratingsEntry => jovxL10n.partnerHomeRatingsEntry;
   static String get ratingsEntrySubtitle => jovxL10n.partnerHomeRatingsEntrySubtitle;
   static String get statsEntrySubtitle => jovxL10n.partnerHomeStatsEntrySubtitle;
-  static String get saleDetails => jovxL10n.partnerHomeSaleDetails;
   static String get member => jovxL10n.partnerHomeMember;
   static String get memberNumber => jovxL10n.partnerHomeMemberNumber;
   static String get seller => jovxL10n.partnerHomeSeller;
   static String get store => jovxL10n.partnerHomeStore;
   static String get date => jovxL10n.partnerHomeDate;
-  static String get items => jovxL10n.partnerHomeItems;
-  static String get noLines => jovxL10n.partnerHomeNoLines;
-  static String get status => jovxL10n.partnerHomeStatus;
   static String get statusDone => jovxL10n.partnerHomeStatusDone;
   static String discountPercent(String value) => jovxL10n.partnerHomeDiscountPercent(value);
-  static String get close => jovxL10n.commonClose;
 
   // Errors
   static String get loadFailed => jovxL10n.partnerHomeLoadFailed;

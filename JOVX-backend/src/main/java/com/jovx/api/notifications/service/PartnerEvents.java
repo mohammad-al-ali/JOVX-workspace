@@ -26,8 +26,8 @@ class PartnerEvents {
   /** The partner owner hears that administration approved or refused the new logo of a store (with the reason). */
   @EventListener
   void logoReviewed(StoreLogoReviewed event) {
-    String title = event.approved() ? "قُبل شعار متجرك" : "رُفض شعار متجرك";
-    String body = event.approved() ? "شعار «" + event.storeName() + "» ظاهر الآن للأعضاء."
+    String title = event.approved() ? "تم قبول شعار متجرك" : "تم رفض شعار متجرك";
+    String body = event.approved() ? "شعار «" + event.storeName() + "» يظهر الآن للأعضاء."
         : "شعار «" + event.storeName() + "». السبب: " + event.reason();
     notifier.notify(event.ownerAccount(), Notifier.STORE_LOGO_REVIEWED, title, body,
         Map.of("storeId", event.storeId().toString()), clock.instant());

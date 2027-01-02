@@ -7,6 +7,7 @@ import 'package:jovx_flutter_clean/features/cart/data/api_cart_repository.dart';
 import 'package:jovx_flutter_clean/features/cart/domain/cart_repository.dart';
 import 'package:jovx_flutter_clean/features/cart/presentation/add_to_cart_button.dart';
 import 'package:jovx_flutter_clean/features/cart/presentation/cart_screen.dart';
+import 'package:jovx_flutter_clean/features/notifications/services/notification_push_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 CartLine _line(String id, int quantity, {bool available = true}) => CartLine(
@@ -113,6 +114,17 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('cart-remove-old')));
     await tester.pumpAndSettle();
     expect(cart.calls, ['set:p1:1', 'remove:old']);
+  });
+
+  testWidgets('an open cart drops what was just sold when the push arrives', (tester) async {
+    final cart = _FakeCart([_line('p1', 1)]);
+    await tester.pumpWidget(_app(CartScreen(repository: cart, clock: () => DateTime.utc(2026, 12, 26, 10))));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('cart-line-p1')), findsOneWidget);
+    cart.lines = const [];
+    JovxNotificationPushService.instance.incomingRevision.value++;
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('cart-line-p1')), findsNothing);
   });
 
   test('the server\'s cart is read by store', () {

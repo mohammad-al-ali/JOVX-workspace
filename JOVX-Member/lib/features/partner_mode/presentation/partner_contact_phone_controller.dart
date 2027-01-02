@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../core/validation/jovx_field_rules.dart';
 import '../../../core/network/jovx_api.dart' show JovxApiException;
 import '../domain/partner_contact_phone_repository.dart';
 
@@ -81,6 +82,11 @@ class PartnerContactPhoneController extends ChangeNotifier {
       return false;
     }
     final text = input.trim();
+    if (text.isNotEmpty && !JovxFieldRules.isPhone(text)) {
+      saveFailure = PartnerContactPhoneFailure.invalidPhone;
+      _notify();
+      return false;
+    }
     saving = true;
     saveFailure = null;
     _notify();

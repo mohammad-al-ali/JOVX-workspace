@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_shadows.dart';
 import '../../../core/design/jovx_typography.dart';
+import '../../../core/localization/jovx_field_strings.dart';
 import '../../../core/localization/jovx_partner_catalog_strings.dart';
 import '../../../core/localization/jovx_partner_home_strings.dart';
 import '../../../core/utils/jovx_digits_input.dart';
 import '../../../core/utils/jovx_currency.dart';
+import '../../../core/validation/jovx_field_rules.dart';
 import '../../../core/widgets/jovx_brand_panel.dart';
 import '../../../core/widgets/jovx_brand_stats.dart';
 import '../../../core/widgets/jovx_cached_network_image.dart';
@@ -558,6 +560,7 @@ class _StockDialog extends StatefulWidget {
 
 class _StockDialogState extends State<_StockDialog> {
   late final _field = TextEditingController(text: '${widget.initial}');
+  String? _error;
 
   @override
   void dispose() {
@@ -573,9 +576,11 @@ class _StockDialogState extends State<_StockDialog> {
       controller: _field,
       autofocus: true,
       keyboardType: TextInputType.number,
-      inputFormatters: [const JovxDigitsInputFormatter()],
+      inputFormatters: [const JovxDigitsInputFormatter(maxDigits: 7)],
       textDirection: TextDirection.ltr,
+      onChanged: (_) => setState(() => _error = null),
       decoration: InputDecoration(
+        errorText: _error,
         helperText: JovxPartnerCatalogStrings.stockHelp,
         helperMaxLines: 2,
       ),
@@ -589,7 +594,13 @@ class _StockDialogState extends State<_StockDialog> {
         key: const Key('stock-save'),
         onPressed: () {
           final n = int.tryParse(_field.text.trim());
-          if (n != null && n <= 1000000) Navigator.pop(context, n);
+          if (n != null && n <= JovxFieldRules.maxStock) {
+            Navigator.pop(context, n);
+          } else {
+            setState(
+              () => _error = n == null ? JovxFieldStrings.required : JovxFieldStrings.atMost(JovxFieldRules.maxStock),
+            );
+          }
         },
         child: Text(JovxPartnerCatalogStrings.save),
       ),

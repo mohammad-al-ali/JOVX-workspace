@@ -31,25 +31,26 @@ class WalletEvents {
     boolean topup = q.kind() == RequestKind.TOPUP;
     admins.toHolders(WalletService.ADMIN_PERMISSION, null,
         topup ? Notifier.ADMIN_TOPUP_REQUESTED : Notifier.ADMIN_REFUND_REQUESTED,
-        topup ? "طلب شحن محفظة" : "طلب استرجاع نقاط",
+        topup ? "طلب شحن محفظة" : "طلب إرجاع نقاط",
         partnerName + ": " + number(q.amount()) + " نقطة.", Map.of("requestId", q.id().toString()), now);
   }
 
   void decided(WalletRequest q, boolean approved, String reason, Instant now) {
-    String what = q.kind() == RequestKind.TOPUP ? "طلب الشحن" : "طلب الإرجاع";
+    boolean topup = q.kind() == RequestKind.TOPUP;
+    String why = reason == null ? "" : "السبب: " + reason;
+    String title = approved ? (topup ? "تم شحن محفظتك" : "تم قبول طلب الإرجاع")
+        : (topup ? "تم رفض طلب الشحن" : "تم رفض طلب الإرجاع");
     String body = approved
-        ? (q.kind() == RequestKind.TOPUP
-            ? "أُضيفت " + number(q.amount()) + " نقطة إلى محفظتك."
-            : "اعتُمد إرجاع " + number(q.amount()) + " نقطة من محفظتك.")
-        : (q.kind() == RequestKind.TOPUP ? "لم يُشحن شيء." : "عادت النقاط المحجوزة إلى رصيدك.")
-            + (reason == null ? "" : " السبب: " + reason);
-    notifyOwner(q.partnerId(), Notifier.WALLET_REQUEST_RESULT, what + (approved ? " مقبول" : " مرفوض"), body,
+        ? (topup ? "لقد حصلت على " + number(q.amount()) + " نقطة."
+            : "لقد تم إرجاع " + number(q.amount()) + " نقطة من محفظتك.")
+        : topup ? (reason == null ? "لم يُشحن شيء." : why) : ("لقد عادت النقاط إلى محفظتك. " + why).strip();
+    notifyOwner(q.partnerId(), Notifier.WALLET_REQUEST_RESULT, title, body,
         Map.of("requestId", q.id().toString()), now);
   }
 
-  void lowBalance(UUID partnerId, long balance, long threshold, Instant now) {
-    notifyOwner(partnerId, Notifier.LOW_BALANCE, "رصيد المحفظة منخفض",
-        "رصيدك " + number(balance) + " نقطة، أقل من " + number(threshold) + ". اشحن المحفظة لتستمر في البيع.",
+  void lowBalance(UUID partnerId, long balance, Instant now) {
+    notifyOwner(partnerId, Notifier.LOW_BALANCE, "رصيدك قليل",
+        "بقي لديك " + number(balance) + " نقطة. اشحن محفظتك لتستمر في البيع.",
         Map.of(), now);
   }
 

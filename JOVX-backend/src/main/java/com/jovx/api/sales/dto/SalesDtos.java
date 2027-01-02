@@ -16,9 +16,26 @@ public final class SalesDtos {
   /** code: the member app's QR text (JX2.… online, JX3.… made offline) or the printed card's barcode text. */
   public record ScanRequest(@NotNull UUID storeId, @NotBlank @Size(max = 200) String code) {}
 
-  public record LineRequest(@NotNull UUID productId, @NotNull @Min(1) @Max(MAX_QUANTITY_VALUE) Integer quantity) {}
+  /**
+   * memberPrice and points are for one piece and optional: the seller may give this buyer a lower price or more
+   * points than the product offers, never less. Either one needs the free sale permission.
+   */
+  public record LineRequest(
+      @NotNull UUID productId, @NotNull @Min(1) @Max(MAX_QUANTITY_VALUE) Integer quantity,
+      @PositiveOrZero Long memberPrice, @PositiveOrZero @Max(MAX_UNIT_POINTS) Long points) {
+    public LineRequest(UUID productId, Integer quantity) {
+      this(productId, quantity, null, null);
+    }
 
-  /** A service, or a product the store does not list: priced like a free sale, inside an itemised invoice. */
+    public boolean changesTerms() {
+      return memberPrice != null || points != null;
+    }
+  }
+
+  /**
+   * A service, or a product the store does not list: priced like a free sale, inside an itemised invoice. The
+   * discount and the points are the seller's own; left out, they are the partner's agreed ones.
+   */
   public record FreeLineRequest(
       @NotBlank @Size(max = 200) String name,
       @NotNull @Positive Long grossAmount,
@@ -28,7 +45,7 @@ public final class SalesDtos {
   /**
    * requestId is created once per invoice screen; a retried submit returns the first sale.
    * PRODUCTS: an itemised invoice with lines, freeLines or both (at most 50 together). FREE: grossAmount (before
-   * discount), discountPercent and points; both optional and then the partner's minimum discount and 2% points
+   * discount), discountPercent and points; both optional and then the partner's agreed discount and tier points
    * (decisions 6, 10).
    */
   public record SaleRequest(
@@ -47,6 +64,8 @@ public final class SalesDtos {
   }
 
   public static final int MAX_QUANTITY_VALUE = 1000;
+  /** Keeps points × quantity × lines far inside a long. */
+  public static final long MAX_UNIT_POINTS = 1_000_000_000L;
 
   /** Optional reason the seller gives the member. */
   public record CancelRequest(@Size(max = 300) String reason) {}
