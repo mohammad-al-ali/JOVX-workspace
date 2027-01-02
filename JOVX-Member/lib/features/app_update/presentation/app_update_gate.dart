@@ -127,6 +127,10 @@ class AppUpdatePrompt extends StatelessWidget {
   Widget build(BuildContext context) {
     final update = state.update;
     final downloading = state.stage == AppUpdateStage.downloading;
+    // While downloading, the size is under the bar, so this line names the version only.
+    final versionLine = downloading
+        ? strings.updateInstalledVersion(shortVersion(update.versionName))
+        : strings.updateVersionLine(shortVersion(update.versionName), update.megabytes);
     final actions = AppUpdateActions(
       state: state,
       strings: strings,
@@ -144,7 +148,7 @@ class AppUpdatePrompt extends StatelessWidget {
             ? AppUpdateCard(
                 icon: Icons.lock_outline,
                 title: strings.updateRequiredTitle,
-                subtitle: strings.updateVersionLine(shortVersion(update.versionName), update.megabytes),
+                subtitle: versionLine,
                 children: [
                   Text(strings.updateRequiredBody, textAlign: TextAlign.center),
                   const SizedBox(height: 14),
@@ -170,8 +174,8 @@ class AppUpdatePrompt extends StatelessWidget {
                                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                               ),
                               Text(
-                                strings.updateVersionLine(shortVersion(update.versionName), update.megabytes),
-                                style: const TextStyle(color: JovxColors.gray, fontSize: 12),
+                                versionLine,
+                                style: const TextStyle(color: JovxColors.gray, fontSize: 14),
                               ),
                             ],
                           ),

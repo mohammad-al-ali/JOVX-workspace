@@ -181,14 +181,15 @@ class AppUpdateController extends Notifier<AppUpdateState> {
       // What an earlier attempt left on the phone: the bar starts there, not at zero.
       final kept = state.progress;
       state = at(AppUpdateStage.downloading, progress: kept);
-      var shownPercent = (kept * 100).floor();
+      var shownPermille = (kept * 1000).floor();
       final path = await repository.download(
         update,
         onProgress: (value) {
-          final percent = (value * 100).floor();
-          // One state change per whole percent, not one per network chunk.
-          if (percent == shownPercent || state.stage != AppUpdateStage.downloading) return;
-          shownPercent = percent;
+          final permille = (value * 1000).floor();
+          // One state change per tenth of a percent, so the megabytes move as they arrive,
+          // not one per network chunk.
+          if (permille == shownPermille || state.stage != AppUpdateStage.downloading) return;
+          shownPermille = permille;
           state = at(AppUpdateStage.downloading, progress: value);
         },
       );

@@ -508,16 +508,13 @@
   "entryUpdateCheckFailed": "تعذر التحقق من التحديثات",
   "entryUpdateChecking": "جارٍ التحقق…",
   "entryUpdateDownloadHint": "إذا ضعف الاتصال أو انقطع، يُستكمل التنزيل من حيث توقف.",
-  "entryUpdateDownloaded": "تم تنزيل {done} من {total} ميغابايت ({percent}%)",
+  "entryUpdateDownloaded": "{done} من {total} ميغابايت",
   "@entryUpdateDownloaded": {
     "placeholders": {
       "done": {
         "type": "Object"
       },
       "total": {
-        "type": "Object"
-      },
-      "percent": {
         "type": "Object"
       }
     }

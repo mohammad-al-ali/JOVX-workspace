@@ -163,9 +163,9 @@ void main() {
     expect(state().stage, AppUpdateStage.available);
   });
 
-  test('progress changes the state once per whole percent', () async {
+  test('progress changes the state once per tenth of a percent', () async {
     repository.offer = fakeUpdate(UpdateAction.optional);
-    repository.progress = [0.001, 0.004, 0.101, 0.104, 0.109, 0.11, 0.119];
+    repository.progress = [0.001, 0.0014, 0.0019, 0.002, 0.1012, 0.1018, 0.1025];
     repository.holdDownload = Completer<void>();
     await controller().check();
 
@@ -175,7 +175,7 @@ void main() {
     });
     final running = controller().start();
     await settle();
-    expect(seen, [0, 0.101, 0.11]);
+    expect(seen, [0, 0.001, 0.002, 0.1012, 0.1025]);
 
     repository.holdDownload!.complete();
     await running;

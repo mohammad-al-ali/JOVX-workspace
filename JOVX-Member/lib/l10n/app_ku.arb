@@ -75,7 +75,7 @@
   "entryUpdateCheckFailed": "Could not check for updates",
   "entryUpdateChecking": "Checking…",
   "entryUpdateDownloadHint": "If the connection weakens or drops, the download continues from where it stopped.",
-  "entryUpdateDownloaded": "Downloaded {done} of {total} MB ({percent}%)",
+  "entryUpdateDownloaded": "{done} of {total} MB",
   "entryUpdateDownloadingTitle": "Downloading the update",
   "entryUpdateFailedInstall": "The installer could not be opened. Allow JOVX to install apps, then try again.",
   "entryUpdateFailedIntegrity": "The downloaded file was damaged and was not installed. Try again.",

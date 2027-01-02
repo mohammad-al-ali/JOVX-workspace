@@ -59,7 +59,7 @@ class AppUpdateCard extends StatelessWidget {
                       Text(
                         subtitle!,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: AdminPalette.mint, fontSize: 12),
+                        style: const TextStyle(color: AdminPalette.surface, fontSize: 16),
                       ),
                     ],
                   ],
@@ -129,20 +129,12 @@ class AppUpdateActions extends StatelessWidget {
     final theme = Theme.of(context);
     final note = theme.textTheme.bodySmall;
     final update = state.update;
-    final total = update.megabytes;
-    final done = update.megabytesAt(state.progress);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: switch (state.stage) {
         AppUpdateStage.downloading => [
-            _bar(state.progress > 0 ? state.progress : null),
-            const SizedBox(height: 10),
-            Text(
-              strings.updateDownloaded((state.progress * 100).round(), done, total),
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-            ),
+            AppUpdateProgress(update: update, progress: state.progress, strings: strings),
             const SizedBox(height: 4),
             Text(strings.updateDownloadHint, textAlign: TextAlign.center, style: note),
             if (onCancel != null) ...[
@@ -179,7 +171,11 @@ class AppUpdateActions extends StatelessWidget {
             if (_resumes) ...[
               _bar(state.progress),
               const SizedBox(height: 8),
-              Text(strings.updateKept(done, total), textAlign: TextAlign.center, style: note),
+              Text(
+                strings.updateKept(_megabytes(update, state.progress), _megabytes(update, 1)),
+                textAlign: TextAlign.center,
+                style: note,
+              ),
               const SizedBox(height: 12),
             ],
             FilledButton(
@@ -207,9 +203,59 @@ class AppUpdateActions extends StatelessWidget {
 
   /// An earlier attempt left part of the file on the phone: the next one continues after it.
   bool get _resumes => state.progress > 0 && state.progress < 1;
+}
 
-  Widget _bar(double? value) => ClipRRect(
-        borderRadius: BorderRadius.circular(AdminRadius.small),
-        child: LinearProgressIndicator(value: value, minHeight: 8),
+/// One decimal, so what has arrived and the total read alike and are seen to move.
+String _megabytes(AppUpdate update, double progress) => update.megabytesAt(progress).toStringAsFixed(1);
+
+Widget _bar(double? value) => ClipRRect(
+      borderRadius: BorderRadius.circular(AdminRadius.small),
+      child: LinearProgressIndicator(value: value, minHeight: 12),
+    );
+
+/// The running download in large figures: the percentage, the bar and the megabytes that
+/// have arrived, counting smoothly from one report to the next.
+class AppUpdateProgress extends StatelessWidget {
+  const AppUpdateProgress({super.key, required this.update, required this.progress, required this.strings});
+
+  final AppUpdate update;
+
+  /// 0..1.
+  final double progress;
+  final AppUpdateStrings strings;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween<double>(end: progress),
+        duration: const Duration(milliseconds: 400),
+        builder: (context, shown, _) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              // Left to right, so the percent sign stays after the number. The small
+              // addition keeps 29% from reading 28% through floating point.
+              '\u2066${(shown * 100 + 1e-9).floor()}%\u2069',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 40,
+                fontWeight: FontWeight.w700,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+            const SizedBox(height: 4),
+            _bar(shown > 0 ? shown : null),
+            const SizedBox(height: 10),
+            Text(
+              strings.updateDownloaded(_megabytes(update, shown), _megabytes(update, 1)),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
       );
 }

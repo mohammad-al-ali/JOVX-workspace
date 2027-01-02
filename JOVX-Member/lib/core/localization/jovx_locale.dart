@@ -78,9 +78,9 @@ class JovxEntryStrings {
   String get updateOpenInBrowser =>
       _t.entryUpdateOpenInBrowser;
   String get updateResume => _t.entryUpdateResume;
-  String updateDownloaded(int percent, int done, int total) => _t.entryUpdateDownloaded(done, total, percent);
+  String updateDownloaded(String done, String total) => _t.entryUpdateDownloaded(done, total);
   String get updateDownloadHint => _t.entryUpdateDownloadHint;
-  String updateKept(int done, int total) => _t.entryUpdateKept(done, total);
+  String updateKept(String done, String total) => _t.entryUpdateKept(done, total);
   String get updateInstallHint => _t.entryUpdateInstallHint;
   String get updateFailedNetwork => _t.entryUpdateFailedNetwork;
   String get updateFailedIntegrity => _t.entryUpdateFailedIntegrity;

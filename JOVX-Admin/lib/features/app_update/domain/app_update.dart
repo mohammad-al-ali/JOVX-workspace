@@ -42,8 +42,8 @@ final class AppUpdate {
   /// The download size, rounded up.
   int get megabytes => (sizeBytes / (1024 * 1024)).ceil();
 
-  /// How many whole megabytes [progress] (0..1) of the download are.
-  int megabytesAt(double progress) => (progress.clamp(0.0, 1.0) * sizeBytes / (1024 * 1024)).floor();
+  /// How many megabytes [progress] (0..1) of the download are.
+  double megabytesAt(double progress) => progress.clamp(0.0, 1.0) * sizeBytes / (1024 * 1024);
   bool get isRequired => action == UpdateAction.required;
 
   /// Whether [other] is the very same offer (same build, same file, same urgency).
