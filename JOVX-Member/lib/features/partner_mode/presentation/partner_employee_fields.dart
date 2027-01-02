@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_typography.dart';
+import '../../../core/localization/jovx_field_strings.dart';
 import '../../../core/localization/jovx_partner_employees_strings.dart';
+import '../../../core/validation/jovx_field_rules.dart';
 import '../../account/presentation/pin_change_fields.dart';
 import '../domain/partner_employees_repository.dart';
 
@@ -53,7 +55,7 @@ class PartnerPermissionSwitches extends StatelessWidget {
   );
 }
 
-/// The employee's new PIN, typed twice. The server alone decides whether it is too easy.
+/// The employee's new PIN, typed twice.
 class PartnerEmployeePinFields extends StatelessWidget {
   const PartnerEmployeePinFields({super.key, required this.pin, required this.confirm, required this.enabled});
 
@@ -70,7 +72,11 @@ class PartnerEmployeePinFields extends StatelessWidget {
         controller: pin,
         label: JovxPartnerEmployeesStrings.pin,
         enabled: enabled,
-        validator: (value) => value.length == 6 ? null : JovxPartnerEmployeesStrings.pinSixDigits,
+        validator: (value) => !JovxFieldRules.isPin(value)
+            ? JovxPartnerEmployeesStrings.pinSixDigits
+            : JovxFieldRules.isWeakPin(value)
+            ? JovxFieldStrings.pinTooWeak
+            : null,
       ),
       const SizedBox(height: 14),
       PinField(

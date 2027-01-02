@@ -162,6 +162,7 @@ class JovxEntryStrings {
   String get familySignInPin => _t.entryFamilySignInPin;
   String get familySignInSubmit => _t.entryFamilySignInSubmit;
   String get familySignInIncomplete => _t.entryFamilySignInIncomplete;
+  String get signInIncomplete => _t.entrySignInIncomplete;
   String get familySignInForgotPin => _t.entryFamilySignInForgotPin;
 
   String get loginNetwork => _t.entryLoginNetwork;

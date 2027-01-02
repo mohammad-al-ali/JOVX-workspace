@@ -48,9 +48,11 @@ class _PartnerCodeSheet extends StatelessWidget {
               enableSuggestions: false,
               textDirection: TextDirection.ltr,
               textInputAction: TextInputAction.done,
+              maxLength: 200,
               onSubmitted: (_) => submit(),
               decoration: InputDecoration(
                 hintText: JovxPartnerSalesStrings.codeHint,
+                counterText: '',
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(JovxRadii.md)),
               ),
             ),

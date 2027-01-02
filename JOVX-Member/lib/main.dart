@@ -18,6 +18,7 @@ import 'core/router/app_shell.dart';
 import 'core/router/customer_home_navigation.dart';
 import 'core/storage/jovx_disk_image_cache.dart';
 import 'core/design/jovx_theme.dart';
+import 'core/widgets/jovx_select_all_on_focus.dart';
 import 'features/app_update/presentation/app_update_gate.dart';
 import 'features/auth/presentation/login_screen.dart';
 import 'features/card/data/offline_card_service.dart';
@@ -155,7 +156,7 @@ class JovxApp extends StatelessWidget {
                 child: AppUpdateGate(
                   strings: JovxEntryStrings(language),
                   textDirection: jovxTextDirection,
-                  child: child ?? const SizedBox.shrink(),
+                  child: JovxSelectAllOnFocus(child: child ?? const SizedBox.shrink()),
                 ),
               ),
             ),

@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_typography.dart';
+import '../../../core/localization/jovx_field_strings.dart';
 import '../../../core/localization/jovx_l10n.dart';
 import '../../../core/localization/jovx_partner_sales_strings.dart';
 import '../../../core/utils/jovx_currency.dart';
+import '../../../core/validation/jovx_field_rules.dart';
 import '../domain/partner_sales_repository.dart';
 import 'partner_dialog_field.dart';
 import 'partner_invoice_lines.dart';
@@ -62,14 +64,17 @@ class _ProductTermsDialogState extends State<_ProductTermsDialog> {
 
   String? get _priceError {
     final price = int.tryParse(_price.text);
-    return price != null && price > _p.memberPrice
+    if (price == null) return JovxFieldStrings.required;
+    return price > _p.memberPrice
         ? JovxPartnerSalesStrings.priceAtMost(partnerMoney(_p.memberPrice))
         : null;
   }
 
   String? get _pointsError {
     final points = int.tryParse(_points.text);
-    return points != null && points < _p.points
+    if (points == null) return JovxFieldStrings.required;
+    if (points > JovxFieldRules.maxUnitPoints) return JovxFieldStrings.atMost(JovxFieldRules.maxUnitPoints);
+    return points < _p.points
         ? JovxPartnerSalesStrings.pointsAtLeast(JovxCurrency.format(_p.points))
         : null;
   }
@@ -106,6 +111,7 @@ class _ProductTermsDialogState extends State<_ProductTermsDialog> {
               fieldKey: const Key('terms-price'),
               label: JovxPartnerSalesStrings.priceAfter,
               controller: _price,
+              maxDigits: 13,
               onChanged: _priceTyped,
               error: _priceError,
             ),
@@ -114,12 +120,14 @@ class _ProductTermsDialogState extends State<_ProductTermsDialog> {
               label: JovxPartnerSalesStrings.percentLabel,
               controller: _percent,
               kind: PartnerFieldKind.decimal,
+              error: (num.tryParse(_percent.text) ?? 0) > 100 ? JovxPartnerSalesStrings.percentRange : null,
               onChanged: _percentTyped,
             ),
             PartnerDialogField(
               fieldKey: const Key('terms-points'),
               label: JovxPartnerSalesStrings.pointsField,
               controller: _points,
+              maxDigits: 10,
               onChanged: (_) => setState(() {}),
               error: _pointsError,
             ),

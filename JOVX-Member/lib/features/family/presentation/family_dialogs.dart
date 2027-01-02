@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/localization/jovx_field_strings.dart';
+import '../../../core/validation/jovx_field_rules.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/localization/jovx_family_strings.dart';
 import '../../../core/utils/jovx_digits_input.dart';
@@ -9,7 +11,11 @@ import '../../../core/widgets/jovx_sheet.dart';
 import '../domain/family_repository.dart';
 import 'family_controller.dart';
 
-final _pinPattern = RegExp(r'^[0-9]{6}$');
+String? _newPinProblem(String pin) => !JovxFieldRules.isPin(pin)
+    ? JovxFamilyStrings.pinInvalid
+    : JovxFieldRules.isWeakPin(pin)
+    ? JovxFieldStrings.pinTooWeak
+    : null;
 
 /// Opens the form that adds a family account. It stays up until the server
 /// has answered, then shows the sign-in details to hand over.
@@ -63,8 +69,12 @@ class _FamilyAddSheetState extends State<FamilyAddSheet> {
     setState(() {
       _error = '';
       _nameError = name.isEmpty ? JovxFamilyStrings.nameRequired : null;
-      _phoneError = phone.isEmpty ? JovxFamilyStrings.phoneRequired : null;
-      _pinError = _pinPattern.hasMatch(pin) ? null : JovxFamilyStrings.pinInvalid;
+      _phoneError = phone.isEmpty
+          ? JovxFamilyStrings.phoneRequired
+          : JovxFieldRules.isPhone(phone)
+          ? null
+          : JovxFieldStrings.phoneInvalid;
+      _pinError = _newPinProblem(pin);
     });
     if (_nameError != null || _phoneError != null || _pinError != null) return;
     FocusScope.of(context).unfocus();
@@ -129,7 +139,8 @@ class _FamilyAddSheetState extends State<FamilyAddSheet> {
           controller: _name,
           enabled: !_busy,
           textInputAction: TextInputAction.next,
-          decoration: InputDecoration(labelText: JovxFamilyStrings.name, errorText: _nameError),
+          maxLength: 100,
+          decoration: InputDecoration(labelText: JovxFamilyStrings.name, errorText: _nameError, counterText: ''),
         ),
         const SizedBox(height: 12),
         TextField(
@@ -288,8 +299,9 @@ class _FamilyPinDialogState extends State<FamilyPinDialog> {
   Future<void> _submit() async {
     if (_busy) return;
     final pin = _pin.text.trim();
-    if (!_pinPattern.hasMatch(pin)) {
-      setState(() => _error = JovxFamilyStrings.pinInvalid);
+    final problem = _newPinProblem(pin);
+    if (problem != null) {
+      setState(() => _error = problem);
       return;
     }
     setState(() {

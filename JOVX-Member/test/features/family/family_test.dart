@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_api_client/jovx_api_client.dart' as spring;
 import 'package:jovx_flutter_clean/core/localization/jovx_family_strings.dart';
+import 'package:jovx_flutter_clean/core/localization/jovx_field_strings.dart';
 import 'package:jovx_flutter_clean/core/network/jovx_api.dart';
 import 'package:jovx_flutter_clean/core/storage/session_store.dart';
 import 'package:jovx_flutter_clean/core/widgets/jovx_brand_panel.dart';
@@ -495,12 +496,25 @@ void main() {
       await open(tester, FamilyScreen(repository: fake));
       await tester.tap(find.byKey(const Key('family-add')));
       await tester.pumpAndSettle();
-      await fill(tester, pin: '123456');
+      await fill(tester);
       await tester.tap(find.byKey(const Key('family-add-submit')));
       await tester.pumpAndSettle();
       expect(find.text(JovxFamilyStrings.error('PIN_TOO_WEAK')), findsOneWidget);
       expect(find.text(JovxFamilyStrings.error('UNKNOWN')), findsNothing);
       expect(find.byKey(const Key('family-created-phone')), findsNothing);
+    });
+
+    testWidgets('an easy PIN or a wrong phone is said in the form and never sent', (tester) async {
+      final fake = _Fake();
+      await open(tester, FamilyScreen(repository: fake));
+      await tester.tap(find.byKey(const Key('family-add')));
+      await tester.pumpAndSettle();
+      await fill(tester, phone: '0987', pin: '123456');
+      await tester.tap(find.byKey(const Key('family-add-submit')));
+      await tester.pumpAndSettle();
+      expect(find.text(JovxFieldStrings.phoneInvalid), findsOneWidget);
+      expect(find.text(JovxFieldStrings.pinTooWeak), findsOneWidget);
+      expect(fake.created, isEmpty);
     });
 
     testWidgets('a phone the server refuses is explained under the phone field', (tester) async {

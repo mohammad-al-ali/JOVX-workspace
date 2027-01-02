@@ -1,3 +1,5 @@
+import '../../../core/validation/jovx_field_rules.dart';
+
 /// Why the server refused a PIN change or a forgotten-PIN reset.
 enum PinChangeFailure {
   currentPinIncorrect,
@@ -35,11 +37,12 @@ abstract interface class MemberPinRepository {
 }
 
 /// What is wrong with a new PIN as typed, before anything is sent.
-enum NewPinProblem { notSixDigits, mismatch, sameAsCurrent }
+enum NewPinProblem { notSixDigits, tooWeak, mismatch, sameAsCurrent }
 
 /// Early feedback for the form only: the server decides what a valid PIN is.
 NewPinProblem? checkNewPin(String pin, String confirm, {String? currentPin}) {
-  if (!RegExp(r'^\d{6}$').hasMatch(pin)) return NewPinProblem.notSixDigits;
+  if (!JovxFieldRules.isPin(pin)) return NewPinProblem.notSixDigits;
+  if (JovxFieldRules.isWeakPin(pin)) return NewPinProblem.tooWeak;
   if (pin != confirm) return NewPinProblem.mismatch;
   if (currentPin != null && currentPin == pin) return NewPinProblem.sameAsCurrent;
   return null;

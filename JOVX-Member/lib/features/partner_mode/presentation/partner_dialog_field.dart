@@ -22,6 +22,7 @@ class PartnerDialogField extends StatelessWidget {
     this.error,
     this.autofocus = false,
     this.maxLength,
+    this.maxDigits,
   });
 
   final Key fieldKey;
@@ -33,6 +34,9 @@ class PartnerDialogField extends StatelessWidget {
   final String? error;
   final bool autofocus;
   final int? maxLength;
+
+  /// The longest number taken.
+  final int? maxDigits;
 
   OutlineInputBorder _border(Color color, [double width = 1.2]) => OutlineInputBorder(
     borderRadius: BorderRadius.circular(JovxRadii.md),
@@ -66,8 +70,9 @@ class PartnerDialogField extends StatelessWidget {
                   ? TextInputType.numberWithOptions(decimal: kind == PartnerFieldKind.decimal)
                   : TextInputType.text,
               inputFormatters: [
-                if (kind == PartnerFieldKind.whole) const JovxDigitsInputFormatter(),
-                if (kind == PartnerFieldKind.decimal) const JovxDigitsInputFormatter.decimal(),
+                if (kind == PartnerFieldKind.whole) JovxDigitsInputFormatter(maxDigits: maxDigits),
+                // 100.00 is the longest percent.
+                if (kind == PartnerFieldKind.decimal) const JovxDigitsInputFormatter.decimal(maxDigits: 6),
               ],
               textDirection: number ? TextDirection.ltr : null,
               textAlign: number ? TextAlign.right : TextAlign.start,

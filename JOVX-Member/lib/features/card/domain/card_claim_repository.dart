@@ -1,9 +1,12 @@
+import '../../../core/validation/jovx_field_rules.dart';
+
 /// Why a card activation did not happen. The server's answers and the checks
 /// the form makes before asking it.
 enum CardClaimProblem {
   // Checked on the phone, before any request (the server checks again).
   unreadableCard,
   phoneMissing,
+  phoneInvalid,
   pinFormat,
   pinMismatch,
 
@@ -108,7 +111,9 @@ abstract final class CardClaimRules {
     required String pinConfirmation,
   }) {
     if (phone.trim().isEmpty) return CardClaimProblem.phoneMissing;
+    if (!JovxFieldRules.isPhone(phone)) return CardClaimProblem.phoneInvalid;
     if (!isPin(pin)) return CardClaimProblem.pinFormat;
+    if (JovxFieldRules.isWeakPin(pin)) return CardClaimProblem.weakPin;
     if (pin != pinConfirmation) return CardClaimProblem.pinMismatch;
     return null;
   }

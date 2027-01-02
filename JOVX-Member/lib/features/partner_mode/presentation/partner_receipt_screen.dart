@@ -84,7 +84,11 @@ class _PartnerReceiptScreenState extends State<PartnerReceiptScreen> with Refres
             children: [
               Text(JovxPartnerSalesStrings.cancelBody),
               const SizedBox(height: 12),
-              TextField(controller: reason, decoration: InputDecoration(labelText: JovxPartnerSalesStrings.cancelReason)),
+              TextField(
+                controller: reason,
+                maxLength: 300,
+                decoration: InputDecoration(labelText: JovxPartnerSalesStrings.cancelReason, counterText: ''),
+              ),
             ],
           ),
           actions: [

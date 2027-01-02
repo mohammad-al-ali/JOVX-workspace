@@ -7,10 +7,13 @@ import 'package:jovx_image_upload/jovx_image_upload.dart';
 import '../../../core/design/jovx_colors.dart';
 import '../../../core/design/jovx_radius.dart';
 import '../../../core/design/jovx_typography.dart';
+import '../../../core/localization/jovx_field_strings.dart';
 import '../../../core/localization/jovx_partner_catalog_strings.dart';
 import '../../../core/media/member_image_uploads.dart';
 import '../../../core/platform/native_image_picker.dart';
+import '../../../core/network/jovx_api.dart';
 import '../../../core/utils/jovx_digits_input.dart';
+import '../../../core/validation/jovx_field_rules.dart';
 import '../../../core/utils/jovx_currency.dart';
 import '../../../core/widgets/jovx_cached_network_image.dart';
 import '../../../core/widgets/jovx_error_state.dart';
@@ -69,6 +72,9 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
 
   PartnerProductQuote? _quote;
   bool _quoteFailed = false;
+
+  /// The server refused the typed member price while the form was still being filled.
+  String? _memberPriceRefused;
   Timer? _quoteTimer;
   int _quoteSeq = 0;
 
@@ -94,7 +100,7 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
 
   Future<void> _askQuote() async {
     final price = _int(_price);
-    if (price == null || price <= 0) {
+    if (price == null || price <= 0 || price > JovxFieldRules.maxAmount) {
       if (mounted) setState(() => _quote = null);
       return;
     }
@@ -109,6 +115,7 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
         setState(() {
           _quote = q;
           _quoteFailed = false;
+          _memberPriceRefused = null;
           _minPoints = q.minimumPoints;
           if (!_pointsEdited) {
             _autoPoints = '${q.minimumPoints}';
@@ -116,10 +123,13 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
           }
         });
       }
-    } catch (_) {
-      // A refused member price or points shows at save time; the preview only says it could not compute.
+    } catch (error) {
+      // A refused member price is said on its field at once; anything else shows at save time.
       if (mounted && seq == _quoteSeq) {
         setState(() {
+          _memberPriceRefused = error is JovxApiException && error.code == 'MEMBER_PRICE_BELOW_MINIMUM_DISCOUNT'
+              ? partnerCatalogErrorText(error)
+              : null;
           _quote = null;
           _quoteFailed = true;
           _minPoints = null;
@@ -149,6 +159,23 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
 
   int? _int(TextEditingController c) => int.tryParse(c.text.trim());
 
+  String? get _priceError {
+    final price = _int(_price) ?? 0;
+    if (price > JovxFieldRules.maxAmount) return JovxFieldStrings.atMost(JovxFieldRules.maxAmount);
+    return price <= 0 ? JovxPartnerCatalogStrings.priceInvalid : null;
+  }
+
+  /// Empty means the server's own member price.
+  String? get _memberPriceError {
+    final typed = _int(_memberPrice), price = _int(_price) ?? 0;
+    if (typed == null) return null;
+    return price > 0 && typed > price ? JovxPartnerCatalogStrings.memberPriceAbovePrice : _memberPriceRefused;
+  }
+
+  String? get _stockError => _tracked && (_int(_stock) ?? 0) > JovxFieldRules.maxStock
+      ? JovxFieldStrings.atMost(JovxFieldRules.maxStock)
+      : null;
+
   /// The points are required: filled by the server's minimum, never below it.
   String? get _pointsError {
     final typed = _int(_points);
@@ -166,7 +193,9 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
   bool get _complete =>
       _name.text.trim().isNotEmpty &&
       _category.isNotEmpty &&
-      (_int(_price) ?? 0) > 0 &&
+      _priceError == null &&
+      _memberPriceError == null &&
+      _stockError == null &&
       _pointsError == null;
 
   Future<void> _submit() async {
@@ -279,17 +308,25 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
     helperText: helper,
     helperMaxLines: 2,
     errorText: error,
+    errorMaxLines: 2,
     filled: true,
     fillColor: Colors.white,
     border: OutlineInputBorder(borderRadius: BorderRadius.circular(JovxRadii.md)),
   );
 
-  Widget _number(Key key, TextEditingController c, String label, {String? helper, String? error}) => TextField(
+  Widget _number(
+    Key key,
+    TextEditingController c,
+    String label, {
+    String? helper,
+    String? error,
+    int maxDigits = 13,
+  }) => TextField(
     key: key,
     controller: c,
     enabled: !_busy,
     keyboardType: TextInputType.number,
-    inputFormatters: [const JovxDigitsInputFormatter()],
+    inputFormatters: [JovxDigitsInputFormatter(maxDigits: maxDigits)],
     textDirection: TextDirection.ltr,
     decoration: _deco(label, helper: helper, error: error),
   );
@@ -456,7 +493,7 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
                   const Key('product-price'),
                   _price,
                   JovxPartnerCatalogStrings.price,
-                  error: _checked && (price ?? 0) <= 0 ? JovxPartnerCatalogStrings.priceInvalid : null,
+                  error: _checked || (price ?? 0) > 0 ? _priceError : null,
                 ),
                 const SizedBox(height: 10),
                 Text(
@@ -471,6 +508,7 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
                   helper: product == null
                       ? JovxPartnerCatalogStrings.customMemberPriceHelp
                       : JovxPartnerCatalogStrings.currentMemberPrice(JovxCurrency.format(product.memberPrice)),
+                  error: _memberPriceError,
                 ),
                 const SizedBox(height: 14),
                 _number(
@@ -501,7 +539,13 @@ class _PartnerProductFormScreenState extends State<PartnerProductFormScreen> {
                   onChanged: _busy ? null : (v) => setState(() => _tracked = v),
                 ),
                 if (_tracked) ...[
-                  _number(const Key('product-stock'), _stock, JovxPartnerCatalogStrings.quantity),
+                  _number(
+                    const Key('product-stock'),
+                    _stock,
+                    JovxPartnerCatalogStrings.quantity,
+                    error: _stockError,
+                    maxDigits: 7,
+                  ),
                   const SizedBox(height: 14),
                 ],
                 PartnerProductPreview(

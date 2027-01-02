@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jovx_flutter_clean/core/localization/jovx_field_strings.dart';
+import 'package:jovx_flutter_clean/core/validation/jovx_field_rules.dart';
 import 'package:jovx_flutter_clean/core/localization/jovx_partner_sales_strings.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/domain/partner_sales_repository.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_invoice_screen.dart';
@@ -213,6 +215,21 @@ void main() {
     await tap(tester, const Key('confirm-sale'));
     final line = (repo.sold.single['freeLines']! as List<PartnerFreeLine>).single;
     expect(line.points, isNull, reason: 'untouched points are the server\'s to count');
+  });
+
+  testWidgets('a free amount that is missing or far too large is said on its field', (tester) async {
+    await open(tester);
+    await tap(tester, const Key('free-add'));
+    await tap(tester, const Key('free-add-confirm'));
+    expect(find.text(JovxFieldStrings.required), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('free-gross')), '4134123412341');
+    await tester.pumpAndSettle();
+    expect(find.text(JovxFieldStrings.atMost(JovxFieldRules.maxAmount)), findsOneWidget);
+    expect(tester.widget<TextField>(find.byKey(const Key('free-points'))).controller!.text, isEmpty);
+    expect(tester.widget<FilledButton>(find.byKey(const Key('free-add-confirm'))).onPressed, isNotNull);
+    await tap(tester, const Key('free-add-confirm'));
+    expect(find.byKey(const Key('free-gross')), findsOneWidget, reason: 'the form stays open');
   });
 
   testWidgets('points the seller typed stay when the amount changes', (tester) async {

@@ -1,4 +1,6 @@
+import '../../../core/localization/jovx_field_strings.dart';
 import '../../../core/localization/jovx_l10n.dart';
+import '../../../core/validation/jovx_field_rules.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/design/jovx_colors.dart';
@@ -117,7 +119,8 @@ class _PartnerEmployeeFormScreenState extends State<PartnerEmployeeFormScreen> {
                     helperText: JovxPartnerEmployeesStrings.phoneHelp,
                     border: OutlineInputBorder(),
                   ),
-                  validator: _required,
+                  validator: (value) =>
+                      _required(value) ?? (JovxFieldRules.isPhone(value!) ? null : JovxFieldStrings.phoneInvalid),
                 ),
                 const SizedBox(height: 14),
                 PartnerEmployeePinFields(pin: _pin, confirm: _confirm, enabled: !_busy),

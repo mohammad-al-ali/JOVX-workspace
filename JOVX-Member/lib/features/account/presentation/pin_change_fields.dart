@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/localization/jovx_field_strings.dart';
 import '../../../core/localization/jovx_security_strings.dart';
 import '../../../core/utils/jovx_digits_input.dart';
 import '../domain/member_pin_repository.dart';
@@ -51,6 +52,7 @@ class PinField extends StatelessWidget {
 
 String newPinProblemText(NewPinProblem problem) => switch (problem) {
       NewPinProblem.notSixDigits => JovxSecurityStrings.pinSixDigits,
+      NewPinProblem.tooWeak => JovxFieldStrings.pinTooWeak,
       NewPinProblem.mismatch => JovxSecurityStrings.pinMismatch,
       NewPinProblem.sameAsCurrent => JovxSecurityStrings.pinSameAsCurrent,
     };

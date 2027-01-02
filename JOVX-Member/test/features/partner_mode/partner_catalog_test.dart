@@ -473,9 +473,7 @@ void main() {
       expect(repo.created.single.$2.points, 900);
     });
 
-    testWidgets('a refusal stays in the form with the Arabic reason', (tester) async {
-      final repo = await open(tester, _FakeCatalog());
-      repo.refuse = JovxApiException('MEMBER_PRICE_BELOW_MINIMUM_DISCOUNT', status: 400);
+    Future<void> newProduct(WidgetTester tester, {required String price, String memberPrice = ''}) async {
       await tester.tap(find.byKey(const Key('product-add')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('product-name')), 'برغر');
@@ -483,12 +481,40 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('ألبسة').last);
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('product-price')), '1000');
-      await tester.enterText(find.byKey(const Key('product-member-price')), '999');
+      await tester.enterText(find.byKey(const Key('product-price')), price);
+      await tester.enterText(find.byKey(const Key('product-member-price')), memberPrice);
+      // The preview is asked a moment after the typing stops.
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a refusal at saving stays in the form with the Arabic reason', (tester) async {
+      final repo = await open(tester, _FakeCatalog());
+      await newProduct(tester, price: '1000');
+      repo.refuse = JovxApiException('MEMBER_PRICE_BELOW_MINIMUM_DISCOUNT', status: 400);
       await tester.tap(find.byKey(const Key('product-save')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('product-error')), findsOneWidget);
       expect(find.text(JovxPartnerCatalogStrings.errors['MEMBER_PRICE_BELOW_MINIMUM_DISCOUNT']!), findsOneWidget);
+    });
+
+    testWidgets('a member price the preview refuses is said on its field and nothing is saved', (tester) async {
+      final repo = await open(tester, _FakeCatalog());
+      repo.refuse = JovxApiException('MEMBER_PRICE_BELOW_MINIMUM_DISCOUNT', status: 400);
+      await newProduct(tester, price: '1000', memberPrice: '999');
+      expect(find.text(JovxPartnerCatalogStrings.errors['MEMBER_PRICE_BELOW_MINIMUM_DISCOUNT']!), findsOneWidget);
+      await tester.tap(find.byKey(const Key('product-save')));
+      await tester.pumpAndSettle();
+      expect(repo.created, isEmpty);
+    });
+
+    testWidgets('a member price above the price is refused by the form itself', (tester) async {
+      final repo = await open(tester, _FakeCatalog());
+      await newProduct(tester, price: '1000', memberPrice: '1200');
+      expect(find.text(JovxPartnerCatalogStrings.memberPriceAbovePrice), findsOneWidget);
+      await tester.tap(find.byKey(const Key('product-save')));
+      await tester.pumpAndSettle();
+      expect(repo.created, isEmpty);
     });
 
     testWidgets('stock is edited without the review warning, and delete asks first', (tester) async {
