@@ -114,7 +114,9 @@ public class SaleService {
       if (r.kind() == SaleKind.FREE) seller.require(FREE);
       else {
         if (hasProducts || !hasFreeLines) seller.require(SELL);
-        if (hasFreeLines) seller.require(FREE);
+        // Setting a price is the free sale's right, whether on a service or on a product.
+        if (hasFreeLines || hasProducts && r.lines().stream().anyMatch(LineRequest::changesTerms))
+          seller.require(FREE);
       }
       if (r.kind() == SaleKind.FREE && hasFreeLines) throw fail(Kind.INVALID, "INVALID_SALE_LINES");
       String digest = digest(r);
@@ -183,11 +185,11 @@ public class SaleService {
   private List<SaleLine> productLines(List<LineRequest> requested, UUID storeId, PartnerTier tier,
       List<StockWarning> warnings) {
     if (requested == null || requested.isEmpty() || requested.size() > MAX_LINES) throw fail(Kind.INVALID, "INVALID_SALE_LINES");
-    var quantities = new LinkedHashMap<UUID, Integer>();
+    var asked = new LinkedHashMap<UUID, LineRequest>();
     for (var l : requested)
-      if (quantities.putIfAbsent(l.productId(), l.quantity()) != null) throw fail(Kind.INVALID, "INVALID_SALE_LINES");
+      if (asked.putIfAbsent(l.productId(), l) != null) throw fail(Kind.INVALID, "INVALID_SALE_LINES");
     var locked = new HashMap<UUID, SellableProduct>();
-    for (var id : new TreeSet<>(quantities.keySet())) {
+    for (var id : new TreeSet<>(asked.keySet())) {
       var p = products.lockForSale(id, tier).filter(x -> x.storeId().equals(storeId))
           .orElseThrow(() -> fail(Kind.NOT_FOUND, "PRODUCT_NOT_FOUND"));
       if (!p.sellable()) throw fail(Kind.CONFLICT, "PRODUCT_NOT_AVAILABLE");
@@ -196,12 +198,17 @@ public class SaleService {
     }
     var lines = new ArrayList<SaleLine>();
     int no = 1;
-    for (var e : quantities.entrySet()) {
-      var p = locked.get(e.getKey());
-      lines.add(new SaleLine(no++, p.id(), p.name(), p.priceAmount(), p.memberPrice(), p.points(), e.getValue()));
+    for (var l : asked.values()) {
+      var p = locked.get(l.productId());
+      // The member was shown the product's price and points: the seller may give more, never less.
+      long memberPrice = l.memberPrice() == null ? p.memberPrice() : l.memberPrice();
+      if (memberPrice > p.memberPrice()) throw fail(Kind.INVALID, "DISCOUNT_BELOW_MINIMUM");
+      long points = l.points() == null ? p.points() : l.points();
+      if (points < p.points()) throw fail(Kind.INVALID, "POINTS_BELOW_MINIMUM");
+      lines.add(new SaleLine(no++, p.id(), p.name(), p.priceAmount(), memberPrice, points, l.quantity()));
       // In the order of the request, not of the locks.
-      if (p.stock() != null && p.stock() < e.getValue())
-        warnings.add(new StockWarning(p.id(), p.name(), e.getValue(), p.stock()));
+      if (p.stock() != null && p.stock() < l.quantity())
+        warnings.add(new StockWarning(p.id(), p.name(), l.quantity(), p.stock()));
     }
     if (lines.stream().mapToLong(SaleLine::gross).sum() > MAX_AMOUNT) throw fail(Kind.INVALID, "INVALID_AMOUNT");
     return lines;
@@ -209,18 +216,18 @@ public class SaleService {
 
   private record FreePrice(long gross, BigDecimal percent, long net, long points) {}
 
-  /** One amount without a product: the partner's minimum discount and tier points, or more. */
+  /**
+   * One amount without a product. What the seller leaves out is the partner's agreed discount and tier points; what
+   * the seller types is taken as typed, lower or higher (owner decision 2027-01-01, replacing the earlier minimums).
+   */
   private static FreePrice freePrice(Long grossAmount, BigDecimal discountPercent, Long points, PartnerRef partner) {
-    var minimum = partner.minimumDiscountPercent();
     long gross = grossAmount == null ? 0 : grossAmount;
     if (gross <= 0 || gross > MAX_AMOUNT) throw fail(Kind.INVALID, "INVALID_AMOUNT");
-    var percent = discountPercent == null ? minimum : discountPercent.stripTrailingZeros();
+    var percent = discountPercent == null ? partner.minimumDiscountPercent() : discountPercent.stripTrailingZeros();
     if (percent.scale() < 0) percent = percent.setScale(0);
-    if (!Rules.validDiscount(percent, minimum)) throw fail(Kind.INVALID, "DISCOUNT_BELOW_MINIMUM");
-    // The tier raises the minimum; null means exactly that minimum (owner decision 2026-12-01).
-    long minimumPoints = partner.tier().minimumPoints(gross);
-    long given = points == null ? minimumPoints : points;
-    if (given < minimumPoints) throw fail(Kind.INVALID, "POINTS_BELOW_MINIMUM");
+    if (!Rules.validDiscount(percent)) throw fail(Kind.INVALID, "INVALID_AMOUNT");
+    long given = points == null ? partner.tier().minimumPoints(gross) : points;
+    if (given < 0 || given > MAX_AMOUNT) throw fail(Kind.INVALID, "INVALID_AMOUNT");
     return new FreePrice(gross, percent, gross - Rules.discount(gross, percent), given);
   }
 
@@ -249,7 +256,10 @@ public class SaleService {
     if (r.kind() == SaleKind.PRODUCTS) {
       if (r.lines() != null)
         r.lines().stream().sorted(Comparator.comparing(LineRequest::productId))
-            .forEach(l -> text.append('|').append(l.productId()).append(':').append(l.quantity()));
+            .forEach(l -> {
+              text.append('|').append(l.productId()).append(':').append(l.quantity());
+              if (l.changesTerms()) text.append(':').append(l.memberPrice()).append(':').append(l.points());
+            });
     } else
       text.append('|').append(r.grossAmount()).append('|')
           .append(r.discountPercent() == null ? "" : r.discountPercent().stripTrailingZeros().toPlainString())

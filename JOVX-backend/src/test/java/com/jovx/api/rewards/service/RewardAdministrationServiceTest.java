@@ -235,7 +235,7 @@ class RewardAdministrationServiceTest extends RewardsFixture {
 
     assertEquals("طلب العضو", views.member(stored(r.id())).cancelReason());
     assertNull(views.member(stored(other.id())).cancelReason());
-    verify(notifier).notify(eq(member), eq(Notifier.REWARD_CANCELLED), any(), contains("«سماعة»"), any(), any());
+    verify(notifier).notify(eq(member), eq(Notifier.REWARD_CANCELLED), any(), contains("لقد عادت 500 نقطة إلى رصيدك."), any(), any());
   }
 
   @Test

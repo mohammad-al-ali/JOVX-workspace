@@ -25,36 +25,33 @@ class MembershipNotices {
     return DAY.format(at.atZone(DAMASCUS));
   }
 
-  void sold(UUID member, String plan, Instant expires, Instant now) {
+  void sold(UUID member, Instant now) {
     notifier.notify(member, Notifier.MEMBERSHIP_RENEWED, "أهلًا بك في JOVX",
-        "عضويتك «" + plan + "» فعّالة حتى " + day(expires) + ".", Map.of(), now);
+        "لقد بدأت عضويتك.", Map.of(), now);
   }
 
-  void renewed(UUID member, String plan, Instant expires, Instant now) {
-    notifier.notify(member, Notifier.MEMBERSHIP_RENEWED, "جُدّدت عضويتك",
-        "عضويتك «" + plan + "» فعّالة الآن حتى " + day(expires) + ".", Map.of(), now);
+  void renewed(UUID member, Instant expires, Instant now) {
+    notifier.notify(member, Notifier.MEMBERSHIP_RENEWED, "تم تجديد عضويتك",
+        "عضويتك مستمرة حتى " + day(expires) + ".", Map.of(), now);
   }
 
   /** Says nothing about the phone: the server knows nothing about it. */
   void offlineDeviceEnrolled(UUID account, Instant now) {
-    notifier.notify(account, Notifier.OFFLINE_DEVICE_ENROLLED, "فُعّل رمز بطاقتك على هاتف جديد",
-        "صار هذا الهاتف يعرض رمز بطاقتك دون اتصال. إن لم تكن أنت من فعل ذلك فسجّل الدخول من هاتفك من جديد ليتوقف"
-            + " ذلك الهاتف فورًا، ثم تواصل مع JOVX لتغيير رقمك السري.",
+    notifier.notify(account, Notifier.OFFLINE_DEVICE_ENROLLED, "بطاقتك على هاتف جديد",
+        "إذا لم تكن أنت، سجّل الدخول من هاتفك فورًا وتواصل معنا.",
         Map.of(), now);
   }
 
   /** Neither the removed person nor the staff reason is named: the first is erased, the second is internal. */
   void familyAccountRemovedByStaff(UUID holder, Instant now) {
-    notifier.notify(holder, Notifier.FAMILY_ACCOUNT_REMOVED, "أُزيل حساب عائلي من عضويتك",
-        "أزالت إدارة JOVX حسابًا عائليًا من عضويتك، وأصبحت خانته متاحة من جديد.", Map.of(), now);
+    notifier.notify(holder, Notifier.FAMILY_ACCOUNT_REMOVED, "حذف حساب عائلي",
+        "حذفت الإدارة حسابًا من عائلتك. يمكنك إضافة شخص آخر.", Map.of(), now);
   }
 
   /** False when nothing was raised (the kind is switched off). */
-  boolean expiring(UUID member, Instant expires, boolean today, Instant now) {
+  boolean expiring(UUID member, boolean today, Instant now) {
     return notifier.notify(member, Notifier.MEMBERSHIP_EXPIRING,
-        today ? "تنتهي عضويتك اليوم" : "تنتهي عضويتك بعد 7 أيام",
-        (today ? "تنتهي عضويتك اليوم " : "تنتهي عضويتك في ") + day(expires)
-            + ". جدّدها لدى JOVX لتبقى الخصومات والنقاط.",
-        Map.of(), now);
+        today ? "عضويتك تنتهي اليوم" : "عضويتك تنتهي بعد 7 أيام",
+        "جدّد عضويتك لتستمر خصوماتك.", Map.of(), now);
   }
 }

@@ -77,7 +77,7 @@ class MemberRatingServiceTest {
     order.verify(repository).insert(argThat(r -> r.stars() == 2 && r.visible() && r.account().equals(member)
         && service_.equals(r.reasonId()) && r.createdAt().equals(NOW)));
     order.verify(notifier).notify(eq(owner), eq(Notifier.PARTNER_RATED), eq("تقييم جديد"),
-        eq("قيّم أحد الأعضاء متجرك بـ 2 من 5 نجوم."), argThat(d -> d.get("stars").equals("2")
+        eq("لقد حصل متجرك على 2 من 5 نجوم."), argThat(d -> d.get("stars").equals("2")
             && d.get("partnerId").equals(partner.toString())), eq(NOW));
     assertEquals(2, view.stars());
     assertEquals("سوء الخدمة", view.reasonLabel());
@@ -179,7 +179,7 @@ class MemberRatingServiceTest {
     when(repository.lockOwn(partner, member)).thenReturn(Optional.empty(), Optional.of(other));
     service.rate(member, session, "MEMBER", partner, new RateRequest(2, service_));
     verify(repository).update(other.edited(2, service_, NOW));
-    verify(notifier).notify(eq(owner), eq(Notifier.PARTNER_RATED), eq("تعديل تقييم"), anyString(), any(), eq(NOW));
+    verify(notifier).notify(eq(owner), eq(Notifier.PARTNER_RATED), eq("تم تعديل تقييم"), anyString(), any(), eq(NOW));
   }
 
   @Test
@@ -191,7 +191,7 @@ class MemberRatingServiceTest {
 
     verify(repository).update(stored.edited(3, service_, NOW));
     verify(repository, never()).insert(any());
-    verify(notifier).notify(eq(owner), eq(Notifier.PARTNER_RATED), eq("تعديل تقييم"), anyString(), any(), eq(NOW));
+    verify(notifier).notify(eq(owner), eq(Notifier.PARTNER_RATED), eq("تم تعديل تقييم"), anyString(), any(), eq(NOW));
     assertEquals(EARLIER, view.createdAt());
     assertEquals(NOW, view.updatedAt());
   }

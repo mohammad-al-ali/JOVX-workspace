@@ -89,12 +89,12 @@ public class ProductReviewService {
       var store = partners.store(product.storeId()).orElse(null);
       var partner = partners.byId(product.partnerId()).orElseThrow();
       String title = switch (status) {
-        case APPROVED -> "قُبل منتجك";
-        case REJECTED -> "رُفض منتجك";
-        default -> "أُخفي منتجك";
+        case APPROVED -> "تم قبول منتجك";
+        case REJECTED -> "تم رفض منتجك";
+        default -> "تم إخفاء منتجك";
       };
       String body = "«" + product.name() + "»" + (status == ReviewStatus.APPROVED
-          ? " ظاهر الآن للأعضاء." : ". السبب: " + clean);
+          ? " يظهر الآن للأعضاء." : ". السبب: " + clean);
       partners.ownerAccount(product.partnerId()).ifPresent(owner -> notifier.notify(owner, Notifier.PRODUCT_REVIEWED,
           title, body, java.util.Map.of("productId", productId.toString()), now));
       return catalog.view(repository.product(productId).orElseThrow(), store, partner);

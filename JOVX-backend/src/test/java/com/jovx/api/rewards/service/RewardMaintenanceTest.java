@@ -41,7 +41,7 @@ class RewardMaintenanceTest extends RewardsFixture {
     assertEquals(Status.EXPIRED, kept.status());
     assertEquals(r.expiresAt(), kept.expiredAt());
     assertEquals(3, stored(product).stock());
-    verify(notifier).notify(eq(member), eq(Notifier.REWARD_EXPIRED), any(), contains("ولا تُعاد النقاط"),
+    verify(notifier).notify(eq(member), eq(Notifier.REWARD_EXPIRED), any(), contains("ولن تعود النقاط إلى رصيدك."),
         eq(Map.of("reservationId", r.id().toString())), eq(r.expiresAt()));
     assertEquals(0, expiry.run(), "a second run finds nothing");
     verify(notifier, times(1)).notify(any(), eq(Notifier.REWARD_EXPIRED), any(), any(), any(), any());
@@ -101,7 +101,7 @@ class RewardMaintenanceTest extends RewardsFixture {
     assertEquals(0, reminders.run(), "the 14th in Damascus: four days before");
     clock.now = Instant.parse("2026-12-14T21:00:00Z");
     assertEquals(1, reminders.run());
-    verify(notifier).notify(eq(member), eq(Notifier.REWARD_REMINDER), any(), contains("2026-12-18"),
+    verify(notifier).notify(eq(member), eq(Notifier.REWARD_REMINDER), any(), contains("2026/12/18"),
         eq(Map.of("reservationId", r.id().toString())), eq(clock.now));
     clock.now = Instant.parse("2026-12-17T10:00:00Z");
     assertEquals(0, reminders.run());

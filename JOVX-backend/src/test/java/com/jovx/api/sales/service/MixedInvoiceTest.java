@@ -101,6 +101,65 @@ class MixedInvoiceTest {
     verify(carts).clear(holder, storeId);
   }
 
+  /** Owner request 2027-01-01: the seller may change a product's price and points on the invoice. */
+  @Test
+  @SuppressWarnings("unchecked")
+  void aProductCanBeSoldForLessOrWithMorePoints() {
+    var id = product();
+
+    sales.sell(seller, session, "PARTNER", invoice(List.of(new LineRequest(id, 2, 8_000L, 500L))));
+
+    ArgumentCaptor<List<SaleLine>> lines = ArgumentCaptor.forClass(List.class);
+    var sale = ArgumentCaptor.forClass(Sale.class);
+    verify(repository).insertSale(sale.capture(), lines.capture());
+    assertEquals(10_000, lines.getValue().getFirst().unitPrice(), "the product's own price stays on the receipt");
+    assertEquals(16_000, sale.getValue().netAmount());
+    assertEquals(4_000, sale.getValue().discountAmount());
+    assertEquals(1_000, sale.getValue().points());
+    verify(wallets).debitSalePoints(eq(partnerId), eq(1_000L), any(), eq(seller), eq(NOW));
+  }
+
+  @Test
+  void aProductNeverGivesLessThanTheMemberWasShown() {
+    var id = product();
+
+    var price = assertThrows(DomainException.class, () -> sales.sell(seller, session, "PARTNER",
+        invoice(List.of(new LineRequest(id, 1, 9_001L, null)))));
+    var points = assertThrows(DomainException.class, () -> sales.sell(seller, session, "PARTNER",
+        invoice(List.of(new LineRequest(id, 1, null, 199L)))));
+
+    assertEquals("DISCOUNT_BELOW_MINIMUM", price.code());
+    assertEquals("POINTS_BELOW_MINIMUM", points.code());
+    verify(repository, never()).insertSale(any(), any());
+  }
+
+  @Test
+  void changingAProductsPriceNeedsTheFreeSaleRight() {
+    var id = product();
+    var partner = new PartnerRef(partnerId, "ACTIVE", "متجر", BigDecimal.TEN, PartnerTier.REGULAR, null);
+    var store = new StoreRef(storeId, partnerId, "متجر", "ACTIVE");
+    when(sellers.of(seller, session, "PARTNER")).thenReturn(
+        new Sellers.Seller(seller, partner, false, Map.of(storeId, store), Set.of(Sellers.SCAN, Sellers.SELL)));
+
+    assertThrows(DomainException.class, () -> sales.sell(seller, session, "PARTNER",
+        invoice(List.of(new LineRequest(id, 1, 8_000L, null)))));
+    verify(repository, never()).insertSale(any(), any());
+
+    sales.sell(seller, session, "PARTNER", invoice(List.of(new LineRequest(id, 1))));
+    verify(repository).insertSale(any(), any());
+  }
+
+  @Test
+  void aRetryWithAnotherPriceIsAnotherRequest() {
+    var id = product();
+    var request = UUID.randomUUID();
+    var plain = new SaleRequest(request, scan.id(), SaleKind.PRODUCTS, List.of(new LineRequest(id, 1)), null, null, null);
+    var cheaper = new SaleRequest(request, scan.id(), SaleKind.PRODUCTS,
+        List.of(new LineRequest(id, 1, 8_000L, null)), null, null, null);
+
+    assertNotEquals(SaleService.digest(plain), SaleService.digest(cheaper));
+  }
+
   @Test
   void aServiceAloneNeedsNoProductAndTouchesNoStock() {
     sales.sell(seller, session, "PARTNER", invoice(null, new FreeLineRequest("تركيب", 50_000L, null, null)));
@@ -109,15 +168,27 @@ class MixedInvoiceTest {
     verifyNoInteractions(products);
   }
 
+  /** Owner decision 2027-01-01: on a service the seller's own discount and points are taken as typed. */
   @Test
-  void aFreeLineKeepsThePartnersMinimums() {
-    var lowDiscount = assertThrows(DomainException.class, () -> sales.sell(seller, session, "PARTNER",
-        invoice(null, new FreeLineRequest("تركيب", 50_000L, BigDecimal.ONE, null))));
-    var lowPoints = assertThrows(DomainException.class, () -> sales.sell(seller, session, "PARTNER",
-        invoice(null, new FreeLineRequest("تركيب", 50_000L, null, 999L))));
+  void aFreeLineTakesWhatTheSellerTyped() {
+    sales.sell(seller, session, "PARTNER",
+        invoice(null, new FreeLineRequest("تركيب", 50_000L, BigDecimal.ZERO, 0L)));
 
-    assertEquals("DISCOUNT_BELOW_MINIMUM", lowDiscount.code());
-    assertEquals("POINTS_BELOW_MINIMUM", lowPoints.code());
+    var sale = ArgumentCaptor.forClass(Sale.class);
+    verify(repository).insertSale(sale.capture(), any());
+    assertEquals(50_000, sale.getValue().netAmount(), "below the partner's 10%");
+    assertEquals(0, sale.getValue().points(), "below the 2% of the tier");
+  }
+
+  @Test
+  void aFreeLineStillNeedsAPossiblePrice() {
+    var discount = assertThrows(DomainException.class, () -> sales.sell(seller, session, "PARTNER",
+        invoice(null, new FreeLineRequest("تركيب", 50_000L, new BigDecimal("100.5"), null))));
+    var points = assertThrows(DomainException.class, () -> sales.sell(seller, session, "PARTNER",
+        invoice(null, new FreeLineRequest("تركيب", 50_000L, null, Long.MAX_VALUE))));
+
+    assertEquals("INVALID_AMOUNT", discount.code());
+    assertEquals("INVALID_AMOUNT", points.code(), "two such lines would overflow the total");
     verify(repository, never()).insertSale(any(), any());
     verifyNoInteractions(carts);
   }
