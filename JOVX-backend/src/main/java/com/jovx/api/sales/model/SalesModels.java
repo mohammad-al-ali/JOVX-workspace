@@ -114,9 +114,9 @@ public final class SalesModels {
       return halfUp(BigDecimal.valueOf(gross).multiply(percent).divide(BigDecimal.valueOf(100)));
     }
 
-    /** The seller may raise the partner's minimum discount, never lower it, and never past 100%. */
-    public static boolean validDiscount(BigDecimal percent, BigDecimal minimum) {
-      return percent.scale() <= 2 && percent.compareTo(minimum) >= 0 && percent.compareTo(BigDecimal.valueOf(100)) <= 0;
+    /** From nothing to the whole price, with two decimals at most. */
+    public static boolean validDiscount(BigDecimal percent) {
+      return percent.scale() <= 2 && percent.signum() >= 0 && percent.compareTo(BigDecimal.valueOf(100)) <= 0;
     }
 
     /** Start of the Damascus day {@code days - 1} days before today, so days=1 means "today". */

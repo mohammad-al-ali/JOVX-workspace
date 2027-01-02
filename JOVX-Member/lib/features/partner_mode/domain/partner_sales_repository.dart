@@ -13,13 +13,15 @@ abstract interface class PartnerSalesRepository {
   /// The store's approved, shown products at the member price.
   Future<List<PartnerSellableProduct>> products(String storeId);
 
-  /// Sells one invoice: store products ([quantities] by product id), free lines, or both.
+  /// Sells one invoice: store products ([quantities] by product id, and [terms] where the
+  /// seller changed them), free lines, or both.
   /// [requestId] is created once per invoice: sending the same one again returns the first
   /// sale instead of selling twice.
   Future<PartnerSaleItem> sellInvoice({
     required String requestId,
     required String scanId,
     required Map<String, int> quantities,
+    Map<String, PartnerProductTerms> terms = const {},
     List<PartnerFreeLine> freeLines = const [],
   });
 
@@ -46,6 +48,7 @@ final class PartnerSellContext {
     required this.canScan,
     required this.canSellProducts,
     required this.canSellFree,
+    this.pointsPercent,
   });
   final String partnerName;
   final bool partnerActive;
@@ -55,7 +58,14 @@ final class PartnerSellContext {
   final bool canSellProducts;
   final bool canSellFree;
 
-  List<PartnerSellStore> get activeStores => [for (final s in stores) if (s.active) s];
+  /// The points agreed with the partner, as a percent of the price before discount. Null
+  /// from a server that does not say.
+  final num? pointsPercent;
+
+  List<PartnerSellStore> get activeStores => [
+    for (final s in stores)
+      if (s.active) s,
+  ];
 }
 
 final class PartnerMemberScan {
@@ -92,13 +102,21 @@ final class PartnerCartLine {
 }
 
 /// A service, or a product the store does not list. A null [discountPercent] or [points]
-/// means the server's minimum.
+/// means what the partner agreed with the administration, as the server counts it.
 final class PartnerFreeLine {
   const PartnerFreeLine({required this.name, required this.gross, this.discountPercent, this.points});
   final String name;
   final int gross;
   final num? discountPercent;
   final int? points;
+}
+
+/// What the seller gives this buyer on one piece of a product, instead of its own price and
+/// points. The server takes a lower price or more points, never less for the member.
+final class PartnerProductTerms {
+  const PartnerProductTerms({required this.memberPrice, required this.points});
+  final int memberPrice;
+  final int points;
 }
 
 final class PartnerSellableProduct {

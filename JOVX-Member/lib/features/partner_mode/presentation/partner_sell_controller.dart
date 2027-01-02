@@ -119,6 +119,7 @@ class PartnerInvoiceController extends ChangeNotifier {
     required this.scan,
     required this.canSellProducts,
     required this.canSellFree,
+    this.pointsPercent,
   });
 
   static const _maxQuantity = 1000;
@@ -131,6 +132,7 @@ class PartnerInvoiceController extends ChangeNotifier {
   final PartnerMemberScan scan;
   final bool canSellProducts;
   final bool canSellFree;
+  final num? pointsPercent;
 
   /// Created once: a retried submit returns the first sale instead of selling twice.
   final String requestId = newSaleRequestId();
@@ -139,6 +141,9 @@ class PartnerInvoiceController extends ChangeNotifier {
   String? productsError;
   bool loadingProducts = false;
   final quantities = <String, int>{};
+
+  /// By product id, where the seller changed the price or the points of one piece.
+  final terms = <String, PartnerProductTerms>{};
   final freeLines = <PartnerFreeLine>[];
   bool submitting = false;
   String? error;
@@ -233,16 +238,34 @@ class PartnerInvoiceController extends ChangeNotifier {
         ];
 
   /// The server allows a sale beyond the counted stock; the seller is warned.
-  void change(PartnerSellableProduct product, int delta) =>
-      setQuantity(product, (quantities[product.id] ?? 0) + delta);
+  void change(PartnerSellableProduct product, int delta) => setQuantity(product, (quantities[product.id] ?? 0) + delta);
 
   void setQuantity(PartnerSellableProduct product, int quantity) {
     if (_disposed || submitting) return;
     quantities[product.id] = quantity.clamp(0, _maxQuantity);
+    // Chosen again later, a product starts from its own price.
+    if (quantity <= 0) terms.remove(product.id);
     touched = true;
     error = null;
     _arranging?.cancel();
     _arranging = Timer(arrangeDelay, arrange);
+    _notify();
+  }
+
+  /// Changing a price is the right to sell a free amount, as the server checks it.
+  bool get canEditPrices => canSellFree;
+
+  int priceOf(PartnerSellableProduct product) => terms[product.id]?.memberPrice ?? product.memberPrice;
+
+  int pointsOf(PartnerSellableProduct product) => terms[product.id]?.points ?? product.points;
+
+  /// Null puts the product's own price and points back.
+  void setTerms(PartnerSellableProduct product, PartnerProductTerms? changed) {
+    if (_disposed || submitting) return;
+    final own = changed == null || changed.memberPrice == product.memberPrice && changed.points == product.points;
+    own ? terms.remove(product.id) : terms[product.id] = changed;
+    touched = true;
+    error = null;
     _notify();
   }
 
@@ -254,6 +277,14 @@ class PartnerInvoiceController extends ChangeNotifier {
   void addFreeLine(PartnerFreeLine line) {
     if (_disposed || submitting) return;
     freeLines.add(line);
+    touched = true;
+    error = null;
+    _notify();
+  }
+
+  void replaceFreeLine(int index, PartnerFreeLine line) {
+    if (_disposed || submitting || index >= freeLines.length) return;
+    freeLines[index] = line;
     touched = true;
     error = null;
     _notify();
@@ -271,18 +302,27 @@ class PartnerInvoiceController extends ChangeNotifier {
       if ((quantities[p.id] ?? 0) > 0) (p, quantities[p.id]!),
   ];
 
-  /// The amount less the discount (the server's minimum when the line names none). Display only.
+  /// The amount less the discount (the agreed one when the line names none). Display only.
   int approxFreeNet(PartnerFreeLine line) {
     final percent = line.discountPercent ?? scan.minimumDiscountPercent;
     return (line.gross - line.gross * percent / 100).round();
   }
+
+  /// The points the server gives when the seller types none. Display only; null when the
+  /// partner's rate is not known.
+  int? agreedPoints(int gross) {
+    final percent = pointsPercent;
+    return percent == null ? null : (gross * percent / 100).round();
+  }
+
+  int? approxFreePoints(PartnerFreeLine line) => line.points ?? agreedPoints(line.gross);
 
   /// What the server will charge the member, as far as the phone can show it: the sum of
   /// the server's member prices and of the free lines. Display only.
   int? get approxNet {
     final lines = chosen;
     if (lines.isEmpty && freeLines.isEmpty) return null;
-    return lines.fold<int>(0, (s, l) => s + l.$1.memberPrice * l.$2) +
+    return lines.fold<int>(0, (s, l) => s + priceOf(l.$1) * l.$2) +
         freeLines.fold<int>(0, (s, l) => s + approxFreeNet(l));
   }
 
@@ -302,6 +342,7 @@ class PartnerInvoiceController extends ChangeNotifier {
         requestId: requestId,
         scanId: scan.scanId,
         quantities: {for (final l in chosen) l.$1.id: l.$2},
+        terms: Map.of(terms),
         freeLines: List.of(freeLines),
       );
     } catch (e) {

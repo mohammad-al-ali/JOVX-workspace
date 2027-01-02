@@ -20,13 +20,13 @@ class SalesRulesTest {
     assertEquals(1, Rules.minimumPoints(25), "0.5 rounds up");
   }
 
-  @Test void discountMayBeRaisedButNotLoweredOrPastAHundred() {
-    var minimum = new BigDecimal("10.00");
-    assertTrue(Rules.validDiscount(new BigDecimal("10"), minimum));
-    assertTrue(Rules.validDiscount(new BigDecimal("12.5"), minimum));
-    assertFalse(Rules.validDiscount(new BigDecimal("9.99"), minimum));
-    assertFalse(Rules.validDiscount(new BigDecimal("100.01"), minimum));
-    assertFalse(Rules.validDiscount(new BigDecimal("10.001"), minimum), "two decimals at most");
+  @Test void discountIsAnythingFromNothingToTheWholePrice() {
+    assertTrue(Rules.validDiscount(BigDecimal.ZERO));
+    assertTrue(Rules.validDiscount(new BigDecimal("12.5")));
+    assertTrue(Rules.validDiscount(new BigDecimal("100")));
+    assertFalse(Rules.validDiscount(new BigDecimal("-0.01")));
+    assertFalse(Rules.validDiscount(new BigDecimal("100.01")));
+    assertFalse(Rules.validDiscount(new BigDecimal("10.001")), "two decimals at most");
   }
 
   @Test void todayStartsAtMidnightDamascusTime() {

@@ -22,12 +22,14 @@ class PartnerInvoiceScreen extends StatefulWidget {
     required this.scan,
     required this.canSellProducts,
     required this.canSellFree,
+    this.pointsPercent,
   });
 
   final PartnerSalesRepository repository;
   final PartnerMemberScan scan;
   final bool canSellProducts;
   final bool canSellFree;
+  final num? pointsPercent;
 
   @override
   State<PartnerInvoiceScreen> createState() => _PartnerInvoiceScreenState();
@@ -39,6 +41,7 @@ class _PartnerInvoiceScreenState extends State<PartnerInvoiceScreen> {
     scan: widget.scan,
     canSellProducts: widget.canSellProducts,
     canSellFree: widget.canSellFree,
+    pointsPercent: widget.pointsPercent,
   )..loadProducts();
   bool _reviewing = false;
 

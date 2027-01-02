@@ -124,8 +124,10 @@ class _PartnerInvoicePickerState extends State<PartnerInvoicePicker> {
     ],
   );
 
-  Widget get _hint =>
-      Text(JovxPartnerSalesStrings.tapHint, style: JovxTypography.caption.copyWith(color: JovxColors.gray));
+  Widget get _hint => Text(
+    _c.canEditPrices ? JovxPartnerSalesStrings.tapHintEdit : JovxPartnerSalesStrings.tapHint,
+    style: JovxTypography.caption.copyWith(color: JovxColors.gray),
+  );
 
   Widget _list() {
     const padding = EdgeInsets.fromLTRB(16, 4, 16, 16);

@@ -10,9 +10,13 @@ import '../../../core/utils/jovx_currency.dart';
 import '../../../core/widgets/jovx_cached_network_image.dart';
 import '../../../core/widgets/jovx_snack.dart';
 import '../domain/partner_sales_repository.dart';
+import 'partner_product_terms_dialog.dart';
 import 'partner_sell_controller.dart';
 
 String partnerMoney(int v) => '${JovxCurrency.format(v)} ${JovxPartnerHomeStrings.currencyUnit}';
+
+/// At most two decimals, and none that say nothing: 10, 12.5, 16.67.
+String partnerPercent(num v) => v.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
 
 /// One product of the invoice: its picture, its price for the member and its quantity.
 /// In the list ([total] false) it shows one piece's price, points and stock; in the
@@ -30,6 +34,8 @@ class PartnerInvoiceProductTile extends StatelessWidget {
     final quantity = controller.quantities[p.id] ?? 0;
     final asked = controller.requested(p.id);
     final chosen = quantity > 0;
+    final price = controller.priceOf(p);
+    final edits = chosen && controller.canEditPrices;
     void add() {
       HapticFeedback.selectionClick();
       controller.change(p, 1);
@@ -39,9 +45,10 @@ class PartnerInvoiceProductTile extends StatelessWidget {
       chosen: chosen,
       checkKey: ValueKey('check-${p.id}'),
       onCheck: controller.submitting ? null : (chosen ? () => _drop(context, quantity) : add),
-      addKey: ValueKey('add-${p.id}'),
-      addLabel: JovxPartnerSalesStrings.addProduct(p.name),
-      onAdd: controller.submitting ? null : add,
+      tapKey: ValueKey('add-${p.id}'),
+      tapLabel: edits ? JovxPartnerSalesStrings.editLine(p.name) : JovxPartnerSalesStrings.addProduct(p.name),
+      onTap: controller.submitting ? null : (edits ? () => editPartnerProductTerms(context, controller, p) : add),
+      editable: edits,
       picture: _Picture(url: p.imageUrl),
       title: p.name,
       details: [
@@ -50,7 +57,7 @@ class PartnerInvoiceProductTile extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(
-              partnerMoney(total ? p.memberPrice * quantity : p.memberPrice),
+              partnerMoney(total ? price * quantity : price),
               style: JovxTypography.label.copyWith(color: JovxColors.evergreen, fontWeight: FontWeight.w700),
             ),
             if (!chosen && p.price != p.memberPrice)
@@ -62,7 +69,7 @@ class PartnerInvoiceProductTile extends StatelessWidget {
         ),
         if (total)
           Text(
-            JovxPartnerSalesStrings.memberPrice(partnerMoney(p.memberPrice)),
+            JovxPartnerSalesStrings.memberPrice(partnerMoney(price)),
             style: JovxTypography.caption.copyWith(color: JovxColors.gray),
           )
         // Once chosen, the quantity buttons take this room; running short still warns.
@@ -80,6 +87,12 @@ class PartnerInvoiceProductTile extends StatelessWidget {
               ],
             ),
             style: JovxTypography.caption.copyWith(color: JovxColors.gray),
+          ),
+        if (chosen && controller.terms.containsKey(p.id))
+          PartnerLineTerms(
+            key: ValueKey('terms-${p.id}'),
+            percent: (p.price - price) * 100 / p.price,
+            points: controller.pointsOf(p),
           ),
         if (asked != null)
           Text(
@@ -101,21 +114,44 @@ class PartnerInvoiceProductTile extends StatelessWidget {
   /// Unchecks the product. Several pieces at once can be brought back.
   void _drop(BuildContext context, int quantity) {
     HapticFeedback.selectionClick();
+    final terms = controller.terms[product.id];
     controller.setQuantity(product, 0);
-    if (quantity < 2) return;
+    if (quantity < 2 && terms == null) return;
     showJovxSnack(
       context,
       JovxPartnerSalesStrings.removed(product.name),
       action: SnackBarAction(
         label: JovxPartnerSalesStrings.undo,
-        onPressed: () => controller.setQuantity(product, quantity),
+        onPressed: () {
+          controller.setQuantity(product, quantity);
+          controller.setTerms(product, terms);
+        },
       ),
     );
   }
 }
 
+/// The discount and points the seller gave on a line, in place of the usual ones.
+class PartnerLineTerms extends StatelessWidget {
+  const PartnerLineTerms({super.key, required this.percent, this.points});
+  final num percent;
+
+  /// Null when the server gives its own minimum.
+  final int? points;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    [
+      JovxPartnerSalesStrings.discount(partnerPercent(percent)),
+      if (points != null) JovxPartnerSalesStrings.pointsEach(JovxCurrency.format(points!)),
+    ].join(' • '),
+    style: JovxTypography.caption.copyWith(color: JovxColors.success, fontWeight: FontWeight.w700),
+  );
+}
+
 /// The frame every line of the invoice shares: a checked box and a green card say it is on
-/// the invoice. Pressing the card adds one more; pressing the box puts the line on or off.
+/// the invoice. Pressing the box puts the line on or off; pressing the card puts it on, and
+/// then opens what can be changed on it.
 class PartnerInvoiceLineBox extends StatelessWidget {
   const PartnerInvoiceLineBox({
     super.key,
@@ -124,9 +160,10 @@ class PartnerInvoiceLineBox extends StatelessWidget {
     required this.title,
     required this.details,
     this.trailing,
-    this.onAdd,
-    this.addKey,
-    this.addLabel,
+    this.onTap,
+    this.tapKey,
+    this.tapLabel,
+    this.editable = false,
     this.onCheck,
     this.checkKey,
   });
@@ -136,9 +173,12 @@ class PartnerInvoiceLineBox extends StatelessWidget {
   final String title;
   final List<Widget> details;
   final Widget? trailing;
-  final VoidCallback? onAdd;
-  final Key? addKey;
-  final String? addLabel;
+  final VoidCallback? onTap;
+  final Key? tapKey;
+  final String? tapLabel;
+
+  /// Shows a pen: pressing the card changes the line.
+  final bool editable;
   final VoidCallback? onCheck;
   final Key? checkKey;
 
@@ -159,12 +199,12 @@ class PartnerInvoiceLineBox extends StatelessWidget {
             _CheckBox(key: checkKey, checked: chosen, label: title, onPressed: onCheck),
             Expanded(
               child: Semantics(
-                button: onAdd != null,
-                onTapHint: addLabel,
+                button: onTap != null,
+                onTapHint: tapLabel,
                 child: InkWell(
-                  key: addKey,
+                  key: tapKey,
                   borderRadius: BorderRadius.circular(JovxRadii.md),
-                  onTap: onAdd,
+                  onTap: onTap,
                   child: Padding(
                     padding: const EdgeInsetsDirectional.fromSTEB(0, 10, 6, 10),
                     child: Row(
@@ -175,11 +215,21 @@ class PartnerInvoiceLineBox extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: JovxTypography.label.copyWith(fontWeight: FontWeight.w700),
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      title,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: JovxTypography.label.copyWith(fontWeight: FontWeight.w700),
+                                    ),
+                                  ),
+                                  if (editable) ...[
+                                    const SizedBox(width: 6),
+                                    const Icon(Icons.edit_outlined, size: 15, color: JovxColors.success),
+                                  ],
+                                ],
                               ),
                               ...details,
                             ],

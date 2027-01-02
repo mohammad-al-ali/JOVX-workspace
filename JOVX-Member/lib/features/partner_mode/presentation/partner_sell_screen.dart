@@ -75,6 +75,7 @@ class _PartnerSellScreenState extends State<PartnerSellScreen> {
             scan: scan,
             canSellProducts: c.canSellProducts,
             canSellFree: c.canSellFree,
+            pointsPercent: c.pointsPercent,
           ),
         ),
       ),

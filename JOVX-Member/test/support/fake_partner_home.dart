@@ -131,11 +131,12 @@ class FakePartnerSales implements PartnerSalesRepository {
     required String requestId,
     required String scanId,
     required Map<String, int> quantities,
+    Map<String, PartnerProductTerms> terms = const {},
     List<PartnerFreeLine> freeLines = const [],
   }) async {
     final e = sellError;
     if (e != null) throw e;
-    sold.add({'requestId': requestId, 'scanId': scanId, 'quantities': quantities, 'freeLines': freeLines});
+    sold.add({'requestId': requestId, 'scanId': scanId, 'quantities': quantities, 'terms': terms, 'freeLines': freeLines});
     return _receipt();
   }
 

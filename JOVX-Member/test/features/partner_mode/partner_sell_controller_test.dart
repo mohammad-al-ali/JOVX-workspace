@@ -99,6 +99,20 @@ void main() {
       c.dispose();
     });
 
+    test('a changed price counts in the total, and goes when the product is taken off', () async {
+      final (c, _) = await make();
+      final coffee = c.products!.first;
+      c.change(coffee, 2);
+      c.setTerms(coffee, const PartnerProductTerms(memberPrice: 800, points: 50));
+      expect(c.approxNet, 1600);
+      c.setQuantity(coffee, 0);
+      c.change(coffee, 1);
+      expect(c.approxNet, coffee.memberPrice);
+      c.setTerms(coffee, PartnerProductTerms(memberPrice: coffee.memberPrice, points: coffee.points));
+      expect(c.terms, isEmpty, reason: 'the product\'s own price is not a change');
+      c.dispose();
+    });
+
     test('the search forgives spelling', () async {
       final (c, _) = await make();
       List<String> shown() => [for (final p in c.visibleProducts) p.id];

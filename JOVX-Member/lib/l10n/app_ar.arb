@@ -1563,6 +1563,10 @@
   "partnerSalesErrorsCancelAlreadyPending": "يوجد طلب إلغاء بانتظار موافقة العضو.",
   "partnerSalesErrorsCancelWindowClosed": "مضى أكثر من 24 ساعة على البيع، فلا يمكن طلب إلغائه.",
   "partnerSalesErrorsCardNotActive": "بطاقة العضو غير نشطة.",
+  "partnerSalesDiscount": "خصم {percent}%",
+  "@partnerSalesDiscount": {"placeholders": {"percent": {"type": "Object"}}},
+  "partnerSalesEditLine": "تعديل {name}",
+  "@partnerSalesEditLine": {"placeholders": {"name": {"type": "Object"}}},
   "partnerSalesErrorsDiscountBelowMinimum": "نسبة الخصم أقل من الحد الأدنى المسموح لشريكك.",
   "partnerSalesErrorsFamilyAccountRemoved": "أُزيل حساب هذا الفرد من العائلة.",
   "partnerSalesErrorsInsufficientWalletBalance": "رصيد محفظتك لا يكفي لنقاط هذه العملية. اشحن المحفظة أولاً.",
@@ -1584,8 +1588,8 @@
   "partnerSalesErrorsScanNotFound": "لم نجد عملية المسح. امسح العضو من جديد.",
   "partnerSalesForbidden": "لا تملك صلاحية هذه العملية.",
   "partnerSalesFreeName": "اسم الخدمة أو المنتج",
+  "partnerSalesFreeDefaultName": "خدمة",
   "partnerSalesFreeButton": "مبلغ حر",
-  "partnerSalesFreeMore": "تغيير الخصم أو النقاط",
   "partnerSalesFreeTitle": "خدمة أو منتج غير مدرج",
   "partnerSalesGrossLabel": "المبلغ قبل الخصم (ل.س)",
   "partnerSalesInvoiceTitle": "فاتورة جديدة",
@@ -1611,15 +1615,10 @@
   "@partnerSalesPieces": {"placeholders": {"n": {"type": "Object"}}},
   "partnerSalesOutOfStock": "نفد",
   "partnerSalesPartnerInactive": "حساب الشريك غير نشط، فالبيع متوقف.",
-  "partnerSalesPercentHelp": "لا تقل عن الحد الأدنى {min}%، ويمكنك زيادتها.",
-  "@partnerSalesPercentHelp": {
-    "placeholders": {
-      "min": {
-        "type": "Object"
-      }
-    }
-  },
+  "partnerSalesPerPiece": "هذه القيم للقطعة الواحدة.",
   "partnerSalesPercentLabel": "نسبة الخصم %",
+  "partnerSalesPercentRange": "اكتب نسبة من 0 إلى 100.",
+  "partnerSalesMemberPays": "يدفع العضو",
   "partnerSalesPointsEach": "{points} نقطة",
   "@partnerSalesPointsEach": {
     "placeholders": {
@@ -1628,8 +1627,9 @@
       }
     }
   },
-  "partnerSalesPointsHelp": "اتركه فارغاً ليمنح الخادم الحد الأدنى. تُخصم النقاط من محفظتك.",
-  "partnerSalesPointsLabel": "نقاط أعلى (اختياري)",
+  "partnerSalesPointsAtLeast": "لا تقل عن {points} نقطة.",
+  "@partnerSalesPointsAtLeast": {"placeholders": {"points": {"type": "Object"}}},
+  "partnerSalesPointsField": "النقاط",
   "partnerSalesReceiptTitle": "إيصال البيع",
   "partnerSalesRemoveLine": "حذف السطر",
   "partnerSalesRemoved": "حُذف «{name}» من الفاتورة.",
@@ -1646,6 +1646,13 @@
   "partnerSalesReduceProduct": "إنقاص {name}",
   "@partnerSalesReduceProduct": {"placeholders": {"name": {"type": "Object"}}},
   "partnerSalesReview": "مراجعة الفاتورة",
+  "partnerSalesPriceAfter": "السعر بعد الخصم (ل.س)",
+  "partnerSalesPriceAtMost": "لا يزيد عن {price}.",
+  "@partnerSalesPriceAtMost": {"placeholders": {"price": {"type": "Object"}}},
+  "partnerSalesPriceBefore": "السعر قبل الخصم: {price}",
+  "@partnerSalesPriceBefore": {"placeholders": {"price": {"type": "Object"}}},
+  "partnerSalesRestoreTerms": "إعادة السعر والنقاط الأصلية",
+  "partnerSalesSave": "حفظ",
   "partnerSalesSaving": "جارٍ التسجيل...",
   "partnerSalesSearchHint": "ابحث عن منتج",
   "partnerSalesScanPageHint": "امسح رمز QR من تطبيق العضو، أو باركود بطاقته المطبوعة.",
@@ -1676,6 +1683,7 @@
   "partnerSalesStockWarningTitle": "تنبيه: الكمية المسجّلة في المخزون لا تكفي",
   "partnerSalesStoreLabel": "متجر البيع",
   "partnerSalesTapHint": "اضغط على المنتج لإضافته، وكل ضغطة تزيد واحداً.",
+  "partnerSalesTapHintEdit": "اضغط على المنتج لإضافته، ثم اضغط عليه لتعديل السعر والخصم والنقاط.",
   "partnerSalesTypeCode": "كتابة الرمز يدوياً",
   "partnerSalesUnavailable": "غير متاح",
   "partnerSalesUndo": "تراجع",

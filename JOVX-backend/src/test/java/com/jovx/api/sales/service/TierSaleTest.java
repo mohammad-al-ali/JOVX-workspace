@@ -87,21 +87,14 @@ class TierSaleTest {
     }
   }
 
+  /** Owner decision 2027-01-01: the tier only fills in what the seller leaves out. */
   @Test
-  void aTypedValueBelowTheTierMinimumIsRefused() {
-    sellerOfTier(PartnerTier.GOLD);
-    var refused = assertThrows(DomainException.class, () -> sales.sell(seller, session, "PARTNER",
-        new SaleRequest(UUID.randomUUID(), scan.id(), SaleKind.FREE, null, 100_000L, null, 7_999L)));
-    assertEquals("POINTS_BELOW_MINIMUM", refused.code());
-    verify(repository, never()).insertSale(any(), any());
-    verifyNoInteractions(credits);
-    verify(wallets, never()).debitSalePoints(any(), anyLong(), any(), any(), any());
-  }
-
-  @Test
-  void aTypedValueAtOrAboveTheMinimumIsKept() {
-    sellerOfTier(PartnerTier.GOLD);
-    assertEquals(9_000, free(9_000L).points());
+  void aTypedValueIsKeptBelowOrAboveTheTiersOwn() {
+    for (long typed : new long[] {0, 7_999, 9_000}) {
+      var fresh = new TierSaleTest();
+      fresh.sellerOfTier(PartnerTier.GOLD);
+      assertEquals(typed, fresh.free(typed).points());
+    }
   }
 
   @Test

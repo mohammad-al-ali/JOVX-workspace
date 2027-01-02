@@ -34,6 +34,7 @@ final class ApiPartnerSalesRepository implements PartnerSalesRepository {
         canScan: c.can?.scan ?? false,
         canSellProducts: c.can?.sellProducts ?? false,
         canSellFree: c.can?.freeSale ?? false,
+        pointsPercent: c.pointsPercent,
       );
     } catch (error) {
       throw legacyApiException(error);
@@ -43,7 +44,9 @@ final class ApiPartnerSalesRepository implements PartnerSalesRepository {
   @override
   Future<PartnerMemberScan> scan({required String storeId, required String code}) async {
     try {
-      final s = await _sales.scan(body: spring.ScanRequest(storeId: storeId, code: code.trim()));
+      final s = await _sales.scan(
+        body: spring.ScanRequest(storeId: storeId, code: code.trim()),
+      );
       final name = (s.member?.name ?? '').trim();
       return PartnerMemberScan(
         scanId: s.scanId ?? '',
@@ -95,6 +98,7 @@ final class ApiPartnerSalesRepository implements PartnerSalesRepository {
     required String requestId,
     required String scanId,
     required Map<String, int> quantities,
+    Map<String, PartnerProductTerms> terms = const {},
     List<PartnerFreeLine> freeLines = const [],
   }) => _sell(
     spring.SaleRequest(
@@ -103,7 +107,15 @@ final class ApiPartnerSalesRepository implements PartnerSalesRepository {
       kind: spring.SaleRequestKind.products,
       lines: quantities.isEmpty
           ? null
-          : [for (final e in quantities.entries) spring.LineRequest(productId: e.key, quantity: e.value)],
+          : [
+              for (final e in quantities.entries)
+                spring.LineRequest(
+                  productId: e.key,
+                  quantity: e.value,
+                  memberPrice: terms[e.key]?.memberPrice,
+                  points: terms[e.key]?.points,
+                ),
+            ],
       freeLines: freeLines.isEmpty
           ? null
           : [
@@ -173,7 +185,12 @@ PartnerSaleItem itemFromSaleView(spring.SaleView sale) {
     memberNumber: (sale.member?.memberNumber ?? '').trim(),
     lines: [
       for (final l in sale.lines ?? const <spring.LineView>[])
-        PartnerSaleLine(name: (l.name ?? '').trim(), quantity: l.quantity ?? 0, net: l.lineNet ?? 0, points: l.linePoints ?? 0),
+        PartnerSaleLine(
+          name: (l.name ?? '').trim(),
+          quantity: l.quantity ?? 0,
+          net: l.lineNet ?? 0,
+          points: l.linePoints ?? 0,
+        ),
     ],
     stockWarnings: [
       for (final w in sale.stockWarnings ?? const <spring.StockWarning>[])

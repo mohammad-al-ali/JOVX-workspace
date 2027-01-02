@@ -3,7 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jovx_flutter_clean/core/localization/jovx_partner_sales_strings.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/domain/partner_sales_repository.dart';
 import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_invoice_screen.dart';
-import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_sell_controller.dart' show PartnerInvoiceController;
+import 'package:jovx_flutter_clean/features/partner_mode/presentation/partner_sell_controller.dart'
+    show PartnerInvoiceController;
 
 import '../../support/fake_partner_home.dart';
 
@@ -23,7 +24,13 @@ void main() {
       MaterialApp(
         home: Directionality(
           textDirection: TextDirection.rtl,
-          child: PartnerInvoiceScreen(repository: repo, scan: scan, canSellProducts: products, canSellFree: free),
+          child: PartnerInvoiceScreen(
+            repository: repo,
+            scan: scan,
+            canSellProducts: products,
+            canSellFree: free,
+            pointsPercent: 2,
+          ),
         ),
       ),
     );
@@ -60,8 +67,10 @@ void main() {
     expect(find.byKey(const ValueKey('add-p2')), findsOneWidget);
   });
 
-  testWidgets('pressing a product twice in the same place adds two, then it moves to the top, checked', (tester) async {
-    await open(tester, size: const Size(390, 1200));
+  testWidgets('a seller without prices presses twice in the same place to add two, then it goes on top', (
+    tester,
+  ) async {
+    await open(tester, free: false, size: const Size(390, 1200));
     double top(String id) => tester.getTopLeft(find.byKey(ValueKey('add-$id'))).dy;
     expect(top('p1'), lessThan(top('p2')));
     final tea = tester.getCenter(find.byKey(const ValueKey('add-p2')));
@@ -105,6 +114,63 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('pressing a chosen product opens its price, discount and points', (tester) async {
+    final repo = await open(tester, size: const Size(390, 1200));
+    String field(String key) => tester.widget<TextField>(find.byKey(Key(key))).controller!.text;
+    FilledButton save() => tester.widget<FilledButton>(find.byKey(const Key('terms-save')));
+    Future<void> type(String key, String text) async {
+      await tester.enterText(find.byKey(Key(key)), text);
+      await tester.pump();
+    }
+
+    await tap(tester, const ValueKey('add-p1'));
+    await tap(tester, const ValueKey('plus-p1'));
+    await tap(tester, const ValueKey('add-p1'));
+    expect(tester.widget<Text>(find.byKey(const ValueKey('qty-p1'))).data, '2', reason: 'it opened, it did not add');
+    expect([field('terms-price'), field('terms-percent'), field('terms-points')], ['900', '10', '20']);
+
+    await type('terms-percent', '25');
+    expect(field('terms-price'), '750');
+    await type('terms-price', '800');
+    expect(field('terms-percent'), '20');
+
+    await type('terms-price', '901');
+    expect(save().onPressed, isNull, reason: 'the member was shown 900');
+    await type('terms-price', '800');
+    await type('terms-points', '19');
+    expect(save().onPressed, isNull, reason: 'the member was shown 20 points');
+    await type('terms-points', '50');
+    await tap(tester, const Key('terms-save'));
+    expect(find.byKey(const ValueKey('terms-p1')), findsOneWidget);
+
+    await tap(tester, const Key('invoice-submit'));
+    expect(find.textContaining('1,600'), findsWidgets);
+    await tap(tester, const Key('confirm-sale'));
+    final terms = repo.sold.single['terms']! as Map<String, PartnerProductTerms>;
+    expect((terms['p1']!.memberPrice, terms['p1']!.points), (800, 50));
+  });
+
+  testWidgets('pressing a service opens everything typed on it, to change it', (tester) async {
+    final repo = await open(tester, size: const Size(390, 1200));
+    await addService(tester);
+    await tap(tester, const ValueKey('free-line-0'));
+    expect(tester.widget<TextField>(find.byKey(const Key('free-name'))).controller!.text, 'تركيب');
+    await tester.enterText(find.byKey(const Key('free-gross')), '2000');
+    await tester.enterText(find.byKey(const Key('free-percent')), '101');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(find.byKey(const Key('free-add-confirm'))).onPressed, isNull);
+    // Less than the agreed 5% and 2%: the seller's own choice on a service.
+    await tester.enterText(find.byKey(const Key('free-percent')), '1');
+    await tester.enterText(find.byKey(const Key('free-points')), '0');
+    await tester.pump();
+    await tap(tester, const Key('free-add-confirm'));
+
+    await tap(tester, const Key('invoice-submit'));
+    await tap(tester, const Key('confirm-sale'));
+    final line = (repo.sold.single['freeLines']! as List<PartnerFreeLine>).single;
+    expect((line.name, line.gross, line.discountPercent, line.points), ('تركيب', 2000, 1, 0));
+  });
+
   testWidgets('leaving with something chosen asks first, leaving an empty invoice does not', (tester) async {
     await open(tester, size: const Size(390, 1200));
     Future<void> back() async {
@@ -123,13 +189,39 @@ void main() {
     expect(find.text(JovxPartnerSalesStrings.leaveTitle), findsNothing);
   });
 
-  testWidgets('a free amount asks for its name and price, and the rest only on request', (tester) async {
+  testWidgets('typing a free amount fills in the agreed discount, points and what the member pays', (tester) async {
+    final repo = await open(tester, size: const Size(390, 1200));
+    String field(String key) => tester.widget<TextField>(find.byKey(Key(key))).controller!.text;
+    Future<void> gross(String amount) async {
+      await tester.enterText(find.byKey(const Key('free-gross')), amount);
+      await tester.pump();
+    }
+
+    await tap(tester, const Key('free-add'));
+    expect(field('free-percent'), '5');
+    await gross('1000');
+    expect(field('free-points'), '20');
+    expect(
+      find.descendant(of: find.byKey(const Key('free-net')), matching: find.textContaining('950')),
+      findsOneWidget,
+    );
+    await gross('5000');
+    expect(field('free-points'), '100', reason: 'they follow the amount');
+
+    await tap(tester, const Key('free-add-confirm'));
+    await tap(tester, const Key('invoice-submit'));
+    await tap(tester, const Key('confirm-sale'));
+    final line = (repo.sold.single['freeLines']! as List<PartnerFreeLine>).single;
+    expect(line.points, isNull, reason: 'untouched points are the server\'s to count');
+  });
+
+  testWidgets('points the seller typed stay when the amount changes', (tester) async {
     await open(tester, size: const Size(390, 1200));
     await tap(tester, const Key('free-add'));
-    expect(find.byKey(const Key('free-percent')), findsNothing);
-    await tap(tester, const Key('free-more'));
-    expect(find.byKey(const Key('free-percent')), findsOneWidget);
-    expect(find.byKey(const Key('free-points')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('free-points')), '7');
+    await tester.enterText(find.byKey(const Key('free-gross')), '5000');
+    await tester.pump();
+    expect(tester.widget<TextField>(find.byKey(const Key('free-points'))).controller!.text, '7');
   });
 
   testWidgets('the review shows only what was chosen, and sells it with the amount on the button', (tester) async {
