@@ -49,7 +49,7 @@ class RewardReservationServiceTest extends RewardsFixture {
     assertEquals(2, stored(p).stock());
     verify(actors).requireRole(member, session, "MEMBER");
     verify(points).debit(eq(member), eq(500L), eq("REWARD_RESERVED"), eq(view.id()), eq(START));
-    verify(notifier).notify(eq(member), eq(Notifier.REWARD_RESERVED), any(), contains("فرع دمشق - الميدان"),
+    verify(notifier).notify(eq(member), eq(Notifier.REWARD_RESERVED), any(), eq("استلم «سماعة» قبل نهاية يوم 2027/03/18."),
         eq(java.util.Map.of("reservationId", view.id().toString())), eq(START));
   }
 

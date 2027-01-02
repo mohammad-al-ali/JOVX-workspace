@@ -21,53 +21,53 @@ class SaleEvents {
   }
 
   /**
-   * Decision 15: the receipt as a push, to the one who bought (owner decision 2026-11-30). A family account
-   * earns no points itself, so its text says they went to the card holder (owner decision 2026-12-19). The
-   * amounts also travel as data (paid, saved, points, pointsFor), so the app shows them without parsing text.
+   * Decision 15 as reworded by the owner on 2026-12-31: the points only, in one short sentence; the amounts are on
+   * the receipt the notice opens. A family account earns none itself: it hears they went to the card holder, and the
+   * holder hears whose purchase it was. A sale too small to earn a point raises nothing. The amounts still travel as
+   * data (paid, saved, points, pointsFor) for the 1.0.0 apps, which show them beside the text.
+   * Raised once per sale: runs only for a newly inserted one.
    */
   void saleCompleted(Sale sale) {
-    String paid = "دفعت " + money(sale.netAmount()) + " ووفّرت " + money(sale.discountAmount());
-    notifier.notify(sale.boughtBy(), Notifier.SALE_RECEIPT, "شراء من " + store(sale),
-        // A sale that earned no points says nothing about points (owner decision 2026-12-19).
-        sale.points() <= 0 ? paid + "." : paid + "، وأُضيفت " + number(sale.points()) + " نقطة إلى "
-            + (sale.buyer() == null ? "رصيدك." : "رصيد صاحب البطاقة."),
-        Map.of("saleId", sale.id().toString(), "paid", Long.toString(sale.netAmount()),
-            "saved", Long.toString(sale.discountAmount()), "points", Long.toString(sale.points()),
-            "pointsFor", sale.buyer() == null ? "SELF" : "HOLDER"), sale.createdAt());
-    // Owner decision 2026-12-17: the holder, whose points grew, learns it was a family member's purchase.
-    // Raised once per sale, as the receipt is: saleCompleted runs only for a newly inserted sale.
-    if (sale.buyer() != null && sale.points() > 0) {
-      var who = accounts.summaries(java.util.List.of(sale.buyer())).get(sale.buyer());
-      String name = who == null || "DELETED".equals(who.status()) ? "" : who.name();
-      notifier.notify(sale.memberAccount(), Notifier.SALE_RECEIPT, "نقاط جديدة من شراء العائلة",
-          "أضيفت " + number(sale.points()) + " نقطة إلى رصيدك من شراء " + (name.isBlank() ? "أحد أفراد العائلة" : name) + ".",
-          Map.of("saleId", sale.id().toString(), "points", Long.toString(sale.points()), "pointsFor", "SELF"),
-          sale.createdAt());
+    if (sale.points() <= 0) return;
+    String points = number(sale.points()) + " نقطة";
+    var data = Map.of("saleId", sale.id().toString(), "paid", Long.toString(sale.netAmount()),
+        "saved", Long.toString(sale.discountAmount()), "points", Long.toString(sale.points()),
+        "pointsFor", sale.buyer() == null ? "SELF" : "HOLDER");
+    if (sale.buyer() == null) {
+      notifier.notify(sale.memberAccount(), Notifier.SALE_RECEIPT, "نقاط جديدة", "لقد حصلت على " + points + ".",
+          data, sale.createdAt());
+      return;
     }
+    notifier.notify(sale.buyer(), Notifier.SALE_RECEIPT, "تم الشراء", "لقد أضفت " + points + " لصاحب البطاقة.",
+        data, sale.createdAt());
+    var who = accounts.summaries(java.util.List.of(sale.buyer())).get(sale.buyer());
+    String name = who == null || "DELETED".equals(who.status()) ? "" : who.name();
+    notifier.notify(sale.memberAccount(), Notifier.SALE_RECEIPT, "نقاط جديدة",
+        "لقد حصلت على " + points + " من شراء " + (name.isBlank() ? "أحد أفراد العائلة" : name) + ".",
+        Map.of("saleId", sale.id().toString(), "points", Long.toString(sale.points()), "pointsFor", "SELF"),
+        sale.createdAt());
   }
 
   /**
    * To the card holder, whose points are at stake, and to the family account that bought when it is still
-   * in the household: either may answer (owner decision 2026-11-30).
+   * in the household: either may answer (owner decision 2026-11-30). What it costs is on the screen it opens.
    */
   void cancellationRequested(Sale sale, Cancellation request, boolean buyerStillInHousehold) {
     var data = Map.of("saleId", sale.id().toString(), "cancellationId", request.id().toString());
-    String title = store(sale) + " يطلب إلغاء فاتورة";
-    notifier.notify(sale.memberAccount(), Notifier.SALE_CANCEL_REQUESTED, title,
-        "فاتورة " + money(sale.netAmount()) + ". عند موافقتك تُسحب " + number(sale.points())
-            + " نقطة من رصيدك. أمامك 24 ساعة للرد.", data, request.requestedAt());
+    String title = "طلب إلغاء فاتورة";
+    String body = "يريد " + store(sale) + " إلغاء فاتورتك. اضغط للموافقة أو الرفض.";
+    notifier.notify(sale.memberAccount(), Notifier.SALE_CANCEL_REQUESTED, title, body, data, request.requestedAt());
     if (sale.buyer() != null && buyerStillInHousehold)
-      notifier.notify(sale.buyer(), Notifier.SALE_CANCEL_REQUESTED, title,
-          "فاتورة " + money(sale.netAmount()) + ". أمامك 24 ساعة للرد.", data, request.requestedAt());
+      notifier.notify(sale.buyer(), Notifier.SALE_CANCEL_REQUESTED, title, body, data, request.requestedAt());
   }
 
   /** Decision 31: the owning partner, not the employee who sold. */
   void cancellationDecided(Sale sale, Cancellation request, boolean accepted, java.time.Instant now) {
     partners.ownerAccount(sale.partnerId()).ifPresent(owner -> notifier.notify(owner, Notifier.SALE_CANCEL_RESULT,
-        accepted ? "أُلغيت فاتورة" : "رفض العضو إلغاء فاتورة",
+        accepted ? "تم إلغاء الفاتورة" : "لم يتم إلغاء الفاتورة",
         accepted
-            ? "وافق العضو على إلغاء فاتورة " + money(sale.netAmount()) + " وعادت " + number(sale.points()) + " نقطة إلى محفظتك."
-            : "بقيت فاتورة " + money(sale.netAmount()) + " كما هي.",
+            ? "لقد عادت " + number(sale.points()) + " نقطة إلى محفظتك."
+            : "رفض العضو إلغاء فاتورة " + money(sale.netAmount()) + ".",
         Map.of("saleId", sale.id().toString(), "cancellationId", request.id().toString()), now));
   }
 

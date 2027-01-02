@@ -59,7 +59,7 @@ public class MemberDeletionService {
           body.source() == null ? Source.APP : body.source(), clock.instant().truncatedTo(ChronoUnit.MICROS));
       repository.insert(request);
       admins.toHolders(DeletionAdministrationService.PERMISSION, null, Notifier.ADMIN_DELETION_REQUESTED,
-          "طلب حذف حساب جديد", "رقم الطلب " + request.requestRef(),
+          "طلب حذف حساب", "رقم الطلب " + request.requestRef(),
           Map.of("requestId", request.id().toString()), request.requestedAt());
       return DeletionRequestView.of(request);
     });

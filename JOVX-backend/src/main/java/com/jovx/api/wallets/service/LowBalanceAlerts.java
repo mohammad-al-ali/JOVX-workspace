@@ -53,7 +53,7 @@ public class LowBalanceAlerts {
         long balance = repository.balance(p.id());
         if (balance >= threshold) continue;
         if (!repository.recordLowBalanceAlert(p.id(), today, balance)) continue;
-        events.lowBalance(p.id(), balance, threshold, now);
+        events.lowBalance(p.id(), balance, now);
         count++;
       }
       return count;

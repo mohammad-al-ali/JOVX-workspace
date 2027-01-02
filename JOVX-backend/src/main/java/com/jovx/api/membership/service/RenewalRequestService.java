@@ -84,7 +84,7 @@ public class RenewalRequestService {
           null, null, null, null);
       requests.insert(request);
       admins.toHolders(MembershipAdminService.PERMISSION, null, Notifier.ADMIN_RENEWAL_REQUESTED,
-          "طلب تجديد عضوية جديد", "عضو يطلب تجديد عضويته.", Map.of("requestId", request.id().toString()),
+          "طلب تجديد عضوية", "يريد أحد الأعضاء تجديد عضويته.", Map.of("requestId", request.id().toString()),
           clock.instant());
       return memberView(request);
     });

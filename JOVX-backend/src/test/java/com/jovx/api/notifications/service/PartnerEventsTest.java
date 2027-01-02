@@ -22,10 +22,10 @@ class PartnerEventsTest {
   @Test
   void anApprovalAndARefusalWithItsReasonAreRaisedForTheOwnerOnly() {
     events.logoReviewed(new StoreLogoReviewed(owner, store, "متجر", true, null));
-    verify(notifier).notify(eq(owner), eq(Notifier.STORE_LOGO_REVIEWED), eq("قُبل شعار متجرك"), contains("متجر"),
+    verify(notifier).notify(eq(owner), eq(Notifier.STORE_LOGO_REVIEWED), eq("تم قبول شعار متجرك"), contains("متجر"),
         eq(Map.of("storeId", store.toString())), eq(NOW));
     events.logoReviewed(new StoreLogoReviewed(owner, store, "متجر", false, "الصورة غير واضحة"));
-    verify(notifier).notify(eq(owner), eq(Notifier.STORE_LOGO_REVIEWED), eq("رُفض شعار متجرك"),
+    verify(notifier).notify(eq(owner), eq(Notifier.STORE_LOGO_REVIEWED), eq("تم رفض شعار متجرك"),
         contains("الصورة غير واضحة"), eq(Map.of("storeId", store.toString())), eq(NOW));
     verifyNoMoreInteractions(notifier);
   }

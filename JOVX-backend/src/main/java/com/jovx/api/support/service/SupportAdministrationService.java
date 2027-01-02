@@ -35,7 +35,7 @@ public class SupportAdministrationService {
   static final String PERMISSION = "support.manage";
   /** The notification says only that there is an answer: ticket text stays out of pushes and inboxes. */
   static final String REPLY_TITLE = "خدمة العملاء";
-  static final String REPLY_BODY = "وصلك رد جديد من خدمة العملاء.";
+  static final String REPLY_BODY = "لقد وصلك رد جديد.";
 
   private final SupportRepository repository;
   private final AdministrationAccess access;

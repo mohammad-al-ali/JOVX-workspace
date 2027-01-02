@@ -92,7 +92,7 @@ class SupportAdministrationServiceTest {
     order.verify(repository).lockTicket(open.id());
     order.verify(repository).insert(any(Message.class));
     order.verify(repository).update(open.answered(SenderType.SUPPORT, NOW));
-    order.verify(notifier).notify(member, "SUPPORT_REPLY", "خدمة العملاء", "وصلك رد جديد من خدمة العملاء.",
+    order.verify(notifier).notify(member, "SUPPORT_REPLY", "خدمة العملاء", "لقد وصلك رد جديد.",
         Map.of("ticketId", open.id().toString()), NOW);
     order.verify(transactions).commit(any());
     assertEquals(Status.WAITING_MEMBER, posted.ticket().status());

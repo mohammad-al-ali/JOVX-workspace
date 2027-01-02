@@ -2574,7 +2574,8 @@ class PartnerJourneyTest {
         assertEquals(1,box.path("unread").asLong());
         var n=kind(box,"SALE_RECEIPT");
         assertEquals("SALE_RECEIPT",n.path("kind").asString());assertEquals(saleId,n.path("data").path("saleId").asString());
-        assertTrue(n.path("body").asString().contains("9,000"),n.path("body").asString());
+        assertEquals("لقد حصلت على 200 نقطة.",n.path("body").asString(),"the points only; the amounts are on the receipt");
+        assertEquals("9000",n.path("data").path("paid").asString());
         assertEquals(204,call("PUT","/api/v1/devices/token",Map.of("token","device-"+UUID.randomUUID(),"platform","ANDROID"),member.access()).status());
         assertEquals(204,call("POST","/api/v1/notifications/"+n.path("id").asString()+"/read",null,member.access()).status());
         assertEquals(0,inbox(member.access()).path("unread").asLong());
@@ -2797,7 +2798,7 @@ class PartnerJourneyTest {
         var theirs=JSON.readTree(purchasesQuery(login(other.phone(),OK_PIN).access(),q));
         assertEquals(0,theirs.path("matching").asLong(),"only the reader's own sales");
     }
-    @Test void freeSaleKeepsTheMinimumDiscountAndPointsAndAShortWalletChangesNothing() throws Exception {
+    @Test void freeSaleFillsInTheAgreedDiscountAndPointsTakesTypedOnesAndAShortWalletChangesNothing() throws Exception {
         String root=superAccess();var owner=partner();String partnerId=owner.created().text("partnerId");
         var m=claimedMember(root,plan(root,"بيع حر "+UUID.randomUUID(),6,true));
         assertEquals(201,walletPost("/api/v1/admin/wallets/"+partnerId+"/topups",root,1000,UUID.randomUUID(),"CASH").status());
@@ -2809,8 +2810,6 @@ class PartnerJourneyTest {
         assertNull(jdbc.queryForObject("SELECT consumed_at FROM sale_scans WHERE id=?",java.sql.Timestamp.class,scan),"the scan is still usable");
 
         assertEquals(201,walletPost("/api/v1/admin/wallets/"+partnerId+"/topups",root,10000,UUID.randomUUID(),"CASH").status());
-        assertEquals("DISCOUNT_BELOW_MINIMUM",sellFree(owner.access(),UUID.randomUUID(),scan,100000,5,null).text("code"));
-        assertEquals("POINTS_BELOW_MINIMUM",sellFree(owner.access(),UUID.randomUUID(),scan,100000,null,1999).text("code"));
 
         var defaults=sellFree(owner.access(),UUID.randomUUID(),scan,100000,null,null);
         assertEquals(201,defaults.status(),defaults.json().toString());
@@ -2825,14 +2824,16 @@ class PartnerJourneyTest {
 
         String late=scanMember(owner.access(),owner,m.code()).text("scanId");
         TIME.advance(Duration.ofMinutes(5));
-        // Refused for its price, not its age: the seller has no time limit (owner decision 2026-12-29).
-        assertEquals("DISCOUNT_BELOW_MINIMUM",sellFree(owner.access(),UUID.randomUUID(),late,1000,5,null).text("code"));
+        // Not refused for its age (owner decision 2026-12-29), nor for less than the agreed 10% and 2% (2027-01-01).
+        var low=sellFree(owner.access(),UUID.randomUUID(),late,1000,5,0);
+        assertEquals(201,low.status(),low.json().toString());
+        assertEquals(950,low.json().path("netAmount").asLong());assertEquals(0,low.json().path("points").asLong());
 
         var summary=call("GET","/api/v1/partner/sales/summary?days=7",null,owner.access());
-        assertEquals(200,summary.status());assertEquals(2,summary.json().path("sales").asLong());
+        assertEquals(200,summary.status());assertEquals(3,summary.json().path("sales").asLong());
         assertEquals(1,summary.json().path("customers").asLong());assertEquals(2300,summary.json().path("points").asLong());
         assertEquals(7,summary.json().path("daily").size());
-        assertEquals(2,summary.json().path("daily").get(6).path("sales").asLong(),"both sales are today, the last bar");
+        assertEquals(3,summary.json().path("daily").get(6).path("sales").asLong(),"every sale is today, the last bar");
     }
 
     @Test void stoppedCardsAndEndedMembershipsCannotBuy() throws Exception {
